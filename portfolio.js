@@ -683,7 +683,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const pat = id => { const p = K.byId.get(id); return p ? { key: p.key, h: p.handle, name: p.name, cover: p.cover } : null; };
     const task = t => ({ tag: t.tag, title: t.title, what: full ? t.what : undefined, state: t.state, pattern: pat(t.p) || undefined });
     return { tag: x.tag, rank, counts, rating: x.value, at: x.at ? new Date(x.at).toISOString() : '', channel: x.site, guest: (g && g.f.FullName) || (b && b.f.GuestName) || '', words: full ? x.words : x.words.slice(0, 700),
-      property: o ? { h: o.handle, t: titleOf(o) || '@' + o.handle } : null, connection: c ? { h: c.handle, name: c.name } : null,
+      listing: o ? { h: o.handle, t: titleOf(o) || '@' + o.handle } : null, connection: c ? { h: c.handle, name: c.name } : null,
       reservation: b ? { h: b.handle, code: b.f.ConfirmationCode || '', from: day(b.f.CheckInDate), to: day(b.f.CheckOutDate) } : null, person: g ? { h: g.handle, name: g.f.FullName || '@' + g.handle } : null,
       read: isRead(x), sub: full && Object.keys(x.sub).length ? x.sub : undefined,
       reasons: x.reasons.map(z => ({ ...(pat(z.p) || { key: '', name: '' }), feel: z.feel, why: full ? z.why : undefined })).filter(z => z.key),
@@ -693,11 +693,14 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const { r, st } = await begin(me);
     if (!st) return { ok: true, none: true };
     if (!(await ensure(st, ['listings']))) return waiting(st);
-    const tab = ['connections', 'channels', 'properties', 'patterns'].includes(query.tab) ? query.tab : 'ratings';
+    // (Shervin, 13 December 2026, 11:16 pm: the tab that was Properties is Listings, and the word is listing everywhere)
+    const tab = query.tab === 'properties' ? 'listings' : ['connections', 'channels', 'listings', 'patterns'].includes(query.tab) ? query.tab : 'ratings';
+    if (query.property && !query.listing) query = { ...query, listing: query.property };
     // a rating's reservation and its guest are read with Reservations and People: the list does not wait long for them
     const tied = tab !== 'ratings' && !query.rating ? true : await ensure(st, ['bookings', 'people'], query.rating ? 8000 : 2500);
     const on = await genieOf(st), live = liveOf(st, on), rows = (await ratingRows(st)).filter(x => x.listing && live(x.listing)), conns = connOf(r), K = await ratingIds();
-    const size = RT.windowOf(query.window);
+    // On Listings the window is each listing's own latest ratings, 10 unless another is chosen; the headline keeps the latest 100 of all
+    const size = tab === 'listings' ? RT.WINDOW : RT.windowOf(query.window), each = tab === 'listings' ? (RT.WINDOWS.includes(N(query.window)) ? N(query.window) : RT.WINDOWS[0]) : 0;
     // perfect and imperfect (Shervin, 11 December, 6:44 pm): a 10 out of 10, and everything else, among the latest that count
     const mixOf = list => { const last = list.slice(0, size), perfect = last.filter(x => x.value >= 10).length; return { perfect, imperfect: last.length - perfect }; };
     // the spread of the latest that count over the ratings 1 to 10 (Shervin, 11 December, 7:04 pm): a 7.5 is a 7, as the one-rating filter reads it
@@ -717,12 +720,12 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
       const filters = { channels: tally(x => x.site, x => ({ name: x.site })).sort((a, b) => b.n - a.n || byName(a, b)),
         connections: tally(x => (conns.get(x.keeper) || {}).handle || null, x => { const c = conns.get(x.keeper); return { h: c.handle, name: c.name }; }).sort(byName),
-        properties: tally(x => (propOf(x) || {}).handle || null, x => { const o = propOf(x); return { h: o.handle, name: titleOf(o) || '@' + o.handle }; }).sort(byName),
+        listings: tally(x => (propOf(x) || {}).handle || null, x => { const o = propOf(x); return { h: o.handle, name: titleOf(o) || '@' + o.handle }; }).sort(byName),
         patterns: K.patterns.map(p => ({ key: p.key, name: p.name, n: rows.filter(x => x.reasons.some(z => z.p === p.id)).length })).filter(p => p.n) };
-      // A channel, a connection or a property narrows which ratings are ranked: the latest of them is number 1, and the
+      // A channel, a connection or a listing narrows which ratings are ranked: the latest of them is number 1, and the
       // window is the latest 10, 100 or 1,000 of them. A score, a pattern or "with a task" narrows what is shown, and
       // every rating keeps the number it has: so the ones that still count are seen among those that fit.
-      const ch = low(query.channel), cn = low(String(query.connection || '').replace(/^@/, '')), pr = low(String(query.property || '').replace(/^@/, ''));
+      const ch = low(query.channel), cn = low(String(query.connection || '').replace(/^@/, '')), pr = low(String(query.listing || '').replace(/^@/, ''));
       const scope = rows.filter(x => (!query.channel || low(x.site) === (ch === '-' ? '' : ch)) && (!cn || low((conns.get(x.keeper) || {}).handle) === cn) && (!pr || low((propOf(x) || {}).handle) === pr));
       const score = RT.scoreOf(query), pat = K.byKey.get(low(query.pattern)) || null, feel = query.feel === 'praised' ? 1 : query.feel === 'lacking' ? -1 : 0, todo = query.todo === '1';
       const fit = [];
@@ -763,14 +766,22 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       return { ...head, rows: names.map(c => { const t = by.get(c) || { n: 0, sum: 0, last: 0 }; return { name: c, listings: on.get(c) || 0, ratings: t.n, rating: AVG(t.sum, t.n), last: iso(t.last) }; })
         .sort((a, b) => b.ratings - a.ratings || b.listings - a.listings || a.name.localeCompare(b.name)) };
     }
-    const by = new Map();                                    // property id → { n, sum, last, per: channel → { n, sum } }
-    for (const x of rows) { const o = propOf(x); if (!o) continue; const t = by.get(o.id) || { n: 0, sum: 0, last: 0, per: new Map() }; t.n++; t.sum += x.value; if (x.at > t.last) t.last = x.at;
-      const c = t.per.get(x.site) || { n: 0, sum: 0 }; c.n++; c.sum += x.value; t.per.set(x.site, c); by.set(o.id, t); }
-    const shown = props.filter(o => active(o) || by.has(o.id));      // an active property, and one no longer active that was rated
-    return { ...head, unplaced: rows.filter(x => !propOf(x)).length || undefined, rows: shown.map(o => { const t = by.get(o.id) || { n: 0, sum: 0, last: 0, per: new Map() };
-      return { h: o.handle, t: titleOf(o) || '@' + o.handle, where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), active: active(o) || undefined, multi: kindOfListing(o) === 'multi' || undefined,
-        ratings: t.n, rating: AVG(t.sum, t.n), last: iso(t.last), channels: [...t.per].map(([name, c]) => ({ name, ratings: c.n, rating: AVG(c.sum, c.n) })).sort((a, b) => b.ratings - a.ratings || a.name.localeCompare(b.name)) }; })
-      .sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || b.ratings - a.ratings || a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' })) };
+    // Listings (Shervin, 13 December 2026, 11:16 pm): "every listing only occupies a single line ... all the channels are
+    // reflected in each column ... the aggregate of their reviews, considering each property's last 10 reviews ... across
+    // different channels". Each listing: the average of its latest `each` ratings from every channel, and on each channel the
+    // average of its latest `each` ratings there, with how many made it. The rows are in the order of the listings' latest
+    // ratings; the columns are the channels ratings came from, the most rated first.
+    const by = new Map();                                    // listing id → { all: [values, latest first], per: channel → [values], last }
+    for (const x of rows) { const o = propOf(x); if (!o) continue; let t = by.get(o.id); if (!t) by.set(o.id, t = { all: [], per: new Map(), last: 0 });
+      if (t.all.length < each) t.all.push(x.value); const c = t.per.get(x.site || '') || []; if (c.length < each) c.push(x.value); t.per.set(x.site || '', c); if (x.at > t.last) t.last = x.at; }
+    const mean = list => list.length ? AVG(list.reduce((a, b) => a + b, 0), list.length) : null;
+    const shown = props.filter(o => active(o) || by.has(o.id));      // an active listing, and one no longer active that was rated
+    const seen = new Map(); for (const t of by.values()) for (const [c, list] of t.per) seen.set(c, (seen.get(c) || 0) + list.length);
+    return { ...head, each, eaches: RT.WINDOWS, unplaced: rows.filter(x => !propOf(x)).length || undefined, columns: [...seen].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name),
+      rows: shown.map(o => { const t = by.get(o.id) || { all: [], per: new Map(), last: 0 };
+        return { h: o.handle, t: titleOf(o) || '@' + o.handle, where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), active: active(o) || undefined, multi: kindOfListing(o) === 'multi' || undefined,
+          ratings: t.all.length, rating: mean(t.all), last: iso(t.last), per: Object.fromEntries([...t.per].map(([c, list]) => [c, { n: list.length, rating: mean(list) }])) }; })
+      .sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || (b.last || '').localeCompare(a.last || '') || a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' })) };
   }
   // For the reader (ratingsread.js): this member's ratings that are not read yet, the latest first, each with what is
   // asked about it and what a task suggested from it names; and the patterns they are mapped to

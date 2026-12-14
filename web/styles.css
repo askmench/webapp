@@ -4179,7 +4179,7 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
 .chgrid tbody td.chg-c[data-chcell] { cursor: pointer; }
 .chgrid tbody td.chg-c[data-chcell]:hover, .chgrid tbody td.chg-c[data-chcell]:focus-visible { box-shadow: inset 0 0 0 1.5px var(--muted); outline: none; }
 .chg-c.na span { font-size: 10px; font-weight: 700; letter-spacing: .02em; color: var(--muted); }
-.chg-c.na.set span { color: var(--ink); text-decoration: underline dotted; text-underline-offset: 2px; }
+.chg-c.na.set span { text-decoration: underline dotted; text-underline-offset: 2px; }
 .chg-c.none.miss span { color: var(--red); font-weight: 700; }
 .chg-c.forced span::after { content: ''; display: inline-block; width: 4px; height: 4px; margin-left: 2px; border-radius: 50%; background: var(--ink); vertical-align: top; }
 .chkey .chg-c.na { font-size: 13px; }
@@ -4240,3 +4240,24 @@ dialog.chdlg { white-space: normal; }
 .lawho > span { display: flex; flex-direction: column; min-width: 0; }
 .lawho b, .lawho small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lawho:hover b { text-decoration: underline; }
+/* Reviews, Listings: a line a listing, a column a channel, its name upright (13 December 2026) */
+.rtgrid table { width: auto; }
+.rtgrid th.rtgl { max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.rtgrid thead th.rtgl { vertical-align: bottom; }
+.rtgrid th.rtgh { vertical-align: bottom; text-align: center; padding: 6px 4px; min-width: 40px; }
+.rtgrid .chv { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 600; color: var(--ink); white-space: nowrap; }
+.rtgrid td.rtgc { text-align: center; padding: 3px 4px; }
+.rtgrid td.rtgc a { display: inline-flex; align-items: baseline; border-radius: 6px; padding: 1px 2px; color: inherit; }
+.rtgrid td.rtgc a:hover { background: var(--hover); }
+.rtgrid td.rtgc .rtscore { min-width: 2.2em; font-size: 14px; }
+.rtgrid td.rtgc sup { font-size: 10px; color: var(--muted); margin-left: 1px; }
+.rtgrid td.rtgc.all { border-right: 1px solid var(--line); }
+.rtgrid tbody tr > * { padding-top: 3px; padding-bottom: 3px; }
+/* Channels: N/A counts nowhere, but its colour and ring still say how the listing stands (13 December 2026, 11:24 pm) */
+.chg-c.na span { display: inline-block; border-radius: 5px; padding: 1px 3px; }
+.chg-c.na.na-live span { color: var(--green); }
+.chg-c.na.na-attention span { color: #dd8a0b; }
+.chg-c.na.na-off span, .chg-c.na.na-gone span { color: var(--red); }
+.chg-c.na.naq30 span { box-shadow: 0 0 0 1.5px #dd8a0b; }
+.chg-c.na.naq90 span { box-shadow: 0 0 0 1.5px var(--red); }
+.chkey .chg-c.na span { font-size: 10px; }

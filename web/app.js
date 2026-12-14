@@ -7422,8 +7422,8 @@
   // line in the list says where those end, and the ratings under it no longer count. A rating, a pattern or "with a
   // suggested task" narrows what is shown, and each rating keeps its number. A rating opens on what it is tied to (its
   // property, reservation and guest), why it was given, and the tasks suggested from it.
-  const RT_KEYS = ['tab', 'channel', 'connection', 'property', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo'];
-  const rt = { q: { tab: 'ratings', channel: '', connection: '', property: '', window: '', min: '', max: '', below: '', pattern: '', feel: '', todo: '' }, eye: null, turn: 0, lined: false, size: 100, poll: 0 };
+  const RT_KEYS = ['tab', 'channel', 'connection', 'listing', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo'];
+  const rt = { q: { tab: 'ratings', channel: '', connection: '', listing: '', window: '', min: '', max: '', below: '', pattern: '', feel: '', todo: '' }, eye: null, turn: 0, lined: false, size: 100, poll: 0 };
   const rtTen = v => v === null || v === undefined ? '–' : (Math.round(v * 10) / 10).toFixed(1);
   // The app's main number as a share of a perfect 10 (Shervin, 13 December 2026, 4:24 pm: "Instead of 8.1, for example,
   // show it as 81% ... change the very top review score to a percentage as well, but leave everything else below that
@@ -7432,7 +7432,9 @@
   const rtPct = v => v === null || v === undefined ? '–' : Math.round(v * 10) + '%';
   const rtScore = (v, cls, said = rtTen) => '<span class="rtscore' + (cls ? ' ' + cls : '') + (v === null || v === undefined ? ' none' : v >= 9 ? ' hi' : v >= 8 ? ' mid' : ' lo') + '">' + said(v) + '</span>';
   const rtDay = t => { if (!t) return ''; try { return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return ''; } };
-  const rtQuery = (extra = {}) => { const o = { ...rt.q, ...extra }, sp = new URLSearchParams(); for (const k of [...RT_KEYS, 'skip']) if (o[k] && !(k === 'tab' && o[k] === 'ratings') && !(k === 'window' && String(o[k]) === '100')) sp.set(k, o[k]); const t = sp.toString(); return t ? '?' + t : ''; };
+  // the window a tab takes when none is chosen: each listing's latest 10 on Listings, the latest 100 elsewhere
+  const rtWinOf = tab => tab === 'listings' ? '10' : '100';
+  const rtQuery = (extra = {}) => { const o = { ...rt.q, ...extra }, sp = new URLSearchParams(); for (const k of [...RT_KEYS, 'skip']) if (o[k] && !(k === 'tab' && o[k] === 'ratings') && !(k === 'window' && String(o[k]) === rtWinOf(o.tab))) sp.set(k, o[k]); const t = sp.toString(); return t ? '?' + t : ''; };
   const rtChip = z => '<i class="rtchip ' + (z.feel > 0 ? 'praise' : 'lack') + '" title="' + esc(z.feel > 0 ? Tx('SayPraised3alh', "Praised: {}", z.name) : Tx('SayLacking88w3', "Lacking: {}", z.name)) + '">' + (z.cover && !/\bfa-/.test(z.cover) ? '<span aria-hidden="true">' + esc(z.cover) + '</span>' : '') + esc(z.name) + '</i>';
   // the line that says where the ratings that count end: drawn once, before the first rating past the window
   const rtLine = () => '<li class="rtline" role="separator"><span>' + Hx('SayUpToHereTheLatestRatingsTheyMakeUpYourRating4h2z', "Up to here, the latest {} ratings: they make up your rating. From here down, a rating no longer counts toward it.", n(rt.size)) + '</span></li>';
@@ -7440,7 +7442,7 @@
     const line = !x.counts && !rt.lined ? rtLine() : ''; if (!x.counts) rt.lined = true;
     const what = x.counts ? Tx('SayNumberByWhenItWasReceivedItCountsTowardYourR44x4', "Number {} by when it was received. It counts toward your rating", n(x.rank)) : Tx('SayNumberByWhenItWasReceivedItNoLongerCountsTow2rnp', "Number {} by when it was received. It no longer counts toward your rating", n(x.rank));
     return line + '<li' + (x.counts ? '' : ' class="rtpast"') + '><div class="rtrow" role="button" tabindex="0" data-rtopen="' + esc(x.tag) + '"><span class="rtrank" title="' + esc(what) + '" aria-label="' + esc(what) + '">' + n(x.rank) + '</span>' + rtScore(x.rating)
-      + '<span class="rtwho"><b>' + esc(x.property ? x.property.t : Tx('SayNoPropertyNamed', "No property named")) + '</b>'
+      + '<span class="rtwho"><b>' + esc(x.listing ? x.listing.t : Tx('SayNoListingNamed', "No listing named")) + '</b>'
       + '<small>' + [x.channel, x.guest, x.reservation && x.reservation.code, rtDay(x.at)].filter(Boolean).map(esc).join(' · ') + '</small>' + (x.words ? '<span class="rtwords">' + esc(x.words) + '</span>' : '')
       + (x.reasons.length ? '<span class="rtwhy">' + x.reasons.map(rtChip).join('') + '</span>' : '')
       + (x.open ? '<span class="rttask">' + icon('lightbulb') + '<span>' + esc(x.tasks[0].title) + (x.open > 1 ? ' <small>' + Hx('SayAndMore9k2r', "and {} more", n(x.open - 1)) + '</small>' : '') + '</span></span>' : '')
@@ -7449,7 +7451,7 @@
   }
   const rtMore = r => r.more ? '<div class="rtmore" data-rtmore="' + r.more + '" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>' : '';
   function rtList(r) {
-    const q = rt.q, shown = q.min || q.max || q.below || q.pattern || q.todo, any = shown || q.channel || q.connection || q.property;
+    const q = rt.q, shown = q.min || q.max || q.below || q.pattern || q.todo, any = shown || q.channel || q.connection || q.listing;
     rt.lined = false; rt.size = r.window;
     const lead = shown ? Hx('SayOfRatingsFitAveragingAmongTheLatestWhichMake1dv9', "{} of {} ratings fit, averaging {}. Among the latest {}, which make up your rating: {}.", '<b>' + n(r.total) + '</b>', n(r.of), '<b>' + rtTen(r.average) + '</b>', n(r.window), '<b>' + n(r.inWindow) + '</b>')
       : Hx('SayRatingsRankedByWhenTheyWereReceivedTheLatest7ikl', "{} ratings, ranked by when they were received: the latest is number 1.", '<b>' + n(r.total) + '</b>') + (r.of > r.window ? ' ' + Hx('SayTheLatestMakeUpYourRating4dd4', "The latest {} make up your rating.", n(r.window)) : '');
@@ -7461,7 +7463,7 @@
   const rtScoreNow = q => q.below ? 'lt' + q.below : q.min && q.max ? (q.min === q.max ? 'eq' + q.min : 'range') : q.min ? 'ge' + q.min : q.max ? 'range' : '';
   const rtScoreSet = v => v === 'range' ? { min: rt.q.min && rt.q.min !== rt.q.max ? rt.q.min : '1', max: rt.q.max && rt.q.min !== rt.q.max ? rt.q.max : '8', below: '' } : /^ge\d+$/.test(v) ? { min: v.slice(2), max: '', below: '' } : /^lt\d+$/.test(v) ? { min: '', max: '', below: v.slice(2) } : /^eq\d+$/.test(v) ? { min: v.slice(2), max: v.slice(2), below: '' } : { min: '', max: '', below: '' };
   function rtFilters(r) {
-    const f = r.filters || { channels: [], connections: [], properties: [], patterns: [] }, q = rt.q, opt = (v, label, on) => '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + label + '</option>';
+    const f = r.filters || { channels: [], connections: [], listings: [], patterns: [] }, q = rt.q, opt = (v, label, on) => '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + label + '</option>';
     const sel = (name, every, list, now) => '<select class="field" name="' + name + '" aria-label="' + every + '">' + opt('', every, !now) + list.map(x => opt(x.v, esc(x.label) + (x.n === undefined ? '' : ' (' + n(x.n) + ')'), low(now) === low(x.v))).join('') + '</select>';
     const now = rtScoreNow(q), group = (label, list) => '<optgroup label="' + label + '">' + list.map(x => opt(x[0], x[1], now === x[0])).join('') + '</optgroup>';
     const score = '<select class="field" name="score" aria-label="' + Hx('SayEveryRating', "Every rating") + '">' + opt('', Hx('SayEveryRating', "Every rating"), !now)
@@ -7473,17 +7475,21 @@
       + (now === 'range' ? '<span class="rtrange"><input class="field" type="number" name="min" min="1" max="10" step="1" value="' + esc(q.min || '1') + '" aria-label="' + Hx('SayFromThisRating', "From this rating") + '"><span>' + Hx('SayTo81va', "to") + '</span><input class="field" type="number" name="max" min="1" max="10" step="1" value="' + esc(q.max || '10') + '" aria-label="' + Hx('SayToThisRating', "To this rating") + '"></span>' : '');
     const pats = f.patterns || [], pat = pats.length ? '<select class="field" name="pattern" aria-label="' + Hx('SayEveryPattern', "Every pattern") + '">' + opt('', Hx('SayEveryPattern', "Every pattern"), !q.pattern)
       + pats.flatMap(x => [opt(x.key + ':lacking', esc(x.name) + ': ' + Hx('SayLacking6t0b', "lacking"), q.pattern === x.key && q.feel !== 'praised'), opt(x.key + ':praised', esc(x.name) + ': ' + Hx('SayPraised5yo5', "praised"), q.pattern === x.key && q.feel === 'praised')]).join('') + '</select>' : '';
-    const set = q.channel || q.connection || q.property || now || q.pattern || q.todo;
+    const set = q.channel || q.connection || q.listing || now || q.pattern || q.todo;
     return '<form class="pfbarq rtf" id="rtf" autocomplete="off"><div class="pfrow">' + score
       + sel('channel', Hx('SayEveryChannel', "Every channel"), f.channels.map(x => ({ v: x.name || '-', label: x.name || Tx('SayNoChannelNamed', "No channel named"), n: x.n })), q.channel)
       + sel('connection', Hx('SayEveryConnection', "Every connection"), f.connections.map(x => ({ v: x.h, label: x.name, n: x.n })), q.connection)
-      + sel('property', Hx('SayEveryProperty', "Every property"), f.properties.map(x => ({ v: x.h, label: x.name, n: x.n })), q.property) + pat
+      + sel('listing', Hx('SayEveryListing', "Every listing"), (f.listings || []).map(x => ({ v: x.h, label: x.name, n: x.n })), q.listing) + pat
       + (pats.length ? '<label class="rttodo"><input type="checkbox" name="todo" value="1"' + (q.todo ? ' checked' : '') + '><span>' + Hx('SayWithASuggestedTask', "With a suggested task") + '</span></label>' : '')
       + (set ? '<button type="button" class="btn small line" data-rtclear>' + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div></form>';
   }
-  // the three windows: how many of the latest ratings are averaged, each with what it comes to
-  const rtWindows = r => '<div class="rtwin" role="group" aria-label="' + Hx('SayHowManyOfTheLatestRatingsMakeUpTheRating', "How many of the latest ratings make up the rating") + '">' + (r.windows || []).map(w => '<a data-keep href="' + urlOf('channels') + rtQuery({ window: String(w.size), skip: '' }) + '"' + (w.size === r.window ? ' aria-current="true"' : '') + '><span>' + Hx('SayLast31pm', "Last {}", n(w.size)) + '</span><b>' + rtTen(w.rating) + '</b>'
-    + (w.of < w.size ? '<small>' + Hx('SaySoFar8eco', "{} so far", n(w.of)) + '</small>' : '') + '</a>').join('') + '</div>';
+  // The three windows: how many of the latest ratings are averaged, each with what it comes to. They stand under the tabs
+  // (Shervin, 13 December 2026, 11:16 pm), and on Listings they are how many of each listing's own latest ratings count.
+  function rtWindows(r) {
+    if (r.tab === 'listings') return '<div class="rtwin" role="group" aria-label="' + Hx('SayHowManyOfEachListingsLatestRatingsAreAverage6a1z', "How many of each listing's latest ratings are averaged") + '">' + (r.eaches || []).map(k => '<a data-keep href="' + urlOf('channels') + rtQuery({ tab: 'listings', window: String(k), skip: '' }) + '"' + (k === r.each ? ' aria-current="true"' : '') + '><span>' + Hx('SayLastPerListing66xv', "Last {} per listing", n(k)) + '</span></a>').join('') + '</div>';
+    return '<div class="rtwin" role="group" aria-label="' + Hx('SayHowManyOfTheLatestRatingsMakeUpTheRating', "How many of the latest ratings make up the rating") + '">' + (r.windows || []).map(w => '<a data-keep href="' + urlOf('channels') + rtQuery({ window: String(w.size), skip: '' }) + '"' + (w.size === r.window ? ' aria-current="true"' : '') + '><span>' + Hx('SayLast31pm', "Last {}", n(w.size)) + '</span><b>' + rtTen(w.rating) + '</b>'
+      + (w.of < w.size ? '<small>' + Hx('SaySoFar8eco', "{} so far", n(w.of)) + '</small>' : '') + '</a>').join('') + '</div>';
+  }
   // Perfect and imperfect (Shervin, 11 December, 6:44 pm): how many of the latest that count are a 10 out of 10, and how
   // many are anything else. The goal is always a 10, so the two stand at the top; a press on one shows those ratings.
   function rtMix(r) {
@@ -7553,7 +7559,7 @@
     let r = null; try { r = await ask('/api/channels/one?rating=' + encodeURIComponent(tag) + (rt.q.window ? '&window=' + rt.q.window : '')); } catch (e) { r = null; }
     if (!r || !r.rating) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     const x = r.rating, row = (label, val) => val ? '<div><dt>' + label + '</dt><dd>' + val + '</dd></div>' : '';
-    const ties = '<dl class="rtties">' + row(Hx('SayProperty', "Property"), x.property ? rtAt(x.property.h, x.property.t) : '<span class="dim">' + Hx('SayNoneNamed', "None named") + '</span>')
+    const ties = '<dl class="rtties">' + row(Hx('SayListing', "Listing"), x.listing ? rtAt(x.listing.h, x.listing.t) : '<span class="dim">' + Hx('SayNoneNamed', "None named") + '</span>')
       + row(Hx('SayReservation', "Reservation"), x.reservation ? rtAt(x.reservation.h, x.reservation.code || '@' + x.reservation.h) + (x.reservation.from ? ' <small class="dim">' + esc(x.reservation.from) + ' – ' + esc(x.reservation.to) + '</small>' : '') : '<span class="dim">' + (r.tied === false ? Hx('SayStillBeingRead', "Still being read") : Hx('SayNoneNamed', "None named")) + '</span>')
       + row(Hx('SayGuest', "Guest"), x.person ? rtAt(x.person.h, x.person.name) : x.guest ? esc(x.guest) : '<span class="dim">' + (r.tied === false ? Hx('SayStillBeingRead', "Still being read") : Hx('SayNoneNamed', "None named")) + '</span>')
       + row(Hx('SayChannel', "Channel"), esc(x.channel || '')) + row(Hx('SayReceived', "Received"), esc(rtDay(x.at)))
@@ -7580,10 +7586,25 @@
       + r.rows.map(x => '<tr><th scope="row">' + to('connection', x.h, x.name) + '<small>' + esc(x.app) + '</small></th><td class="num">' + num$(x) + '</td><td class="num">' + rtScore(x.rating) + '</td><td class="num">' + last(x) + '</td></tr>').join('') + '</tbody></table></div>';
     if (r.tab === 'channels') return '<div class="pftable rttab"><table>' + th([[Hx('SayChannel', "Channel")], [Hx('SayActiveListings', "Active listings"), 1], [tot, 1], [avg, 1], [latest, 1]]) + '<tbody>'
       + r.rows.map(x => '<tr><th scope="row">' + to('channel', x.name || '-', x.name || Tx('SayNoChannelNamed', "No channel named")) + '</th><td class="num">' + n(x.listings) + '</td><td class="num">' + num$(x) + '</td><td class="num">' + rtScore(x.rating) + '</td><td class="num">' + last(x) + '</td></tr>').join('') + '</tbody></table></div>';
-    return '<div class="pftable rttab"><table>' + th([[Hx('SayProperty', "Property")], [tot, 1], [avg, 1], [Hx('SayAverageOnEachChannel', "Average on each channel")], [latest, 1]]) + '<tbody>'
-      + r.rows.map(x => '<tr' + (x.active ? '' : ' class="off"') + '><th scope="row">' + to('property', x.h, x.t) + '<small>' + esc([x.where, x.multi ? Tx('SayMultiUnit5nk1', "Multi-unit") : '', x.active ? '' : Tx('SayNotActive', "Not active")].filter(Boolean).join(' · ')) + '</small></th><td class="num">' + num$(x) + '</td><td class="num">' + rtScore(x.rating) + '</td>'
-        + '<td><span class="rtper">' + (x.channels.length ? x.channels.map(c => '<span>' + esc(c.name || Tx('SayNoChannelNamed', "No channel named")) + ' <b>' + rtTen(c.rating) + '</b> <small>' + n(c.ratings) + '</small></span>').join('') : '<span class="dim">' + Hx('SayNoneYet', "None yet") + '</span>') + '</span></td><td class="num">' + last(x) + '</td></tr>').join('')
-      + '</tbody></table></div>' + (r.unplaced ? '<p class="hint pad">' + Hx('SayRatingsNameNoPropertyYourConnectionsBroughtI9y73', "{} ratings name no property your connections brought in. They are in the list, and count in the average.", n(r.unplaced)) + '</p>' : '');
+    return rtGrid(r);
+  }
+  // Listings (Shervin, 13 December 2026, 11:16 pm): one line a listing, a column a channel with its name standing upright,
+  // and in each cell the average of that listing's latest ratings there; the first number is of its latest from every
+  // channel. A cell leads to those ratings.
+  function rtGrid(r) {
+    const cols = r.columns || [], each = r.each || 10, none = '<span class="dim">–</span>';
+    const to = (x, ch) => urlOf('channels') + '?' + new URLSearchParams({ listing: x.h, ...(ch === undefined ? {} : { channel: ch || '-' }) });
+    // `ch` undefined: the listing's latest from every channel
+    const cell = (x, ch, c) => { if (!c || !c.n) return '<td class="rtgc' + (ch === undefined ? ' all' : '') + '">' + none + '</td>';
+      const where = ch === undefined ? Tx('SayEveryChannel1laz', "every channel") : ch || Tx('SayNoChannelNamed', "No channel named"), said = Tx('SayOutOf10TheAverageOfItsLatest137z', "{}, {}: {} out of 10, the average of its latest {}", x.t, where, rtTen(c.rating), n(c.n));
+      return '<td class="rtgc' + (ch === undefined ? ' all' : '') + '"><a href="' + to(x, ch) + '" title="' + esc(said) + '" aria-label="' + esc(said) + '">' + rtScore(c.rating) + (c.n < each ? '<sup>' + n(c.n) + '</sup>' : '') + '</a></td>'; };
+    const head = '<thead><tr><th scope="col" class="rtgl">' + Hx('SayListing', "Listing") + '</th><th scope="col" class="rtgh"><span class="chv">' + Hx('SayEveryChannel', "Every channel") + '</span></th>'
+      + cols.map(c => '<th scope="col" class="rtgh"><span class="chv">' + esc(c || Tx('SayNoChannelNamed', "No channel named")) + '</span></th>').join('') + '</tr></thead>';
+    return '<p class="pfrsum rtsum">' + Hx('SayEachListingsAverageOverItsLatestRatingsFirst9g3y', "Each listing's average over its latest {} ratings: first from every channel, then on each channel. A small number is how many there are when there are fewer.", n(each)) + '</p>'
+      + '<div class="pftable rttab rtgrid"><table>' + head + '<tbody>'
+      + r.rows.map(x => '<tr' + (x.active ? '' : ' class="off"') + '><th scope="row" class="rtgl"><a href="' + to(x) + '" title="' + esc([x.t, x.where, x.multi ? Tx('SayMultiUnit5nk1', "Multi-unit") : '', x.active ? '' : Tx('SayNotActive', "Not active"), x.last ? Tx('SayLatestRating18fo', "Latest rating {}", rtDay(x.last)) : ''].filter(Boolean).join(' · ')) + '">' + esc(x.t) + '</a></th>'
+        + cell(x, undefined, { n: x.ratings, rating: x.rating }) + cols.map(c => cell(x, c, (x.per || {})[c])).join('') + '</tr>').join('')
+      + '</tbody></table></div>' + (r.unplaced ? '<p class="hint pad">' + Hx('SayRatingsNameNoListingYourConnectionsBroughtIn3ooc', "{} ratings name no listing your connections brought in. They are in the Ratings list, and count in the average at the top.", n(r.unplaced)) + '</p>' : '');
   }
   // more of the list, read when its end comes near the screen
   function rtWatch() {
@@ -7606,28 +7627,31 @@
     document.title = W('Channels') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     const at = new URLSearchParams(location.search), num = k => /^\d{1,2}(\.\d)?$/.test(at.get(k) || '') ? at.get(k) : '';
-    rt.q = { tab: ['connections', 'channels', 'properties', 'patterns'].includes(at.get('tab')) ? at.get('tab') : 'ratings', channel: at.get('channel') || '', connection: at.get('connection') || '', property: at.get('property') || '',
-      window: ['10', '1000'].includes(at.get('window')) ? at.get('window') : '', min: num('min'), max: num('max'), below: num('below'), pattern: (at.get('pattern') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40), feel: at.get('feel') === 'praised' ? 'praised' : at.get('feel') === 'lacking' ? 'lacking' : '', todo: at.get('todo') === '1' ? '1' : '' };
+    const tab = at.get('tab') === 'properties' ? 'listings' : ['connections', 'channels', 'listings', 'patterns'].includes(at.get('tab')) ? at.get('tab') : 'ratings';
+    rt.q = { tab, channel: at.get('channel') || '', connection: at.get('connection') || '', listing: at.get('listing') || at.get('property') || '',
+      window: ['10', '100', '1000'].includes(at.get('window')) && at.get('window') !== rtWinOf(tab) ? at.get('window') : '', min: num('min'), max: num('max'), below: num('below'), pattern: (at.get('pattern') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40), feel: at.get('feel') === 'praised' ? 'praised' : at.get('feel') === 'lacking' ? 'lacking' : '', todo: at.get('todo') === '1' ? '1' : '' };
     rt.turn++;
     const r = await get('/api/channels' + rtQuery());
     if (r && r.loading) return pfLoading('Channels', 'channels', r);
     if (!r || r.none) return pfNone('Channels');
-    const roll = r.rolling || {}, tabs = [['ratings', Hx('SayRatings', "Ratings")], ['patterns', Hx('SayPatterns', "Patterns")], ['connections', esc(W('PMSConnections'))], ['channels', Hx('SayChannels', "Channels")], ['properties', Hx('SayProperties', "Properties")]];
+    // (Shervin, 13 December 2026, 11:16 pm: "1. Ratings 2. Listings 3. Patterns")
+    const roll = r.rolling || {}, tabs = [['ratings', Hx('SayRatings', "Ratings")], ['listings', esc(W('Listings'))], ['patterns', Hx('SayPatterns', "Patterns")], ['connections', esc(W('PMSConnections'))], ['channels', Hx('SayChannels', "Channels")]];
     const headline = '<div class="rthead">' + rtScore(roll.rating, 'big', rtPct) + '<p>' + (roll.of ? (roll.of < r.window ? Hx('SayTheAverageOfTheRatingsThereAreSoFarItBecomes8lqv', "The average of the {} ratings there are so far{}. It becomes the average of the latest {} once there are more.", n(roll.of), r.narrowed ? ' ' + Hx('SayThatTheseFiltersKeep1sn4', "that these filters keep") : '', n(r.window))
         : r.narrowed ? Hx('SayTheAverageOfTheLatestRatingsThatTheseFilters1ben', "The average of the latest {} ratings that these filters keep. {} of them in all.", n(r.window), n(roll.total))
         : Hx('SayTheAverageOfTheLatestRatingsOfTheListingsGen9wap', "The average of the latest {} ratings of the listings Genie is on for, from every channel. {} ratings in all.", n(r.window), n(roll.total)))
       : r.genie === 0 ? Hx('SayGenieIsOnForNoListingYetTurnItOnInRatingsAre90uv', "Genie is on for no listing yet. Turn it on in {}: ratings are counted for the listings Genie is on for.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>')
-      : Hx('SayNoRatingsYetTheyComeFromTheGuestReviewsYourC1809', "No ratings yet. They come from the guest reviews your connections bring in: set Guest Reviews to Read for them in {}.", '<a class="at" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>')) + '</p></div>' + (roll.of ? rtMix(r) + rtWindows(r) + rtSpread(r) : '');
-    const keep = rt.q.window ? '&window=' + rt.q.window : '';
-    const bar = '<div class="tabs rttabs" role="tablist">' + tabs.map(t => '<a data-keep role="tab" href="' + urlOf('channels') + (t[0] === 'ratings' ? (keep ? '?' + keep.slice(1) : '') : '?tab=' + t[0] + keep) + '"' + (t[0] === r.tab ? ' aria-current="page"' : '') + '><span>' + t[1] + '</span></a>').join('') + '</div>';
+      : Hx('SayNoRatingsYetTheyComeFromTheGuestReviewsYourC1809', "No ratings yet. They come from the guest reviews your connections bring in: set Guest Reviews to Read for them in {}.", '<a class="at" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>')) + '</p></div>' + (roll.of ? rtMix(r) + rtSpread(r) : '');
+    // a window chosen on Listings is of each listing, so it is not carried to another tab, nor theirs to it
+    const keep = rt.q.window && r.tab !== 'listings' ? '&window=' + rt.q.window : '';
+    const bar = '<div class="tabs rttabs" role="tablist">' + tabs.map(t => '<a data-keep role="tab" href="' + urlOf('channels') + (t[0] === 'ratings' ? (keep ? '?' + keep.slice(1) : '') : '?tab=' + t[0] + (t[0] === 'listings' ? '' : keep)) + '"' + (t[0] === r.tab ? ' aria-current="page"' : '') + '><span>' + t[1] + '</span></a>').join('') + '</div>';
     ready = () => { rtWatch(); rtPoll(); };
-    return appHead('Channels') + '<div class="pf rt">' + headline + bar + rtReadBar(r) + (r.tab === 'ratings' ? rtFilters(r) + '<div id="rtout">' + rtList(r) + '</div>' : r.tab === 'patterns' ? rtPatterns(r) : r.rows.length ? rtTable(r) : empty(Tx('SayNothingHere', "Nothing here"), '')) + '</div>';
+    return appHead('Channels') + '<div class="pf rt">' + headline + bar + (roll.of ? rtWindows(r) : '') + rtReadBar(r) + (r.tab === 'ratings' ? rtFilters(r) + '<div id="rtout">' + rtList(r) + '</div>' : r.tab === 'patterns' ? rtPatterns(r) : r.rows.length ? rtTable(r) : empty(Tx('SayNothingHere', "Nothing here"), '')) + '</div>';
   };
   document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-rtopen]')) { e.preventDefault(); rtOpen(e.target.dataset.rtopen); } });
   // a filter chosen: the page at that address, so it can be kept, sent, and gone back from
   document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('#rtf'); if (!f) return; const d = new FormData(f), score = d.get('score') || '', pat = String(d.get('pattern') || '').split(':');
     const range = score === 'range' && rtScoreNow(rt.q) === 'range' && d.get('min') !== null ? { min: String(d.get('min') || '1'), max: String(d.get('max') || '10'), below: '' } : rtScoreSet(score);
-    go(urlOf('channels') + rtQuery({ tab: 'ratings', channel: d.get('channel') || '', connection: d.get('connection') || '', property: d.get('property') || '', ...range, pattern: pat[0] || '', feel: pat[0] ? pat[1] || 'lacking' : '', todo: d.get('todo') ? '1' : '', skip: '' }), true); });
+    go(urlOf('channels') + rtQuery({ tab: 'ratings', channel: d.get('channel') || '', connection: d.get('connection') || '', listing: d.get('listing') || '', ...range, pattern: pat[0] || '', feel: pat[0] ? pat[1] || 'lacking' : '', todo: d.get('todo') ? '1' : '', skip: '' }), true); });
   document.addEventListener('click', async e => {
     if (!e.target.closest) return;
     if (e.target.closest('[data-rtclear]')) { e.preventDefault(); return go(urlOf('channels') + (rt.q.window ? '?window=' + rt.q.window : ''), true); }
@@ -7894,14 +7918,18 @@
   const chNaWhy = (x, name, e) => e.na === 'set' ? Tx('SayNotApplicableSetByHand382l', "Not applicable: set by hand") : Tx('SayNotApplicableTakesOnlyAndThisListingIs025g', "Not applicable: {} takes only {}, and this listing is {}", chName(name), (chOf(name).takes || []).join(', '), x.room || Tx('SayAnotherRoomType9s8a', "another room type"));
   function chSaid(x, name) {
     const c = x.channels.find(k => k.name === name), e = (x.cell || {})[name] || {};
-    if (e.na) return chName(name) + ': ' + chNaWhy(x, name, e);
+    // not applicable still says how the listing stands there (Shervin, 13 December 2026, 11:24 pm)
+    if (e.na) return [chName(name) + ': ' + chNaWhy(x, name, e), c ? chState(c) : Tx('SayNotOnIt061c', "not on it"), c && c.last ? Tx('SayLastReservation3lrr', "last reservation {}", pfDay(c.last, true)) : ''].filter(Boolean).join(' · ');
     if (!c) return Tx('SayNotFoundIsNotOn8m9j', "Not found: {} is not on {}", x.t, chName(name)) + (e.counts ? ' · ' + Tx('SayMissingItCountsAgainstTheScore09h7', "missing: it counts against the score") : '');
     return [chName(name) + ': ' + chState(c), chWhy(c), c.unit ? Tx('SayThroughItsUnit8nzx', "through its unit {}", c.unit) : '', c.last ? Tx('SayLastReservation3lrr', "last reservation {}", pfDay(c.last, true)) : '', c.ahead ? Tx('SayConfirmedStaysAhead7nv4', "{} confirmed stays ahead", n(c.ahead)) : ''].filter(Boolean).join(' · ');
   }
   function chCell(x, name) {
     const c = x.channels.find(k => k.name === name), e = (x.cell || {})[name] || {}, said = chSaid(x, name), pk = chx.pick.has(x.h + '|' + name), dim = (chCounts(name) ? '' : ' choff') + (pk ? ' chpicked' : '');
     const at = ' data-chcell="' + esc(x.h) + '" data-chname="' + esc(name) + '" tabindex="0" role="button" aria-pressed="' + pk + '"';
-    if (e.na) return '<td class="chg-c na' + (e.na === 'set' ? ' set' : '') + dim + '"' + at + ' aria-label="' + esc(said) + '"><span>' + Hx('SayNA3wz7', "N/A") + '</span></td>';
+    // N/A (Shervin, 13 December 2026, 11:24 pm): "stop counting it towards the general statistics, but still show the actual
+    // listing status color through the not applicable color": green where it is live, amber where it needs attention, red
+    // where it is not live or not on the channel, and the same ring as a live dot where no reservation came in 30 or 90 days
+    if (e.na) return '<td class="chg-c na na-' + (c ? c.state : 'gone') + (c && c.state === 'live' && c.quiet ? ' naq' + c.quiet : '') + (e.na === 'set' ? ' set' : '') + dim + '"' + at + ' aria-label="' + esc(said) + '"><span>' + Hx('SayNA3wz7', "N/A") + '</span></td>';
     if (!c) return '<td class="chg-c none' + (e.counts ? ' miss' : '') + dim + '"' + at + ' aria-label="' + esc(said) + '"><span>–</span></td>';
     // the dot alone (Shervin, 13 December 2026, 11:11 pm): the average of the reviews a PMS brought in from past stays is not
     // the rating the live listing shows on its channel, so it is not shown as one. (From 11 December a rating stood for the dot.)
@@ -7932,7 +7960,7 @@
       return '<tr><th scope="row"><a class="chg-l" href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '" title="' + esc(x.t + (meta ? ' · ' + meta : '')) + '">' + esc(x.t) + '</a></th><td class="chg-t live' + (x.live ? '' : ' zero') + '">' + n(x.live) + '</td><td class="chg-t need' + (need ? '' : ' zero') + '">' + chNeedBtn(need, '', x.h, Tx('SayWhatNeedsAttentionOn1jgt', "What needs attention on {}", x.t)) + '</td>' + cols.map(c => chCell(x, c)).join('') + '</tr>'; };
     return '<div class="chgrid' + (tucked ? ' tucked' : '') + '"><table>' + head + '<tbody>' + (tucked ? '' : all) + shown.map(row).join('') + '</tbody></table></div>'
       + (tucked ? '' : '<p class="chkey"><span class="chg-c live"><i class="chdot"></i>' + Hx('SayLive', "Live") + '</span><span class="chg-c live quiet q' + r.soonDays + '"><i class="chdot"></i>' + Hx('SayLiveNoReservationInDays6qwk', "Live, no reservation in {} days", r.soonDays) + '</span><span class="chg-c live quiet q' + r.quietDays + '"><i class="chdot"></i>' + Hx('SayLiveNoReservationInDays6qwk', "Live, no reservation in {} days", r.quietDays) + '</span><span class="chg-c attention"><i class="chdot"></i>' + Hx('SayNeedsAttentionThePMSDoesNotCallItLive03dk', "Needs attention: the PMS does not call it live") + '</span><span class="chg-c off"><i class="chdot"></i>' + Hx('SayConnectedNotLive334x', "Connected, not live") + '</span>'
-        + '<span class="chg-c none miss">– ' + Hx('SayMissingNotOnAChannelThatCountsAndCountedAgai75wl', "Missing: not on a channel that counts, and counted against the score") + '</span><span class="chg-c na">' + Hx('SayNA3wz7', "N/A") + ' ' + Hx('SayNotApplicableCountedNowhere5hdf', "Not applicable: counted nowhere") + '</span>'
+        + '<span class="chg-c none miss">– ' + Hx('SayMissingNotOnAChannelThatCountsAndCountedAgai75wl', "Missing: not on a channel that counts, and counted against the score") + '</span><span class="chg-c na na-live"><span>' + Hx('SayNA3wz7', "N/A") + '</span> ' + Hx('SayNotApplicableCountedNowhereItsColourAndRingS5zhx', "Not applicable: counted nowhere, its colour and ring still say how the listing stands") + '</span>'
         + '<span class="dim">' + Hx('SayRestOnACellForItsLastReservationsPressCellsT266h', "Rest on a cell for its last reservations. Press cells to pick them, then change them together in the bar at the foot. Press a number that needs attention for the listings behind it.") + '</span></p>');
   }
   function chFilters() {
@@ -8000,7 +8028,7 @@
   // channel, and the last three with their dates, guest and total; the latest booked first
   function chInfo(x, name) {
     const c = x.channels.find(k => k.name === name), e = (x.cell || {})[name] || {}, list = e.recent || [];
-    const state = e.na ? chNaWhy(x, name, e) : c ? [chState(c), chWhy(c), c.unit ? Tx('SayThroughItsUnit8nzx', "through its unit {}", c.unit) : ''].filter(Boolean).join(' · ') : Tx('SayNotOn5aqg', "Not on {}", chName(name)) + (e.counts ? ' · ' + Tx('SayMissingItCountsAgainstTheScore09h7', "missing: it counts against the score") : '');
+    const state = e.na ? [chNaWhy(x, name, e), c ? chState(c) : Tx('SayNotOnIt061c', "not on it")].join(' · ') : c ? [chState(c), chWhy(c), c.unit ? Tx('SayThroughItsUnit8nzx', "through its unit {}", c.unit) : ''].filter(Boolean).join(' · ') : Tx('SayNotOn5aqg', "Not on {}", chName(name)) + (e.counts ? ' · ' + Tx('SayMissingItCountsAgainstTheScore09h7', "missing: it counts against the score") : '');
     return '<p class="chpst"><b>' + esc(x.t) + '</b> · ' + esc(chName(name)) + '</p><p class="chpst dim">' + esc(state) + (e.forced ? ' · ' + esc(Tx('SayCountedByHand7qby', "counted by hand")) : '') + '</p>'
       + (e.task ? '<p class="chptask">' + icon('check') + ' ' + Hx('SayATaskIsOpenForIt5kzc', "A task is open for it: {}", '<a class="at" href="/' + esc(e.task) + '">#' + esc(e.task) + '</a>') + '</p>' : '')
       + '<p class="chplast">' + (e.last ? Hx('SayLastReservation92ms', "Last reservation: {}", '<b>' + esc(pfDay(e.last, true)) + '</b>') : list.length ? Hx('SayNoReservationBookedFromItToThisDay', "No reservation booked from it to this day") : Hx('SayNoReservationFromYet0453', "No reservation from {} yet", esc(chName(name)))) + '</p>'

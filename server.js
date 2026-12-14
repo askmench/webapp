@@ -6544,7 +6544,7 @@ http.createServer(async (req, res) => {
             : name === 'listingchannels' ? await portfolio.exposure(me, { day: arg('day') })
             : name === 'multicalendar' ? await portfolio.reservations(me, { view: 'calendar', status: 'booked', from: arg('from'), days: arg('days') })      // Multi Calendar: the Genie properties' calendars (Shervin, 13 December, 7:23 pm)
             : rest[0] === 'one' ? await portfolio.ratings(me, { rating: arg('rating'), window: arg('window') })
-            : { ...(await portfolio.ratings(me, Object.fromEntries(['tab', 'channel', 'connection', 'property', 'skip', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'inwindow'].map(k => [k, arg(k)])))), reading: ratingsRead.status(me) || undefined };
+            : { ...(await portfolio.ratings(me, Object.fromEntries(['tab', 'channel', 'connection', 'listing', 'property', 'skip', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'inwindow'].map(k => [k, arg(k)])))), reading: ratingsRead.status(me) || undefined };
           if (got && got.about) { got.chats = await inbox.about(me, got.about).catch(() => []); delete got.about; }      // a reservation's window: its guest's conversations, to open in Messages (Shervin, 13 December, 7:23 pm)
           return json(res, 200, got);
         } catch (e) {
