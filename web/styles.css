@@ -4413,3 +4413,27 @@ dialog.chdlg { white-space: normal; }
   .loops .loop .lpl.lp2 { padding-left: 10px; column-gap: 9px; }
   .loops .loop .lp2 .lpag { display: inline-flex; }
 }
+/* The AI menu of the writing window, across its whole width in two columns (Shervin, 14 December 2026, 2:20 am): the AI apps
+   on the left and the AI commands on the right, in compact rows. Where the window is narrower than two columns need (a
+   phone), the commands stand under the apps. */
+.wdrop.wide { width: 100%; container-type: inline-size; padding: 6px 8px; }
+.wdrop .wcols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 14px; align-items: start; }
+.wdrop .wcol { min-width: 0; }
+.wdrop .wcol + .wcol { padding-top: 6px; border-top: 1px solid var(--line); }
+@container (min-width: 460px) {
+  .wdrop .wcols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .wdrop .wcol + .wcol { padding-top: 0; border-top: 0; padding-left: 14px; border-left: 1px solid var(--line); }
+}
+.wdrop.wide [role="menuitem"] { min-height: 30px; padding: 4px 8px; gap: 8px; font-size: 13.5px; }
+.wdrop.wide .wic { width: 18px; height: 18px; }
+.wdrop.wide .wic svg, .wdrop.wide .wic i { width: 14px; height: 14px; font-size: 13px; }
+.wdrop.wide .wic img { width: 18px; height: 18px; }
+.wdrop.wide .winfo { width: 24px; height: 24px; }
+.wdrop.wide .winfo svg, .wdrop.wide .winfo i { width: 12px; height: 12px; font-size: 12px; }
+.wdrop.wide .gcount { height: 26px; padding: 0 6px 0 8px; font-size: 12px; }
+.wdrop.wide .whead { min-height: 26px; padding-left: 8px; }
+.wdrop.wide .whead .wht { gap: 8px; font-size: 12px; }
+.wdrop.wide .gsub { margin: 0 0 4px 12px; padding-left: 6px; }
+.wdrop.wide .wline > .wage { min-width: 30px; padding: 1px 5px; font-size: 10.5px; }
+.wdrop.wide [data-insline] .wsel svg, .wdrop.wide [data-insline] .wsel i { width: 14px; height: 14px; font-size: 13px; }
+.wdrop.wide .wnote { margin: 2px 2px 8px; }

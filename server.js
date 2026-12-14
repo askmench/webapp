@@ -300,6 +300,31 @@ const FORM_SETTINGS = 42179, DATA_TYPES = 4592;
 // that lead back together cost no more than any others (following every path instead grows twice over at each such fork).
 const REACH = `WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.post_out FROM t JOIN mench.links l ON l.post_in = t.id AND l.type = ANY (ARRAY[$2]::bigint[]) AND l.post_out IS NOT NULL) SELECT count(*) AS n FROM t`;
 const settingsMemo = { key: '', data: null };
+// Everything the writing window's menus hold that the legend does not, in one light read (Shervin, 14 December 2026, 2:20
+// am: "when creating a new post, all of the post menu, its submenu items, and the information icons need to be preloaded,
+// cached, saved, and instantly available because that menu is so broadly used"): the marks of the @ and # menus (read
+// from the type tree, where /api/stats counted the whole ledger to give them), every form's settings, and what each entry
+// of every menu is, as its information button says it: the forms, the AI apps, their versions, the AI commands, the marks
+// and the settings. Read again when the ledger moves; the page keeps it, and reads it at its start.
+const writeMemo = { key: '', data: null, busy: null };
+const tipOf = bio => { const b = String(bio || '').trim(); return b.length > 280 ? b.slice(0, 279).trimEnd() + '…' : b; };      // as a glance says it
+async function writeMenu() {
+  const key = String(await pulse());
+  if (writeMemo.data && writeMemo.key === key) return writeMemo.data;
+  if (writeMemo.busy) return writeMemo.busy;
+  writeMemo.busy = (async () => {
+    const t = await pub.types(q), fs = await formSettings(), L = (await legend()).lists || {};
+    const kinds = t.kinds.filter(k => k.key === 'mentions' || k.key === 'ideas').map(k => ({ key: k.key, types: k.types.filter(x => x.prefix !== null).map(x => ({ mark: x.prefix + x.sign, name: x.name, handle: x.handle })) }));
+    const handles = new Set(), add = h => { if (h) handles.add(String(h).toLowerCase()); };
+    for (const k of kinds) for (const x of k.types) add(x.handle);
+    for (const list of Object.values(fs.forms || {})) for (const x of list) add(x.handle);
+    for (const l of [L.forms, L.ai, L.ai && L.ai.commands]) if (l) { add(l.handle); for (const u of l.items || []) { add(u.handle); for (const v of u.versions || []) add(v.handle); } }
+    const tips = {};
+    if (handles.size) for (const u of await q(`SELECT handle, name, bio FROM mench.users WHERE lower(handle) = ANY($1)`, [[...handles]])) tips[u.handle.toLowerCase()] = [u.name || u.handle, tipOf(u.bio)];
+    return { at: Date.now(), kinds, fs, tips };
+  })();
+  try { const data = await writeMemo.busy; writeMemo.key = key; writeMemo.data = data; return data; } finally { writeMemo.busy = null; }
+}
 // The apps a visitor is sent to sign in for: the ones the ledger lists under @RequireMemberApps that have a page of their own
 // here, by the address each has today, with the address of the sign-in page. Read again only when the ledger moves.
 // The left menu, as a site or a member shapes it (Shervin, 7 December): the menu's own apps show unless the site or the
@@ -6815,6 +6840,7 @@ http.createServer(async (req, res) => {
         : name === 'calendar' ? (me ? await calendar.range(site, me, arg('from'), arg('to'), arg('show'), arg('today')).catch(e => ({ error: e.message })) : { signin: true })
         : name === 'notifications' ? (me ? (rest[0] === 'count' ? await notify.count(me) : await notify.list(site, me)) : { signin: true })
         : name === 'formsettings' ? await formSettings()
+        : name === 'writemenu' ? await writeMenu()
         : name === 'fonts' ? await fonts.offered()
         : name === 'searchguide' ? await api.searchGuide(site)
         : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'report' ? await api.report(site, rest[0], { post: arg('post'), q: arg('q') }, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)

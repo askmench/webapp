@@ -3820,20 +3820,33 @@
      from its type tree, the forms and the AI apps from its own lists. */
   let refRead = null, refHeld = null;
   // What the menus list is kept in this browser as well, so they open at once from the first press, and read afresh behind
-  // them each time the page is loaded (Shervin, 10 December): only the marks and the forms' settings, nothing of the member's own
+  // them each time the page is loaded (Shervin, 10 December): only the marks and the forms' settings, nothing of the member's own.
+  // Since 14 December (2:20 am: "all of the post menu, its submenu items, and the information icons need to be preloaded,
+  // cached, saved, and instantly available") it is one light read, /api/writemenu, which also says what each entry of every
+  // menu is: its information button shows that at once (wiOpen), and the pictures the menus show are loaded ahead (refPics).
+  const REF_KEY = 'mench.writemenu';
+  const refKeep = data => { try { const j = JSON.stringify(data); if (j.length < 1500000) localStorage.setItem(REF_KEY, j); localStorage.removeItem('mench.refs'); } catch (e) { /* a browser that keeps nothing reads it each time */ } };
   const refData = () => {
     if (refRead) return refRead;
-    let kept = null; try { kept = JSON.parse(localStorage.getItem('mench.refs') || 'null'); } catch (e) { kept = null; }
-    if (kept && !(kept.s && Array.isArray(kept.s.kinds))) kept = null;
-    if (kept && Date.now() - (Number(kept.at) || 0) < 600000) { refHeld = kept; return (refRead = Promise.resolve(kept)); }      // read in the last ten minutes: not asked again
-    const fresh = Promise.all([get('/api/stats'), ask('/api/formsettings')]).then(([s, fs]) => {
-      refHeld = { at: Date.now(), s: { kinds: (s.kinds || []).filter(k => k.key === 'mentions' || k.key === 'ideas').map(k => ({ key: k.key, types: (k.types || []).filter(t => t.mark).map(t => ({ mark: t.mark, name: t.name, handle: t.handle })) })) }, fs };
-      try { const j = JSON.stringify(refHeld); if (j.length < 300000) localStorage.setItem('mench.refs', j); } catch (e) { /* a browser that keeps nothing reads it each time */ }
+    let kept = null; try { kept = JSON.parse(localStorage.getItem(REF_KEY) || 'null'); } catch (e) { kept = null; }
+    if (kept && !(kept.s && Array.isArray(kept.s.kinds) && kept.tips)) kept = null;
+    if (kept && Date.now() - (Number(kept.at) || 0) < 600000) { refHeld = kept; refPics(); return (refRead = Promise.resolve(kept)); }      // read in the last ten minutes: not asked again
+    const fresh = ask('/api/writemenu').then(m => {
+      if (!m || !Array.isArray(m.kinds)) { if (!refHeld) refRead = null; return refHeld; }
+      refHeld = { at: Date.now(), s: { kinds: m.kinds }, fs: m.fs || { forms: {} }, tips: m.tips || {} };
+      refKeep(refHeld); refPics();
       refRead = Promise.resolve(refHeld); return refHeld;
     }, () => { if (!refHeld) refRead = null; return refHeld; });
-    if (kept) { refHeld = kept; return (refRead = Promise.resolve(kept)); }      // older: shown at once, and read afresh behind it
+    if (kept) { refHeld = kept; refPics(); return (refRead = Promise.resolve(kept)); }      // older: shown at once, and read afresh behind it
     return (refRead = fresh);
   };
+  // the pictures the menus show (an AI app's logo, a form's picture), loaded ahead so a menu opens with them drawn
+  const refPicsHeld = new Map();
+  function refPics() {
+    const L = LEDGER.lists || {}, covers = [];
+    for (const l of [L.forms, L.ai, L.ai && L.ai.commands]) if (l) { covers.push(l.cover); for (const u of l.items || []) { covers.push(u.cover); for (const v of u.versions || []) covers.push(v.cover); } }
+    for (const c of covers) { const u = String(c || '').trim(); if (/^(https:\/\/|\/)\S+$/.test(u) && !refPicsHeld.has(u) && refPicsHeld.size < 400) { const i = new Image(); i.decoding = 'async'; i.src = u; refPicsHeld.set(u, i); } }
+  }
   const WREF = { user: () => [icon('at'), Tx('SayToAUser', "To a user")], post: () => [icon('hashtag'), Tx('SayToAPost', "To a post")],
     form: () => { const l = (LEDGER.lists || {}).forms; return l && l.items.length ? [coverIcon(l.cover, 'input-text'), l.name] : null; },
     ai: () => { const l = (LEDGER.lists || {}).ai; return l && l.items.length ? [coverIcon(l.cover, 'robot'), l.name] : null; } };
@@ -3868,12 +3881,20 @@
     place();
     // a row that stands for a post (a post pinned in the left menu) names it as "#hashtag": what it is, is its title and its own words
     const isPost = handle[0] === '#', name = isPost ? handle.slice(1) : handle;
+    // an entry of the writing window's menus: what it is came with the menus (refData), so it is said at once
+    const kept = !isPost && refHeld && refHeld.tips ? refHeld.tips[name.toLowerCase()] : null;
+    if (kept) { tip.innerHTML = wiSay(kept[0], '@' + name, String(kept[1] || '').trim()); place(); return; }
     const key = (isPost ? '#' : '@') + name.toLowerCase(); let hit = gl.memo.get(key);
     if (!hit || Date.now() - hit.at > 60000) { let r = null, ok = true; try { r = await get('/api/glance?' + (isPost ? 'post=' : 'user=') + encodeURIComponent(name)); } catch (e) { ok = false; } hit = { at: ok ? Date.now() : 0, r }; if (gl.memo.size > 300) gl.memo.clear(); gl.memo.set(key, hit); }
     if (wi.tip !== tip) return;
-    const r = hit.r, about = r && (isPost ? r.text : r.bio) ? String(isPost ? r.text : r.bio).trim() : '', short = about.length > 320 ? about.slice(0, 320).replace(/\s+\S*$/, '') + '…' : about;
-    tip.innerHTML = '<b>' + esc(isPost ? (r && r.title && r.title !== '#' + r.post ? r.title : '#' + name) : r && r.name ? r.name : '@' + name) + '</b><code>' + (isPost ? '#' : '@') + esc(name) + '</code>' + (short ? '<p>' + esc(short) + '</p>' : '<p class="dim">' + Hx('SayNoDescriptionYet', "No description yet") + '</p>');
+    const r = hit.r, about = r && (isPost ? r.text : r.bio) ? String(isPost ? r.text : r.bio).trim() : '';
+    tip.innerHTML = wiSay(isPost ? (r && r.title && r.title !== '#' + r.post ? r.title : '#' + name) : r && r.name ? r.name : '@' + name, (isPost ? '#' : '@') + name, about);
     place();
+  }
+  // what an information button says: the name, the reference, and a line or two of what it is
+  function wiSay(title, ref, about) {
+    const short = about.length > 320 ? about.slice(0, 320).replace(/\s+\S*$/, '') + '…' : about;
+    return '<b>' + esc(title) + '</b><code>' + esc(ref) + '</code>' + (short ? '<p>' + esc(short) + '</p>' : '<p class="dim">' + Hx('SayNoDescriptionYet', "No description yet") + '</p>');
   }
   document.addEventListener('click', e => {                 // a press opens it, and a second press, or one anywhere else, closes it
     const b = e.target.closest('[data-winfo]');
@@ -3987,9 +4008,14 @@
   // The list is the ledger's own (@AICommands, which @AIApps holds): its name heads the part, its information button says
   // what a command is, and each command under it is referenced, ticked and taken out of the post as every entry of the
   // menu is. What a command does is said by its own user, behind its information button.
-  const wcmds = l => !l || !l.items || !l.items.length ? '' : '<div class="wgrp" role="group" aria-labelledby="wgrph"><div class="wline whead"><span class="wht" id="wgrph">' + wic(l.cover) + '<span>' + esc(l.name) + '</span></span>'
-    + '<button type="button" class="winfo" data-winfo="' + esc(l.handle) + '" aria-label="' + Hx('SayWhatIs6kxw', "What is @{}?", esc(l.handle)) + '" aria-expanded="false">' + icon('circle-info') + '</button></div>'
-    + l.items.map(u => wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('') + '</div>';
+  // The AI menu in two columns (Shervin, 14 December 2026, 2:20 am: "load the left and right (call them two columns) and
+  // split the AI agents from the AI commands to show side by side ... a little bit more compact ... to make it fit the whole
+  // width of the new post modal"): the AI apps on the left, each with its versions under it, and the AI commands on the
+  // right, each column headed by its list's own name and information button. Where the window is too narrow for two, the
+  // commands stand under the apps (styles.css, .wcols).
+  const wcol = (l, id, rows) => !l || !rows ? '' : '<div class="wcol" role="group" aria-labelledby="' + id + '"><div class="wline whead"><span class="wht" id="' + id + '">' + wic(l.cover) + '<span>' + esc(l.name) + '</span></span>'
+    + '<button type="button" class="winfo" data-winfo="' + esc(l.handle) + '" aria-label="' + Hx('SayWhatIs6kxw', "What is @{}?", esc(l.handle)) + '" aria-expanded="false">' + icon('circle-info') + '</button></div>' + rows + '</div>';
+  const wcmds = l => !l || !l.items || !l.items.length ? '' : wcol(l, 'wgrph', l.items.map(u => wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join(''));
   const refShut = () => { wiClose(); const box = $('wdrop'); if (box) box.hidden = true; document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', 'false')); };
   async function refDrop(btn) {
     const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
@@ -4005,11 +4031,12 @@
       .map(u => wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')
       // the PayPal forms are offered on a domain that has a PayPal connection of its own (13 December, 1:37 pm); until then it says how
       + (!SITE.paypal && L.forms.items.some(u => [26560, 43758].includes(Number(u.id))) ? '<p class="wnote wpp">' + Hx('SayThePayPalFormsAreOfferedOnceAPayPalConnectio2ym6', "The PayPal forms are offered once a PayPal connection is assigned to {} on the {} page.", esc(SITE.host || SITE.name || ''), '<a href="/projects">' + Hx('SayProjects', "Projects") + '</a>') + '</p>' : '');
-    else html = '<p class="wnote" id="wnote" role="status" hidden></p>' + L.ai.items.map((u, i) => { const vs = u.versions || [], id = 'wsub' + i;
+    else html = '<p class="wnote" id="wnote" role="status" hidden></p><div class="wcols">' + wcol(L.ai, 'wgrpa', L.ai.items.map((u, i) => { const vs = u.versions || [], id = 'wsub' + i;
       return '<div class="wai">' + wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)
         + (vs.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + Hx('SayTheVersionsOf6i7y', "The versions of {}", esc(u.name)) + '">' + n(vs.length) + icon('chevron-down') + '</button>' : '') + '</div>'
-        + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map(v => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>' + wsel(), v.handle, wage(v))).join('') + '</div>' : ''); }).join('')
-      + wcmds(L.ai.commands);
+        + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map(v => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>' + wsel(), v.handle, wage(v))).join('') + '</div>' : ''); }).join(''))
+      + wcmds(L.ai.commands) + '</div>';
+    box.classList.toggle('wide', kind === 'ai');            // the AI menu takes the whole width of the window: two columns (wcol)
     box.innerHTML = html; box.dataset.kind = kind; box.hidden = false; aiSync(); wdropFit();
     document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', String(b === btn)));
     const row = btn.closest('.row'); box.style.marginLeft = Math.max(0, Math.min(btn.offsetLeft - row.offsetLeft, row.clientWidth - box.offsetWidth)) + 'px';      // right under its button
@@ -10257,7 +10284,7 @@
     else if (here && strip.clientWidth) { const at = here.getBoundingClientRect().left - strip.getBoundingClientRect().left; if (at + here.offsetWidth > strip.clientWidth) strip.scrollLeft = at - (strip.clientWidth - here.offsetWidth) / 2; }
     if (!sug.all && (chromeMenu.foot || !ledgers)) sugLoad(); else sugDraw();
     pinsDraw(); recentDraw(); aiChatsDraw(); widgetsDraw();
-    if (ME && !refRead) setTimeout(() => { if (!refRead) refData(); }, 1500);      // the writing window's menus, read once the page has settled, so they open at once      // a site that does not offer the list does not ask for it
+    if (ME && !refRead) setTimeout(() => { if (!refRead) refData(); }, 200);      // the writing window's menus, read once the page has settled, so they open at once      // a site that does not offer the list does not ask for it
     bell(); menuNums(); menuPaint();
     chromeAt = name; document.body.classList.toggle('folded', folded()); tools(); lookOwn(); designOwn();
     $('postbtn').innerHTML = big ? coverIcon(big.cover, ME ? 'feather' : 'user') + '<span>' + esc(big.name) + '</span>' : ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';
