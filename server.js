@@ -746,11 +746,16 @@ async function ledgerWeek() {
 const ownWords = body => String(body || '').replace(/\u200b/g, '').split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]/.test(l)).join('\n').trim();
 async function loopBrief(me, loop) {
   // Whether its answer is emailed is said by the AI command the post references, @EmailAnswer (harness.js). Until 13
-  // December 2026, 4:11 pm, the word "email" among the post's own words said so, a test of this code that sent mail to
+  // December 2026, 4:27 pm, the word "email" among the post's own words said so, a test of this code that sent mail to
   // its members: "Every time you have done this assignment of a logic to a keyword or a phrase without indicating it as
-  // a Mench user ... create new users to identify that logic" (Shervin). No word of the post is read for it any more.
+  // a Mench user ... create new users to identify that logic" (Shervin). No word of a loop written since is read for it.
+  // A loop written before @EmailAnswer was could not reference it, and is read as it was written (loops.js, emails):
+  // without that the loops that emailed stopped the moment the command was made, and #MondayChainReport's first run,
+  // that evening at 5:01 pm, sent nothing. Its words are read only where the reference is not there.
   const mailer = (await ai.apps().catch(() => [])).find(a => a.emails);
-  const email = !!mailer && (await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [loop.post, mailer.id])).length > 0;
+  const referenced = !!mailer && (await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [loop.post, mailer.id])).length > 0;
+  const older = !referenced && !!mailer && loops.olderThan(loop.post, mailer.id), [was] = older ? await q(`SELECT body FROM mench.posts WHERE id = $1`, [loop.post]) : [];
+  const email = loops.emails({ referenced, post: loop.post, mailer: mailer ? mailer.id : 0, words: older ? ownWords(was && was.body) : '' });
   const ideation = await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), rows = ideation ? await ledgerWeek() : null, told = [];
   if (rows) told.push('The ledger\'s numbers, read by Mench just now for this run (the writer of the post holds the superpower of Ideation, which is what opens them). These four are every total the ledger keeps (ideas are posts). Use these exact numbers and no others, and estimate nothing:\n'
     + rows.map(r => r.name + ': ' + r.now.toLocaleString('en-US') + ' now, ' + r.before.toLocaleString('en-US') + ' seven days ago, ' + mail.pct(r.growth)).join('\n')

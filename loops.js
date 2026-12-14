@@ -111,4 +111,13 @@ function cutLate(value) {
 // what a run that goes on says it has done so far: its view until its end replaces it (see cutLate)
 const soFar = run => UNDER_WAY + [...((run.asked || []).length ? ['asked ' + run.asked.map(h => '@' + h).join(' ')] : []), ...(run.did || [])].join('; ');
 
-module.exports = { NOT_DONE, UNDER_WAY, BY_HAND, STARTED, CUT, cutOff, leftCut, cutLate, soFar, isCut, isStarted, outcome, read, tally };
+// Whether a loop's answer is emailed. Since 13 December 2026 the AI command @EmailAnswer asks for it (`referenced`: the
+// loop's post references it), and no word of a post does. A loop written before that user was could not reference it:
+// its post is older than the user (`post` < `mailer`, both numbers of the one ledger). Such a loop is read as it was
+// written, by the word "email" among its writer's own words (`words`), as every loop was until then, so that what a
+// member had already set up goes on as they set it up. A loop written since is asked by its reference alone.
+const EMAIL_WORD = /\be-?mail(s|ed|ing)?\b/i;
+const olderThan = (post, mailer) => N(post) > 0 && N(mailer) > 0 && N(post) < N(mailer);
+const emails = ({ referenced = false, post = 0, mailer = 0, words = '' } = {}) => !!referenced || (olderThan(post, mailer) && EMAIL_WORD.test(String(words || '')));
+
+module.exports = { NOT_DONE, UNDER_WAY, BY_HAND, STARTED, CUT, cutOff, leftCut, cutLate, soFar, isCut, isStarted, outcome, read, tally, emails, olderThan };
