@@ -6721,7 +6721,7 @@
      are many, so the server filters them and sends a page at a time. While the server is still opening them the first
      time, the page says how far it has come and asks again. */
   const pf = {
-    l: { data: null, q: '', tag: '', type: 'main', genie: '', src: '', active: '', listed: '' },
+    l: { data: null, q: '', tag: '', type: 'main', genie: '', src: '', pms: '' },
     p: { q: '', kind: '', rows: [], total: 0, more: false, kinds: [], skip: 0, seq: 0 },
     r: { view: 'list', q: '', f: {}, sort: '', from: '', days: 30, rows: [], skip: 0, seq: 0 }
   };
@@ -6769,8 +6769,8 @@
     if (s.genie === 'off' && x.genie) return false;
     if (s.src && !x.src.includes(s.src)) return false;
     // active in its PMS, and listed on its channels: the two switches a PMS keeps on a listing (Shervin, 9 December, 11:49 pm). One the PMS did not say counts as off
-    if (s.active && (x.active === true) !== (s.active === 'on')) return false;
-    if (s.listed && (x.listed === true) !== (s.listed === 'on')) return false;
+    // one filter for both (Shervin, 13 December 2026, 7:39 pm): "active-listed", "active-unlisted", "inactive-listed" or "inactive-unlisted"
+    if (s.pms && s.pms !== pfPms(x)) return false;
     if (s.tag && !pfListHas(x, s.tag)) return false;
     const q = s.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (q.length) { const hay = [x.t, x.full, x.where, x.ptype, x.parent && x.parent.t, ...x.tags, ...x.ch].join(' ').toLowerCase(); if (!q.every(w => hay.includes(w))) return false; }
@@ -6779,6 +6779,8 @@
   /* One line of filters (Shervin, 11 December, 12:36 pm): each is its name with a menu that drops down from it, one choice
      at a time, and it shows what it is set to. Where they do not all fit the line is moved left and right. A filter that
      narrows anything stands out. `options`: [value, words, how many]; `base`: the value that narrows nothing. */
+  // where a listing stands with its PMS's two switches, active and listed: one of four. One the PMS did not say counts as off
+  const pfPms = x => (x.active === true ? 'active' : 'inactive') + '-' + (x.listed === true ? 'listed' : 'unlisted');
   const pfPill = (attr, name, options, now, base = '') => '<label class="fpill' + (now !== base ? ' on' : '') + '"><span>' + name + '</span><select ' + attr + ' aria-label="' + name + '">'
     + options.map(([v, label, count]) => '<option value="' + esc(v) + '"' + (v === now ? ' selected' : '') + '>' + label + (count !== undefined ? ' (' + n(count) + ')' : '') + '</option>').join('') + '</select></label>';
   function pfListChips() {
@@ -6788,17 +6790,17 @@
     if (held && !tags.has(held)) tags.set(held, { name: held, n: 0 });      // the tag chosen stays in its menu when the other filters leave it no listing
     const list = [...tags.entries()].sort((a, b) => b[1].n - a[1].n || a[1].name.localeCompare(b[1].name));
     const srcs = [...new Set(all.flatMap(x => x.src))];
-    const set = s.tag || s.genie || s.type !== 'main' || s.src || s.active || s.listed;
-    // six filters on the one line, each narrowing what the others left: the tags, Genie, the kind of unit, the source it
-    // came from, whether it is active in its PMS, and whether it is listed on its channels (9 December, 11:49 pm)
+    const set = s.tag || s.genie || s.type !== 'main' || s.src || s.pms;
+    // five filters on the one line, each narrowing what the others left: the tags, Genie, the kind of unit, the source it
+    // came from, and where it stands with its PMS's two switches, active and listed, in one box of their four (13 December, 7:39 pm)
     return '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
       + (list.length ? pfPill('data-pflsel="tag"', Hx('SayTags', "Tags"), [['', Hx('SayAll', "All")], ...list.map(([k, t]) => [k, esc(t.name), t.n])], s.tag) : '')
       + pfPill('data-pflsel="genie"', Hx('SayGenieStatus', "Genie status"), [['', Hx('SayOnOrOff', "On or off")], ['on', Hx('SayOn', "On"), by(x => !!x.genie)], ['off', Hx('SayOff', "Off"), by(x => !x.genie)]], s.genie)
       + pfPill('data-pflsel="type"', Hx('SayTypeOfUnit', "Type of unit"), [['main', Hx('SaySingleAndMultiUnit8o3x', "Single and multi-unit"), by(x => x.type !== 'sub')], ['single', Hx('SaySingleUnits', "Single units"), by(x => x.type === 'single')],
         ['multi', Hx('SayMultiUnits0rbm', "Multi-units"), by(x => x.type === 'multi')], ['sub', Hx('SayUnitsOfMultiUnits8q1h', "Units of multi-units"), by(x => x.type === 'sub')]], s.type, 'main')
       + (srcs.length ? pfPill('data-pflsel="src"', Hx('SaySource', "Source"), [['', Hx('SayAllSources', "All sources")], ...srcs.map(c => [c, esc(c), by(x => x.src.includes(c))])], s.src) : '')
-      + pfPill('data-pflsel="active"', Hx('SayActiveInThePMS5w2k', "Active in the PMS"), [['', Hx('SayActiveOrNot', "Active or not")], ['on', Hx('SayActive', "Active"), by(x => x.active === true)], ['off', Hx('SayNotActive', "Not active"), by(x => x.active !== true)]], s.active)
-      + pfPill('data-pflsel="listed"', Hx('SayListedOnChannels', "Listed on channels"), [['', Hx('SayListedOrNot', "Listed or not")], ['on', Hx('SayListed', "Listed"), by(x => x.listed === true)], ['off', Hx('SayNotListed', "Not listed"), by(x => x.listed !== true)]], s.listed)
+      + pfPill('data-pflsel="pms"', Hx('SayInThePMS3q3h', "In the PMS"), [['', Hx('SayActiveOrNotListedOrNot2rcd', "Active or not, listed or not")], ['active-listed', Hx('SayActiveAndListed', "Active and listed"), by(x => pfPms(x) === 'active-listed')], ['active-unlisted', Hx('SayActiveUnlisted9i12', "Active, unlisted"), by(x => pfPms(x) === 'active-unlisted')],
+        ['inactive-listed', Hx('SayInactiveListed129q', "Inactive, listed"), by(x => pfPms(x) === 'inactive-listed')], ['inactive-unlisted', Hx('SayInactiveAndUnlisted', "Inactive and unlisted"), by(x => pfPms(x) === 'inactive-unlisted')]], s.pms)
       + (set ? '<button type="button" class="pfchip clear" data-pflclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
   }
   function pfListRow(x) {
@@ -6847,7 +6849,7 @@
     if (!t || !pf.l.data) return;
     const s = pf.l, d = t.dataset;
     if (d.pfltag !== undefined) s.tag = s.tag === d.pfltag ? '' : d.pfltag;      // a tag on a listing's row sets the Tags filter to it; pressed again, it is let go
-    else if (d.pflclear !== undefined) Object.assign(s, { tag: '', type: 'main', genie: '', src: '', active: '', listed: '' });
+    else if (d.pflclear !== undefined) Object.assign(s, { tag: '', type: 'main', genie: '', src: '', pms: '' });
     else if (d.pfgenie !== undefined) { const x = s.data.listings.find(y => y.h === d.pfgenie); if (x) pfGenie([x.h], !x.genie, t); return; }
     else if (d.pfbulk !== undefined) { const on = d.pfbulk === 'on', list = s.data.listings.filter(pfListFit).filter(x => on ? !x.genie : x.genie && !x.genie.via).map(x => x.h); pfGenie(list, on, t); return; }
     pfListDraw();
