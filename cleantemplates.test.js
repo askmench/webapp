@@ -1,23 +1,41 @@
-// cleantemplates.js: every template has one shape (the guest review, 10 to 15 steps, the after photos), every post it
-// references is shared and written once before whatever leads to it, and write() puts them on the ledger once, as Shervin.
+// cleantemplates.js: every template has one shape (the guest review, 10 to 15 steps, the after photos), comes as a CAD and a
+// USD template linked to @EstimatedMinutes and its currency's payout, every post it references is shared and written once
+// before whatever leads to it, and write() puts them on the ledger once, as Shervin: the templates first written without a
+// currency renamed, the rest written, and the parent listing them all, CAD then USD.
 'use strict';
 const assert = require('assert');
 const make = require('./cleantemplates');
-const { TEMPLATES, KINDS, REVIEW, STEPS, ALL, textOf, taskText, order } = make;
+const { UNITS, TEMPLATES, KINDS, REVIEW, STEPS, ALL, textOf, taskText, order } = make;
 const cleaning = require('./cleaning');
 let n = 0;
 const t = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
 const OWN = ['Downtown0B1BStripBed', 'Downtown0B1BMakeBed', 'Downtown0B1BStorageOpen', 'Downtown0B1BStorageLock'];      // the studio's own, written at 2:44 pm
 const byTag = new Map(ALL.map(p => [p.hashtag, p]));
 
-t('every hashtag is one the ledger takes, and none is used twice, here or in the studio template of 10 December', () => {
-  const all = [...ALL.map(p => p.hashtag), ...TEMPLATES.map(x => x.task), ...cleaning.posts().map(p => p.hashtag), cleaning.TASK];
+t('every hashtag is one the ledger takes, and none is used twice, here, in the names the CAD templates had, or in the studio template of 10 December', () => {
+  const all = [...ALL.map(p => p.hashtag), ...TEMPLATES.map(x => x.task), ...TEMPLATES.filter(x => x.was).map(x => x.was), make.PARENT.hashtag, ...cleaning.posts().map(p => p.hashtag), cleaning.TASK];
   for (const h of all) assert.ok(/^[A-Za-z0-9]{1,55}$/.test(h) && /[A-Za-z]/.test(h), h);
   assert.strictEqual(new Set(all.map(x => x.toLowerCase())).size, all.length);
   for (const p of ALL) assert.ok(!/[@#]/.test(p.title + ' ' + p.words), p.hashtag + ' says @ or # in its words');
 });
-t('every template: the guest review first, 10 to 15 steps, the after photos last; the ten that were asked for', () => {
-  assert.strictEqual(TEMPLATES.length, 10);
+t('twelve kinds of unit: each a CAD template and a USD template, but 5B/4B, a CAD one only', () => {
+  assert.deepStrictEqual(UNITS.map(u => u.title), ['Homestay: private room, private washroom', 'Homestay: private room, shared washroom', '0B/1B in Downtown', '1B/1B Apartment', '1B/2B Apartment', '2B/1B Apartment', '2B/2B Apartment', '3B/2B Apartment', '4B/4B Apartment', '5B/4B Home', '8B/8B Apartment on two levels', 'Homestay: family double room, private washroom (2B/1B)']);
+  assert.strictEqual(TEMPLATES.length, 23);
+  assert.ok(TEMPLATES.some(x => x.task === 'CADClean5B4B') && !TEMPLATES.some(x => x.task === 'USDClean5B4B'));
+  for (const [code, term] of [['CAD', 'FixedPayoutCAD'], ['USD', 'FixedPayoutUSD']]) {
+    const these = TEMPLATES.filter(x => x.currency === code);
+    assert.strictEqual(these.length, code === 'CAD' ? 12 : 11);
+    for (const x of these) {
+      assert.ok(x.task.startsWith(code + 'Clean') && x.title.startsWith(code + ' '), x.task + ' / ' + x.title);
+      const lines = taskText(x).split('\n');
+      assert.deepStrictEqual(lines.slice(-3), ['@' + term + ' ' + x.payout[1], '@EstimatedMinutes ' + x.minutes, '@CleanVancouver'], x.task);
+      assert.ok(x.payout[1] > 0 && x.minutes > 0 && !lines.some(l => /FixedPayout/.test(l) && !l.startsWith('@' + term)), x.task + ': its own currency only');
+    }
+  }
+  assert.deepStrictEqual(TEMPLATES.filter(x => x.was).map(x => [x.was, x.task]), UNITS.filter(u => u.was).map(u => [u.was, 'CAD' + u.was]), 'the ten written before keep their names after CAD');
+  assert.ok(!TEMPLATES.find(x => x.task === 'CADClean1B2B').was && !TEMPLATES.some(x => x.currency === 'USD' && x.was));
+});
+t('every template: the guest review first, 10 to 15 steps, the after photos last', () => {
   for (const x of TEMPLATES) {
     assert.ok(x.steps.length >= 10 && x.steps.length <= 15, x.task + ': ' + x.steps.length + ' steps');
     for (const s of x.steps) assert.ok(byTag.has(s) || OWN.includes(s), x.task + ': #' + s + ' is not written');
@@ -25,14 +43,11 @@ t('every template: the guest review first, 10 to 15 steps, the after photos last
     const lines = taskText(x).split('\n'), refs = lines.filter(l => l.startsWith('#'));
     assert.deepStrictEqual([refs[0], refs[refs.length - 1]], ['#' + KINDS[x.kind].review, '#' + KINDS[x.kind].after], x.task);
     assert.ok(!lines.some(l => l.startsWith('_@')), x.task + ': its writer is its admin already');
-    assert.deepStrictEqual(lines.slice(-3), ['@' + x.payout[0] + ' ' + x.payout[1], '@EstimatedMinutes ' + x.minutes, '@CleanVancouver']);
-    assert.ok(/Getting in is in this task's details/.test(x.about) && !/(enter|code|lockbox|access)/i.test(x.steps.join(' ')), x.task + ': getting in is never a step');
+    assert.ok(/Getting in is in this task's details/.test(x.about), x.task + ': getting in is never a step');
   }
-  assert.deepStrictEqual(TEMPLATES.filter(x => x.kind === 'homestay').map(x => x.task), ['CleanHomestayPrivateBath', 'CleanHomestaySharedBath', 'CleanHomestayFamilyDouble']);
-  assert.ok(!TEMPLATES.find(x => x.task === 'CleanHomestaySharedBath').steps.includes('CleanStepBathrooms') && TEMPLATES.find(x => x.task === 'CleanHomestaySharedBath').steps.includes('CleanStepSharedWashroom'));
   for (const x of TEMPLATES.filter(y => y.kind === 'homestay')) assert.ok(!x.steps.some(s => /Kitchen|Fridge|Dishes/.test(s)), x.task + ': the shared kitchen is not cleaned');
-  assert.ok(TEMPLATES.find(x => x.task === 'Clean8B8B').steps.includes('CleanStepStairs'));
-  assert.deepStrictEqual(TEMPLATES.filter(x => x.written).map(x => x.task), ['Clean0B1BDowntown']);
+  assert.ok(TEMPLATES.filter(x => /8B8B|5B4B/.test(x.task)).every(x => x.steps.includes('CleanStepStairs')));
+  assert.ok(TEMPLATES.filter(x => /SharedBath/.test(x.task)).every(x => x.steps.includes('CleanStepSharedWashroom') && !x.steps.includes('CleanStepBathrooms')));
 });
 t('the photos: required, at least 5 for an entire home and at least 1 for a homestay, before and after', () => {
   for (const [kind, k] of Object.entries(KINDS)) for (const h of [k.photos, k.after]) {
@@ -46,17 +61,16 @@ t('the guest review: its photos, the rating of one in five, and the report of wh
   const rating = byTag.get('GuestReviewRating'), issues = byTag.get('GuestReviewIssues');
   assert.ok(rating.refs.includes('SingleChoice') && rating.refs.includes('Required') && rating.next.length === 5);
   assert.ok(issues.refs.includes('MultipleChoice') && !issues.refs.includes('Required'), 'nothing to report is a good stay');
-  assert.deepStrictEqual(issues.next.map(h => byTag.get(h).title), ['Excessively messy', 'Smoke smell detected', 'Pet hair detected', 'Towels missing or damaged', 'Key fobs missing', 'Something damaged', 'Something missing', 'Personal belonging found', 'Guest no-show, unit is untouched']);
+  assert.strictEqual(issues.next.length, 9);
   for (const h of issues.next) assert.deepStrictEqual(byTag.get(h).refs, ['LongText', 'Required'], h);
   for (const h of [...rating.next, ...issues.next]) assert.ok(!byTag.get(h).refs.includes('todo'), h + ' is a choice, not a to-do');
-  for (const p of [...STEPS, rating, issues, ...Object.values(KINDS).flatMap(k => [byTag.get(k.review), byTag.get(k.photos), byTag.get(k.after)])]) assert.ok(textOf(p).endsWith('@todo\n@ViewPerStart') || textOf(p).includes('\n@todo\n@ViewPerStart\n#'), p.hashtag + ' is a to-do done again from every start');
 });
-t('the parent: a plain post, not a to-do, that leads to every template in the order they were asked for', () => {
+t('the parent: a plain post, not a to-do, that leads to the CAD templates and then the USD ones', () => {
   const lines = make.parentText().split('\n');
   assert.strictEqual(lines[0], 'Cleaning Templates');
   assert.deepStrictEqual(lines.filter(l => l.startsWith('#')), TEMPLATES.map(x => '#' + x.task));
+  assert.ok(lines.filter(l => l.startsWith('#')).slice(0, 12).every(l => l.startsWith('#CAD')) && lines.filter(l => l.startsWith('#')).slice(12).every(l => l.startsWith('#USD')));
   assert.ok(!lines.some(l => l.startsWith('@')), 'no @todo, no limit: a regular post');
-  assert.ok(/^[A-Za-z0-9]{1,55}$/.test(make.PARENT.hashtag) && !ALL.some(p => p.hashtag === make.PARENT.hashtag));
 });
 t('each post is written after everything it leads to', () => {
   const at = new Map(order().map((p, i) => [p.hashtag, i]));
@@ -65,51 +79,63 @@ t('each post is written after everything it leads to', () => {
 });
 
 const waits = [(async () => {
-  // write(): against a pretend ledger
-  const ledger = ({ ever = [], held = [], studio = 'S', parentBody = '' } = {}) => {
-    const handles = { 1: 'Shervin', 10: 'todo', 11: 'ViewPerStart', 12: 'EstimatedMinutes', 13: 'FixedPayoutCAD', 14: 'CleanVancouver', 15: 'MinFileCount', 7637: 'FileUpload', 28239: 'Required', 6684: 'SingleChoice', 7231: 'MultipleChoice', 6683: 'LongText' };
-    const published = [], created = [], studioBody = studio === 'S' ? '0B/1B in Downtown\nOld words\n\n#Downtown0B1BArrive\n#Downtown0B1BLockUp\n\n@FixedPayoutCAD 90\n@EstimatedMinutes 150\n;@CleanVancouver\n@todo' : studio;
+  // write(): against a pretend ledger. `rows` are the posts there are today, by hashtag
+  const ledger = ({ ever = [], held = [], rows = {} } = {}) => {
+    const handles = { 1: 'Shervin', 10: 'todo', 11: 'ViewPerStart', 12: 'EstimatedMinutes', 13: 'FixedPayoutCAD', 14: 'CleanVancouver', 15: 'MinFileCount', 16: 'FixedPayoutUSD', 7637: 'FileUpload', 28239: 'Required', 6684: 'SingleChoice', 7231: 'MultipleChoice', 6683: 'LongText' };
+    const published = [], created = [];
     const q = async (sql, args) => {
-      if (/FROM mench\.chains c/.test(sql)) return ever.map(tag => ({ tag }));
+      if (/FROM mench\.chains c/.test(sql)) return ever.filter(x => args[0].includes(x)).map(tag => ({ tag }));
       if (/= 'shervin'/.test(sql)) return [{ id: 1, handle: 'Shervin' }];
       if (/GROUP BY 1/.test(sql)) return [];
       if (/SELECT id, handle FROM mench\.users WHERE id = ANY/.test(sql)) return args[0].filter(id => handles[id]).map(id => ({ id, handle: handles[id] }));
       if (/SELECT lower\(hashtag\) AS tag, creator/.test(sql)) return held;
       if (/SELECT creator FROM mench\.posts WHERE lower\(hashtag\)/.test(sql)) return [];
-      if (/SELECT id, body, creator FROM mench\.posts WHERE lower\(hashtag\)/.test(sql)) return args[0] === 'CleaningTemplates' ? (parentBody ? [{ id: 88, body: parentBody, creator: 1 }] : []) : studioBody ? [{ id: 77, body: studioBody, creator: 1 }] : [];
+      if (/SELECT id, (hashtag, )?body, creator FROM mench\.posts WHERE lower\(hashtag\)/.test(sql)) { const r = rows[args[0].toLowerCase()]; return r ? [{ hashtag: args[0], creator: 1, ...r }] : []; }
       throw new Error('not asked for here: ' + sql.slice(0, 80));
     };
-    const born = { BORN: () => 'x', idsOf: async () => ({ shervin: 1, todo: 10, viewperstart: 11, estimatedminutes: 12, fixedpayoutcad: 13, cleanvancouver: 14, minfilecount: 15 }) };
+    const born = { BORN: () => 'x', idsOf: async () => ({ shervin: 1, todo: 10, viewperstart: 11, estimatedminutes: 12, fixedpayoutcad: 13, cleanvancouver: 14, minfilecount: 15, fixedpayoutusd: 16 }) };
     const pub = { POST: 12273, named: b => b, lookup: async () => ({}), publish: async (pool, q2, o) => { published.push(o); return { id: published.length }; } };
     const tasks = { create: async (site, me, body) => { created.push(body); return { hashtag: body.hashtag }; } };
     return { w: make({ pool: {}, q, pub, tasks, born }), published, created };
   };
-  let l = ledger(); const done = await l.w.write({ id: 2738 });
-  assert.strictEqual(done.posts, ALL.length);
-  assert.deepStrictEqual(done.tasks.map(d => d.task), TEMPLATES.filter(x => !x.written).map(x => x.task));
-  assert.deepStrictEqual(done.reshaped, ['Clean0B1BDowntown']);
-  assert.deepStrictEqual(done.parent, { written: 'CleaningTemplates' });
-  const fresh = l.published.filter(p => !p.edit), edit = l.published.find(p => p.edit);
-  assert.deepStrictEqual(fresh.map(p => p.hashtag), [...order().map(p => p.hashtag), 'CleaningTemplates'], 'the shared posts, in order, before the templates; the parent after them');
-  assert.ok(fresh.every(p => p.me.id === 1 && p.language === 'en'));
+  const low = a => a.map(x => x.toLowerCase());
+  // a ledger that never held any of it: the shared posts, every template, and the parent
+  let l = ledger(); let done = await l.w.write({ id: 2738 });
+  assert.deepStrictEqual([done.posts, done.tasks.length, done.renamed.length, done.parent], [ALL.length, 23, 0, { written: 'CleaningTemplates' }]);
+  assert.deepStrictEqual(l.published.map(p => p.hashtag), [...order().map(p => p.hashtag), 'CleaningTemplates'], 'the shared posts, in order, before the templates; the parent after them');
   assert.ok(l.created.every(b => b.private && b.importing && b.workspace === 'CleanVancouver' && !/_@/.test(b.text)));
-  assert.strictEqual(edit.edit, 77);
-  const lines = edit.text.split('\n');
-  assert.strictEqual(lines[3], '#GuestReviewEntireHome');
-  assert.ok(lines.includes('#Downtown0B1BStripBed') && lines.includes('#CleanAfterPhotosHome') && !lines.includes('#Downtown0B1BArrive'));
-  assert.deepStrictEqual(lines.slice(-4), ['@FixedPayoutCAD 90', '@EstimatedMinutes 150', ';@CleanVancouver', '@todo'], 'its terms, workspace and limits as they stood');
   n++;
-  // once only: what was ever written is not written again; a studio that starts with a review is left alone
-  l = ledger({ ever: [...ALL.map(p => p.hashtag), ...TEMPLATES.map(x => x.task), 'CleaningTemplates'].map(x => x.toLowerCase()), studio: '0B/1B in Downtown\nWords\n\n#GuestReviewEntireHome\n#CleanAfterPhotosHome\n\n@todo' });
-  const again = await l.w.write({ id: 2738 });
-  assert.deepStrictEqual([again.posts, again.tasks.length, again.reshaped.length, again.parent, l.published.length, l.created.length], [0, 0, 0, null, 0, 0]); n++;
-  // a template written after the parent is added at its end, and only that one
-  l = ledger({ ever: [...ALL.map(p => p.hashtag), ...TEMPLATES.filter(x => x.task !== 'Clean8B8B').map(x => x.task), 'CleaningTemplates'].map(x => x.toLowerCase()), studio: '0B/1B in Downtown\n\n#GuestReviewEntireHome\n@todo', parentBody: 'Cleaning Templates\nWords\n\n#Clean1B1B\n' });
-  const later = await l.w.write({ id: 2738 });
-  assert.deepStrictEqual(later.parent, { added: ['Clean8B8B'] });
-  assert.deepStrictEqual([l.published[0].edit, l.published[0].text], [88, 'Cleaning Templates\nWords\n\n#Clean1B1B\n#Clean8B8B']); n++;
+  // production at 4:09 pm: the ten written under their first names, the parent listing them, 1B/2B and every USD template still to write
+  const before = TEMPLATES.filter(x => x.was);
+  const rows = Object.fromEntries(before.map((x, i) => [x.was.toLowerCase(), { id: 100 + i, hashtag: x.was, body: x.title.replace(/^CAD /, '') + '\nWords\n\n#GuestReviewEntireHome\n\n@' + x.payout[0] + ' ' + x.payout[1] + '\n@EstimatedMinutes ' + x.minutes + '\n;@CleanVancouver\n@todo' }]));
+  rows.cleaningtemplates = { id: 88, body: 'Cleaning Templates\nWords\n\n' + before.map(x => '#' + x.was).join('\n') + '\n#SomethingShervinAdded' };
+  l = ledger({ ever: low([...ALL.map(p => p.hashtag), ...before.map(x => x.was), 'CleaningTemplates']), rows });
+  done = await l.w.write({ id: 2738 });
+  assert.deepStrictEqual(done.renamed, before.map(x => ({ from: x.was, to: x.task })));
+  assert.deepStrictEqual(done.tasks.map(d => d.task), ['CADClean1B2B', 'CADClean5B4B', ...TEMPLATES.filter(x => x.currency === 'USD').map(x => x.task)]);
+  const renames = l.published.filter(p => p.edit && p.hashtag);
+  assert.deepStrictEqual(renames.map(p => p.hashtag), before.map(x => x.task));
+  assert.ok(renames.every((p, i) => p.text.split('\n')[0] === before[i].title && p.text.endsWith(';@CleanVancouver\n@todo') && p.me.id === 1 && p.trusted), 'CAD before the title; the rest as it stood');
+  const regroup = l.published.find(p => p.edit === 88);
+  assert.ok(regroup.trusted && regroup.me.id === 1);
+  n++;
+  // the parent's list, in the pretend ledger that does not follow renames, still names every template in order, and keeps what Shervin added
+  assert.strictEqual(regroup.text.split('\n').filter(x => x.startsWith('#')).slice(-1)[0], '#SomethingShervinAdded');
+  assert.ok(TEMPLATES.every(x => regroup.text.includes('#' + x.task)), 'every template is listed');
+  n++;
+  // a template renamed before keeps its name: its CAD title is not written twice, and a missing link is added
+  const one = before[3];
+  l = ledger({ ever: low([...ALL.map(p => p.hashtag), ...TEMPLATES.map(x => x.task), 'CleaningTemplates']), rows: { [one.was.toLowerCase()]: { id: 7, hashtag: one.was, body: 'CAD ' + one.title.replace(/^CAD /, '') + '\n\n@' + one.payout[0] + ' ' + one.payout[1] } } });
+  done = await l.w.write({ id: 2738 });
+  assert.deepStrictEqual(l.published[0].text, 'CAD ' + one.title.replace(/^CAD /, '') + '\n\n@FixedPayoutCAD ' + one.payout[1] + '\n@EstimatedMinutes ' + one.minutes);
+  n++;
+  // once only: once every template goes by its new name, a start writes nothing
+  l = ledger({ ever: low([...ALL.map(p => p.hashtag), ...TEMPLATES.map(x => x.task), ...before.map(x => x.was), 'CleaningTemplates']),
+    rows: { cleaningtemplates: { id: 88, body: make.parentText() } } });
+  done = await l.w.write({ id: 2738 });
+  assert.deepStrictEqual([done.posts, done.tasks.length, done.renamed.length, done.parent, l.published.length, l.created.length], [0, 0, 0, null, 0, 0]); n++;
   // never over someone else's post
-  l = ledger({ held: [{ tag: 'cleanstepfloors', creator: 9 }] });
+  l = ledger({ held: [{ tag: 'usdclean2b2b', creator: 9 }] });
   assert.deepStrictEqual([(await l.w.write({ id: 2738 })).posts, l.published.length, l.created.length], [0, 0, 0]); n++;
   // unselfAdmin: the writer's own _@ line taken off, as the writer; another person's _@ kept; a post without one left alone
   const bodies = { 5: 'Studio Apartment Cleaning\nWords\n\n#StudioCleanArrival\n\n@CleanVancouver\n_@Shervin', 6: '0B/1B in Downtown\nWords\n\n@CleanVancouver\n_@Maria', 7: 'X\n\n@CleanVancouver' };

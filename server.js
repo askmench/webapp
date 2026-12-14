@@ -5571,10 +5571,10 @@ async function start() {
       const done = await require('./cleantemplates')({ pool, q, pub, tasks, born, log: line => console.log('[cleaning] ' + line) }).write(HOME);
       if (done.posts) console.log('[cleaning] the shared guest reviews, steps and after photos: ' + done.posts + ' posts written as @Shervin');
       for (const d of done.tasks) console.log('[cleaning] the template "' + d.title + '" written: #' + d.task);
-      if (done.reshaped.length) console.log('[cleaning] given the shared shape, guest review first and after photos last: #' + done.reshaped.join(', #'));
+      if (done.renamed.length) console.log('[cleaning] renamed with their currency: ' + done.renamed.map(r => '#' + r.from + ' to #' + r.to).join(', '));
       if (done.parent && done.parent.written) console.log('[cleaning] the parent #' + done.parent.written + ' written, a plain post that leads to every template');
-      if (done.parent && done.parent.added) console.log('[cleaning] added under #CleaningTemplates: #' + done.parent.added.join(', #'));
-      if (done.posts || done.tasks.length || done.reshaped.length || done.parent) beat.at = 0;
+      if (done.parent && done.parent.listed) console.log('[cleaning] #CleaningTemplates lists ' + done.parent.listed + ' templates in order' + (done.parent.kept ? ', and keeps ' + done.parent.kept + ' other posts after them' : ''));
+      if (done.posts || done.tasks.length || done.renamed.length || done.parent) beat.at = 0;
     })().catch(e => console.error('[cleaning] the cleaning templates were not written: ' + e.message));
     // their writer taken off them as their admin, once (a creator is its post's admin already: Shervin, 14 December, 3:03 pm)
     await require('./cleantemplates')({ pool, q, pub, tasks, born, log: line => console.log('[cleaning] ' + line) })

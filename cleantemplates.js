@@ -18,7 +18,8 @@
 // the task's checklist and kept as a comment on the task (tasks.js, answer); the photos a step asks for at least are said
 // by @MinFileCount and a number on its line.
 //
-// Another property type is one more entry in TEMPLATES; another shared step, one more entry in STEPS. Each is written at
+// Another property type is one more entry in UNITS (written as a CAD and a USD template); another shared step, one more
+// entry in STEPS. Each is written at
 // the next start, once: a post the ledger ever held is never written again, so what was edited stays as it was edited.
 'use strict';
 
@@ -90,35 +91,50 @@ const STEPS = [
 const HOMESTAY = ['CleanStepAirOut', 'CleanStepStripBeds', 'CleanStepLaundry', 'CleanStepBins', 'CleanStepBathrooms', 'CleanStepDust', 'CleanStepMakeBeds', 'CleanStepFloors', 'CleanStepGuestTraces', 'CleanStepRoomSetup', 'CleanStepRoomClose'];
 const APARTMENT = ['CleanStepAirOut', 'CleanStepStripBeds', 'CleanStepLaundry', 'CleanStepBins', 'CleanStepDishes', 'CleanStepKitchen', 'CleanStepFridge', 'CleanStepBathrooms', 'CleanStepLiving', 'CleanStepDust', 'CleanStepMakeBeds', 'CleanStepFloors', 'CleanStepRestockStage', 'CleanStepLockUp'];
 const IN = 'Getting in is in this task\'s details. Once inside, start with the guest review before you touch anything, and finish with the after photos.';
-const TEMPLATES = [
-  { task: 'CleanHomestayPrivateBath', title: 'Homestay: private room, private washroom', kind: 'homestay', minutes: 60, payout: ['FixedPayoutCAD', 40],
+// The kinds of unit (Shervin, 14 December 2026: the ten at 3:15 pm, and 1B/2B at 4:09 pm), each written twice, a CAD template
+// and a USD template (4:09 pm: "rename all the existing tasks with a CAD prefix and then duplicate all the task templates with
+// a USD prefix"). Every template references @EstimatedMinutes and the one payout of its currency, @FixedPayoutCAD or
+// @FixedPayoutUSD: the three users every cleaning task is linked to. `was` is the hashtag a CAD template was first written
+// under, before it took the CAD prefix; the ledger still leads there from it.
+const UNITS = [
+  { key: 'HomestayPrivateBath', was: 'CleanHomestayPrivateBath', title: 'Homestay: private room, private washroom', kind: 'homestay', minutes: 60, CAD: 40, USD: 30,
     about: 'A turnover of one private room in a homestay and the washroom that is the guest\'s own. Only the room and its washroom are cleaned: the kitchen and common areas are shared. ' + IN, steps: HOMESTAY },
-  { task: 'CleanHomestaySharedBath', title: 'Homestay: private room, shared washroom', kind: 'homestay', minutes: 45, payout: ['FixedPayoutCAD', 30],
+  { key: 'HomestaySharedBath', was: 'CleanHomestaySharedBath', title: 'Homestay: private room, shared washroom', kind: 'homestay', minutes: 45, CAD: 30, USD: 25,
     about: 'A turnover of one private room in a homestay whose washroom is shared with other residents. The room is cleaned in full and the shared washroom is cleaned up after the guest; the kitchen and common areas are shared. ' + IN,
     steps: HOMESTAY.map(h => h === 'CleanStepBathrooms' ? 'CleanStepSharedWashroom' : h) },
-  { task: 'Clean0B1BDowntown', title: '0B/1B in Downtown', kind: 'home', minutes: 150, payout: ['FixedPayoutCAD', 90], written: true,
+  { key: '0B1BDowntown', was: 'Clean0B1BDowntown', title: '0B/1B in Downtown', kind: 'home', minutes: 150, CAD: 90, USD: 70,
     about: 'A turnover of a downtown studio: one open room with a pull-out bed in the middle and no separate living room, one full bathroom, a kitchen and a locked storage area. ' + IN,
     steps: ['CleanStepAirOut', 'Downtown0B1BStripBed', 'CleanStepLaundry', 'Downtown0B1BStorageOpen', 'CleanStepBins', 'CleanStepDishes', 'CleanStepKitchen', 'CleanStepFridge', 'CleanStepBathrooms', 'Downtown0B1BMakeBed', 'CleanStepDust', 'CleanStepFloors', 'CleanStepRestockStage', 'Downtown0B1BStorageLock', 'CleanStepLockUp'] },
-  { task: 'Clean1B1B', title: '1B/1B Apartment', kind: 'home', minutes: 180, payout: ['FixedPayoutCAD', 110],
+  { key: '1B1B', was: 'Clean1B1B', title: '1B/1B Apartment', kind: 'home', minutes: 180, CAD: 110, USD: 85,
     about: 'A turnover of a one-bedroom apartment with one bathroom, a kitchen and a living area. ' + IN, steps: APARTMENT },
-  { task: 'Clean2B1B', title: '2B/1B Apartment', kind: 'home', minutes: 210, payout: ['FixedPayoutCAD', 125],
+  { key: '1B2B', title: '1B/2B Apartment', kind: 'home', minutes: 210, CAD: 125, USD: 95,
+    about: 'A turnover of a one-bedroom apartment with two bathrooms, a kitchen and a living area. ' + IN, steps: APARTMENT },
+  { key: '2B1B', was: 'Clean2B1B', title: '2B/1B Apartment', kind: 'home', minutes: 210, CAD: 125, USD: 95,
     about: 'A turnover of a two-bedroom apartment with one bathroom, a kitchen and a living area. ' + IN, steps: APARTMENT },
-  { task: 'Clean2B2B', title: '2B/2B Apartment', kind: 'home', minutes: 240, payout: ['FixedPayoutCAD', 145],
+  { key: '2B2B', was: 'Clean2B2B', title: '2B/2B Apartment', kind: 'home', minutes: 240, CAD: 145, USD: 110,
     about: 'A turnover of a two-bedroom apartment with two bathrooms, a kitchen and a living area. ' + IN, steps: APARTMENT },
-  { task: 'Clean3B2B', title: '3B/2B Apartment', kind: 'home', minutes: 300, payout: ['FixedPayoutCAD', 180],
+  { key: '3B2B', was: 'Clean3B2B', title: '3B/2B Apartment', kind: 'home', minutes: 300, CAD: 180, USD: 135,
     about: 'A turnover of a three-bedroom apartment with two bathrooms, a kitchen and a living area. ' + IN, steps: APARTMENT },
-  { task: 'Clean4B4B', title: '4B/4B Apartment', kind: 'home', minutes: 420, payout: ['FixedPayoutCAD', 250],
+  { key: '4B4B', was: 'Clean4B4B', title: '4B/4B Apartment', kind: 'home', minutes: 420, CAD: 250, USD: 190,
     about: 'A turnover of a four-bedroom apartment with four bathrooms, a kitchen and a living area. ' + IN, steps: APARTMENT },
-  { task: 'Clean8B8B', title: '8B/8B Apartment on two levels', kind: 'home', minutes: 840, payout: ['FixedPayoutCAD', 500],
+  // 5B/4B, a CAD template only (Shervin, 4:12 pm: "For the Canadian task templates, I also need a 5-bedroom and a 4 bathroom template")
+  { key: '5B4B', only: 'CAD', title: '5B/4B Home', kind: 'home', minutes: 480, CAD: 285,
+    about: 'A turnover of a five-bedroom home with four bathrooms, a kitchen and a living area. ' + IN,
+    steps: [...APARTMENT.slice(0, -2), 'CleanStepStairs', ...APARTMENT.slice(-2)] },
+  { key: '8B8B', was: 'Clean8B8B', title: '8B/8B Apartment on two levels', kind: 'home', minutes: 840, CAD: 500, USD: 375,
     about: 'A turnover of eight bedrooms and eight bathrooms: two identical 4B/4B levels, each with its own kitchen and living area. Finish one level before you start the other; every step covers both. ' + IN,
     steps: [...APARTMENT.slice(0, -2), 'CleanStepStairs', ...APARTMENT.slice(-2)] },
-  { task: 'CleanHomestayFamilyDouble', title: 'Homestay: family double room, private washroom (2B/1B)', kind: 'homestay', minutes: 90, payout: ['FixedPayoutCAD', 55],
+  { key: 'HomestayFamilyDouble', was: 'CleanHomestayFamilyDouble', title: 'Homestay: family double room, private washroom (2B/1B)', kind: 'homestay', minutes: 90, CAD: 55, USD: 40,
     about: 'A turnover of a family double room in a homestay: two rooms and the washroom that is the family\'s own. Only those are cleaned: the kitchen and common areas are shared. ' + IN, steps: HOMESTAY }];
+const CURRENCIES = [['CAD', 'FixedPayoutCAD'], ['USD', 'FixedPayoutUSD']];
+const TEMPLATES = CURRENCIES.flatMap(([code, term]) => UNITS.filter(u => !u.only || u.only === code).map(u => ({ task: code + 'Clean' + u.key, was: code === 'CAD' ? u.was : undefined, currency: code,
+  title: code + ' ' + u.title, kind: u.kind, minutes: u.minutes, payout: [term, u[code]], about: u.about, steps: u.steps })));
 
 // The parent of the templates (Shervin, 14 December 2026, 3:45 pm: "Create a parent post called 'Cleaning Templates' and put
-// all the templates ... under that post. That parent post is not a to-do post, just a regular one"): a plain post that
-// leads to every template, in the order of TEMPLATES. A template written later is added under it, at the end, as it is
-// written; nothing else of it is written again.
+// all the templates ... under that post. That parent post is not a to-do post, just a regular one"; 4:10 pm: the CAD and the
+// USD templates under the same one): a plain post that leads to every template, the CAD ones and then the USD ones, each in
+// the order of UNITS. Whenever a template it does not lead to is written, the list under its words is put in that order
+// again; a post someone else added to it stays, after the templates. Its title and words are never written again.
 const PARENT = { hashtag: 'CleaningTemplates', title: 'Cleaning Templates',
   words: 'One template for each kind of unit. Duplicate the one that matches the property for each cleaning: every template starts with the guest review and ends with the after photos.' };
 const parentText = () => [PARENT.title, PARENT.words, '', ...TEMPLATES.map(t => '#' + t.task)].join('\n');
@@ -152,61 +168,68 @@ module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
   }
   // The shared posts, then each template, then the studio of 2:44 pm brought to the same shape: each part once.
   async function write(site) {
+    const none = { posts: 0, tasks: [], renamed: [], parent: null };
     const me = await shervin();
-    if (!me) return { posts: 0, tasks: [], reshaped: [], parent: null };
+    if (!me) return none;
     const h = await handles();
     const need = [...new Set([...TODO, 'MinFileCount', 'EstimatedMinutes', WORKSPACE, ...Object.keys(IDS), ...TEMPLATES.map(t => t.payout[0])])].filter(x => !h(x));
-    if (need.length) { log('@' + need.join(', @') + ' not on the ledger yet: the templates wait'); return { posts: 0, tasks: [], reshaped: [], parent: null }; }
+    if (need.length) { log('@' + need.join(', @') + ' not on the ledger yet: the templates wait'); return none; }
     const posts = order(), tags = [...posts.map(p => p.hashtag), ...TEMPLATES.map(t => t.task)];
-    const ever = await everOf(tags), now = new Map((await q(`SELECT lower(hashtag) AS tag, creator FROM mench.posts WHERE lower(hashtag) = ANY($1)`, [tags.map(x => x.toLowerCase())])).map(r => [r.tag, N(r.creator)]));
+    const ever = await everOf([...tags, ...TEMPLATES.filter(t => t.was).map(t => t.was)]), now = new Map((await q(`SELECT lower(hashtag) AS tag, creator FROM mench.posts WHERE lower(hashtag) = ANY($1)`, [tags.map(x => x.toLowerCase())])).map(r => [r.tag, N(r.creator)]));
     const theirs = tags.filter(x => now.has(x.toLowerCase()) && now.get(x.toLowerCase()) !== me.id);
-    if (theirs.length) { log('#' + theirs.join(', #') + ' belong to someone else: nothing written'); return { posts: 0, tasks: [], reshaped: [], parent: null }; }
+    if (theirs.length) { log('#' + theirs.join(', #') + ' belong to someone else: nothing written'); return none; }
     let made = 0;
     for (const p of posts) {
       if (ever.has(p.hashtag.toLowerCase())) continue;
       await pub.publish(pool, q, { site, me, text: textOf(p, h), hashtag: p.hashtag, language: 'en' }); made++;
     }
-    const done = [];
+    // a template first written under another hashtag takes its new name and title; one never written is written now
+    const renamed = await rename(site, me, h), done = [];
     for (const t of TEMPLATES) {
-      if (t.written || ever.has(t.task.toLowerCase())) continue;
+      if (ever.has(t.task.toLowerCase()) || (t.was && ever.has(t.was.toLowerCase())) || now.has(t.task.toLowerCase())) continue;
       const task = await tasks.create(site, me, { text: taskText(t, h), private: true, workspace: h(WORKSPACE), importing: true, hashtag: t.task });
       done.push({ task: (task && task.hashtag) || t.task, title: t.title });
     }
-    return { posts: made, tasks: done, reshaped: await reshape(site, me), parent: await parent(site, me, done.map(d => d.task)) };
+    return { posts: made, tasks: done, renamed, parent: await parent(site, me, done.length + renamed.length > 0) };
   }
-  // The parent, written once after the templates; a template written in this same start is added to it at its end
-  async function parent(site, me, fresh) {
+  // The templates written before they had a currency in their name (Shervin, 4:09 pm: "rename all the existing tasks with a
+  // CAD prefix"): each takes its CAD hashtag and "CAD" before its title, once, as its writer, in a new version of the task.
+  // Its words, steps, terms and workspace stay as they stand; the one of the three links every template has that it lacks
+  // (@EstimatedMinutes, its currency's payout) is added at its end with the value written here.
+  async function rename(site, me, h) {
+    const out = [];
+    for (const t of TEMPLATES.filter(x => x.was)) {
+      const [row] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [t.was]);
+      if (!row || N(row.creator) !== me.id) continue;
+      const words = pub.named(row.body, await pub.lookup(q, [row.body])), lines = words.replace(/\s+$/, '').split('\n');
+      if (!lines[0].trim().toUpperCase().startsWith(t.currency + ' ')) lines[0] = t.currency + ' ' + lines[0].trim();
+      const has = handle => lines.some(l => new RegExp('^\\s*@' + handle + '(\\s|$)', 'i').test(l));
+      for (const [handle, value] of [[h(t.payout[0]), t.payout[1]], [h('EstimatedMinutes'), t.minutes]]) if (!has(handle)) lines.push('@' + handle + ' ' + value);
+      await pub.publish(pool, q, { site, me, edit: N(row.id), hashtag: t.task, text: lines.join('\n'), language: 'en', trusted: true });
+      out.push({ from: row.hashtag, to: t.task });
+    }
+    return out;
+  }
+  // The parent: written once; its list put in order again whenever templates were written or renamed in this start
+  async function parent(site, me, changed) {
     if (!(await everOf([PARENT.hashtag])).size) {
       const [held] = await q(`SELECT creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [PARENT.hashtag]);
       if (held && N(held.creator) !== me.id) { log('#' + PARENT.hashtag + ' belongs to someone else: the parent is not written'); return null; }
       await pub.publish(pool, q, { site, me, text: parentText(), hashtag: PARENT.hashtag, language: 'en' });
       return { written: PARENT.hashtag };
     }
-    if (!fresh.length) return null;
     const [row] = await q(`SELECT id, body, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [PARENT.hashtag]);
     if (!row || N(row.creator) !== me.id) return null;
-    const words = pub.named(row.body, await pub.lookup(q, [row.body])), has = new Set(words.split('\n').map(l => l.trim().toLowerCase()));
-    const add = fresh.filter(t => !has.has('#' + t.toLowerCase()));
-    if (!add.length) return null;
-    await pub.publish(pool, q, { site, me, edit: N(row.id), text: [words.replace(/\s+$/, ''), ...add.map(t => '#' + t)].join('\n'), language: 'en', trusted: true });
-    return { added: add };
-  }
-  // A template written before the shared shape (the studio, 2:44 pm), given it once, as its writer: a new version of the
-  // task with the review first, its steps, and the after photos last; its terms, workspace and limits stay as they stand.
-  // A template that already starts with a review is left alone, so a second start writes nothing.
-  async function reshape(site, me) {
-    const out = [];
-    for (const t of TEMPLATES.filter(x => x.written)) {
-      const [row] = await q(`SELECT id, body, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [t.task]);
-      if (!row || N(row.creator) !== me.id) continue;
-      const words = pub.named(row.body, await pub.lookup(q, [row.body]));
-      if (Object.values(KINDS).some(k => words.split('\n').some(l => l.trim().toLowerCase() === '#' + k.review.toLowerCase()))) continue;
-      const kept = words.split('\n').filter(l => /^\s*[;:]?@[A-Za-z0-9_.]+(\s+\S.*)?$/.test(l) && !/^\s*_@/.test(l));      // its terms, workspace and limits, as they stand
-      const text = [t.title, t.about, '', '#' + KINDS[t.kind].review, ...t.steps.map(s => '#' + s), '#' + KINDS[t.kind].after, '', ...kept].join('\n');
-      await pub.publish(pool, q, { site, me, edit: N(row.id), text, language: 'en', trusted: true });
-      out.push(t.task);
-    }
-    return out;
+    const words = pub.named(row.body, await pub.lookup(q, [row.body])), lines = words.replace(/\s+$/, '').split('\n');
+    const isRef = l => /^\s*#[A-Za-z0-9]+\s*$/.test(l), want = TEMPLATES.map(t => '#' + t.task), wanted = new Set(want.map(x => x.toLowerCase()));
+    const refs = lines.filter(isRef).map(l => l.trim());
+    if (!changed && want.every(x => refs.some(r => r.toLowerCase() === x.toLowerCase()))) return null;
+    const head = lines.filter(l => !isRef(l)), extra = refs.filter(r => !wanted.has(r.toLowerCase()));
+    while (head.length && !head[head.length - 1].trim()) head.pop();
+    const text = [...head, '', ...want, ...extra].join('\n');
+    if (text === words.replace(/\s+$/, '')) return null;
+    await pub.publish(pool, q, { site, me, edit: N(row.id), text, language: 'en', trusted: true });
+    return { listed: want.length, kept: extra.length };
   }
   // A writer named as an admin of their own post, taken off it once, as that writer (Shervin, 14 December, 3:03 pm)
   async function unselfAdmin(site, tags) {
@@ -224,4 +247,4 @@ module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
   }
   return { write, unselfAdmin };
 };
-Object.assign(module.exports, { SPEC, TEMPLATES, KINDS, REVIEW, STEPS, ALL, TODO, IDS, WORKSPACE, PARENT, textOf, taskText, parentText, order });
+Object.assign(module.exports, { SPEC, UNITS, TEMPLATES, KINDS, REVIEW, STEPS, ALL, TODO, IDS, WORKSPACE, PARENT, textOf, taskText, parentText, order });
