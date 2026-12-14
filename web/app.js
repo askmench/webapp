@@ -585,8 +585,10 @@
   const nobody = () => '<span class="tfree" title="' + Hx('SayNobodyYet', "Nobody yet") + '">' + (icon('user-plus') || icon('user')) + '</span>';
   const stateBtn = (t, tag, both) => ('<button type="button" class="tstate s-' + t.state.toLowerCase() + (t.tracked && t.tracked.mine ? ' on' : '') + '" data-tstate="' + esc(tag) + '" data-now="' + esc(t.state) + '"' + (t.tracked && t.tracked.mine ? ' data-mine="1"' : '') + ' aria-haspopup="menu" aria-expanded="false"'
     + ' aria-label="' + esc(W('TaskStatus') + ': ' + W(t.state)) + '"' + (t.on ? '' : ' disabled title="' + (t.unassigned ? Hx('SayNobodyHasTakenThisTaskYet', "Nobody has taken this task yet") : Hx('SayOnlyThePeopleThisTaskIsGivenToChangeItsStatu2pu3', "Only the people this task is given to change its status")) + '"') + '>' + (t.tracked && t.tracked.mine ? '<i class="tdot"></i>' : stateIcon(t.state)) + '<span>' + esc(W(t.state)) + '</span></button>');
-  const peopleOf = list => '<span class="tppl">' + list.slice(0, 2).map(u => '<span class="tper" title="' + esc((u.name || u.handle) + ' @' + u.handle) + '">' + avatar(u, 's') + '</span>').join('')
-    + (list.length > 2 ? '<i>+' + (list.length - 2) + '</i>' : '') + '</span>';      // two faces, then how many more (Shervin, 9 December)
+  // two faces, then how many more (Shervin, 9 December); in a row of the list one face, where the check stood, and how many more on it (13 December)
+  const peopleOf = (list, faces = 2) => '<span class="tppl' + (faces === 1 ? ' one' : '') + '"' + (faces === 1 && list.length > 1 ? ' title="' + esc(list.map(u => (u.name || u.handle) + ' @' + u.handle).join(', ')) + '"' : '') + '>'
+    + list.slice(0, faces).map(u => '<span class="tper"' + (faces === 1 && list.length > 1 ? '' : ' title="' + esc((u.name || u.handle) + ' @' + u.handle) + '"') + '>' + avatar(u, 's') + '</span>').join('')
+    + (list.length > faces ? '<i>+' + (list.length - faces) + '</i>' : '') + '</span>';
   // a workspace under its own picture: an emoji or a photo once its maker gave it one, the folder until then
   const wsIcon = w => { const c = String((w && w.cover) || '').trim();
     return /^(https:\/\/|\/)\S+$/.test(c) ? '<img class="wsi" src="' + esc(c) + '" alt="" loading="lazy">'
@@ -607,9 +609,9 @@
   // One field of a task, in the list and in its window alike: a press on it opens what changes it (a list of
   // workspaces, the people on it, a calendar). Whoever may not change the task sees the same thing, without the press.
   const T_FIELD = { workspace: () => W('workspace'), people: () => Tx('SayPeople', "People"), start: () => W('StartAfter'), due: () => W('DueDate') };
-  function fieldCell(t, what, late, wide) {
+  function fieldCell(t, what, late, wide, faces) {
     const inner = what === 'workspace' ? (t.workspace ? wsIcon(t.workspace) + '<span>' + esc(t.workspace.name) + '</span>' : '')
-      : what === 'people' ? (!t.people.length ? nobody() : wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people))
+      : what === 'people' ? (!t.people.length ? nobody() : wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people, faces))
       : t[what] ? '<time datetime="' + esc(t[what]) + '" title="' + esc(dueLabel(t[what]) + ' · ' + t[what]) + '">' + esc(wide ? dueLabel(t[what]) : rowDate(t[what])) + '</time>' + (wide ? '<small class="dim">' + esc(t[what]) + '</small>' : '') : '';
     const cls = 'tcell f-' + what + (late ? ' late' : '') + (inner ? '' : ' none') + (wide ? ' wide' : '');
     // a task with no due date shows a calendar with a star in its place, in the list and in its window: a press opens the calendar that sets one (Shervin, 9 December)
@@ -633,19 +635,20 @@
   });
   function taskRow(t) {
     const done = taskClosed(t), late = !done && taskGroup(t) === 'past';      // Finished and Cancelled are both done: checked
+    // two lines (Shervin, 13 December): who it is given to, the title and its ⋯ across the first; the check under who it
+    // is given to, then the status, the dates, the time and the project, on the second, in one line and all of it gray
     return '<li class="trow' + (t.state === 'Finished' ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + '" data-task="' + esc(t.hashtag) + '">'
-      + checkBtn(done, 'data-tcheck="' + esc(t.hashtag) + '"', (done ? Tx('SayTakeBack5r4m', "Take back:") + ' ' : W('Finished') + ': ') + (t.title || '#' + t.hashtag), t.on)
+      + '<span class="tp">' + fieldCell(t, 'people', false, false, 1) + '</span>'
       + '<span class="tt"><a href="' + esc(taskHref(t.hashtag)) + '" data-topen="' + esc(t.hashtag) + '">' + esc(t.title || '#' + t.hashtag) + '</a>'
         + (t.steps ? '<small class="tprog' + (t.steps[0] === t.steps[1] ? ' all' : '') + '" title="' + Hx('SayStepsCheckedOff', "Steps checked off") + '">' + icon('list-check') + t.steps[0] + '/' + t.steps[1] + '</small>' : '')
         + (t.under ? '<small class="tpar" title="' + Hx('SayAStepOfThisTask', "A step of this task") + '">↳ <a href="' + esc(taskHref(t.under.hashtag)) + '" data-topen="' + esc(t.under.hashtag) + '">' + esc(t.under.title || '#' + t.under.hashtag) + '</a></small>' : '')
         + '</span>'
-      // two lines (Shervin, 8 December): the check and the title across the whole first, everything else on the second
       + '<button type="button" class="tdots trdots" data-trowmenu="' + esc(t.hashtag) + '" aria-haspopup="menu" aria-expanded="false" aria-label="' + Hx('SayMoreFor5o70', "More for {}", (esc(t.title || '#' + t.hashtag))) + '">' + icon('ellipsis-h') + '</button>'
-      // the second line in columns of one width on every row (Shervin, 8 December): the people (room for three), the
-      // status, the due date, then the time where there is any, and last the workspace. A task that is not to be started
-      // before a day says that day first, before when it is due (Shervin, 9 December): the two dates read in the order they come
+      + checkBtn(done, 'data-tcheck="' + esc(t.hashtag) + '"', (done ? Tx('SayTakeBack5r4m', "Take back:") + ' ' : W('Finished') + ': ') + (t.title || '#' + t.hashtag), t.on)
+      // the second line in columns of one width on every row (Shervin, 8 December): the status, the due date, then the time
+      // where there is any, and last the workspace. A task that is not to be started before a day says that day first,
+      // before when it is due (Shervin, 9 December): the two dates read in the order they come
       + '<div class="tinfo">'
-      + '<span class="tp">' + fieldCell(t, 'people') + '</span>'
       + '<span class="ts">' + stateBtn(t, t.hashtag) + '</span>'
       + (t.start ? '<span class="tsa" title="' + esc(T_FIELD.start()) + '"><span class="tkey">' + pic('StartAfter', 'clock') + '</span>' + fieldCell(t, 'start') + '</span>' : t.set ? '<span class="tsa">' + fieldCell(t, 'start') + '</span>' : '')
       + '<span class="td" title="' + esc(T_FIELD.due()) + '">' + (t.due || t.set ? (t.due ? '<span class="tkey">' + pic('DueDate', 'calendar') + '</span>' : '') + fieldCell(t, 'due', late) : '') + '</span>'

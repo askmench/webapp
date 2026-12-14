@@ -4114,3 +4114,27 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
 .mydata .mdcont { padding: 18px 16px 28px; } .mydata .mdcont h3 { margin: 0 0 4px; font-size: 16px; } .mydata .mdcont p { margin: 0; max-width: 72ch; }
 .mydata .mdcont .btn .av { width: 18px; height: 18px; font-size: 9px; }
 .mydata .mdcont .mdgo { margin-top: 12px; }
+
+/* ---------- a task's two lines (Shervin, 13 December) ----------
+   First line: who the task is given to, where the check stood, then the title and its ⋯. Second line: the check, right
+   under who it is given to, then the status, the dates, the time and the project, moved left into the room the people
+   left, in one line that never wraps. Everything on that line is gray: an overdue date, a Working or Finished status, a
+   running clock, the check itself, and a project's own picture drawn in gray tones. */
+.tmain .tlist .trow { grid-template-columns: 30px minmax(0, 1fr) 30px; grid-template-areas: "p t m" "c i i"; }
+.tmain .tlist .trow > .tp { grid-area: p; display: grid; place-items: center; width: 30px; height: 30px; min-width: 0; }
+.tmain .tlist .trow > .tp > .tcell { justify-content: center; width: 30px; height: 30px; min-height: 0; margin: 0; padding: 0; border-radius: 50%; }
+.tmain .tlist .trow > .tp .tppl.one { position: relative; }
+.tmain .tlist .trow > .tp .tppl.one .av.s { width: 26px; height: 26px; font-size: 10px; }
+.tmain .tlist .trow > .tp .tppl.one > i { position: absolute; right: -7px; bottom: -4px; margin: 0; padding: 0 3px; min-width: 15px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font: 600 9.5px/13px var(--mono); text-align: center; color: var(--muted); }
+.tmain .tlist .trow > .tchk { grid-area: c; align-self: center; width: 30px; height: 24px; border-radius: 7px; }
+.tmain .tlist .trow > .tchk svg, .tmain .tlist .trow > .tchk i { width: 18px; height: 18px; font-size: 18px; }
+.tmain .tlist .trow > .tinfo { grid-area: i; }
+.tmain .tlist .trow > .tchk, .tmain .tlist .trow > .tchk[aria-pressed="true"], .tmain .tlist .trow > .tinfo, .tmain .tlist .trow > .tinfo * { color: var(--muted); }
+.tmain .tlist .trow > button.tchk:hover { color: var(--ink); background: var(--hover); }
+.tmain .tlist .trow > .tinfo .late { font-weight: inherit; }
+.tmain .tlist .trow > .tinfo .tstate { background: var(--soft); border-color: var(--line); }
+.tmain .tlist .trow > .tinfo .tstate:not([disabled]):hover { border-color: var(--muted); }
+.tmain .tlist .trow > .tinfo .tdot { background: var(--muted); }
+.tmain .tlist .trow > .tinfo :is(img, .cve, .wse) { filter: grayscale(1); }
+.tmain .tlist .trow > .tinfo > span.tw { overflow: hidden; }
+.tmain .tlist .trow > .tinfo > span.tw > .tcell { max-width: 100%; }
