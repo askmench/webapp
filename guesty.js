@@ -247,21 +247,24 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   }
   // Where a listing stands on each booking site, in Guesty's own word for it: the `status` of the part a connection keeps
   // for its site (hopper.status, airbnb2.status, bookingCom.status, homeaway2.status ...; Airbnb's approvalStatus where it
-  // has no status). One line a site: "hopper: ACTIVE". The words are a short list Guesty keeps, never a guest's or a key:
-  // each pair is told once to the log, so the Channels app can be checked against what Guesty says.
+  // has no status). One line a site: "hopper: COMPLETED". A listing can hold two connections to one site (Airbnb's old and
+  // new, airbnb and airbnb2): each word is kept, "Airbnb: NOT_STARTED, COMPLETED", and the Channels app reads the best of
+  // them. The words are a short list Guesty keeps, never a guest's or a key: each pair is told once to the log, so the
+  // Channels app can be checked against what Guesty says (COMPLETED, IN_PROGRESS, NOT_STARTED, FAILED, DISCONNECTED ...).
   const statesSeen = new Set();
   function channelStates(l) {
-    const out = [];
+    const by = new Map();
     for (const ig of list(l.integrations)) {
       if (!ig || typeof ig !== 'object') continue;
       const name = channel(ig.platform), own = typeof ig.platform === 'string' && ig[ig.platform] && typeof ig[ig.platform] === 'object' ? ig[ig.platform] : {};
       const word = [own.status, ig.status, own.approvalStatus].find(v => typeof v === 'string' && /^[A-Za-z0-9 _.-]{1,40}$/.test(v.trim()));
-      if (!name || !word || out.some(x => x.startsWith(name + ':'))) continue;
-      out.push(name + ': ' + word.trim());
-      const pair = name + ': ' + word.trim();
+      if (!name || !word) continue;
+      const w = word.trim(), pair = name + ': ' + w;
+      if (!by.has(name)) by.set(name, []);
+      if (!by.get(name).includes(w)) by.get(name).push(w);
       if (!statesSeen.has(pair) && statesSeen.size < 60) { statesSeen.add(pair); note('[guesty] a booking site\'s state, as Guesty words it: ' + pair); }
     }
-    return out.join('\n');
+    return [...by].map(([name, words]) => name + ': ' + words.join(', ')).join('\n');
   }
   // The values of the fields an operator added: Guesty cuts a long text short in `value` and gives it whole in `fullText`.
   const customValues = rows => list(rows).filter(x => x && typeof x === 'object').map(x => ({ id: first(x.fieldId, pick(x, 'customField', '_id'), pick(x, 'customField', 'id'), x._id, x.id), value: val(first(x.fullText, x.value)) })).filter(x => x.id);

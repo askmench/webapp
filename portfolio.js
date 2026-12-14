@@ -786,7 +786,8 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   function chanOf(holder, name) {
     const why = offWhy(holder), word = statesOf(holder).get(siteKey(name)) || '';
     if (why) return { state: 'off', why, pms: word || undefined };
-    const said = pmsSays(word);
+    // two connections to one site ("NOT_STARTED, COMPLETED"): the best of them is how the site stands
+    const said = word ? word.split(',').map(w => pmsSays(w)).sort((a, b) => ['live', 'attention', 'off'].indexOf(a) - ['live', 'attention', 'off'].indexOf(b))[0] : 'live';
     return said === 'live' ? { state: 'live', pms: word || undefined } : { state: said, why: 'pms', pms: word };
   }
   // A property counts when Genie is on for it and its PMS has it active and listed (Shervin, 13 December 2026, 7:25 pm). The
