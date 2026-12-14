@@ -3499,7 +3499,13 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .chg-c > a, .chg-c > span { display: inline-flex; align-items: center; gap: 5px; color: inherit; }
 .chg-c b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .chg-c small { color: var(--muted); font-size: 12px; }
-.chg-c.quiet .chdot { background: #dd8a0b; }
+.chg-c.attention .chdot { background: #dd8a0b; }
+/* live with no reservation for a while: still green, with a ring to say so (it is said, not counted against it) */
+.chg-c.live.quiet .chdot { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px #dd8a0b; }
+.chtuck { padding: 6px 16px 18px; }
+.chtuck > .btn { display: inline-flex; align-items: center; gap: 6px; }
+.chtuck > .hint { margin: 10px 0 8px; }
+.chgrid.tucked { opacity: .85; }
 .chg-c.off .chdot { background: var(--red); }
 .chg-c.none { color: var(--muted); }
 .chgrid .chg-all th, .chgrid .chg-all td { background: var(--soft); font-weight: 600; }
@@ -3525,7 +3531,7 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 /* Channels grid (7:11 pm): where there is a rating, it is the dot, coloured as the dot would be; how many ratings made it
    shows only while the line is pointed at, so every cell stays narrow */
 .chg-c.live b { color: var(--green); }
-.chg-c.quiet b { color: #dd8a0b; }
+.chg-c.attention b { color: #dd8a0b; }
 .chg-c.off b { color: var(--red); }
 /* How many ratings made a rating (Shervin, 12 December): on the line pointed at it shows in grey on a line of its own just
    under the rating, laid over the row's own space, so nothing moves: no row grows and no column widens */

@@ -118,6 +118,9 @@ const FIELDS = [
   ['PricesRefreshedAt', 'PMSPricesRefreshedAt', 'Prices Last Refreshed', '♻️', 'time', 'When a pricing tool last worked out its prices for a listing.'],
   ['PricingGroup', 'PMSPricingGroup', 'Pricing Group', '🗂️', 'text', 'The group a pricing tool keeps a listing in: the listings of a group share its settings.'],
   ['PricingSubgroup', 'PMSPricingSubgroup', 'Pricing Subgroup', '📂', 'text', 'The subgroup a pricing tool keeps a listing in, inside its group.'],
+  // Shervin, 13 December 2026, 7:25 pm: Channels said Hopper needs attention where Guesty says it is active and live. Where a
+  // listing stands on each booking site is what its PMS says of that connection, not what its bookings suggest
+  ['ChannelStatus', 'PMSChannelStatus', 'Channel Status', '🚦', 'text', 'Where a listing stands on each booking site it is connected to, as its PMS says: one line a site, its name, a colon and the PMS\'s own word for it.'],
   // a reservation
   ['ConfirmationCode', 'PMSConfirmationCode', 'Confirmation Code', '🎫', 'text', 'The code a booking is known by to the guest and the channel.'],
   ['Source', 'PMSSource', 'Source', '🧭', 'text', 'Where a booking came from, in the PMS\'s own words.'],
@@ -276,7 +279,7 @@ const PROFILE_LIST = [
       'CleaningFee', 'SecurityDeposit', 'ExtraPersonFee', 'GuestsIncluded', 'WeeklyFactor', 'MonthlyFactor', 'MinNights', 'MaxNights', 'CancellationPolicy', 'Picture', 'Pictures', 'AirbnbLink', 'BookingLink', 'VrboLink',
       'ListingTags', 'Amenities', 'Channels', 'CreatedAt',
       // a pricing tool's settings come last: a place the ledger gave a field is never changed, so new ones are added at the end
-      'MinPrice', 'MaxPrice', 'RecommendedBasePrice', 'PriceSync', 'PricesPushedAt', 'PricesRefreshedAt', 'PricingGroup', 'PricingSubgroup']],
+      'MinPrice', 'MaxPrice', 'RecommendedBasePrice', 'PriceSync', 'PricesPushedAt', 'PricesRefreshedAt', 'PricingGroup', 'PricingSubgroup', 'ChannelStatus']],
   ['PMSComplexProfile', 'PMS Complex Profile', '🏬', 'What a PMS holds about a building or a group of listings.', ['Title', 'Nickname', 'Tags']],
   ['PMSReservationProfile', 'PMS Reservation Profile', '🗓️', 'What a PMS holds about a booking: when, for whom, where it stands and what it is worth.',
     ['ConfirmationCode', 'ReservationStatus', 'Channels', 'Source', 'GuestName', 'CheckInDate', 'CheckOutDate', 'CheckIn', 'CheckOut', 'Nights', 'GuestsCount', 'Adults', 'Children', 'Infants', 'Pets', 'BookedAt', 'ConfirmedAt',

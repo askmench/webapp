@@ -46,7 +46,7 @@ const PEOPLE = ['Guests', 'TeamUsers', 'HomeOwners', 'Vendors', 'PhoneBook'];
 // what each app reads of each kind, by the keys the model gives its fields and choices (pmsmodel.js)
 const SECTIONS = {
   listings: { kinds: ['Listings'], choices: ['ListingTags', 'ListingType', 'Channels', 'PropertyType'],
-    fields: ['Nickname', 'Title', 'Picture', 'Address', 'City', 'State', 'Country', 'Bedrooms', 'Bathrooms', 'Accommodates', 'Active', 'Listed', 'BasePrice', 'Currency', 'AirbnbLink', 'BookingLink', 'VrboLink'] },
+    fields: ['Nickname', 'Title', 'Picture', 'Address', 'City', 'State', 'Country', 'Bedrooms', 'Bathrooms', 'Accommodates', 'Active', 'Listed', 'BasePrice', 'Currency', 'AirbnbLink', 'BookingLink', 'VrboLink', 'CreatedAt', 'ChannelStatus'] },
   people: { kinds: PEOPLE, choices: [], fields: ['FullName', 'Email', 'Phone', 'Picture', 'City', 'Country', 'Company', 'JobTitle', 'BusinessName'] },
   bookings: { kinds: ['Reservations'], choices: ['ReservationStatus', 'Channels'],
     fields: ['ConfirmationCode', 'GuestName', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount', 'Subtotal', 'TotalTaxes', 'AccommodationFare', 'CleaningFare', 'TotalPaid', 'HostPayout', 'Currency', 'BookedAt', 'Source'] }
@@ -54,6 +54,11 @@ const SECTIONS = {
 // a booking that holds no nights: asked about, turned down, run out or taken back
 const NOT_BOOKED = new Set(['inquiry', 'canceled', 'cancelled', 'declined', 'expired', 'closed']);
 const isBooked = status => !NOT_BOOKED.has(low(status));
+// What a PMS's word for a listing's connection to a booking site says (Shervin, 13 December 2026, 7:25 pm): live, not live,
+// or a state between (waiting, in review) that needs a look. No word at all is live: the PMS says nothing against it.
+const PMS_LIVE = /^(active|live|listed|completed?|connected|published|enabled|approved|ok|synced|online|on|success)$/i;
+const PMS_OFF = /(inactive|unlist|not.?listed|disabled|deactiv|disconnect|error|fail|reject|declin|suspend|paus|delist|archiv|delet|block|closed|^off$|removed|expired|invalid)/i;
+const pmsSays = word => { const w = String(word || '').trim(); return !w || PMS_LIVE.test(w) ? 'live' : PMS_OFF.test(w) ? 'off' : 'attention'; };
 // a confirmed reservation, in the words the PMSs use: confirmed, and checked in (a confirmed stay that has begun)
 const CONFIRMED = new Set(['confirmed', 'checked_in', 'checked in', 'checkedin', 'checked-in']);
 // today in Vancouver, where the business is, for a count asked without the member's own day
@@ -769,6 +774,24 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   // the channels a property is connected to: name → the listing that holds the connection (the property itself before a unit)
   const channelsOf = (o, units) => { const out = new Map(); for (const x of [o, ...units]) for (const c of x.o.Channels || []) if (c && !out.has(c)) out.set(c, x); return out; };
   const offWhy = x => yes(x.f.Active) === false ? 'inactive' : yes(x.f.Listed) === false ? 'unlisted' : '';
+  // What the PMS says of each of a listing's connections to a booking site (@ChannelStatus: "hopper: ACTIVE", a line a site),
+  // by the site's name with its marks taken out, so "VRBO" and "Vrbo" are one
+  const siteKey = name => low(String(name || '')).replace(/[^a-z0-9]/g, '');
+  const statesOf = x => new Map(String(x.f.ChannelStatus || '').split('\n').map(l => { const i = l.indexOf(':'); return i > 0 ? [siteKey(l.slice(0, i)), l.slice(i + 1).trim()] : null; }).filter(Boolean));
+  // How a property stands on one channel (Shervin, 13 December 2026, 7:25 pm): as its PMS says. Live where the PMS says that
+  // connection is live and the listing that holds it is active and listed; not live where the listing that holds it is
+  // inactive or unlisted, or the PMS says the connection is not live; needing attention where the PMS's word is neither.
+  // Where the PMS says nothing of the connection (another PMS, or before Guesty was read again), it is live while its listing is.
+  // { state: 'live' | 'attention' | 'off', why, pms: the PMS's own word }
+  function chanOf(holder, name) {
+    const why = offWhy(holder), word = statesOf(holder).get(siteKey(name)) || '';
+    if (why) return { state: 'off', why, pms: word || undefined };
+    const said = pmsSays(word);
+    return said === 'live' ? { state: 'live', pms: word || undefined } : { state: said, why: 'pms', pms: word };
+  }
+  // A property counts when Genie is on for it and its PMS has it active and listed (Shervin, 13 December 2026, 7:25 pm). The
+  // rest are tucked away under the grid: shown when asked for, with no expectation on them, and counted nowhere.
+  const counts_ = o => yes(o.f.Active) === true && yes(o.f.Listed) === true;
   async function exposure(me, opts = {}) {
     const { r, st } = await begin(me);
     if (!st) return { ok: true, none: true };
@@ -790,24 +813,27 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     for (const x of await ratingRows(st)) { const p = x.listing && mine.get(x.listing); if (!p) continue;
       const a = all.get(p.id) || { n: 0, sum: 0 }; a.n++; a.sum += x.value; all.set(p.id, a);
       if (x.site) { const t = rated.get(key(p.id, x.site)) || { n: 0, sum: 0 }; t.n++; t.sum += x.value; rated.set(key(p.id, x.site), t); } }
-    const sums = new Map(), sumOf = c => { let t = sums.get(c); if (!t) sums.set(c, t = { name: c, listings: 0, live: 0, quiet: 0, off: 0, ratings: 0, sum: 0, ahead: 0, last: '' }); return t; };
-    const rows = props.map(o => {
-      const us = units.get(o.id) || [], chans = [...channelsOf(o, us)].map(([name, holder]) => {
-        const why = offWhy(holder), b = came.get(key(o.id, name)) || { last: '', ahead: 0, n: 0 }, rt = rated.get(key(o.id, name)) || { n: 0, sum: 0 };
+    const sums = new Map(), sumOf = c => { let t = sums.get(c); if (!t) sums.set(c, t = { name: c, listings: 0, live: 0, attention: 0, quiet: 0, off: 0, ratings: 0, sum: 0, ahead: 0, last: '' }); return t; };
+    const all_ = props.map(o => {
+      const core = counts_(o), us = units.get(o.id) || [], chans = [...channelsOf(o, us)].map(([name, holder]) => {
+        const at = chanOf(holder, name), b = came.get(key(o.id, name)) || { last: '', ahead: 0, n: 0 }, rt = rated.get(key(o.id, name)) || { n: 0, sum: 0 };
         const fresh = day(holder.f.CreatedAt) > since;      // a listing made in these days has had no time to be booked
-        const state = why ? 'off' : booked && anyBooking && !fresh && !b.ahead && (!b.last || b.last < since) ? 'quiet' : 'live', t = sumOf(name);
-        t.listings++; t[state]++; t.ratings += rt.n; t.sum += rt.sum; t.ahead += b.ahead; if (b.last > t.last) t.last = b.last;
-        return { name, state, why: why || undefined, page: pageOn(holder, name), ratings: rt.n, rating: AVG(rt.sum, rt.n), last: b.last, ahead: b.ahead, bookings: b.n, unit: holder.id !== o.id ? titleOf(holder) : undefined };
+        // quiet: live, and no reservation came from it in QUIET_DAYS days and none is ahead. Said beside it; it is not a state, since the PMS says it is live
+        const quiet = at.state === 'live' && booked && anyBooking && !fresh && !b.ahead && (!b.last || b.last < since);
+        if (core) { const t = sumOf(name); t.listings++; t[at.state]++; if (quiet) t.quiet++; t.ratings += rt.n; t.sum += rt.sum; t.ahead += b.ahead; if (b.last > t.last) t.last = b.last; }
+        return { name, state: at.state, why: at.why, pms: at.pms, quiet: quiet || undefined, page: pageOn(holder, name), ratings: rt.n, rating: AVG(rt.sum, rt.n), last: b.last, ahead: b.ahead, bookings: b.n, unit: holder.id !== o.id ? titleOf(holder) : undefined };
       }).sort((a, b) => a.name.localeCompare(b.name));
       const a = all.get(o.id) || { n: 0, sum: 0 };
       return { h: o.handle, t: titleOf(o) || '@' + o.handle, pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), type: kindOfListing(o), units: us.length,
-        active: yes(o.f.Active), listed: yes(o.f.Listed), src: sources(r, o), channels: chans, live: chans.filter(c => c.state !== 'off').length, ratings: a.n, rating: AVG(a.sum, a.n) };
+        active: yes(o.f.Active), listed: yes(o.f.Listed), core, src: sources(r, o), channels: chans, live: chans.filter(c => c.state === 'live').length, ratings: a.n, rating: AVG(a.sum, a.n) };
     }).sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' }));
+    const rows = all_.filter(x => x.core), tucked = all_.filter(x => !x.core);
     const names = [...sums.keys()].sort((a, b) => sums.get(b).listings - sums.get(a).listings || a.localeCompare(b));
-    for (const x of rows) { const has = new Set(x.channels.map(c => c.name)); x.missing = names.filter(c => !has.has(c)); }
-    const total = rows.reduce((t, x) => t + x.live, 0);
-    return { ok: true, genie: props.length, total, connected: rows.reduce((t, x) => t + x.channels.length, 0), average: props.length ? Math.round(total / props.length * 10) / 10 : null, quietDays: QUIET_DAYS, booked: booked || undefined,
-      channels: names.map(c => { const t = sums.get(c); return { name: c, listings: t.listings, live: t.live, quiet: t.quiet, off: t.off, missing: props.length - t.listings, ratings: t.ratings, rating: AVG(t.sum, t.ratings), ahead: t.ahead, last: t.last }; }), rows };
+    for (const x of all_) { const has = new Set(x.channels.map(c => c.name)); x.missing = names.filter(c => !has.has(c)); delete x.core; }
+    const total = rows.reduce((t, x) => t + x.live, 0), connected = rows.reduce((t, x) => t + x.channels.length, 0);
+    return { ok: true, genie: props.length, counted: rows.length, total, connected, percent: connected ? Math.round(total / connected * 100) : null, average: rows.length ? Math.round(total / rows.length * 10) / 10 : null, quietDays: QUIET_DAYS, booked: booked || undefined,
+      channels: names.map(c => { const t = sums.get(c); return { name: c, listings: t.listings, live: t.live, attention: t.attention, quiet: t.quiet, off: t.off, missing: rows.length - t.listings, ratings: t.ratings, rating: AVG(t.sum, t.ratings), ahead: t.ahead, last: t.last }; }),
+      tucked, rows };
   }
   // The main count of an app, for the number beside it in the left menu (menucount.js): null while it is still being read
   async function counts(me, what, opts = {}) {
@@ -833,10 +859,11 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     if (what === 'listings') { if (!(await ensure(st, ['listings'], 3000))) return null; const on = await genieOf(st); let n = 0;
       for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (on.has(o.id) || (p && on.has(p.id))) n++; }
       return n; }
-    // Channels: every channel live on a listing Genie is on for, added up (Shervin, 11 December, 1:06 pm): a property on three booking sites counts three
-    if (what === 'exposure') { if (!(await ensure(st, ['listings'], 3000))) return null; const { props, units } = propertiesOf(st, await genieOf(st)); let n = 0;
-      for (const o of props) for (const [, holder] of channelsOf(o, units.get(o.id) || [])) if (!offWhy(holder)) n++;
-      return n; }
+    // Channels: the share of the channels of the properties that count (Genie on, active and listed in the PMS) that are live
+    // and working as their PMS says, out of 100 (Shervin, 13 December 2026, 7:25 pm; until then every live channel added up)
+    if (what === 'exposure') { if (!(await ensure(st, ['listings'], 3000))) return null; const { props, units } = propertiesOf(st, await genieOf(st)); let n = 0, of = 0;
+      for (const o of props) if (counts_(o)) for (const [name, holder] of channelsOf(o, units.get(o.id) || [])) { of++; if (chanOf(holder, name).state === 'live') n++; }
+      return of ? Math.round(n / of * 100) : null; }
     return null;
   }
 
@@ -875,3 +902,4 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const keepersOf = async me => (await readerOf(me)).keepers;
   return { warm, keepersOf, forget, listings, listing, setGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, counts, stats, SECTIONS };
 };
+module.exports.pmsSays = pmsSays;

@@ -245,6 +245,24 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     }
     return out;
   }
+  // Where a listing stands on each booking site, in Guesty's own word for it: the `status` of the part a connection keeps
+  // for its site (hopper.status, airbnb2.status, bookingCom.status, homeaway2.status ...; Airbnb's approvalStatus where it
+  // has no status). One line a site: "hopper: ACTIVE". The words are a short list Guesty keeps, never a guest's or a key:
+  // each pair is told once to the log, so the Channels app can be checked against what Guesty says.
+  const statesSeen = new Set();
+  function channelStates(l) {
+    const out = [];
+    for (const ig of list(l.integrations)) {
+      if (!ig || typeof ig !== 'object') continue;
+      const name = channel(ig.platform), own = typeof ig.platform === 'string' && ig[ig.platform] && typeof ig[ig.platform] === 'object' ? ig[ig.platform] : {};
+      const word = [own.status, ig.status, own.approvalStatus].find(v => typeof v === 'string' && /^[A-Za-z0-9 _.-]{1,40}$/.test(v.trim()));
+      if (!name || !word || out.some(x => x.startsWith(name + ':'))) continue;
+      out.push(name + ': ' + word.trim());
+      const pair = name + ': ' + word.trim();
+      if (!statesSeen.has(pair) && statesSeen.size < 60) { statesSeen.add(pair); note('[guesty] a booking site\'s state, as Guesty words it: ' + pair); }
+    }
+    return out.join('\n');
+  }
   // The values of the fields an operator added: Guesty cuts a long text short in `value` and gives it whole in `fullText`.
   const customValues = rows => list(rows).filter(x => x && typeof x === 'object').map(x => ({ id: first(x.fieldId, pick(x, 'customField', '_id'), pick(x, 'customField', 'id'), x._id, x.id), value: val(first(x.fullText, x.value)) })).filter(x => x.id);
   function listing(l) {
@@ -258,7 +276,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       CheckInInstructions: [told(ci.primaryCheckIn), told(ci.alternativeCheckIn), told(ci.notes)].filter(x => typeof x === 'string' && x.trim()).join('\n\n'), CleaningInstructions: pick(l, 'cleaning', 'instructions'),
       BasePrice: pr.basePrice, WeekendPrice: pr.weekendBasePrice, Currency: pr.currency, CleaningFee: pr.cleaningFee, SecurityDeposit: pr.securityDepositFee, ExtraPersonFee: pr.extraPersonFee, GuestsIncluded: pr.guestsIncludedInRegularFee,
       WeeklyFactor: pr.weeklyPriceFactor, MonthlyFactor: pr.monthlyPriceFactor, MinNights: tm.minNights, MaxNights: tm.maxNights, CancellationPolicy: typeof tm.cancellation === 'string' ? tm.cancellation : undefined,
-      Picture: picture(l.picture), Pictures: list(l.pictures).map(picture).filter(x => typeof x === 'string').slice(0, 80).join('\n'), AirbnbLink: at.airbnb, BookingLink: at.booking, VrboLink: at.vrbo, CreatedAt: l.createdAt },
+      Picture: picture(l.picture), Pictures: list(l.pictures).map(picture).filter(x => typeof x === 'string').slice(0, 80).join('\n'), AirbnbLink: at.airbnb, BookingLink: at.booking, VrboLink: at.vrbo, CreatedAt: l.createdAt, ChannelStatus: channelStates(l) || undefined },
       options: { ListingType: [LISTING_TYPE[typed] || title(l.type)], PropertyType: [title(l.propertyType)], RoomType: [title(l.roomType)], ListingTags: words(l.tags), Amenities: words(l.amenities), Channels: list(l.integrations).map(i => channel(i && i.platform)) },
       links: { HomeOwners: list(l.owners).map(idOf), Listings: [parent] }, custom: customValues(l.customFieldValues || l.customFields) };
   }

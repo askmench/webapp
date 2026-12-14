@@ -35,7 +35,7 @@ const KINDS = {
   recentlycreated: 'total',      // Recently Created: every user and post the member made (Shervin, 12 December, 2:14 pm)
   workspaces: 'total',      // Workspaces: the workspaces they belong to, their own included (Shervin, 11 December, 6:57 pm)
   geniebilling: 'total',    // Genie Billing: the invoices of their companies still to be paid (Shervin, 11 December, 7:02 pm)
-  listingchannels: 'total', // Channels (born @ListingChannels): every channel live on a listing Genie is on for, added up: the more, the more the listings are seen (Shervin, 11 December)
+  listingchannels: 'total', // Channels (born @ListingChannels): the share of the channels of the listings that count (Genie on, active and listed in the PMS) that are live as the PMS says, out of 100 (Shervin, 13 December, 7:25 pm)
   channels: 'total',        // @Ratings (born @Channels): the rolling average, their last 100 ratings received out of 10, to one decimal (Shervin, 11 December); the page shows it as a share of a perfect 10, 8.1 as 81% (13 December)
   loops: 'total',           // their loops
   allmodels: 'total',       // the AI versions Mench lists and ranks
@@ -71,7 +71,7 @@ const MEANS = {
   recentlycreated: () => Sx('SayUsersAndPostsYouCreated', "Users and posts you created"),
   workspaces: () => Sx('SayProjectsYouBelongToYourOwnIncluded3v8n', "Projects you belong to, your own included"),
   geniebilling: () => Sx('SayGenieInvoicesOfYourProjectsStillToBePaid', "Genie invoices of your projects still to be paid"),
-  listingchannels: () => Sx('SayChannelsLiveAcrossYourGenieListingsAddedUp9ywi', "Channels live across your Genie listings, added up"),
+  listingchannels: () => Sx('SayOfTheChannelsOfYourGenieListingsThatAreActiv2fik', "Of the channels of your Genie listings that are active and listed in the PMS, the share that is live, in percent"),
   channels: () => Sx('SayAverageOfTheLast100RatingsOfYourGenieListing2788', "Average of the last 100 ratings of your Genie listings, out of 10"),
   loops: () => Sx('SayYourLoopsPostsThatRunOnASchedule5rvo', "Your loops: posts that run on a schedule"),
   allmodels: () => Sx('SayAIModelsListedAndRanked64ur', "AI models listed and ranked"),

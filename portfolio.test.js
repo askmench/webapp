@@ -41,5 +41,11 @@ function make() {
     assert.deepStrictEqual(read.filter(x => /^(listings|people|bookings)$/.test(x)), ['listings', 'people', 'bookings']);
     const t0 = Date.now(), r = await p.listings(ME); assert.ok(!r.loading && Date.now() - t0 < 100);
   });
+  await test('a channel stands as its PMS words it: live, not live, or a state between that needs a look', async () => {
+    const says = require('./portfolio').pmsSays;
+    for (const w of ['ACTIVE', 'active', 'COMPLETED', 'Listed', 'connected', '', undefined]) assert.strictEqual(says(w), 'live', String(w));
+    for (const w of ['INACTIVE', 'unlisted', 'Not listed', 'ERROR', 'disconnected', 'Rejected', 'paused']) assert.strictEqual(says(w), 'off', w);
+    for (const w of ['pending', 'PENDING_REVIEW', 'in review', 'syncing']) assert.strictEqual(says(w), 'attention', w);
+  });
   console.log('portfolio: ' + n + ' tests passed');
 })().catch(e => { console.error('portfolio: FAILED', e); process.exit(1); });

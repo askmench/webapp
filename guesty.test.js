@@ -163,6 +163,22 @@ function stub(c, routes) {
     assert.strictEqual(new Set(g.kinds.map(k => k.born)).size, g.kinds.length);
   });
 
+  await test('where a listing stands on each booking site is read in Guesty\'s own word, one line a site, and told once to the log', async () => {
+    const notes = [], g = guesty({ note: m => notes.push(m) }), shape = g.kinds.find(k => k.born === 'Listings').shape;
+    const l = { _id: 'l9', title: 'Cynthia B', active: true, isListed: true, integrations: [
+      { _id: 'i1', platform: 'hopper', hopper: { status: 'ACTIVE', cancellationPolicy: 'x', currency: 'USD' } },
+      { _id: 'i2', platform: 'airbnb2', airbnb2: { status: 'COMPLETED', approvalStatus: 'APPROVED', id: '123' }, externalUrl: 'https://www.airbnb.com/rooms/123' },
+      { _id: 'i3', platform: 'homeaway2', homeaway2: { status: 'pending review' } },
+      { _id: 'i4', platform: 'bookingCom', bookingCom: { status: { nested: 'no' } } },        // a status that is no word is left out
+      { _id: 'i5', platform: 'hopper', hopper: { status: 'INACTIVE' } }] };                      // a second connection to one site: the first one stands
+    const f = shape(l).fields;
+    assert.strictEqual(f.ChannelStatus, 'hopper: ACTIVE\nAirbnb: COMPLETED\nVRBO: pending review');
+    assert.strictEqual(f.Active, true);
+    assert.strictEqual(shape({ _id: 'l8', integrations: [] }).fields.ChannelStatus, undefined);      // a listing on no site says nothing
+    shape(l);
+    assert.deepStrictEqual(notes.filter(m => /state, as Guesty words it/.test(m)).map(m => m.split(': ').slice(1).join(': ')), ['hopper: ACTIVE', 'Airbnb: COMPLETED', 'VRBO: pending review']);      // each pair once
+  });
+
   await test('both ways: a change is sent as Guesty takes it, a call is told from a forgery, and says what to read again', async () => {
     const crypto = require('crypto'), c = clock(), sent = [];
     const g = guesty({ now: c.now, sleep: c.sleep, fetch: async (url, o = {}) => { sent.push({ url, method: o.method || 'GET', body: o.body ? JSON.parse(o.body) : undefined }); return { status: 200, headers: { get: () => null }, text: async () => '{}' }; } });
