@@ -4876,7 +4876,7 @@ async function widgetsFor(site, me) {
   return { ok: true, widgets: out };
 }
 const livepages = require('./livepages');
-const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, scopeOf: pms.scopeOf, admins: ADMINS, Say: pub.Say, Refuse: pms.Refuse, tasks, log: m => console.log(m) });
+const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pms.Refuse, tasks, log: m => console.log(m) });
 // What the connections brought in is kept in the server's memory, and every start empties it (portfolio.js, warm; Shervin,
 // 13 December 2026, 4:26 pm: "when I click on the listings app, it takes so long to load"). It is read again for the
 // administrators shortly after a start, so the first click on Listings, People or Reservations finds it there.

@@ -1178,15 +1178,15 @@ When a new post is named (the first press of Publish, where its hashtag is propo
 
 (Named **Projects** on the ledger and on screen since 12 December 2026: see "Projects, and what assigning a connection to MENCH means" above. This part keeps the word the code uses.)
 
-Workspaces (`pms.js`, 11 December) is what was called a company. It is in the fixed menu of Talk To Genie, and the workspace a member is in shows beside the name of Listings, Reservations, Ratings, Channels and Genie Billing, where it is switched.
+Workspaces (`pms.js`, 11 December) is what was called a company: a company, a team or a client that larger teams collaborate in. It is in the fixed menu of Talk To Genie. Since 14 December 2026 (Shervin, 1:37 am: "we set a default project, which is not really needed. Remove that functionality entirely, and instead just have a list of projects that I can add and choose from") no project is "in use": Listings, Reservations, Ratings, Channels, People and Genie Billing read every connection the member reads, whatever projects it belongs to, and no chip beside their names switches anything. The page lists the projects tightly, one line each: picture, name, handle, members and connections, the other members beneath.
 
-- **Personal.** Every member has their own workspace, the one they are in until they choose another. It holds the connections they made and shared with no one, and is read by them alone. Choosing a connection's workspace, "Personal: just you" comes first.
+- **Personal.** Every member has their own workspace. It holds the connections they made and shared with no one, and is read by them alone. Choosing a connection's workspace, "Personal: just you" comes first.
 - **A shared workspace** is a user placed under `@Workspaces`, or one a connection already imports for (Superhost Management is one). Its members are those placed under it by whoever made it or by an administrator, and whoever made it.
-- **Switching** writes a hidden private `@WorkspaceNow` link to the member, whose number is the workspace (none, or their own id: personal). What Listings, Reservations, Ratings, Channels and Genie Billing read is the connections of that workspace. Monthly invoicing reads every workspace whichever one the member is in.
+- **No switching.** `@WorkspaceNow` links (the project a member was in) are no longer written or read. Channels, which is set for a project, reads what was set for any project the member's connections belong to, and their own, and writes for the project most of those connections are in.
 - **Make one** (its maker is its first member), **ask to join one** found by its name (a link the member writes saying so: the link written on signing up to a site is not a request), and **let in** or decline (asked once more) those who asked, for whoever made it and administrators.
 - **Sharing a connection.** A connection can be shared with several workspaces: a link under `@PMSCompanyOf` for each, the first being the one it imports for. Shared with one, it is no longer its maker's alone. Taken out of one (asked once more), its members stop reading what it brought in; nothing it brought in is removed. Taken out of the last, it is its maker's own again.
 
-`GET /api/workspaces?find=` → `{ now, list, asked, found, connections, canShare }`; `POST /api/workspaces { do: use | new | join | letin | decline | share | unshare, workspace, name, member, connection, confirmed }`.
+`GET /api/workspaces?find=` → `{ list, asked, found, connections, canShare }`; `POST /api/workspaces { do: new | join | letin | decline | share | unshare, workspace, name, member, connection, confirmed }`. A connection is given its projects when it is made (`POST /api/pms/connect { projects: [...] }`, none for personal) and here after.
 
 ### Genie Billing
 
@@ -1224,6 +1224,10 @@ The Ratings app (born `@Channels`; `portfolio.js`, `ratings.js`, `ratingsread.js
 - **What a reading took** is said by the model that read, in a post private to the member, with its tokens and cost: so a budget counts it.
 
 `GET /api/channels?window=&min=&max=&below=&pattern=&feel=&todo=` the list; `GET /api/channels/one?rating=<hashtag>` one rating in full; `?tab=patterns`; `POST /api/channels/read {}` starts a reading (`{ stop: true }` stops it); `POST /api/channels/task { tag, do: make | dismiss | restore }`.
+
+### Task groups
+
+A group of tasks in Tasks is a **task group** (Shervin, 14 December 2026, 1:37 am: "in the tasks app, we also have a section called Project. That is different. We need to call that task groups ... because that's the only place it's used"). It is a user placed under `@workspace`, renamed on the ledger from Project to Task Group as @Shervin (registry RENAME), with its description rewritten (REWORD); Tasks draws the word from there. A task group is made and managed in Tasks, apart from the projects of the Projects app, which are what connections belong to.
 
 ### Login As
 

@@ -428,27 +428,27 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return w ? { id: N(w.id), handle: w.handle, name: w.name, cover: w.cover, creator: N(w.creator), site: w.site === true } : null;
   }
   const runsIt = (me, w) => admins.has(me.id) || (!w.site && w.creator === me.id);      // a site's project is run by administrators alone
-  // Workspaces: the member's own first, then each they belong to; the one they are in; what they asked to join; and the
-  // connections they made, with the workspaces each is shared with
+  // Workspaces: the member's own first, then each they belong to; what they asked to join; and the connections they made,
+  // with the workspaces each is shared with. (No workspace is "in use" any more: Shervin, 14 December 2026, 1:37 am.)
   async function workspaces(me, query = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const at = await ids(), now = await nowOf(me), conns = await readable(me);
+    const at = await ids(), conns = await readable(me);
     const [self] = await q(`SELECT handle, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [me.id]);
     const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${SITE('u.id')} AS site, ${BELONGS('u.id', '$3', '$4')} AS belongs,
         EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = u.id AND a.user_out = $3 AND a.creator = $3 AND a.type = ${INCLUDE} AND a.value = 'join' AND ${LIVE('a')}) AS asked
       FROM mench.users u WHERE u.id IN ${STANDS} AND u.id <> $3 ORDER BY u.id`, [at.workspaces || 0, at.pmscompanyof || 0, me.id, [...admins]]);
-    const list = [{ handle: 'personal', name: Sx('SayPersonal', "Personal"), cover: self ? self.cover : '', personal: true, now: now === me.id, connections: inWorkspace(conns, me.id, me).length, members: 1 }];
+    const list = [{ handle: 'personal', name: Sx('SayPersonal', "Personal"), cover: self ? self.cover : '', personal: true, connections: inWorkspace(conns, me.id, me).length, members: 1 }];
     for (const r of rows.filter(r => r.belongs === true)) {
       const w = { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, creator: N(r.creator), site: r.site === true }, runs = runsIt(me, w), p = await peopleOf(at, w);
       // (the home site's own project stands for the whole platform: what an administrator shares with it, the platform itself uses)
-      list.push({ handle: w.handle, name: w.name, cover: w.cover, now: now === w.id, runs, ...(w.id === N(home) ? { everywhere: true } : {}), connections: conns.filter(c => (c.workspaces || []).includes(w.id)).length, members: p.members.length, people: p.members.slice(0, 40), asking: runs ? p.asking.slice(0, 40) : undefined });
+      list.push({ handle: w.handle, name: w.name, cover: w.cover, runs, ...(w.id === N(home) ? { everywhere: true } : {}), connections: conns.filter(c => (c.workspaces || []).includes(w.id)).length, members: p.members.length, people: p.members.slice(0, 40), asking: runs ? p.asking.slice(0, 40) : undefined });
     }
     const asked = rows.filter(r => r.belongs !== true && r.asked === true).map(r => ({ handle: r.handle, name: r.name, cover: r.cover }));
     // to ask to join: workspaces found by their name
     const typed = oneLine(String(query.find || '').replace(/^@/, ''), 60).toLowerCase(), found = typed.length < 2 ? [] : rows.filter(r => r.belongs !== true && (r.name.toLowerCase().includes(typed) || r.handle.toLowerCase().includes(typed))).slice(0, 10).map(r => ({ handle: r.handle, name: r.name, cover: r.cover, asked: r.asked === true }));
     const named = new Map([[me.id, { handle: 'personal', name: Sx('SayPersonal', "Personal") }], ...rows.map(r => [N(r.id), { handle: r.handle, name: r.name }])]);
     const mine = conns.filter(c => c.own).map(c => ({ handle: c.handle, name: c.name, cover: c.cover, app: c.app ? c.app.name : '', workspaces: ((c.workspaces || []).length ? c.workspaces : [me.id]).map(id => named.get(id) || { handle: '', name: '' }).filter(x => x.handle) }));
-    return { ok: true, now: (list.find(x => x.now) || list[0]).handle, list, asked, found, connections: mine, canShare: await allowed(me, at) };
+    return { ok: true, list, asked, found, connections: mine, canShare: await allowed(me, at) };
   }
   // how many workspaces a member belongs to, their own included: the number beside Workspaces in the menu
   async function workspaceCount(me) {
@@ -465,29 +465,19 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (w.id !== me.id && !(await belongs(me, w.id))) throw new Say(Sx('SayYouDoNotBelongToThatProject', "You do not belong to that project"));
     return w;
   }
-  // use | new | join | letin | decline | share | unshare
+  // new | join | letin | decline | share | unshare
   async function workspaceDo(site, me, body = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids(), act = String(body.do || '');
     if (!at.workspaces || !at.workspacenow || !at.pmscompanyof) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
-    if (act === 'use') {
-      const w = await usable(me, at, body.workspace);
-      await write(async run => {
-        const had = await run(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND creator = $2 AND type = $3 AND ${LIVE('mench.links')} ORDER BY id`, [at.workspacenow, me.id, INCLUDE]);
-        const id = await add(run, site, me.id, INCLUDE, { user_in: at.workspacenow, user_out: me.id, num: w.id });
-        for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) });
-        return id;
-      });
-      forgetNow(me.id); changed(me.id);
-      return { ok: true, now: w.handle };
-    }
+    // (`use` chose the project a member was in; there is none any more: Shervin, 14 December 2026, 1:37 am)
     if (act === 'new') {
       const name = oneLine(String(body.name || ''), 60);
       if (name.length < 2) throw new Say(Sx('SayGiveTheProjectAName', "Give the project a name"));
       if (!within(searches, me.id, 900)) throw new Say(Sx('SayThatIsALotOfSearchesInOneHourTryAgainALittle6652', "That is a lot of searches in one hour. Try again a little later"));
       const made = await write(async run => {
         const handle = await freeHandle(run, name);
-        const id = await add(run, site, me.id, USER, { value: '@' + handle + '\nfar fa-building\n' + name + '\nA workspace on Mench. Its members read what the connections shared with it bring in.' });
+        const id = await add(run, site, me.id, USER, { value: '@' + handle + '\nfar fa-building\n' + name + '\nA project on Mench. Its members read what the connections that belong to it bring in.' });
         await add(run, site, me.id, INCLUDE, { user_in: at.workspaces, user_out: id });
         await add(run, site, me.id, INCLUDE, { user_in: id, user_out: me.id });      // its first member: whoever made it
         return { id, handle };

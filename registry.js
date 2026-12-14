@@ -852,7 +852,10 @@ const RENAME = [['WorkspaceNow', 'Workspace In Use', 'Project In Use'], ['worksp
   // Shervin, 12 December, 3:41 pm: "Workspaces is still not renamed to Projects". A fourth name is who asked: the new name
   // is then written as that user. (Its handle follows, in REHANDLE, and its description in REWORD.)
   ['Workspaces', 'Workspaces', 'Projects', 'Shervin'],
-  ['WorkspaceNow', 'Workspace In Use', 'Project In Use', 'Shervin']];
+  ['WorkspaceNow', 'Workspace In Use', 'Project In Use', 'Shervin'],
+  // Shervin, 14 December 2026, 1:37 am: "in the tasks app, we also have a section called Project. That is different. We need
+  // to call that task groups or something like that, so it's more specific to tasks because that's the only place it's used"
+  ['workspace', 'Project', 'Task Group', 'Shervin']];
 // A list this registry was asked to put in a new order: [the list, its entries as they stood, its entries as asked].
 // It is changed only while the list still holds exactly the entries it held then, in that order: once anyone has
 // reordered it on the ledger, the ledger's order stands. Entries are placed by the number on the links that list them.
@@ -1175,6 +1178,13 @@ REWORD.push(      // Workspaces is Projects (Shervin, 12 December 2026, 3:41 pm)
     'The projects you belong to, and the one you are in. Your personal project is your own; a shared one, such as a company or a site, has members, and the connections shared with it are read by all of them. Switch, and Listings, Reservations, Ratings, Channels and Genie Billing show that project. Make a new one, ask to join one, and choose which projects each of your connections is shared with. Every site with a domain is a project, and what an administrator shares with the home site\'s project is used by the whole platform.'],
   ['WorkspaceNow', 'The workspace a member is in: a link from this to the member, written by them, whose number is the workspace (their own id for their personal one). One of the hidden types.',
     'The project a member is in: a link from this to the member, written by them, whose number is the project (their own id for their personal one). One of the hidden types.']);
+REWORD.push(      // no project is in use any more, and a group of tasks is a task group (Shervin, 14 December 2026, 1:37 am)
+  ['Workspaces', 'The projects you belong to, and the one you are in. Your personal project is your own; a shared one, such as a company or a site, has members, and the connections shared with it are read by all of them. Switch, and Listings, Reservations, Ratings, Channels and Genie Billing show that project. Make a new one, ask to join one, and choose which projects each of your connections is shared with. Every site with a domain is a project, and what an administrator shares with the home site\'s project is used by the whole platform.',
+    'The projects you belong to: a company, a team or a client, and your personal one. A shared project has members, and the connections that belong to it are read by all of them. Make a new one, ask to join one, and choose the projects each of your connections belongs to, when you connect it or here. Every site with a domain is a project, and what an administrator shares with the home site\'s project is used by the whole platform.'],
+  ['workspace', 'Defines workspaces that are used to collect tasks and allow for the collaborative execution of those tasks',
+    'A task group: a user placed under this collects tasks, which its maker, its members and its followers work on together. Made and managed in Tasks, apart from the projects of the Projects app.'],
+  ['WorkspaceNow', 'The project a member is in: a link from this to the member, written by them, whose number is the project (their own id for their personal one). One of the hidden types.',
+    'The project a member was in, while Mench had one: a link from this to the member, whose number was the project. No longer written or read (14 December 2026). One of the hidden types.']);
 REWORD.push(      // the windows that write a post or a user are apps (Shervin, 12 December 2026): each says what it is, not which button opens it
   ['NewIdea', 'The button that opens the window to write a post.', 'The window a post is written in: its words, the users and posts it references, and who may read it. A reply is written here too.'],
   ['NewSource', 'The button that creates a user.', 'The window a new user is made in: its name, its handle, its picture and what it is. For members who hold the superpower of Ideation.']);

@@ -76,15 +76,16 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
 
   /* ---------- who reads what ---------- */
   const readers = new Map();                                 // a member → the connections they read, for half a minute
-  // Of the connections a member reads, those of the workspace they are in (Workspaces, 11 December): what these apps show.
-  // `every`: all of them, whichever workspace, for asking what a member may read at all
+  // The connections a member reads: what these apps show. (There was a project a member was in, which narrowed it to that
+  // project's connections; Shervin, 14 December 2026, 1:37 am: "we set a default project, which is not really needed.
+  // Remove that functionality entirely". A connection belongs to the projects it is shared with, and apps read them all.)
+  // `every` is kept for the callers that asked for all of them, which is now the same
   async function readerOf(me, every = false) {
     const key = me.id + (every ? '*' : ''), had = readers.get(key);
     if (had && Date.now() - had.at < 30000) return had.r;
-    const all = await readable(me), scope = !every && scopeOf ? await scopeOf(me) : null, conns = scope ? scope.pick(all) : all, keepers = [...new Set(conns.flatMap(c => [N(c.id), ...(c.kin || []).map(N)]).filter(Boolean))].sort((a, b) => a - b);
+    const all = await readable(me), scope = null, conns = all, keepers = [...new Set(conns.flatMap(c => [N(c.id), ...(c.kin || []).map(N)]).filter(Boolean))].sort((a, b) => a - b);
     const r = { conns, keepers, key: keepers.join(','), names: new Map(conns.map(c => [N(c.id), { handle: c.handle, name: c.name, app: c.app ? c.app.name : '' }])) };
     if (readers.size > 500) readers.clear();
-    r.workspace = scope ? scope.id : 0;
     readers.set(key, { at: Date.now(), r });
     return r;
   }
@@ -939,12 +940,17 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     return chk.ids;
   }
   async function planOf(st, r, me, props, units) {
-    const K = await chanIds(), E = await engine.ids(), opts = await optionsOf(st, E), project = N(r.workspace) || me.id;
+    // Channels is set for a project (a channel ticked off there is off for its listings). With no project in use any more
+    // (14 December, 1:37 am), it reads what was set for any project the member's connections are shared with, and their own,
+    // and writes for the one most of those connections are in (else the member's own)
+    const counts = new Map(); for (const c of r.conns) for (const w of (c.workspaces || [])) if (N(w) && N(w) !== me.id) counts.set(N(w), (counts.get(N(w)) || 0) + 1);
+    const projects = [...[...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([w]) => w), me.id], project = projects[0];
+    const K = await chanIds(), E = await engine.ids(), opts = await optionsOf(st, E);
     const byName = new Map(), name = new Map(), rooms = new Map();      // the channels by name and by id; the room types by id
     for (const [id, o] of opts) { if (o.choice === 'Channels') { if (!byName.has(o.name)) byName.set(o.name, id); name.set(id, o.name); } else if (o.choice === 'RoomType') rooms.set(id, o.name); }
     const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers)); return reads.get(by); };
     const off = new Map();                                   // channel id → the links that unticked it for this project
-    if (K.off) for (const l of await q(`SELECT l.id, l.user_out, l.creator FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [project, K.off])) {
+    if (K.off) for (const l of await q(`SELECT l.id, l.user_out, l.creator FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [projects, K.off])) {
       const c = N(l.user_out); if (!name.has(c)) continue;
       const can = await readsOf(N(l.creator)); if (!st.keepers.some(k => can.has(k))) continue;
       off.set(c, [...(off.get(c) || []), N(l.id)]);
@@ -988,7 +994,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const cellOf = (o, chan) => { const c = byName.get(chan); if (!c) return { na: '' }; const s = set.get(o.id + '|' + c), rule = ruled(o, c);
       return s && s.kind === 'na' ? { na: 'set', rule } : s && s.kind === 'yes' ? { na: '', forced: true, rule } : { na: rule ? 'rule' : '', rule }; };
     const offNames = new Set([...off.keys()].map(c => name.get(c)));
-    return { K, project, byName, name, rooms, off, offNames, set, takes, seen, pageless, resetless, cellOf, roomsOf };
+    return { K, project, projects, byName, name, rooms, off, offNames, set, takes, seen, pageless, resetless, cellOf, roomsOf };
   }
   /* Tasks from what needs attention (Shervin, 13 December 2026, 11:03 pm). Each task Channels makes is a post that references
      @todo, @ChannelTask, its property and its channel, written by the member and given to them (_@), in their Channels

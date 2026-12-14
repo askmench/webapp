@@ -4357,3 +4357,20 @@ dialog.chdlg { white-space: normal; }
 .rthead [data-lcimport] { margin-left: 10px; }
 .lcform .lcpms { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 8px 0; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 10px; font-size: 13px; }
 .lcform .lcpms span { flex: 1 1 240px; color: var(--muted); }
+
+/* Projects (Shervin, 14 December 2026, 1:37 am): "list all the projects in a tight, neat way, similar to how you do with the
+   rest of the items across different apps". One line each: its picture, its name, its handle, members and connections; its
+   people and who asks to join beneath, in the same column. */
+.wsl { list-style: none; margin: 0; padding: 0 16px; }
+.wsr { display: flex; align-items: flex-start; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.wsic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--soft); }
+.wsic svg, .wsic .ic { width: 15px; height: 15px; }
+.wsic img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+.wsm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wst { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 32px; align-content: center; }
+.wst b { font-weight: 600; }
+.wsp { display: block; font-size: 13px; line-height: 1.4; }
+.wsp a { color: inherit; }
+.wsp.wsall { color: var(--ink); }
+.wsp.wsall svg { width: 12px; height: 12px; vertical-align: -1px; }
+.wsm .wsask { margin: 4px 0 0; padding: 0; list-style: none; }

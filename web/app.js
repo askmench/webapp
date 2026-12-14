@@ -729,8 +729,8 @@
     const groups = shelf ? section('arc', W('ArchivedTasks') || Tx('SayArchived', "Archived"), shown.slice().sort(latest)) : closed ? section('back', Tx('SayTakenBack', "Taken back"), shown.filter(t => !taskClosed(t)).sort(latest)) + doneStates().map(st => section(st === 'Finished' ? 'fin' : st === 'Cancelled' ? 'can' : st.toLowerCase(), W(st), shown.filter(t => t.state === st).sort(latest))).join('')
       : T_GROUPS.map(([key, label]) => section(key, label, shown.filter(t => taskGroup(t) === key).sort(byDue))).join('');
     const columns = '', columnsWere = '<div class="thead" aria-hidden="true"><span></span><span>' + Hx('SayTask', "Task") + '</span><span class="tw">' + esc(name) + '</span><span class="tp">' + Hx('SayPeople', "People") + '</span><span class="tsa">' + esc(W('StartAfter')) + '</span><span class="td">' + esc(W('DueDate')) + '</span><span class="tti">' + esc(W('TimeTracking')) + '</span><span class="ts">' + esc(W('TaskStatus')) + '</span></div>';
-    const none = free ? empty(Tx('SayNothingIsWaiting', "Nothing is waiting"), Tx('SayATaskNobodyHasTakenShowsHereForThePeopleOfIt0exd', "A task nobody has taken shows here for the people of its project. Whoever assigns it to themselves works on it."))
-      : shelf ? empty(Tx('SayNothingArchived', "Nothing archived"), Tx('SayATaskOrAProjectPutAwayShowsHereAndCanBeBroug7t59', "A task or a project put away shows here, and can be brought back.")) : closed ? empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayATaskShowsHereOnceItIsOrTheLatestFirst8ggo', "A task shows here once it is {} or {}, the latest first.", (W('Finished').toLowerCase()), (W('Cancelled').toLowerCase())))
+    const none = free ? empty(Tx('SayNothingIsWaiting', "Nothing is waiting"), Tx('SayATaskNobodyHasTakenShowsHereForThePeopleOfIt7ftb', "A task nobody has taken shows here for the people of its task group. Whoever assigns it to themselves works on it."))
+      : shelf ? empty(Tx('SayNothingArchived', "Nothing archived"), Tx('SayATaskOrATaskGroupPutAwayShowsHereAndCanBeBro8hhc', "A task or a task group put away shows here, and can be brought back.")) : closed ? empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayATaskShowsHereOnceItIsOrTheLatestFirst8ggo', "A task shows here once it is {} or {}, the latest first.", (W('Finished').toLowerCase()), (W('Cancelled').toLowerCase())))
       : all.length ? empty(Tx('SayNothingLeftToDo', "Nothing left to do"), Tx('SayEveryTaskHereIsDoneTheyAreUnder1y8u', "Every task here is done: {}. They are under {}.", doneStates().map(x => W(x).toLowerCase()).join(', '), W('CompletedTasks')))
       : empty(cur ? Tx('SayNoTasksInYet9ood', "No tasks in {} yet", cur.name) : Tx('SayNoTasksYet', "No tasks yet"), Tx('SayWriteOneAboveATaskIsAPostThatReferencesItIsL2cvs', "Write one above. A task is a post that references @{}: it is listed here when you wrote it, when it names you, or when it is in one of your {}s.", H('todo'), name.toLowerCase()));
     return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + (shown.length ? finder : '') + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + (groups || '<p class="hint pad">' + Hx('SayNoTaskHereHoldsThat2vip', "No task here holds that.") + '</p>') : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest tasks are shown.") + '</p>' : '') + '</div></div>';
@@ -974,10 +974,10 @@
       if (what === 'edit') return act('editUser', { k: 'user', user: w.handle });
       if (what === 'copyHandle') return copyText('@' + w.handle);
       if (what === 'duplicate' || what === 'archive' || what === 'unarchive' || what === 'delete') {
-        if (what === 'delete' && !(await sure(Tx('SayDelete9whx', "Delete {}?", w.name), Tx('SayDelete', "Delete"), Tx('SayTheProjectIsTakenOffTheLedgersListsAndItsMem5orz', "The project is taken off the ledger's lists and its members are let go. Its tasks stay, without it. The ledger keeps the record.")))) return;
+        if (what === 'delete' && !(await sure(Tx('SayDelete9whx', "Delete {}?", w.name), Tx('SayDelete', "Delete"), Tx('SayTheTaskGroupIsTakenOffTheLedgersListsAndItsM03tb', "The task group is taken off the ledger's lists and its members are let go. Its tasks stay, without it. The ledger keeps the record.")))) return;
         const r = await post('/api/tasks/workspace/' + what, { workspace: w.handle }).catch(() => null);
         if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-        toast(what === 'duplicate' ? Tx('SayDuplicatedAs6t14', "Duplicated as @{}", r.handle) : what === 'archive' ? Tx('SayArchived', "Archived") : what === 'unarchive' ? Tx('SayBackInYourProjects', "Back in your projects") : Tx('SayDeleted', "Deleted"));
+        toast(what === 'duplicate' ? Tx('SayDuplicatedAs6t14', "Duplicated as @{}", r.handle) : what === 'archive' ? Tx('SayArchived', "Archived") : what === 'unarchive' ? Tx('SayBackInYourTaskGroups', "Back in your task groups") : Tx('SayDeleted', "Deleted"));
         return go(what === 'duplicate' ? listHref(r.handle, '') : listHref('', what === 'unarchive' ? '' : tk.view));
       }
     }
@@ -3009,18 +3009,11 @@
     if (e.key === 'Enter') { const first = document.querySelector('#main .shelf a[data-appq]:not([hidden])'); if (first) { e.preventDefault(); first.click(); } }
     else if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; appsFilter(); }
   });
-  /* The workspace a member is in (Workspaces, Shervin, 11 December, 6:57 pm): shown beside the name of each app it decides,
-     and switched from there. Read once, and again after a switch. */
-  let wsSeen = null, wsAsking = null;
-  const WS_APPS = new Set(['Listings', 'Reservations', 'Channels', 'GenieBilling', 'People']);
-  const wsLoad = () => wsAsking || (wsAsking = get('/api/workspaces').then(r => { wsAsking = null; if (r && r.ok) { wsSeen = r; const el = document.querySelector('[data-wsopen]'); if (el) el.outerHTML = wsChip(); } return r; }).catch(() => { wsAsking = null; }));
-  const wsChip = () => {
-    if (!ME) return '';
-    if (!wsSeen) { wsLoad(); return '<button type="button" class="wschip" data-wsopen>' + icon('building') + '<span>…</span></button>'; }
-    const w = wsSeen.list.find(x => x.now) || wsSeen.list[0];
-    return '<button type="button" class="wschip" data-wsopen title="' + Hx('SaySwitchProject', "Switch project") + '">' + icon('building') + '<span>' + esc(w.name) + '</span>' + icon('chevron-down') + '</button>';
-  };
-  const appHead = (handle, extra = '') => '<div class="head"><h1><span class="apn">' + pic(handle) + esc(W(handle)) + '</span>' + extra + '</h1>' + (WS_APPS.has(handle) ? wsChip() : '') + '</div>';     // an app's own name and icon over its page
+  /* (A chip beside Listings, Reservations, Channels, Genie Billing and People switched the project a member was in. There is
+     none any more: Shervin, 14 December 2026, 1:37 am, "we set a default project, which is not really needed. Remove that
+     functionality entirely". Apps read every connection the member reads; a connection belongs to its projects.) */
+  let wsSeen = null;
+  const appHead = (handle, extra = '') => '<div class="head"><h1><span class="apn">' + pic(handle) + esc(W(handle)) + '</span>' + extra + '</h1></div>';     // an app's own name and icon over its page
   const statsPage = s => { statsDrawn = statShape(s); document.title = (s.app ? s.app.name : W('stats')) + ' | ' + SITE.name;
     return '<div class="head"><h1><span class="apn">' + (s.app ? coverIcon(s.app.cover) + esc(s.app.name) : esc(W('stats'))) + '</span><a class="btn line small" href="' + urlOf('ledger') + '">' + esc(W('history')) + '</a></h1></div>' + statsHtml(s); };
   async function tick() {
@@ -3225,10 +3218,10 @@
         '<p>' + Hx('SayAStepOfASequenceCanAskItsReaderSomethingWhat370k', "A step of a sequence can ask its reader something. What it asks is a form, and a form is a user under {}: a post takes one by referencing it. The reader's answer is a link from them to the post, with the answer as its value, so every answer is on the ledger with everything else.", keyAt('posttype')) + '</p>'
         + keyList('forms') + '<p class="dim">' + Hx('SayTheAuthorOfASequenceGetsAARowForEachReaderAn6hq2', "The author of a sequence gets a {}: a row for each reader and a column for each question. Forms are counted, with how often each is used, on {}.", (esc(W('sheet'))), '<a class="u" href="' + urlOf('stats') + '">' + (esc(W('stats'))) + '</a>') + '</p>')
       + sec('tasks', Tx('SayTasks', "Tasks"),
-        '<p>' + Hx('SayATaskIsAPostThatReferencesEverythingAboutItI1jqe', "A task is a post that references {}. Everything about it is on the ledger like any other post: the people it names, the project it is in, when it is due ({}), and the posts it leads to, which are its steps. A post of steps is a template: every task that references it walks the same steps, with checks of its own.", keyAt('todo'), (c('@' + H('DueDate') + ' 2026-12-31'))) + '</p>'
+        '<p>' + Hx('SayATaskIsAPostThatReferencesEverythingAboutItI41qp', "A task is a post that references {}. Everything about it is on the ledger like any other post: the people it names, the task group it is in, when it is due ({}), and the posts it leads to, which are its steps. A post of steps is a template: every task that references it walks the same steps, with checks of its own.", keyAt('todo'), (c('@' + H('DueDate') + ' 2026-12-31'))) + '</p>'
         + '<dl class="pts">' + pt(Tx('SayFourStates', "Four states"), esc(['Pending', 'Working', 'Finished', 'Cancelled'].map(W).join(', ')) + '. Each is a type of link, written by whoever sets it, and the one it replaces is voided, so the history of a task is on the ledger: who took it on, who checked off each step, and when.')
-        + pt(Tx('SayProjects', "Projects"), Tx('SayAProjectIsAUserPlacedUnderAGroupOfTasksItsMa296d', "A project is a user placed under {}: a group of tasks. Its maker and its members see its tasks, and so does anyone who follows it, for the tasks open to them.", keyAt('workspace')))
-        + pt(Tx('SayYoursByWhenTheyAreDue8me6', "Yours, by when they are due"), '<a class="u" href="' + urlOf('tasks') + '">' + esc(W('tasks')) + '</a> ' + Hx('SayListsTheTasksYouWroteTheOnesThatNameYouAndTh1wb7', "lists the tasks you wrote, the ones that name you, and the ones in your projects: today, this week, later, past due, and with no date. A task opens with its steps to check off, its comments and its history."))
+        + pt(Tx('SayTaskGroups', "Task groups"), Tx('SayATaskGroupIsAUserPlacedUnderAGroupOfTasksApa9rkj', "A task group is a user placed under {}: a group of tasks, apart from the projects of the Projects app. Its maker and its members see its tasks, and so does anyone who follows it, for the tasks open to them.", keyAt('workspace')))
+        + pt(Tx('SayYoursByWhenTheyAreDue8me6', "Yours, by when they are due"), '<a class="u" href="' + urlOf('tasks') + '">' + esc(W('tasks')) + '</a> ' + Hx('SayListsTheTasksYouWroteTheOnesThatNameYouAndTh6i4n', "lists the tasks you wrote, the ones that name you, and the ones in your task groups: today, this week, later, past due, and with no date. A task opens with its steps to check off, its comments and its history."))
         + pt(Tx('SayPrivateWhenYouWant', "Private when you want"), Tx('SayTheLockWhenYouWriteKeepsATaskOrAPostToYouItA8tk4', "The lock, when you write, keeps a task or a post to you: it adds {} and your handle. Add others with {} too. A private task is read only by the people it names, and so are its comments.", (c(';@')), (c(';@')))) + '</dl>')
       + sec('media', Tx('SayPhotosAndVideo', "Photos and video"),
         '<p>' + Hx('SayEveryPhotoAndVideoOnMenchIsAUserOfItsOwnUnde8tw1', "Every photo and video on Mench is a user of its own, under {} or {}, named by the start of its SHA-256. A post shows one by referencing it on a line of its own; the rest of that line is its caption.", keyAt('image'), keyAt('video')) + '</p><dl class="pts">'
@@ -7812,16 +7805,12 @@
     toast(on ? Tx('SayAutomaticChargingIsOn', "Automatic charging is on") : Tx('SayAutomaticChargingIsOff', "Automatic charging is off")); render();
   });
 
-  /* Workspaces (Shervin, 11 December, 6:57 pm; pms.js). The workspaces a member belongs to, their personal one first, and
-     the one they are in; making one, asking to join one, letting in who asked; and which workspaces each of their
-     connections is shared with. Switching changes what Listings, Reservations, Ratings, Channels and Genie Billing show. */
+  /* Projects (Shervin, 11 December, 6:57 pm; pms.js; born @Workspaces). The projects a member belongs to, their personal one
+     first: making one, asking to join one, letting in who asked, and which projects each of their connections belongs to.
+     14 December 2026, 1:37 am: no project is "in use" any more ("Remove that functionality entirely, and instead just have a
+     list of projects that I can add and choose from ... list all the projects in a tight, neat way"). A connection is given
+     its projects when it is made, and here after; everyone in a project reads what its connections bring in. */
   const ws = { find: '' };
-  const wsSwitch = async handle => {
-    const r = await post('/api/workspaces', { do: 'use', workspace: handle }).catch(() => null);
-    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    wsSeen = null; await wsLoad(); const w = wsSeen && wsSeen.list.find(x => x.now);
-    toast(Tx('SayNowIn4rfj', "Now in {}", w ? w.name : handle)); render();
-  };
   views.workspaces = async () => {
     document.title = W('Workspaces') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
@@ -7829,16 +7818,19 @@
     if (!r || !r.ok) return appHead('Workspaces') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
     wsSeen = r;
     const who = u => '<a href="/@' + esc(u.handle) + '">' + esc(u.name) + '</a>';
-    const row = w => '<li class="wsrow' + (w.now ? ' wsnow' : '') + '"><div class="wsname">' + icon(w.personal ? 'user' : 'building') + '<b>' + esc(w.name) + '</b>'
-        + (w.personal ? '<small class="dim">' + Hx('SayJustYou271x', "just you") + '</small>' : '<small class="dim">' + (w.members === 1 ? Hx('Say1Member437x', "1 member") : Hx('SayMembers2ptg', "{} members", n(w.members))) + '</small>')
-        + '<small class="dim">' + (w.connections === 1 ? Hx('Say1Connection6h2b', "1 connection") : Hx('SayConnections8lre', "{} connections", n(w.connections))) + '</small></div>'
-        + (w.now ? '<span class="wsin">' + icon('check') + Hx('SayInUse', "In use") + '</span>' : '<button type="button" class="btn small" data-wsuse="' + esc(w.handle) + '">' + Hx('SayUse', "Use") + '</button>')
-        + (w.people && w.people.length && !w.personal ? '<p class="wspeople dim">' + w.people.slice(0, 12).map(who).join(', ') + (w.members > 12 ? ' ' + Hx('SayAndMore9k2r', "and {} more", n(w.members - 12)) : '') + '</p>' : '')
-        + (w.everywhere ? '<p class="wspeople wsall">' + icon('globe') + ' ' + Hx('SayThisOneStandsForTheWholePlatformATwilioAmazo8tuz', "This one stands for the whole platform. A Twilio, Amazon Web Services or PayPal connection an administrator assigns to it is used by every site, for its texts, its email and files, and its payments.") + '</p>' : '')
+    // one line each: its picture, its name, who and how many connections; its people under it, and who asks to join
+    const row = w => {
+      const meta = [w.personal ? Tx('SayJustYou271x', "just you") : w.members === 1 ? Tx('Say1Member437x', "1 member") : Tx('SayMembers2ptg', "{} members", n(w.members)),
+        w.connections === 1 ? Tx('Say1Connection6h2b', "1 connection") : Tx('SayConnections8lre', "{} connections", n(w.connections))];
+      return '<li class="wsr">' + (w.personal ? '<span class="wsic">' + icon('user') + '</span>' : '<span class="wsic">' + coverIcon(w.cover, 'building') + '</span>')
+        + '<div class="wsm"><span class="wst"><b>' + esc(w.name) + '</b>' + (w.personal ? '' : '<small class="dim">@' + esc(w.handle) + '</small>') + '<small class="dim">' + esc(meta.join(' · ')) + '</small></span>'
+        + (w.people && w.people.length > 1 && !w.personal ? '<small class="wsp dim">' + w.people.slice(0, 12).map(who).join(', ') + (w.members > 12 ? ' ' + Hx('SayAndMore9k2r', "and {} more", n(w.members - 12)) : '') + '</small>' : '')
+        + (w.everywhere ? '<small class="wsp wsall">' + icon('globe') + ' ' + Hx('SayThisOneStandsForTheWholePlatformATwilioAmazo8tuz', "This one stands for the whole platform. A Twilio, Amazon Web Services or PayPal connection an administrator assigns to it is used by every site, for its texts, its email and files, and its payments.") + '</small>' : '')
         + (w.asking && w.asking.length ? '<ul class="wsask">' + w.asking.map(u => '<li>' + Hx('SayAskedToJoin4yt9', "{} asked to join", who(u)) + ' <button type="button" class="btn small" data-wsletin="' + esc(w.handle) + '" data-member="' + esc(u.handle) + '">' + Hx('SayLetIn', "Let in") + '</button> <button type="button" class="btn small line" data-wsdecline="' + esc(w.handle) + '" data-member="' + esc(u.handle) + '" data-name="' + esc(u.name) + '">' + Hx('SayDecline', "Decline") + '</button></li>').join('') + '</ul>' : '')
-        + '</li>';
-    const yours = '<h2 class="sec">' + Hx('SayYourProjects', "Your projects") + '</h2><ul class="wslist">' + r.list.map(row).join('') + '</ul>'
-      + '<p class="hint pad">' + Hx('SayTheProjectYouAreInDecidesWhatListingsReserva42ou', "The project you are in decides what Listings, Reservations, Ratings, Channels and Genie Billing show. Your personal project holds the connections you made and shared with no one.") + '</p>';
+        + '</div></li>';
+    };
+    const yours = '<h2 class="sec">' + Hx('SayYourProjects', "Your projects") + '</h2><ul class="wsl">' + r.list.map(row).join('') + '</ul>'
+      + '<p class="hint pad">' + Hx('SayAConnectionBelongsToTheProjectsItIsSharedWit42sk', "A connection belongs to the projects it is shared with, chosen when it is made or below. Everyone in a project reads what its connections bring in. Your personal project holds the connections you shared with no one.") + '</p>';
     const make = '<h2 class="sec">' + Hx('SayNewProject', "New project") + '</h2><form class="wsform" data-wsnew autocomplete="off"><input name="name" maxlength="60" required placeholder="' + Hx('SayItsNameYourCompanyATeamOrAClient1wqf', "Its name: your company, a team or a client") + '" aria-label="' + Hx('SayNameOfTheNewProject', "Name of the new project") + '"><button class="btn small">' + icon('plus') + Hx('SayMakeIt', "Make it") + '</button></form>';
     const join = '<h2 class="sec">' + Hx('SayJoinAProject', "Join a project") + '</h2><form class="wsform" data-wsfind autocomplete="off"><input name="find" maxlength="60" value="' + esc(ws.find) + '" placeholder="' + Hx('SaySearchProjectsByName', "Search projects by name") + '" aria-label="' + Hx('SaySearchProjectsByName', "Search projects by name") + '"><button class="btn small line">' + Hx('SaySearch', "Search") + '</button></form>'
       + (ws.find && !r.found.length ? '<p class="pad dim">' + Hx('SayNoProjectYouAreNotInYetIsCalledThat2ilt', "No project you are not in yet is called that.") + '</p>' : '')
@@ -7856,32 +7848,15 @@
   };
   document.addEventListener('click', async e => {
     if (!e.target.closest) return;
-    const open = e.target.closest('[data-wsopen]');
-    if (open) {      // the chip beside an app's name: the workspaces, to switch
-      e.preventDefault();
-      const r = wsSeen || await wsLoad(); if (!r || !r.list) return;
-      const d = document.createElement('dialog'); d.className = 'sheet wsdlg'; d.setAttribute('aria-label', Tx('SaySwitchProject', "Switch project"));
-      d.innerHTML = '<p class="q">' + Hx('SaySwitchProject', "Switch project") + '</p><ul class="wslist">' + r.list.map(w => '<li><button type="button" class="wspick' + (w.now ? ' wsnow' : '') + '" data-wspick="' + esc(w.handle) + '"' + (w.now ? ' aria-current="true"' : '') + '>' + icon(w.personal ? 'user' : 'building') + '<span>' + esc(w.name) + '</span>' + (w.now ? icon('check') : '') + '</button></li>').join('') + '</ul><div class="row"><a class="btn line" href="' + urlOf('workspaces') + '">' + Hx('SayManageProjects', "Manage projects") + '</a><button type="button" class="btn line" data-no>' + Hx('SayClose', "Close") + '</button></div>';
-      document.body.appendChild(d); d.showModal();
-      d.addEventListener('close', () => d.remove());
-      d.addEventListener('click', async ev => {
-        if (ev.target === d || ev.target.closest('[data-no]') || ev.target.closest('a')) return d.close();
-        const b = ev.target.closest('[data-wspick]'); if (!b) return;
-        if (b.classList.contains('wsnow')) return d.close();
-        b.disabled = true; d.close(); await wsSwitch(b.dataset.wspick);
-      });
-      return;
-    }
-    const use = e.target.closest('[data-wsuse]'), join = e.target.closest('[data-wsjoin]'), letin = e.target.closest('[data-wsletin]'), decline = e.target.closest('[data-wsdecline]'), unshare = e.target.closest('[data-wsunshare]');
-    const btn = use || join || letin || decline || unshare; if (!btn) return;
+    const join = e.target.closest('[data-wsjoin]'), letin = e.target.closest('[data-wsletin]'), decline = e.target.closest('[data-wsdecline]'), unshare = e.target.closest('[data-wsunshare]');
+    const btn = join || letin || decline || unshare; if (!btn) return;
     e.preventDefault();
     const fail = r => { btn.disabled = false; toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); };
-    if (use) { btn.disabled = true; return wsSwitch(use.dataset.wsuse); }
     // taking back is asked once more
     if (decline && !(await sure(Tx('SayDecline6tyl', "Decline {}?", decline.dataset.name), Tx('SayDecline', "Decline"), Tx('SayTheyAreNotLetInAndCanAskAgain0pw0', "They are not let in, and can ask again.")))) return;
     if (unshare && !(await sure(Tx('SayTakeOutOf6zo0', "Take {} out of {}?", unshare.dataset.cname, unshare.dataset.wname), Tx('SayTakeItOut', "Take it out"), Tx('SayItsMembersStopReadingWhatItBringsInNothingIt97ea', "Its members stop reading what it brings in. Nothing it brought in is removed.")))) return;
     btn.disabled = true;
-    const body = use ? null : join ? { do: 'join', workspace: join.dataset.wsjoin } : letin ? { do: 'letin', workspace: letin.dataset.wsletin, member: letin.dataset.member }
+    const body = join ? { do: 'join', workspace: join.dataset.wsjoin } : letin ? { do: 'letin', workspace: letin.dataset.wsletin, member: letin.dataset.member }
       : decline ? { do: 'decline', workspace: decline.dataset.wsdecline, member: decline.dataset.member, confirmed: true } : { do: 'unshare', workspace: unshare.dataset.wsunshare, connection: unshare.dataset.conn, confirmed: true };
     const r = await post('/api/workspaces', body).catch(() => null);
     if (!r || !r.ok) return fail(r);
