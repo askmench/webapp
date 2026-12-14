@@ -4194,12 +4194,31 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
 .chpres .chpg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chpres .chpt { font-weight: 600; font-variant-numeric: tabular-nums; }
 .chphint { margin-top: 8px !important; font-size: 12px; }
-dialog.chdlg .chpinfo { padding-bottom: 4px; }
-dialog.chdlg .chpinfo .chpst:first-child { font-size: 16px; }
-.chset { border: 0; padding: 0; margin: 14px 0 0; display: grid; gap: 2px; }
-.chset legend { padding: 0; margin-bottom: 6px; font-weight: 700; }
-.chopt { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; cursor: pointer; }
-.chopt input { margin: 3px 0 0; flex: none; }
-.chopt span { display: flex; flex-direction: column; gap: 2px; white-space: normal; }
-.chopt small { font-size: 12.5px; }
-dialog.chdlg { white-space: normal; }
+
+/* Channels, 13 December 2026, 10:59 pm to 11:05 pm: a picked cell; the numbers of what needs attention, each opening the
+   listings behind it; a live channel with no reservation in 30 days ringed orange, in 90 days red. */
+.chgrid tbody td.chg-c.chpicked { background: color-mix(in srgb, var(--blue) 16%, transparent); box-shadow: inset 0 0 0 2px var(--blue); }
+.chgrid tbody tr:hover td.chg-c.chpicked { background: color-mix(in srgb, var(--blue) 22%, transparent); }
+.chg-c.live.quiet.q30 .chdot { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px #dd8a0b; }
+.chg-c.live.quiet.q90 .chdot { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--red); }
+.chgrid tbody td.chg-c.live.quiet b { border-radius: 5px; padding: 0 2px; }
+.chgrid tbody td.chg-c.live.quiet.q30 b { box-shadow: 0 0 0 1.5px #dd8a0b; }
+.chgrid tbody td.chg-c.live.quiet.q90 b { box-shadow: 0 0 0 1.5px var(--red); }
+.chneed { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 2px 4px; border-radius: 6px; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.chneed:hover, .chneed:focus-visible { background: var(--hover); text-decoration: underline; }
+.chptask { margin: 6px 0 0 !important; font-size: 12.5px; display: flex; align-items: center; gap: 5px; }
+.chplink { margin: 8px 0 0 !important; font-size: 13px; }
+dialog.chneeddlg { white-space: normal; width: min(100vw, 560px); max-height: 85vh; display: flex; flex-direction: column; }
+dialog.chneeddlg:not([open]) { display: none; }
+.chneedl { list-style: none; margin: 10px 0 0; padding: 0; overflow-y: auto; flex: 1 1 auto; border-top: 1px solid var(--line); }
+.chneedl > li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.chneedl > li > small { display: block; margin-top: 1px; font-size: 12.5px; }
+.chneedt { font-weight: 700; color: inherit; }
+.chneedt:hover { text-decoration: underline; }
+.chneedl ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.chneedl ul li { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; }
+.chneedl ul li > .chg-c { flex: none; width: 14px; display: inline-flex; justify-content: center; }
+.chneedl .chtaskl { white-space: nowrap; }
+dialog.chneeddlg .col .btn { gap: 6px; }
+.chsel .field { max-width: 260px; }
+.selbar.chsel[hidden] { display: none; }

@@ -511,9 +511,20 @@ WANT.push(
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   // What each channel is expected of (Shervin, 13 December 2026, 10:37 pm; portfolio.js planOf): a channel ticked for a
   // project, a cell set N/A or counted by hand, and the room types a channel takes. The first three are hidden types.
-  { handle: 'ChannelActivated', name: 'Channel Activated', cover: 'far fa-square-check', by: 'Shervin',
-    bio: 'A channel a project expects its Genie listings on: a link from the project (a member\'s own user for their personal one) to the channel, written by a member who reads that project\'s connections. Every listing that qualifies is then expected to be live on it, and one missing from it counts against the Channels score. Ticked in the Channels app; unticking is confirmed in a second step. One of the hidden types.',
+  // Shervin, 13 December 2026, 10:59 pm: "initially you would assume all the channels are activated. The user then has the
+  // option to unselect the ones that they don't want to be counted." So the link is the unticking.
+  { handle: 'ChannelDeactivated', name: 'Channel Not Counted', cover: 'far fa-square-minus', by: 'Shervin',
+    bio: 'A channel a project does not count: a link from the project (a member\'s own user for their personal one) to the channel, written by a member who reads that project\'s connections. Every channel the connections brought in counts until it is unticked: each listing that qualifies is expected to be live on it, and one missing from it counts against the Channels score. Unticked in the Channels app, confirmed in a second step; ticked again, the link is voided. One of the hidden types.',
     under: [['ListingChannels', 1], 'Follows', 'HiddenTransaction'] },
+  // Shervin, 13 December 2026, 11:03 pm: "Create all of these into tasks ... added and assigned to me ... in the channels
+  // workspace ... it should only be creating 5 new tasks because previously it created the 42". Each task references this,
+  // its listing and its channel; the Tasks projects they go into are listed under @ChannelTaskProjects, one per member.
+  { handle: 'ChannelTask', name: 'Channel Task', cover: 'far fa-tower-broadcast', by: 'Shervin',
+    bio: 'A task Channels made from a listing that needs attention on a channel (missing from it, not live, or in a state its PMS does not call live). The task references this, the listing and the channel, and is given to the member who made it, in their Channels project in Tasks. While it is open, Channels makes no other task for that listing and channel.',
+    under: [['ListingChannels', 5]] },
+  { handle: 'ChannelTaskProjects', name: 'Channel Task Projects', cover: 'far fa-folder-open', by: 'Shervin',
+    bio: 'The projects in Tasks that Channels writes its tasks into: one for each member, named Channels, made the first time they turn what needs attention into tasks, and placed here by them.',
+    under: [['ListingChannels', 6]] },
   { handle: 'ChannelNotApplicable', name: 'Not Applicable on a Channel', cover: 'far fa-ban', by: 'Shervin',
     bio: 'A listing that does not qualify for a channel, as a member says (an Airbnb listing with no active license, say): a link from the listing to the channel, written by a member who reads the listing. That cell of the Channels grid shows N/A and counts nowhere. Set from the cell in the Channels app; taken back in a second step. One of the hidden types.',
     under: [['ListingChannels', 2], 'Follows', 'HiddenTransaction'] },
@@ -1303,14 +1314,19 @@ const RETIRE = [
   ['chainhash', 'Shervin'], ['chainprevious', 'Shervin'],
   // Shervin, 13 December 2026, 2:30 pm: "Remove these apps entirely to clean up the App Store further." Duplicate Posts, Icon
   // Search, Tree Lister and List (the sheet at a second address) leave the ledger, and their pages left the code with them.
-  ['ideaduplicates', 'Shervin'], ['iconsearch', 'Shervin'], ['treelister', 'Shervin'], ['list', 'Shervin']
+  ['ideaduplicates', 'Shervin'], ['iconsearch', 'Shervin'], ['treelister', 'Shervin'], ['list', 'Shervin'],
+  // Shervin, 13 December 2026, 10:59 pm: every channel counts until it is unticked, so the type that ticked one (written at
+  // 10:57 pm) goes, with every link written as that type; @ChannelDeactivated is the unticking
+  ['ChannelActivated', 'Shervin']
 ];
 const VOID = 44395;
 async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
   for (const [handle, model] of gone) {
     const find = run => run(`SELECT u.id, u.version, u.handle FROM mench.users u WHERE ${BORN('u')} = lower($1) ORDER BY u.id LIMIT 1`, [handle]);
-    if (!(await find(q)).length) continue;                                               // the usual start: it is gone already
+    const [pre] = await find(q); if (!pre) continue;                                    // the usual start: it is gone already
+    // the links written as its type, looked for before the ledger's writer is held: links have no index by type, so this reads them all once
+    const typed = (await q(`SELECT id FROM mench.links WHERE type = $1`, [pre.id])).map(x => Number(x.id));
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
     try {
       await client.query('BEGIN');
@@ -1318,7 +1334,8 @@ async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) 
       const [u] = await find(run);
       if (u) {
         const [by] = await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [model]), author = by ? Number(by.id) : creator;
-        const links = (await run(`SELECT id FROM mench.links WHERE user_in = $1 OR user_out = $1 ORDER BY id`, [u.id])).map(x => x.id);
+        // the links it stands in, and the links written as its type (13 December 2026: a type that goes takes its links with it)
+        const links = [...new Set((await run(`SELECT id FROM mench.links WHERE user_in = $1 OR user_out = $1 UNION SELECT id FROM mench.links WHERE id = ANY($2::bigint[])`, [u.id, u.id === pre.id ? typed : []])).map(x => Number(x.id)))].sort((a, b) => a - b);
         for (const id of [...links, u.version]) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [domain, author, VOID, id]);
         made.push([u.handle, links.length]); log('removed @' + u.handle + ' (user ' + u.id + ') and its ' + links.length + ' links, as @' + model);
       }
