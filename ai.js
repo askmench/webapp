@@ -22,7 +22,7 @@
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const { BORN, idsOf } = require('./born');                      // users this file knows by name are found by the handles they were born with
-const route = require('./route'), harness = require('./harness'), outbound = require('./outbound'), guardRules = require('./guard'), ranking = require('./rank');      // the harness (Shervin, 10 December): @Auto's rules, and the users a member's choices are kept under
+const route = require('./route'), harness = require('./harness'), outbound = require('./outbound'), guardRules = require('./guard'), ranking = require('./rank'), replying = require('./replies');      // the harness (Shervin, 10 December): @Auto's rules, and the users a member's choices are kept under
 
 const ASKED = 'asked, with their own key';                  // what the line that names the asker says, on every post of an answer
 // Shared keys (Shervin, 10 December). When the key of a connection shared with a workspace paid, the asker's line says
@@ -687,6 +687,22 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $2 AND lu.post_in IS NULL AND lu.post_out IS NULL JOIN mench.users u ON u.id = lu.user_out
       WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${BORN('v')} LIKE $3 ORDER BY lv.id, lu.num NULLS LAST, lu.id`, [app.id, INCLUDE, kind === 'video' ? '%videomodels' : '%imagemodels']))
       .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, model: String(u.model || '') })).filter(v => v.model);
+  }
+  // What the ledger says of the writers of posts that are replied to (replies.js): every list of an AI app that holds, or
+  // ever held, one of them. Read from the chains, which keep a place that was taken back since: a version its app has
+  // taken off its list still wrote its posts, and a reply to one of them is still a reply to that app. `listed`: on that
+  // list today. `model`: the value of its newest place there, or its name, as the lists themselves have it.
+  async function writersOf(ids, all) {
+    const of = (all || []).filter(a => a.service).map(a => a.id);
+    if (!ids.length || !of.length) return [];
+    return (await q(`SELECT DISTINCT ON (c.user_out, c.user_in) c.user_out AS id, u.handle, u.name, lv.user_in AS app, ${BORN('v')} AS list, coalesce(nullif(c.value, ''), u.name) AS model,
+        EXISTS (SELECT 1 FROM mench.links lu WHERE lu.user_in = c.user_in AND lu.user_out = c.user_out AND lu.type = $3 AND lu.post_in IS NULL AND lu.post_out IS NULL) AS listed
+      FROM mench.chains c JOIN mench.users u ON u.id = c.user_out JOIN mench.users v ON v.id = c.user_in
+      JOIN mench.links lv ON lv.user_out = v.id AND lv.type = $3 AND lv.post_in IS NULL AND lv.post_out IS NULL
+      WHERE c.type = $3 AND c.user_out = ANY($1::bigint[]) AND lv.user_in = ANY($2::bigint[]) AND c.post_in IS NULL AND c.post_out IS NULL
+        AND (${BORN('v')} LIKE '%versions' OR ${BORN('v')} LIKE '%imagemodels' OR ${BORN('v')} LIKE '%videomodels')
+      ORDER BY c.user_out, c.user_in, c.id DESC`, [ids, of, INCLUDE]))
+      .map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, app: N(r.app), kind: /imagemodels$/.test(String(r.list)) ? 'image' : /videomodels$/.test(String(r.list)) ? 'video' : 'chat', model: String(r.model || ''), listed: r.listed === true }));
   }
   // The models a member's key can use with an app, asked of the service at most every ten minutes. Null when it did not say.
   const offers = new Map();
@@ -1854,7 +1870,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (!more || (!more.length && !more.held.length && !more.stopped)) return out;
     const all = [...new Set([...out, ...more])]; all.batched = out.batched || [];
     if (more.stopped) all.stopped = more.stopped;
-    if (more.held.length) all.held = more.held;
+    const unasked = [...(out.held || []), ...more.held];    // an AI a reply could not ask (wakeApps), an agent a post names that was not sent it
+    if (unasked.length) all.held = unasked;
     return all;
   }
   async function wakeApps(site, me, post) {
@@ -1862,8 +1879,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const refs = (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND type = ANY($2) AND user_out IS NULL`, [post.id, kinds])).map(r => N(r.user_in));
     // A reply to a post an AI wrote is asked of that AI as if it were referenced (Shervin, 7 December): the version that
     // wrote it, or the app. As with any reference, only when the member who replies has that AI connected with their own key.
+    // `replied`: the writers the post does not reference itself, so that every one of them that is an AI's user is asked
+    // (replies.js; Shervin, 13 December: "every time I reply to a post created by an AI, the AI is triggered").
+    const replied = [];
     for (const r of await q(`SELECT DISTINCT o.creator FROM mench.links l JOIN mench.posts o ON o.id = l.post_out WHERE l.post_in = $1 AND l.type = ANY($2) AND l.user_in IS NULL AND l.user_out IS NULL`, [post.id, [31834, 42337, 1734047]]))
-      if (!refs.includes(N(r.creator))) refs.push(N(r.creator));
+      if (!refs.includes(N(r.creator))) { refs.push(N(r.creator)); replied.push(N(r.creator)); }
     // @AIWorkflow: a reply its writer writes to a workflow of theirs sets off a run on that reply (flowRun)
     const flowApp = all.find(a => a.flow), above = flowApp ? await flowAbove(me, post.id, flowApp.id) : null;
     if (!refs.length && !above) return [];
@@ -1893,6 +1913,28 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // workspace, for the apps they cover; with the writer's own for the rest
     const spaces = await spacesFor(me, p.id), shared = await sharedFor(me, spaces), heldX = async appId => shared.get(N(appId)) || held(q, me, appId);
     if (me.viaKey || me.viaLoop) for (const [k, c] of shared) if (c.shared.owner.id !== me.id) shared.delete(k);      // somebody else's key answers what a person wrote signed in on the site: never a loop, an agent or an API key of theirs
+    // The writers of the posts this one replies to (replies.js). A version its app lists today is asked already, as
+    // `named` has it; its model is kept here so that where the member's key can no longer use it the app still answers.
+    // A version its app lists no more is answered by its app. A picture or video model makes one again. And where the
+    // member has not connected that AI's app, they are told so as the post is published (`held`), never left with nothing.
+    const unasked = [], again = new Map(), remade = [];
+    {
+      // (should the ledger not be read here, the reply is asked as it was before this: whoever `named` has is asked)
+      const wrote = replied.length ? replying.plans(replied, await writersOf(replied, all).catch(e => { log('[ai] who wrote the posts #' + p.hashtag + ' replies to could not be read: ' + String(e && e.message || e).slice(0, 160)); return []; })) : [];
+      const reached = new Set(), missed = [];
+      for (const w of wrote) {
+        const app = all.find(a => a.id === w.app);
+        if (!app || !app.service) continue;
+        if (!(await heldX(app.id))) { missed.push({ w, app }); continue; }
+        reached.add(w.id);
+        if (w.how === 'version') { if (!again.has(app.id)) again.set(app.id, new Set()); again.get(app.id).add(w.model); }
+        else if (w.how === 'app') add(app.id, LATEST);
+        else if (w.how === 'make') remade.push({ app, kind: w.kind, model: w.model });
+      }
+      // a writer none of whose apps the member has connected: said once, by the app to connect
+      for (const { w, app } of missed) if (!reached.has(w.id) && !unasked.some(x => x.handle === w.handle)) unasked.push({ handle: w.handle, why: Sx('SayConnectWithYourOwnKeyAndItAnswersYourReply9kzz', "connect {} with your own key and it answers your reply", app.name) });
+    }
+    const out0 = list => { if (unasked.length) list.held = unasked; return list; };      // what is handed back says who could not be asked, whoever else was
     // @AllPhotoAgents and @AllVideoAgents: every connected app that makes pictures (or video) makes one from the post
     const makers = [];
     for (const kind of ['image', 'video']) {
@@ -1900,6 +1942,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       let any = false;
       for (const a of all) if (a.service && (kind === 'video' ? a.service.films : a.service.draws)) { const h = await heldX(a.id); if (h) { makers.push({ app: a, h, kind, agent }); any = true; } }
       last.set(me.id + ':' + agent.id, any ? { ok: true, at: Date.now(), post: p.hashtag } : { ok: false, at: Date.now(), error: kind === 'video' ? Sx('SayNoneOfTheAIAppsYouHaveConnectedMakesVideo3hu0', "None of the AI apps you have connected makes video") : Sx('SayNoneOfTheAIAppsYouHaveConnectedMakesPictures3m20', "None of the AI apps you have connected makes pictures") });
+    }
+    // a reply to a picture or a video an AI made: the app that made it makes one again (make, `reply`), with the same model
+    // where its key still offers it. One that every agent of its kind is asked for already is not asked twice.
+    for (const r of remade) {
+      if (makers.some(x => x.app.id === r.app.id && x.kind === r.kind) || !(r.kind === 'video' ? r.app.service.films : r.app.service.draws)) continue;
+      makers.push({ app: r.app, h: await heldX(r.app.id), kind: r.kind, agent: null, model: r.model, reply: true });
     }
     const ready = [];
     for (const [appId, asks] of want) {
@@ -1909,6 +1957,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       for (const m of asks) {
         if (m === LATEST) list.add(await latest(me, app, h));
         else if (m === EACH) { const vs = (await versions(app)).map(v => v.model).filter(x => !can || has(can, x)); (vs.length ? vs : [await latest(me, app, h)]).forEach(x => list.add(x)); }
+        else if (can && !has(can, m) && again.has(appId) && again.get(appId).has(m)) list.add(await latest(me, app, h));      // the version that wrote the post replied to is no longer the key's to use: its app answers the reply
         else if (can && !has(can, m)) last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: Sx('SayYourKeyCannotUseSoItWasNotAsked6895', "Your {} key cannot use {}, so it was not asked", app.service.who, m) });
         else list.add(m);
       }
@@ -1923,7 +1972,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const auto = all.find(a => a.auto && refs.includes(a.id)) || (teamApp && !parts.length && !ready.length ? teamApp : undefined)
       || (boxApp && !ready.length && !makers.length && !teamApp && !(flowApp && (refs.includes(flowApp.id) || above)) ? boxApp : undefined);
     if (ready.length > 1 || (auto && ready.length)) for (const r of ready) r.direct = false;      // apps asked together are each asked for their own answer: none of them is stood in for
-    if (!ready.length && !makers.length && !auto && !(teamApp && parts.length) && !(flowApp && (refs.includes(flowApp.id) || above))) return [];
+    if (!ready.length && !makers.length && !auto && !(teamApp && parts.length) && !(flowApp && (refs.includes(flowApp.id) || above))) return out0([]);
     // the limits the answer must keep: every restriction on the post that asked, written as the post writes it
     const m = await marks(), keep = await keepOf(p.id, m);
     if (keep === null) {     // a limit this code cannot write again is not dropped: nothing is answered rather than more than the post allows
@@ -2000,7 +2049,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
         log('[ai] @' + auto.handle + ' chose ' + r.pick.name + ' for #' + p.hashtag + ' (' + r.policy + ', ' + s.w.weight + ', ' + r.within + ' of ' + r.among + '), asked by member ' + me.id);
       }
     }
-    if (!ready.length && !makers.length) return [];
+    if (!ready.length && !makers.length) return out0([]);
     // @Batch (Shervin, 10 December): a post that can wait is sent to the batch service of each maker that has one, for less,
     // and answered when the batch comes back (batchLook). An app whose maker has none is asked now, as always.
     const batchApp = all.find(a => a.batch && refs.includes(a.id)), shares = batchApp ? await batchOf() : new Map(), batched = [];
@@ -2035,11 +2084,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     for (const r of makers) {
       { const no = await sharedStop(r.h, f); if (no) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: no, budget: true }); continue; } }
       if (!within(asked, me.id, 60)) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later") }); continue; }
-      make(site, me, p, r.app, r.h, r.kind, { m, keep, agent: r.agent }).catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: r.kind === 'video' ? Sx('SayTheVideoCouldNotBeWritten', "The video could not be written") : Sx('SayThePictureCouldNotBeWritten', "The picture could not be written") }); log('[ai] making a ' + r.kind + ' for #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
+      make(site, me, p, r.app, r.h, r.kind, { m, keep, agent: r.agent, model: r.model || '', reply: !!r.reply }).catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: r.kind === 'video' ? Sx('SayTheVideoCouldNotBeWritten', "The video could not be written") : Sx('SayThePictureCouldNotBeWritten', "The picture could not be written") }); log('[ai] making a ' + r.kind + ' for #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
     }
     const out = [...new Set([...(ranked ? [rankApp.handle] : []), ...[...ready, ...makers].map(r => r.app.handle)])];
     out.batched = [...new Set(batched)];                    // those of them whose answer comes when its batch does
-    return out;
+    return out0(out);
   }
 
   // What an answer took, kept on the ledger by the answer itself: its lead post references the user that stands for each
@@ -2869,20 +2918,48 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // use, as an answer's own pictures are made. Each writes one reply, by the user that stands for that model (by the app
   // itself when the ledger does not list the model): the words it was made from as its title, the picture or video on
   // a line of its own, the member who asked, the limits of the post that asked, and what it took.
-  async function make(site, me, p, app, h, kind, { m, keep, agent }) {
+  // The posts a post answers, the nearest first, as far up as its reader may open them: [{ id, hashtag, creator, handle,
+  // body }]. (answerNow reads the same four for the question it sends; this is for a picture or video made in reply.)
+  async function aboveOf(me, p, most = 4) {
+    const out = [];
+    let at = p.id;
+    for (let i = 0; i < most; i++) {
+      const [up] = await q(`SELECT b.id, b.hashtag, b.creator, u.handle FROM mench.links l JOIN mench.posts b ON b.id = l.post_out JOIN mench.users u ON u.id = b.creator WHERE l.post_in = $1 AND l.type = $3 AND l.user_in IS NULL AND l.user_out IS NULL
+        AND ((${OPEN.replace('$L', '$2').replace(/p\.id/g, 'b.id')}) OR b.creator = $4 OR EXISTS (SELECT 1 FROM mench.links gr WHERE gr.post_in = b.id AND gr.type IN (${GRANT}, 27984) AND gr.user_in = $4 AND gr.user_out IS NULL AND gr.post_out IS NULL)) ORDER BY l.id LIMIT 1`, [at, LIMITS, REPLY, me.id]);
+      if (!up) break;
+      const [row] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [up.id]);
+      up.body = await openBody(row, me);
+      if (up.body === null) break;
+      out.push(up); at = up.id;
+    }
+    return out;
+  }
+  // `agent`: @AllPhotoAgents or @AllVideoAgents, where the post asks every app of its kind. `reply`: the post replies to a
+  // picture or a video this app made (wakeApps; Shervin, 13 December: a reply to a post an AI created is asked of that
+  // AI): it is made again from what was asked before and what the reply asks (replies.js, remake), by the model that made
+  // the one replied to (`asked`) where the ledger still lists it and the key still offers it.
+  async function make(site, me, p, app, h, kind, { m, keep, agent = null, model: asked = '', reply = false }) {
     const limited = keep.length > 0, what = kind === 'video' ? 'video' : 'picture', k = me.id + ':' + app.id;
     const fail = (error, trouble) => { last.set(k, { ok: false, at: Date.now(), error, ...(trouble ? { trouble } : {}) }); log('[ai] @' + app.handle + ' made no ' + what + ' for #' + p.hashtag + ', asked by member ' + me.id + ': ' + error); };
-    const names = await pub.lookup(q, [p.body], []);
-    const words = pub.named(String(p.body || ''), names).replace(new RegExp('[^\\sA-Za-z0-9@#]{0,3}@' + agent.handle + '(?![A-Za-z0-9])', 'gi'), ' ').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(l => l && !/^(?:[^\sA-Za-z0-9@#]{0,3}[@#][A-Za-z0-9]+\s*)+$/.test(l)).join('\n').slice(0, 3000).trim();
+    // a post's own words: without the agent it asks, and without the lines that only reference
+    const saidIn = async body => pub.named(String(body || ''), await pub.lookup(q, [body], [])).replace(agent ? new RegExp('[^\\sA-Za-z0-9@#]{0,3}@' + agent.handle + '(?![A-Za-z0-9])', 'gi') : /$^/, ' ').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(l => l && !/^(?:[^\sA-Za-z0-9@#]{0,3}[@#][A-Za-z0-9]+\s*)+$/.test(l)).join('\n').slice(0, 3000).trim();
+    const words = await saidIn(p.body);
     if (!words) return fail(kind === 'video' ? Sx('SaySayInThePostWhatTheVideoShouldShow', "Say in the post what the video should show") : Sx('SaySayInThePostWhatThePictureShouldShow', "Say in the post what the picture should show"));
-    const tree = await treeOf(me, p, limited), words0 = (tree.text ? words.slice(0, 1500) + '\n\nFor context, ' + tree.text.replace(/^The whole tree this post starts/, 'the whole tree this post starts') : words).slice(0, 3000);      // the tree it starts goes with it, as far as a model that makes pictures takes words
+    // a reply: what was asked before, oldest first. Above the reply stands what the model made, and above that the post
+    // that asked for it; where that post replied to an earlier one of the same model, the one before it, and so on. The
+    // model's own posts are left out (each only repeats the first line of what asked for it), and so is whatever the
+    // first of those posts answered: a conversation the picture was not made from.
+    const before = [];
+    if (reply) { const up = await aboveOf(me, p, 6), it = up.length ? N(up[0].creator) : 0; for (let i = 0; i + 1 < up.length && N(up[i].creator) === it; i += 2) { const t = await saidIn(up[i + 1].body); if (t) before.unshift(t); } }
+    const tree = await treeOf(me, p, limited), room = tree.text ? 1500 : 3000, asks = reply ? replying.remake(what, before, words, room) : words.slice(0, room);
+    const words0 = (tree.text ? asks + '\n\nFor context, ' + tree.text.replace(/^The whole tree this post starts/, 'the whole tree this post starts') : asks).slice(0, 3000);      // the tree it starts goes with it, as far as a model that makes pictures takes words
     // Guardrails (guard.js): the words a picture is made from are sent to a model too
     const g = await guardOf(me, await spacesFor(me, p.id)), barred = g.set.never.length ? guardRules.holds(words0, g.set.never) : '';
     if (barred) { await failedAt(site, me, p.id, app.id, '', g.born('never')); last.set(k, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, barred, g.field('never')), guard: true }); return; }
     const prompt = g.mask.out(words0);
     if (!keepFile) return fail(kind === 'video' ? Sx('SayDoesNotMakeVideoHere8tgv', "{} does not make video here", app.service.who) : Sx('SayDoesNotMakePicturesHere033w', "{} does not make pictures here", app.service.who));
-    const list = await mediaOf(app, kind);
-    let model = ''; try { model = await app.service.pickMedia(h.key, kind, list.map(v => v.model)); } catch (e) { model = ''; }
+    const list = await mediaOf(app, kind), first = asked && list.some(v => v.model === asked) ? asked : '';      // the model that made the one replied to goes first, where the ledger still lists it
+    let model = ''; try { model = await app.service.pickMedia(h.key, kind, first ? [first, ...list.map(v => v.model).filter(x => x !== first)] : list.map(v => v.model)); } catch (e) { model = ''; }
     if (!model) return fail(kind === 'video' ? Sx('SayYourKeyOffersNoModelThatMakesVideo9wf9', "Your {} key offers no model that makes video", app.service.who) : Sx('SayYourKeyOffersNoModelThatMakesPictures3tf0', "Your {} key offers no model that makes pictures", app.service.who));
     const user = list.find(v => v.model === model) || null, f = await fields(), price = user ? await priceOf(f, user.id) : null;
     let r = null; try { r = kind === 'video' ? await app.service.film(h.key, prompt, model) : await app.service.draw(h.key, prompt, model); } catch (e) { r = null; }
@@ -3150,7 +3227,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; commandsAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)
