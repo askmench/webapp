@@ -20,7 +20,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
   const ASSIGN = [31835, 27984, 43513, 3453361, 7545, 10573], GRANT = 3453361, INCLUDE = 4230;      // the references that put a user on a post; _@ is the one that gives a task
   const EVER = '9223372036854775807';                    // until @UnassignedTasks is on the ledger, every task is one written before it
   const ANSWERS = [31834, 42337, 1734047];               // Public Reply, Community Notes, Private Reply
-  const FOLLOW = 3453406, MOST = 60;
+  const FOLLOW = 3453406, MOST = 60, NEXT = 4228;      // NEXT: a post leads on to another (an answer to its ideas)
   const isOpen = at => OPEN.replace('$L', at);
   const N = Number;
 
@@ -50,7 +50,10 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
           AND (${P(8)}::bigint IS NULL OR NOT EXISTS (SELECT 1 FROM mench.links cm WHERE cm.post_in = l.post_in AND cm.user_in = ${P(8)} AND cm.user_out IS NULL AND cm.post_out IS NULL)) ORDER BY l.post_in, l.id),
       answered AS (SELECT l.id, l.post_in AS post, r.creator AS by, l.post_out AS mine FROM mench.links l JOIN mench.posts o ON o.id = l.post_out AND o.creator = $1 JOIN mench.posts r ON r.id = l.post_in
         WHERE l.type = ANY(${P(3)}::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL AND r.creator <> $1 AND l.id > ${P(5)}
-          AND ((${isOpen(P(2)).replace(/\bp\./g, 'r.')}) OR ${GRANTED('r', '$1')})),
+          AND ((${isOpen(P(2)).replace(/\bp\./g, 'r.')}) OR ${GRANTED('r', '$1')})
+          -- one idea of an answer that also answers the post (a loop's, 14 December 2026) is told once, as that answer
+          AND NOT EXISTS (SELECT 1 FROM mench.links nx JOIN mench.posts lp ON lp.id = nx.post_in WHERE nx.post_out = l.post_in AND nx.type = ${P(16)} AND nx.user_in IS NULL AND nx.user_out IS NULL AND lp.creator = r.creator
+            AND EXISTS (SELECT 1 FROM mench.links lr WHERE lr.post_in = nx.post_in AND lr.post_out = l.post_out AND lr.type = ANY(${P(3)}::bigint[]) AND lr.user_in IS NULL AND lr.user_out IS NULL))),
       followed AS (SELECT l.id, l.user_out AS by FROM mench.links l WHERE l.type = ${P(4)} AND l.user_in = $1 AND l.user_out IS NOT NULL AND l.user_out <> $1 AND l.post_in IS NULL AND l.post_out IS NULL AND l.id > ${P(5)}),
       -- the workspaces this member is one of the people of, and in each the newest three hundred tasks: those nobody has taken
       spaces AS (SELECT w.user_out AS id FROM mench.links w JOIN mench.users u ON u.id = w.user_out
@@ -72,7 +75,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         UNION ALL SELECT f.id, 'follow', f.by, NULL, NULL, NULL, NULL, NULL FROM followed f
         UNION ALL SELECT max(v.id), 'available', (array_agg(v.by ORDER BY v.id DESC))[1], (array_agg(v.post ORDER BY v.id DESC))[1], NULL, NULL, v.ws, count(*) FROM avail v GROUP BY v.ws      -- one line a workspace: its newest, and how many wait there
       ) x ORDER BY x.id DESC LIMIT ${P(7)}`;
-    return q(sql, [...m.args, MARKS, LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, root && root.id ? root.id : null, ASSIGN, fresh || EVER, await members(), states, done, shelf || null]);
+    return q(sql, [...m.args, MARKS, LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, root && root.id ? root.id : null, ASSIGN, fresh || EVER, await members(), states, done, shelf || null, NEXT]);
   }
 
   async function list(site, me) {

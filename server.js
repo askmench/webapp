@@ -888,7 +888,7 @@ async function loopRun(loop, minute, by, { done = null } = {}) {      // done():
     // writer holds the superpower of Ideation, since an agent may read no more than the member it answers for.
     const brief = await loopBrief(me, loop).catch(e => { console.error('[loops] #' + loop.hashtag + ' was not briefed: ' + quiet(e)); return { told: '', rows: null, email: false }; });
     const [tip] = await q(`SELECT max(id) AS id FROM mench.chains`);
-    run.asked = await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told }, { id: loop.post, hashtag: loop.hashtag }); run.stopped = !!run.asked.stopped;
+    run.asked = await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag }, { id: loop.post, hashtag: loop.hashtag });      // loopTag: whatever its agents write answers the loop (ai.js, loopBack) run.stopped = !!run.asked.stopped;
     // a loop that asks for an email sends what its agent answered to the members its post is limited to, where its writer has authority over each of them
     if (brief.email && run.asked.length) { const sent = await loopEmail(site, me, loop, Number(tip.id), { ...brief, wait: byHand ? 60000 : 180000 }).catch(e => { console.error('[loops] the email of #' + loop.hashtag + ' was not sent: ' + quiet(e)); return { undone: ['the email was not sent: it did not work this time'] }; });
       run.did = sent.did || []; run.undone = sent.undone || [];

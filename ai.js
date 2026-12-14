@@ -2845,10 +2845,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // limited answer that line is an Admin User link, which is also what lets the member read it; and every post keeps
     // the limits of the post that asked.
     const ask = peopleLines(me, h, limited, m), rest = keep.join('\n');
+    // Every post written in a run a loop set off answers that loop in a public reply, wherever else it stands: an idea of
+    // the answer, or an answer to a step of the loop's tree (Shervin, 14 December 2026, 3:35 pm: "those newly created posts
+    // should reference, in a public reply, that original post that created them ... everything is tracked to everything")
+    const loopBack = me.viaLoop && me.loopTag ? m.mark(REPLY) + me.loopTag : '';
     const writeOne = async (title, text, tail, more) => {
       const budget = { left: MOST_REFS };
       const head = (await protocol(unwired(title), ok, { left: 0 })).replace(/\n/g, ' '), body = await protocol(unwired(text), ok, budget);
-      const full = [head, body, tail, ask, rest, more].filter(x => x && x.trim()).join('\n');
+      const back = loopBack && !String(tail || '').toLowerCase().split('\n').includes(loopBack.toLowerCase()) ? loopBack : '';
+      const full = [head, body, tail, back, ask, rest, more].filter(x => x && x.trim()).join('\n');
       // Two versions asked the same thing often title an idea alike, and both look for a free hashtag at the same moment:
       // the one that finds it taken by the time it writes looks again.
       const base = pub.intentTag(head + '\n' + body, head).base;
