@@ -4290,3 +4290,9 @@ dialog.chdlg { white-space: normal; }
 /* Channels: a page address given where the PMS gives none */
 .chneeddlg .chpage { display: flex; gap: 6px; margin-top: 6px; }
 .chneeddlg .chpage .field { flex: 1 1 auto; min-width: 0; font-size: 13px; padding: 5px 8px; }
+
+/* All Models (Shervin, 13 and 14 December 2026): a free price, its asterisk and its tooltip; Artificial Analysis's columns */
+.amfree { color: var(--green, #1a9b5b); font-weight: 600; white-space: nowrap; }
+.amfree[title] { cursor: help; }
+.amfree sup { font-size: .75em; margin-left: 1px; }
+.amaa { margin-left: 3px; font-size: 9px; font-weight: 600; letter-spacing: .02em; color: var(--muted); }

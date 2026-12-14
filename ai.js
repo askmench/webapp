@@ -65,6 +65,11 @@ const call0 = call;
 // "gemini-4-carbon-001", "-latest"), which the service takes by the plain name too. A longer name is another model:
 // "claude-opus-5" is not offered by "claude-opus-5-5".
 const has = (offered, model) => offered.some(id => id === model || (id.startsWith(model + '-') && /^(\d{8}|\d{4}-\d{2}-\d{2}|\d{3}|latest)$/.test(id.slice(model.length + 1))));
+// A name that is a shortcut, not a model (Shervin, 13 December 2026, 11:56 pm: "Gemini Pro Latest ... is not a specific
+// model, but rather it's like a shortcut ... Let's not map those generic models from any provider"): "gemini-pro-latest",
+// "chatgpt-4o-latest", "gemini-flash-latest" point at whatever model their maker puts behind them that day. Mench routes
+// by its own lists, so such a name is never a version of an app here: not read as one, not written as one, not answered as.
+const GENERIC = model => /(^|[-_.:/])latest($|[-_.:])/i.test(String(model || ''));
 // the tokens an answer took, as the service counted them: null when it did not say
 // How far an answer may go on the web (Shervin, 10 December): searches and pages read in one request, the words one page may
 // take, and how often a long one may be taken up again. Each search costs the member's key (@WebSearchPrice).
@@ -679,7 +684,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return (await q(`SELECT u.id, u.handle, u.name, u.cover, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out
       JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $2 AND lu.post_in IS NULL AND lu.post_out IS NULL JOIN mench.users u ON u.id = lu.user_out
       WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lv.id, ${ledgerOrder.UNDER('lu')}`, [app.id, INCLUDE]))
-      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', model: String(u.model || '') })).filter(v => v.model);
+      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', model: String(u.model || '') })).filter(v => v.model && !GENERIC(v.model));
   }
   // The models an app makes pictures or video with, as the ledger lists them: the users under its list of image or video
   // models (@GrokImageModels, @GeminiAIVideoModels...), best first, each with its model id as the value of the link that lists it.
@@ -722,7 +727,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (app.service && app.service.open && h.model) return h.model;      // a service whose list the ledger does not mirror (@OpenRouter, an address): the model its member chose
     const vs = await versions(app), can = await offered(me, app, h.key);
     const v = can ? vs.find(x => has(can, x.model)) : vs[0];
-    return v ? v.model : h.model;
+    return v ? v.model : GENERIC(h.model) && vs[0] ? vs[0].model : h.model;      // a shortcut the member once chose is routed to the app's first version
   }
   /* A member's connection to an AI app (Shervin, 10 December, 2:40 pm: "create a new user for that connection, so all
      the connections are consistent"). A user of its own that its member names, made as every connection in Connectors
@@ -946,7 +951,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     });
     last.delete(me.id + ':' + app.id); usedMemo.delete(me.id);
     log('[ai] member ' + me.id + (had ? ' gave @' + made.handle + ' a new key' : ' connected @' + app.handle + ' as @' + made.handle + ' (user ' + made.id + ')') + ' (' + model + ')');
-    return { ok: true, app: app.handle, connected: true, connection: made.handle, model, open: app.service.open || undefined, models: got.models.slice(0, 60) };
+    return { ok: true, app: app.handle, connected: true, connection: made.handle, model, open: app.service.open || undefined, models: got.models.filter(m => !GENERIC(m)).slice(0, 60) };
   }
   // The models the member's key can use, for choosing another.
   async function models(me, name) {
@@ -958,7 +963,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     offers.set(me.id + ':' + app.id + ':' + h.key, { at: Date.now(), key: h.key, models: got.models });
     const vs = (await versions(app)).map(v => ({ handle: v.handle, name: v.name, cover: v.cover, model: v.model, can: has(got.models, v.model) })), top = vs.find(v => v.can);
     if (app.service.open) { const mine = vs.find(v => v.model === h.model); return { ok: true, app: app.handle, connection: h.handle, open: true, model: h.model, latest: mine ? mine.handle : undefined, versions: vs, models: got.models.slice(0, 1500) }; }
-    return { ok: true, app: app.handle, connection: h.handle, model: top ? top.model : h.model, latest: top ? top.handle : undefined, versions: vs, models: got.models.slice(0, 60) };
+    return { ok: true, app: app.handle, connection: h.handle, model: top ? top.model : h.model, latest: top ? top.handle : undefined, versions: vs, models: got.models.filter(m => !GENERIC(m)).slice(0, 60) };
   }
   async function setModel(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
@@ -1140,6 +1145,18 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (done.length) log('[ai] one model, one user: ' + done.map(x => '@' + x.was + ' (' + x.model + ') ' + (x.off ? 'was' : 'is') + ' off the list of @' + x.route + ', which follows @' + x.now + (x.off ? ' now' : ' instead')).join('; '));
     return done;
   }
+  // Shortcuts the ledger lists as models (Shervin, 13 December 2026, 11:56 pm: "It should not be mapped as such, and it
+  // should be removed"): every link that places one under an app's list of versions, pictures or video is voided, as `me`
+  // (Shervin, at each start). The user stays where it wrote answers; it is no longer a model of any app. Returns the handles.
+  async function unmapGeneric(site, me) {
+    const rows = await q(`SELECT lu.id, u.handle, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lu JOIN mench.users v ON v.id = lu.user_in JOIN mench.users u ON u.id = lu.user_out
+      WHERE lu.type = $1 AND lu.post_in IS NULL AND lu.post_out IS NULL AND (${BORN('v')} LIKE '%versions' OR ${BORN('v')} LIKE '%imagemodels' OR ${BORN('v')} LIKE '%videomodels')`, [INCLUDE]);
+    const gone = rows.filter(r => GENERIC(r.model) || GENERIC(r.handle.replace(/([a-z])([A-Z])/g, '$1-$2')));
+    if (!gone.length) return [];
+    await write(async run => { for (const r of gone) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, r.id]); });
+    log('[ai] shortcuts taken off the lists of models, as member ' + me.id + ': ' + gone.map(r => '@' + r.handle + ' (' + r.model + ')').join(', '));
+    return gone.map(r => r.handle);
+  }
   // What a model is called on the ledger: by this app's own list, or by its maker's where this app is a route to it
   const titleOf = async (app, model) => { const v = (await versions(app).catch(() => [])).find(x => x.model === model) || await twinOf(app, model).catch(() => null); return (v && v.name) || model; };
   // The user that stands for one exact model: found by its name in the app's list of versions, or by its handle, or
@@ -1149,6 +1166,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // written under the name its service gives it, with its model id on the link that lists it and its prices under
   // @InputPrice, @OutputPrice, @CachedInputPrice and @CacheWritePrice, read from that list, which costs no tokens.
   async function modelUser(site, app, model, key = '') {
+    if (GENERIC(model)) { const top = (await versions(app))[0]; return top ? { id: top.id, handle: top.handle } : { id: N(app.id), handle: app.handle }; }      // a shortcut is never written as a model: Mench's own first version stands for it
     const tidy = model.split(/[^A-Za-z0-9]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(''), named = [app.handle, app.name.replace(/[^A-Za-z0-9]/g, '')].some(n => n && tidy.toLowerCase().startsWith(n.toLowerCase())),
       handle = ((named ? '' : app.handle) + tidy).slice(0, 55);      // "claude-opus-4" is @ClaudeOpus4; a model whose name does not say whose it is gets the app's handle in front
     // the app's list of versions: the user under the app that was born with a handle ending in "Versions", whatever it is called now
@@ -1237,7 +1255,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const onLedger = m => known.has(String(m.id).toLowerCase()) || known.has(snapOf(m.id));
     const fresh = offered.filter(m => {
       const id = String(m.id).toLowerCase(), base = snapOf(id), preview = id.replace(/-(preview|exp|experimental)(-.*)?$/, '');
-      if (onLedger(m) || /-latest$/.test(id)) return false;
+      if (onLedger(m) || GENERIC(id)) return false;                                     // a shortcut, not a model (13 December, 11:56 pm)
       if (base !== id && plain.has(base)) return false;                                 // a snapshot of a model offered under its own name
       if (preview !== id && (plain.has(preview) || known.has(preview))) return false;   // a preview of one offered or listed plainly
       return true;
@@ -3232,7 +3250,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; commandsAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { GENERIC, unmapGeneric, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

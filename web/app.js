@@ -8217,9 +8217,26 @@
      open to everyone. What is known of each is read from the ledger (models.js); Artificial Analysis and Arena are named
      as the sources. An administrator connects the Artificial Analysis key here, and can have the sources read again. */
   const am = { sort: 'score', dir: -1, maker: '', data: null };
+  // Artificial Analysis's three (Shervin, 14 December 2026, 12:07 am): "the intelligence score, the time per task score, the
+  // cost per task score ... Indicate that it's a reference to that website": each column says so, and the sources below it
+  const AM_AA = { iq: 1, tpt: 1, cpt: 1 };
   const AM_COLS = [['rank', () => Tx('SayRank', "Rank")], ['name', () => Tx('SayModel', "Model")], ['score', () => Tx('SayTotalScore', "Total score")], ['released', () => W('ReleasedOn')], ['arena', () => W('ArenaScore')],
+    ['iq', () => W('IntelligenceIndex')], ['tpt', () => W('TimePerTask')], ['cpt', () => W('CostPerTask')],
     ['input', () => Tx('SayPricePer1MTokens1s2u', "Price per 1M tokens")]];      // (the Intelligence Index, Best Answer, cost per task, latency and output speed were taken out on 13 December: no model had any of them)
   const amMoney = v => v === null || v === undefined ? '–' : '$' + (v >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100);
+  // a model's price (Shervin, 13 December 2026, 11:57 pm): $0 / $0 while it is free, with an asterisk where the free period
+  // has an end, which resting on it tells, and the price after it; dashes where the price is not known
+  const amPrice = m => {
+    if (!m.free && (m.input === 0 && m.output === 0)) return '<span class="amfree">$0 <span class="dim">/</span> $0</span>';
+    if (!m.free) return amMoney(m.input) + ' <span class="dim">/</span> ' + amMoney(m.output);
+    const when = m.free.until ? new Date(m.free.until + 'T12:00:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : '';
+    // its promotion's own words, its day written out ("Free until December 15, 2026 (11:59 pm Pacific) ..."); else said here
+    const say = m.promo ? m.promo.replace(m.free.until || '\u0000', when) : (when ? Tx('SayFreeUntil7ppb', "Free until {}.", when) : Tx('SayFree9znr', "Free.")) + (m.input || m.output ? ' ' + Tx('SayThenPer1MTokens8d26', "Then {} / {} per 1M tokens.", amMoney(m.input), amMoney(m.output)) : '');
+    const star = when ? '<sup aria-hidden="true">*</sup>' : '';
+    return '<span class="amfree" tabindex="0" title="' + esc(say) + '" aria-label="' + esc(say) + '">$0' + star + ' <span class="dim">/</span> $0' + star + '</span>';
+  };
+  const amSecs = v => v === null || v === undefined ? '–' : v >= 100 ? Math.round(v) + ' s' : (Math.round(v * 10) / 10) + ' s';
+  const amCost = v => v === null || v === undefined ? '–' : '$' + (v >= 1 ? Math.round(v * 100) / 100 : v >= 0.01 ? Math.round(v * 1000) / 1000 : Math.round(v * 10000) / 10000);
   /* Relaunch: the briefing for whoever joins the work, as the server wrote it (relaunch.js) */
   views.relaunch = async () => {
     document.title = W('Relaunch') + ' | ' + SITE.name;
@@ -8300,7 +8317,8 @@
       + '<div class="pfchips amchips" role="group" aria-label="' + Hx('SayMaker', "Maker") + '"><button type="button" class="pfchip" data-ammaker="" aria-pressed="true">' + Hx('SayEveryMaker', "Every maker") + '</button>' + makers.map(m => '<button type="button" class="pfchip" data-ammaker="' + esc(m) + '" aria-pressed="false">' + esc(m) + '</button>').join('') + '</div>'
       + '<div class="pftable amtable" id="amtable"></div>'
       + '<p class="hint amsrc">' + Hx('SayTotalScoreTheArenaScoreAsAShareOfTheBestOnTh83wz', "Total score: the Arena score as a share of the best on this list, counted from 1,000 up. Press a column's name to order the list by it: {} puts the most recently released first.", esc(W('ReleasedOn'))) + '</p>'
-      + '<p class="hint amsrc">' + Hx('SayArenaScoreTextLeaderboardWithStyleControlRea4o7s', "Arena score: {}, text leaderboard with style control, read {}. Release dates: {}, each maker's own list, and its announcement where neither says. Prices are the makers' list prices in US dollars.", '<a class="at" href="https://arena.ai/leaderboard/text" target="_blank" rel="noopener">Arena</a>', esc(r.sources.arena.at ? ago(r.sources.arena.at) : Tx('SayNotYet2nm1', "not yet")), '<a class="at" href="https://artificialanalysis.ai/" target="_blank" rel="noopener">Artificial Analysis</a>') + '</p></div>';
+      + '<p class="hint amsrc">' + Hx('SayArenaScoreTextLeaderboardWithStyleControlRea4o7s', "Arena score: {}, text leaderboard with style control, read {}. Release dates: {}, each maker's own list, and its announcement where neither says. Prices are the makers' list prices in US dollars.", '<a class="at" href="https://arena.ai/leaderboard/text" target="_blank" rel="noopener">Arena</a>', esc(r.sources.arena.at ? ago(r.sources.arena.at) : Tx('SayNotYet2nm1', "not yet")), '<a class="at" href="https://artificialanalysis.ai/" target="_blank" rel="noopener">Artificial Analysis</a>') + '</p>'
+      + '<p class="hint amsrc">' + Hx('SayAAItsIntelligenceIndexTheTimeOneOfItsTasksTo67un', "{} (AA): its Intelligence Index, the time one of its tasks took and what that task cost, read every day by the loop that looks for new models{}.", '<a class="at" href="https://artificialanalysis.ai/" target="_blank" rel="noopener">Artificial Analysis</a>', r.sources.aa.at ? ', ' + esc(Tx('SayLastChanged9jbj', "last changed {}", ago(r.sources.aa.at))) : r.admin && !r.sources.aa.connected ? '. ' + esc(Tx('SayNothingIsReadUntilItsKeyIsConnectedWithTheBu4xug', "Nothing is read until its key is connected with the button above; time per task comes with a Pro key")) : '') + '</p></div>';
   };
   function amDraw() {
     const r = am.data; if (!r || !$('amtable')) return;
@@ -8309,7 +8327,7 @@
     list.sort((a, b) => { const x = val(a), y = val(b); if (x === null || x === undefined || x === '') return 1; if (y === null || y === undefined || y === '') return -1; return (x < y ? -1 : x > y ? 1 : 0) * (key === 'rank' ? 1 : am.dir) || ((a.rank ?? 1e9) - (b.rank ?? 1e9)); });
     const promos = r.models.filter(m => m.promo);
     $('ampromo').innerHTML = promos.length ? '<section class="ampromo"><h2>' + icon('badge-percent') + Hx('SayFreePeriodsAndPromotions', "Free periods and promotions") + '</h2><ul>' + promos.map(m => '<li><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><span>' + esc(m.promo) + '</span></li>').join('') + '</ul></section>' : '';
-    const th = ([k, label]) => '<th scope="col"' + (am.sort === k ? ' aria-sort="' + (am.dir < 0 && k !== 'rank' ? 'descending' : 'ascending') + '"' : '') + '><button type="button" data-amsort="' + k + '">' + esc(label()) + (am.sort === k ? (am.dir < 0 && k !== 'rank' ? ' ↓' : ' ↑') : '') + '</button></th>';
+    const th = ([k, label]) => '<th scope="col"' + (am.sort === k ? ' aria-sort="' + (am.dir < 0 && k !== 'rank' ? 'descending' : 'ascending') + '"' : '') + '><button type="button" data-amsort="' + k + '"' + (AM_AA[k] ? ' title="' + esc(Tx('SayFromArtificialAnalysisArtificialanalysisAi2ra2', "From Artificial Analysis (artificialanalysis.ai)")) + '"' : '') + '>' + esc(label()) + (AM_AA[k] ? '<sup class="amaa">' + Hx('SayAA96vf', "AA") + '</sup>' : '') + (am.sort === k ? (am.dir < 0 && k !== 'rank' ? ' ↓' : ' ↑') : '') + '</button></th>';
     const best = Math.max(0, ...list.map(m => m.score || 0));
     $('amtable').innerHTML = '<table><thead><tr>' + AM_COLS.map(th).join('') + '</tr></thead><tbody>' + list.map(m => '<tr' + (m.first ? ' class="amfirst"' : '') + '>'
       + '<td class="amrank">' + (m.rank ?? '–') + '</td>'
@@ -8317,12 +8335,13 @@
       + (m.first ? '<small class="amnow">' + Hx('SayAnswersWithIt7w18', "{} answers with it", '@' + esc(m.app.handle)) + '</small>' : '') + (m.promo ? '<small class="ampr">' + icon('badge-percent') + esc(m.promo) + '</small>' : '') + '</th>'
       + '<td>' + (m.score === null ? '–' : '<span class="amscore"><b>' + m.score + '</b><i style="width:' + Math.round(m.score / Math.max(1, best) * 100) + '%"></i></span>') + '</td>'
       + '<td class="amage">' + (m.released ? wage(m) : '–') + '</td><td>' + (m.arena ?? '–') + '</td>'      // its age as the New Post menu says it (13 December, 1:45 pm): the day it was released on hovering
-      + '<td>' + amMoney(m.input) + ' <span class="dim">/</span> ' + amMoney(m.output) + '</td></tr>').join('') + '</tbody></table>';
+      + '<td>' + (m.iq ?? '–') + '</td><td>' + amSecs(m.tpt) + '</td><td>' + amCost(m.cpt) + '</td>'
+      + '<td>' + amPrice(m) + '</td></tr>').join('') + '</tbody></table>';
     document.querySelectorAll('[data-ammaker]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ammaker === am.maker)));
   }
   document.addEventListener('click', async e => {
     const s = e.target.closest('[data-amsort]'), mk = e.target.closest('[data-ammaker]'), key = e.target.closest('[data-amkey]'), read = e.target.closest('[data-amread]');
-    if (s) { const k = s.dataset.amsort; if (am.sort === k) am.dir = -am.dir; else { am.sort = k; am.dir = ['name', 'released', 'latency', 'input', 'perTask'].includes(k) ? (k === 'released' ? -1 : 1) : -1; } return amDraw(); }
+    if (s) { const k = s.dataset.amsort; if (am.sort === k) am.dir = -am.dir; else { am.sort = k; am.dir = ['name', 'released', 'latency', 'input', 'perTask', 'tpt', 'cpt'].includes(k) ? (k === 'released' ? -1 : 1) : -1; } return amDraw(); }
     if (mk) { am.maker = mk.dataset.ammaker; return amDraw(); }
     if (key) {
       const on = am.data && am.data.sources.aa.connected;

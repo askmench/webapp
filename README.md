@@ -1133,6 +1133,15 @@ Asked by Shervin on 13 December 2026, as the first setting of AI Settings. `@AIR
 
 Asked by Shervin on 13 December 2026. A model is one user on the ledger, whoever serves it. Its maker is the app whose list of versions holds it. A service that is a route to other makers' models (`@OpenRouter`) **follows** each maker's model it answers with: a Follow from the route to the model's user, its value the id the route knows the model by (`meta/muse-ember-1.1:free`), written by the route the first time the model answers through it (`ai.js`, `routeFollows`). A model the route once made a second user for is taken off the route's list at the start, as @Shervin, and followed instead (`oneUserEach`); that user stays on the ledger with what it wrote. All Models lists the model once and says who offers it ("Offered by Meta, OpenRouter"), and it is found under each of them in the page's filter.
 
+### All Models: no shortcuts, every price, free periods, and Artificial Analysis's three
+
+Asked by Shervin on 13 and 14 December 2026.
+
+- **No shortcut is a model** (11:56 pm). A name like `gemini-pro-latest` or `chatgpt-4o-latest` points at whatever its maker puts behind it that day. Mench routes by its own lists, so such a name (`ai.js` `GENERIC`: "latest" as a word of it) is never read as a version, never written as one when it answers, never offered when a key is connected, and a member's old choice of one is routed to the app's first version. At each start, as @Shervin, every link that places one under an app's list of versions, pictures or video is voided (`unmapGeneric`): @GeminiAIGeminiProLatest left Gemini's list that way. The user itself stays, as it wrote answers.
+- **Every model priced** (11:57 pm). The prices no source gave were looked up on 14 December 2026 on each maker's pricing pages and are kept in `models.js` (`PRICES`), written once as @Shervin under `@InputPrice` and `@OutputPrice` where a version has none: a price set by hand or read later stays. The same for free periods and promotions (`PROMOS`, under `@ModelPromo`).
+- **Free is $0** (11:57 pm). A promotion that begins "Free" makes the price read **$0 / $0**; with an end day ("Free until 2026-12-15 ...") each $0 has an asterisk, and resting on it tells until when and the price after. A price not known reads – / –.
+- **Artificial Analysis's three** (14 December, 12:07 am): the Intelligence Index, Time per Task (`@TimePerTask`, seconds a task of the index took) and Cost per Task, each column marked AA and credited under the table. Read every day by the loop that looks for new models (`newModelsRun` → `models.collect`), for every version, new ones included, once Artificial Analysis's key is connected with the button on the page. A Pro key reads `/api/v2/language/models`, which carries time per task; a free key reads `/free`, which does not.
+
 ### Agreements, and the form that asks for a signature
 
 Asked by Shervin on 12 December 2026 (`agreements.js`). A post asks for a signature by referencing the form `@AgreementSign` ("Agreement Sign"), which the ledger lists with the other forms under `@PostType`, so the New Post forms menu offers it like the rest.
