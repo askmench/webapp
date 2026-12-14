@@ -48,7 +48,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, pulse = async () => '', mov
     return { kind, user: u ? { id: N(u.id), handle: u.handle, name: u.name || u.handle } : null };
   }
   const entries = (run, id) => run(`SELECT l.id, l.user_out, l.num, l.value FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [id, INCLUDE]);
-  const shown = a => ({ born: a.born, handle: a.handle, name: a.name, cover: a.cover, href: a.href, num: a.num ?? undefined });
+  const shown = a => ({ born: a.born, handle: a.handle, name: a.name, cover: a.cover, href: a.href, num: a.num ?? undefined, featured: a.featured || undefined });      // featured: its place on @FeaturedApps, which the editor lists first
   // what the member chose for each widget on this site: Map(widget id -> on?), empty until they choose
   async function chosen(site, me) {
     if (!me || me.viaKey || !site) return new Map();

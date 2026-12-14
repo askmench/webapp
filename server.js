@@ -4817,7 +4817,7 @@ async function menuOffer(site, me) {
   }
   const apps = (await api.apps(site, me)).apps.filter(a => a.status === 'live' && a.href && !a.hidden && (!a.power || me.admin) && !out.has(a.id));
   const borns = new Map((apps.length ? await q(`SELECT u.id, ${born.BORN('u')} AS born FROM mench.users u WHERE u.id = ANY($1::bigint[])`, [apps.map(a => a.id)]) : []).map(r => [Number(r.id), r.born]));
-  for (const a of apps) out.set(a.id, { id: a.id, born: borns.get(a.id) || String(a.handle).toLowerCase(), handle: a.handle, name: a.name, cover: a.cover, href: a.href });
+  for (const a of apps) out.set(a.id, { id: a.id, born: borns.get(a.id) || String(a.handle).toLowerCase(), handle: a.handle, name: a.name, cover: a.cover, href: a.href, featured: a.featured || 0 });
   return [...out.values()];
 }
 const widgetsApp = require('./widgets')({ pool, q, registry, pulse, log: m => console.log('[widgets] ' + m) });      // the widgets of the left menu, and its editor (13 December)

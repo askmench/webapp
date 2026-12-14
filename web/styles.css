@@ -3955,8 +3955,15 @@ dialog.sortdlg.lme { width: min(1080px, calc(100vw - 24px)); height: min(740px, 
    three, so their rows start level */
 .lme .lmecolh { flex: none; display: flex; align-items: center; gap: 8px; height: 40px; margin: 0; padding: 0 0 0 6px; font-size: 13.5px; }
 .lme .lmecolh > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lme .lmecolh.tfind { padding-left: 0; }
-.lme .lmecolh .field { flex: 1; min-width: 0; padding-block: 6px; }
+.lme .lmecolh .lmeavail { margin-left: 4px; font-weight: 500; }      /* how many apps can be added */
+/* the middle column's search stands under its title (14 December): its rows start one line lower than the other two's */
+.lme .lmefind { flex: none; margin: 0 0 4px; }
+.lme .lmefind .field { padding-block: 6px; font-size: 13.5px; }
+/* at the foot of what is drawn: the next batch, loaded as it scrolls into view or when pressed; past 250, the search */
+.lme .lmemore { padding: 6px 0 8px 16px; font-size: 13px; }
+.lme .lmemore .linkish { padding: 0; border: 0; background: none; cursor: pointer; color: var(--muted); }
+.lme .lmemore .linkish:hover, .lme .lmemore .linkish:focus-visible { color: var(--ink); }
+.lme .lmeend { padding-top: 8px; font-size: 12.5px; }
 .lme .lmehelp { flex: none; margin: 2px 0 4px; padding: 8px 10px; border-radius: 8px; background: var(--soft); font-size: 13px; }
 /* a column's rows: each list takes what is left of its column and scrolls by itself, so the three stay side by side */
 .lme .lmerows { flex: 1 1 0; min-height: 0; list-style: none; margin: 0; padding: 4px 0 0; overflow-y: auto; overscroll-behavior: contain; }
