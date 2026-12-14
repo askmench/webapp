@@ -2976,12 +2976,12 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
    December 2026, 6:31 pm: "exactly on the right of the icon, but not above it, similar to how it is in the expanded
    menu"). Until then it was a pill on the icon's top corner. The entries take the minimized menu's whole width, so an
    entry's hover holds its number as the open menu's does, and each icon stays where it stood, centred under the logo.
-   The numbers start at one place, in a column, and a 0 shows as it does open. They are a little smaller than open and
-   grow no larger with a larger text size, so four characters (150K) fit beside the icon in the 76px. They are out of
-   the line's flow, so a row is as tall as ever. */
+   The numbers start at one place, in a column, and a 0 shows as it does open. They are a little smaller than open, 11
+   of the row's 15 (.7333em), and grow no larger than 11px with a larger text size, so four characters (150K) fit beside
+   the icon in the 76px. They are out of the line's flow, so a row is as tall as ever. */
 body.folded #nav { align-self: stretch; }
 body.folded #nav a { width: 100%; padding-left: 22px; }
-body.folded #nav .mnum { position: absolute; top: 0; bottom: 0; left: 43px; margin: 0; padding: 0; font-size: min(calc(11px * var(--fs)), 11px); }
+body.folded #nav .mnum { position: absolute; top: 0; bottom: 0; left: 43px; margin: 0; padding: 0; font-size: min(11px, .7333em); }
 body.folded #nav .mnum:not([hidden]) { display: flex; align-items: center; }
 #tabbar .mnum.new { position: absolute; top: 2px; left: 50%; margin-left: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--soft); color: var(--ink); font-size: 11px; line-height: 18px; text-align: center; box-sizing: border-box; }
 
@@ -4034,7 +4034,7 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
   #nav { align-self: stretch; }
   #nav a { width: 100%; gap: 0; padding-left: 22px; }
   #nav a > span:last-child { display: block; width: 0; overflow: hidden; }
-  #nav .mnum { position: absolute; top: 0; bottom: 0; left: 43px; margin: 0; padding: 0; font-size: min(calc(11px * var(--fs)), 11px); }
+  #nav .mnum { position: absolute; top: 0; bottom: 0; left: 43px; margin: 0; padding: 0; font-size: min(11px, .7333em); }
   #nav .mnum:not([hidden]) { display: flex; align-items: center; }
   .rail .brand > span:not(.av) { display: block; flex: none; visibility: hidden; width: calc(var(--menu) - 48px - 34px - 10px); margin-right: calc(48px + 34px - var(--menu)); }
 }
