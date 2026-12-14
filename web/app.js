@@ -6537,15 +6537,19 @@
         // who is asked, and how often, each in a column of its own and said shortly (Shervin, 12 December, 2:34 pm)
         const agents = l.asks || [], agentSaid = agents.map(a => a.name).join(', ');
         const agent = agents.length ? '<span class="lpag" title="' + esc(agentSaid) + '">' + coverIcon(agents[0].cover, 'robot') + '<span>' + esc(agents[0].name) + (agents.length > 1 ? ' +' + (agents.length - 1) : '') + '</span></span>' : '<span class="lpag dim" title="' + esc(Tx('SayItNamesNoAgentSoNobodyIsAsked734r', "It names no agent, so nobody is asked")) + '">–</span>';
-        const often = !l.ok ? '<span class="lpof dim">–</span>' : '<span class="lpof" title="' + esc((l.says || l.cron) + ' · ' + l.cron) + '">' + esc(loopOften(l)) + '</span>';
-        const line = '<div class="lpl"><span class="lpn"><span class="lpdot ' + st + '" role="img" title="' + esc(dotSaid) + '" aria-label="' + esc(dotSaid) + '"></span>'
+        // Two lines (Shervin, 14 December 2026, 2:18 am): the whole title across the row; under it, in gray, the agent the loop
+        // references, when it last ran (an arrow back) and when it runs next (an arrow on). How often it runs is in the opened loop.
+        const lastAt = last ? ago(last.at) || Tx('SayNow3bn6', "now") : Tx('SayNotYet2nm1', "not yet");
+        const line = '<div class="lpl lp2"><span class="lpdot ' + st + '" role="img" title="' + esc(dotSaid) + '" aria-label="' + esc(dotSaid) + '"></span>'
             + '<a class="lpt" href="/' + tag + '">' + (l.limited ? icon('lock') + '<span>#' + tag + '</span>' : '<span>' + esc(l.title || '#' + l.hashtag) + '</span>') + '</a>'
-            + '<span class="lps">' + (l.mine ? '' : '@' + esc(l.author.handle)) + '</span></span>'
-          + agent + often + next + '<span class="lpwhen" tabindex="0" title="' + esc(lastSaid) + '" aria-label="' + esc(lastSaid) + '">' + esc(last ? ago(last.at) || Tx('SayNow3bn6', "now") : '–') + '</span>'
-          + '<span class="pmsb"><button type="button" class="pmsib pmstg" data-loopwide="' + tag + '" aria-expanded="' + open + '" title="' + esc(Tx('SayDetails', "Details")) + '" aria-label="' + esc(Tx('SayDetails', "Details")) + '">' + icon('chevron-down') + '</button></span></div>';
+            + '<span class="pmsb"><button type="button" class="pmsib pmstg" data-loopwide="' + tag + '" aria-expanded="' + open + '" title="' + esc(Tx('SayDetails', "Details")) + '" aria-label="' + esc(Tx('SayDetails', "Details")) + '">' + icon('chevron-down') + '</button></span>'
+            + '<span class="lpm">' + agent
+              + '<span class="lpwhen" tabindex="0" title="' + esc(lastSaid) + '" aria-label="' + esc(lastSaid) + '">' + icon('arrow-left') + '<span>' + esc(lastAt) + '</span></span>'
+              + next.replace('<span class="lpnext', '<span class="lpnext lpgo').replace(/^(<span[^>]*>)/, '$1' + icon('arrow-right'))
+              + (l.mine ? '' : '<span class="lps">@' + esc(l.author.handle) + '</span>') + '</span></div>';
         const edit = !l.limited && (l.mine || ME.admin);       // its writer edits it, as any post of theirs; an administrator may too
         const details = '<div class="lpd"' + (open ? '' : ' hidden') + '>'
-          + '<p class="lwhen"><code>' + esc(l.cron) + '</code>' + (l.ok ? (l.says ? '<span>' + esc(l.says) + '</span>' : '')
+          + '<p class="lwhen"><code>' + esc(l.cron) + '</code>' + (l.ok ? (l.says ? '<span>' + esc(l.says) + '</span>' : '') + (l.ok ? '<span class="dim">' + esc(loopOften(l)) + '</span>' : '')
               + (l.paused ? '<span class="lpaused">' + icon('pause') + '<span>' + Hx('SayPausedByItDoesNotRunUntilItIsResumed65uz', "Paused {} by {}: it does not run until it is resumed", esc(loopWhen(l.paused.at)), '<a href="/@' + esc(l.paused.by) + '">@' + esc(l.paused.by) + '</a>') + '</span></span>'
                 : l.next ? '<span class="dim">' + Hx('SayNext6klq', "Next: {}", esc(loopWhen(l.next))) + '</span>' : '<span class="dim">' + Hx('SayItHasNoNextTime', "It has no next time") + '</span>')
             : '<span class="bad">' + Hx('SayTheseAreNotFiveCronFieldsSoItDoesNotRun4z52', "These are not five cron fields, so it does not run") + '</span>')
@@ -6559,12 +6563,11 @@
           + '<a class="btn small line" href="/' + tag + '">' + Hx('SayOpenThePostAndItsAnswers', "Open the post and its answers") + '</a></div></div>';
         return '<article class="loop' + (open ? ' open' : '') + (l.ok ? '' : ' bad') + (l.paused ? ' paused' : '') + '" data-loop="' + tag + '">' + line + details + '</article>';
       };
-      const lastName = Tx('SayLastRun', "Last run");
       return appHead('Loops') + '<div class="loops"><p class="say">' + esc((word('Loops') || {}).about || '') + '</p>'
         + '<p class="say lhow">' + Hx('SayEveryRunLeavesAViewOnItsLoopWrittenByWhoStar3poa', "Every run leaves a view on its loop, written by who started it: {} when its time came, or the member who ran it by hand. A blank view looked and found nothing to add or change. A view with words says what it added or changed.", '<b>' + esc(r.app ? r.app.name : W('Loops')) + '</b>') + '</p>'
         + '<p class="ltop"><button type="button" class="btn" data-loopnew>' + pic('NewLoop', 'plus') + '<span>' + esc(W('NewLoop')) + '</span></button></p>'
         + (r.loops.length ? '<div class="lph"><span class="lphn">' + pic('Loops', 'redo') + '<span>' + (r.loops.length === 1 ? Hx('Say1Loop61ru', "1 loop") : Hx('SayLoops0o5x', "{} loops", n(r.loops.length))) + '</span>' + (paused ? '<small class="dim">' + Hx('SayPaused3i1f', "{} paused", n(paused)) + '</small>' : '') + '</span>'
-            + '<span class="lphl">' + Hx('SayAgent', "Agent") + '</span><span class="lphl">' + Hx('SayRuns', "Runs") + '</span><span class="lphc">' + Hx('SayNext', "Next") + '</span><span class="lphc cnxclock" tabindex="0" title="' + esc(lastName) + '" aria-label="' + esc(lastName) + '">' + icon('clock') + '</span><span></span></div>'
+            + '</div>'
             + '<div class="lps0">' + r.loops.map(one).join('') + '</div>'
           : '<div class="empty"><b>' + Hx('SayNoLoopsYet', "No loops yet") + '</b>' + Hx('SayStartOneAPostWithALineSuchAsAndTheAIAppsToAs0u83', "Start one: a post with a line such as {} and the AI apps to ask.", '<code>@' + esc(h) + ' 0 9 * * *</code>') + '</div>') + '</div>';
     },

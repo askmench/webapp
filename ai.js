@@ -1145,6 +1145,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (done.length) log('[ai] one model, one user: ' + done.map(x => '@' + x.was + ' (' + x.model + ') ' + (x.off ? 'was' : 'is') + ' off the list of @' + x.route + ', which follows @' + x.now + (x.off ? ' now' : ' instead')).join('; '));
     return done;
   }
+  // The models among these users: each listed under an AI app's list of versions (@ClaudeOpus55 under Claude's). A post, a
+  // loop among them, that references one is answered as that model (answers, below), so a loop says it asks it (Shervin,
+  // 14 December 2026, 2:18 am: "the agent that's referenced in the loop")
+  async function modelsAmong(ids) {
+    const want = [...new Set((ids || []).map(N).filter(Boolean))];
+    if (!want.length) return [];
+    return q(`SELECT DISTINCT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links lu JOIN mench.users u ON u.id = lu.user_out JOIN mench.users v ON v.id = lu.user_in
+      WHERE lu.type = $2 AND lu.user_out = ANY($1::bigint[]) AND ${BORN('v')} LIKE '%versions' AND lu.post_in IS NULL AND lu.post_out IS NULL`, [want, INCLUDE]);
+  }
   // Shortcuts the ledger lists as models (Shervin, 13 December 2026, 11:56 pm: "It should not be mapped as such, and it
   // should be removed"): every link that places one under an app's list of versions, pictures or video is voided, as `me`
   // (Shervin, at each start). The user stays where it wrote answers; it is no longer a model of any app. Returns the handles.
@@ -3250,7 +3259,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; commandsAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { GENERIC, unmapGeneric, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

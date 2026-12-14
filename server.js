@@ -1347,10 +1347,12 @@ async function loopsOf(me) {
     const refs = await loopRefs(loop.post), conns = await connsOf(refs);
     const seen = await loopViews(loop.post, { limit: 6 }), count = await loopCount(loop.post), stop = paused.get(loop.post);
     const next = loop.spec && !stop ? cron.next(loop.spec, new Date()) : null;
-    const head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 160);
+    const head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 600);      // its whole first line: the page shows the title in full (14 December)
     out.push({ hashtag: loop.hashtag, title: head ? named(head, await lookup([head])) : '', limited: body === null || undefined, mine, author: { handle: p.handle, name: p.name, cover: p.cover || '' },
       cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', often: loop.spec ? cron.often(loop.spec) : null, next: next ? next.getTime() : null, paused: stop ? { by: stop.by, at: stop.at } : undefined,
-      asks: [...bots.filter(b => !b.beside && refs.includes(b.id)), ...conns, ...(scout && refs.includes(Number(scout.id)) ? [scout] : [])].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), views: seen.views, more: seen.more, count });
+      // who it asks: the models it names first (a loop that references @ClaudeOpus55 is answered as that model), then the AI apps,
+      // the connections, and New Models (Shervin, 14 December 2026, 2:18 am)
+      asks: [...(await ai.modelsAmong(refs).catch(() => [])), ...bots.filter(b => !b.beside && refs.includes(b.id)), ...conns, ...(scout && refs.includes(Number(scout.id)) ? [scout] : [])].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), views: seen.views, more: seen.more, count });
   }
   const app = Number(await born.idOf(q, 'Loops').catch(() => 0)), [au] = app ? await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [app]) : [];
   return { ok: true, loops: out, now: Date.now(), app: au ? { handle: au.handle, name: au.name || au.handle, cover: au.cover } : null };

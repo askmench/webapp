@@ -1237,6 +1237,10 @@ The Ratings app (born `@Channels`; `portfolio.js`, `ratings.js`, `ratingsread.js
 
 `GET /api/channels?window=&min=&max=&below=&pattern=&feel=&todo=` the list; `GET /api/channels/one?rating=<hashtag>` one rating in full; `?tab=patterns`; `POST /api/channels/read {}` starts a reading (`{ stop: true }` stops it); `POST /api/channels/task { tag, do: make | dismiss | restore }`.
 
+### A loop on two lines
+
+Shervin, 14 December 2026, 2:18 am. In Loops each loop is two lines: its whole title across the row (its first line, wrapped, never cut), its dot before it and its chevron after; under it, in gray, the agent it references, ← how long ago it last ran (resting on it says what that run came to) and → when it runs next (or Paused, or Not set), and who wrote it when it is not yours. How often it runs is in the opened loop, beside its cron. The agent: a loop that references a model, as `@ClaudeOpus55`, says it asks that model (`ai.modelsAmong`: a user listed under an AI app's versions), before the AI apps, connections and New Models it references; a run is answered as that model, as any post that names it is.
+
 ### Task groups
 
 A group of tasks in Tasks is a **task group** (Shervin, 14 December 2026, 1:37 am: "in the tasks app, we also have a section called Project. That is different. We need to call that task groups ... because that's the only place it's used"). It is a user placed under `@workspace`, renamed on the ledger from Project to Task Group as @Shervin (registry RENAME), with its description rewritten (REWORD); Tasks draws the word from there. A task group is made and managed in Tasks, apart from the projects of the Projects app, which are what connections belong to.

@@ -4393,3 +4393,23 @@ dialog.chdlg { white-space: normal; }
 .wsp.wsall { color: var(--ink); }
 .wsp.wsall svg { width: 12px; height: 12px; vertical-align: -1px; }
 .wsm .wsask { margin: 4px 0 0; padding: 0; list-style: none; }
+
+/* Loops, one loop on two lines (Shervin, 14 December 2026, 2:18 am): the whole title across the row, its dot before it and
+   its chevron after; under it, in gray, the agent it references, ← when it last ran, → when it runs next. (Background View
+   keeps its one line: its rows are not .lp2.) */
+.loops:not(.bgv) .lph { display: flex; }
+.loops .loop .lpl.lp2 { display: grid; grid-template-columns: 8px minmax(0, 1fr) 36px; grid-template-areas: "d t c" ". m c"; column-gap: 10px; row-gap: 3px; align-items: center; padding: 8px 6px 8px 14px; }
+.loops .loop .lp2 > .lpdot { grid-area: d; }
+.loops .loop .lp2 > .lpt { grid-area: t; display: flex; align-items: baseline; min-width: 0; font-weight: 700; line-height: 1.35; }
+.loops .loop .lp2 > .lpt > span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.loops .loop .lp2 > .pmsb { grid-area: c; align-self: center; }
+.loops .loop .lp2 > .lpm { grid-area: m; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; min-width: 0; color: var(--muted); font-size: 13px; }
+.loops .loop .lp2 .lpag { display: inline-flex; max-width: 100%; color: var(--muted); }
+.loops .loop .lp2 .lpwhen, .loops .loop .lp2 .lpnext { display: inline-flex; align-items: center; gap: 5px; justify-self: auto; }
+.loops .loop .lp2 .lpwhen > svg, .loops .loop .lp2 .lpwhen > i, .loops .loop .lp2 .lpnext > svg, .loops .loop .lp2 .lpnext > i { width: 11px; height: 11px; font-size: 11px; flex: none; }
+.loops .loop .lp2 .lpnext.paused { color: var(--ink); }
+.loops .loop .lp2 .lps { flex: none; min-width: 0; }
+@media (max-width: 560px) {
+  .loops .loop .lpl.lp2 { padding-left: 10px; column-gap: 9px; }
+  .loops .loop .lp2 .lpag { display: inline-flex; }
+}
