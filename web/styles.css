@@ -2343,6 +2343,12 @@ button.pmschip { cursor: pointer; }
 .pmscfx { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .pmscfx select.field { flex: 1 1 240px; width: auto; }
 .pmscfx small { flex: 1 1 100%; }
+.cnxh .cnxcf { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-family: inherit; }
+.cnxh .cnxcf b { font-weight: 600; color: var(--muted); }
+.pmscfw { margin: 0 0 10px; }
+.pmscfc { list-style: none; margin: 6px 0 0; padding: 0 0 0 14px; display: grid; gap: 4px; font-size: 14px; }
+.pmscfc li { display: grid; grid-template-columns: minmax(110px, auto) 1fr auto; gap: 10px; align-items: baseline; }
+.pmscfc .u { text-align: left; }
 @media (max-width: 560px) { .pmsev { padding-left: 14px; } }
 /* the numbers of a messaging connection: each on a row, with what of it is answered on Mench */
 .pmsnum { margin: 0 0 6px; }

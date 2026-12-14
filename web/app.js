@@ -2262,7 +2262,8 @@
 
   /* ---------- a profile's lists: posts, the posts that mention it, what it did, and the users above and below it ---------- */
   const storedAs = r => r.stored ? '<code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the ledger stores it") + '">' + esc(r.stored) + '</code>' : '';
-  const valOf = r => r.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : r.value ? '<div class="val">' + esc(r.value) + '</div>' : '';
+  // a private value this reader may read (an administrator, or the connection's own members) is shown with a lock beside it
+  const valOf = r => r.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : r.value ? '<div class="val' + (r.private ? ' priv' : '') + '"' + (r.private ? ' title="' + Hx('SayAPrivateValueShownToYouBecauseYouMayReadIt0jjg', "A private value, shown to you because you may read it") + '"' : '') + '>' + (r.private ? icon('lock') + ' ' : '') + esc(r.value) + '</div>' : '';
   // A row about a user, and a row about a post. `menu` is the dropdown the ledger gives a row of that kind and `c` what it
   // acts on; a row someone may change is wrapped so the dropdown sits beside the link, not inside it.
   const beside = (row, menu) => menu ? '<div class="row' + (menu.includes(' rfol"') ? ' hasfol' : '') + '">' + row + menu + '</div>' : row;
@@ -6864,7 +6865,7 @@
         return (wrong.length ? '<h2 class="sec cnxbadh" id="connectionerrors"><span>' + icon('circle-xmark') + Hx('SayConnectionErrors8wyc', "Connection Errors") + '</span><b>' + n(wrong.length) + '</b></h2><div class="pmscs cnx cnxbad">' + wrong.map(x => x.html).join('') + '</div>' : '')
           // the title, its number and the clock over the times are one line (Shervin, 11 December, 3:32 pm): the list has no line of column titles
           + (waits.length ? '<h2 class="sec cnxh cnxwaith" id="initiating"><span>' + pic('ConnectorRequests', 'clock') + Hx('SayInitiating', "Initiating") + '<b>' + n(waits.length) + '</b></span></h2><div class="pmscs cnx cnxwait">' + waits.map(x => x.html).join('') + '</div>' : '')
-          + '<h2 class="sec cnxh" id="connections"><span>' + pic('PMSConnections', 'link') + Hx('SayLiveConnections6h2o', "Live Connections") + '<b>' + n(live.length) + '</b></span>' + (live.length ? cnxClock() : '') + '</h2>'
+          + '<h2 class="sec cnxh" id="connections"><span>' + pic('PMSConnections', 'link') + Hx('SayLiveConnections6h2o', "Live Connections") + '<b>' + n(live.length) + '</b></span>' + pmsCfAllBtn(mine) + (live.length ? cnxClock() : '') + '</h2>'
           + (live.length ? cnByGroup(live) : rows.length ? '' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayChooseAConnectorAboveToAddYourFirstConnectio29sx', "Choose a connector above to add your first connection.")))
           + (agSeen ? agentAddress(agSeen) : ''); };
       // a member who may not connect the other apps yet: AI Models, which every member connects, and their connections
@@ -9752,7 +9753,7 @@
           ? Hx('SayApprovedAnAdministratorApprovedTheConnectorF5g85', "Approved: an administrator approved the connector for {}, and it is being built. This connection starts working by itself once it is. What you entered is kept on the ledger as private values.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))))
           : c.decided === 'declined' ? Hx('SayDeclinedAnAdministratorDeclinedTheConnectorF8r5d', "Declined: an administrator declined the connector for {}. This connection reads nothing. Asking for {} again starts a new review.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))), (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))))
           : Hx('SayInitiatingTheConnectorForIsNotBuiltYetAnAdmi4b8d', "Initiating: the connector for {} is not built yet. An administrator was emailed and given a task to approve or decline it; once approved it is built, and this connection then starts working by itself. What you entered is kept on the ledger as private values and was not tried with {}.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))), (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))))) + '</span></p>'
-        : pmsElements(c) + pmsCfLine(c) + pmsUses(c, r)
+        : pmsCfLine(c) + pmsElements(c) + pmsUses(c, r)
         + (c.changes && (c.changes.waiting || c.changes.refused) ? '<p class="pmsev"><span>' + pic('PMSChanges', 'right-left') + ' ' + Hx('SayChangedHereWaitingToBeSentNotTaken0565', "Changed here: {} waiting to be sent, {} not taken.", String(c.changes.waiting), String(c.changes.refused)) + '</span></p>' : '')
         + (c.lines ? pmsLines(c) : '')
         // an app signed in to at its maker: when its maker stops taking the sign-in, it is signed in to again from here
@@ -9773,16 +9774,47 @@
   const pmsCfLine = c => !c.custom || !c.custom.length ? '' : '<p class="pmsev">' + coverIcon('🧩', 'puzzle-piece') + '<span>' + Hx('SayCustomFields7o5k', "Custom fields:")
     + ' ' + c.custom.map(k => Hx('SayOn2yf6', "{} on {}", n(k.n), pmsCfKind(k.born)) + (k.perm === 'none' ? ' <span class="dim">(' + Hx('SayNotSynced', "Not synced") + ')</span>' : '')).join(', ') + '</span>'
     + '<button type="button" class="btn small line" data-pmscf="' + esc(c.handle) + '">' + Hx('SayMapCustomFields', "Map custom fields") + '</button></p>';
-  const pmscf = { data: null, tab: '', q: '', edit: '' };
+  // the button over Live Connections (Shervin, 14 December 2026, 4:49 pm: "a list of all the custom fields imported from each PMS
+  // so I can browse them in a modal and see the mapping users that are created"): there when a connection of the member's has any
+  const pmsCfAllBtn = mine => { const t = (mine || []).reduce((s, c) => s + (c.custom || []).reduce((a, k) => a + (Number(k.n) || 0), 0), 0);
+    return t ? '<button type="button" class="btn small line cnxcf" data-pmscf="">' + coverIcon('🧩', 'puzzle-piece') + '<span>' + Hx('SayCustomFields7p3s', "Custom Fields") + '</span><b>' + n(t) + '</b></button>' : ''; };
+  const pmscf = { data: null, tab: '', q: '', edit: '', conns: [] };
   async function pmsCfOpen(handle, keep = false) {
     if (!keep) Object.assign(pmscf, { data: null, tab: '', q: '', edit: '' });
     if (!keep) dialog(Tx('SayMapCustomFields', "Map custom fields"), coverIcon('🧩', 'puzzle-piece'), '<p class="hint">' + Hx('SayLoading7x3t', "Loading…") + '</p>' + dlgEnd(), { pmscfdlg: handle });
     const r = await ask('/api/pms/customfields?connection=' + encodeURIComponent(handle));
     if (!r || !r.ok) return dialog(Tx('SayMapCustomFields', "Map custom fields"), coverIcon('🧩', 'puzzle-piece'), '<p class="hint">' + esc((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")) + '</p>' + dlgEnd(), { pmscfdlg: handle });
+    if (r.all && !r.kinds.length) return dialog(Tx('SayCustomFields', "Custom fields"), coverIcon('🧩', 'puzzle-piece'), '<p class="hint">' + Hx('SayNoneOfYourConnectionsHasCustomFields8vh8', "None of your connections has custom fields.") + '</p>' + dlgEnd(), { pmscfdlg: '' });
+    if (r.all) pmscf.conns = r.connections;
     pmscf.data = r; if (!pmscf.tab || !r.kinds.some(k => k.born === pmscf.tab)) pmscf.tab = r.kinds[0].born;
     pmsCfDraw();
   }
+  // the chips that move between every connection and one of them, over the window
+  const pmsCfWho = r => !pmscf.conns.length && !r.all ? '<div class="pfchips pmscfw"><button type="button" class="pfchip" data-pmscfgo="">' + Hx('SayAllConnections', "All connections") + '</button></div>'
+    : '<div class="pfchips pmscfw" role="group" aria-label="' + Hx('SayConnection', "Connection") + '"><button type="button" class="pfchip" data-pmscfgo="" aria-pressed="' + !!r.all + '">' + Hx('SayAllConnections', "All connections") + '</button>'
+      + pmscf.conns.map(c => '<button type="button" class="pfchip" data-pmscfgo="' + esc(c.connection) + '" aria-pressed="' + (!r.all && r.connection === c.connection) + '">' + esc(c.name) + '</button>').join('') + '</div>';
+  const pmsCfTabs = (r, k, count) => '<div class="pfchips" role="tablist">' + r.kinds.map(x => '<button type="button" class="pfchip" role="tab" data-pmscfk="' + esc(x.born) + '" aria-pressed="' + (x.born === k.born) + '">' + (x.born === 'ReservationCustomFields' ? Hx('SayReservations', "Reservations") : Hx('SayListings', "Listings")) + ' <small>' + n(count(x)) + '</small></button>').join('') + '</div>';
+  // every connection: one row a user, and under it each connection's field mapped to it
+  function pmsCfDrawAll() {
+    const r = pmscf.data, k = r.kinds.find(x => x.born === pmscf.tab) || r.kinds[0], q = pmscf.q.toLowerCase();
+    const rows = k.users.filter(u => !q || (u.user.handle + ' ' + u.user.name + ' ' + u.fields.map(f => f.name).join(' ')).toLowerCase().includes(q));
+    const row = u => '<li class="pmscfr"><div class="pmscfa"><a class="pmscfu" href="/@' + esc(u.user.handle) + '" data-glance="@' + esc(u.user.handle) + '"><b>@' + esc(u.user.handle) + '</b> <span class="dim">' + esc(u.user.name) + '</span></a>'
+      + '<small class="dim">' + pmsCfType(u.type) + ' · ' + (u.fields.length > 1 ? Hx('SayConnections8lre', "{} connections", n(u.fields.length)) : Hx('Say1Connection6h2b', "1 connection")) + ' · ' + (u.values ? Hx('SayHeldBy75xo', "held by {} {}", n(u.values), pmsCfKind(k.born)) : Hx('SayNoValuesYet61tg', "no values yet")) + '</small></div>'
+      + '<ul class="pmscfc">' + u.fields.map(f => '<li><button type="button" class="u" data-pmscfgo="' + esc(f.connection) + '">' + esc(f.connectionName) + '</button><span>' + esc(f.name) + '</span><small class="dim">' + (f.values ? n(f.values) : '0') + '</small></li>').join('') + '</ul></li>';
+    const body = pmsCfWho(r)
+      + '<p class="hint">' + Hx('SayEveryCustomFieldYourConnectionsBroughtInByTh1ilp', "Every custom field your connections brought in, by the user on Mench it is mapped to. Fields of the same name are one user. Open a connection to change what its fields are mapped to.") + '</p>'
+      + pmsCfTabs(r, k, x => x.users.length)
+      + k.conns.filter(c => c.perm === 'none').map(c => '<p class="hint">' + icon('circle-info') + ' ' + Hx('SayDoesNotSyncTheseGiveReadUnderWhatItSyncs1ja5', "{} does not sync these: give {} Read under What it syncs.", esc(c.name), esc(k.name)) + '</p>').join('')
+      + (k.users.length > 8 ? '<input class="field pmscfq" type="search" data-pmscfq value="' + esc(pmscf.q) + '" placeholder="' + Hx('SayFindAField', "Find a field") + '" aria-label="' + Hx('SayFindAField', "Find a field") + '">' : '')
+      + '<p class="pmscfsum dim">' + Hx('SayUsersFromFieldsInConnections2pxf', "{} users from {} fields in {} connections.", n(k.users.length), n(k.fields), n(k.conns.length)) + '</p>'
+      + (rows.length ? '<ul class="pmscf">' + rows.map(row).join('') + '</ul>' : '<p class="hint">' + (k.users.length ? Hx('SayNoFieldByThatName3fr4', "No field by that name.") : Hx('SayNoCustomFieldsOnYet94bh', "No custom fields on {} yet.", pmsCfKind(k.born))) + '</p>')
+      + dlgEnd();
+    const d = dialog(Tx('SayCustomFields', "Custom fields"), coverIcon('🧩', 'puzzle-piece'), body, { pmscfdlg: '' });
+    d.dataset.dirty = '';
+    const qbox = d.querySelector('[data-pmscfq]'); if (qbox && pmscf.q) { qbox.focus(); qbox.setSelectionRange(qbox.value.length, qbox.value.length); }
+  }
   function pmsCfDraw() {
+    if (pmscf.data && pmscf.data.all) return pmsCfDrawAll();
     const r = pmscf.data, k = r.kinds.find(x => x.born === pmscf.tab) || r.kinds[0], q = pmscf.q.toLowerCase();
     const users = new Set(k.fields.map(f => f.user.id)), shared = k.fields.filter(f => f.also.length).length;
     const rows = k.fields.filter(f => !q || (f.name + ' ' + f.user.handle + ' ' + f.user.name).toLowerCase().includes(q));
@@ -9799,8 +9831,8 @@
           + '<button type="button" class="btn small" data-pmscfs="' + esc(f.id) + '">' + Hx('SayMapIt', "Map it") + '</button><button type="button" class="btn small line" data-pmscfc>' + esc(W('CancelEditing')) + '</button>'
           + '<small class="dim">' + Hx('SayWhatHoldInItMovesToTheUserYouChoose72lg', "What {} hold in it moves to the user you choose.", pmsCfKind(k.born)) + '</small></div>' : '') + '</li>';
     };
-    const body = '<p class="hint">' + Hx('SayEachCustomFieldOfIsAUserOnMenchWhichHoldsWha31t7', "Each custom field of {} is a user on Mench, which holds what your {} hold in it. A field of the same name in another connection is the same user, until you map it to another.", esc(r.name), pmsCfKind(k.born)) + '</p>'
-      + '<div class="pfchips" role="tablist">' + r.kinds.map(x => '<button type="button" class="pfchip" role="tab" data-pmscfk="' + esc(x.born) + '" aria-pressed="' + (x.born === k.born) + '">' + (x.born === 'ReservationCustomFields' ? Hx('SayReservations', "Reservations") : Hx('SayListings', "Listings")) + ' <small>' + n(x.fields.length) + '</small></button>').join('') + '</div>'
+    const body = pmsCfWho(r) + '<p class="hint">' + Hx('SayEachCustomFieldOfIsAUserOnMenchWhichHoldsWha31t7', "Each custom field of {} is a user on Mench, which holds what your {} hold in it. A field of the same name in another connection is the same user, until you map it to another.", esc(r.name), pmsCfKind(k.born)) + '</p>'
+      + pmsCfTabs(r, k, x => x.fields.length)
       + (k.perm === 'none' ? '<p class="hint">' + icon('circle-info') + ' ' + Hx('SayNotSyncedGiveReadUnderWhatItSyncsToBringThem476i', "Not synced: give {} Read under What it syncs to bring them in.", esc(k.name)) + '</p>' : '')
       + (r.running ? '<p class="hint">' + icon('rotate') + ' ' + Hx('SayIsSyncingRightNowAFieldCanBeMappedOnceItIsDo73a1', "{} is syncing right now: a field can be mapped once it is done.", esc(r.name)) + '</p>' : '')
       + (k.fields.length > 8 ? '<input class="field pmscfq" type="search" data-pmscfq value="' + esc(pmscf.q) + '" placeholder="' + Hx('SayFindAField', "Find a field") + '" aria-label="' + Hx('SayFindAField', "Find a field") + '">' : '')
@@ -9813,8 +9845,10 @@
   }
   const pmsCfType = t => t === 'decimal' ? Hx('SayNumber', "Number") : t === 'date' ? Hx('SayDate', "Date") : t === 'time' ? Hx('SayTime', "Time") : Hx('SayText', "Text");
   document.addEventListener('click', async e => {
-    const open = e.target.closest('[data-pmscf]'); if (open) { e.preventDefault(); return pmsCfOpen(open.dataset.pmscf); }
+    const open = e.target.closest('[data-pmscf]'); if (open) { e.preventDefault(); e.stopPropagation(); return pmsCfOpen(open.dataset.pmscf); }
     const box = e.target.closest('form[data-pmscfdlg]'); if (!box || !pmscf.data) return;
+    const go = e.target.closest('[data-pmscfgo]');
+    if (go) { e.preventDefault(); const tab = pmscf.tab; Object.assign(pmscf, { q: '', edit: '' }); pmscf.tab = tab; return pmsCfOpen(go.dataset.pmscfgo, true); }
     const tab = e.target.closest('[data-pmscfk]'), edit = e.target.closest('[data-pmscfe]'), cancel = e.target.closest('[data-pmscfc]'), save = e.target.closest('[data-pmscfs]');
     if (tab) { pmscf.tab = tab.dataset.pmscfk; pmscf.edit = ''; pmscf.q = ''; return pmsCfDraw(); }
     if (edit) { pmscf.edit = edit.dataset.pmscfe; return pmsCfDraw(); }

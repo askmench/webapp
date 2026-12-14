@@ -2997,6 +2997,10 @@ const api = {
     const page = (rows, id) => { out.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1][id])) : null; return rows.slice(0, PER); };
     await privateFields();
     const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, shown = r => hiddenValue(r) || NOISE.test(r.value || '') ? '' : (answersOf.unpack(r.value) ? answersOf.plain(r.value) : String(r.value || '')).slice(0, 400);
+    const opens = await valueOpener(me), plainOf = r => NOISE.test(r.value || '') ? '' : (answersOf.unpack(r.value) ? answersOf.plain(r.value) : String(r.value || '')).slice(0, 400);
+    // a private value this reader may read is shown, marked private; one they may not is said to be there, and kept back
+    const valueOf = r => { const priv = !!r.value && hiddenValue(r), may = priv && opens(r);
+      return may ? { value: plainOf(r), private: true } : { hidden: every && priv || undefined, value: every ? shown(r) : '' }; };
     const typeOf = r => viaOf(r.type) || { name: '' };
     if (k.shape === 'posts') {
       out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM ${k.from}${cut} ${ORDER}`, e.args), 'id'), { embeds: true });
@@ -3020,15 +3024,18 @@ const api = {
       const names = await lookup(rows.map(r => r.title));
       out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag || '', title: named(r.title, names), chose: r.chose || '', other: r.other || '', hidden: every && !!r.value && hiddenValue(r) || undefined, value: every ? shown(r) : '' }));
     } else if (k.shape === 'between') {
-      const rows = await q(`SELECT l.id, l.type, l.user_in, l.value, ${TIME}, o.id AS uid, o.handle, o.name, o.cover, i.handle AS above FROM ${k.from}${cut} ${ORDER}`, e.args);
-      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', other: r.above, hidden: every && !!r.value && hiddenValue(r) || undefined, value: every ? shown(r) : '' }));
+      const rows = await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.creator, l.value, ${TIME}, o.id AS uid, o.handle, o.name, o.cover, (SELECT x.creator FROM mench.users x WHERE x.id = l.user_out) AS made, i.handle AS above FROM ${k.from}${cut} ${ORDER}`, e.args);
+      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', other: r.above, ...valueOf(r) }));
     } else {                                                                         // up, down: the users above this one, the users under it
       // the time a follow began: a link written again to put it in order keeps the time of the first one
       const SINCE = `(SELECT c.time FROM mench.chains c WHERE c.id = (SELECT min(f.id) FROM mench.chains f WHERE f.type = l.type AND f.user_in = l.user_in AND f.user_out = l.user_out AND f.post_in IS NULL AND f.post_out IS NULL)) AS time`;
-      const rows = await q(`SELECT l.id, l.type, l.user_in, l.value, l.num, ${SINCE}, o.id AS uid, o.handle, o.name, o.cover FROM ${k.from}${cut} ${ORDER}`, e.args);
-      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', hidden: every && !!r.value && hiddenValue(r) || undefined, value: every ? shown(r) : '' }));
+      const rows = await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.creator, l.value, l.num, ${SINCE}, o.id AS uid, o.handle, o.name, o.cover, (SELECT x.creator FROM mench.users x WHERE x.id = l.user_out) AS made FROM ${k.from}${cut} ${ORDER}`, e.args);
+      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', ...valueOf(r) }));
     }
     if (['users', 'up', 'down', 'between'].includes(k.shape)) {
+      // what a connection brought in is listed by what it is called (a listing's title, a guest's name) for a reader who may read it
+      const objs = out.rows.filter(r => IMPORTED.test(r.handle)).map(r => ({ id: r.uid, handle: r.handle }));
+      if (objs.length) { await importedNames(objs, me, admin).catch(() => {}); const t = new Map(objs.filter(o => o.title).map(o => [o.id, o.title])); out.rows = out.rows.map(r => t.has(r.uid) ? { ...r, name: t.get(r.uid) } : r); }
       const cs = await countsOf(out.rows.map(r => r.uid), admin), people = await realPeople(out.rows.map(r => r.uid), mine);
       // a real person the reader does not follow yet is offered to be followed right in the list (Shervin, 9 December)
       out.rows = out.rows.map(r => ({ ...r, counts: cs.get(r.uid), human: people.human.has(r.uid) || undefined, followed: people.followed.has(r.uid) || undefined }));
@@ -3947,11 +3954,12 @@ function startsIn(value, w) {
 // What an imported object found by search is called (its title field, as the member's connections hold it), and which window
 // opens it: a listing, a booking, a person
 const PEOPLE_KINDS = ['Guests', 'TeamUsers', 'HomeOwners', 'Vendors', 'PhoneBook'], IMPORTED = /^S[0-9a-f]{14}$/;
-async function importedNames(rows, me) {
+async function importedNames(rows, me, admin = false) {
   const objs = rows.filter(r => IMPORTED.test(r.handle));
   if (!objs.length || !me) return;
   await privateFields();
-  const keepers = await portfolio.keepersOf(me).catch(() => []);
+  // an administrator signed in on the site reads every connection's (14 December 2026); anyone else, the connections they read
+  const keepers = admin && !me.viaKey && !me.viaLoop ? (await q(`SELECT DISTINCT creator FROM mench.links WHERE user_out = ANY($1::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [objs.map(r => Number(r.id))])).map(r => Number(r.creator)) : await portfolio.keepersOf(me).catch(() => []);
   if (!keepers.length) return;
   const E = await pms.engine.ids(), titles = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => Number(E.field.get(k))).filter(Boolean);
   const links = await q(`SELECT user_in, user_out, value FROM mench.links WHERE user_out = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND creator = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`,
@@ -4184,17 +4192,47 @@ async function privateFields() {
   let model = [], fields = [], kinds = new Map();
   try { const E = await pms.engine.ids(); fields = [...E.field.values()].map(Number).filter(Boolean); kinds = new Map([...E.kind].map(([k, i]) => [Number(i), k]).filter(([i]) => i)); model = [...fields, ...kinds.keys()]; } catch (e) { model = []; }
   const listed = id ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [id, pub.INCLUDE])).map(r => Number(r.user_out)) : [];
-  privateValues.fields = new Set([...listed, ...model]);
+  // the fields an operator added in a PMS (the users a connection marks under @ListingCustomFields or @ReservationCustomFields):
+  // what a connection brought in, as every other field of the model, though the unsealing of 10 December placed most of them
+  // under @PrivateValues with the secrets (Shervin, 14 December 2026, 4:50 pm: their values should show to him, and be found)
+  let custom = [];
+  // a listing's license (its numbers, the holder's email and phone), kept under @PrivateValues too: data about a listing, read
+  // as what a connection brought in is, never a secret
+  for (const h of ['LicenseLocalNumber', 'LicenseLocalExpires', 'LicenseFederalNumber', 'LicenseFederalExpires', 'LicenseEmail', 'LicensePhone']) { const i = await born.idOf(q, h).catch(() => 0); if (i) custom.push(Number(i)); }
+  try { const E = await pms.engine.ids(), lists = ['ListingCustomFields', 'ReservationCustomFields'].map(k => Number(E.kind.get(k))).filter(Boolean);
+    if (lists.length) custom.push(...(await q(`SELECT DISTINCT user_out FROM mench.links WHERE user_in = ANY($1::bigint[]) AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [lists, pub.INCLUDE])).map(r => Number(r.user_out))); } catch (e) { /* the model is not on the ledger yet */ }
+  privateValues.fields = new Set([...listed, ...model, ...custom]);
   // what a connection brought in (its data fields): private, but read by the members of the workspaces it is shared with, so
   // search finds it for them (Shervin, 11 December, 11:30 pm). Never a value listed under @PrivateValues, nor a contact or a
   // secret field, nor an object's identity (a blind key)
-  privateValues.imported = new Set(fields.filter(f => !listed.includes(f) && !SECRET_FIELDS.has(f)));
-  privateValues.kinds = kinds; privateValues.listed = new Set(listed);
+  privateValues.imported = new Set([...fields.filter(f => !listed.includes(f)), ...custom].filter(f => !SECRET_FIELDS.has(f)));
+  privateValues.kinds = kinds; privateValues.listed = new Set(listed.filter(f => !custom.includes(f)));
   privateValues.at = v;
   return privateValues.fields;
 }
 // whether a link's value is kept out of lists (call privateFields() once before, in the same request)
 const hiddenValue = r => !!r && (Number(r.type) === social.TYPE.follow || SECRET_FIELDS.has(Number(r.user_in)) || privateValues.fields.has(Number(r.user_in)));
+// Which of those values this reader may read where a list shows them (Shervin, 14 December 2026, 4:52 pm: "As the admin and
+// the owner of that user, I should be able to see all the private values and also search for them"). The same rule as search:
+//   - a member's email or phone: an administrator, for every user; anyone else, for themselves and the users they made;
+//   - what a connection brought in (its fields, and the fields an operator added in the PMS): an administrator, for every
+//     connection; anyone else, for the connections they read in the project they are in;
+//   - a credential, a key, a passkey, a draft, a vault entry, a connection's own state, what a member keeps on their Follow
+//     of an app: nobody, administrators included. A secret is never shown again once it is sent.
+// Only for a member signed in on the site: an API key, a loop and an AI app read lists as before. Rows need user_in, type,
+// creator (who wrote the link), user_out and made (who made the user it is about). Call privateFields() first.
+async function valueOpener(me) {
+  const onSite = !!me && !me.viaKey && !me.viaLoop, admin = onSite && isAdmin(me), mine = onSite ? Number(me.id) : 0;
+  if (!onSite) return () => false;
+  const keepers = admin ? null : new Set((await portfolio.keepersOf(me).catch(() => [])).map(Number));
+  return r => {
+    if (!r || Number(r.type) === social.TYPE.follow) return false;
+    const f = Number(r.user_in);
+    if (f === EMAIL || f === PHONE) return admin || Number(r.user_out) === mine || Number(r.made) === mine;
+    if (privateValues.imported.has(f)) return admin || keepers.has(Number(r.creator));
+    return false;
+  };
+}
 
 // Who signs in with this email or phone number, and where a member can be reached.
 // A member's email or phone, by its one plain form under its field: the one who had it first, when several do.

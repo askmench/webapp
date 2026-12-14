@@ -1164,6 +1164,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
      fields of the member's other connections mapped to the same user. A field is mapped to another by the connection's member,
      signed in on the site; what this connection's records hold in it moves with it. */
   async function customFields(site, me, handle) {
+    if (!String(handle || '').trim()) return customFieldsAll(site, me);
     const { at, conn } = await mine(me, handle), adapter = conn.pms && conn.pms.adapter;
     if (!adapter) throw new Say(Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This connection's PMS cannot be asked yet"));
     const kinds = offers(adapter).filter(k => (M.KINDS[k.born] || {}).as === 'field');
@@ -1179,6 +1180,35 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         choices: m.choices });
     }
     return { ok: true, connection: conn.handle, name: conn.name, pms: conn.pms.name, mine: N(conn.creator) === N(me.id), running: !!(runs.get(conn.id) && runs.get(conn.id).state === 'running'), kinds: out };
+  }
+  // Every custom field of every PMS connection the member made, in one list (Shervin, 14 December 2026, 4:49 pm: "a list of
+  // all the custom fields imported from each PMS so I can browse them in a modal and see the mapping users that are created").
+  // For each kind, one row a user: the user, and each connection's field mapped to it, with what the PMS calls it and how
+  // many records hold a value in it. A field is changed from its own connection's list.
+  async function customFieldsAll(site, me) {
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const at = await ids();
+    if (!(await allowed(me, at))) throw new Refuse(Sx('SayThisAppIsOpenToAdministratorsForNow', "This app is open to administrators for now"));
+    const all = await pmss(at), conns = (await connectionsOf(me, at, all)).filter(c => c.pms && c.pms.adapter && offers(c.pms.adapter).some(k => (M.KINDS[k.born] || {}).as === 'field'));
+    const named = await kindsNamed(at), kinds = new Map();
+    for (const c of conns) {
+      const perms = await permsOf(at, c);
+      for (const k of offers(c.pms.adapter).filter(x => (M.KINDS[x.born] || {}).as === 'field')) {
+        const u = named.find(x => x.born === k.born.toLowerCase());
+        const kind = kinds.get(k.born) || kinds.set(k.born, { born: k.born, handle: u ? u.handle : k.born, name: u ? u.name || u.handle : k.born, of: M.KINDS[k.born].of, users: new Map(), fields: 0, conns: [] }).get(k.born);
+        const m = await engine.customMap(c.id, k.born);
+        kind.conns.push({ connection: c.handle, name: c.name, pms: c.pms.name, perm: (perms.get(k.born) || {}).perm || 'none', fields: m.fields.length });
+        for (const f of m.fields) {
+          const row = kind.users.get(f.user.id) || kind.users.set(f.user.id, { user: f.user, type: f.type, fields: [] }).get(f.user.id);
+          row.fields.push({ connection: c.handle, connectionName: c.name, pms: c.pms.name, id: f.id, name: f.name, values: f.values });
+          kind.fields++;
+        }
+      }
+    }
+    const order = b => b === 'ReservationCustomFields' ? 0 : 1;      // bookings first, as he named them
+    return { ok: true, all: true, connections: conns.map(c => ({ connection: c.handle, name: c.name, pms: c.pms.name })),
+      kinds: [...kinds.values()].sort((a, b) => order(a.born) - order(b.born)).map(k => ({ born: k.born, handle: k.handle, name: k.name, of: k.of, fields: k.fields, conns: k.conns,
+        users: [...k.users.values()].map(r => ({ ...r, values: r.fields.reduce((s, x) => s + x.values, 0) })).sort((a, b) => b.fields.length - a.fields.length || a.user.name.localeCompare(b.user.name, undefined, { sensitivity: 'base' })) })) };
   }
   // body: { connection, kind: ReservationCustomFields | ListingCustomFields, field: its id at the PMS, to: a field user's handle, or 'new' }
   async function mapCustom(site, me, body) {
