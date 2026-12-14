@@ -7904,6 +7904,7 @@
   // why a channel stands as it does: what the PMS says of that connection (Shervin, 13 December 2026, 7:25 pm), and beside a
   // live one, that no reservation came from it for a while (said, not counted against it: the PMS says it is live)
   const chWhy = c => [c.why === 'inactive' ? Tx('SayInactiveInThePMS6syx', "Inactive in the PMS") : c.why === 'unlisted' ? Tx('SayUnlistedInThePMS32mt', "Unlisted in the PMS") : '',
+    c.why === 'nopage' ? Tx('SayNoPageAddressSoItsLiveRatingCannotBeRead63p4', "No page address, so its live rating cannot be read") : c.why === 'gone' ? Tx('SayItsPageWasNotThereWhenItWasLastOpened0uwv', "Its page was not there when it was last opened ({})", c.gone || '') : '',
     c.pms ? Tx('SayThePMSSays87im', "the PMS says {}", c.pms) : '', c.quiet ? Tx('SayNoReservationInDays0xq4', "No reservation in {} days", c.quiet) : ''].filter(Boolean).join(' · ');
   function chFit(x) {
     const s = chx, c = s.channel, has = c ? x.channels.find(k => k.name === c) : null, of = c ? (has ? [has] : []) : x.channels;
@@ -7929,6 +7930,10 @@
   const chRank = name => CH_FIRST.indexOf(chKey(name));
   const chOrder = r => [...r.channels].sort((a, b) => { const i = chRank(a.name), j = chRank(b.name); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j) || b.listings - a.listings || a.name.localeCompare(b.name); }).map(c => c.name);
   const chName = c => chKey(c) === CH_FIRST[3] ? Tx('SayOwnWebsite', "Own website") : c;
+  // The live rating (Shervin, 13 December 2026, 11:34 pm): what the channel's own page shows, out of its own scale, as a share
+  // of a perfect rating ("normalize to 100%"), with how many reviews make it. A listing with none yet is the dot alone.
+  const chLivePct = l => l && l.n && l.rating !== null && l.of ? Math.round(l.rating / l.of * 100) : null;
+  const chLiveSaid = l => !l ? '' : l.n ? Tx('SayLiveRatingOutOfFromReviews0tbm', "Live rating {}% ({} out of {}), from {} reviews", chLivePct(l), l.rating, l.of, n(l.n)) : Tx('SayNoReviewsYetOnItsLivePage', "No reviews yet on its live page");
   const chState = c => c.state === 'off' ? Tx('SayNotLive', "Not live") : c.state === 'attention' ? Tx('SayNeedsAttention', "Needs attention") : Tx('SayLive', "Live");
   const chOf = name => (chx.data.channels || []).find(c => c.name === name) || { name, id: 0 };
   // a column counts unless its channel is unticked for the project
@@ -7940,7 +7945,7 @@
     // not applicable still says how the listing stands there (Shervin, 13 December 2026, 11:24 pm)
     if (e.na) return [chName(name) + ': ' + chNaWhy(x, name, e), c ? chState(c) : Tx('SayNotOnIt061c', "not on it"), c && c.last ? Tx('SayLastReservation3lrr', "last reservation {}", pfDay(c.last, true)) : ''].filter(Boolean).join(' · ');
     if (!c) return Tx('SayNotFoundIsNotOn8m9j', "Not found: {} is not on {}", x.t, chName(name)) + (e.counts ? ' · ' + Tx('SayMissingItCountsAgainstTheScore09h7', "missing: it counts against the score") : '');
-    return [chName(name) + ': ' + chState(c), chWhy(c), c.unit ? Tx('SayThroughItsUnit8nzx', "through its unit {}", c.unit) : '', c.last ? Tx('SayLastReservation3lrr', "last reservation {}", pfDay(c.last, true)) : '', c.ahead ? Tx('SayConfirmedStaysAhead7nv4', "{} confirmed stays ahead", n(c.ahead)) : ''].filter(Boolean).join(' · ');
+    return [chName(name) + ': ' + chState(c), chWhy(c), chLiveSaid(c.live), c.unit ? Tx('SayThroughItsUnit8nzx', "through its unit {}", c.unit) : '', c.last ? Tx('SayLastReservation3lrr', "last reservation {}", pfDay(c.last, true)) : '', c.ahead ? Tx('SayConfirmedStaysAhead7nv4', "{} confirmed stays ahead", n(c.ahead)) : ''].filter(Boolean).join(' · ');
   }
   function chCell(x, name) {
     const c = x.channels.find(k => k.name === name), e = (x.cell || {})[name] || {}, said = chSaid(x, name), pk = chx.pick.has(x.h + '|' + name), dim = (chCounts(name) ? '' : ' choff') + (pk ? ' chpicked' : '');
@@ -7952,7 +7957,7 @@
     if (!c) return '<td class="chg-c none' + (e.counts ? ' miss' : '') + dim + '"' + at + ' aria-label="' + esc(said) + '"><span>–</span></td>';
     // the dot alone (Shervin, 13 December 2026, 11:11 pm): the average of the reviews a PMS brought in from past stays is not
     // the rating the live listing shows on its channel, so it is not shown as one. (From 11 December a rating stood for the dot.)
-    const inner = '<i class="chdot" aria-hidden="true"></i>';
+    const pct = c.state === 'live' ? chLivePct(c.live) : null, inner = pct !== null ? '<b>' + pct + '</b>' : '<i class="chdot" aria-hidden="true"></i>';
     return '<td class="chg-c ' + c.state + (c.quiet ? ' quiet q' + c.quiet : '') + (e.forced ? ' forced' : '') + dim + '"' + at + ' aria-label="' + esc(said) + '"><span>' + inner + '</span></td>';
   }
   // a number of what needs attention: a button that opens the listings behind it, or the plain number when it is 0
@@ -8047,7 +8052,7 @@
   // channel, and the last three with their dates, guest and total; the latest booked first
   function chInfo(x, name) {
     const c = x.channels.find(k => k.name === name), e = (x.cell || {})[name] || {}, list = e.recent || [];
-    const state = e.na ? [chNaWhy(x, name, e), c ? chState(c) : Tx('SayNotOnIt061c', "not on it")].join(' · ') : c ? [chState(c), chWhy(c), c.unit ? Tx('SayThroughItsUnit8nzx', "through its unit {}", c.unit) : ''].filter(Boolean).join(' · ') : Tx('SayNotOn5aqg', "Not on {}", chName(name)) + (e.counts ? ' · ' + Tx('SayMissingItCountsAgainstTheScore09h7', "missing: it counts against the score") : '');
+    const state = e.na ? [chNaWhy(x, name, e), c ? chState(c) : Tx('SayNotOnIt061c', "not on it"), c ? chLiveSaid(c.live) : ''].filter(Boolean).join(' · ') : c ? [chLiveSaid(c.live), chState(c), chWhy(c), c.unit ? Tx('SayThroughItsUnit8nzx', "through its unit {}", c.unit) : ''].filter(Boolean).join(' · ') : Tx('SayNotOn5aqg', "Not on {}", chName(name)) + (e.counts ? ' · ' + Tx('SayMissingItCountsAgainstTheScore09h7', "missing: it counts against the score") : '');
     return '<p class="chpst"><b>' + esc(x.t) + '</b> · ' + esc(chName(name)) + '</p><p class="chpst dim">' + esc(state) + (e.forced ? ' · ' + esc(Tx('SayCountedByHand7qby', "counted by hand")) : '') + '</p>'
       + (e.task ? '<p class="chptask">' + icon('check') + ' ' + Hx('SayATaskIsOpenForIt5kzc', "A task is open for it: {}", '<a class="at" href="/' + esc(e.task) + '">#' + esc(e.task) + '</a>') + '</p>' : '')
       + '<p class="chplast">' + (e.last ? Hx('SayLastReservation92ms', "Last reservation: {}", '<b>' + esc(pfDay(e.last, true)) + '</b>') : list.length ? Hx('SayNoReservationBookedFromItToThisDay', "No reservation booked from it to this day") : Hx('SayNoReservationFromYet0453', "No reservation from {} yet", esc(chName(name)))) + '</p>'
@@ -8126,7 +8131,7 @@
     const c = x.channels.find(k => k.name === name);
     if (!c) return { name, kind: 'missing', said: Tx('SayMissingNotOn96xa', "Missing: not on {}", chName(name)), task: e.task };
     if (c.state === 'live') return null;
-    return { name, kind: c.state, said: [chState(c), chWhy(c)].filter(Boolean).join(' · '), page: c.page && c.page.url ? c.page.url : '', task: e.task };
+    return { name, kind: c.state, said: [chState(c), chWhy(c)].filter(Boolean).join(' · '), page: c.page && c.page.url ? c.page.url : '', task: e.task, nopage: c.why === 'nopage' };
   }
   function chNeedOpen(btn) {
     const name = btn.dataset.chneed, h = btn.dataset.chneedh, r = chx.data, cols = chOrder(r).filter(chCounts);
@@ -8140,7 +8145,10 @@
       + (total - fresh ? '<p class="dim">' + (total - fresh === 1 ? Hx('Say1OfThemHasATaskOpenAlready3m5d', "1 of them has a task open already.") : Hx('SayOfThemHaveATaskOpenAlready4mxu', "{} of them have a task open already.", n(total - fresh))) + '</p>' : '')
       + '<ul class="chneedl">' + rows.map(({ x, items }) => '<li><a class="chneedt" href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '">' + esc(x.t) + '</a>' + (x.where || x.room ? '<small class="dim">' + esc([x.where, x.room].filter(Boolean).join(' · ')) + '</small>' : '')
         + '<ul>' + items.map(it => '<li>' + dot(it.kind) + '<span><b>' + esc(chName(it.name)) + '</b> ' + esc(it.said) + (it.page ? ' · <a class="at" href="' + esc(it.page) + '" target="_blank" rel="noopener">' + Hx('SayItsPage6rk1', "its page") + '</a>' : '')
-          + (it.task ? ' · <a class="at chtaskl" href="/' + esc(it.task) + '">' + icon('check') + ' #' + esc(it.task) + '</a>' : '') + '</span></li>').join('') + '</ul></li>').join('') + '</ul>'
+          + (it.task ? ' · <a class="at chtaskl" href="/' + esc(it.task) + '">' + icon('check') + ' #' + esc(it.task) + '</a>' : '')
+          // its page address, given here where the PMS gives none (Shervin, 13 December 2026, 11:34 pm)
+          + (it.nopage && r.can ? '<form class="chpage" data-chpage="' + esc(x.h) + '" data-chname="' + esc(it.name) + '"><input class="field" type="url" name="url" aria-label="' + esc(Tx('SayItsPageAddressOn1j13', "Its page address on {}", chName(it.name))) + '" required><button type="submit" class="btn small">' + Hx('SaySave', "Save") + '</button></form>' : '')
+          + '</span></li>').join('') + '</ul></li>').join('') + '</ul>'
       // one press makes a task of each that has none open yet (Shervin, 13 December 2026, 11:03 pm): given to the member, in
       // their Channels project, with no due date; those made before and still open are not made again
       + '<div class="col"><button type="button" class="btn" data-chneedtasks' + (fresh && r.can ? '' : ' disabled') + '>' + icon('check') + ' ' + (!fresh ? Hx('SayEveryOneHasATaskOpen', "Every one has a task open") : total === fresh ? Hx('SayCreateAllOfTheseIntoTasks', "Create all of these into tasks") : fresh === 1 ? Hx('SayCreateATaskForThe1WithoutOne2b3l', "Create a task for the 1 without one") : Hx('SayCreateTasksForTheWithoutOne53oc', "Create tasks for the {} without one", n(fresh))) + '</button>'
@@ -8148,8 +8156,18 @@
     document.body.appendChild(d); d.showModal();
     const end = () => { d.close(); d.remove(); };
     d.addEventListener('cancel', ev => { ev.preventDefault(); end(); });
+    d.addEventListener('submit', async ev => {
+      const f = ev.target.closest('[data-chpage]'); if (!f) return; ev.preventDefault();
+      const url = String(new FormData(f).get('url') || '').trim(), b = f.querySelector('button'); b.disabled = true;
+      const got = await post('/api/listingchannels', { do: 'page', listing: f.dataset.chpage, channel: chOf(f.dataset.chname).id, url }).catch(() => null);
+      b.disabled = false;
+      if (!got || !got.ok) return toast((got && got.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+      f.outerHTML = ' · <span class="dim">' + Hx('SayPageAddressSavedItsRatingIsReadOnTheNextRunO87ql', "Page address saved: its rating is read on the next run of the loop") + '</span>'; chx.dirty = true;
+    });
+    d.addEventListener('close', () => { if (chx.dirty) { chx.dirty = false; chReload(); } });
     d.addEventListener('click', async ev => {
       if (ev.target === d || ev.target.closest('[data-no]')) return end();
+      if (ev.target.closest('.chpage')) return;
       if (ev.target.closest('a')) return end();      // a listing's own window, a task or a channel's page opens over the page
       const make = ev.target.closest('[data-chneedtasks]');
       if (make) {
@@ -10080,6 +10098,21 @@
   // page at once, with a mark that it is coming, so a press is answered before the server is (Shervin, 10 December, 3:11 pm)
   let drawnPage = '';                                       // empty until the first drawing, which leaves what the server sent with the page in place
   let turn = 0, read = '', grown = false;                   // read: what the server answered for the page on screen; grown: its list was lengthened with "Show more"
+  /* The loops that work on the app in front (Shervin, 13 December 2026, 11:38 pm: "If we load the app, that app indicates
+     the loop, so they can click on it, go to the loop, and see the loop to understand what's happening at what frequency"):
+     a loop works on an app when its post references the app's user. A bar under the app's head names each, how often it
+     runs and when next, and leads to it in Loops. Asked again once a minute at the most. */
+  const loopsOn = new Map();                                // app → { at, loops }
+  async function loopBar(app, mine) {
+    if (!ME || !app || app === 'Loops' || PAGE_APPS.home === app) return;
+    let got = loopsOn.get(app);
+    if (!got || Date.now() - got.at > 60000) { const r = await ask('/api/loops/of?app=' + encodeURIComponent(app)); got = { at: Date.now(), loops: (r && r.loops) || [] }; loopsOn.set(app, got); }
+    const main = $('main'); if (mine !== turn || !got.loops.length || !main || main.querySelector('.loopbar')) return;
+    const bar = document.createElement('div'); bar.className = 'loopbar'; bar.setAttribute('role', 'note');
+    bar.innerHTML = pic('Loops', 'clock-rotate-left') + '<span>' + (got.loops.length === 1 ? Hx('SayALoopWorksOnThisApp8o57', "A loop works on this app:") : Hx('SayLoopsWorkOnThisApp3mz4', "{} loops work on this app:", n(got.loops.length))) + ' '
+      + got.loops.map(l => '<a href="' + urlOf('loops') + '?loop=' + encodeURIComponent(l.hashtag) + '">' + esc(l.title || '#' + l.hashtag) + '</a> <small>' + esc([l.says, l.paused ? Tx('SayPaused', "Paused") : l.next ? Tx('SayIn2tg4', "in {}", loopUntil(l.next)) : ''].filter(Boolean).join(' · ')) + '</small>').join(', ') + '</span>';
+    const head = main.querySelector('.head'); if (head) head.after(bar); else main.prepend(bar);
+  }
   async function render() {
     const [name, arg] = route(), mine = ++turn, said = heard = [];
     closeDd();
@@ -10102,6 +10135,7 @@
       if (heard === said) heard = null;
       if (mine !== turn) return;
       $('main').innerHTML = html; read = said.join('\n'); grown = false; drawnPage = page;
+      loopBar(appPage, mine);
       if (ready) ready();
       watchMore();
       if (location.hash.length > 1) { const part = document.getElementById(location.hash.slice(1)); if (part) part.scrollIntoView({ block: 'start' }); }   // an address that names a part of the page goes to that part
@@ -10122,7 +10156,7 @@
     const main = $('main'), y = window.scrollY, on = document.activeElement, focus = on && main.contains(on) ? on.getAttribute('href') : null;
     let key = '', top = 0;
     if (y > 0) for (const el of main.querySelectorAll('[data-go]')) { const r = el.getBoundingClientRect(); if (r.bottom > 60) { key = el.dataset.go; top = r.top; break; } }
-    main.innerHTML = html;
+    main.innerHTML = html; loopBar(appPage, turn);
     if (key) { const now = [...main.querySelectorAll('[data-go]')].find(el => el.dataset.go === key); if (now) window.scrollBy(0, now.getBoundingClientRect().top - top); }   // the row being read stays where it was
     if (focus) { const a = [...main.querySelectorAll('a[href]')].find(x => x.getAttribute('href') === focus); if (a) a.focus({ preventScroll: true }); }
   }

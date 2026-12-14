@@ -879,6 +879,9 @@ async function loopRun(loop, minute, by, { done = null } = {}) {      // done():
   // a loop that references @NewModels asks each AI app its writer connected which models their key can use, and adds the new ones (Shervin, 9 December)
   if (!run.why) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.post)).includes(nm)) run.scouted = await newModelsRun(site, me, loop); }
     catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); run.scouted = { said: 'new models were not looked for: it did not work this time', added: [], found: [], trouble: ['new models were not looked for: it did not work this time'] }; }
+  // a loop that references @LiveRatings opens the live page of each listing on each channel and records its rating (Shervin, 13 December 2026, 11:34 pm)
+  if (!run.why) try { const lr = Number(await born.idOf(q, 'LiveRatings').catch(() => 0)); if (lr && (await loopRefs(loop.post)).includes(lr)) run.more = [...(run.more || []), await liveRatingsRun(site, me)]; }
+    catch (e) { console.error('[channels] #' + loop.hashtag + ' did not read the live pages: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['the live pages were not read: it did not work this time'] }]; }
   const told = () => { for (const x of run.synced) if (!x.told && ended.has(x.handle)) x.told = ended.get(x.handle); return loops.outcome(run); };
   const says = o => '[loops] #' + loop.hashtag + ' of member ' + me.id + (byHand ? ' was run by hand by member ' + starter : ' ran') + ': ' + (o.state === 'none' ? 'nothing to add or change' : o.state === 'open' ? 'under way' : o.state === 'trouble' ? 'not done' : 'something was added or changed')
     + (run.asked.length ? ', asked ' + run.asked.join(', ') : '') + (run.synced.length ? ', ' + run.synced.filter(x => x.started).length + ' of ' + run.synced.length + ' connections' : '');
@@ -953,6 +956,76 @@ async function newModelsLoop() {
   console.log('[models] the loop #' + done.hashtag + ' was written as @' + handles.get(Number(sh)) + ': every day at 06:30 UTC');
   const loop = (await loopLinks(Number(sh))).find(l => l.post === Number(done.id));
   if (loop) { const r = await loopRun(loop, Math.floor(Date.now() / 60000), null); console.log('[models] its first run: ' + (r ? r.state : 'not run')); }
+}
+// Live ratings (Shervin, 13 December 2026, 11:34 pm; livepages.js): the live page of every listing Genie is on for, on every
+// channel it has a page address for, opened one at a time for each site (two seconds between two pages of one site, the
+// sites side by side), and what each says written as the loop's writer (portfolio.setLive). A listing live on a channel
+// with no page address needs attention in Channels, which says so by itself; the run counts them.
+async function liveRatingsRun(site, me) {
+  const got = await portfolio.liveTargets(me);
+  if (!got) return { found: [], trouble: ['the live pages were not read: the listings are still being read'] };
+  const by = new Map(); for (const t of got.targets) { const h = livepages.hostOf(t.url); if (!by.has(h)) by.set(h, []); by.get(h).push(t); }
+  const out = [];
+  await Promise.all([...by.values()].map(async list => { for (const [i, t] of list.entries()) { if (i) await new Promise(r => setTimeout(r, 2000)); out.push({ t, r: await livepages.read(t.url) }); } }));
+  const wrote = await portfolio.setLive(site, me, out.map(({ t, r }) => ({ holder: t.holder, cid: t.cid, had: t.had, gone: t.gone, read: r.read || null, goneSaid: r.lost || '' })));
+  const read = out.filter(x => x.r.read), lost = out.filter(x => x.r.lost), refused = new Map();
+  for (const x of out.filter(x => x.r.refused)) { const k = x.t.channel + ' (' + x.r.refused + ')'; refused.set(k, (refused.get(k) || 0) + 1); }
+  const many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
+  const found = [], trouble = [];
+  if (read.length) found.push('read ' + read.length + ' of ' + many(out.length, 'live page', 'live pages') + (wrote.changed ? ': ' + many(wrote.changed, 'rating', 'ratings') + ' new or changed' : ': no rating changed') + (wrote.back ? ', ' + many(wrote.back, 'page', 'pages') + ' back' : ''));
+  if (lost.length) found.push(many(lost.length, 'page is', 'pages are') + ' gone or closed' + (wrote.gone ? ' (' + wrote.gone + ' newly)' : ''));
+  if (got.nopage) found.push(many(got.nopage, 'listing has', 'listings have') + ' no page address on a channel');
+  for (const [k, n] of refused) trouble.push(k.replace(/ \(/, ': ' + many(n, 'page', 'pages') + ' not read (') );
+  if (!out.length && !got.nopage) found.push('no listing has a page address on any channel');
+  console.log('[channels] live pages for member ' + me.id + ': ' + out.length + ' opened, ' + read.length + ' read, ' + lost.length + ' gone, ' + [...refused].map(([k, n]) => k + ' ' + n).join(', ') + (got.nopage ? ', ' + got.nopage + ' with no page address' : ''));
+  return { found, trouble };
+}
+// The loop itself, written once as Shervin at his word (13 December 2026, 11:34 pm: "Go ahead and create the loops ... It
+// should run once every day, and it could be any time throughout the day"; and at 11:38 pm: "In that loop, we should also
+// reference @Channels"). Every day at 11:17 UTC, in the small hours in Vancouver. It is his, private to him, and his to
+// change or remove: once the ledger has held a post of his that references @LiveRatings, this writes none again.
+async function liveRatingsLoop() {
+  const [sh, lr, lp, ch] = await Promise.all(['Shervin', 'LiveRatings', 'Loops', 'ListingChannels'].map(h => born.idOf(q, h).catch(() => 0)));
+  if (!sh || !lr || !lp || !ch) return;
+  if ((await q(`SELECT 1 FROM mench.chains WHERE user_in = $1 AND post_in IS NOT NULL AND creator = $2 LIMIT 1`, [lr, sh])).length) return;
+  const handles = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[sh, lr, lp, ch]])).map(u => [Number(u.id), u.handle]));
+  const text = 'Update the live ratings of every listing on every channel\n@' + handles.get(Number(lp)) + ' 17 11 * * *\n@' + handles.get(Number(lr)) + '\n@' + handles.get(Number(ch)) + '\n;@' + handles.get(Number(sh))
+    + '\nEvery day, open the live page of each of my listings on each channel it has a page address for, and record the rating it shows and how many reviews make it. A listing whose page is gone or closed, or that has no page address, needs attention in Channels.';
+  const done = await pub.publish(pool, q, { site: HOME, me: { id: Number(sh), admin: ADMINS.has(Number(sh)) }, text, hashtag: await pub.freeTag(q, 'LiveRatingsEveryDay'), language: 'en' });
+  beat.at = 0;
+  console.log('[channels] the loop #' + done.hashtag + ' was written as @' + handles.get(Number(sh)) + ': every day at 11:17 UTC');
+  const loop = (await loopLinks(Number(sh))).find(l => l.post === Number(done.id));
+  if (loop) { const r = await loopRun(loop, Math.floor(Date.now() / 60000), null); console.log('[channels] its first run: ' + (r ? r.state + ' ' + (r.value || '') : 'not run')); }
+}
+// The loops already written that are about one app, made to reference it, so the app names them (Shervin, 13 December
+// 2026, 11:38 pm: "With all the other loops, if they're about a specific app, we make sure that that app is referenced in
+// those loops"). Each post is edited as its writer, a line that references the app added at its end, once: a post that
+// references the app already is left as it is. The loops about no one app (the weekly email draft, the Monday report) are not.
+const LOOP_APPS = [['NewAIModelsEveryDay', 'AllModels'], ['CreateNewDailyTaskTomorrowTitledCheck', 'tasks'], ['SyncCheckoutCleaningTasksRelated', 'tasks'], ['SyncConnectionsImport', 'PMSImporter']];
+async function loopApps() {
+  for (const [tag, app] of LOOP_APPS) {
+    const id = Number(await born.idOf(q, app).catch(() => 0)); if (!id) continue;
+    const [p] = await q(`SELECT p.id, p.body, p.creator, c.domain FROM mench.posts p JOIN mench.chains c ON c.id = p.version WHERE lower(p.hashtag) = lower($1)`, [tag]); if (!p) continue;
+    if ((await loopRefs(Number(p.id))).includes(id)) continue;
+    await pub.publish(pool, q, { site: { id: Number(p.domain) }, me: { id: Number(p.creator), admin: ADMINS.has(Number(p.creator)) }, text: String(p.body).replace(/\s+$/, '') + '\n@' + id, edit: Number(p.id), trusted: true });
+    beat.at = 0; console.log('[loops] #' + tag + ' now references the app it is about, @' + app);
+  }
+}
+// The loops that reference an app (Shervin, 13 December 2026, 11:38 pm): "If we load the app, that app indicates the loop,
+// so they can click on it, go to the loop, and see the loop to understand what's happening at what frequency." The
+// member's own loops (every loop, for an administrator) whose post references the app's user, by the handle it was born with.
+async function loopsOfApp(me, app) {
+  const id = /^[A-Za-z0-9]{1,55}$/.test(String(app || '')) ? Number(await born.idOf(q, String(app)).catch(() => 0)) : 0; if (!id) return { ok: true, loops: [] };
+  const list = await loopLinks(me.admin ? null : me.id), paused = await loopPaused(list.map(l => l.post)), out = [];
+  for (const loop of list) {
+    if (!(await loopRefs(loop.post)).includes(id)) continue;
+    const [p] = await q(`SELECT body, creator FROM mench.posts WHERE id = $1`, [loop.post]); if (!p) continue;
+    const body = await bodyFor({ id: loop.post, body: p.body, creator: p.creator }, me), head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 160);
+    const stop = paused.get(loop.post), next = loop.spec && !stop ? cron.next(loop.spec, new Date()) : null, last = (await loopViews(loop.post, { limit: 1 })).views[0];
+    out.push({ hashtag: loop.hashtag, title: head ? named(head, await lookup([head])) : '', says: loop.spec ? cron.say(loop.spec) : '', next: next ? next.getTime() : null, paused: !!stop || undefined,
+      last: last ? { at: last.at, state: last.state, said: String(last.said || '').slice(0, 200) } : null });
+  }
+  return { ok: true, loops: out };
 }
 // Once, as Shervin (see ai.js, repairFirstRun): the lists the first run of New Models put a smaller or a non-writing model first on
 // The index as search engines and anyone without the page's code read it: its own title and description, the ranked
@@ -4776,6 +4849,7 @@ async function widgetsFor(site, me) {
     out.push({ key, handle: w.handle, name: w.name, cover: w.cover, on: w.on, href: widgetMore[key] || undefined, rows: w.on && read ? await read(site, me).catch(e => { console.error('[widgets] ' + key + ': ' + e.message); return []; }) : undefined }); }
   return { ok: true, widgets: out };
 }
+const livepages = require('./livepages');
 const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, scopeOf: pms.scopeOf, admins: ADMINS, Say: pub.Say, Refuse: pms.Refuse, tasks, log: m => console.log(m) });
 // What the connections brought in is kept in the server's memory, and every start empties it (portfolio.js, warm; Shervin,
 // 13 December 2026, 4:26 pm: "when I click on the listings app, it takes so long to load"). It is read again for the
@@ -5395,6 +5469,8 @@ async function start() {
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.
     jobs.start();
+    asApp('Loops', () => loopApps()).catch(e => console.error('[loops] the loops were not made to reference their apps: ' + quiet(e)));
+    asApp('Loops', () => liveRatingsLoop()).catch(e => console.error('[channels] the loop that reads the live ratings was not written: ' + quiet(e)));      // once, as Shervin, and run at once (13 December)
     asApp('Loops', () => newModelsRepair().then(() => newModelsLoop()).then(() => modelsFirst()).then(() => modelsReleased())).catch(e => console.error('[models] the loop that adds new AI models was not written or set right: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
     asApp('PMSImporter', () => pms.watch()).catch(() => {});                                        // and the connections a member set to update by themselves are looked at every few minutes
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));
@@ -6635,7 +6711,7 @@ http.createServer(async (req, res) => {
         : name === 'created' ? (!me ? { signin: true } : await createdBy(me, arg('before'), arg('n')))
         : name === 'workspaces' ? (!me ? { signin: true } : await pms.workspaces(me, { find: arg('find') }))
         : name === 'geniebilling' ? (!me ? { signin: true } : await genieBilling.overview(site, me, { company: arg('company') }))
-        : name === 'loops' ? (!me ? { signin: true } : rest[0] === 'views' ? await loopViewsOf(me, arg('loop'), arg('only'), arg('before')) : await loopsOf(me))
+        : name === 'loops' ? (!me ? { signin: true } : rest[0] === 'views' ? await loopViewsOf(me, arg('loop'), arg('only'), arg('before')) : rest[0] === 'of' ? await loopsOfApp(me, arg('app')) : await loopsOf(me))
         : name === 'testcases' ? await testCases(me, arg('fresh') === '1')
         : name === 'background' ? await backgroundOf(me)
         : name === 'calendar' ? (me ? await calendar.range(site, me, arg('from'), arg('to'), arg('show'), arg('today')).catch(e => ({ error: e.message })) : { signin: true })

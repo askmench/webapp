@@ -522,6 +522,23 @@ WANT.push(
   { handle: 'ChannelTask', name: 'Channel Task', cover: 'far fa-tower-broadcast', by: 'Shervin',
     bio: 'A task Channels made from a listing that needs attention on a channel (missing from it, not live, or in a state its PMS does not call live). The task references this, the listing and the channel, and is given to the member who made it, in their Channels project in Tasks. While it is open, Channels makes no other task for that listing and channel.',
     under: [['ListingChannels', 5]] },
+  // Live ratings (Shervin, 13 December 2026, 11:34 pm): "a new loop that updates the live ratings of all the listings across
+  // all the channels ... once every day ... take a look at the live website of those channels, the ones that it has the
+  // website URL for. If the website URL is not there, you should flag that listing channel connection as needs attention".
+  // A loop that references @LiveRatings reads each page; what it read is a link of a hidden type from the
+  // listing that holds the connection to the channel, written again only when it changed.
+  { handle: 'ChannelLiveRating', name: 'Live Channel Rating', cover: 'far fa-star', by: 'Shervin',
+    bio: 'The rating a listing\'s live page on a channel shows: a link from the listing to the channel, whose number is how many reviews make it and whose value is the rating and what it is out of (4.66/5), with none when it has no reviews yet. Written by a loop that references @LiveRatings, again only when it changed.',
+    under: [['ListingChannels', 7], 'Follows', 'HiddenTransaction'] },
+  { handle: 'ChannelPageGone', name: 'Channel Page Gone', cover: 'far fa-link-slash', by: 'Shervin',
+    bio: 'A listing whose page on a channel is not there when a loop that references @LiveRatings opens it (the channel says it is gone or closed): a link from the listing to the channel, what the page answered as its value. It needs attention. Taken back when the page is read again.',
+    under: [['ListingChannels', 8], 'Follows', 'HiddenTransaction'] },
+  { handle: 'ChannelPage', name: 'Channel Page', cover: 'far fa-link', by: 'Shervin',
+    bio: 'The address of a listing\'s page on a channel, given by a member where its PMS gives none: a link from the listing to the channel, the address as its value. A listing live on a channel with no page address needs attention, since its live rating cannot be read.',
+    under: [['ListingChannels', 9], 'Follows', 'HiddenTransaction'] },
+  { handle: 'LiveRatings', name: 'Live Channel Ratings', cover: 'far fa-star-half-stroke', by: 'Shervin',
+    bio: 'Reference @LiveRatings in a loop: each run opens the live page of every listing its writer\'s connections hold on every channel it has a page address for, and records the rating that page shows and how many reviews make it. A page that is gone or closed, and a listing with no page address, need attention in Channels.',
+    under: [['Loops', 4]] },
   { handle: 'ChannelTaskProjects', name: 'Channel Task Projects', cover: 'far fa-folder-open', by: 'Shervin',
     bio: 'The projects in Tasks that Channels writes its tasks into: one for each member, named Channels, made the first time they turn what needs attention into tasks, and placed here by them.',
     under: [['ListingChannels', 6]] },

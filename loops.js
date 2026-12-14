@@ -59,9 +59,10 @@ function outcome(run) {
       + (N(t.failed) ? ', ' + N(t.failed) + ' not written' : '') + (bad.length ? ', not finished: ' + bad.join(', ') : '') + (t.error ? ' (' + String(t.error).slice(0, 160) + ')' : ''));
   }
   if (scouted) { found.push(...(scouted.found || [])); trouble.push(...(scouted.trouble || [])); }
+  for (const m of run.more || []) { found.push(...(m.found || [])); trouble.push(...(m.trouble || [])); }      // what a run did beyond its answers and connections (live ratings: server.js liveRatingsRun)
   // what the run itself sent or changed beyond its answers (an email to the post's audience), and what it could not: each is said, so a view that did something is told from one that did nothing
   found.push(...(run.did || [])); trouble.push(...(run.undone || []));
-  if (!asked.length && !synced.length && !scouted && !run.why && !(run.did || []).length) trouble.push(run.stopped ? 'nobody was asked: one of its writer\'s own rules keeps this post from every AI'
+  if (!asked.length && !synced.length && !scouted && !(run.more || []).length && !run.why && !(run.did || []).length) trouble.push(run.stopped ? 'nobody was asked: one of its writer\'s own rules keeps this post from every AI'
     : 'nobody was asked: no AI app this post references is connected with its writer\'s key, and it names no connection of its writer');
   const cut = s => s.length > 1500 ? s.slice(0, 1499) + '…' : s;
   if (open.length) return { state: 'open', found, trouble, value: cut(UNDER_WAY + [...found, 'updating ' + open.join(' ')].join('; ')) };

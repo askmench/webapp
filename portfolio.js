@@ -870,7 +870,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   // (Shervin, 13 December 2026, 11:05 pm: "live, no reservation in 90 days" a red ring, and "live, no reservation in 30 days" an orange one)
   const QUIET_DAYS = 90, SOON_DAYS = 30;
   // (by the site's name with its marks taken out: the ledger names Vrbo as it is spelled, not as the import wrote it)
-  const pageOn = (o, c) => { const k = siteKey(c), v = k === 'airbnb' ? o.f.AirbnbLink : k === 'bookingcom' ? o.f.BookingLink : k === 'vrbo' ? o.f.VrboLink : ''; return /^https:\/\//.test(v || '') ? { url: v } : v ? { id: String(v).replace(/^ID:\s*/, '') } : null; };
+  const pageOn = (o, c, plan = null) => { const id = plan && plan.byName.get(c), set = id ? plan.seen.page.get(o.id + '|' + id) : null; if (set) return { url: set.url, set: true }; const k = siteKey(c), v = k === 'airbnb' ? o.f.AirbnbLink : k === 'bookingcom' ? o.f.BookingLink : k === 'vrbo' ? o.f.VrboLink : ''; return /^https:\/\//.test(v || '') ? { url: v } : v ? { id: String(v).replace(/^ID:\s*/, '') } : null; };
   // the properties Genie is on for, each with its units, and every listing of them by the property it counts for
   function propertiesOf(st, on) {
     const props = [...st.objs.values()].filter(o => { if (o.kind !== 'Listings' || !on.has(o.id)) return false; const p = parentOf(st, o); return !(p && on.has(p.id)); });
@@ -890,12 +890,19 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   // inactive or unlisted, or the PMS says the connection is not live; needing attention where the PMS's word is neither.
   // Where the PMS says nothing of the connection (another PMS, or before Guesty was read again), it is live while its listing is.
   // { state: 'live' | 'attention' | 'off', why, pms: the PMS's own word }
-  function chanOf(holder, name) {
+  function chanOf(holder, name, plan = null) {
     const why = offWhy(holder), word = statesOf(holder).get(siteKey(name)) || '';
     if (why) return { state: 'off', why, pms: word || undefined };
     // two connections to one site ("NOT_STARTED, COMPLETED"): the best of them is how the site stands
     const said = word ? word.split(',').map(w => pmsSays(w)).sort((a, b) => ['live', 'attention', 'off'].indexOf(a) - ['live', 'attention', 'off'].indexOf(b))[0] : 'live';
-    return said === 'live' ? { state: 'live', pms: word || undefined } : { state: said, why: 'pms', pms: word };
+    if (said !== 'live') return { state: said, why: 'pms', pms: word };
+    // Live as the PMS says, and what its live page says (Shervin, 13 December 2026, 11:34 pm): "If the website URL is not
+    // there, you should flag that listing channel connection as needs attention ... You cannot verify the liveliness of
+    // the channel". So does a page the last reading found gone or closed.
+    if (plan) { const c = plan.byName.get(name), gone = c ? plan.seen.gone.get(holder.id + '|' + c) : null;
+      if (gone) return { state: 'attention', why: 'gone', pms: word || undefined, gone: gone.said };
+      const page = pageOn(holder, name, plan); if (!(page && page.url)) return { state: 'attention', why: 'nopage', pms: word || undefined }; }
+    return { state: 'live', pms: word || undefined };
   }
   // A property counts when Genie is on for it and its PMS has it active and listed (Shervin, 13 December 2026, 7:25 pm). The
   // rest are tucked away under the grid: shown when asked for, with no expectation on them, and counted nowhere.
@@ -920,8 +927,8 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
      it counts against the score. (From 10:37 pm to 11:05 pm a channel counted only once ticked, @ChannelActivated, retired.) */
   let chk = { at: 0, ids: null };
   async function chanIds() {
-    if (!chk.ids || Date.now() - chk.at > 600000) { const got = await born.idsOf(q, ['ChannelDeactivated', 'ChannelNotApplicable', 'ChannelApplicable', 'ChannelAccepts', 'ChannelTask', 'ChannelTaskProjects', 'CompletedTasks', 'todo', 'workspace']).catch(() => ({}));
-      chk = { at: Date.now(), ids: { off: N(got.channeldeactivated), na: N(got.channelnotapplicable), yes: N(got.channelapplicable), takes: N(got.channelaccepts), task: N(got.channeltask), projects: N(got.channeltaskprojects), done: N(got.completedtasks), todo: N(got.todo), workspace: N(got.workspace) } }; }
+    if (!chk.ids || Date.now() - chk.at > 600000) { const got = await born.idsOf(q, ['ChannelDeactivated', 'ChannelNotApplicable', 'ChannelApplicable', 'ChannelAccepts', 'ChannelTask', 'ChannelTaskProjects', 'CompletedTasks', 'todo', 'workspace', 'ChannelLiveRating', 'ChannelPageGone', 'ChannelPage']).catch(() => ({}));
+      chk = { at: Date.now(), ids: { live: N(got.channelliverating), gone: N(got.channelpagegone), page: N(got.channelpage), off: N(got.channeldeactivated), na: N(got.channelnotapplicable), yes: N(got.channelapplicable), takes: N(got.channelaccepts), task: N(got.channeltask), projects: N(got.channeltaskprojects), done: N(got.completedtasks), todo: N(got.todo), workspace: N(got.workspace) } }; }
     return chk.ids;
   }
   async function planOf(st, r, me, props, units) {
@@ -943,6 +950,20 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       const key = o.id + '|' + N(l.user_out), had = set.get(key) || { links: [] };
       had.links.push(N(l.id)); had.kind = N(l.type) === K.na ? 'na' : 'yes'; set.set(key, had);
     }
+    // What the live pages said (a loop that references @LiveRatings), the pages found gone, and the page addresses members
+    // gave: each from a listing (the property or the unit that holds the connection) to a channel, the newest standing,
+    // counted where its writer reads that listing's connections
+    const seen = { live: new Map(), gone: new Map(), page: new Map() }, holders = [...new Set([...ids, ...props.flatMap(o => (units.get(o.id) || []).map(u => u.id))])];
+    const seenKinds = [K.live, K.gone, K.page].filter(Boolean);
+    if (seenKinds.length && holders.length) for (const l of await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.creator, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id
+        WHERE l.user_in = ANY($2::bigint[]) AND l.type = ANY($1::bigint[]) AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [seenKinds, holders])) {
+      const o = st.objs.get(N(l.user_in)); if (!o || !name.has(N(l.user_out))) continue;
+      const can = await readsOf(N(l.creator)); if (![...o.keepers].some(k => can.has(k))) continue;
+      const k = o.id + '|' + N(l.user_out), v = String(l.value || ''), at = l.time ? new Date(l.time).toISOString() : '';
+      if (N(l.type) === K.live) { const m = /^(\d+(?:\.\d+)?)\/(\d+)$/.exec(v); seen.live.set(k, { link: N(l.id), n: N(l.num) || 0, rating: m ? Number(m[1]) : null, of: m ? Number(m[2]) : null, at, said: v }); }
+      else if (N(l.type) === K.gone) seen.gone.set(k, { link: N(l.id), said: v, at });
+      else if (/^https:\/\/\S+$/.test(v)) seen.page.set(k, { link: N(l.id), url: v, at });
+    }
     const takes = new Map();                                 // channel id → the room types it takes
     // (asked by the channels themselves, which the index of what stands under a user finds at once: links have no index by type)
     if (K.takes && name.size) for (const l of await q(`SELECT l.user_in, l.user_out FROM mench.links l WHERE l.user_in = ANY($2::bigint[]) AND l.type = $1 AND l.user_out IS NOT NULL AND ${LIVE('l')}`, [K.takes, [...name.keys()]])) {
@@ -955,7 +976,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const cellOf = (o, chan) => { const c = byName.get(chan); if (!c) return { na: '' }; const s = set.get(o.id + '|' + c), rule = ruled(o, c);
       return s && s.kind === 'na' ? { na: 'set', rule } : s && s.kind === 'yes' ? { na: '', forced: true, rule } : { na: rule ? 'rule' : '', rule }; };
     const offNames = new Set([...off.keys()].map(c => name.get(c)));
-    return { K, project, byName, name, rooms, off, offNames, set, takes, cellOf, roomsOf };
+    return { K, project, byName, name, rooms, off, offNames, set, takes, seen, cellOf, roomsOf };
   }
   /* Tasks from what needs attention (Shervin, 13 December 2026, 11:03 pm). Each task Channels makes is a post that references
      @todo, @ChannelTask, its property and its channel, written by the member and given to them (_@), in their Channels
@@ -977,13 +998,13 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     return out;
   }
   // what needs attention on a cell that counts: missing, not live, or a state the PMS does not call live; null when it is live
-  const needOn = (o, units, name) => { const holder = channelsOf(o, units.get(o.id) || []).get(name); if (!holder) return { kind: 'missing' }; const at = chanOf(holder, name); return at.state === 'live' ? null : { kind: at.state, why: at.why, pms: at.pms }; };
+  const needOn = (o, units, name, plan = null) => { const holder = channelsOf(o, units.get(o.id) || []).get(name); if (!holder) return { kind: 'missing' }; const at = chanOf(holder, name, plan); return at.state === 'live' ? null : { kind: at.state, why: at.why, pms: at.pms, gone: at.gone }; };
   // The score: of the cells that count on the properties that count, how many are live. A cell counts where its channel
   // is not unticked for the project and it is not N/A; one the property is not connected to is missing, and counts against.
   // { total, of, each: property id → { live, need, missing, cells: name → { counts, na, forced, rule } } }
   function grade(st, plan, props, units) {
     const each = new Map(), names = new Set();
-    const conns = props.filter(counts_).map(o => { const ch = new Map([...channelsOf(o, units.get(o.id) || [])].map(([name, holder]) => [name, chanOf(holder, name)])); for (const n of ch.keys()) names.add(n); return [o, ch]; });
+    const conns = props.filter(counts_).map(o => { const ch = new Map([...channelsOf(o, units.get(o.id) || [])].map(([name, holder]) => [name, chanOf(holder, name, plan)])); for (const n of ch.keys()) names.add(n); return [o, ch]; });
     let total = 0, of = 0;
     for (const [o, ch] of conns) {
       const cells = {}, missing = []; let live = 0, need = 0;
@@ -1030,14 +1051,14 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     for (const n of score.names) sumOf(n);
     const all_ = props.map(o => {
       const core = counts_(o), us = units.get(o.id) || [], g = score.each.get(o.id), chans = [...channelsOf(o, us)].map(([name, holder]) => {
-        const at = chanOf(holder, name), b = came.get(key(o.id, name)) || { last: '', ahead: 0, n: 0 }, rt = rated.get(key(o.id, name)) || { n: 0, sum: 0 };
+        const at = chanOf(holder, name, plan), b = came.get(key(o.id, name)) || { last: '', ahead: 0, n: 0 }, rt = rated.get(key(o.id, name)) || { n: 0, sum: 0 }, cid = plan.byName.get(name), seen = cid ? plan.seen.live.get(holder.id + '|' + cid) : null;
         const made = day(holder.f.CreatedAt);      // a listing made in these days has had no time to be booked
         // quiet: live, and no reservation came from it in QUIET_DAYS days (90), or in SOON_DAYS (30), and none is ahead. Said
         // beside it as the number of days; it is not a state, since the PMS says it is live
         const idle = at.state === 'live' && booked && anyBooking && !b.ahead;
         const quiet = idle && !(made > since) && (!b.last || b.last < since) ? QUIET_DAYS : idle && !(made > soon) && (!b.last || b.last < soon) ? SOON_DAYS : 0;
         if (core) { const t = sumOf(name); t.listings++; if (g && g.cells[name] && g.cells[name].counts) { t[at.state]++; if (quiet === QUIET_DAYS) t.quiet++; else if (quiet) t.soon++; } t.ratings += rt.n; t.sum += rt.sum; t.ahead += b.ahead; if (b.last > t.last) t.last = b.last; }
-        return { name, state: at.state, why: at.why, pms: at.pms, quiet: quiet || undefined, page: pageOn(holder, name), ratings: rt.n, rating: AVG(rt.sum, rt.n), last: b.last, ahead: b.ahead, bookings: b.n, unit: holder.id !== o.id ? titleOf(holder) : undefined };
+        return { name, state: at.state, why: at.why, pms: at.pms, gone: at.gone, quiet: quiet || undefined, page: pageOn(holder, name, plan), live: seen ? { rating: seen.rating, of: seen.of, n: seen.n, at: seen.at } : undefined, ratings: rt.n, rating: AVG(rt.sum, rt.n), last: b.last, ahead: b.ahead, bookings: b.n, unit: holder.id !== o.id ? titleOf(holder) : undefined };
       }).sort((a, b) => a.name.localeCompare(b.name));
       if (core && g) for (const [n, c] of Object.entries(g.cells)) { const t = sumOf(n); if (c.na) t.na++; if (c.counts) t.expected++; }
       if (core && g) for (const n of g.missing) sumOf(n).missing++;
@@ -1068,6 +1089,44 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   // on multiple cells ... Through a dropdown, I can change all their statuses"). What takes something back (a channel
   // unticked, an override taken away) is confirmed in a second step; an override is taken back by voiding every link that set it.
   const MOST_CELLS = 2000;
+  // What a loop that references @LiveRatings opens (server.js, liveRatingsRun): for every listing Genie is on for, every
+  // channel it is connected to with a page address, the listing that holds the connection and the address. And what it found,
+  // written: a rating that changed, a page found gone, a page back. Written as the loop's writer, who reads these listings.
+  async function liveTargets(me) {
+    const { r, st } = await begin(me);
+    if (!st || !(await ensure(st, ['listings'], 120000))) return null;
+    const { props, units } = propertiesOf(st, await genieOf(st)), plan = await planOf(st, r, me, props, units), out = [];
+    let nopage = 0;
+    for (const o of props) for (const [name, holder] of channelsOf(o, units.get(o.id) || [])) {
+      const cid = plan.byName.get(name); if (!cid) continue;
+      const page = pageOn(holder, name, plan);
+      if (!page || !page.url) { if (chanOf(holder, name, plan).why === 'nopage') nopage++; continue; }      // counted where it is live by its PMS, which is where it needs attention for want of one
+      out.push({ listing: o.handle, title: titleOf(o) || o.handle, holder: holder.id, channel: name, cid, url: page.url, had: plan.seen.live.get(holder.id + '|' + cid) || null, gone: plan.seen.gone.get(holder.id + '|' + cid) || null });
+    }
+    return { targets: out, nopage, K: plan.K };
+  }
+  // found: [{ holder, cid, had, gone, read: { rating, of, n } | null, gone$: what the page said when it is gone | '' }]
+  async function setLive(site, me, found) {
+    const K = await chanIds(); if (!K.live || !K.gone) return { changed: 0, gone: 0, back: 0 };
+    const rows = []; let changed = 0, gone = 0, back = 0;
+    for (const f of found) {
+      if (f.read) {
+        const v = f.read.n ? f.read.rating + '/' + f.read.of : '0/' + f.read.of;
+        if (!f.had || f.had.said !== v || f.had.n !== f.read.n) { if (f.had) rows.push({ t: VOID, d: f.had.link }); rows.push({ t: K.live, a: f.holder, b: f.cid, n: f.read.n, v }); changed++; }
+        if (f.gone) { rows.push({ t: VOID, d: f.gone.link }); back++; }
+      } else if (f.goneSaid && !f.gone) { rows.push({ t: K.gone, a: f.holder, b: f.cid, v: f.goneSaid }); gone++; }
+    }
+    if (!rows.length) return { changed, gone, back };
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+      for (const part of slices(rows, 300)) await client.query(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d, p_num => x.n, p_value => x.v) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint, n bigint, v text) ORDER BY i) x`,
+        [site.id, me.id, JSON.stringify(part.map((x, i) => ({ i, t: x.t, a: x.a ?? null, b: x.b ?? null, d: x.d ?? null, n: x.n ?? null, v: x.v ?? null })))]);
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    log('[channels] the live pages read for member ' + me.id + ': ' + changed + ' ratings changed, ' + gone + ' pages gone, ' + back + ' back, in ' + rows.length + ' chains');
+    return { changed, gone, back };
+  }
   async function setChannels(site, me, body = {}) {
     const { r, st } = await begin(me);
     if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no listings yet: connect a PMS first"));
@@ -1108,13 +1167,26 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       }
       said = { set: to, cells: seen.size, changedCells: todo.length };
     } else if (body.do === 'tasks') return chanTasksMake(site, me, plan, props, units, body);
+    // A page address given by hand (Shervin, 13 December 2026, 11:34 pm: "make sure that you have the listing URL for all the
+    // listings across all the channels"): where the PMS gives none, so the live rating can be read. An empty one takes it back.
+    else if (body.do === 'page') {
+      const o = props.find(p => low(p.handle) === low(String(body.listing || '').replace(/^@/, ''))), cid = N(body.channel), url = String(body.url || '').trim();
+      if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not a listing Genie is on for that you read"));
+      if (!plan.name.has(cid)) throw new Say(Sx('SayThatIsNotAChannel', "That is not a channel"));
+      if (url && (!/^https:\/\/[^\s/]+\.[^\s/]+\S*$/.test(url) || url.length > 600)) throw new Say(Sx('SayAPageAddressStartsWithHttpsAndIsOneLine2hz5', "A page address starts with https:// and is one line"));
+      const holder = channelsOf(o, units.get(o.id) || []).get(plan.name.get(cid)) || o, key = holder.id + '|' + cid, had = plan.seen.page.get(key);
+      if (had && had.url === url) return { ok: true, changed: 0 };
+      for (const d of new Set([...(had ? [had.link] : []), ...(await mineOf(holder.id, cid, [K.page]))])) rows.push({ t: VOID, d });
+      if (url) rows.push({ t: K.page, a: holder.id, b: cid, v: url });
+      said = { page: url || null };
+    }
     else throw new Say(Sx('SaySayWhatToDoActivateCellsOrTasks1kwv', "Say what to do: activate, cells or tasks"));
     if (!rows.length) return { ok: true, changed: 0, ...said };
     const client = await pool.connect();
     try {
       await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-      for (const part of slices(rows, 300)) await client.query(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint) ORDER BY i) x`,
-        [site.id, me.id, JSON.stringify(part.map((x, i) => ({ i, t: x.t, a: x.a ?? null, b: x.b ?? null, d: x.d ?? null })))]);
+      for (const part of slices(rows, 300)) await client.query(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d, p_value => x.v) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint, v text) ORDER BY i) x`,
+        [site.id, me.id, JSON.stringify(part.map((x, i) => ({ i, t: x.t, a: x.a ?? null, b: x.b ?? null, d: x.d ?? null, v: x.v ?? null })))]);
       await client.query('COMMIT');
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
     log('[portfolio] member ' + me.id + (body.do === 'activate' ? ' turned channel ' + said.channel + ' ' + (said.on ? 'on' : 'off') + ' for project ' + plan.project : ' set ' + said.changedCells + ' cells to ' + said.set) + ' in ' + rows.length + ' chains');
@@ -1137,7 +1209,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       if (!o || !name) continue;
       const key = o.id + '|' + cid; if (seen.has(key)) continue; seen.add(key);
       if (opened.has(key)) { had++; continue; }
-      const c = plan.cellOf(o, name), need = !c.na && !plan.offNames.has(name) ? needOn(o, units, name) : null;
+      const c = plan.cellOf(o, name), need = !c.na && !plan.offNames.has(name) ? needOn(o, units, name, plan) : null;
       if (!need) { fine++; continue; }
       todo.push({ o, cid, name, need });
     }
@@ -1163,7 +1235,8 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     for (const t of todo) {
       const place = inert(titleOf(t.o) || t.o.handle), chan = inert(t.name), n = t.need;
       const title = n.kind === 'missing' ? Sx('SayIsNotOn1m1c', "{} is not on {}", place, chan) : n.kind === 'off' ? Sx('SayIsNotLiveOn78tc', "{} is not live on {}", place, chan) : Sx('SayNeedsAttentionOn1i1g', "{} needs attention on {}", place, chan);
-      const why = [n.why === 'inactive' ? Sx('SayItIsInactiveInThePMS7za0', "It is inactive in the PMS.") : n.why === 'unlisted' ? Sx('SayItIsUnlistedInThePMS6jgp', "It is unlisted in the PMS.") : '', n.pms ? Sx('SayThePMSSays4f81', "The PMS says {}.", inert(n.pms)) : '',
+      const why = [n.why === 'inactive' ? Sx('SayItIsInactiveInThePMS7za0', "It is inactive in the PMS.") : n.why === 'unlisted' ? Sx('SayItIsUnlistedInThePMS6jgp', "It is unlisted in the PMS.") : '',
+        n.why === 'nopage' ? Sx('SayItHasNoPageAddressOnSoItsLiveRatingCannotBeR5hwk', "It has no page address on {}, so its live rating cannot be read: add the address in Channels.", chan) : n.why === 'gone' ? Sx('SayItsPageOnWasNotThereWhenItWasLastOpened90n9', "Its page on {} was not there when it was last opened ({}).", chan, inert(n.gone || '')) : '', n.pms ? Sx('SayThePMSSays4f81', "The PMS says {}.", inert(n.pms)) : '',
         n.kind === 'missing' ? Sx('SayConnectItToOrSetTheCellToNotApplicableInChan85md', "Connect it to {}, or set the cell to not applicable in Channels if it does not qualify.", chan) : ''].filter(Boolean).join(' ');
       const text = [title, ...(why ? ['', why] : []), '', '@' + t.o.handle, '@' + (handles.get(t.cid) || t.cid), '@' + (handles.get(K.task) || 'ChannelTask'), '_@' + who.handle].join('\n');
       await tasks.create(site, me, { text, private: true, workspace: ws, importing: !!me.admin });
@@ -1251,6 +1324,6 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;
