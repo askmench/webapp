@@ -1026,7 +1026,9 @@
     if (!t) return closeOnly(tag, '#' + tag + ' does not exist', Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The hashtag may have been renamed or removed."));
     if (t.locked) return closeOnly(tag, '#' + t.hashtag + ' is private', Tx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people."));
     if (t.preparing) return closeOnly(tag, Tx('SayTasksAreBeingPrepared', "Tasks are being prepared"), Tx('SayTryAgainInAMinute2ogv', "Try again in a minute."));
-    const steps = t.steps || [], prog = t.progress, body = rich((t.title ? t.title + '\n' : '') + String(t.text || ''), t.known, t.files), none = '<span class="dim">' + Hx('SayNone', "None") + '</span>', late = !taskClosed(t) && taskGroup(t) === 'past';
+    // the description leaves out a line that only names steps: the checklist below shows each of them (Shervin, 14 December 2026, 3:05 pm)
+    const stepTags = new Set((t.steps || []).map(s => s.hashtag.toLowerCase())), onlySteps = line => { const w = String(line).trim().split(/\s+/).filter(Boolean); return w.length > 0 && w.every(x => stepTags.has(x.replace(/^[+\-!?:;.,|=_~^*]?#/, '').toLowerCase()) && /#/.test(x)); };
+    const steps = t.steps || [], prog = t.progress, body = rich((t.title ? t.title + '\n' : '') + String(t.text || '').split('\n').filter(l => !onlySteps(l)).join('\n').replace(/\n{3,}/g, '\n\n'), t.known, t.files), none = '<span class="dim">' + Hx('SayNone', "None") + '</span>', late = !taskClosed(t) && taskGroup(t) === 'past';
     const when = v => v ? '<time datetime="' + esc(v) + '">' + esc(dueLabel(v)) + '</time><small class="dim">' + esc(v) + '</small>' : none;
     // the same fields as its row in the list, each changed with a press, for whoever may change the task
     const meta = [
@@ -1050,14 +1052,31 @@
     const isOn = s => isDone(s.state);
     const openUnder = i => { let n = 0; for (let j = i + 1; j < steps.length && steps[j].depth > steps[i].depth; j++) if (!steps[i].task && steps[j].in === steps[i].in && !isOn(steps[j])) n++; return n; };
     const nextAt = taskClosed(t) ? -1 : steps.findIndex((s, i) => !isOn(s) && s.may && !(s.task && s.steps && s.steps[0] < s.steps[1]) && !openUnder(i));
-    const step = (s, i) => { const on = isOn(s), left = s.task && s.steps ? s.steps[1] - s.steps[0] : openUnder(i), name = s.title || '#' + s.hashtag, next = i === nextAt;
-      return '<li class="tstep' + (on ? ' on' : s.state === 'Cancelled' ? ' off' : '') + (s.task ? ' sub' : '') + (!s.task && i + 1 < steps.length && steps[i + 1].depth > s.depth ? ' area' : '') + (next ? ' next' : '') + '" style="--d:' + Math.min(6, s.depth - 1) + '"' + (next ? ' data-tnext' : '') + '>'
-        + stateBtn({ state: s.state, on: s.may }, s.hashtag, false, s.task ? '' : s.in, true)
-        + '<div>' + (next ? '<small class="tnext">' + Hx('SayNext', "Next") + '</small>' : '') + (s.task ? '<a href="' + esc(taskHref(s.hashtag)) + '" data-topen="' + esc(s.hashtag) + '">' : '<a href="/' + esc(s.hashtag) + '">') + esc(name) + '</a>'
+    // A step, as a line of a checklist (Shervin, 14 December 2026, 3:05 and 3:07 pm): a box that is checked (Finished) or not
+    // (Pending), its title, then everything it says, its photos and its videos, right there. A press anywhere on it checks it
+    // or takes the check off: nothing on it leads away, but a web address written in it, which opens in a new window. When it
+    // was checked shows beside the box. A step with steps under it (an area, or a task of its own) is checked by itself once
+    // everything under it is, and taken off once something under it is again; every level of a template shows, each under
+    // the one it belongs to.
+    const stepAt = iso => { const d = new Date(iso), h = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); return dayOf(d) === dayOf(new Date()) ? h : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ', ' + h; };
+    const inert = html => html.replace(/<a\b(?![^>]*target="_blank")[^>]*>([\s\S]*?)<\/a>/g, '<span class="tref">$1</span>');
+    const stepBody = s => {
+      const terms = new Set((s.terms || []).map(x => String(x.handle || '').toLowerCase()));
+      const said = String(s.text || '').split('\n').filter(l => { const w = l.trim(), m = /^@([A-Za-z0-9_.]+)(?:\s|$)/.exec(w); return !onlySteps(w) && !(m && terms.has(m[1].toLowerCase())); }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+      const b = rich(said, s.known, s.files, 'task'), html = inert(b.html).replace(/<p>\s*<\/p>/g, '').trim(), media = b.media && b.media.length ? mediaOf({ files: b.media }, b.media) : '';
+      return html || media ? '<div class="tckbody text">' + html + media + '</div>' : '';
+    };
+    const step = (s, i) => { const on = isOn(s), kids = i + 1 < steps.length && steps[i + 1].depth > s.depth, name = s.title || '#' + s.hashtag, next = i === nextAt, can = !!s.may && !kids;
+      const why = kids ? Tx('SayCheckedByItselfOnceEverythingUnderItIsChecke2yoj', "Checked by itself once everything under it is checked") : !s.may ? Tx('SayOnlyThePeopleThisTaskIsGivenToChangeItsStatu2pu3', "Only the people this task is given to change its status") : on ? Tx('SayPressToTakeTheCheckOff', "Press to take the check off") : Tx('SayPressToCheckIt', "Press to check it");
+      return '<li class="tstep tck' + (on ? ' on' : '') + (s.state === 'Cancelled' ? ' off' : '') + (kids ? ' area' : '') + (can ? ' can' : '') + (next ? ' next' : '') + '" style="--d:' + Math.min(6, s.depth - 1) + '"' + (next ? ' data-tnext' : '')
+        + (can ? ' data-tck="' + esc(s.hashtag) + '"' + (s.task ? ' data-tsub="1"' : ' data-tin="' + esc(s.in) + '"') : '') + ' title="' + esc(why) + '">'
+        + '<span class="tckside"><input type="checkbox" class="tckbox"' + (on ? ' checked' : '') + (can ? '' : ' disabled') + ' aria-label="' + esc(name) + '">'
+        + (on && s.at ? '<time class="tckat" datetime="' + esc(s.at) + '" title="' + esc(new Date(s.at).toLocaleString() + (s.by ? ' · @' + s.by.handle : '')) + '">' + esc(stepAt(s.at)) + '</time>' : '') + '</span>'
+        + '<div class="tckmain"><b class="tcktitle">' + esc(name) + '</b>' + (next ? '<small class="tnext">' + Hx('SayNext', "Next") + '</small>' : '')
+        + (s.state === 'Cancelled' ? '<small class="dim">' + esc(W('Cancelled')) + '</small>' : '')
         + (s.terms || []).map(x => '<small class="dim tterm" title="' + esc(x.name) + '">' + coverIcon(x.cover, 'tag') + esc(termSays(x)) + '</small>').join('')
-        + (s.task ? (s.steps ? '<small class="tprog' + (left ? '' : ' all') + '" title="' + Hx('SayItsOwnStepsDone', "Its own steps done") + '">' + icon('list-check') + s.steps[0] + '/' + s.steps[1] + '</small>' : '')
-            + (s.due ? '<small class="' + (!on && s.state !== 'Cancelled' && taskGroup(s) === 'past' ? 'late' : 'dim') + '">' + esc(dueLabel(s.due)) + '</small>' : '') : '')
-        + (s.by && s.state !== 'Pending' ? '<small class="' + (s.state === 'Working' ? 'tworking' : 'dim') + '"' + (s.at ? ' title="' + esc(new Date(s.at).toLocaleString()) + '"' : '') + '>' + Hx('SayBy91sr', "{} by @{} · {}", '' + (s.clock ? '<i class="tdot"></i>' : '') + (esc(W(s.state))), esc(s.by.handle), (s.at ? esc(new Date(s.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })) + ', ' : '') + ago(s.at)) + '</small>' : '') + '</div></li>'; };
+        + (s.task && s.due ? '<small class="' + (!on && s.state !== 'Cancelled' && taskGroup(s) === 'past' ? 'late' : 'dim') + '">' + esc(dueLabel(s.due)) + '</small>' : '')
+        + stepBody(s) + '</div></li>'; };
     const whenAgo = h => '<time class="dim" datetime="' + esc(h.time) + '" title="' + esc(new Date(h.time).toLocaleString()) + '">' + ago(h.time) + '</time>';
     const did = h => h.what === 'created' ? 'wrote the task' : h.what === 'edited' ? 'changed the task' : h.what === 'comment' ? 'commented'
       : h.what === 'state' ? Hx('SaySetItTo31po', "set it to {}", '<b>' + (esc(W(h.state))) + '</b>')
@@ -1066,7 +1085,7 @@
     // (a step is added by a line in the post itself, through Edit, as the description says: so no box adds one here)
     const stepsSec = steps.length || t.hidden ? '<section class="tsec tstepsec"><h3>' + Hx('SaySteps', "Steps") + (prog ? ' <span>' + Hx('SayOf0d97', "{} of {}", (prog[0]), (prog[1])) + '</span>' : '') + '</h3>'
       + (prog ? '<div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="' + prog[1] + '" aria-valuenow="' + prog[0] + '" aria-label="' + Hx('SayStepsDone', "Steps done") + '"><i style="width:' + Math.round(100 * prog[0] / prog[1]) + '%"></i></div>' : '')
-      + (prog && !taskClosed(t) ? '<p class="hint">' + (prog[0] < prog[1] ? Hx('SaySetToWhatHasNothingUnderItWhatIsAboveItIsFin5l3i', "Set to {} what has nothing under it: what is above it is finished by itself once everything under it is done, and so is this task. {} still to do.", esc(W('Finished')), (prog[1] - prog[0])) : Hx('SayEveryStepIsDoneTheTaskCanBeFinishedNow9ch9', "Every step is done: the task can be finished now.")) + '</p>' : '')
+      + (prog && !taskClosed(t) ? '<p class="hint">' + (prog[0] < prog[1] ? Hx('SayCheckWhatHasNothingUnderItWhatIsAboveItIsChe9kee', "Check what has nothing under it: what is above it is checked by itself once everything under it is, and so is this task. {} still to do.", (prog[1] - prog[0])) : Hx('SayEveryStepIsDoneTheTaskCanBeFinishedNow9ch9', "Every step is done: the task can be finished now.")) + '</p>' : '')
       + (steps.length ? '<ul class="tsteps">' + steps.map(step).join('') + '</ul>' : '')
       + (t.hidden ? '<p class="hint">' + icon('lock') + ' ' + (t.hidden === 1 ? Hx('SayOneMoreStepIsATaskYouCannotOpenItIsFinishedB8vt3', "One more step is a task you cannot open. It is finished before this task can be.") : Hx('SayMoreStepsAreTasksYouCannotOpenTheyAreFinishe400f', "{} more steps are tasks you cannot open. They are finished before this task can be.", t.hidden)) + '</p>' : '')
       + '</section>' : '';
@@ -1144,6 +1163,25 @@
     await taskAfter();
     return true;
   }
+  // A line of a task's checklist checked, or its check taken off: Finished or Pending, nothing between (Shervin, 14 December
+  // 2026, 3:05 pm: "They would either be checked or unchecked"). A press anywhere on the line does it, but on a web address,
+  // a photo or a video, which do what they do; the time shows beside the box at once, then the task is read back.
+  document.addEventListener('click', async e => {
+    const li = e.target.closest && e.target.closest('#tdlg li.tck[data-tck]'); if (!li) return;
+    const box = li.querySelector('.tckbox'); if (!box || box.disabled) return;
+    if (e.target !== box) {
+      if (e.target.closest('a, button, video, audio, input, select, textarea, figure')) return;
+      if (window.getSelection && String(window.getSelection()).length) return;      // words being selected, to copy
+      if (li.dataset.busy) return;
+      box.checked = !box.checked;
+    } else if (li.dataset.busy) { e.preventDefault(); return; }
+    const on = box.checked, side = li.querySelector('.tckside'), was = side.querySelector('.tckat');
+    li.dataset.busy = '1'; li.classList.toggle('on', on); if (was) was.remove();
+    if (on) side.insertAdjacentHTML('beforeend', '<time class="tckat">' + esc(new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })) + '</time>');
+    const state = on ? 'Finished' : 'Pending';
+    try { await taskSet(li.dataset.tsub ? { task: li.dataset.tck, state } : { task: li.dataset.tin, step: li.dataset.tck, state }); }
+    finally { delete li.dataset.busy; }
+  });
   // A task nobody has taken, taken by the reader; or one given to them, stepped off: written, then read back
   async function taskGive(tag, what) {
     const r = await post('/api/tasks/assign', { task: tag, [what]: true }).catch(() => null);

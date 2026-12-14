@@ -4496,3 +4496,25 @@ dialog.chdlg { white-space: normal; }
 .chatolder[data-inmore].busy .btn { display: none; }
 .mmain > .pageload { min-height: 40vh; }
 .mcols.f2 .intop, .mcols.f2 .inprop, .mcols.f2 .ingroup span { display: none; }
+/* A task's steps as a checklist (Shervin, 14 December 2026, 3:05 and 3:07 pm): a box, the time it was checked under it,
+   the title and the step's own words, photos and videos; a press anywhere on the line checks it */
+.tstep.tck { grid-template-columns: 52px minmax(0, 1fr); gap: 4px; padding: 8px 8px 8px calc(var(--d, 0) * 24px + 4px); border-radius: 10px; }
+.tstep.tck.can { cursor: pointer; }
+.tstep.tck.can:hover { background: var(--hover); }
+.tstep.tck.next:hover { background: color-mix(in srgb, var(--accent, #1d9bf0) 14%, transparent); }
+.tstep.tck + .tstep.tck { margin-top: 2px; }
+.tckside { display: grid; justify-items: center; gap: 3px; padding-top: 1px; }
+.tckbox { width: 20px; height: 20px; margin: 0; accent-color: var(--green); cursor: pointer; }
+.tckbox:disabled { cursor: default; opacity: .75; }
+.tckat { font-size: 11px; line-height: 1.2; color: var(--muted); opacity: .8; white-space: nowrap; text-align: center; }
+.tstep.tck > .tckmain { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding-top: 0; min-width: 0; }
+.tcktitle { font-weight: 600; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.tstep.tck.area .tcktitle { font-weight: 700; }
+.tstep.tck.on .tcktitle, .tstep.tck.off .tcktitle { color: var(--muted); text-decoration: line-through; }
+.tckbody { flex: 1 1 100%; min-width: 0; margin-top: 2px; font-size: 14px; color: var(--ink); }
+.tstep.tck.on .tckbody { color: var(--muted); }
+.tckbody p { margin: 0 0 6px; }
+.tckbody p:last-child { margin-bottom: 0; }
+.tckbody .tref { color: var(--muted); }
+.tckbody a[target="_blank"] { color: var(--blue); text-decoration: underline; }
+.tckbody .media { margin-top: 8px; max-width: 420px; }

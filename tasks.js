@@ -437,7 +437,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       return !c ? null : { hashtag: c.hashtag, title: c.title, depth: x.depth, in: tagOf(x.in), task: x.task || undefined, may: (x.task ? !!(d && d.on) : onOf(x.in)) || undefined,
         state: l ? l.state : 'Pending', by: l ? who.get(l.by) : undefined, at: l ? l.at : undefined,
         due: d && d.due ? d.due : undefined, steps: d ? d.steps : undefined, clock: d && d.tracked && d.tracked.live.length ? { mine: !!d.tracked.mine } : undefined,
-        terms: termsIn(terms, c.text) };
+        terms: termsIn(terms, c.text),
+        // its own words, photos and videos, shown in the checklist itself (Shervin, 14 December 2026, 3:05 pm: "show the entire
+        // step right there without them having to go further down")
+        text: c.text || '', known: c.known, files: c.files && c.files.length ? c.files : undefined };
     }).filter(Boolean);
     const own = states.get(String(row.id) + ':' + String(row.id));
     // the tasks it is a step of: every task that leads straight to it and that this member may open
