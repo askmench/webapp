@@ -597,10 +597,13 @@
   // stood, and is the only way a task is done). `small`: its picture alone, with its name to read on hover
   const stateBtn = (t, tag, both, inTask, small) => ('<button type="button" class="tstate s-' + t.state.toLowerCase() + (small ? ' tsmall' : '') + (t.tracked && t.tracked.mine ? ' on' : '') + '" data-tstate="' + esc(tag) + '"' + (inTask ? ' data-tin="' + esc(inTask) + '"' : '') + (small && t.on ? ' title="' + esc(W(t.state)) + '"' : '') + ' data-now="' + esc(t.state) + '"' + (t.tracked && t.tracked.mine ? ' data-mine="1"' : '') + ' aria-haspopup="menu" aria-expanded="false"'
     + ' aria-label="' + esc(W('TaskStatus') + ': ' + W(t.state)) + '"' + (t.on ? '' : ' disabled title="' + (t.unassigned ? Hx('SayNobodyHasTakenThisTaskYet', "Nobody has taken this task yet") : Hx('SayOnlyThePeopleThisTaskIsGivenToChangeItsStatu2pu3', "Only the people this task is given to change its status")) + '"') + '>' + (t.tracked && t.tracked.mine ? '<i class="tdot"></i>' : stateIcon(t.state)) + '<span>' + esc(W(t.state)) + '</span></button>');
-  // two faces, then how many more (Shervin, 9 December); in a row of the list one face, where the check stood, and how many more on it (13 December)
-  const peopleOf = (list, faces = 2) => '<span class="tppl' + (faces === 1 ? ' one' : '') + '"' + (faces === 1 && list.length > 1 ? ' title="' + esc(list.map(u => (u.name || u.handle) + ' @' + u.handle).join(', ')) + '"' : '') + '>'
-    + list.slice(0, faces).map(u => '<span class="tper"' + (faces === 1 && list.length > 1 ? '' : ' title="' + esc((u.name || u.handle) + ' @' + u.handle) + '"') + '>' + avatar(u, 's') + '</span>').join('')
-    + (list.length > faces ? '<i>+' + (list.length - faces) + '</i>' : '') + '</span>';
+  // two faces, then how many more (Shervin, 9 December). In a row of the list, where the check stood (13 December): one face,
+  // and from 11:52 pm "if there are two or even three users, show them all in a vertical alignment": up to three, one above
+  // the other, and under them how many more. Resting on them names everyone.
+  const peopleOf = (list, faces = 2) => { const stack = faces === 'stack', most = stack ? 3 : faces, joint = (stack || faces === 1) && list.length > 1;
+    return '<span class="tppl' + (stack ? ' stack' + (list.length > 1 ? ' many' : '') : faces === 1 ? ' one' : '') + '"' + (joint ? ' title="' + esc(list.map(u => (u.name || u.handle) + ' @' + u.handle).join(', ')) + '"' : '') + '>'
+      + list.slice(0, most).map(u => '<span class="tper"' + (joint ? '' : ' title="' + esc((u.name || u.handle) + ' @' + u.handle) + '"') + '>' + avatar(u, 's') + '</span>').join('')
+      + (list.length > most ? '<i>+' + (list.length - most) + '</i>' : '') + '</span>'; };
   // a workspace under its own picture: an emoji or a photo once its maker gave it one, the folder until then
   const wsIcon = w => { const c = String((w && w.cover) || '').trim();
     return /^(https:\/\/|\/)\S+$/.test(c) ? '<img class="wsi" src="' + esc(c) + '" alt="" loading="lazy">'
@@ -646,7 +649,7 @@
     // check stood, under who it is given to (7:00 pm: no check at all, a task is done by its status alone), then the
     // dates, the time and the project, on the second, in one line and all of it gray
     return '<li class="trow' + (t.state === 'Finished' ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + '" data-task="' + esc(t.hashtag) + '">'
-      + '<span class="tp">' + fieldCell(t, 'people', false, false, 1) + '</span>'
+      + '<span class="tp">' + fieldCell(t, 'people', false, false, 'stack') + '</span>'
       + '<span class="tt"><a href="' + esc(taskHref(t.hashtag)) + '" data-topen="' + esc(t.hashtag) + '">' + esc(t.title || '#' + t.hashtag) + '</a>'
         + (t.steps ? '<small class="tprog' + (t.steps[0] === t.steps[1] ? ' all' : '') + '" title="' + Hx('SayStepsDone', "Steps done") + '">' + icon('list-check') + t.steps[0] + '/' + t.steps[1] + '</small>' : '')
         + (t.under ? '<small class="tpar" title="' + Hx('SayAStepOfThisTask', "A step of this task") + '">↳ <a href="' + esc(taskHref(t.under.hashtag)) + '" data-topen="' + esc(t.under.hashtag) + '">' + esc(t.under.title || '#' + t.under.hashtag) + '</a></small>' : '')

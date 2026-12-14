@@ -4153,8 +4153,22 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
 .tmain .tlist .trow > .tinfo .tstate:not([disabled]):hover * { color: var(--ink); }
 .tmain .tlist .trow > .tinfo .tdot { background: var(--muted); }
 .tmain .tlist .trow > .tinfo :is(img, .cve, .wse) { filter: grayscale(1); }
-.tmain .tlist .trow > .tinfo > span.tw { overflow: hidden; }
-.tmain .tlist .trow > .tinfo > span.tw > .tcell { max-width: 100%; }
+/* 11:52 pm: "for the second line where the status, the due date, and the project exist, you're maximizing and using 100% of
+   the width available ... You can show as much of the project as possible". The project takes all the room the status, the
+   dates and the time leave, at every width (the old table's rules hid it under 790 pixels), and is cut only at the line's end. */
+.tmain .tlist .trow > .tinfo > span.tw { display: inline-flex; flex: 1 1 0; min-width: 0; }
+.tmain .tlist .trow > .tinfo > span.tw:has(> .tcell.none) { display: none; }
+.tmain .tlist .trow > .tinfo > span.tw > .tcell { max-width: calc(100% + 6px); min-width: 0; }
+.tmain .tlist .trow > .tinfo > span.tw > .tcell > span:not(.wsi) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tmain .tlist .trow > .tinfo > span.tw > .tcell > .wsi { flex: none; }
+/* who it is given to, where the check stood: two or three faces one above the other, the more under them (11:52 pm) */
+.tmain .tlist .trow > .tp:has(.tppl.many) { height: auto; }
+.tmain .tlist .trow > .tp > .tcell:has(.tppl.many) { height: auto; padding: 2px 0; border-radius: 15px; }
+.tmain .tlist .trow > .tp .tppl.stack { display: flex; flex-direction: column; align-items: center; }
+.tmain .tlist .trow > .tp .tppl.stack .av.s { width: 26px; height: 26px; font-size: 10px; }
+.tmain .tlist .trow > .tp .tppl.stack.many .av.s { width: 22px; height: 22px; font-size: 9px; }
+.tmain .tlist .trow > .tp .tppl.stack.many .tper + .tper { margin-top: -5px; }
+.tmain .tlist .trow > .tp .tppl.stack > i { margin: 1px 0 0; font: 600 9.5px/12px var(--mono); font-style: normal; color: var(--muted); }
 
 /* a step's status in a task's window, where its check stood: its picture alone, its name on hover and to a screen reader */
 .tstep > .tstate.tsmall { position: relative; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); }
