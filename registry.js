@@ -509,6 +509,20 @@ WANT.push(
   { handle: 'ListingChannels', name: 'Channels', cover: 'far fa-tower-broadcast', by: 'Shervin',
     bio: 'The channels each of your Genie listings is live on: Airbnb, Booking.com, Vrbo and the rest. For each listing, every channel it is connected to, whether it is live there and taking reservations, its page and its rating on that channel. Its number is every live channel of every Genie listing, added up: the more it grows, the more your listings are seen.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  // What each channel is expected of (Shervin, 13 December 2026, 10:37 pm; portfolio.js planOf): a channel ticked for a
+  // project, a cell set N/A or counted by hand, and the room types a channel takes. The first three are hidden types.
+  { handle: 'ChannelActivated', name: 'Channel Activated', cover: 'far fa-square-check', by: 'Shervin',
+    bio: 'A channel a project expects its Genie listings on: a link from the project (a member\'s own user for their personal one) to the channel, written by a member who reads that project\'s connections. Every listing that qualifies is then expected to be live on it, and one missing from it counts against the Channels score. Ticked in the Channels app; unticking is confirmed in a second step. One of the hidden types.',
+    under: [['ListingChannels', 1], 'Follows', 'HiddenTransaction'] },
+  { handle: 'ChannelNotApplicable', name: 'Not Applicable on a Channel', cover: 'far fa-ban', by: 'Shervin',
+    bio: 'A listing that does not qualify for a channel, as a member says (an Airbnb listing with no active license, say): a link from the listing to the channel, written by a member who reads the listing. That cell of the Channels grid shows N/A and counts nowhere. Set from the cell in the Channels app; taken back in a second step. One of the hidden types.',
+    under: [['ListingChannels', 2], 'Follows', 'HiddenTransaction'] },
+  { handle: 'ChannelApplicable', name: 'Applicable on a Channel', cover: 'far fa-circle-check', by: 'Shervin',
+    bio: 'A listing that qualifies for a channel even where the channel\'s own rule says it does not (a room type the channel does not take): a link from the listing to the channel, written by a member who reads the listing. That cell counts like any other. Set from the cell in the Channels app; taken back in a second step. One of the hidden types.',
+    under: [['ListingChannels', 3], 'Follows', 'HiddenTransaction'] },
+  { handle: 'ChannelAccepts', name: 'Channel Takes Only', cover: 'far fa-filter', by: 'Shervin',
+    bio: 'The room types a channel takes: a link from the channel to each room type it accepts. A listing whose room type is none of them is not applicable on that channel by itself, and its cell in the Channels grid shows N/A, unless a member says it is applicable. Vrbo takes only entire homes, so a private room is N/A there.',
+    under: [['ListingChannels', 4], 'Follows'] },
   // Shervin, 10 December, 1:05 am: one public page to share with an AI that joins the work (relaunch.js)
   { handle: 'Relaunch', name: 'Relaunch', cover: 'far fa-rocket-launch', by: 'Shervin',
     bio: 'A briefing for whoever joins the work, an AI or a person: what Mench is, the rules it is built by, how to read and write it, how private values are kept, what the connectors are and what is still open. Open to everyone, with nothing private in it. As plain text at /relaunch.md.',
@@ -947,19 +961,26 @@ async function place(pool, { domain, creator, pairs = PLACE, log = () => {} }) {
 // brought in through PMS Importer there is placed under @TalkToGenieAI (pms.js).
 const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'SuperhostManagement', 'Block', 'Shervin'], ['apps', 'SuperhostManagement', 'Block', 'Shervin'], ['PMSImporter', 'TalkToGenieAI', 'Follow', 'Shervin'],
   // the four apps in the left menu: on Talk to Genie, as Connectors is, and of Shervin's own wherever he is (9 December, 9:35 pm)
-  ...['Listings', 'People', 'Reservations', 'Channels'].flatMap(h => [[h, 'TalkToGenieAI', 'Follow', 'Shervin'], [h, 'Shervin', 'Follow', 'Shervin']])];
+  ...['Listings', 'People', 'Reservations', 'Channels'].flatMap(h => [[h, 'TalkToGenieAI', 'Follow', 'Shervin'], [h, 'Shervin', 'Follow', 'Shervin']]),
+  // Shervin, 13 December 2026, 10:37 pm: "VRBO only accepts entire house listings. If it's a private room in a homestay, that
+  // listing does not qualify for VRBO." The channel (born @VRBO, named Vrbo) takes the room type an import named Entire
+  // Home/Apt: a link of the type @ChannelAccepts from the channel to it. Where the room type was never imported, nothing is written.
+  ['VRBO', 'RoomTypeEntireHomeApt', 'ChannelAccepts', 'Shervin']];
 const TYPES = { Block: 3484679, Follow: 3453406 };
 async function link(pool, { domain, creator, links = LINK, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
   for (const [to, from, kind, who] of links) {
     const [a] = await q(`SELECT id, handle FROM mench.users u WHERE ${NAMED}`, [to]), [b] = await q(`SELECT id, handle FROM mench.users u WHERE ${NAMED}`, [from]);
     if (!a || !b) { log('no ' + kind + ' from @' + from + ' to @' + to + ': ' + (!a ? '@' + to : '@' + from) + ' is not on the ledger'); continue; }
-    if ((await q(`SELECT 1 FROM mench.chains c WHERE c.type = $3 AND c.user_in = $1 AND c.user_out = $2 AND c.post_in IS NULL AND c.post_out IS NULL LIMIT 1`, [a.id, b.id, TYPES[kind]])).length) continue;
+    // a type other than these two is a user of the ledger, by the handle it was born with
+    const type = TYPES[kind] || Number(((await q(`SELECT id FROM mench.users u WHERE ${NAMED}`, [kind]))[0] || {}).id) || 0;
+    if (!type) { log('no ' + kind + ' from @' + from + ' to @' + to + ': the type @' + kind + ' is not on the ledger'); continue; }
+    if ((await q(`SELECT 1 FROM mench.chains c WHERE c.type = $3 AND c.user_in = $1 AND c.user_out = $2 AND c.post_in IS NULL AND c.post_out IS NULL LIMIT 1`, [a.id, b.id, type])).length) continue;
     const [by] = who ? await q(`SELECT id FROM mench.users u WHERE ${NAMED}`, [who]) : [];
     const client = await pool.connect();
     try {
       await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-      await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [domain, by ? by.id : creator, TYPES[kind], a.id, b.id]);
+      await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [domain, by ? by.id : creator, type, a.id, b.id]);
       await client.query('COMMIT'); made.push([kind, b.handle, a.handle]);
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }

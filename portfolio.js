@@ -45,7 +45,7 @@ const words = s => low(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').split(/\s+/)
 const PEOPLE = ['Guests', 'TeamUsers', 'HomeOwners', 'Vendors', 'PhoneBook'];
 // what each app reads of each kind, by the keys the model gives its fields and choices (pmsmodel.js)
 const SECTIONS = {
-  listings: { kinds: ['Listings'], choices: ['ListingTags', 'ListingType', 'Channels', 'PropertyType'],
+  listings: { kinds: ['Listings'], choices: ['ListingTags', 'ListingType', 'Channels', 'PropertyType', 'RoomType'],      // (the room type: whether a channel that takes only some of them takes the listing, 13 December 2026)
     fields: ['Nickname', 'Title', 'Picture', 'Address', 'City', 'State', 'Country', 'Bedrooms', 'Bathrooms', 'Accommodates', 'Active', 'Listed', 'BasePrice', 'Currency', 'AirbnbLink', 'BookingLink', 'VrboLink', 'CreatedAt', 'ChannelStatus'] },
   people: { kinds: PEOPLE, choices: [], fields: ['FullName', 'Email', 'Phone', 'Picture', 'City', 'Country', 'Company', 'JobTitle', 'BusinessName'] },
   bookings: { kinds: ['Reservations'], choices: ['ReservationStatus', 'Channels'],
@@ -850,7 +850,8 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
      brought a reservation and how many confirmed stays are still ahead. `missing`: the channels other properties are
      on and this one is not. */
   const QUIET_DAYS = 90;
-  const pageOn = (o, c) => { const v = c === 'Airbnb' ? o.f.AirbnbLink : c === 'Booking.com' ? o.f.BookingLink : c === 'VRBO' ? o.f.VrboLink : ''; return /^https:\/\//.test(v || '') ? { url: v } : v ? { id: String(v).replace(/^ID:\s*/, '') } : null; };
+  // (by the site's name with its marks taken out: the ledger names Vrbo as it is spelled, not as the import wrote it)
+  const pageOn = (o, c) => { const k = siteKey(c), v = k === 'airbnb' ? o.f.AirbnbLink : k === 'bookingcom' ? o.f.BookingLink : k === 'vrbo' ? o.f.VrboLink : ''; return /^https:\/\//.test(v || '') ? { url: v } : v ? { id: String(v).replace(/^ID:\s*/, '') } : null; };
   // the properties Genie is on for, each with its units, and every listing of them by the property it counts for
   function propertiesOf(st, on) {
     const props = [...st.objs.values()].filter(o => { if (o.kind !== 'Listings' || !on.has(o.id)) return false; const p = parentOf(st, o); return !(p && on.has(p.id)); });
@@ -880,12 +881,88 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   // A property counts when Genie is on for it and its PMS has it active and listed (Shervin, 13 December 2026, 7:25 pm). The
   // rest are tucked away under the grid: shown when asked for, with no expectation on them, and counted nowhere.
   const counts_ = o => yes(o.f.Active) === true && yes(o.f.Listed) === true;
+  /* What each channel is expected of (Shervin, 13 December 2026, 10:37 pm): "a checkbox underneath each channel ... when I
+     activate a channel, it's expecting all the listings that qualify for that channel to be connected to that channel",
+     and per cell "a customized override of whether that particular cell is not applicable, which means it would not count
+     towards the overall channel data ... If it's a dash, it means that it's missing, so that missing is going to count
+     towards the stats, but the N/A would not ... automatically, the listing should apply N/A to, for example, VRBO
+     listings that are not entire homes". Three hidden types and one rule, each a user on the ledger (registry.js):
+       @ChannelActivated      a link from the project the member is in (their own user for their personal one) to the
+                              channel, written by a member who reads that project's connections
+       @ChannelNotApplicable  a link from a property to a channel: N/A there, whatever the rule says
+       @ChannelApplicable     a link from a property to a channel: it counts there, whatever the rule says
+       @ChannelAccepts        a link from a channel to each room type it takes. A property whose room type (its own, else
+                              its units') is none of them is N/A there by itself. Vrbo takes Entire Home/Apt.
+     A link a member wrote counts when they read one of the connections that keep the property (or, for a channel, one of the
+     project's), as Genie's switch. With no channel activated yet, the channels a property is connected to are what is
+     counted, as before; once one is, only the activated ones are, on every property that qualifies. */
+  let chk = { at: 0, ids: null };
+  async function chanIds() {
+    if (!chk.ids || Date.now() - chk.at > 600000) { const got = await born.idsOf(q, ['ChannelActivated', 'ChannelNotApplicable', 'ChannelApplicable', 'ChannelAccepts']).catch(() => ({}));
+      chk = { at: Date.now(), ids: { on: N(got.channelactivated), na: N(got.channelnotapplicable), yes: N(got.channelapplicable), takes: N(got.channelaccepts) } }; }
+    return chk.ids;
+  }
+  async function planOf(st, r, me, props, units) {
+    const K = await chanIds(), E = await engine.ids(), opts = await optionsOf(st, E), project = N(r.workspace) || me.id;
+    const byName = new Map(), name = new Map(), rooms = new Map();      // the channels by name and by id; the room types by id
+    for (const [id, o] of opts) { if (o.choice === 'Channels') { if (!byName.has(o.name)) byName.set(o.name, id); name.set(id, o.name); } else if (o.choice === 'RoomType') rooms.set(id, o.name); }
+    const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers)); return reads.get(by); };
+    const on = new Map();                                    // channel id → the links that activated it for this project
+    if (K.on) for (const l of await q(`SELECT l.id, l.user_out, l.creator FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [project, K.on])) {
+      const c = N(l.user_out); if (!name.has(c)) continue;
+      const can = await readsOf(N(l.creator)); if (!st.keepers.some(k => can.has(k))) continue;
+      on.set(c, [...(on.get(c) || []), N(l.id)]);
+    }
+    const set = new Map();                                   // property id|channel id → { kind: 'na' | 'yes', links }: the newest stands
+    const kinds = [K.na, K.yes].filter(Boolean), ids = props.map(o => o.id);
+    if (kinds.length && ids.length) for (const l of await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.creator FROM mench.links l WHERE l.type = ANY($1::bigint[]) AND l.user_in = ANY($2::bigint[]) AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [kinds, ids])) {
+      const o = st.objs.get(N(l.user_in)); if (!o) continue;
+      const can = await readsOf(N(l.creator)); if (![...o.keepers].some(k => can.has(k))) continue;
+      const key = o.id + '|' + N(l.user_out), had = set.get(key) || { links: [] };
+      had.links.push(N(l.id)); had.kind = N(l.type) === K.na ? 'na' : 'yes'; set.set(key, had);
+    }
+    const takes = new Map();                                 // channel id → the room types it takes
+    // (asked by the channels themselves, which the index of what stands under a user finds at once: links have no index by type)
+    if (K.takes && name.size) for (const l of await q(`SELECT l.user_in, l.user_out FROM mench.links l WHERE l.user_in = ANY($2::bigint[]) AND l.type = $1 AND l.user_out IS NOT NULL AND ${LIVE('l')}`, [K.takes, [...name.keys()]])) {
+      const c = N(l.user_in); if (!takes.has(c)) takes.set(c, new Set()); takes.get(c).add(N(l.user_out)); }
+    const roomId = new Map([...rooms].map(([id, n]) => [low(n), id]));
+    const roomsOf = o => { const own = o.o.RoomType || []; return own.length ? own : [...new Set((units.get(o.id) || []).flatMap(u => u.o.RoomType || []))]; };
+    // the rule of a channel on a property: true where it takes none of the property's room types (a property whose room type is not known qualifies)
+    const ruled = (o, c) => { const t = takes.get(c); if (!t || !t.size) return false; const has = roomsOf(o).map(n => roomId.get(low(n))).filter(Boolean); return has.length > 0 && !has.some(x => t.has(x)); };
+    // a cell: { na: 'set' | 'rule' | '', forced: a member said it counts, rule: the channel's rule would make it N/A }
+    const cellOf = (o, chan) => { const c = byName.get(chan); if (!c) return { na: '' }; const s = set.get(o.id + '|' + c), rule = ruled(o, c);
+      return s && s.kind === 'na' ? { na: 'set', rule } : s && s.kind === 'yes' ? { na: '', forced: true, rule } : { na: rule ? 'rule' : '', rule }; };
+    const onNames = new Set([...on.keys()].map(c => name.get(c)));
+    return { K, project, byName, name, rooms, on, onNames, set, takes, cellOf, roomsOf, any: on.size > 0 };
+  }
+  // The score: of the cells that count on the properties that count, how many are live. A cell counts where it is not N/A,
+  // and, once any channel is activated, where its channel is; before that, where the property is connected to it.
+  // { total, of, each: property id → { live, need, missing, cells: name → { counts, na, forced, rule } } }
+  function grade(st, plan, props, units) {
+    const each = new Map(), names = new Set(plan.onNames);
+    const conns = props.filter(counts_).map(o => { const ch = new Map([...channelsOf(o, units.get(o.id) || [])].map(([name, holder]) => [name, chanOf(holder, name)])); for (const n of ch.keys()) names.add(n); return [o, ch]; });
+    let total = 0, of = 0;
+    for (const [o, ch] of conns) {
+      const cells = {}, missing = []; let live = 0, need = 0;
+      for (const n of names) {
+        const c = plan.cellOf(o, n), at = ch.get(n), counts = !c.na && (plan.any ? plan.onNames.has(n) : !!at);
+        cells[n] = { counts, na: c.na || undefined, forced: c.forced || undefined, rule: c.rule || undefined };
+        if (!counts) continue;
+        of++;
+        if (at && at.state === 'live') live++; else { need++; if (!at) missing.push(n); }
+      }
+      total += live;
+      each.set(o.id, { live, need, missing, cells });
+    }
+    return { total, of, names, each };
+  }
   async function exposure(me, opts = {}) {
     const { r, st } = await begin(me);
     if (!st) return { ok: true, none: true };
     if (!(await ensure(st, ['listings']))) return waiting(st);
     const booked = await ensure(st, ['bookings'], 2500);      // the reservations say which channels bring them; without them yet, the page says so and asks again
     const on = await genieOf(st), { props, units, mine } = propertiesOf(st, on), today = day(opts.day) || vancouverDay();
+    const plan = await planOf(st, r, me, props, units), score = grade(st, plan, props, units);
     const since = new Date(Date.parse(today + 'T00:00:00Z') - QUIET_DAYS * 86400000).toISOString().slice(0, 10);
     const key = (id, c) => id + '|' + low(c), came = new Map(); let anyBooking = false;
     if (booked) for (const o of st.objs.values()) {
@@ -893,35 +970,99 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       const p = o.rel.map(id => mine.get(id)).find(Boolean), c = (o.o.Channels || [])[0], status = low((o.o.ReservationStatus || [])[0] || '');
       if (!p || !c || !isBooked(status)) continue;
       anyBooking = true;
-      const t = came.get(key(p.id, c)) || { last: '', ahead: 0, n: 0 }, at = day(o.f.BookedAt) || day(o.f.CheckInDate), out = day(o.f.CheckOutDate);
+      const t = came.get(key(p.id, c)) || { last: '', ahead: 0, n: 0, list: [] }, at = day(o.f.BookedAt) || day(o.f.CheckInDate), out = day(o.f.CheckOutDate);
       t.n++; if (at && at > t.last && at <= today) t.last = at; if (CONFIRMED.has(status) && out && out > today) t.ahead++;
+      // for a quick look from the cell (Shervin, 13 December 2026, 10:38 pm): "the last three reservations of that channel and
+      // the listing, with simply the dates, the guest name, and the total of the reservation"; the latest booked first
+      t.list.push({ h: o.handle, at, in: day(o.f.CheckInDate), out, guest: o.f.GuestName || '', total: totalOf(o.f), cur: o.f.Currency || '', status: (o.o.ReservationStatus || [])[0] || '' });
       came.set(key(p.id, c), t);
     }
+    for (const t of came.values()) { t.list.sort((a, b) => (b.at || '').localeCompare(a.at || '') || (b.in || '').localeCompare(a.in || '')); t.list = t.list.slice(0, 3); }
     const rated = new Map(), all = new Map();                // property and channel → { n, sum }; property → { n, sum } over every channel
     for (const x of await ratingRows(st)) { const p = x.listing && mine.get(x.listing); if (!p) continue;
       const a = all.get(p.id) || { n: 0, sum: 0 }; a.n++; a.sum += x.value; all.set(p.id, a);
       if (x.site) { const t = rated.get(key(p.id, x.site)) || { n: 0, sum: 0 }; t.n++; t.sum += x.value; rated.set(key(p.id, x.site), t); } }
-    const sums = new Map(), sumOf = c => { let t = sums.get(c); if (!t) sums.set(c, t = { name: c, listings: 0, live: 0, attention: 0, quiet: 0, off: 0, ratings: 0, sum: 0, ahead: 0, last: '' }); return t; };
+    const sums = new Map(), sumOf = c => { let t = sums.get(c); if (!t) sums.set(c, t = { name: c, listings: 0, live: 0, attention: 0, quiet: 0, off: 0, ratings: 0, sum: 0, ahead: 0, last: '', na: 0, expected: 0, missing: 0 }); return t; };
+    for (const n of score.names) sumOf(n);
     const all_ = props.map(o => {
-      const core = counts_(o), us = units.get(o.id) || [], chans = [...channelsOf(o, us)].map(([name, holder]) => {
+      const core = counts_(o), us = units.get(o.id) || [], g = score.each.get(o.id), chans = [...channelsOf(o, us)].map(([name, holder]) => {
         const at = chanOf(holder, name), b = came.get(key(o.id, name)) || { last: '', ahead: 0, n: 0 }, rt = rated.get(key(o.id, name)) || { n: 0, sum: 0 };
         const fresh = day(holder.f.CreatedAt) > since;      // a listing made in these days has had no time to be booked
         // quiet: live, and no reservation came from it in QUIET_DAYS days and none is ahead. Said beside it; it is not a state, since the PMS says it is live
         const quiet = at.state === 'live' && booked && anyBooking && !fresh && !b.ahead && (!b.last || b.last < since);
-        if (core) { const t = sumOf(name); t.listings++; t[at.state]++; if (quiet) t.quiet++; t.ratings += rt.n; t.sum += rt.sum; t.ahead += b.ahead; if (b.last > t.last) t.last = b.last; }
+        if (core) { const t = sumOf(name); t.listings++; if (g && g.cells[name] && g.cells[name].counts) { t[at.state]++; if (quiet) t.quiet++; } t.ratings += rt.n; t.sum += rt.sum; t.ahead += b.ahead; if (b.last > t.last) t.last = b.last; }
         return { name, state: at.state, why: at.why, pms: at.pms, quiet: quiet || undefined, page: pageOn(holder, name), ratings: rt.n, rating: AVG(rt.sum, rt.n), last: b.last, ahead: b.ahead, bookings: b.n, unit: holder.id !== o.id ? titleOf(holder) : undefined };
       }).sort((a, b) => a.name.localeCompare(b.name));
-      const a = all.get(o.id) || { n: 0, sum: 0 };
-      return { h: o.handle, t: titleOf(o) || '@' + o.handle, pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), type: kindOfListing(o), units: us.length,
-        active: yes(o.f.Active), listed: yes(o.f.Listed), core, src: sources(r, o), channels: chans, live: chans.filter(c => c.state === 'live').length, ratings: a.n, rating: AVG(a.sum, a.n) };
+      if (core && g) for (const [n, c] of Object.entries(g.cells)) { const t = sumOf(n); if (c.na) t.na++; if (c.counts) t.expected++; }
+      if (core && g) for (const n of g.missing) sumOf(n).missing++;
+      const a = all.get(o.id) || { n: 0, sum: 0 }, names = [...new Set([...score.names, ...chans.map(c => c.name)])];
+      // each cell's N/A and override, and the reservations it came with, for the cells there are
+      const cell = {}; for (const n of names) { const c = g ? g.cells[n] : plan.cellOf(o, n), b = came.get(key(o.id, n));
+        const x = { na: c.na || undefined, forced: c.forced || undefined, rule: c.rule || undefined, counts: core ? !!(c.counts) : undefined, last: b && b.last ? b.last : undefined, recent: b && b.list.length ? b.list : undefined };
+        if (Object.values(x).some(v => v !== undefined)) cell[n] = x; }
+      return { h: o.handle, t: titleOf(o) || '@' + o.handle, pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), type: kindOfListing(o), units: us.length, room: plan.roomsOf(o).join(', '),
+        active: yes(o.f.Active), listed: yes(o.f.Listed), core, src: sources(r, o), channels: chans, live: g ? g.live : chans.filter(c => c.state === 'live').length, need: g ? g.need : 0, ratings: a.n, rating: AVG(a.sum, a.n), cell,
+        missing: g ? g.missing : [] };
     }).sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' }));
     const rows = all_.filter(x => x.core), tucked = all_.filter(x => !x.core);
     const names = [...sums.keys()].sort((a, b) => sums.get(b).listings - sums.get(a).listings || a.localeCompare(b));
-    for (const x of all_) { const has = new Set(x.channels.map(c => c.name)); x.missing = names.filter(c => !has.has(c)); delete x.core; }
-    const total = rows.reduce((t, x) => t + x.live, 0), connected = rows.reduce((t, x) => t + x.channels.length, 0);
-    return { ok: true, genie: props.length, counted: rows.length, total, connected, percent: connected ? Math.round(total / connected * 100) : null, average: rows.length ? Math.round(total / rows.length * 10) / 10 : null, quietDays: QUIET_DAYS, booked: booked || undefined,
-      channels: names.map(c => { const t = sums.get(c); return { name: c, listings: t.listings, live: t.live, attention: t.attention, quiet: t.quiet, off: t.off, missing: rows.length - t.listings, ratings: t.ratings, rating: AVG(t.sum, t.ratings), ahead: t.ahead, last: t.last }; }),
+    // before any channel is activated, "missing" is as it was: the channels other properties are on and this one is not
+    if (!plan.any) for (const x of rows) { const has = new Set(x.channels.map(c => c.name)); x.missing = names.filter(c => !has.has(c) && !(x.cell[c] && x.cell[c].na)); }
+    for (const x of tucked) { const has = new Set(x.channels.map(c => c.name)); x.missing = names.filter(c => !has.has(c)); }
+    for (const x of all_) delete x.core;
+    const na = rows.reduce((t, x) => t + Object.values(x.cell).filter(c => c.na).length, 0);
+    return { ok: true, genie: props.length, counted: rows.length, total: score.total, connected: score.of, percent: score.of ? Math.round(score.total / score.of * 100) : null, average: rows.length ? Math.round(score.total / rows.length * 10) / 10 : null, quietDays: QUIET_DAYS, booked: booked || undefined,
+      activated: plan.any, na, can: !me.viaKey,
+      channels: names.map(c => { const t = sums.get(c), id = plan.byName.get(c) || 0, takes = id && plan.takes.get(id) ? [...plan.takes.get(id)].map(x => plan.rooms.get(x)).filter(Boolean) : [];
+        return { id, name: c, on: plan.onNames.has(c), listings: t.listings, live: t.live, attention: t.attention, quiet: t.quiet, off: t.off, na: t.na, expected: t.expected, missing: t.missing, percent: t.expected ? Math.round(t.live / t.expected * 100) : null,
+          takes: takes.length ? takes : undefined, ratings: t.ratings, rating: AVG(t.sum, t.ratings), ahead: t.ahead, last: t.last }; }),
       tucked, rows };
+  }
+  // A channel activated or not for the project a member is in, and a cell's override, by a member signed in on the site
+  // (server.js): { do: 'activate', channel: id, on, confirmed } or { do: 'cell', listing: handle, channel: id, set: 'auto' |
+  // 'na' | 'counts', confirmed }. What takes something back (a channel unticked, an override taken away) is confirmed in a
+  // second step; an override is taken back by voiding every link that set it.
+  async function setChannels(site, me, body = {}) {
+    const { r, st } = await begin(me);
+    if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no listings yet: connect a PMS first"));
+    if (!(await ensure(st, ['listings'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
+    const K = await chanIds();
+    if (!K.on || !K.na || !K.yes) throw new Say(Sx('SayChannelsCannotBeActivatedOnThisLedgerYet', "Channels cannot be activated on this ledger yet"));
+    const { props, units } = propertiesOf(st, await genieOf(st)), plan = await planOf(st, r, me, props, units);
+    const cid = N(body.channel); if (!plan.name.has(cid)) throw new Say(Sx('SayThatIsNotAChannel', "That is not a channel"));
+    const rows = [], mineOf = async (a, types) => (await q(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND creator = $3 AND type = ANY($4::bigint[]) AND ${LIVE('mench.links')}`, [a, cid, me.id, types])).map(x => N(x.id));
+    let said = {};
+    if (body.do === 'activate') {
+      const want = body.on === true || body.on === 'true';
+      if (want) { if (!plan.on.has(cid)) rows.push({ t: K.on, a: plan.project, b: cid }); }
+      else {
+        if (body.confirmed !== true) throw new Say(Sx('SayTurningAChannelOffIsConfirmedInASecondStep', "Turning a channel off is confirmed in a second step"));
+        for (const d of new Set([...(plan.on.get(cid) || []), ...(await mineOf(plan.project, [K.on]))])) rows.push({ t: VOID, d });
+      }
+      said = { channel: plan.name.get(cid), on: want };
+    } else if (body.do === 'cell') {
+      const want = low(String(body.listing || '').replace(/^@/, '')), o = props.find(p => low(p.handle) === want);
+      if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not a listing Genie is on for that you read"));
+      const to = ['auto', 'na', 'counts'].includes(body.set) ? body.set : null;
+      if (!to) throw new Say(Sx('SaySayHowTheCellCountsAutoNaOrCounts8iy1', "Say how the cell counts: auto, na or counts"));
+      const had = plan.set.get(o.id + '|' + cid), now = had ? (had.kind === 'na' ? 'na' : 'counts') : 'auto';
+      if (now !== to) {
+        if (to === 'auto' && body.confirmed !== true) throw new Say(Sx('SayTakingAnOverrideBackIsConfirmedInASecondStep', "Taking an override back is confirmed in a second step"));
+        for (const d of new Set([...(had ? had.links : []), ...(await mineOf(o.id, [K.na, K.yes]))])) rows.push({ t: VOID, d });
+        if (to !== 'auto') rows.push({ t: to === 'na' ? K.na : K.yes, a: o.id, b: cid });
+      }
+      said = { listing: o.handle, channel: plan.name.get(cid), set: to };
+    } else throw new Say(Sx('SaySayWhatToDoActivateOrCell4wg8', "Say what to do: activate or cell"));
+    if (!rows.length) return { ok: true, changed: 0, ...said };
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+      await client.query(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint) ORDER BY i) x`,
+        [site.id, me.id, JSON.stringify(rows.map((x, i) => ({ i, t: x.t, a: x.a ?? null, b: x.b ?? null, d: x.d ?? null })))]);
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    log('[portfolio] member ' + me.id + ' set channel ' + cid + (body.do === 'cell' ? ' on listing ' + said.listing + ' to ' + said.set : ' ' + (said.on ? 'on' : 'off') + ' for project ' + plan.project) + ' in ' + rows.length + ' chains');
+    return { ok: true, changed: rows.length, ...said };
   }
   // The main count of an app, for the number beside it in the left menu (menucount.js): null while it is still being read
   async function counts(me, what, opts = {}) {
@@ -962,9 +1103,10 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       return n; }
     // Channels: the share of the channels of the properties that count (Genie on, active and listed in the PMS) that are live
     // and working as their PMS says, out of 100 (Shervin, 13 December 2026, 7:25 pm; until then every live channel added up)
-    if (what === 'exposure') { if (!(await ensure(st, ['listings'], 3000))) return null; const { props, units } = propertiesOf(st, await genieOf(st)); let n = 0, of = 0;
-      for (const o of props) if (counts_(o)) for (const [name, holder] of channelsOf(o, units.get(o.id) || [])) { of++; if (chanOf(holder, name).state === 'live') n++; }
-      return of ? Math.round(n / of * 100) : null; }
+    // (13 December 2026, 10:37 pm: of the cells that count, as the page reckons it: an N/A one never does, and once a channel is
+    // activated, a property that qualifies and is missing from it counts against the score: grade())
+    if (what === 'exposure') { if (!(await ensure(st, ['listings'], 3000))) return null; const { props, units } = propertiesOf(st, await genieOf(st)), g = grade(st, await planOf(st, (await begin(me)).r, me, props, units), props, units);
+      return g.of ? Math.round(g.total / g.of * 100) : null; }
     return null;
   }
 
@@ -1001,6 +1143,6 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;

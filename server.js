@@ -6230,6 +6230,16 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/listingchannels') {                                          // Channels: a channel activated for the project, or a cell set N/A or counted (portfolio.js setChannels; Shervin, 13 December 2026, 10:37 pm): by a member signed in on the site, never through a key
+          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
+          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
+          try { const done = await portfolio.setChannels(site, me, body); if (done.changed) { beat.at = 0; menuCount.forget(me); } return json(res, 200, done); }
+          catch (e) {
+            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            throw e;
+          }
+        }
         if (url === '/api/listings/genie') {                                           // Genie on or off for listings (portfolio.js): by a member signed in on the site, never through a key
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
           if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
