@@ -86,6 +86,15 @@ const STEPS = [
   step('CleanStepRoomSetup', 'Restock and set up the room', 'Fresh towels folded on the bed, the washroom restocked if it is the guest\'s own, hangers in the closet, the Wi-Fi and house rules card in place, lamps working.'),
   step('CleanStepRoomClose', 'Final check and close up', 'Walk in as the guest will. Windows closed, lights and heater off, and the door closed, and locked if it has a lock.')];
 
+// Steps one template has alone (Shervin, 14 December 2026, 4:14 pm, the 4B/2B home: "one of the bedrooms is a movie room.
+// The sofa bed needs to be reset, and also the sauna in one of the two bathrooms needs to be cleaned as well. Another task
+// for the template is to go out and check on the jacuzzi and clean that. These are all unique tasks for this specific
+// template only"). Written like the shared steps, and referenced by that template alone.
+const OWN_STEPS = [
+  step('Home4B2BSauna', 'Clean the sauna', 'In the bathroom with the sauna: heater off, then wipe the benches, backrest and walls with a damp cloth, sweep and mop the floor, rinse the bucket and ladle, and leave the door open to air. No harsh cleaners on the wood.'),
+  step('Home4B2BJacuzzi', 'Check and clean the jacuzzi', 'Go out to the jacuzzi: lift the cover, skim the water, wipe the waterline and the cover, and check that the water is clear and the jets and heat work. Cover it again and lock it. Photograph anything wrong and say so in a comment.'),
+  step('Home4B2BMovieRoom', 'Reset the movie room sofa bed', 'Fold the sofa bed back, or make it up with fresh sheets if it was used, exactly as the listing photos show it. Cushions and throws set, remotes on the table, screen and projector off.')];
+
 // The templates. `steps` are the hashtags between the review and the after photos, in order: shared steps, or a
 // template's own posts written before (the studio's pull-out bed and storage area, from 2:44 pm).
 const HOMESTAY = ['CleanStepAirOut', 'CleanStepStripBeds', 'CleanStepLaundry', 'CleanStepBins', 'CleanStepBathrooms', 'CleanStepDust', 'CleanStepMakeBeds', 'CleanStepFloors', 'CleanStepGuestTraces', 'CleanStepRoomSetup', 'CleanStepRoomClose'];
@@ -121,6 +130,10 @@ const UNITS = [
   { key: '5B4B', only: 'CAD', title: '5B/4B Home', kind: 'home', minutes: 480, CAD: 285,
     about: 'A turnover of a five-bedroom home with four bathrooms, a kitchen and a living area. ' + IN,
     steps: [...APARTMENT.slice(0, -2), 'CleanStepStairs', ...APARTMENT.slice(-2)] },
+  // 4B/2B with a movie room, a sauna and a jacuzzi, a CAD template only (4:14 pm): the apartment's steps and its own three
+  { key: '4B2BMovieSaunaJacuzzi', only: 'CAD', title: '4B/2B Home with movie room, sauna and jacuzzi', kind: 'home', minutes: 360, CAD: 215,
+    about: 'A turnover of a four-bedroom home with two bathrooms, a kitchen and a living area. One of the bedrooms is a movie room with a sofa bed, one bathroom has a sauna, and there is a jacuzzi outside. ' + IN,
+    steps: ['CleanStepAirOut', 'CleanStepStripBeds', 'CleanStepLaundry', 'CleanStepBins', 'CleanStepDishes', 'CleanStepKitchen', 'CleanStepFridge', 'CleanStepBathrooms', 'Home4B2BSauna', 'CleanStepLiving', 'Home4B2BJacuzzi', 'CleanStepDust', 'CleanStepMakeBeds', 'Home4B2BMovieRoom', 'CleanStepFloors', 'CleanStepRestockStage', 'CleanStepLockUp'] },
   { key: '8B8B', was: 'Clean8B8B', title: '8B/8B Apartment on two levels', kind: 'home', minutes: 840, CAD: 500, USD: 375,
     about: 'A turnover of eight bedrooms and eight bathrooms: two identical 4B/4B levels, each with its own kitchen and living area. Finish one level before you start the other; every step covers both. ' + IN,
     steps: [...APARTMENT.slice(0, -2), 'CleanStepStairs', ...APARTMENT.slice(-2)] },
@@ -139,7 +152,7 @@ const PARENT = { hashtag: 'CleaningTemplates', title: 'Cleaning Templates',
   words: 'One template for each kind of unit. Duplicate the one that matches the property for each cleaning: every template starts with the guest review and ends with the after photos.' };
 const parentText = () => [PARENT.title, PARENT.words, '', ...TEMPLATES.map(t => '#' + t.task)].join('\n');
 
-const ALL = [...REVIEW, ...STEPS];
+const ALL = [...REVIEW, ...STEPS, ...OWN_STEPS];
 const byTag = new Map(ALL.map(p => [p.hashtag.toLowerCase(), p]));
 const WORKSPACE = 'CleanVancouver';
 // A post's words: its title and what it says, then its references, one a line, and what it leads to. `h` gives the handle
@@ -247,4 +260,4 @@ module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
   }
   return { write, unselfAdmin };
 };
-Object.assign(module.exports, { SPEC, UNITS, TEMPLATES, KINDS, REVIEW, STEPS, ALL, TODO, IDS, WORKSPACE, PARENT, textOf, taskText, parentText, order });
+Object.assign(module.exports, { SPEC, UNITS, TEMPLATES, KINDS, REVIEW, STEPS, OWN_STEPS, ALL, TODO, IDS, WORKSPACE, PARENT, textOf, taskText, parentText, order });

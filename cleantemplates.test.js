@@ -5,7 +5,7 @@
 'use strict';
 const assert = require('assert');
 const make = require('./cleantemplates');
-const { UNITS, TEMPLATES, KINDS, REVIEW, STEPS, ALL, textOf, taskText, order } = make;
+const { UNITS, TEMPLATES, KINDS, REVIEW, STEPS, OWN_STEPS, ALL, textOf, taskText, order } = make;
 const cleaning = require('./cleaning');
 let n = 0;
 const t = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
@@ -18,13 +18,13 @@ t('every hashtag is one the ledger takes, and none is used twice, here, in the n
   assert.strictEqual(new Set(all.map(x => x.toLowerCase())).size, all.length);
   for (const p of ALL) assert.ok(!/[@#]/.test(p.title + ' ' + p.words), p.hashtag + ' says @ or # in its words');
 });
-t('twelve kinds of unit: each a CAD template and a USD template, but 5B/4B, a CAD one only', () => {
-  assert.deepStrictEqual(UNITS.map(u => u.title), ['Homestay: private room, private washroom', 'Homestay: private room, shared washroom', '0B/1B in Downtown', '1B/1B Apartment', '1B/2B Apartment', '2B/1B Apartment', '2B/2B Apartment', '3B/2B Apartment', '4B/4B Apartment', '5B/4B Home', '8B/8B Apartment on two levels', 'Homestay: family double room, private washroom (2B/1B)']);
-  assert.strictEqual(TEMPLATES.length, 23);
-  assert.ok(TEMPLATES.some(x => x.task === 'CADClean5B4B') && !TEMPLATES.some(x => x.task === 'USDClean5B4B'));
+t('thirteen kinds of unit: each a CAD template and a USD template, but 5B/4B and the 4B/2B with a movie room, CAD ones only', () => {
+  assert.deepStrictEqual(UNITS.map(u => u.title), ['Homestay: private room, private washroom', 'Homestay: private room, shared washroom', '0B/1B in Downtown', '1B/1B Apartment', '1B/2B Apartment', '2B/1B Apartment', '2B/2B Apartment', '3B/2B Apartment', '4B/4B Apartment', '5B/4B Home', '4B/2B Home with movie room, sauna and jacuzzi', '8B/8B Apartment on two levels', 'Homestay: family double room, private washroom (2B/1B)']);
+  assert.strictEqual(TEMPLATES.length, 24);
+  for (const k of ['5B4B', '4B2BMovieSaunaJacuzzi']) assert.ok(TEMPLATES.some(x => x.task === 'CADClean' + k) && !TEMPLATES.some(x => x.task === 'USDClean' + k), k);
   for (const [code, term] of [['CAD', 'FixedPayoutCAD'], ['USD', 'FixedPayoutUSD']]) {
     const these = TEMPLATES.filter(x => x.currency === code);
-    assert.strictEqual(these.length, code === 'CAD' ? 12 : 11);
+    assert.strictEqual(these.length, code === 'CAD' ? 13 : 11);
     for (const x of these) {
       assert.ok(x.task.startsWith(code + 'Clean') && x.title.startsWith(code + ' '), x.task + ' / ' + x.title);
       const lines = taskText(x).split('\n');
@@ -35,10 +35,13 @@ t('twelve kinds of unit: each a CAD template and a USD template, but 5B/4B, a CA
   assert.deepStrictEqual(TEMPLATES.filter(x => x.was).map(x => [x.was, x.task]), UNITS.filter(u => u.was).map(u => [u.was, 'CAD' + u.was]), 'the ten written before keep their names after CAD');
   assert.ok(!TEMPLATES.find(x => x.task === 'CADClean1B2B').was && !TEMPLATES.some(x => x.currency === 'USD' && x.was));
 });
-t('every template: the guest review first, 10 to 15 steps, the after photos last', () => {
+t('every template: the guest review first, 10 to 15 general steps (and those it has alone), the after photos last', () => {
+  const shared = new Set(STEPS.map(p => p.hashtag));
   for (const x of TEMPLATES) {
-    assert.ok(x.steps.length >= 10 && x.steps.length <= 15, x.task + ': ' + x.steps.length + ' steps');
+    const general = x.steps.filter(s => shared.has(s)).length;
+    assert.ok(general >= 10 && general <= 15, x.task + ': ' + general + ' general steps');
     for (const s of x.steps) assert.ok(byTag.has(s) || OWN.includes(s), x.task + ': #' + s + ' is not written');
+    for (const s of x.steps.filter(y => OWN_STEPS.some(p => p.hashtag === y))) assert.ok(/4B2BMovieSaunaJacuzzi/.test(x.task), '#' + s + ' is that template\'s alone');
     assert.strictEqual(new Set(x.steps).size, x.steps.length, x.task + ' names a step twice');
     const lines = taskText(x).split('\n'), refs = lines.filter(l => l.startsWith('#'));
     assert.deepStrictEqual([refs[0], refs[refs.length - 1]], ['#' + KINDS[x.kind].review, '#' + KINDS[x.kind].after], x.task);
@@ -48,6 +51,9 @@ t('every template: the guest review first, 10 to 15 steps, the after photos last
   for (const x of TEMPLATES.filter(y => y.kind === 'homestay')) assert.ok(!x.steps.some(s => /Kitchen|Fridge|Dishes/.test(s)), x.task + ': the shared kitchen is not cleaned');
   assert.ok(TEMPLATES.filter(x => /8B8B|5B4B/.test(x.task)).every(x => x.steps.includes('CleanStepStairs')));
   assert.ok(TEMPLATES.filter(x => /SharedBath/.test(x.task)).every(x => x.steps.includes('CleanStepSharedWashroom') && !x.steps.includes('CleanStepBathrooms')));
+  const movie = TEMPLATES.find(x => x.task === 'CADClean4B2BMovieSaunaJacuzzi');
+  assert.deepStrictEqual(OWN_STEPS.map(p => p.hashtag).filter(h => movie.steps.includes(h)), ['Home4B2BSauna', 'Home4B2BJacuzzi', 'Home4B2BMovieRoom']);
+  assert.ok(movie.steps.indexOf('Home4B2BSauna') === movie.steps.indexOf('CleanStepBathrooms') + 1 && movie.steps.indexOf('Home4B2BMovieRoom') === movie.steps.indexOf('CleanStepMakeBeds') + 1);
 });
 t('the photos: required, at least 5 for an entire home and at least 1 for a homestay, before and after', () => {
   for (const [kind, k] of Object.entries(KINDS)) for (const h of [k.photos, k.after]) {
@@ -69,7 +75,7 @@ t('the parent: a plain post, not a to-do, that leads to the CAD templates and th
   const lines = make.parentText().split('\n');
   assert.strictEqual(lines[0], 'Cleaning Templates');
   assert.deepStrictEqual(lines.filter(l => l.startsWith('#')), TEMPLATES.map(x => '#' + x.task));
-  assert.ok(lines.filter(l => l.startsWith('#')).slice(0, 12).every(l => l.startsWith('#CAD')) && lines.filter(l => l.startsWith('#')).slice(12).every(l => l.startsWith('#USD')));
+  assert.ok(lines.filter(l => l.startsWith('#')).slice(0, 13).every(l => l.startsWith('#CAD')) && lines.filter(l => l.startsWith('#')).slice(13).every(l => l.startsWith('#USD')));
   assert.ok(!lines.some(l => l.startsWith('@')), 'no @todo, no limit: a regular post');
 });
 t('each post is written after everything it leads to', () => {
@@ -101,7 +107,7 @@ const waits = [(async () => {
   const low = a => a.map(x => x.toLowerCase());
   // a ledger that never held any of it: the shared posts, every template, and the parent
   let l = ledger(); let done = await l.w.write({ id: 2738 });
-  assert.deepStrictEqual([done.posts, done.tasks.length, done.renamed.length, done.parent], [ALL.length, 23, 0, { written: 'CleaningTemplates' }]);
+  assert.deepStrictEqual([done.posts, done.tasks.length, done.renamed.length, done.parent], [ALL.length, 24, 0, { written: 'CleaningTemplates' }]);
   assert.deepStrictEqual(l.published.map(p => p.hashtag), [...order().map(p => p.hashtag), 'CleaningTemplates'], 'the shared posts, in order, before the templates; the parent after them');
   assert.ok(l.created.every(b => b.private && b.importing && b.workspace === 'CleanVancouver' && !/_@/.test(b.text)));
   n++;
@@ -112,7 +118,7 @@ const waits = [(async () => {
   l = ledger({ ever: low([...ALL.map(p => p.hashtag), ...before.map(x => x.was), 'CleaningTemplates']), rows });
   done = await l.w.write({ id: 2738 });
   assert.deepStrictEqual(done.renamed, before.map(x => ({ from: x.was, to: x.task })));
-  assert.deepStrictEqual(done.tasks.map(d => d.task), ['CADClean1B2B', 'CADClean5B4B', ...TEMPLATES.filter(x => x.currency === 'USD').map(x => x.task)]);
+  assert.deepStrictEqual(done.tasks.map(d => d.task), ['CADClean1B2B', 'CADClean5B4B', 'CADClean4B2BMovieSaunaJacuzzi', ...TEMPLATES.filter(x => x.currency === 'USD').map(x => x.task)]);
   const renames = l.published.filter(p => p.edit && p.hashtag);
   assert.deepStrictEqual(renames.map(p => p.hashtag), before.map(x => x.task));
   assert.ok(renames.every((p, i) => p.text.split('\n')[0] === before[i].title && p.text.endsWith(';@CleanVancouver\n@todo') && p.me.id === 1 && p.trusted), 'CAD before the title; the rest as it stood');
