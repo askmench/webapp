@@ -159,9 +159,11 @@ const WORKSPACE = 'CleanVancouver';
 // a user has today, by the name this code knows it by.
 const textOf = (p, h = x => x) => [p.title, ...(p.words ? [p.words] : []), ...(p.refs.length || p.next.length ? [''] : []),
   ...p.refs.map(r => Array.isArray(r) ? '@' + h(r[0]) + ' ' + r[1] : '@' + h(r)), ...p.next.map(n => '#' + n)].join('\n');
-// A template's words: its title and what it is, the review, its steps and the after photos in order, its terms and workspace
+// A template's words: its title and what it is, the review, its steps and the after photos in order, and its terms. No
+// workspace (Shervin, 14 December 2026, 4:32 pm: "remove the Clean Vancouver reference entirely, as it does not need to be
+// referenced in any of these task templates"): @EstimatedMinutes and its currency's payout are what every template links to.
 const taskText = (t, h = x => x) => [t.title, t.about, '', '#' + KINDS[t.kind].review, ...t.steps.map(s => '#' + s), '#' + KINDS[t.kind].after, '',
-  '@' + h(t.payout[0]) + ' ' + t.payout[1], '@' + h('EstimatedMinutes') + ' ' + t.minutes, '@' + h(WORKSPACE)].join('\n');
+  '@' + h(t.payout[0]) + ' ' + t.payout[1], '@' + h('EstimatedMinutes') + ' ' + t.minutes].join('\n');
 // the shared posts in the order they are written: each after everything it leads to
 const order = () => { const out = [], seen = new Set(), visit = p => { if (seen.has(p.hashtag)) return; seen.add(p.hashtag); for (const n of p.next) { const c = byTag.get(n.toLowerCase()); if (c) visit(c); } out.push(p); }; ALL.forEach(visit); return out; };
 
@@ -185,7 +187,7 @@ module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
     const me = await shervin();
     if (!me) return none;
     const h = await handles();
-    const need = [...new Set([...TODO, 'MinFileCount', 'EstimatedMinutes', WORKSPACE, ...Object.keys(IDS), ...TEMPLATES.map(t => t.payout[0])])].filter(x => !h(x));
+    const need = [...new Set([...TODO, 'MinFileCount', 'EstimatedMinutes', ...Object.keys(IDS), ...TEMPLATES.map(t => t.payout[0])])].filter(x => !h(x));
     if (need.length) { log('@' + need.join(', @') + ' not on the ledger yet: the templates wait'); return none; }
     const posts = order(), tags = [...posts.map(p => p.hashtag), ...TEMPLATES.map(t => t.task)];
     const ever = await everOf([...tags, ...TEMPLATES.filter(t => t.was).map(t => t.was)]), now = new Map((await q(`SELECT lower(hashtag) AS tag, creator FROM mench.posts WHERE lower(hashtag) = ANY($1)`, [tags.map(x => x.toLowerCase())])).map(r => [r.tag, N(r.creator)]));
@@ -200,7 +202,7 @@ module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
     const renamed = await rename(site, me, h), done = [];
     for (const t of TEMPLATES) {
       if (ever.has(t.task.toLowerCase()) || (t.was && ever.has(t.was.toLowerCase())) || now.has(t.task.toLowerCase())) continue;
-      const task = await tasks.create(site, me, { text: taskText(t, h), private: false, workspace: h(WORKSPACE), importing: true, hashtag: t.task });      // in the workspace, limited to nobody (4:25 pm)
+      const task = await tasks.create(site, me, { text: taskText(t, h), private: false, importing: true, hashtag: t.task });      // limited to nobody (4:25 pm), in no workspace (4:32 pm)
       done.push({ task: (task && task.hashtag) || t.task, title: t.title });
     }
     return { posts: made, tasks: done, renamed, parent: await parent(site, me, done.length + renamed.length > 0) };
@@ -282,9 +284,33 @@ module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
     }
     return out;
   }
-  return { write, unselfAdmin, unlimit };
+  // The workspace taken off every template (Shervin, 4:32 pm: "remove the Clean Vancouver reference entirely"): the line that
+  // is only a reference to it, open or limiting, goes, once, as the writer, where it was written before he asked
+  // (UNWORKSPACE_BEFORE): one he puts back on a template himself afterwards stays. Nothing else of the template changes.
+  async function unworkspace(site) {
+    const me = await shervin();
+    if (!me) return [];
+    const h = await handles(), ws = h(WORKSPACE), [w] = ws ? await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [ws]) : [];
+    if (!w) return [];
+    const rows = await q(`SELECT p.id, p.hashtag, p.body FROM mench.posts p WHERE lower(p.hashtag) = ANY($1) AND p.creator = $2 AND p.body IS NOT NULL
+      AND EXISTS (SELECT 1 FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_in = p.id AND l.user_in = $3 AND l.user_out IS NULL AND l.post_out IS NULL AND c.time < $4)
+      ORDER BY p.id`, [TEMPLATES.map(t => t.task.toLowerCase()), me.id, N(w.id), UNWORKSPACE_BEFORE]);
+    const out = [];
+    for (const r of rows) {
+      const text = pub.named(r.body, await pub.lookup(q, [r.body])), next = unworkspaced(text, ws);
+      if (next === text) continue;
+      await pub.publish(pool, q, { site, me, edit: N(r.id), text: next, language: 'en', trusted: true });
+      out.push(r.hashtag);
+    }
+    return out;
+  }
+  return { write, unselfAdmin, unlimit, unworkspace };
 };
+// A template's words without its workspace: a line that is only "@<workspace>" (or ";@" or ":@") goes; an empty line it
+// leaves at the end goes with it
+const unworkspaced = (text, ws) => String(text).split('\n').filter(l => { const m = /^\s*[;:]?@([A-Za-z0-9_.]+)\s*$/.exec(l); return !(m && m[1].toLowerCase() === String(ws).toLowerCase()); }).join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
+const UNWORKSPACE_BEFORE = '2026-12-15T01:00:00Z';      // 5:00 pm in Vancouver on 14 December: after he asked, and after this went live
 // A template's words with its workspace's limit made a plain reference: the line ";@<workspace>" alone becomes "@<workspace>"
 const unlimited = (text, ws) => String(text).split('\n').map(l => { const m = /^(\s*);@([A-Za-z0-9_.]+)\s*$/.exec(l); return m && m[2].toLowerCase() === String(ws).toLowerCase() ? m[1] + '@' + m[2] : l; }).join('\n');
 const UNLIMIT_BEFORE = '2026-12-15T01:30:00Z';      // 5:30 pm in Vancouver on 14 December: the limits written before he asked, and before this went live
-Object.assign(module.exports, { SPEC, UNITS, TEMPLATES, KINDS, REVIEW, STEPS, OWN_STEPS, ALL, TODO, IDS, WORKSPACE, PARENT, textOf, taskText, parentText, order, unlimited, UNLIMIT_BEFORE });
+Object.assign(module.exports, { SPEC, UNITS, TEMPLATES, KINDS, REVIEW, STEPS, OWN_STEPS, ALL, TODO, IDS, WORKSPACE, PARENT, textOf, taskText, parentText, order, unlimited, UNLIMIT_BEFORE, unworkspaced, UNWORKSPACE_BEFORE });

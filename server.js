@@ -5586,6 +5586,11 @@ async function start() {
     await require('./cleantemplates')({ pool, q, pub, tasks, born, log: line => console.log('[cleaning] ' + line) }).unlimit(HOME)
       .then(done => { if (done.length) { console.log('[cleaning] no longer limited to their workspace: #' + done.join(', #')); beat.at = 0; } },
         e => console.error('[cleaning] the templates were not opened: ' + e.message));
+    // and their workspace taken off them entirely, once (Shervin, 14 December, 4:32 pm: "remove the Clean Vancouver reference
+    // entirely, as it does not need to be referenced in any of these task templates")
+    await require('./cleantemplates')({ pool, q, pub, tasks, born, log: line => console.log('[cleaning] ' + line) }).unworkspace(HOME)
+      .then(done => { if (done.length) { console.log('[cleaning] @CleanVancouver taken off: #' + done.join(', #')); beat.at = 0; } },
+        e => console.error('[cleaning] the workspace was not taken off the templates: ' + e.message));
     // The form that connects a member's own domain (domainform.js; Shervin, 13 December, 7:45 pm): a tree that starts with
     // @start, asks what the site needs, and gives the DNS records that point at this Render service; written once as @Shervin
     await require('./domainform')({ pool, q, pub, born, log: line => console.log('[domain form] ' + line) }).write(HOME)
