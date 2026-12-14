@@ -51,6 +51,13 @@ t('the guest review: its photos, the rating of one in five, and the report of wh
   for (const h of [...rating.next, ...issues.next]) assert.ok(!byTag.get(h).refs.includes('todo'), h + ' is a choice, not a to-do');
   for (const p of [...STEPS, rating, issues, ...Object.values(KINDS).flatMap(k => [byTag.get(k.review), byTag.get(k.photos), byTag.get(k.after)])]) assert.ok(textOf(p).endsWith('@todo\n@ViewPerStart') || textOf(p).includes('\n@todo\n@ViewPerStart\n#'), p.hashtag + ' is a to-do done again from every start');
 });
+t('the parent: a plain post, not a to-do, that leads to every template in the order they were asked for', () => {
+  const lines = make.parentText().split('\n');
+  assert.strictEqual(lines[0], 'Cleaning Templates');
+  assert.deepStrictEqual(lines.filter(l => l.startsWith('#')), TEMPLATES.map(x => '#' + x.task));
+  assert.ok(!lines.some(l => l.startsWith('@')), 'no @todo, no limit: a regular post');
+  assert.ok(/^[A-Za-z0-9]{1,55}$/.test(make.PARENT.hashtag) && !ALL.some(p => p.hashtag === make.PARENT.hashtag));
+});
 t('each post is written after everything it leads to', () => {
   const at = new Map(order().map((p, i) => [p.hashtag, i]));
   assert.strictEqual(at.size, ALL.length);
@@ -59,7 +66,7 @@ t('each post is written after everything it leads to', () => {
 
 const waits = [(async () => {
   // write(): against a pretend ledger
-  const ledger = ({ ever = [], held = [], studio = 'S' } = {}) => {
+  const ledger = ({ ever = [], held = [], studio = 'S', parentBody = '' } = {}) => {
     const handles = { 1: 'Shervin', 10: 'todo', 11: 'ViewPerStart', 12: 'EstimatedMinutes', 13: 'FixedPayoutCAD', 14: 'CleanVancouver', 15: 'MinFileCount', 7637: 'FileUpload', 28239: 'Required', 6684: 'SingleChoice', 7231: 'MultipleChoice', 6683: 'LongText' };
     const published = [], created = [], studioBody = studio === 'S' ? '0B/1B in Downtown\nOld words\n\n#Downtown0B1BArrive\n#Downtown0B1BLockUp\n\n@FixedPayoutCAD 90\n@EstimatedMinutes 150\n;@CleanVancouver\n@todo' : studio;
     const q = async (sql, args) => {
@@ -68,7 +75,8 @@ const waits = [(async () => {
       if (/GROUP BY 1/.test(sql)) return [];
       if (/SELECT id, handle FROM mench\.users WHERE id = ANY/.test(sql)) return args[0].filter(id => handles[id]).map(id => ({ id, handle: handles[id] }));
       if (/SELECT lower\(hashtag\) AS tag, creator/.test(sql)) return held;
-      if (/SELECT id, body, creator FROM mench\.posts WHERE lower\(hashtag\)/.test(sql)) return studioBody ? [{ id: 77, body: studioBody, creator: 1 }] : [];
+      if (/SELECT creator FROM mench\.posts WHERE lower\(hashtag\)/.test(sql)) return [];
+      if (/SELECT id, body, creator FROM mench\.posts WHERE lower\(hashtag\)/.test(sql)) return args[0] === 'CleaningTemplates' ? (parentBody ? [{ id: 88, body: parentBody, creator: 1 }] : []) : studioBody ? [{ id: 77, body: studioBody, creator: 1 }] : [];
       throw new Error('not asked for here: ' + sql.slice(0, 80));
     };
     const born = { BORN: () => 'x', idsOf: async () => ({ shervin: 1, todo: 10, viewperstart: 11, estimatedminutes: 12, fixedpayoutcad: 13, cleanvancouver: 14, minfilecount: 15 }) };
@@ -80,8 +88,9 @@ const waits = [(async () => {
   assert.strictEqual(done.posts, ALL.length);
   assert.deepStrictEqual(done.tasks.map(d => d.task), TEMPLATES.filter(x => !x.written).map(x => x.task));
   assert.deepStrictEqual(done.reshaped, ['Clean0B1BDowntown']);
+  assert.deepStrictEqual(done.parent, { written: 'CleaningTemplates' });
   const fresh = l.published.filter(p => !p.edit), edit = l.published.find(p => p.edit);
-  assert.deepStrictEqual(fresh.map(p => p.hashtag), order().map(p => p.hashtag), 'the shared posts, in order, before the templates');
+  assert.deepStrictEqual(fresh.map(p => p.hashtag), [...order().map(p => p.hashtag), 'CleaningTemplates'], 'the shared posts, in order, before the templates; the parent after them');
   assert.ok(fresh.every(p => p.me.id === 1 && p.language === 'en'));
   assert.ok(l.created.every(b => b.private && b.importing && b.workspace === 'CleanVancouver' && !/_@/.test(b.text)));
   assert.strictEqual(edit.edit, 77);
@@ -91,9 +100,14 @@ const waits = [(async () => {
   assert.deepStrictEqual(lines.slice(-4), ['@FixedPayoutCAD 90', '@EstimatedMinutes 150', ';@CleanVancouver', '@todo'], 'its terms, workspace and limits as they stood');
   n++;
   // once only: what was ever written is not written again; a studio that starts with a review is left alone
-  l = ledger({ ever: [...ALL.map(p => p.hashtag), ...TEMPLATES.map(x => x.task)].map(x => x.toLowerCase()), studio: '0B/1B in Downtown\nWords\n\n#GuestReviewEntireHome\n#CleanAfterPhotosHome\n\n@todo' });
+  l = ledger({ ever: [...ALL.map(p => p.hashtag), ...TEMPLATES.map(x => x.task), 'CleaningTemplates'].map(x => x.toLowerCase()), studio: '0B/1B in Downtown\nWords\n\n#GuestReviewEntireHome\n#CleanAfterPhotosHome\n\n@todo' });
   const again = await l.w.write({ id: 2738 });
-  assert.deepStrictEqual([again.posts, again.tasks.length, again.reshaped.length, l.published.length, l.created.length], [0, 0, 0, 0, 0]); n++;
+  assert.deepStrictEqual([again.posts, again.tasks.length, again.reshaped.length, again.parent, l.published.length, l.created.length], [0, 0, 0, null, 0, 0]); n++;
+  // a template written after the parent is added at its end, and only that one
+  l = ledger({ ever: [...ALL.map(p => p.hashtag), ...TEMPLATES.filter(x => x.task !== 'Clean8B8B').map(x => x.task), 'CleaningTemplates'].map(x => x.toLowerCase()), studio: '0B/1B in Downtown\n\n#GuestReviewEntireHome\n@todo', parentBody: 'Cleaning Templates\nWords\n\n#Clean1B1B\n' });
+  const later = await l.w.write({ id: 2738 });
+  assert.deepStrictEqual(later.parent, { added: ['Clean8B8B'] });
+  assert.deepStrictEqual([l.published[0].edit, l.published[0].text], [88, 'Cleaning Templates\nWords\n\n#Clean1B1B\n#Clean8B8B']); n++;
   // never over someone else's post
   l = ledger({ held: [{ tag: 'cleanstepfloors', creator: 9 }] });
   assert.deepStrictEqual([(await l.w.write({ id: 2738 })).posts, l.published.length, l.created.length], [0, 0, 0]); n++;

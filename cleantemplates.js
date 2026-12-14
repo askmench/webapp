@@ -115,6 +115,14 @@ const TEMPLATES = [
   { task: 'CleanHomestayFamilyDouble', title: 'Homestay: family double room, private washroom (2B/1B)', kind: 'homestay', minutes: 90, payout: ['FixedPayoutCAD', 55],
     about: 'A turnover of a family double room in a homestay: two rooms and the washroom that is the family\'s own. Only those are cleaned: the kitchen and common areas are shared. ' + IN, steps: HOMESTAY }];
 
+// The parent of the templates (Shervin, 14 December 2026, 3:45 pm: "Create a parent post called 'Cleaning Templates' and put
+// all the templates ... under that post. That parent post is not a to-do post, just a regular one"): a plain post that
+// leads to every template, in the order of TEMPLATES. A template written later is added under it, at the end, as it is
+// written; nothing else of it is written again.
+const PARENT = { hashtag: 'CleaningTemplates', title: 'Cleaning Templates',
+  words: 'One template for each kind of unit. Duplicate the one that matches the property for each cleaning: every template starts with the guest review and ends with the after photos.' };
+const parentText = () => [PARENT.title, PARENT.words, '', ...TEMPLATES.map(t => '#' + t.task)].join('\n');
+
 const ALL = [...REVIEW, ...STEPS];
 const byTag = new Map(ALL.map(p => [p.hashtag.toLowerCase(), p]));
 const WORKSPACE = 'CleanVancouver';
@@ -145,14 +153,14 @@ module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
   // The shared posts, then each template, then the studio of 2:44 pm brought to the same shape: each part once.
   async function write(site) {
     const me = await shervin();
-    if (!me) return { posts: 0, tasks: [], reshaped: [] };
+    if (!me) return { posts: 0, tasks: [], reshaped: [], parent: null };
     const h = await handles();
     const need = [...new Set([...TODO, 'MinFileCount', 'EstimatedMinutes', WORKSPACE, ...Object.keys(IDS), ...TEMPLATES.map(t => t.payout[0])])].filter(x => !h(x));
-    if (need.length) { log('@' + need.join(', @') + ' not on the ledger yet: the templates wait'); return { posts: 0, tasks: [], reshaped: [] }; }
+    if (need.length) { log('@' + need.join(', @') + ' not on the ledger yet: the templates wait'); return { posts: 0, tasks: [], reshaped: [], parent: null }; }
     const posts = order(), tags = [...posts.map(p => p.hashtag), ...TEMPLATES.map(t => t.task)];
     const ever = await everOf(tags), now = new Map((await q(`SELECT lower(hashtag) AS tag, creator FROM mench.posts WHERE lower(hashtag) = ANY($1)`, [tags.map(x => x.toLowerCase())])).map(r => [r.tag, N(r.creator)]));
     const theirs = tags.filter(x => now.has(x.toLowerCase()) && now.get(x.toLowerCase()) !== me.id);
-    if (theirs.length) { log('#' + theirs.join(', #') + ' belong to someone else: nothing written'); return { posts: 0, tasks: [], reshaped: [] }; }
+    if (theirs.length) { log('#' + theirs.join(', #') + ' belong to someone else: nothing written'); return { posts: 0, tasks: [], reshaped: [], parent: null }; }
     let made = 0;
     for (const p of posts) {
       if (ever.has(p.hashtag.toLowerCase())) continue;
@@ -164,7 +172,24 @@ module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
       const task = await tasks.create(site, me, { text: taskText(t, h), private: true, workspace: h(WORKSPACE), importing: true, hashtag: t.task });
       done.push({ task: (task && task.hashtag) || t.task, title: t.title });
     }
-    return { posts: made, tasks: done, reshaped: await reshape(site, me) };
+    return { posts: made, tasks: done, reshaped: await reshape(site, me), parent: await parent(site, me, done.map(d => d.task)) };
+  }
+  // The parent, written once after the templates; a template written in this same start is added to it at its end
+  async function parent(site, me, fresh) {
+    if (!(await everOf([PARENT.hashtag])).size) {
+      const [held] = await q(`SELECT creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [PARENT.hashtag]);
+      if (held && N(held.creator) !== me.id) { log('#' + PARENT.hashtag + ' belongs to someone else: the parent is not written'); return null; }
+      await pub.publish(pool, q, { site, me, text: parentText(), hashtag: PARENT.hashtag, language: 'en' });
+      return { written: PARENT.hashtag };
+    }
+    if (!fresh.length) return null;
+    const [row] = await q(`SELECT id, body, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [PARENT.hashtag]);
+    if (!row || N(row.creator) !== me.id) return null;
+    const words = pub.named(row.body, await pub.lookup(q, [row.body])), has = new Set(words.split('\n').map(l => l.trim().toLowerCase()));
+    const add = fresh.filter(t => !has.has('#' + t.toLowerCase()));
+    if (!add.length) return null;
+    await pub.publish(pool, q, { site, me, edit: N(row.id), text: [words.replace(/\s+$/, ''), ...add.map(t => '#' + t)].join('\n'), language: 'en', trusted: true });
+    return { added: add };
   }
   // A template written before the shared shape (the studio, 2:44 pm), given it once, as its writer: a new version of the
   // task with the review first, its steps, and the after photos last; its terms, workspace and limits stay as they stand.
@@ -199,4 +224,4 @@ module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
   }
   return { write, unselfAdmin };
 };
-Object.assign(module.exports, { SPEC, TEMPLATES, KINDS, REVIEW, STEPS, ALL, TODO, IDS, WORKSPACE, textOf, taskText, order });
+Object.assign(module.exports, { SPEC, TEMPLATES, KINDS, REVIEW, STEPS, ALL, TODO, IDS, WORKSPACE, PARENT, textOf, taskText, parentText, order });
