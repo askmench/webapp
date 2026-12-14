@@ -43,9 +43,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { agreements: 'Agreements', drive: 'Drive', forms: 'Forms', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', userdupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', multicalendar: 'MultiCalendar', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats', mydata: 'MyData' };
+  const APP_VIEWS = { loginas: 'LoginAs', agreements: 'Agreements', drive: 'Drive', forms: 'Forms', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', userdupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', multicalendar: 'MultiCalendar', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats', mydata: 'MyData' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['mydata', 'aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'userdupes', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['loginas', 'mydata', 'aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'userdupes', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* The app in front (Shervin, 12 December 2026: "anything that must be displayed on Mench must be loaded on an app").
@@ -1932,7 +1932,7 @@
   const EXTRA = { post: ['reportPost', 'massEditor'], postLink: ['reportPost'], postUser: ['reportPost'], user: ['subscribe', 'mute', 'block', 'reportUser', 'sortFollowers', 'massEditor'], userLink: ['reportUser'] };      // not in the ledger's dropdown lists; each is a type of link the ledger has
   const EXTRA_WORD = { reportPost: 'ReportPost', reportUser: 'ReportUser', subscribe: Tx('SaySubscribe', "Subscribe"), mute: Tx('SayMute', "Mute"), block: 'Block' };
   const SAYS = { sortFollowers: Tx('SaySortFollowers', "Sort followers"), massEditor: Tx('SayMassEditor', "Mass editor") };      // entries of the code's own, with no user on the ledger
-  const LACKS = { passkeys: 'key', verifyWebsite: 'check', inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', duplicate: 'plus', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
+  const LACKS = { loginAs: 'user-secret', passkeys: 'key', verifyWebsite: 'check', inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', duplicate: 'plus', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
   const mayDo = (does, c) => does === 'copyHandle' ? !!c.user : does === 'copyHashtag' ? !!c.post : !!ME && (
     does === 'inviteLink' || does === 'downloadData' || does === 'verifyWebsite' || does === 'passkeys' ? !!c.user && !!c.own && !!c.page :      // on a member's own profile: their invite link, and their data
 
@@ -1945,6 +1945,7 @@
     : does === 'editPost' || does === 'removePost' || does === 'treeMap' ? !!c.post && (!!ME.admin || !!c.mine)
     : does === 'unlink' ? !!c.link && !!ME.admin && (!!c.between || !!c.view)
     : does === 'history' ? !!ME.admin && (!!c.link || !!c.post || !!c.user)
+    : does === 'loginAs' ? !!c.user && !c.own && !!ME.ideation && !ME.viaKey           // Login As: a holder of the superpower of Ideation, on another user (the server asks again)
     : does === 'reportPost' ? !!c.post && !c.mine : does === 'reportUser' ? !!c.user && !c.own
     : does === 'subscribe' || does === 'mute' || does === 'block' ? !!c.user && !c.own && !!c.rel : false);
   const itemsOf = (kind, c) => { const m = (LEDGER.menus || {})[kind]; if (!m) return [];
@@ -2352,6 +2353,7 @@
     if (does === 'copyHashtag') return copyText('#' + String(c.post).replace(/^#/, ''));
     if (does === 'verifyWebsite') return websiteAsk();
     if (does === 'passkeys') return passkeysOpen();
+    if (does === 'loginAs') return loginAsAsk(String(c.user).replace(/^@/, ''));
     if (does === 'inviteLink') return copyText(location.origin + urlOf('login') + '?invite=' + encodeURIComponent(ME.handle));
     if (does === 'downloadData') {
       const d = dialog(W('DownloadMyData') || Tx('SayDownloadMyData', "Download my data"), pic('DownloadMyData', 'chevron-down'), '<p class="dim">' + esc((word('DownloadMyData') || {}).about || '') + '</p>'
@@ -8371,6 +8373,37 @@
       + '<div class="vbar"><div class="tfind">' + icon('search') + '<input type="search" class="field" data-vfind placeholder="' + Hx('SaySearchYourCredentials', "Search your credentials") + '" aria-label="' + Hx('SaySearchYourCredentials', "Search your credentials") + '" autocomplete="off"></div>'
       + '<button type="button" class="btn small" data-vadd>' + icon('plus') + '<span>' + Hx('SayAdd', "Add") + '</span></button><button type="button" class="btn small line" data-vimport>' + icon('upload') + '<span>' + Hx('SayBringIn', "Bring in") + '</span></button></div>'
       + '<ul class="vlist" id="vlist">' + (r.rows.map(vRow).join('') || '<li class="mmnone">' + Hx('SayYourVaultIsEmptyAddACredentialOrBringInAnExp3cgg', "Your vault is empty. Add a credential, or bring in an export.") + '</li>') + '</ul>';
+  /* Login As (Shervin, 13 December 2026, 11:08 pm): a member who holds the superpower of Ideation signs out of their own
+     account and in as another member, to try the site as they see it and act on their behalf. From the dropdown of a
+     member's profile, or from this app's page, which finds the members one may sign in as. Confirmed first; then the page
+     opens again, signed in as them. To come back: sign out, and sign in as yourself. */
+  async function loginAsAsk(handle) {
+    if (!handle) return;
+    if (!(await sure(Tx('SayLogInAs3bcj', "Log in as @{}?", handle), W('LoginAs') || Tx('SayLoginAs0wl1', "Login As"), Tx('SayYouWillBeSignedOutOfYourOwnAccountAndSignedI24nf', "You will be signed out of your own account and signed in as @{}. Everything you do from then on is done as them. To come back, sign out and sign in as yourself.", handle)))) return;
+    const r = await post('/api/loginas', { user: handle, confirmed: true }).catch(() => null);
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    location.href = '/';                                     // the whole page again, as them
+  }
+  const laRow = u => '<li class="larow"><a class="lawho" href="/@' + esc(u.handle) + '">' + coverIcon(u.cover, 'user') + '<span><b>' + esc(u.name || '@' + u.handle) + '</b><small class="dim">@' + esc(u.handle) + '</small></span></a>'
+    + '<button type="button" class="btn small line" data-loginas="' + esc(u.handle) + '">' + pic('LoginAs', 'user-secret') + '<span>' + esc(W('LoginAs') || Tx('SayLoginAs0wl1', "Login As")) + '</span></button></li>';
+  const laList = r => r.rows.length ? '<ul class="lalist">' + r.rows.map(laRow).join('') + '</ul>' + (r.found > r.rows.length ? '<p class="dim small">' + Hx('SayMoreFitSearchToNarrowThemDown9lz2', "{} more fit. Search to narrow them down.", n(r.found - r.rows.length)) + '</p>' : '')
+    : '<div class="empty"><b>' + Hx('SayNobodyFitsThatSearch', "Nobody fits that search") + '</b></div>';
+  let laTurn = 0, laWait = 0;
+  views.loginas = async () => {
+    document.title = W('LoginAs') + ' | ' + SITE.name;
+    if (!ME) return signInFirst();
+    const r = await get('/api/loginas');
+    if (!r || !r.ok) return appHead('LoginAs') + empty(Tx('SayLoginAsIsNotOpenToYou1z3w', "Login As is not open to you"), (r && r.error) || '');
+    return appHead('LoginAs', '<b class="hnum">' + n(r.total) + '</b>') + '<div class="la"><p class="sample">' + Hx('SaySignOutOfYourOwnAccountAndInAsAnotherMemberT9swv', "Sign out of your own account and in as another member, to try the site as they see it and act on their behalf. You are asked first. To come back, sign out and sign in as yourself. Members who hold the superpower of Ideation are not listed.") + '</p>'
+      + '<div class="tfind">' + icon('search') + '<input type="search" class="field" id="laq" placeholder="' + Hx('SaySearchMembersByNameOrHandle', "Search members by name or handle") + '" aria-label="' + Hx('SaySearchMembersByNameOrHandle', "Search members by name or handle") + '" autocomplete="off"></div>'
+      + '<div id="laout">' + laList(r) + '</div></div>';
+  };
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'laq') return;
+    const mine = ++laTurn, v = e.target.value; clearTimeout(laWait);
+    laWait = setTimeout(async () => { const r = await get('/api/loginas?q=' + encodeURIComponent(v)).catch(() => null); if (mine !== laTurn || !r || !r.ok || !$('laout')) return; $('laout').innerHTML = laList(r); }, 160);
+  });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-loginas]'); if (b) loginAsAsk(b.dataset.loginas); });
   views.vault = async () => {
     if (!ME) return signInFirst();
     document.title = W('Credentials') + ' | ' + SITE.name;

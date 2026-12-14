@@ -4222,3 +4222,21 @@ dialog.chneeddlg:not([open]) { display: none; }
 dialog.chneeddlg .col .btn { gap: 6px; }
 .chsel .field { max-width: 260px; }
 .selbar.chsel[hidden] { display: none; }
+dialog.chdlg .chpinfo { padding-bottom: 4px; }
+dialog.chdlg .chpinfo .chpst:first-child { font-size: 16px; }
+.chset { border: 0; padding: 0; margin: 14px 0 0; display: grid; gap: 2px; }
+.chset legend { padding: 0; margin-bottom: 6px; font-weight: 700; }
+.chopt { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; cursor: pointer; }
+.chopt input { margin: 3px 0 0; flex: none; }
+.chopt span { display: flex; flex-direction: column; gap: 2px; white-space: normal; }
+.chopt small { font-size: 12.5px; }
+dialog.chdlg { white-space: normal; }
+
+/* Login As (Shervin, 13 December 2026, 11:08 pm): the members one may sign in as */
+.la .tfind { margin: 0 0 12px; }
+.lalist { list-style: none; margin: 0; padding: 0; }
+.larow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.lawho { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.lawho > span { display: flex; flex-direction: column; min-width: 0; }
+.lawho b, .lawho small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lawho:hover b { text-decoration: underline; }

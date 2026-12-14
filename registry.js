@@ -595,6 +595,12 @@ WANT.push(
     under: [['Legend', 60]] },
   { handle: 'VerifyWebsite', name: 'Verify my website', cover: 'far fa-globe', by: 'Shervin',
     bio: 'Prove a website is yours, by a DNS record or a file on it, and it shows on your profile with a check mark.', under: [12887] });
+// Login As (Shervin, 13 December 2026, 11:08 pm): "allows the super admins who have the superpower of ideation to log in on
+// behalf of any other user (to be able to test the system on their behalf ...)". An app, and an entry of a user's dropdown
+// (12887); gated by sitting under @SuperpowerOfIdeation, and the server asks again each time (server.js loginAs).
+WANT.push({ handle: 'LoginAs', name: 'Login As', cover: 'far fa-user-secret', by: 'Shervin',
+  bio: 'For members who hold the superpower of Ideation: sign out of your own account and sign in as another member, to try the site as they see it and act on their behalf. Confirmed first. Not as another member who holds the superpower. To come back, sign out and sign in as yourself.',
+  under: ['apps', 'InputsNothing', 'RequireMemberApps', 'SuperpowerOfIdeation', 12887] });
 WANT.push({ handle: 'CopyHandle', name: 'Copy handle', cover: 'far fa-at', by: 'Shervin', bio: 'Puts the handle of this user, with its @, on your clipboard, to paste anywhere.', under: [12887, 14956] },
   { handle: 'CopyHashtag', name: 'Copy hashtag', cover: 'far fa-hashtag', by: 'Shervin', bio: 'Puts the hashtag of this post, with its #, on your clipboard, to paste anywhere.', under: [11047, 14955, 28787] });
 WANT.push({ handle: 'DuplicateCopy', name: 'Duplicate', cover: 'far fa-copy', by: 'Shervin', bio: 'Opens a copy of a user or a post in a window, to change before it is saved as a new one.', under: [12887, 11047] });

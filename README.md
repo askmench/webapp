@@ -1209,6 +1209,18 @@ The Ratings app (born `@Channels`; `portfolio.js`, `ratings.js`, `ratingsread.js
 
 `GET /api/channels?window=&min=&max=&below=&pattern=&feel=&todo=` the list; `GET /api/channels/one?rating=<hashtag>` one rating in full; `?tab=patterns`; `POST /api/channels/read {}` starts a reading (`{ stop: true }` stops it); `POST /api/channels/task { tag, do: make | dismiss | restore }`.
 
+### Login As
+
+For members who hold the superpower of Ideation (Shervin, 13 December 2026, 11:08 pm): sign out of your own account and in as another member, to try the site as they see it and act on their behalf.
+
+- **Where**: "Login As" in the dropdown of any other user (the entry is born `@LoginAs`, placed under the user dropdown), and its own app at `/loginas`, which lists the members one may sign in as, with a search. The menu number is how many.
+- **Asked first**: "Log in as @them? You will be signed out of your own account and signed in as @them." On yes, the page opens again at the home page, signed in as them. To come back, sign out and sign in as yourself.
+- **Who may**: a member who holds `@SuperpowerOfIdeation`, asked on the server every time, signed in on the site itself: never through an API key, a loop or the API's gateway, never from another site.
+- **As whom**: a member, someone who signs in themselves (an address, a number or a passkey of their own). Never themselves, never another member who holds the superpower (one of them could otherwise act as another, the ledger's owner included), never a user that is not a person.
+- **What is kept**: the session made is the other member's own, as signing in makes it. Each takeover is told to the server's log (`[loginas] member A (@a) signed in as member B (@b)`); nothing is written on the ledger.
+
+`GET /api/loginas?q=` the members one may sign in as; `POST /api/loginas { user, confirmed: true }` the takeover, which sets the session cookie.
+
 ### People: who is on Genie
 
 Genie is on for people as it is for listings (Shervin, 13 December 2026, 7:38 pm): it says which stakeholders are enrolled in Genie, to sign in and see what they are linked to: properties, reservations and messages. (The sign-in for them is not built yet; this is the list it will go by.)
