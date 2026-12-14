@@ -34,6 +34,12 @@ const OPENS = ['forms', 'sheet', 'doc', 'presentation'];      // the apps this c
 // The apps Drive keeps without their being opened (Shervin, 12 December, 5:09 pm): an agreement is kept once it is whole,
 // signed and gone through to its end, and agreements.js writes that shortcut (keep) and takes it back (unkeep).
 const KEEPS = ['Agreements'], COLLECTS = [...OPENS, ...KEEPS], keyOf = h => String(h).toLowerCase();
+// Drive's folders are the followers of @Drive on the ledger, in their order, each drawn with its own name and picture
+// (Shervin, 13 December 2026, 7:33 pm: "those 8 files are not reflective in the user @Drive which only has 5 followers ...
+// add those three missing followers, and then make sure to use the icons of the followers exactly"). Besides the apps,
+// three: the users a member made (@users), the posts they wrote (@posts), and their files (@Uploads, born @media), My Data's kept files
+// among them. A follower this code has no folder for is left out. [the handle a follower was born with, its folder]
+const FOLDERS = [['users', 'users'], ['posts', 'posts'], ['media', 'files'], ...COLLECTS.map(h => [h, keyOf(h)])];
 const SPEC = { users: [
   { handle: BORN.app, name: 'Drive', cover: 'far fa-hard-drive',
     bio: 'Your files, and every sheet, document and presentation you opened of a post, in one place. A post opened as one of them shows that shortcut under it from then on.',
@@ -45,7 +51,8 @@ const SPEC = { users: [
     bio: 'A post that references @Start is a form: the tree it leads to, one post a step, filled in from its first step to its last. Which step comes next follows what you pick, so the form changes with the tree. Open one at this address followed by its hashtag.',
     under: [['apps'], ['IdeaViews']] }],
   // Forms first among Drive's apps; and it asks for a post, as the other three do (@RequiredIdeaInput: the list named InputsPostOnly today)
-  place: [[BORN.app, 'Forms', 0], [BORN.app, 'sheet', 1], [BORN.app, 'doc', 2], [BORN.app, 'presentation', 3], [BORN.app, 'Agreements', 4], ['RequiredIdeaInput', 'Forms']] };
+  place: [[BORN.app, 'Forms', 0], [BORN.app, 'sheet', 1], [BORN.app, 'doc', 2], [BORN.app, 'presentation', 3], [BORN.app, 'Agreements', 4], ['RequiredIdeaInput', 'Forms'],
+    [BORN.app, 'users', 5], [BORN.app, 'posts', 6], [BORN.app, 'media', 7]] };      // the three folders that are no app (7:33 pm), written as Shervin, after the apps; their order is the ledger's to change
 const N = Number;
 
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KIND, TITLE, isAdmin = () => false, maySheet = async () => false, created = async () => ({ users: 0, posts: 0, rows: [] }), data = async () => ({ n: 0, rows: [] }), START = 0, log = () => {} }) => {      // data: the files of a member's imports that are kept (mydata.js)      // START: the id of @Start, which a post references to be a form
@@ -63,12 +70,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
   let held = { at: 0, v: null };
   async function known() {
     if (held.v && Date.now() - held.at < 60000) return held.v;
-    const at = await idsOf(q, [BORN.app, BORN.type, ...COLLECTS]), app = N(at[BORN.app.toLowerCase()] || at[BORN.app]) || 0, type = N(at[BORN.type.toLowerCase()] || at[BORN.type]) || 0;
+    const at = await idsOf(q, [BORN.app, BORN.type, ...FOLDERS.map(f => f[0])]), app = N(at[BORN.app.toLowerCase()] || at[BORN.app]) || 0, type = N(at[BORN.type.toLowerCase()] || at[BORN.type]) || 0;
     const bornOf = new Map(COLLECTS.map(h => [N(at[h] || at[keyOf(h)]) || 0, keyOf(h)]).filter(x => x[0])), kept = new Set(KEEPS.map(keyOf));
+    const folderOf = new Map(FOLDERS.map(([h, key]) => [N(at[h] || at[keyOf(h)]) || 0, key]).filter(x => x[0]));
     const rows = app ? await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out
       WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [app, INCLUDE]) : [];
     const apps = rows.filter(r => bornOf.has(N(r.id))).map(r => ({ id: N(r.id), key: bornOf.get(N(r.id)), handle: r.handle, name: r.name, cover: r.cover }));
-    const v = { app, type, apps, kept, byId: new Map(apps.map(a => [a.id, a])), byKey: new Map(apps.map(a => [a.key, a])) };
+    // the folders, in the order of @Drive's followers: each once, with the name and picture the ledger gives it
+    const seenF = new Set(), folders = rows.filter(r => folderOf.has(N(r.id)) && !seenF.has(N(r.id)) && seenF.add(N(r.id))).map(r => ({ id: N(r.id), key: folderOf.get(N(r.id)), handle: r.handle, name: r.name, cover: r.cover }));
+    const v = { app, type, apps, folders, kept, byId: new Map(apps.map(a => [a.id, a])), byKey: new Map(apps.map(a => [a.key, a])) };
     if (app && type) held = { at: Date.now(), v };
     return v;
   }
@@ -117,41 +127,41 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
   // was born with), or nothing for everything. Ids on the ledger grow with time, so a page ends at an id.
   async function mine(me, { tab = '', before = '', n = 30 } = {}) {
     const k = await known(), most = Math.min(Math.max(N(n) || 30, 1), 60), from = /^\d{1,18}$/.test(String(before || '')) ? N(before) : 0;
-    const kinds = Object.values(FILE_KIND), want = String(tab || '').toLowerCase(), one = k.byKey.get(want);
-    const made = want === 'users' || want === 'posts' ? want : '', onData = want === 'data', mineToo = made || (!one && want !== 'files' && !onData);
-    const tabs = [{ key: 'users', n: 0 }, { key: 'posts', n: 0 }, { key: 'files', n: 0 }, { key: 'data', n: 0 }, ...k.apps.map(a => ({ key: a.key, handle: a.handle, name: a.name, cover: a.cover, n: 0 }))];
+    const kinds = Object.values(FILE_KIND), asked = String(tab || '').toLowerCase(), want = asked === 'data' ? 'files' : asked, one = k.byKey.get(want);      // My Data's files are in Files now (an old address still opens it)
+    const made = want === 'users' || want === 'posts' ? want : '', onFiles = want === 'files', mineToo = made || (!one && !onFiles);
+    const tabs = k.folders.map(f => ({ key: f.key, handle: f.handle, name: f.name, cover: f.cover, n: 0 })), set = (key, v) => { const t = tabs.find(x => x.key === key); if (t) t.n = v; };
     const own = await created(me, from, most, made).catch(() => ({ users: 0, posts: 0, rows: [] }));      // their own users and posts: counted always, listed in their folders and under everything
-    tabs[0].n = N(own.users); tabs[1].n = N(own.posts);
+    set('users', N(own.users)); set('posts', N(own.posts));
     if (k.type) for (const r of await q(`SELECT l.num, count(*)::int AS n FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL GROUP BY l.num`, [k.type, me.id])) {
-      const a = k.byId.get(N(r.num)); if (a) tabs.find(t => t.key === a.key).n = r.n; }
+      const a = k.byId.get(N(r.num)); if (a) set(a.key, r.n); }
     // The Forms folder: every form the member wrote, and every one they opened, whoever wrote it. A form they wrote is a
     // post of theirs too, so it is counted once in the total.
     const formsApp = k.byKey.get('forms'), onForms = !!one && one.key === 'forms'; let ownForms = 0;
     const MYFORMS = formsApp && START ? `FROM mench.posts p WHERE ${FORM('p')} AND (p.creator = $1 OR EXISTS (SELECT 1 FROM mench.links l WHERE l.type = ${N(k.type) || 0} AND l.user_in = $1 AND l.post_in = p.id AND l.num = ${formsApp.id} AND l.user_out IS NULL AND l.post_out IS NULL))` : '';
-    if (MYFORMS) { const [c] = await q(`SELECT count(*)::int AS n, count(*) FILTER (WHERE p.creator = $1)::int AS own ${MYFORMS}`, [me.id]); tabs.find(t => t.key === 'forms').n = c.n; ownForms = c.own; }
+    if (MYFORMS) { const [c] = await q(`SELECT count(*)::int AS n, count(*) FILTER (WHERE p.creator = $1)::int AS own ${MYFORMS}`, [me.id]); set('forms', c.n); ownForms = c.own; }
     const FILES = `FROM mench.links f JOIN mench.users u ON u.id = f.user_out WHERE f.user_in = ANY($2) AND f.type = ${INCLUDE} AND f.post_in IS NULL AND f.post_out IS NULL AND u.creator = $1`;
-    tabs[2].n = N((await q(`SELECT count(DISTINCT u.id)::int AS n ${FILES}`, [me.id, kinds]))[0].n);
+    const sent = N((await q(`SELECT count(DISTINCT u.id)::int AS n ${FILES}`, [me.id, kinds]))[0].n);
     // The files of what the member brought in from other AI services (mydata.js; Shervin, 13 December): each import whose
-    // file is kept, sealed. An import is a user of theirs too, so it is counted once in the total.
-    const kept = await data(me, onData ? from : 0, most + 1).catch(() => ({ n: 0, rows: [] }));
-    tabs[3].n = N(kept.n) || 0;
+    // file is kept, sealed. They are in Files with the rest (7:33 pm). An import is a user of theirs too, so it is counted once in the total.
+    const kept = await data(me, onFiles ? from : 0, most + 1).catch(() => ({ n: 0, rows: [] }));
+    set('files', sent + (N(kept.n) || 0));
     const rows = [];
-    if (onData) rows.push(...kept.rows.map(r => ({ id: String(r.id), kind: 'data', handle: r.handle, name: r.name, provider: r.provider, url: r.url, bytes: r.bytes, at: r.at })));
+    if (onFiles) rows.push(...kept.rows.map(r => ({ id: String(r.id), kind: 'data', handle: r.handle, name: r.name, provider: r.provider, url: r.url, bytes: r.bytes, at: r.at })));
     if (mineToo) rows.push(...own.rows.map(r => r.kind === 'user' ? { id: r.id, kind: 'user', handle: r.handle, name: r.name, cover: r.cover, at: r.at } : { id: r.id, kind: 'post', hashtag: r.hashtag, title: r.line, at: r.at }));
     if (MYFORMS && onForms) rows.push(...(await q(`SELECT p.id, p.hashtag, ${TITLE('p.body')} AS title, (SELECT time FROM mench.chains c WHERE c.id = p.id) AS at,
         (SELECT max(l.id) FROM mench.links l WHERE l.type = ${N(k.type) || 0} AND l.user_in = $1 AND l.post_in = p.id AND l.num = ${formsApp.id} AND l.user_out IS NULL AND l.post_out IS NULL) AS cut
         ${MYFORMS} AND ($2::bigint = 0 OR p.id < $2) ORDER BY p.id DESC LIMIT $3`, [me.id, from, most + 1]))
       .map(r => ({ id: String(r.id), kind: 'forms', app: { handle: formsApp.handle, name: formsApp.name, cover: formsApp.cover }, hashtag: r.hashtag, title: r.title || '#' + r.hashtag, at: r.at, cut: r.cut ? String(r.cut) : null })));      // cut: the member's own shortcut to it, if they opened it: that is what can be taken out
-    if (k.type && want !== 'files' && !made && !onForms && !onData) rows.push(...(await q(`SELECT l.id, l.num, p.hashtag, ${TITLE('p.body')} AS title, (SELECT time FROM mench.chains c WHERE c.id = l.id) AS at
+    if (k.type && !onFiles && !made && !onForms) rows.push(...(await q(`SELECT l.id, l.num, p.hashtag, ${TITLE('p.body')} AS title, (SELECT time FROM mench.chains c WHERE c.id = l.id) AS at
         FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_out IS NULL AND ($3::bigint = 0 OR l.id < $3) AND ($4::bigint = 0 OR l.num = $4) AND l.num = ANY($5)
         ORDER BY l.id DESC LIMIT $6`, [k.type, me.id, from, one ? one.id : 0, k.apps.map(a => a.id), most + 1]))
       .map(r => { const a = k.byId.get(N(r.num)); return { id: String(r.id), kind: a.key, app: { handle: a.handle, name: a.name, cover: a.cover }, hashtag: r.hashtag, title: r.title || '#' + r.hashtag, at: r.at }; }));
-    if (!one && !made && !onData) rows.push(...(await q(`SELECT DISTINCT ON (u.id) u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, f.user_in AS grp, (SELECT time FROM mench.chains c WHERE c.id = u.id) AS at
+    if (!one && !made) rows.push(...(await q(`SELECT DISTINCT ON (u.id) u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, f.user_in AS grp, (SELECT time FROM mench.chains c WHERE c.id = u.id) AS at
         ${FILES} AND ($3::bigint = 0 OR u.id < $3) ORDER BY u.id DESC LIMIT $4`, [me.id, kinds, from, most + 1]))
       .map(r => ({ id: String(r.id), kind: 'file', file: kindOf[String(r.grp)] || 'photo', handle: r.handle, name: r.name, url: /^https?:\/\/|^\//.test(r.cover) ? r.cover : '', about: r.about, at: r.at })));
     rows.sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : BigInt(b.id) < BigInt(a.id) ? -1 : 0));
     const page = rows.slice(0, most);
-    return { ok: true, tab: one ? one.key : want === 'files' ? 'files' : onData ? 'data' : made, tabs, total: tabs.reduce((s, t) => s + t.n, 0) - ownForms - tabs[3].n, rows: page, more: page.length && (rows.length > most || (mineToo && own.more)) ? page[page.length - 1].id : null };
+    return { ok: true, tab: one ? one.key : onFiles ? 'files' : made, tabs, total: tabs.reduce((s, t) => s + t.n, 0) - ownForms - (N(kept.n) || 0), rows: page, more: page.length && (rows.length > most || (mineToo && own.more)) ? page[page.length - 1].id : null };
   }
   const total = async me => { const d = await mine(me, { n: 1 }); return d.total; };
 

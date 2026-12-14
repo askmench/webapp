@@ -5640,11 +5640,12 @@
     const r = await get('/api/drive?n=40' + (want ? '&tab=' + encodeURIComponent(want) : ''));
     if (!r || !r.rows) return appHead('Drive') + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     drv.tab = r.tab;
-    // Files and folders (Shervin, 12 December, 4:43 pm): the Drive opens on its six folders, each with how many it holds, and
+    // Files and folders (Shervin, 12 December, 4:43 pm): the Drive opens on its folders, each with how many it holds, and
     // the newest of everything under them; inside a folder, the way back and that folder's own list in the same rows.
-    const LABEL = { users: Tx('SayUsers', "Users"), posts: Tx('SayPosts', "Posts"), files: Tx('SayFiles', "Files"), data: W('MyData') }, ICON = { users: 'user', posts: 'hashtag', files: 'image', data: 'box-archive' };
-    const nameOf = t => t.name || LABEL[t.key] || t.key, apps = r.tabs.filter(t => t.handle), here = r.tabs.find(t => t.key === r.tab);
-    const folder = t => '<a class="drvfold" href="' + urlOf('drive') + '?tab=' + encodeURIComponent(t.key) + '"><span class="drvfi">' + icon('folder') + '<i class="drvfk">' + (t.cover ? coverIcon(t.cover, 'file') : icon(ICON[t.key] || 'file')) + '</i></span><span class="drvn"><b>' + esc(nameOf(t)) + '</b><small class="dim">' + n(t.n) + '</small></span></a>';
+    // The folders are the followers of @Drive, in their order, each with its own name and picture as the ledger gives them
+    // (7:33 pm: no folder drawn behind it, no picture of this code's own)
+    const nameOf = t => t.name || t.key, apps = r.tabs.filter(t => !['users', 'posts', 'files'].includes(t.key)), here = r.tabs.find(t => t.key === r.tab);
+    const folder = t => '<a class="drvfold" href="' + urlOf('drive') + '?tab=' + encodeURIComponent(t.key) + '"><span class="drvfi">' + coverIcon(t.cover, 'file') + '</span><span class="drvn"><b>' + esc(nameOf(t)) + '</b><small class="dim">' + n(t.n) + '</small></span></a>';
     return appHead('Drive', '<b class="hnum">' + n(r.total) + '</b>')
       + (here ? '<nav class="drvpath" aria-label="' + esc(W('Drive')) + '"><a href="' + urlOf('drive') + '">' + icon('arrow-left') + '<span>' + esc(W('Drive')) + '</span></a><span class="dim">/</span><b>' + esc(nameOf(here)) + '</b><span class="dim">' + n(here.n) + '</span></nav>'
         : '<nav class="drvfolds" aria-label="' + Hx('SayFolders', "Folders") + '">' + r.tabs.map(folder).join('') + '</nav>')
@@ -5653,7 +5654,7 @@
       + '<span class="drvup"><input type="file" id="drvfile" accept="image/*,video/*,audio/*" multiple hidden><button type="button" class="btn small" data-drvup>' + icon('upload') + ' ' + Hx('SayUploadFiles', "Upload files") + '</button></span></form><p class="dim drvsay" id="drvsay" role="status"></p>'
       + (here || !r.rows.length ? '' : '<h2 class="sec"><span>' + Hx('SayNewest', "Newest") + '</span></h2>')
       + (r.rows.length ? '<ul class="drvlist" id="drvlist">' + r.rows.map(drvRow).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-drvmore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
-        : empty(Tx('SayNothingHereYet', "Nothing here yet"), r.tab === 'data' ? Tx('SayTheFileOfWhatYouBringInFromAnotherAIServiceI8bt7', "The file of what you bring in from another AI service is kept here. Bring one in with My Data.") : r.tab === 'files' ? Tx('SayAPhotoAVideoOrAVoiceNoteYouSendShowsHere1uk4', "A photo, a video or a voice note you send shows here.") : r.tab === 'forms' ? Tx('SayAPostThatReferencesStartIsAFormWriteOneOrOpe4jwy', "A post that references @Start is a form. Write one, or open one, and it is kept here.") : r.tab === 'users' ? Tx('SayAUserYouMakeShowsHere6ufj', "A user you make shows here.") : r.tab === 'posts' ? Tx('SayAPostYouWriteShowsHere8n88', "A post you write shows here.") : Tx('SayOpenAPostAsASheetADocumentOrAPresentationAnd4tk3', "Open a post as a sheet, a document or a presentation and it is kept here. So is every file you send.")));
+        : empty(Tx('SayNothingHereYet', "Nothing here yet"), r.tab === 'files' ? Tx('SayAPhotoAVideoOrAVoiceNoteYouSendShowsHereAndT093z', "A photo, a video or a voice note you send shows here, and the file of what you bring in from another AI service with My Data.") : r.tab === 'forms' ? Tx('SayAPostThatReferencesStartIsAFormWriteOneOrOpe4jwy', "A post that references @Start is a form. Write one, or open one, and it is kept here.") : r.tab === 'users' ? Tx('SayAUserYouMakeShowsHere6ufj', "A user you make shows here.") : r.tab === 'posts' ? Tx('SayAPostYouWriteShowsHere8n88', "A post you write shows here.") : Tx('SayOpenAPostAsASheetADocumentOrAPresentationAnd4tk3', "Open a post as a sheet, a document or a presentation and it is kept here. So is every file you send.")));
   };
   document.addEventListener('submit', e => { if (e.target.id !== 'drvnew') return; e.preventDefault();
     const tag = ($('drvtag').value || '').trim().replace(/^#/, ''), by = e.submitter && e.submitter.dataset.drvopen, say = $('drvsay');
@@ -8360,7 +8361,7 @@
       + (job.later ? '<li class="warn">' + Hx('SaySomeConversationsHadChangedOnTheLedgerMeanwh3ny1', "Some conversations had changed on the ledger meanwhile. Choose the file again to finish them") + '</li>' : '')
       + (job.skipped ? '<li class="warn">' + Hx('SayConversationsWereNotWritten2to2', "{} conversations were not written: {}", n(job.skipped), esc(job.why || '')) + '</li>' : '') + (job.error ? '<li class="warn">' + esc(job.error) + '</li>' : '')
       + (!job.wrote && !job.lines && !job.kept && !job.error && !job.skipped ? '<li>' + Hx('SayEverythingInItWasHereAlready', "Everything in it was here already") + '</li>' : '') + '</ul>'
-      + '<p class="mdnext"><a class="btn small" href="' + urlOf('aichats') + '">' + Hx('SaySeeThemInAIChats0gzr', "See them in AI Chats") + '</a> <a class="btn small line" href="' + urlOf('drive') + '?tab=data">' + Hx('SayOpenYourDrive230r', "Open your Drive") + '</a> <button type="button" class="btn small line" data-mdclear="' + esc(job.key) + '">' + Hx('SayChooseAnotherFile', "Choose another file") + '</button></p></div>';
+      + '<p class="mdnext"><a class="btn small" href="' + urlOf('aichats') + '">' + Hx('SaySeeThemInAIChats0gzr', "See them in AI Chats") + '</a> <a class="btn small line" href="' + urlOf('drive') + '?tab=files">' + Hx('SayOpenYourDrive230r', "Open your Drive") + '</a> <button type="button" class="btn small line" data-mdclear="' + esc(job.key) + '">' + Hx('SayChooseAnotherFile', "Choose another file") + '</button></p></div>';
   }
   // what the first reading found in a file, and what of it the member wants
   function mdFound(p, st) {
