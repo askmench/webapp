@@ -110,5 +110,40 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.strictEqual(await inbox.pending(null), null);
   });
 
+  // Only what is about a property Genie is on for (Shervin, 14 December 2026, 10:53 am)
+  await test('a guest conversation or review is listed only when its property is one Genie is on for', async () => {
+    const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['PMSEmails', 52]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61], ['Nickname', 70]]) };
+    const rows = [
+      { post: 100, kind: 50, source: 7, act: '1700000500:0', done: false },      // about listing 31, Genie on
+      { post: 101, kind: 51, source: 7, act: '1700000400:0', done: false },      // a review of listing 32, Genie off
+      { post: 102, kind: 50, source: 7, act: '1700000300:0', done: false },      // about no property
+      { post: 103, kind: 52, source: 7, act: '1700000200:0', done: false },      // an email: about no listing by its kind, kept
+      { post: 104, kind: 50, source: 7, act: null, done: false },                // one post as first brought in, about listing 32
+      { post: 105, kind: 50, source: 7, act: null, done: false },                // and one about listing 31
+    ];
+    const q = async (sql) => {
+      if (/AS kind,/.test(sql)) return rows;
+      if (/u\.name = \$3/.test(sql)) return [{ post: 100, u: 31 }, { post: 101, u: 32 }, { post: 104, u: 32 }, { post: 105, u: 31 }];
+      if (/SELECT id, handle FROM mench\.users/.test(sql)) return [{ id: 31, handle: 'S0000000000000a' }];
+      if (/body IS NOT NULL/.test(sql)) return [100, 101, 102, 103].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[← 2026-12-01 10:00 UTC · Guest · Airbnb]\nHi' }));
+      return [];
+    };
+    let on = new Set([31]);
+    const inbox = inboxOf({ q, pool: null, pub, engine: { ids: async () => at }, genie: async () => on, pms: { readable: async () => [{ id: 7, kin: [], handle: 'GuestyCanada', name: 'Guesty Canada' }] } });
+    const me = { id: 1 }, site = { id: 1 };
+    let r = await inbox.list(site, me, {});
+    assert.deepStrictEqual(r.threads.map(t => t.tag), ['T100', 'T103'], 'the conversation about a Genie property, and the email; not the review of the other property, nor the one about none');
+    assert.strictEqual(r.pending, 2);
+    assert.strictEqual(r.sources[0].old, 1, 'of those still one post, only the one about a Genie property is counted');
+    assert.deepStrictEqual(r.listings.map(l => l.handle), ['S0000000000000a', 'none']);
+    assert.strictEqual(await inbox.pending(me), 2);
+    // while the listings are still being read: none of the property management system's conversations, and no number for the menu
+    on = null; inbox.forget(me);
+    r = await inbox.list(site, me, {});
+    assert.deepStrictEqual(r.threads.map(t => t.tag), ['T103']);
+    assert.strictEqual(r.waiting, true);
+    assert.strictEqual(await inbox.pending(me), null);
+  });
+
   console.log(process.exitCode ? 'inbox: some tests failed' : 'inbox: ' + passed + ' tests passed');
 })();

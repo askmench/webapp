@@ -327,6 +327,7 @@
     return s.count ? '<ul class="chats">' + s.html + '</ul>' + sideEnd(s.src, s.showAsks)
       : s.src === 'dm' || !s.inbox ? empty(Tx('SayNoMessagesYet', "No messages yet"), Tx('SayPressNewMessageNameOnePersonOrSeveralAndWrit374e', "Press New message, name one person or several, and write. Only the people you name will read it."))
       : inFilters() ? empty(Tx('SayNoConversationMatches', "No conversation matches"), Tx('SayChangeOrClearTheFiltersAbove0njo', "Change or clear the filters above."))
+      : msgSide.box && !msgSide.box.waiting && !(msgSide.box.pending || 0) && !(msgSide.box.done || 0) ? '<div class="empty"><b>' + Hx('SayNoConversationAboutAPropertyGenieIsOnFor48fj', "No conversation about a property Genie is on for") + '</b>' + Hx('SayOnlyTheConversationsAboutPropertiesGenieIsOn5pd4', "Only the conversations about properties Genie is on for are listed here. Turn Genie on for a property in {}.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>'
       : chatState.status === 'done' ? empty(Tx('SayNothingDoneYet', "Nothing done yet"), Tx('SayAConversationYouMarkAsDoneIsKeptHere5fzq', "A conversation you mark as done is kept here."))
       : empty(Tx('SayNothingIsPending', "Nothing is pending"), Tx('SayEveryConversationHereHasBeenMarkedAsDoneANew4f2f', "Every conversation here has been marked as done. A new message brings its conversation back."));
   }
@@ -361,6 +362,7 @@
       // only the sources that brought in a conversation of this status, each with how many (Shervin, 14 December 2026, 3:37 am); the one chosen stays
       + sources.map(x => [x, chatState.status === 'done' ? x.done || 0 : chatState.status === 'all' ? (x.pending || 0) + (x.done || 0) : x.pending || 0]).filter(([x, k]) => k > 0 || x.handle === src)
         .map(([x, k]) => opt(x.handle, src, esc(x.name) + ' (' + n(k) + ')')).join('') + opt('dm', src, Hx('SayDirectMessages', "Direct messages")) + '</select>' + status + '</div>'
+      + (box.waiting ? '<p class="hint inwait">' + icon('clock-rotate-left') + ' ' + Hx('SayReadingWhichPropertiesGenieIsOnForTheirConve8m1k', "Reading which properties Genie is on for: their conversations show here once it is read.") + '</p>' : '')
       + tools + panel + said + pickBar + asksBar
       + (old.length && chatState.status !== 'done' ? '<p class="hint inold">' + icon('clock-rotate-left') + ' ' + Hx('SayAreStillOnePostEachAsTheyWereFirstBroughtInP1c0s', "{} are still one post each, as they were first brought in. Press Update on the connection in {} and each becomes a thread here.", (old.map(x => Hx('SayOf0d97', "{} of {}", '<b>' + n(x.old) + '</b>', esc(x.name))).join(', ')), '<a class="u" href="' + urlOf('pms') + '">' + (esc(W('PMSImporter'))) + '</a>') + '</p>' : '');
   }

@@ -36,9 +36,12 @@ function read(text) {
   return { title: head.split('\n')[0].trim(), way: way || 'out', who: parts[timed ? 1 : 0] || '', via: parts.slice(timed ? 2 : 1).join(' · '), words: body.trim() };
 }
 
-module.exports = ({ q, pool, pub, engine, pms, moved = () => {}, log = () => {}, now = () => Date.now() }) => {
+module.exports = ({ q, pool, pub, engine, pms, genie = null, moved = () => {}, log = () => {}, now = () => Date.now() }) => {
   const Say = pub.Say;
   const threadKinds = Object.keys(M.KINDS).filter(k => M.KINDS[k].thread);
+  // the kinds of thread a property management system brings in about a listing (guest conversations, reviews): only those
+  // about a property Genie is on for are listed, and the rest are left out altogether (Shervin, 14 December 2026, 10:53 am)
+  const aboutListing = new Set(threadKinds.filter(k => M.KINDS[k].rel && M.KINDS[k].rel.Listings));
   // the words of a post
   const open = async p => String(p.body || '');
 
@@ -66,22 +69,34 @@ module.exports = ({ q, pool, pub, engine, pms, moved = () => {}, log = () => {},
       WHERE l.user_in = ANY($1::bigint[]) AND l.type = $2 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.value IS NOT NULL AND l.creator = ANY($5::bigint[])
         AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = l.post_in AND x.user_in = $8 AND x.type = $2 AND x.user_out IS NULL AND x.post_out IS NULL)`,
       [kinds, MENTION, ONLY, conns, trusted, at.field.get('LastMessageAt') || 0, at.done, at.field.get('PartNumber') || 0]);
+    const old = [];
     for (const r of rows) {
       const source = N(r.source); if (!source) continue;                              // limited to a connection this member does not read
-      if (!r.act) { out.old.set(source, (out.old.get(source) || 0) + 1); continue; }   // one post for the whole conversation, as it was brought in before threads: it becomes a thread at its connection's next update
+      if (!r.act) { old.push({ post: N(r.post), source, kind: kindOf.get(N(r.kind)) || '' }); continue; }   // one post for the whole conversation, as it was brought in before threads: it becomes a thread at its connection's next update
       const [last, tail] = String(r.act).split(':').map(N);
       out.rows.push({ post: N(r.post), source, kind: kindOf.get(N(r.kind)) || '', last, tail: tail || N(r.post), done: !!r.done });
     }
     out.rows.sort((a, b) => b.last - a.last || b.post - a.post);
+    // the property each thread is about, then only what Genie is on for (see aboutListing)
+    if (out.rows.length || old.length) {
+      const LISTING = M.KINDS.Listings.one, all = [...out.rows, ...old], byPost = new Map(all.map(r => [r.post, r]));
+      for (const l of await q(`SELECT l.post_in AS post, l.user_in AS u FROM mench.links l JOIN mench.users u ON u.id = l.user_in
+          WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_out IS NULL AND l.post_out IS NULL AND l.value IS NULL AND u.name = $3 AND u.handle ~ '^S[0-9a-f]{14}$' ORDER BY l.id`, [all.map(r => r.post), MENTION, LISTING])) {
+        const r = byPost.get(N(l.post)); if (r && !r.listing) r.listing = N(l.u);
+      }
+    }
+    if (genie) {
+      const on = await genie(me), keep = r => !aboutListing.has(r.kind) || (!!on && !!r.listing && on.has(r.listing));
+      if (!on) out.waiting = true;                                                      // which properties Genie is on for is still being read: none of theirs is listed meanwhile
+      out.rows = out.rows.filter(keep);
+      for (let i = old.length - 1; i >= 0; i--) if (!keep(old[i])) old.splice(i, 1);
+    }
+    for (const r of old) out.old.set(r.source, (out.old.get(r.source) || 0) + 1);
     // the property each thread is about (Shervin, 14 December 2026, 3:27 am: messages filtered and grouped "even by property"):
     // the listing its first post names, read from the links alone, with its title as the connection that holds it wrote it
     out.listings = new Map(); out.kinds = new Map();
     if (out.rows.length) {
-      const LISTING = M.KINDS.Listings.one, posts = out.rows.map(r => r.post), byPost = new Map(out.rows.map(r => [r.post, r]));
-      for (const l of await q(`SELECT l.post_in AS post, l.user_in AS u FROM mench.links l JOIN mench.users u ON u.id = l.user_in
-          WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_out IS NULL AND l.post_out IS NULL AND l.value IS NULL AND u.name = $3 AND u.handle ~ '^S[0-9a-f]{14}$' ORDER BY l.id`, [posts, MENTION, LISTING])) {
-        const r = byPost.get(N(l.post)); if (r && !r.listing) r.listing = N(l.u);
-      }
+      const LISTING = M.KINDS.Listings.one;
       const ids = [...new Set(out.rows.map(r => r.listing).filter(Boolean))];
       if (ids.length) {
         const titles = await named(at, ids, trusted);
@@ -185,10 +200,10 @@ module.exports = ({ q, pool, pub, engine, pms, moved = () => {}, log = () => {},
         last: { way: t.way, who: t.who, via: t.via, text: t.words.replace(/\s+/g, ' ').slice(0, 160) } });
     }
     const end = page[page.length - 1], more = g ? (start + PER < rows.length ? '@' + (start + PER) : '') : rows.length > PER && end ? end.last + '.' + end.post : '';
-    return { ok: true, sources, threads, more, ...total, matching, group: g || undefined, groups, listings, kinds };
+    return { ok: true, sources, threads, more, ...total, matching, group: g || undefined, groups, listings, kinds, waiting: ix.waiting || undefined };
   }
   // how many threads wait for this member: every pending one, of every source (the left menu's number for Messages)
-  async function pending(me) { if (!me) return null; const ix = await index(me); return ix.ready ? ix.rows.filter(r => !r.done).length : null; }
+  async function pending(me) { if (!me) return null; const ix = await index(me); return ix.ready && !ix.waiting ? ix.rows.filter(r => !r.done).length : null; }      // no number while it is not known which properties Genie is on for
 
   // The first post of a thread this member reads, by its hashtag: its row of the index, or null.
   async function found(me, tag) {

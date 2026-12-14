@@ -278,6 +278,20 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   // related listings, you would generate all these other statistics." Ratings, Reservations and People count and show
   // only what belongs to a listing Genie is on for: itself, or the multi-unit it is a unit of.
   const liveOf = (st, on) => id => { if (on.has(id)) return true; const x = st.objs.get(id), p = x && x.kind === 'Listings' ? parentOf(st, x) : null; return !!(p && on.has(p.id)); };
+  // Every listing Genie is on for, by id, a unit of an activated multi-unit included: the properties Messages lists
+  // conversations about (Shervin, 14 December 2026, 10:53 am: "only be pulling the messages from the properties that are
+  // Genie-activated"). null while the listings are still being read. Kept fifteen seconds for a store: Messages asks often.
+  const liveKept = new WeakMap();
+  async function genieLive(me, wait = 8000) {
+    const { st } = await begin(me);
+    if (!st) return new Set();
+    const had = liveKept.get(st); if (had && Date.now() - had.at < 15000) return had.ids;
+    if (!(await ensure(st, ['listings'], wait))) return null;
+    const live = liveOf(st, await genieOf(st)), ids = new Set();
+    for (const o of st.objs.values()) if (o.kind === 'Listings' && live(o.id)) ids.add(o.id);
+    liveKept.set(st, { at: Date.now(), ids });
+    return ids;
+  }
   // and whom those are, by name
   async function peopleById(ids) {
     const list = [...new Set(ids.map(N).filter(Boolean))];
@@ -1505,6 +1519,6 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, genieLive, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;

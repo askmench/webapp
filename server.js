@@ -4662,7 +4662,7 @@ const acts = require('./acts')({ q, pms, pub, log: m => console.log(m) });
 // This site as an agent other agents call, by the A2A protocol: a message is a post written as the member whose key came with it, and its task is that post (a2a.js; Shervin, 10 December).
 const a2a = a2aOf({ q, pub, idsOf: born.idsOf, log: m => console.log(m) });
 // The inbox (Shervin, 9 December): every conversation a connection brought in, read in Messages, pending until a person says it is done.
-const inbox = require('./inbox')({ q, pool, pub, engine: pms.engine, pms, log: m => console.log(m), moved: () => { beat.at = 0; } });
+const inbox = require('./inbox')({ q, pool, pub, engine: pms.engine, pms, genie: me => portfolio.genieLive(me), log: m => console.log(m), moved: () => { beat.at = 0; } });      // Messages lists only what is about a property Genie is on for
 // a conversation is done when a person says so: no post gains a reference to that tag through an API key
 pub.guardWith(async user => { const id = await born.idOf(q, 'PMSConversationDone').catch(() => 0); return !!id && Number(user) === Number(id); });
 // Test Cases (health.js; Shervin, 9 December): everything that has to hold for the site and its chain to work, checked each
