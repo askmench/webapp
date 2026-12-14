@@ -1167,6 +1167,31 @@ async function modelsReleased() {
   if (await models.seedPrices(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(sh) }).catch(e => { console.error('[models] the prices looked up by hand were not written: ' + quiet(e)); return 0; })) { lists.clear(); beat.at = 0; }
   await modelIcons();
 }
+// Names that follow a rename (refnames.js; Shervin, 14 December 2026, 1:44 am: "every time a handle or a hashtag is
+// changed ... update ... to reflect the new handle or hashtag"). A reference written through the engine is an id and
+// follows by itself; a name kept as text, in a post written by other code or a user's description, is written again.
+// At each start every post and description is looked through once, as Shervin; then every 15 seconds the renames written
+// since are followed, as whoever renamed.
+const refs = require('./refnames')({ q, pool, log: line => console.log(line) });
+const renamed = { last: 0, busy: false };
+async function namesFollow() {
+  if (!pool) return;
+  const [m] = await q(`SELECT id FROM mench.chains ORDER BY id DESC LIMIT 1`); renamed.last = Number(m && m.id) || 0;
+  const sh = await born.idOf(q, 'Shervin').catch(() => 0);
+  const r = await refs.sweep({ domain: HOME.id, by: Number(sh) || HOME.id });
+  if (r.written && (r.written.posts || r.written.bios)) beat.at = 0;
+  const t = setInterval(() => namesTick().catch(e => console.error('[refs] ' + quiet(e))), 15000); if (t.unref) t.unref();
+}
+async function namesTick() {
+  if (renamed.busy) return;
+  renamed.busy = true;
+  try {
+    const [m] = await q(`SELECT id FROM mench.chains ORDER BY id DESC LIMIT 1`), upto = Number(m && m.id) || 0;
+    if (upto <= renamed.last) return;
+    const list = await refs.renames(renamed.last, upto); renamed.last = upto;
+    if (list.length) { const w = await refs.follow(list); if (w.posts || w.bios) beat.at = 0; }
+  } finally { renamed.busy = false; }
+}
 // A model wears the icon of its AI app (ai.js, icons; Shervin, 13 December 2026, 4:16 pm): set right at each start and
 // when an administrator saves an AI app, as Shervin. Nothing is written when every model has it.
 async function modelIcons() {
@@ -5501,6 +5526,7 @@ async function start() {
     asApp('Loops', () => newModelsRepair().then(() => newModelsLoop()).then(() => modelsFirst()).then(() => modelsReleased())).catch(e => console.error('[models] the loop that adds new AI models was not written or set right: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
     asApp('PMSImporter', () => pms.watch()).catch(() => {});                                        // and the connections a member set to update by themselves are looked at every few minutes
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));
+    namesFollow().catch(e => console.error('[refs] names were not set to follow renames: ' + quiet(e)));      // every name kept as text follows a rename (refnames.js)
     profiles.survey().then(lines => lines.forEach(l => console.log('[profiles] ' + l.slice(0, 1800)))).catch(e => console.error('[profiles] the ledger\'s profiles were not read: ' + e.message));      // what the ledger holds of dynamic profiles, said once
     trending({ id: HOME.id }, new Set()).catch(() => {});      // not awaited: what is trending on the home site, worked out once before anyone asks
     await passList().catch(e => console.error('[pass] @PassHosts was not written: ' + e.message));      // the list of hosts a pass may be made out to, on a ledger that has none yet

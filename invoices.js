@@ -31,6 +31,7 @@
 // Nothing is sent twice: an invoice for the same lines stands. Answers changed before it is paid cancel it at PayPal and
 // send the new one; once paid, or partly, it is left as it is.
 'use strict';
+const pub = require('./publish');                            // a title's ids, named
 const Sx = require('./say');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const crypto = require('crypto');
@@ -58,7 +59,9 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
     if (ids.length > MOST) return null;
     const starts = (await q(`SELECT DISTINCT post_in FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = ANY($3::bigint[]) AND post_out IS NULL`, [TYPE.mention, INVOICE, ids])).map(r => String(r.post_in));
     if (!starts.length) return null;
-    const posts = new Map((await q(`SELECT id, hashtag, creator, body FROM mench.posts WHERE id = ANY($1::bigint[])`, [ids])).map(p => [String(p.id), { id: String(p.id), hashtag: p.hashtag, creator: N(p.creator), title: titleOf(p.body), next: [], marks: new Map(), currency: '' }]));
+    const rows = await q(`SELECT id, hashtag, creator, body FROM mench.posts WHERE id = ANY($1::bigint[])`, [ids]);
+    const names = await pub.lookup(q, rows.map(p => titleOf(p.body)));      // a title names users and posts by id: the names they go by now (Shervin, 14 December 2026)
+    const posts = new Map(rows.map(p => [String(p.id), { id: String(p.id), hashtag: p.hashtag, creator: N(p.creator), title: pub.named(titleOf(p.body), names), next: [], marks: new Map(), currency: '' }]));
     for (const e of await q(`SELECT post_in, post_out FROM mench.links WHERE type = $1 AND post_in = ANY($2::bigint[]) AND post_out IS NOT NULL AND user_in IS NULL AND user_out IS NULL ORDER BY ${ledgerOrder.LEADS('')}`, [TYPE.next, ids])) {
       const a = posts.get(String(e.post_in)), b = String(e.post_out);
       if (a && posts.has(b) && !a.next.includes(b)) a.next.push(b);

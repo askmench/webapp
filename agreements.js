@@ -92,6 +92,8 @@ function wayOf(walk) {
 }
 
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, isAdmin = () => false, manages = async () => false, walkOf = async () => null, drive = () => null, log = () => {} }) => {
+  // A title names a user or a post by its id, as the ledger keeps it: the name it goes by now is put back (Shervin, 14 December 2026)
+  const nameTitles = async rows => { if (!pub || !pub.lookup || !rows.length) return rows; const names = await pub.lookup(q, rows.map(r => r.title || '')); for (const r of rows) if (r.title) r.title = pub.named(r.title, names); return rows; };
   const { Say } = pub;
   class Refuse extends Say {}
   async function write(work) {                               // one change, under the ledger's writer lock
@@ -161,7 +163,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
       const posts = every
         ? await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed FROM mench.posts p WHERE p.body IS NOT NULL AND ${ASKS('p', k.form)} AND ($1::bigint = 0 OR p.id < $1) ORDER BY p.id DESC LIMIT $2`, [from, most + 1])
         : await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed FROM mench.posts p WHERE p.id = ANY($1) AND ($2::bigint = 0 OR p.id < $2) ORDER BY p.id DESC LIMIT $3`, [own, from, most + 1]);
-      const page = posts.slice(0, most), sigs = await signaturesOf(page.map(p => p.id)), kept = drive() ? await drive().keptAt('agreements', page.map(p => p.id), null) : new Map();
+      const page = await nameTitles(posts.slice(0, most)), sigs = await signaturesOf(page.map(p => p.id)), kept = drive() ? await drive().keptAt('agreements', page.map(p => p.id), null) : new Map();
       rows = page.map(p => { const list = sigs.get(String(p.id)) || [], changed = p.changed ? Date.parse(p.changed) : 0;
         return { id: String(p.id), hashtag: p.hashtag, title: p.title || '#' + p.hashtag, mine: N(p.creator) === me.id, changed: p.changed,
           signatures: list.map(s => ({ ...s, complete: kept.get(p.id + ':' + s.uid) || undefined, uid: undefined, before: changed && Date.parse(s.at) < changed || undefined })) }; });      // before: signed before the post's words last changed
@@ -171,7 +173,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
         a.handle, a.name AS uname, a.cover, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted, p.creator
         FROM mench.links l JOIN mench.posts p ON p.id = l.post_in JOIN mench.users a ON a.id = p.creator WHERE l.user_in = $1 AND ${SIGNED} AND ${ASKS('p', k.form)} ORDER BY l.post_in, l.id DESC) x
       WHERE ($3::bigint = 0 OR x.id < $3) ORDER BY x.id DESC LIMIT $4`, [me.id, LIMITS, from, most + 1]);
-    const page = signed.slice(0, most), keptMine = drive() ? await drive().keptAt('agreements', page.map(r => r.pid), [me.id]) : new Map();
+    const page = await nameTitles(signed.slice(0, most)), keptMine = drive() ? await drive().keptAt('agreements', page.map(r => r.pid), [me.id]) : new Map();
     rows = page.filter(r => isSigned(r.value)).map(r => { const s = parse(r.value), may = r.open || r.granted || N(r.creator) === me.id || admin;
       return { id: String(r.id), hashtag: r.hashtag, title: may ? r.title || '#' + r.hashtag : '#' + r.hashtag, author: { handle: r.handle, name: r.uname || r.handle, cover: r.cover || '' }, name: s.name, drawn: s.drawn || undefined, at: r.at, complete: keptMine.get(r.pid + ':' + me.id) || undefined,
         before: r.changed && Date.parse(r.at) < Date.parse(r.changed) || undefined }; });
@@ -210,6 +212,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     const form = await formId();
     const [p] = form ? await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL AND ${ASKS('p', form)}`, [String(tag || '').replace(/^#/, '')]) : [];
     if (!p) return null;
+    await nameTitles([p]);
     await settle(site, me).catch(() => 0);
     const manage = N(p.creator) === me.id || isAdmin(me) || await manages(me, p);
     const sigs = (await signaturesOf([p.id])).get(String(p.id)), kept = drive() ? await drive().keptAt('agreements', [p.id], null) : new Map();
