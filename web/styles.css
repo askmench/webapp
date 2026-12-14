@@ -4369,6 +4369,8 @@ dialog.chdlg { white-space: normal; }
 /* Licenses: as the PMS holds them, read only where it takes no change from Mench (14 December 2026, 2:29 am) */
 .lcgrid td.lc-none.unread, .lcgrid td.lc-none.exempt { color: var(--muted); }
 .lcgrid td.lc-none { white-space: normal; max-width: 34ch; font-size: 12.5px; line-height: 1.35; }
+.lcgrid th.lc-l a.lcpage { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 6px; border-radius: 6px; color: var(--muted); font-size: 11px; vertical-align: -2px; }
+.lcgrid th.lc-l a.lcpage:hover, .lcgrid th.lc-l a.lcpage:focus-visible { color: var(--ink); background: var(--soft); }
 .lcgrid td.lc-who small.dim, .lcgrid td.lc-n small.dim { color: var(--muted); }
 .lcgrid td.lc-c.ex { color: var(--muted); font-weight: 700; }
 .rthead [data-lcsync] { margin-left: 10px; flex: none; }

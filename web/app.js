@@ -7971,7 +7971,7 @@
   const lc = { q: '', show: '', tab: 'listings', data: null, poll: 0 };
   const lcExp = d => d ? pfDay(d, true) : '';
   const lcSoon = r => new Date(Date.parse(r.today + 'T00:00:00Z') + r.soonDays * 86400000).toISOString().slice(0, 10);
-  const lcStateSaid = s => s === 'none' ? Tx('SayNoLicense', "No license") : s === 'soon' ? Tx('SayExpiresSoon', "Expires soon") : s === 'expired' ? Tx('SayExpired', "Expired") : s === 'exempt' ? Tx('SayExempt', "Exempt") : s === 'unread' ? Tx('SayNotRead', "Not read") : Tx('SayLicensed', "Licensed");
+  const lcStateSaid = s => s === 'none' ? Tx('SayNoLicense', "No license") : s === 'soon' ? Tx('SayExpiresSoon', "Expires soon") : s === 'expired' ? Tx('SayExpired', "Expired") : s === 'exempt' ? Tx('SayLicenseExempt', "License exempt") : s === 'unread' ? Tx('SayNotRead', "Not read") : Tx('SayLicensed', "Licensed");
   const lcKind = k => k === 'HomeOwners' ? Tx('SayHomeOwner', "Home owner") : k === 'TeamUsers' ? Tx('SayTeamUser', "Team user") : '';
   const lcChanSaid = c => c.state === 'off' ? Tx('SayNotLive', "Not live") : c.state === 'attention' ? Tx('SayNeedsAttention', "Needs attention") : Tx('SayLive', "Live");
   const lcPms = x => (x.from && x.from.pms) || Tx('SayThePMS0ymo', "the PMS");
@@ -7989,7 +7989,7 @@
     said += ' · ' + lcChanSaid(c);
     // what the PMS holds of the listing on this channel: Booking.com's exemption, Airbnb's registrations
     const g = x.pms || {};
-    if (c.key === 'bookingcom' && g.exempt) { said = Tx('SayExemptOn9vsd', "Exempt on {}: {}", c.name, g.exempt) + ' · ' + said; if (!L) { cls = 'ex'; mark = 'E'; } }
+    if (c.key === 'bookingcom' && g.exempt) { said = Tx('SayLicenseExempt', "License exempt") + ' · ' + (L ? said : lcChanSaid(c)); if (!L) { cls = 'ex'; mark = 'E'; } }
     if (c.key === 'airbnb' && g.airbnb && g.airbnb.length) said += ' · ' + Tx('SayAirbnbRegistration65sc', "Airbnb registration: {}", g.airbnb.join('; '));
     return '<td class="lc-c ' + cls + (c.state === 'live' ? '' : ' notlive') + '" title="' + esc(said) + '">' + (c.page ? '<a href="' + esc(c.page) + '" target="_blank" rel="noopener" aria-label="' + esc(said) + '">' + mark + '</a>' : '<span aria-label="' + esc(said) + '">' + mark + '</span>') + '</td>';
   }
@@ -8012,10 +8012,12 @@
     const who = (x, L = x.license) => !L.holder ? '<span class="dim">' + Hx('SayNotNamedIn0pcb', "Not named in {}", esc(lcPms(x))) + '</span>' : esc(L.holder.name) + '<small>' + esc(L.holder.h ? lcKind(L.holder.kind) : Tx('SayNotAmongYourTeamUsersAndHomeOwners', "Not among your team users and home owners")) + '</small>';
     // a listing with no number: why
     const none = x => x.state === 'unread' ? Hx('SayNotReadFromGiveItsLicensesReadInItsSettings5xn0', "Not read from {}: give its Licenses Read in its settings", esc('@' + x.from.conn))
-      : x.state === 'exempt' ? Hx('SayExemptOnBookingCom182k', "Exempt on Booking.com: {}", esc(x.pms.exempt)) : x.from && x.from.can ? Hx('SayNoLicenseInPressToSetIt1ton', "No license in {}: press to set it", esc(lcPms(x))) : Hx('SayNoLicenseIn2anp', "No license in {}", esc(lcPms(x)));
+      : x.state === 'exempt' ? Hx('SayLicenseExempt', "License exempt") : x.from && x.from.can ? Hx('SayNoLicenseInPressToSetIt1ton', "No license in {}: press to set it", esc(lcPms(x))) : Hx('SayNoLicenseIn2anp', "No license in {}", esc(lcPms(x)));
     return '<p class="pfrsum">' + (rows.length === r.rows.length ? Hx('SayListings8f6b', "{} listings", n(rows.length)) : Hx('SayOfListingsShown0c5x', "{} of {} listings shown", n(rows.length), n(r.rows.length))) + '</p>'
       + (rows.length ? '<div class="pftable lcgrid"><table>' + head + '<tbody>' + rows.map(x => { const L = x.license;
-        return '<tr class="lc-' + x.state + '" data-lc="' + esc(x.h) + '" tabindex="0" role="button"><th scope="row" class="lc-l" title="' + esc([x.t, x.where, x.room].filter(Boolean).join(' · ')) + '">' + esc(x.t) + '</th>'
+        return '<tr class="lc-' + x.state + '" data-lc="' + esc(x.h) + '" tabindex="0" role="button"><th scope="row" class="lc-l" title="' + esc([x.t, x.where, x.room].filter(Boolean).join(' · ')) + '">'
+          // its license page at the PMS, a press away (Shervin, 14 December 2026, 3:32 am: "so I can quickly access each license page and make edits")
+          + (x.from && x.from.url ? '<a class="lcpage" href="' + esc(x.from.url) + '" target="_blank" rel="noopener" title="' + esc(Tx('SayEditItsLicenseIn3p23', "Edit its license in {}", lcPms(x))) + '" aria-label="' + esc(Tx('SayEditTheLicenseOfIn151l', "Edit the license of {} in {}", x.t, lcPms(x))) + '">' + icon('arrow-up-right-from-square') + '</a>' : '') + esc(x.t) + '</th>'
           + (L ? '<td class="lc-who">' + who(x) + '</td><td class="lc-n">' + num(L.local, L.localExp, L.also) + '</td><td class="lc-n">' + num(L.fed) + '</td>'
             : '<td colspan="3" class="lc-none ' + x.state + '">' + none(x) + '</td>')
           + x.channels.map(c => lcCell(x, c)).join('') + '</tr>'; }).join('') + '</tbody></table></div>'
@@ -8039,7 +8041,7 @@
     const pct = r.percent === null ? '–' : r.percent + '%', srcs = r.sources || [], mine = srcs.some(c => c.own && c.perm !== 'none');
     return '<div class="rthead"><span class="rtscore big' + (r.percent === 100 ? ' hi' : r.percent >= 80 ? ' mid' : ' lo') + '">' + pct + '</span><p>'
       + Hx('SayOfTheListingsThatNeedOneHaveALicenseInTheirP2275', "{} of the {} listings that need one have a license in their PMS.", '<b>' + n(r.licensed) + '</b>', n(r.total - r.exempt))
-      + (r.exempt ? ' ' + (r.exempt === 1 ? Hx('Say1MoreIsExempt0f64', "1 more is exempt.") : Hx('SayMoreAreExempt3al2', "{} more are exempt.", '<b>' + n(r.exempt) + '</b>')) : '') + (r.expired ? ' ' + Hx('SayExpired6rt0', "{} expired.", '<b>' + n(r.expired) + '</b>') : '') + (r.soon ? ' ' + (r.soon === 1 ? Hx('Say1ExpiresWithinDays6z5q', "1 expires within {} days.", r.soonDays) : Hx('SayExpireWithinDays0pa9', "{} expire within {} days.", '<b>' + n(r.soon) + '</b>', r.soonDays)) : '')
+      + (r.exempt ? ' ' + (r.exempt === 1 ? Hx('Say1MoreIsLicenseExempt73es', "1 more is license exempt.") : Hx('SayMoreAreLicenseExempt0s9g', "{} more are license exempt.", '<b>' + n(r.exempt) + '</b>')) : '') + (r.expired ? ' ' + Hx('SayExpired6rt0', "{} expired.", '<b>' + n(r.expired) + '</b>') : '') + (r.soon ? ' ' + (r.soon === 1 ? Hx('Say1ExpiresWithinDays6z5q', "1 expires within {} days.", r.soonDays) : Hx('SayExpireWithinDays0pa9', "{} expire within {} days.", '<b>' + n(r.soon) + '</b>', r.soonDays)) : '')
       + (r.unseen ? ' ' + Hx('SayAreNotShownOnALivePageThatWasRead8td4', "{} are not shown on a live page that was read.", '<b>' + n(r.unseen) + '</b>') : '') + '</p>'
       + (mine ? '<button type="button" class="btn small" data-lcsync' + (r.syncing ? ' disabled' : '') + '>' + icon('rotate') + ' ' + (r.syncing ? Hx('SaySynchronizing2r9u', "Synchronizing…") : Hx('SaySynchronize', "Synchronize")) + '</button>' : '') + '</div>'
       + (srcs.length ? '<ul class="lcsrc">' + srcs.map(c => '<li class="' + (c.perm === 'none' ? 'off' : c.can ? 'rw' : 'ro') + '">' + icon(c.can ? 'pen' : c.perm === 'none' ? 'circle-xmark' : 'lock') + '<span>' + lcSaidOf(c) + (c.running ? ' <i class="dim">' + Hx('SayReadingNow', "Reading now") + '</i>' : '') + '</span></li>').join('') + '</ul>' : '');
@@ -8050,7 +8052,7 @@
     return '<div class="tabs rttabs" role="tablist">' + tab('listings', W('Listings')) + tab('holders', Tx('SayLicenseHolders', "License holders")) + '</div>'
       + '<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input class="field" id="lcq" type="search" value="' + esc(lc.q) + '" aria-label="' + esc(Tx('SaySearchByListingHolderOrNumber89ux', "Search by listing, holder or number")) + '"></div>'
       + '<div class="pfrow lcchips">' + chip('', Tx('SayEveryListing', "Every listing"), r.total) + chip('none', Tx('SayNoLicense', "No license"), r.missing) + chip('soon', Tx('SayExpiresSoon', "Expires soon"), r.soon) + chip('expired', Tx('SayExpired', "Expired"), r.expired)
-      + chip('unseen', Tx('SayNotShownLive', "Not shown live"), r.unseen) + chip('exempt', Tx('SayExemptOnBookingCom9gvl', "Exempt on Booking.com"), r.exempt) + (r.unread ? chip('unread', Tx('SayNotRead', "Not read"), r.unread) : '') + '</div></div>';
+      + chip('unseen', Tx('SayNotShownLive', "Not shown live"), r.unseen) + chip('exempt', Tx('SayLicenseExempt', "License exempt"), r.exempt) + (r.unread ? chip('unread', Tx('SayNotRead', "Not read"), r.unread) : '') + '</div></div>';
   }
   const lcBody = r => lcBar(r) + '<div id="lcout">' + (lc.tab === 'holders' ? lcHolders(r) : lcGrid(r)) + '</div>';
   views.licenses = async () => {
@@ -8091,7 +8093,7 @@
       line(Tx('SayLicenseeEmail', "Licensee email"), L && L.holder && L.holder.email ? esc(L.holder.email) : ''), line(Tx('SayLicenseePhone', "Licensee phone"), L && L.holder && L.holder.phone ? esc(L.holder.phone) : ''),
       line(Tx('SayLocalLicenseNumber', "Local license number"), L && L.local ? esc(L.local) + (L.also ? ' <small>' + esc(Tx('SaySOwn3msd', "{}'s own: {}", pms, L.also)) + '</small>' : '') : ''),
       line(Tx('SayExpires', "Expires"), L && L.localExp ? esc(lcExp(L.localExp)) : ''), line(Tx('SayProvincialOrFederalNumber', "Provincial or federal number"), L && L.fed ? esc(L.fed) : ''),
-      line(Tx('SayBookingCom9yax', "Booking.com"), g.exempt ? esc(Tx('SayExempt28gt', "Exempt: {}", g.exempt)) : ''), line(Tx('SayAirbnb', "Airbnb"), (g.airbnb || []).length ? g.airbnb.map(esc).join('<br>') : '')].join('');
+      line(Tx('SayLicense', "License"), g.exempt ? esc(Tx('SayLicenseExempt', "License exempt")) : ''), line(Tx('SayAirbnb', "Airbnb"), (g.airbnb || []).length ? g.airbnb.map(esc).join('<br>') : '')].join('');
     const where = !src ? '' : src.perm === 'none' ? Hx('SayDoesNotReadLicensesGiveItsLicensesReadIn5c2z', "{} does not read licenses: give its Licenses Read in {}.", esc('@' + src.conn), '<a class="u" href="' + esc(urlOf('pms')) + '">' + esc(W('PMSImporter')) + '</a>')
       : src.can ? Hx('SayReadFromThroughAChangeMadeHereIsSentToAndRea0203', "Read from {} through {}. A change made here is sent to {} and read back from it.", esc(pms), esc('@' + src.conn), esc(pms))
       : Hx('SayReadFromThroughWhichTakesNoChangeOfALicenseF2abh', "Read from {} through {}, which takes no change of a license from Mench here. Change it in {}, then press Synchronize.", esc(pms), esc('@' + src.conn), esc(pms));
@@ -8099,7 +8101,7 @@
       // what this PMS takes a change of, each as it holds it now
       + (src && src.can ? (src.keys || []).filter(k => LC_KEYS[k]).map(k => fl('lc' + k, LC_KEYS[k][0](), '<input class="field" id="lc' + k + '" name="' + k + '"' + (k === 'BookingLicenseExpires' ? ' type="date"' : '') + ' value="' + esc(g[LC_KEYS[k][1]] || '') + '">')).join('') : '')
       + '<p class="hint lcwhere">' + icon(src && src.can ? 'pen' : 'lock') + ' ' + where + '</p>'
-      + '<p class="lcgo">' + (src && src.url ? '<a class="btn small line" href="' + esc(src.url) + '" target="_blank" rel="noopener">' + icon('arrow-up-right-from-square') + ' ' + Hx('SayOpenIn8fhu', "Open in {}", esc(pms)) + '</a> ' : '')
+      + '<p class="lcgo">' + (src && src.url ? '<a class="btn small line" href="' + esc(src.url) + '" target="_blank" rel="noopener">' + icon('arrow-up-right-from-square') + ' ' + Hx('SayEditTheLicenseIn21m3', "Edit the license in {}", esc(pms)) + '</a> ' : '')
       + ((r.sources || []).some(c => c.own && c.perm !== 'none') ? '<button type="button" class="btn small line" data-lcsync>' + icon('rotate') + ' ' + Hx('SaySynchronize', "Synchronize") + '</button>' : '') + '</p></div>';
     const d = dialog(Tx('SayLicenseOf1r9l', "License of {}", x.t), icon('id-card'), body + (src && src.can ? dlgEnd(Tx('SaySave', "Save")) : dlgEnd('')));
     const f = d.querySelector('form'), err = d.querySelector('.err');

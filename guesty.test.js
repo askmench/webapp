@@ -297,6 +297,7 @@ function stub(c, routes) {
     assert.ok(!['LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'AirbnbRegistration'].some(k => k in listed));
     assert.ok(!(g.writes && g.writes.PMSLicenses));
     assert.strictEqual(g.pages.Listings('64f0 3f'), 'https://app.guesty.com/properties/64f0%203f');
+    assert.strictEqual(g.pages.PMSLicenses('659d56b5980cf70013aaeba3'), 'https://app.guesty.com/properties/659d56b5980cf70013aaeba3/owners-and-license');      // where its license is edited
   });
 
   await test('licenses are read in a few light requests, every listing once, active or not', async () => {

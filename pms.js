@@ -2104,17 +2104,18 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const perm = ((await permsOf(at, c).catch(() => new Map())).get(LICENSES) || {}).perm || 'none', mine$ = own.some(o => o.id === c.id), r = runs.get(c.id);
       const can = mine$ && !me.viaKey && perm === 'write' && mayChange(ad, LICENSES), keys = can && ad.writes && ad.writes[LICENSES] ? ad.writes[LICENSES].fields.map(f => f.key) : [];
       out.push({ id: c.id, handle: c.handle, name: c.name || c.handle, pms: c.pms.name, perm, writes: mayChange(ad, LICENSES), can, keys,
-        own: mine$, running: !!(r && r.state === 'running'), page: !!(ad.pages && ad.pages.Listings) });
+        own: mine$, running: !!(r && r.state === 'running'), page: !!(ad.pages && (ad.pages.PMSLicenses || ad.pages.Listings)) });
     }
     return out;
   }
-  // The page of each of these objects at its PMS, through a connection that brought it in: Map(object → address)
+  // The license page of each of these listings at its PMS, through a connection that brought it in: Map(object → address)
   async function licensePages(me, connId, objIds) {
     const at = await ids(), out = new Map(); if (!me || !objIds.length) return out;
     const all = await pmss(at), c = [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)].find(x => x.id === N(connId)), ad = c && c.pms && c.pms.adapter, kindId = (await engine.ids()).kind.get('Listings');
-    if (!ad || !ad.pages || !ad.pages.Listings || !kindId) return out;
+    const page = ad && ad.pages && (ad.pages.PMSLicenses || ad.pages.Listings);      // its license page where the PMS has one, else the listing's own
+    if (!page || !kindId) return out;
     for (const r of await q(`SELECT l.user_out, l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.creator = $3 AND l.type = $4 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [kindId, objIds.map(N), c.id, INCLUDE])) {
-      const id = String(r.value || '').split('\n')[0]; if (id) out.set(N(r.user_out), ad.pages.Listings(id));
+      const id = String(r.value || '').split('\n')[0]; if (id) out.set(N(r.user_out), page(id));
     }
     return out;
   }
