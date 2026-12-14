@@ -2964,18 +2964,26 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 
 /* ---------- the number beside each entry of the left menu (Shervin, 9 December) ----------
    Open, each entry takes the menu's whole width and its number stands at the right edge, plain and gray; what is new
-   (notifications, messages, failing test cases) is an alert. Folded to its icons, the number sits on the icon's corner.
-   In a phone's bar only what is new is shown. The bell's own badge on the icon is the folded menu's and the bar's. */
+   (notifications, messages, failing test cases) is an alert. Folded to its icons, the number stands just right of the
+   icon (below). In a phone's bar only what is new is shown. The bell's own badge on the icon is the folded menu's and the bar's. */
 #nav a { width: 100%; }
 #nav .av { width: 20px; height: 20px; font-size: 10px; }      /* a pinned user's picture is the size of the icons around it, so its row is as tall as the others (13 December) */
 .mnum { order: 2; margin-left: auto; padding-left: 8px; color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Every number in the menu is the same quiet gray, a count of what is new included (Shervin, 10 December, 12:25 pm) */
 .mnum[hidden] { display: none; }
-body.folded #nav .mnum.zero { display: none; }      /* on an icon's corner a 0 only crowds it */
 #nav .nbadge { display: none; }
-body.folded #nav .mnum { position: absolute; top: 0; left: 30px; order: 0; margin: 0; padding: 0 5px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--soft); color: var(--ink); font-size: 10.5px; line-height: 18px; text-align: center; }
+/* Minimized, the number stands just right of the icon, on the icon's own line, in the open menu's gray (Shervin, 13
+   December 2026, 6:31 pm: "exactly on the right of the icon, but not above it, similar to how it is in the expanded
+   menu"). Until then it was a pill on the icon's top corner. The entries take the minimized menu's whole width, so an
+   entry's hover holds its number as the open menu's does, and each icon stays where it stood, centred under the logo.
+   The numbers start at one place, in a column, and a 0 shows as it does open. They are a little smaller than open and
+   grow no larger with a larger text size, so four characters (150K) fit beside the icon in the 76px. They are out of
+   the line's flow, so a row is as tall as ever. */
+body.folded #nav { align-self: stretch; }
+body.folded #nav a { width: 100%; padding-left: 22px; }
+body.folded #nav .mnum { position: absolute; top: 0; bottom: 0; left: 43px; margin: 0; padding: 0; font-size: min(calc(11px * var(--fs)), 11px); }
+body.folded #nav .mnum:not([hidden]) { display: flex; align-items: center; }
 #tabbar .mnum.new { position: absolute; top: 2px; left: 50%; margin-left: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--soft); color: var(--ink); font-size: 11px; line-height: 18px; text-align: center; box-sizing: border-box; }
-body.folded #nav a { width: fit-content; }
 
 /* ---------- the left menu, tighter (Shervin, 9 December) ----------
    Open, an entry is 15px with a 17px icon and five pixels of air above and below (32px a row where it was 39px), so the
@@ -3070,7 +3078,6 @@ body.lit .pagespin { border-color: rgba(255, 255, 255, .3); border-top-color: #f
 /* On a site with a picture behind it, the menu's numbers are white like its words, with the same light shadow: not the
    rail's heavy glow, which sat around them like a dark patch (Shervin, 10 December, 3:10 pm). Folded, on an icon's corner, a white chip */
 body.lit #nav .mnum { color: var(--menu-ink); text-shadow: var(--menu-edge); }
-body.lit.folded #nav .mnum { background: var(--menu-ink); color: var(--menu-back); text-shadow: none; }
 body.lit #tabbar .mnum.new { background: #fff; color: #000; text-shadow: none; }
 .pageload.small { min-height: 30vh; }      /* under a box that is already there: what a search finds, on its way */
 
@@ -4014,7 +4021,6 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
   #nav a > span:last-child { min-width: 0; }
   body.folded #nav a { gap: 0; }
   body.folded #nav a > span:last-child { display: block; width: 0; overflow: hidden; }
-  body.folded #nav .mnum { top: -4px; }      /* the count on the icon's corner sits on the shorter row as it sat on the taller */
   .railtools [data-fold] > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }      /* one line, open or not */
   body.folded .railtools [data-fold] { padding-block: 5px; gap: 0; }
   body.folded .railtools [data-fold] > span:last-child { display: block; width: 0; }
@@ -4023,13 +4029,13 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
      each side, the 34px picture and the 10px between), so it takes as many lines as it does open, and the row as much height */
   body.folded .rail .brand > span:not(.av) { display: block; flex: none; visibility: hidden; width: calc(var(--menu) - 48px - 34px - 10px); margin-right: calc(48px + 34px - var(--menu)); }
 }
-/* a window of 960 and under shows the menu as its icons whatever the member keeps: the same rows, counts and logo's row as minimized */
+/* a window of 960 and under shows the menu as its icons whatever the member keeps: the same rows, numbers and logo's row as minimized */
 @media (min-width: 691px) and (max-width: 960px) {
-  #nav a { width: fit-content; gap: 0; }
+  #nav { align-self: stretch; }
+  #nav a { width: 100%; gap: 0; padding-left: 22px; }
   #nav a > span:last-child { display: block; width: 0; overflow: hidden; }
-  #nav .mnum { position: absolute; top: -4px; left: 30px; order: 0; margin: 0; padding: 0 5px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--soft); color: var(--ink); font-size: 10.5px; line-height: 18px; text-align: center; }
-  #nav .mnum.zero { display: none; }
-  body.lit #nav .mnum { background: var(--menu-ink); color: var(--menu-back); text-shadow: none; }
+  #nav .mnum { position: absolute; top: 0; bottom: 0; left: 43px; margin: 0; padding: 0; font-size: min(calc(11px * var(--fs)), 11px); }
+  #nav .mnum:not([hidden]) { display: flex; align-items: center; }
   .rail .brand > span:not(.av) { display: block; flex: none; visibility: hidden; width: calc(var(--menu) - 48px - 34px - 10px); margin-right: calc(48px + 34px - var(--menu)); }
 }
 
