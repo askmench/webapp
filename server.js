@@ -5563,6 +5563,11 @@ async function start() {
       const up = await cleaning.upgrade(HOME);
       if (up) { console.log('[cleaning] the template brought in line as @Shervin: ' + up.edited + ' areas and items now reference @todo and @ViewPerStart' + (up.said ? ', and the task says areas check themselves off' : '')); beat.at = 0; }
     })().catch(e => console.error('[cleaning] the template was not brought in line: ' + e.message));
+    // Cleaning templates by property type (cleantemplates.js; Shervin, 14 December): each a task over 15 to 20 to-dos, in
+    // @CleanVancouver and given to him, written once as @Shervin after the task terms above
+    await require('./cleantemplates')({ pool, q, pub, tasks, born, log: line => console.log('[cleaning] ' + line) }).write(HOME)
+      .then(done => { for (const d of done) console.log('[cleaning] the template "' + d.title + '": ' + d.items + ' items written, and the task #' + d.task); if (done.length) beat.at = 0; },
+        e => console.error('[cleaning] the cleaning templates were not written: ' + e.message));
     // The form that connects a member's own domain (domainform.js; Shervin, 13 December, 7:45 pm): a tree that starts with
     // @start, asks what the site needs, and gives the DNS records that point at this Render service; written once as @Shervin
     await require('./domainform')({ pool, q, pub, born, log: line => console.log('[domain form] ' + line) }).write(HOME)
