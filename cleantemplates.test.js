@@ -109,7 +109,7 @@ const waits = [(async () => {
   let l = ledger(); let done = await l.w.write({ id: 2738 });
   assert.deepStrictEqual([done.posts, done.tasks.length, done.renamed.length, done.parent], [ALL.length, 24, 0, { written: 'CleaningTemplates' }]);
   assert.deepStrictEqual(l.published.map(p => p.hashtag), [...order().map(p => p.hashtag), 'CleaningTemplates'], 'the shared posts, in order, before the templates; the parent after them');
-  assert.ok(l.created.every(b => b.private && b.importing && b.workspace === 'CleanVancouver' && !/_@/.test(b.text)));
+  assert.ok(l.created.every(b => !b.private && b.importing && b.workspace === 'CleanVancouver' && !/_@/.test(b.text)), 'in the workspace, limited to nobody (4:25 pm)');
   n++;
   // production at 4:09 pm: the ten written under their first names, the parent listing them, 1B/2B and every USD template still to write
   const before = TEMPLATES.filter(x => x.was);
@@ -151,5 +151,28 @@ const waits = [(async () => {
   assert.deepStrictEqual(await make({ pool: {}, q, pub, tasks: {}, born: {} }).unselfAdmin({ id: 2738 }, ['T5', 'T6', 'T7']), ['T5']);
   assert.deepStrictEqual([edits[0].edit, edits[0].text], [5, 'Studio Apartment Cleaning\nWords\n\n#StudioCleanArrival\n\n@CleanVancouver']);
   n++;
+  // unlimit (4:25 pm): ";@CleanVancouver" made a plain reference, as the writer, on the templates whose limit was written before he asked
+  {
+    const body = 'CAD 1B/1B Apartment\nWords\n\n#GuestReviewEntireHome\n\n@FixedPayoutCAD 110\n@EstimatedMinutes 180\n;@CleanVancouver\n@todo';
+    assert.strictEqual(make.unlimited(body, 'CleanVancouver'), body.replace(';@CleanVancouver', '@CleanVancouver'));
+    assert.strictEqual(make.unlimited('X\n;@Maria\n ;@cleanvancouver \n;@CleanVancouverTeam\nsay ;@CleanVancouver', 'CleanVancouver'), 'X\n;@Maria\n @cleanvancouver\n;@CleanVancouverTeam\nsay ;@CleanVancouver', 'only a line that is the limit alone, and only the workspace');
+    assert.ok(Date.parse(make.UNLIMIT_BEFORE) > Date.parse('2026-12-15T00:25:00Z'), 'after he asked');
+    const asked = [], wrote = [];
+    const q = async (sql, args) => {
+      if (/= 'shervin'/.test(sql)) return [{ id: 1, handle: 'Shervin' }];
+      if (/GROUP BY 1/.test(sql)) return [];
+      if (/SELECT id, handle FROM mench\.users WHERE id = ANY/.test(sql)) return [{ id: 14, handle: 'CleanVancouver' }];
+      if (/SELECT id FROM mench\.users WHERE lower\(handle\)/.test(sql)) return [{ id: 14 }];
+      if (/c\.time < \$5/.test(sql)) { asked.push(args); return [{ id: 50, hashtag: 'CADClean1B1B', body }, { id: 51, hashtag: 'USDClean1B1B', body: body.replace(';@CleanVancouver', '@CleanVancouver') }]; }
+      throw new Error('not asked for here: ' + sql.slice(0, 80));
+    };
+    const born = { BORN: () => 'x', idsOf: async () => ({ shervin: 1, cleanvancouver: 14 }) };
+    const pub = { types: async () => ({ ref: { '@': new Map([[';', { id: 27984 }], ['', { id: 5 }]]) } }), named: b => b, lookup: async () => ({}), publish: async (pool, q2, o) => { wrote.push(o); return {}; } };
+    assert.deepStrictEqual(await make({ pool: {}, q, pub, tasks: {}, born }).unlimit({ id: 2738 }), ['CADClean1B1B']);
+    assert.deepStrictEqual(asked[0].slice(1), [1, 14, 27984, make.UNLIMIT_BEFORE]);
+    assert.ok(asked[0][0].length === 24 && asked[0][0].includes('usdclean1b1b') && asked[0][0].includes('cadclean5b4b'), 'every template, CAD and USD');
+    assert.deepStrictEqual(wrote.map(o => [o.edit, o.me.id, o.trusted, o.language, o.text]), [[50, 1, true, 'en', body.replace(';@CleanVancouver', '@CleanVancouver')]]);
+    n++;
+  }
 })().catch(e => { console.error(e); process.exitCode = 1; })];
 Promise.all(waits).then(() => console.log('cleantemplates: ' + n + ' tests passed'));

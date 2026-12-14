@@ -5581,6 +5581,11 @@ async function start() {
       .unselfAdmin(HOME, [require('./cleaning').TASK, ...require('./cleantemplates').TEMPLATES.map(t => t.task)])
       .then(done => { if (done.length) { console.log('[cleaning] the writer no longer named as an admin of their own task: #' + done.join(', #')); beat.at = 0; } },
         e => console.error('[cleaning] the writer was not taken off as admin: ' + e.message));
+    // their limit to @CleanVancouver made a plain reference, once (Shervin, 14 December, 4:25 pm: "remove that restriction in
+    // all the templates, both Canadian and USD"): each stays in the workspace and is open to everyone
+    await require('./cleantemplates')({ pool, q, pub, tasks, born, log: line => console.log('[cleaning] ' + line) }).unlimit(HOME)
+      .then(done => { if (done.length) { console.log('[cleaning] no longer limited to their workspace: #' + done.join(', #')); beat.at = 0; } },
+        e => console.error('[cleaning] the templates were not opened: ' + e.message));
     // The form that connects a member's own domain (domainform.js; Shervin, 13 December, 7:45 pm): a tree that starts with
     // @start, asks what the site needs, and gives the DNS records that point at this Render service; written once as @Shervin
     await require('./domainform')({ pool, q, pub, born, log: line => console.log('[domain form] ' + line) }).write(HOME)

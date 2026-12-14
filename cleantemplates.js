@@ -1,6 +1,6 @@
 // Cleaning task templates by property type (Shervin, 14 December 2026, 2:44 pm, and 3:15 pm for the shape they all share).
 //
-// Every template is a task in the cleaning team's workspace, private to it, written by Shervin (never named on it with _@:
+// Every template is a task in the cleaning team's workspace, limited to nobody (4:25 pm), written by Shervin (never named on it with _@:
 // a creator is its post's admin already, 3:03 pm), with its terms (@FixedPayoutCAD, @EstimatedMinutes: cleaning.js), and
 // one shape (3:15 pm: "all the templates we do moving forward have a unifying approach"):
 //
@@ -200,7 +200,7 @@ module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
     const renamed = await rename(site, me, h), done = [];
     for (const t of TEMPLATES) {
       if (ever.has(t.task.toLowerCase()) || (t.was && ever.has(t.was.toLowerCase())) || now.has(t.task.toLowerCase())) continue;
-      const task = await tasks.create(site, me, { text: taskText(t, h), private: true, workspace: h(WORKSPACE), importing: true, hashtag: t.task });
+      const task = await tasks.create(site, me, { text: taskText(t, h), private: false, workspace: h(WORKSPACE), importing: true, hashtag: t.task });      // in the workspace, limited to nobody (4:25 pm)
       done.push({ task: (task && task.hashtag) || t.task, title: t.title });
     }
     return { posts: made, tasks: done, renamed, parent: await parent(site, me, done.length + renamed.length > 0) };
@@ -258,6 +258,33 @@ module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
     }
     return out;
   }
-  return { write, unselfAdmin };
+  // The templates opened (Shervin, 14 December 2026, 4:25 pm: "In all these templates that you created, you have restricted
+  // the template to the Clean Vancouver user. Go ahead and remove that restriction in all the templates, both Canadian and
+  // USD"): the line that limited a template to its workspace, ";@CleanVancouver", becomes a plain "@CleanVancouver", so the
+  // template stays in the workspace and is limited to nobody. Once, as its writer, for a limit written before he asked
+  // (UNLIMIT_BEFORE): one he puts back on a template himself afterwards stays.
+  async function unlimit(site) {
+    const me = await shervin();
+    if (!me) return [];
+    const h = await handles(), ws = h(WORKSPACE), [w] = ws ? await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [ws]) : [];
+    const limit = ((await pub.types(q)).ref['@'].get(';') || {}).id;
+    if (!w || !limit) return [];
+    const rows = await q(`SELECT p.id, p.hashtag, p.body FROM mench.posts p WHERE lower(p.hashtag) = ANY($1) AND p.creator = $2 AND p.body IS NOT NULL
+      AND EXISTS (SELECT 1 FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_in = p.id AND l.user_in = $3 AND l.type = $4 AND l.user_out IS NULL AND l.post_out IS NULL AND c.time < $5)
+      ORDER BY p.id`, [TEMPLATES.map(t => t.task.toLowerCase()), me.id, N(w.id), limit, UNLIMIT_BEFORE]);
+    const out = [];
+    for (const r of rows) {
+      const text = pub.named(r.body, await pub.lookup(q, [r.body]));
+      const next = unlimited(text, ws);
+      if (next === text) continue;
+      await pub.publish(pool, q, { site, me, edit: N(r.id), text: next, language: 'en', trusted: true });
+      out.push(r.hashtag);
+    }
+    return out;
+  }
+  return { write, unselfAdmin, unlimit };
 };
-Object.assign(module.exports, { SPEC, UNITS, TEMPLATES, KINDS, REVIEW, STEPS, OWN_STEPS, ALL, TODO, IDS, WORKSPACE, PARENT, textOf, taskText, parentText, order });
+// A template's words with its workspace's limit made a plain reference: the line ";@<workspace>" alone becomes "@<workspace>"
+const unlimited = (text, ws) => String(text).split('\n').map(l => { const m = /^(\s*);@([A-Za-z0-9_.]+)\s*$/.exec(l); return m && m[2].toLowerCase() === String(ws).toLowerCase() ? m[1] + '@' + m[2] : l; }).join('\n');
+const UNLIMIT_BEFORE = '2026-12-15T01:30:00Z';      // 5:30 pm in Vancouver on 14 December: the limits written before he asked, and before this went live
+Object.assign(module.exports, { SPEC, UNITS, TEMPLATES, KINDS, REVIEW, STEPS, OWN_STEPS, ALL, TODO, IDS, WORKSPACE, PARENT, textOf, taskText, parentText, order, unlimited, UNLIMIT_BEFORE });
