@@ -7997,7 +7997,9 @@
     const s = lc.show, L = x.license;
     if (s === 'none' && x.state !== 'none') return false; if (s === 'soon' && x.state !== 'soon') return false; if (s === 'expired' && x.state !== 'expired') return false;
     if (s === 'unseen' && !(L && x.channels.some(c => c.on && c.seen && !(c.seen.local && c.seen.fed)))) return false;
-    if (s === 'exempt' && !(x.pms && x.pms.exempt)) return false; if (s === 'unread' && x.state !== 'unread') return false;
+    if (s === 'exempt' && x.state !== 'exempt') return false; if (s === 'unread' && x.state !== 'unread') return false;
+    // every listing that needs a license (all but the exempt ones), and those whose license is set (Shervin, 14 December 2026, 3:52 am)
+    if (s === 'required' && x.state === 'exempt') return false; if (s === 'set' && !['ok', 'soon', 'expired'].includes(x.state)) return false;
     if (!lc.q) return true;
     const g = x.pms || {}, w = L && L.holder, hay = low([x.t, x.where, w && w.name, w && w.email, w && w.phone, L && L.local, L && L.also, L && L.fed, g.exempt].filter(Boolean).join(' '));
     return low(lc.q).split(/\s+/).filter(Boolean).every(w$ => hay.includes(w$));
@@ -8052,7 +8054,8 @@
     return '<div class="tabs rttabs" role="tablist">' + tab('listings', W('Listings')) + tab('holders', Tx('SayLicenseHolders', "License holders")) + '</div>'
       + '<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input class="field" id="lcq" type="search" value="' + esc(lc.q) + '" aria-label="' + esc(Tx('SaySearchByListingHolderOrNumber89ux', "Search by listing, holder or number")) + '"></div>'
       + '<div class="pfrow lcchips">' + chip('', Tx('SayEveryListing', "Every listing"), r.total) + chip('none', Tx('SayNoLicense', "No license"), r.missing) + chip('soon', Tx('SayExpiresSoon', "Expires soon"), r.soon) + chip('expired', Tx('SayExpired', "Expired"), r.expired)
-      + chip('unseen', Tx('SayNotShownLive', "Not shown live"), r.unseen) + chip('exempt', Tx('SayLicenseExempt', "License exempt"), r.exempt) + (r.unread ? chip('unread', Tx('SayNotRead', "Not read"), r.unread) : '') + '</div></div>';
+      + chip('unseen', Tx('SayNotShownLive', "Not shown live"), r.unseen) + chip('exempt', Tx('SayLicenseExempt', "License exempt"), r.exempt) + (r.unread ? chip('unread', Tx('SayNotRead', "Not read"), r.unread) : '')
+      + chip('required', Tx('SayLicenseRequired3usd', "License Required"), r.total - r.exempt) + chip('set', Tx('SayLicenseSet43f4', "License Set"), r.licensed) + '</div></div>';
   }
   const lcBody = r => lcBar(r) + '<div id="lcout">' + (lc.tab === 'holders' ? lcHolders(r) : lcGrid(r)) + '</div>';
   views.licenses = async () => {
