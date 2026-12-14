@@ -783,7 +783,12 @@ const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin
 // drafts and passkeys
 const PRIVATE = [...PMS_FIELDS.map(f => f[0]), 'ClientID', 'ClientSecret', 'AWSRegion', 'AWSBucket', 'PMSAccessToken', 'PMSAccount', 'PMSWebhook', 'PMSLines', 'PMSRunning', 'PMSImportReports',
   'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'APIKeys', 'Draft', 'Passkey', 'RatingReason', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'WorkspaceNow', 'VaultEntry'].map(h => ['PrivateValues', h, 'Shervin']);
-const PLACE = [...KINDED, ...PRIVATE, ...['Listings', 'Reservations', 'Channels'].flatMap(h => [['apps', h, 'Shervin'], ['InputsNothing', h, 'Shervin'], ['RequireMemberApps', h, 'Shervin']]),      // apps over what PMS connections brought in (Shervin, 9 December, 9:35 pm)
+// Shervin, 13 December 2026, 7:00 pm: no check in Tasks; a task is done by its status, and "the two statuses that would mark
+// a task as done are finished or cancelled ... map the done to those two statuses and use that user as your logical user to
+// track status, progress, and completion". Both are placed under @CompletedTasks (DONE), written as him: what DONE lists is
+// what done means (tasks.js, notify.js, the page). Cancelled first, so the newer, Finished, stands first among its followers.
+const DONE_STATES = [['CompletedTasks', 'Cancelled', 'Shervin'], ['CompletedTasks', 'Finished', 'Shervin']];
+const PLACE = [...KINDED, ...PRIVATE, ...DONE_STATES, ...['Listings', 'Reservations', 'Channels'].flatMap(h => [['apps', h, 'Shervin'], ['InputsNothing', h, 'Shervin'], ['RequireMemberApps', h, 'Shervin']]),      // apps over what PMS connections brought in (Shervin, 9 December, 9:35 pm)
   // Every view is an app (Shervin, 12 December, 12:10 pm). The four windows that write a post or a user were users already
   // (the buttons and editors of the menu): each is listed under @apps now, so what is written in one says so. New User is
   // an administrator's, as the window itself is. And View App, the type the earlier platform kept for a member loading an

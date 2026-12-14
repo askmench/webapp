@@ -79,7 +79,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // the users this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
   async function ids() {
-    const want = ['todo', 'workspace', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'UnassignedTasks', 'ViewPerStart'], got = await idsOf(q, want);
+    const want = ['todo', 'workspace', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'UnassignedTasks', 'ViewPerStart', 'CompletedTasks'], got = await idsOf(q, want);
     const missing = want.map(h => h.toLowerCase()).filter(h => !got[h]);
     if (missing.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [missing])) got[r.h] = Number(r.id);      // a user written by hand (Shervin made @workspace himself) is found by the handle it has today
     const k = { todo: got.todo, workspace: got.workspace, due: got.duedate, state: {} };
@@ -93,6 +93,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     k.time = got.timetracking && got.timetracked && got.timestarted && got.timeended ? { list: got.timetracking, link: got.timetracked, from: got.timestarted, to: got.timeended } : null;
     k.stateIds = STATES.map(s => k.state[s]);
     k.stateOf = new Map(STATES.map(s => [k.state[s], s]));
+    // done: the statuses placed under @CompletedTasks (DONE) on the ledger, Finished and Cancelled (Shervin, 13 December 2026,
+    // 7:00 pm: "map the done to those two statuses and use that user as your logical user to track status, progress, and
+    // completion"). Until the ledger lists them, those two.
+    const listed = got.completedtasks ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [got.completedtasks, INCLUDE, k.stateIds])).map(r => k.stateOf.get(N(r.user_out))) : [];
+    DONE = new Set(listed.length ? listed : DONE_FIRST);
+    k.done = DONE;
     return k;
   }
   const ready = async () => { const k = await ids(); if (!k) throw new Say(Sx('SayTasksAreBeingPreparedTryAgainInAMinute8rmy', "Tasks are being prepared. Try again in a minute")); return k; };
@@ -214,7 +220,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
   // the state of a step as a task counts it: its own when it is a task, the one it has in this task otherwise
   const stepState = (states, taskId, stepId, sub) => (states.get(sub ? stepId + ':' + stepId : String(taskId) + ':' + stepId) || {}).state || 'Pending';
-  const isClosed = s => s === 'Finished' || s === 'Cancelled';
+  // a status that is done: one @CompletedTasks lists (read again with the other users of this app, in ids)
+  const DONE_FIRST = ['Finished', 'Cancelled'];
+  let DONE = new Set(DONE_FIRST);
+  const isClosed = s => DONE.has(s);
 
   // The live state of each post within each task: "task:post" → { state, link, by }
   async function statesOf(run, taskIds, k) {
@@ -325,8 +334,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       // who it is given to: the members it names with _@. Nobody, and it is unassigned
       const { who, admins } = givenTo(named, r.id, people, k);
       const st = states.get(String(r.id) + ':' + String(r.id)), stp = steps.get(String(r.id)) || { list: [], tasks: new Set(), shut: new Set() };
-      // its steps: how many are Finished, of those that count (a Cancelled step is out of the way)
-      const stepStates = stp.list.map(s => stepState(states, r.id, s, stp.tasks.has(s))), counted = stepStates.filter(x => x !== 'Cancelled').length, done = stepStates.filter(x => x === 'Finished').length;
+      // its steps: how many are done (a status DONE lists), of all of them
+      const stepStates = stp.list.map(s => stepState(states, r.id, s, stp.tasks.has(s))), counted = stepStates.length, done = stepStates.filter(isClosed).length;
       const priv = own.some(x => LIMITS.includes(N(x.type))), near = named.some(x => { const w = spaces.get(N(x.user_in)); return !!w && (w.mine || w.member || w.follows); });
       const stand = { who, forMe: who.includes(me.id), admin: admins.includes(me.id), mine: creator === me.id, circle: creator === me.id || named.some(x => N(x.user_in) === me.id) || near, priv, kept: !people.has(creator) }, can = rightsOf(stand, me);
       // the time spent on it: what is closed, in seconds, and who is on the clock now, since when
@@ -334,7 +343,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const tracked = mineHere.length ? { spent: mineHere.reduce((sum, x) => sum + secondsOf(x.start, x.end), 0),
         live: live.map(x => ({ handle: (users.get(N(x.creator)) || {}).handle || '', since: x.start })), mine: (live.find(x => N(x.creator) === me.id) || {}).start } : undefined;
       out.push({ id: N(r.id), archived: shelved.has(String(r.id)) || undefined, hashtag: r.hashtag, title: c ? c.title : '', author: c ? c.author : { handle: '', name: '' }, time: c ? c.time : null,
-        due, start, state: st ? st.state : 'Pending', stateAt: st ? st.at : undefined, workspace: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null,
+        due, start, state: st ? st.state : 'Pending', done: isClosed(st ? st.state : 'Pending') || undefined, stateAt: st ? st.at : undefined, workspace: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null,
         people: who.map(id => users.get(id)).filter(Boolean), private: priv || undefined, tracked,
         steps: counted ? [done, counted] : undefined, hidden: stp.shut.size || undefined, mine: creator === me.id, forMe: stand.forMe || undefined, unassigned: !who.length || undefined,
         // on: sets its state (given to the reader); set: changes its dates, workspace and steps; edit: changes the post; give: changes who it is given to; pick: may assign it to themselves; shelve: puts it away
@@ -630,7 +639,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
           const left = under.filter(c => !isClosed(stepState(all, task.id, c, own.tasks.has(c)))).length;
           if (left) {
             await client.query('ROLLBACK');
-            return { ok: false, open: left, step: node.hashtag, error: left === 1 ? Sx('SayOneItemUnderItIsStillOpenCheckItOffFirst7jf8', "One item under it is still open. Check it off first") : Sx('SayItemsUnderItAreStillOpenCheckThemOffFirst1d5j', "{} items under it are still open. Check them off first", left) };
+            return { ok: false, open: left, step: node.hashtag, error: left === 1 ? Sx('SayOneItemUnderItIsNotDoneYetSetItToFinishedFir4sxc', "One item under it is not done yet. Set it to Finished first") : Sx('SayItemsUnderItAreNotDoneYetSetThemToFinishedFi4fi8', "{} items under it are not done yet. Set them to Finished first", left) };
           }
         }
       }

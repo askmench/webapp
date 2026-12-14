@@ -550,7 +550,12 @@
   // same way. Loading the page again is what lets them go.
   const tk = { view: '', ws: '', data: null, cur: null, open: '', draft: new Map(), menu: null, pop: null, focusAdd: false, noOpen: false, first: new Map(), add: { text: '', priv: false, row: '', me: null } };      // add.me: whether a task being written is given to its writer (null: as the list it is written in has it)
   const dayOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const taskClosed = t => t.state === 'Finished' || t.state === 'Cancelled';
+  // A task is done when its status is one of the statuses placed under @CompletedTasks (DONE) on the ledger: Finished and
+  // Cancelled (Shervin, 13 December 2026, 7:00 pm: "map the done to those two statuses and use that user as your logical
+  // user to track status, progress, and completion"). Until the ledger lists them, those two.
+  const doneStates = () => { const l = (LEDGER.under || {}).completedtasks || [], s = T_STATES.filter(x => l.includes(x.toLowerCase())); return s.length ? s : ['Finished', 'Cancelled']; };
+  const isDone = state => doneStates().includes(state);
+  const taskClosed = t => isDone(t.state);
   // which group a task is in, by the reader's own calendar: a week runs Monday to Sunday; tomorrow is its own group even
   // when it is the Monday of next week
   function taskGroup(t) {
@@ -588,7 +593,9 @@
   // user-plus where its people would be, and whoever has it in front of them gives it to themselves or to someone else
   // from there (Shervin, 9 December, 10:39 pm: no "Unassigned", no "Assign to me"). Only the people it is given to change its status.
   const nobody = () => '<span class="tfree" title="' + Hx('SayNobodyYet', "Nobody yet") + '">' + (icon('user-plus') || icon('user')) + '</span>';
-  const stateBtn = (t, tag, both) => ('<button type="button" class="tstate s-' + t.state.toLowerCase() + (t.tracked && t.tracked.mine ? ' on' : '') + '" data-tstate="' + esc(tag) + '" data-now="' + esc(t.state) + '"' + (t.tracked && t.tracked.mine ? ' data-mine="1"' : '') + ' aria-haspopup="menu" aria-expanded="false"'
+  // the status of a task, or of a step in the task `inTask` (Shervin, 13 December 2026: the status stands where the check
+  // stood, and is the only way a task is done). `small`: its picture alone, with its name to read on hover
+  const stateBtn = (t, tag, both, inTask, small) => ('<button type="button" class="tstate s-' + t.state.toLowerCase() + (small ? ' tsmall' : '') + (t.tracked && t.tracked.mine ? ' on' : '') + '" data-tstate="' + esc(tag) + '"' + (inTask ? ' data-tin="' + esc(inTask) + '"' : '') + (small && t.on ? ' title="' + esc(W(t.state)) + '"' : '') + ' data-now="' + esc(t.state) + '"' + (t.tracked && t.tracked.mine ? ' data-mine="1"' : '') + ' aria-haspopup="menu" aria-expanded="false"'
     + ' aria-label="' + esc(W('TaskStatus') + ': ' + W(t.state)) + '"' + (t.on ? '' : ' disabled title="' + (t.unassigned ? Hx('SayNobodyHasTakenThisTaskYet', "Nobody has taken this task yet") : Hx('SayOnlyThePeopleThisTaskIsGivenToChangeItsStatu2pu3', "Only the people this task is given to change its status")) + '"') + '>' + (t.tracked && t.tracked.mine ? '<i class="tdot"></i>' : stateIcon(t.state)) + '<span>' + esc(W(t.state)) + '</span></button>');
   // two faces, then how many more (Shervin, 9 December); in a row of the list one face, where the check stood, and how many more on it (13 December)
   const peopleOf = (list, faces = 2) => '<span class="tppl' + (faces === 1 ? ' one' : '') + '"' + (faces === 1 && list.length > 1 ? ' title="' + esc(list.map(u => (u.name || u.handle) + ' @' + u.handle).join(', ')) + '"' : '') + '>'
@@ -601,11 +608,6 @@
       : '<span class="wsi ic">' + (coverIcon(c, 'folder-open') || icon('folder-open')) + '</span>'; };
   const taskHref = tag => urlOf('tasks') + '?' + (tk.ws ? 'ws=' + encodeURIComponent(tk.ws) + '&' : '') + (tk.view ? 'view=' + tk.view + '&' : '') + 'task=' + encodeURIComponent(tag);
   const listHref = (ws, view) => { const q = [ws ? 'ws=' + encodeURIComponent(ws) : '', view ? 'view=' + view : ''].filter(Boolean).join('&'); return urlOf('tasks') + (q ? '?' + q : ''); };
-  // A task's check is the picture of the list it is in: @PendingTasks (TODO) for one still to do, @CompletedTasks (DONE)
-  // for one done with, Finished or Cancelled. Whatever covers the ledger gives those two, every check wears.
-  const chkIcon = on => on ? pic('CompletedTasks', 'square-check') : pic('PendingTasks', 'square');
-  const checkBtn = (on, attr, label, may) => may ? '<button type="button" class="tchk" ' + attr + ' aria-pressed="' + on + '" aria-label="' + esc(label) + '">' + chkIcon(on) + '</button>'
-    : '<span class="tchk" aria-hidden="true">' + chkIcon(on) + '</span>';
   // the eye with a slash: a post or a task kept to its author, and to whoever else it names with ;@
   // The lock (Shervin, 8 December): open by default; shut, it limits what is written to its writer with ;@ and their
   // handle, so only they read it. It shuts by itself when what is written already carries a limit, and says on hover why and to whom.
@@ -639,17 +641,17 @@
     const g = b.closest('.tgroup'); g.classList.toggle('shut', shut); g.querySelector('.tlist').hidden = shut; b.setAttribute('aria-expanded', String(!shut));
   });
   function taskRow(t) {
-    const done = taskClosed(t), late = !done && taskGroup(t) === 'past';      // Finished and Cancelled are both done: checked
-    // two lines (Shervin, 13 December): who it is given to, the title and its ⋯ across the first; the check under who it
-    // is given to, then the status, the dates, the time and the project, on the second, in one line and all of it gray
+    const done = taskClosed(t), late = !done && taskGroup(t) === 'past';      // done: its status is one DONE lists
+    // two lines (Shervin, 13 December): who it is given to, the title and its ⋯ across the first; the status where the
+    // check stood, under who it is given to (7:00 pm: no check at all, a task is done by its status alone), then the
+    // dates, the time and the project, on the second, in one line and all of it gray
     return '<li class="trow' + (t.state === 'Finished' ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + '" data-task="' + esc(t.hashtag) + '">'
       + '<span class="tp">' + fieldCell(t, 'people', false, false, 1) + '</span>'
       + '<span class="tt"><a href="' + esc(taskHref(t.hashtag)) + '" data-topen="' + esc(t.hashtag) + '">' + esc(t.title || '#' + t.hashtag) + '</a>'
-        + (t.steps ? '<small class="tprog' + (t.steps[0] === t.steps[1] ? ' all' : '') + '" title="' + Hx('SayStepsCheckedOff', "Steps checked off") + '">' + icon('list-check') + t.steps[0] + '/' + t.steps[1] + '</small>' : '')
+        + (t.steps ? '<small class="tprog' + (t.steps[0] === t.steps[1] ? ' all' : '') + '" title="' + Hx('SayStepsDone', "Steps done") + '">' + icon('list-check') + t.steps[0] + '/' + t.steps[1] + '</small>' : '')
         + (t.under ? '<small class="tpar" title="' + Hx('SayAStepOfThisTask', "A step of this task") + '">↳ <a href="' + esc(taskHref(t.under.hashtag)) + '" data-topen="' + esc(t.under.hashtag) + '">' + esc(t.under.title || '#' + t.under.hashtag) + '</a></small>' : '')
         + '</span>'
       + '<button type="button" class="tdots trdots" data-trowmenu="' + esc(t.hashtag) + '" aria-haspopup="menu" aria-expanded="false" aria-label="' + Hx('SayMoreFor5o70', "More for {}", (esc(t.title || '#' + t.hashtag))) + '">' + icon('ellipsis-h') + '</button>'
-      + checkBtn(done, 'data-tcheck="' + esc(t.hashtag) + '"', (done ? Tx('SayTakeBack5r4m', "Take back:") + ' ' : W('Finished') + ': ') + (t.title || '#' + t.hashtag), t.on)
       // the second line in columns of one width on every row (Shervin, 8 December): the status, the due date, then the time
       // where there is any, and last the workspace. A task that is not to be started before a day says that day first,
       // before when it is due (Shervin, 9 December): the two dates read in the order they come
@@ -664,7 +666,7 @@
   // the way in: a box written like a post, that grows with its lines. What stands under it is drawn by taskAddSync.
   function taskAdd() {
     const ws = W('workspace');
-    return '<form class="tadd" data-tadd novalidate><div class="taddbox">' + checkBtn(false, '', '', false)
+    return '<form class="tadd" data-tadd novalidate><div class="taddbox"><span class="tnewst" aria-hidden="true">' + stateIcon('Pending') + '</span>'
       + '<div class="ta"><textarea class="tin" id="tadd" name="text" rows="1" maxlength="8000" placeholder="' + Hx('SayAddATask', "Add a task") + '" aria-label="' + Hx('SayANewTaskItsTitleOnTheFirstLineThenAnythingEl0wea', "A new task: its title on the first line, then anything else about it. _@ gives it to someone, # names a step") + '" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
       + '<ul class="sug" id="tsug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div></div>'
       + '<div class="taddrow" data-taddrow></div>'
@@ -721,12 +723,12 @@
     };
     const finder = '<div class="tfind">' + icon('search') + '<input type="search" id="tfind" class="field" placeholder="' + Hx('SaySearchTheseTasks', "Search these tasks") + '" aria-label="' + Hx('SaySearchTheseTasks', "Search these tasks") + '" value="' + esc(taskFind) + '" autocomplete="off"></div>';
     const latest = (a, b) => String(b.stateAt || '').localeCompare(String(a.stateAt || ''));
-    const groups = shelf ? section('arc', W('ArchivedTasks') || Tx('SayArchived', "Archived"), shown.slice().sort(latest)) : closed ? section('back', Tx('SayTakenBack', "Taken back"), shown.filter(t => !taskClosed(t)).sort(latest)) + section('fin', W('Finished'), shown.filter(t => t.state === 'Finished').sort(latest)) + section('can', W('Cancelled'), shown.filter(t => t.state === 'Cancelled').sort(latest))
+    const groups = shelf ? section('arc', W('ArchivedTasks') || Tx('SayArchived', "Archived"), shown.slice().sort(latest)) : closed ? section('back', Tx('SayTakenBack', "Taken back"), shown.filter(t => !taskClosed(t)).sort(latest)) + doneStates().map(st => section(st === 'Finished' ? 'fin' : st === 'Cancelled' ? 'can' : st.toLowerCase(), W(st), shown.filter(t => t.state === st).sort(latest))).join('')
       : T_GROUPS.map(([key, label]) => section(key, label, shown.filter(t => taskGroup(t) === key).sort(byDue))).join('');
     const columns = '', columnsWere = '<div class="thead" aria-hidden="true"><span></span><span>' + Hx('SayTask', "Task") + '</span><span class="tw">' + esc(name) + '</span><span class="tp">' + Hx('SayPeople', "People") + '</span><span class="tsa">' + esc(W('StartAfter')) + '</span><span class="td">' + esc(W('DueDate')) + '</span><span class="tti">' + esc(W('TimeTracking')) + '</span><span class="ts">' + esc(W('TaskStatus')) + '</span></div>';
     const none = free ? empty(Tx('SayNothingIsWaiting', "Nothing is waiting"), Tx('SayATaskNobodyHasTakenShowsHereForThePeopleOfIt0exd', "A task nobody has taken shows here for the people of its project. Whoever assigns it to themselves works on it."))
       : shelf ? empty(Tx('SayNothingArchived', "Nothing archived"), Tx('SayATaskOrAProjectPutAwayShowsHereAndCanBeBroug7t59', "A task or a project put away shows here, and can be brought back.")) : closed ? empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayATaskShowsHereOnceItIsOrTheLatestFirst8ggo', "A task shows here once it is {} or {}, the latest first.", (W('Finished').toLowerCase()), (W('Cancelled').toLowerCase())))
-      : all.length ? empty(Tx('SayNothingLeftToDo', "Nothing left to do"), Tx('SayEveryTaskHereIsOrTheyAreUnder40m6', "Every task here is {} or {}. They are under {}.", (W('Finished').toLowerCase()), (W('Cancelled').toLowerCase()), W('CompletedTasks')))
+      : all.length ? empty(Tx('SayNothingLeftToDo', "Nothing left to do"), Tx('SayEveryTaskHereIsDoneTheyAreUnder1y8u', "Every task here is done: {}. They are under {}.", doneStates().map(x => W(x).toLowerCase()).join(', '), W('CompletedTasks')))
       : empty(cur ? Tx('SayNoTasksInYet9ood', "No tasks in {} yet", cur.name) : Tx('SayNoTasksYet', "No tasks yet"), Tx('SayWriteOneAboveATaskIsAPostThatReferencesItIsL2cvs', "Write one above. A task is a post that references @{}: it is listed here when you wrote it, when it names you, or when it is in one of your {}s.", H('todo'), name.toLowerCase()));
     return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + (shown.length ? finder : '') + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + (groups || '<p class="hint pad">' + Hx('SayNoTaskHereHoldsThat2vip', "No task here holds that.") + '</p>') : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest tasks are shown.") + '</p>' : '') + '</div></div>';
   }
@@ -810,30 +812,31 @@
       [Tx('SayWhoReadsIt', "Who reads it"), t.private ? icon('lock') + ' ' + Tx('SayPrivateOnlyItsAuthorAndThePeopleItNames7su4', "Private: only its author and the people it names") : Tx('SayEveryone', "Everyone")]];
     const comment = c => '<li class="tcom"><a href="/@' + esc(c.author.handle) + '" aria-label="' + esc(c.author.name) + '">' + avatar(c.author, 's') + '</a><div><div class="who"><b>' + esc(c.author.name || c.author.handle) + '</b><span>@' + esc(c.author.handle) + ' · <a href="/' + esc(c.hashtag) + '">' + ago(c.time) + '</a></span></div>'
       + '<div class="text">' + (() => { const b = rich((c.title ? c.title + '\n' : '') + (c.text || ''), c.known, c.files, 'task'); return b.html + mediaOf({ files: b.media }, b.media); })() + '</div></div></li>';
-    // A step. A plain post is checked off here, in this task. A step that is a task is the task it is: it opens in this
-    // window, shows how far its own steps are, and is finished only after them.
-    // A step that leads to steps of its own (an area and its items) is checked off after them. The next one to do is the
-    // first step still open with nothing open under it, so the way through reads from the top: an area's items, the area, the next area.
-    const isOn = s => s.state === 'Finished' || s.state === 'Cancelled';
+    // A step. A plain post has a status here, in this task, set from its own status button as a task's is (there is no
+    // check: Shervin, 13 December 2026, 7:00 pm). A step that is a task is the task it is: it opens in this window, shows
+    // how far its own steps are, and is finished only after them.
+    // A step that leads to steps of its own (an area and its items) is finished after them. The next one to do is the
+    // first step not done with nothing open under it, so the way through reads from the top: an area's items, the area, the next area.
+    const isOn = s => isDone(s.state);
     const openUnder = i => { let n = 0; for (let j = i + 1; j < steps.length && steps[j].depth > steps[i].depth; j++) if (!steps[i].task && steps[j].in === steps[i].in && !isOn(steps[j])) n++; return n; };
     const nextAt = taskClosed(t) ? -1 : steps.findIndex((s, i) => !isOn(s) && s.may && !(s.task && s.steps && s.steps[0] < s.steps[1]) && !openUnder(i));
     const step = (s, i) => { const on = isOn(s), left = s.task && s.steps ? s.steps[1] - s.steps[0] : openUnder(i), name = s.title || '#' + s.hashtag, next = i === nextAt;
       return '<li class="tstep' + (on ? ' on' : s.state === 'Cancelled' ? ' off' : '') + (s.task ? ' sub' : '') + (!s.task && i + 1 < steps.length && steps[i + 1].depth > s.depth ? ' area' : '') + (next ? ' next' : '') + '" style="--d:' + Math.min(6, s.depth - 1) + '"' + (next ? ' data-tnext' : '') + '>'
-        + checkBtn(on, 'data-tstep="' + esc(s.hashtag) + '" data-tin="' + esc(s.in) + '"' + (s.task ? ' data-tsub="1"' : '') + (left > 0 ? ' data-tleft="' + left + '"' + (s.task ? '' : ' data-titems="1"') : ''), (on ? Tx('SayTakeBack5r4m', "Take back:") + ' ' : W('Finished') + ': ') + name, s.may)
+        + stateBtn({ state: s.state, on: s.may }, s.hashtag, false, s.task ? '' : s.in, true)
         + '<div>' + (next ? '<small class="tnext">' + Hx('SayNext', "Next") + '</small>' : '') + (s.task ? '<a href="' + esc(taskHref(s.hashtag)) + '" data-topen="' + esc(s.hashtag) + '">' : '<a href="/' + esc(s.hashtag) + '">') + esc(name) + '</a>'
         + (s.terms || []).map(x => '<small class="dim tterm" title="' + esc(x.name) + '">' + coverIcon(x.cover, 'tag') + esc(termSays(x)) + '</small>').join('')
-        + (s.task ? (s.steps ? '<small class="tprog' + (left ? '' : ' all') + '" title="' + Hx('SayItsOwnStepsCheckedOff', "Its own steps checked off") + '">' + icon('list-check') + s.steps[0] + '/' + s.steps[1] + '</small>' : '')
+        + (s.task ? (s.steps ? '<small class="tprog' + (left ? '' : ' all') + '" title="' + Hx('SayItsOwnStepsDone', "Its own steps done") + '">' + icon('list-check') + s.steps[0] + '/' + s.steps[1] + '</small>' : '')
             + (s.due ? '<small class="' + (!on && s.state !== 'Cancelled' && taskGroup(s) === 'past' ? 'late' : 'dim') + '">' + esc(dueLabel(s.due)) + '</small>' : '') : '')
         + (s.by && s.state !== 'Pending' ? '<small class="' + (s.state === 'Working' ? 'tworking' : 'dim') + '"' + (s.at ? ' title="' + esc(new Date(s.at).toLocaleString()) + '"' : '') + '>' + Hx('SayBy91sr', "{} by @{} · {}", '' + (s.clock ? '<i class="tdot"></i>' : '') + (esc(W(s.state))), esc(s.by.handle), (s.at ? esc(new Date(s.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })) + ', ' : '') + ago(s.at)) + '</small>' : '') + '</div></li>'; };
     const whenAgo = h => '<time class="dim" datetime="' + esc(h.time) + '" title="' + esc(new Date(h.time).toLocaleString()) + '">' + ago(h.time) + '</time>';
     const did = h => h.what === 'created' ? 'wrote the task' : h.what === 'edited' ? 'changed the task' : h.what === 'comment' ? 'commented'
       : h.what === 'state' ? Hx('SaySetItTo31po', "set it to {}", '<b>' + (esc(W(h.state))) + '</b>')
-      : (h.state === 'Finished' ? Hx('SayCheckedOff1p23', "checked off") + ' ' : h.state === 'Pending' ? Hx('SayTookTheCheckOff0p76', "took the check off") + ' ' : Hx('SaySet7fxi', "set") + ' ') + '<a href="/' + esc(h.step.hashtag) + '">' + esc(h.step.title || '#' + h.step.hashtag) + '</a>' + (h.state === 'Finished' || h.state === 'Pending' ? '' : ' ' + Hx('SayTo8yns', "to {}", '<b>' + (esc(W(h.state))) + '</b>'));
+      : Hx('SaySet7fxi', "set") + ' <a href="/' + esc(h.step.hashtag) + '">' + esc(h.step.title || '#' + h.step.hashtag) + '</a> ' + Hx('SayTo8yns', "to {}", '<b>' + (esc(W(h.state))) + '</b>');
     // its steps: how far they are, each one, and a line that adds another
     // (a step is added by a line in the post itself, through Edit, as the description says: so no box adds one here)
     const stepsSec = steps.length || t.hidden ? '<section class="tsec tstepsec"><h3>' + Hx('SaySteps', "Steps") + (prog ? ' <span>' + Hx('SayOf0d97', "{} of {}", (prog[0]), (prog[1])) + '</span>' : '') + '</h3>'
-      + (prog ? '<div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="' + prog[1] + '" aria-valuenow="' + prog[0] + '" aria-label="' + Hx('SayStepsCheckedOff', "Steps checked off") + '"><i style="width:' + Math.round(100 * prog[0] / prog[1]) + '%"></i></div>' : '')
-      + (prog && !taskClosed(t) ? '<p class="hint">' + (prog[0] < prog[1] ? Hx('SayCheckOffWhatHasNothingUnderItWhatIsAboveItCh5pny', "Check off what has nothing under it: what is above it checks itself off once everything under it is, and so does this task. {} still to do.", (prog[1] - prog[0])) : Hx('SayEveryStepIsDoneTheTaskCanBeFinishedNow9ch9', "Every step is done: the task can be finished now.")) + '</p>' : '')
+      + (prog ? '<div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="' + prog[1] + '" aria-valuenow="' + prog[0] + '" aria-label="' + Hx('SayStepsDone', "Steps done") + '"><i style="width:' + Math.round(100 * prog[0] / prog[1]) + '%"></i></div>' : '')
+      + (prog && !taskClosed(t) ? '<p class="hint">' + (prog[0] < prog[1] ? Hx('SaySetToWhatHasNothingUnderItWhatIsAboveItIsFin5l3i', "Set to {} what has nothing under it: what is above it is finished by itself once everything under it is done, and so is this task. {} still to do.", esc(W('Finished')), (prog[1] - prog[0])) : Hx('SayEveryStepIsDoneTheTaskCanBeFinishedNow9ch9', "Every step is done: the task can be finished now.")) + '</p>' : '')
       + (steps.length ? '<ul class="tsteps">' + steps.map(step).join('') + '</ul>' : '')
       + (t.hidden ? '<p class="hint">' + icon('lock') + ' ' + (t.hidden === 1 ? Hx('SayOneMoreStepIsATaskYouCannotOpenItIsFinishedB8vt3', "One more step is a task you cannot open. It is finished before this task can be.") : Hx('SayMoreStepsAreTasksYouCannotOpenTheyAreFinishe400f', "{} more steps are tasks you cannot open. They are finished before this task can be.", t.hidden)) + '</p>' : '')
       + '</section>' : '';
@@ -891,7 +894,6 @@
   const termSays = x => { const v = String(x.value || '').trim(), n = Number(v), h = String(x.handle || '').toLowerCase();
     if (/minutes$/.test(h) && n > 0) return n >= 60 ? Tx('SayMinHMin46q3', "{} min ({} h {} min)", n, Math.floor(n / 60), n % 60) : Tx('SayMin1ukc', "{} min", n);
     const cur = /payout(cad|usd)$/.exec(h); return cur && n >= 0 && v !== '' ? n.toLocaleString(undefined, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' ' + cur[1].toUpperCase() : v; };
-  const itemsSay = n => n === 1 ? Tx('SayOneItemUnderItIsStillOpenCheckItOffFirst7jf8', "One item under it is still open. Check it off first") : Tx('SayItemsUnderItAreStillOpenCheckThemOffFirst1d5j', "{} items under it are still open. Check them off first", n);
   const leftSay = n => (n === 1 ? Tx('SayOneOfItsStepsIsStillOpen', "One of its steps is still open") : n + ' of its steps are still open') + '. A task is finished after its steps';
   async function taskSet(body) {
     let r = await post('/api/tasks/state', body).catch(() => null);
@@ -907,7 +909,7 @@
     if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); await taskAfter(); return false; }
     // what is above a step follows it (tasks.js): an area once its items are done, the task once its areas are
     const named = h => { const c = tk.cur, s = c && (c.hashtag.toLowerCase() === h.toLowerCase() ? c : (c.steps || []).find(x => x.hashtag.toLowerCase() === h.toLowerCase())); return s && s.title ? s.title : '#' + h; };
-    if (r.closed) toast(r.closed.length === 1 ? Tx('SayIsCheckedOffAsWellEverythingUnderItIsDone7pxg', "{} is checked off as well: everything under it is done", named(r.closed[0])) : Tx('SayCheckedOffAsWellSinceEverythingUnderThemIsDo4lxz', "Checked off as well, since everything under them is done: {}", r.closed.map(named).join(', ')));
+    if (r.closed) toast(r.closed.length === 1 ? Tx('SayIsFinishedAsWellEverythingUnderItIsDone1a09', "{} is finished as well: everything under it is done", named(r.closed[0])) : Tx('SayFinishedAsWellSinceEverythingUnderThemIsDone8arr', "Finished as well, since everything under them is done: {}", r.closed.map(named).join(', ')));
     else if (r.opened) toast(r.opened.length === 1 ? Tx('SayIsOpenAgain78cv', "{} is open again", named(r.opened[0])) : Tx('SayOpenAgain92x3', "Open again: {}", r.opened.map(named).join(', ')));
     await taskAfter();
     return true;
@@ -998,7 +1000,7 @@
     menu.className = 'ddmenu tsmenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', W('TaskStatus'));
     // Working starts their clock and every other state stops it: the menu says which it would do
     const t = taskOf(btn.dataset.tstate), early = t && t.start && Date.parse(t.start.replace(' ', 'T')) > Date.now() ? ', though it is to start after ' + dueLabel(t.start).toLowerCase() : '';
-    const note = s => s === 'Working' ? (mine ? 'your clock is running' : 'starts your clock' + early) : mine || now === 'Working' ? 'stops the clock' : '';
+    const note = s => btn.dataset.tin ? '' : s === 'Working' ? (mine ? 'your clock is running' : 'starts your clock' + early) : mine || now === 'Working' ? 'stops the clock' : '';      // a step's status keeps no clock
     menu.innerHTML = inOrder('TaskStatus', T_STATES).map(s => '<button type="button" role="menuitemradio" aria-checked="' + (s === now) + '" data-tset="' + s + '">' + stateIcon(s) + '<span>' + esc(W(s)) + (note(s) && (s !== now || s === 'Working') ? '<small>' + note(s) + '</small>' : '') + '</span>' + (s === now ? icon('check') : '') + '</button>').join('');
     (btn.closest('dialog') || document.body).appendChild(menu);
     const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
@@ -1296,29 +1298,14 @@
     const st = e.target.closest('[data-tstate]'), item = e.target.closest('.tsmenu [data-tset]');
     if (item && tk.menu) {
       e.preventDefault();
-      const tag = tk.menu.tag, s = item.dataset.tset, was = tk.menu.btn.dataset.now, mine = tk.menu.btn.dataset.mine === '1';
+      const tag = tk.menu.tag, s = item.dataset.tset, was = tk.menu.btn.dataset.now, mine = tk.menu.btn.dataset.mine === '1', inTask = tk.menu.btn.dataset.tin;
       taskMenuClose(true);
+      if (inTask) { if (s !== was) await taskSet({ task: inTask, step: tag, state: s }); return; }      // a step's status, in the task it is in
       if (s !== was || (s === 'Working' && !mine)) await taskSet({ task: tag, state: s });      // Working again, on a task someone else set to it, starts this member's own clock
       return;
     }
     if (st) { e.preventDefault(); return tk.menu && tk.menu.btn === st ? taskMenuClose() : taskMenu(st); }
     if (tk.menu && !e.target.closest('.tsmenu')) taskMenuClose();
-    const chk = e.target.closest('[data-tcheck]');
-    if (chk) {
-      e.preventDefault();
-      const tag = chk.dataset.tcheck, t = taskOf(tag), on = chk.getAttribute('aria-pressed') === 'true', left = t && t.steps ? t.steps[1] - t.steps[0] : 0;
-      if (!on && left > 0) { toast(leftSay(left)); history.pushState(null, '', taskHref(tag)); return taskOpen(tag); }      // its steps come first: here they are
-      chk.setAttribute('aria-pressed', String(!on)); chk.innerHTML = chkIcon(!on); if (chk.closest('.trow')) chk.closest('.trow').classList.toggle('fin', !on);
-      return taskSet({ task: tag, state: on ? 'Pending' : 'Finished' });
-    }
-    const sc = e.target.closest('[data-tstep]');
-    if (sc && tk.open) {
-      e.preventDefault();
-      const on = sc.getAttribute('aria-pressed') === 'true', left = Number(sc.dataset.tleft || 0);
-      if (!on && left > 0) { toast(sc.dataset.titems ? itemsSay(left) : leftSay(left)); const nx = document.querySelector('#tdlg [data-tnext]'); if (nx) nx.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
-      sc.setAttribute('aria-pressed', String(!on)); sc.innerHTML = chkIcon(!on); sc.closest('.tstep').classList.toggle('on', !on);
-      return taskSet(sc.dataset.tsub ? { task: sc.dataset.tstep, state: on ? 'Pending' : 'Finished' } : { task: sc.dataset.tin, step: sc.dataset.tstep, state: on ? 'Pending' : 'Finished' });
-    }
     const op = e.target.closest('[data-topen]');
     // a task opens in its window, over the list. The press ends here: the page's own handling of links would otherwise follow it as well, and add a second step to the way back.
     if (op && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); if (tk.open.toLowerCase() !== op.dataset.topen.toLowerCase()) history.pushState(null, '', taskHref(op.dataset.topen)); return taskOpen(op.dataset.topen); }
