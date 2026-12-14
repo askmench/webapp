@@ -5169,6 +5169,9 @@ async function start() {
     // what a PMS import writes into (pmsmodel.js): its profiles, fields and options, written once like the rest
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./pmsmodel').ledger(), log: line => console.log('[registry] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[registry] the PMS model: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[registry] the PMS model was not written: ' + e.message));
+    // the menus apps draw from users the ledger holds, placed under each app's user in the order they start in (menus.js; Shervin, 13 December, 7:33 pm)
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./menus').spec(), log: line => console.log('[menus] ' + line) })
+      .then(made => { if (made.users || made.links) { console.log('[menus] menus placed on the ledger: ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[menus] the menus were not placed: ' + e.message));
     // what each PMS asks for when it is connected: the fields they share, and each PMS's own questions (registry.js)
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: registry.pmsAsks(), log: line => console.log('[registry] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[registry] what the PMSs ask: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[registry] what the PMSs ask was not written: ' + e.message));
