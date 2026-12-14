@@ -8515,7 +8515,7 @@
     + (x.username ? '<button type="button" class="btn small line" data-vcopyuser>' + Hx('SayCopyUser', "Copy user") + '</button>' : '')
     + (x.password ? '<button type="button" class="btn small line" data-vcopy>' + Hx('SayCopyPassword', "Copy password") + '</button><button type="button" class="btn small line" data-vshow>' + Hx('SayShow', "Show") + '</button>' : x.notes ? '<button type="button" class="btn small line" data-vshow>' + Hx('SayShow', "Show") + '</button>' : '')
     + '<button type="button" class="tdots" data-vdrop aria-label="' + Hx('SayRemove34is', "Remove {}", esc(x.title)) + '" title="' + Hx('SayRemove34is', "Remove {}", esc(x.title)) + '">' + icon('times') + '</button></li>';
-  const vaultPaint = r => { vaultRows = r.rows; const l = $('vlist'), h = document.querySelector('[data-vtotal]'); if (h) h.textContent = n(r.total);
+  const vaultPaint = r => { vaultRows = r.rows; const l = $('vlist'), h = document.querySelector('[data-vtotal]'); if (h) h.textContent = n(r.total); menuNums(true);      // the number beside Credentials in the menu follows at once
     if (l) l.innerHTML = r.rows.map(vRow).join('') || '<li class="mmnone">' + Hx('SayYourVaultIsEmptyAddACredentialOrBringInAnExp3cgg', "Your vault is empty. Add a credential, or bring in an export.") + '</li>'; };
   const vaultSend = async body => { const r = await post('/api/vault', body).catch(() => null); if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return null; } return r; };
   function vaultAdd() {

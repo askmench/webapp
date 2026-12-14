@@ -6477,7 +6477,11 @@ http.createServer(async (req, res) => {
         }
         if (url === '/api/vault') {                                                  // the member's own credentials: added, changed, removed, or one opened
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { res.setHeader('cache-control', 'no-store'); return json(res, 200, await vaultDo(site, me, body)); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+          try { res.setHeader('cache-control', 'no-store'); const done = await vaultDo(site, me, body);
+            // a credential added, brought in, changed or removed: the number beside Credentials in the left menu is read again at once
+            // (Shervin, 14 December 2026, 12:40 am: "the current 54 credentials loaded do not show in the credentials counter in the left menu")
+            if (!body.reveal && typeof body.read !== 'string') { menuCount.forget(me); beat.at = 0; }
+            return json(res, 200, done); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
         }
         if (url === '/api/pins') {                                                   // a user or a post pinned in the member's own left menu, or taken out of it
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
