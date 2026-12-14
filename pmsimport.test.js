@@ -136,12 +136,19 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     assert.deepStrictEqual([team.fields.Email, team.fields.Phone, team.fields.JobTitle, team.fields.Timezone], ['tia@x.co', '+16045550104', 'Cleaner', 'America/Vancouver']);
   });
 
-  await test('the smaller kinds: a task whose columns come wrapped, a field an operator added, a tag, an amenity, a channel, the account', () => {
+  await test('the smaller kinds: a task whose columns come wrapped, a field an operator added, a tag, an amenity, a channel, the account', async () => {
     const task = kindOf(g, 'PMSTasks').shape({ id: 't1', taskTitle: { children: 'Clean 4B' }, status: { children: 'in progress' }, type: 'cleaning', listing: { listingId: 'l1' }, reservation: 'r1', scheduledFor: { startTime: '2026-12-12T18:00:00Z', mustFinishBefore: '2026-12-12T22:00:00Z' }, assignee: { assigneeId: 'u1' } });
     assert.deepStrictEqual([task.fields.TaskTitle, task.fields.TaskStatus, task.fields.ScheduledFor, task.fields.MustFinishBefore, task.links], ['Clean 4B', 'in progress', '2026-12-12T18:00:00Z', '2026-12-12T22:00:00Z', { Listings: ['l1'], Reservations: ['r1'], TeamUsers: ['u1'] }]);
     const cf = kindOf(g, 'ListingCustomFields').shape;
     assert.deepStrictEqual([cf({ fieldId: 'f1', key: 'Door Code', displayName: 'door_code', type: 'text' }), cf({ fieldId: 'f2', key: 'Parking stalls', type: 'number' }), cf({ _id: 'f3', displayName: 'Since', type: 'date' })],
-      [{ id: 'f1', name: 'Door Code', type: 'text' }, { id: 'f2', name: 'Parking stalls', type: 'decimal' }, { id: 'f3', name: 'Since', type: 'date' }]);
+      [{ id: 'f1', name: 'Door Code', object: 'listing', type: 'text' }, { id: 'f2', name: 'Parking stalls', object: 'listing', type: 'decimal' }, { id: 'f3', name: 'Since', object: 'listing', type: 'date' }]);
+    // two kinds of them (14 December 2026): Guesty says in `object` whether a field is a listing's or a booking's, and each kind reads its own
+    assert.deepStrictEqual(cf({ fieldId: 'f4', key: 'Guest birthday', object: 'reservation', type: 'date' }), { id: 'f4', name: 'Guest birthday', object: 'reservation', type: 'date' });
+    const both = [{ fieldId: 'a', key: 'Door code', object: 'listing' }, { fieldId: 'b', key: 'Guest birthday', object: 'reservation' }, { fieldId: 'c', key: 'Old one' }];
+    const asked = async born => { const out = []; for await (const page of kindOf(g, born).pull({ get: async () => both }, { account: { id: 'acc' } })) out.push(...page.map(cf)); return out.map(x => x.id); };
+    assert.deepStrictEqual([await asked('ListingCustomFields'), await asked('ReservationCustomFields')], [['a', 'c'], ['b']]);
+    assert.deepStrictEqual(M.CUSTOM, { Listings: 'ListingCustomFields', Reservations: 'ReservationCustomFields' });
+    assert.ok(M.ORDER.indexOf('ReservationCustomFields') < M.ORDER.indexOf('Reservations'));
     assert.deepStrictEqual([kindOf(g, 'ListingTags').shape(' VIP '), kindOf(g, 'ListingTags').shape(''), kindOf(g, 'Amenities').shape({ name: 'Gym', group: 'Wellness' }).name, kindOf(g, 'Channels').shape({ _id: 'i1', platform: 'homeaway2' }).name, kindOf(g, 'Channels').shape({ _id: 'i2', platform: 'manual' }).name],
       [{ id: 'VIP', name: 'VIP' }, null, 'Gym', 'VRBO', 'Manual']);
     assert.deepStrictEqual(kindOf(g, 'PMSAccount').shape({ _id: 'acc', name: 'Stays', email: 'o@x.co', currency: 'CAD', timezone: 'America/Vancouver', companyInformation: { country: 'Canada' }, billing: { card: 'x' } }).fields,

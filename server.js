@@ -6303,12 +6303,13 @@ http.createServer(async (req, res) => {
             console.error('[acts] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
           }
         }
-        if (url === '/api/pms/connect' || url === '/api/pms/preview' || url === '/api/pms/remove' || url === '/api/pms/import' || url === '/api/pms/stop' || url === '/api/pms/update' || url === '/api/pms/schedule' || url === '/api/pms/company' || url === '/api/pms/settings' || url === '/api/pms/live' || url === '/api/pms/signin' || url === '/api/pms/permit') {      // a member's connection to a PMS: its pair tried and kept, what it holds counted, brought in, the connection removed
+        if (url === '/api/pms/connect' || url === '/api/pms/preview' || url === '/api/pms/remove' || url === '/api/pms/import' || url === '/api/pms/stop' || url === '/api/pms/update' || url === '/api/pms/schedule' || url === '/api/pms/company' || url === '/api/pms/settings' || url === '/api/pms/live' || url === '/api/pms/signin' || url === '/api/pms/permit' || url === '/api/pms/mapcustom') {      // a member's connection to a PMS: its pair tried and kept, what it holds counted, brought in, the connection removed
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { return json(res, 200, url === '/api/pms/connect' ? await pms.connect(site, me, { ...body, origin: cameAt(req) })      // (the address an app's maker sends the member back to is this site's own, never one the page names)
             : url === '/api/pms/signin' ? await pms.signin(site, me, { ...body, origin: cameAt(req) })
             : url === '/api/pms/preview' ? await pms.preview(site, me, body) : url === '/api/pms/import' ? await pms.importNow(site, me, body)
             : url === '/api/pms/stop' ? await pms.stop(site, me, body) : url === '/api/pms/update' ? await pms.update(site, me, body) : url === '/api/pms/schedule' ? await pms.schedule(site, me, body) : url === '/api/pms/company' ? await pms.setCompany(site, me, body)
+            : url === '/api/pms/mapcustom' ? await pms.mapCustom(site, me, body)      // a custom field mapped to another user, and its values moved with it (14 December 2026)
             : url === '/api/pms/permit' ? await pms.permit(site, me, body)      // what a connection does with each kind its app holds: none, read, or read and write (Shervin, 9 December)
             : url === '/api/pms/live' ? await pms.live(site, me, body)      // the PMS calls when something changes there: switched on and off by the connection's member
             : url === '/api/pms/settings' ? await pms.settings(site, me, body)      // a pricing tool's settings for one listing: asked for, shown old beside new, and sent once an administrator confirms
@@ -6810,7 +6811,8 @@ http.createServer(async (req, res) => {
         return res.end();
       }
       if (name === 'pms') {                                                           // PMS Importer: the PMSs, a member's own connections, and a preview as far as it has come
-        try { return json(res, 200, rest[0] === 'licensefields' ? await pms.licenseFields(site, me, arg('connection'))      // what the PMS's listings say of licensing, to an administrator (14 December 2026)
+        try { return json(res, 200, rest[0] === 'customfields' ? await pms.customFields(site, me, arg('connection'))      // a connection's custom fields and the users they are mapped to (14 December 2026)
+          : rest[0] === 'licensefields' ? await pms.licenseFields(site, me, arg('connection'))      // what the PMS's listings say of licensing, to an administrator (14 December 2026)
           : rest[0] === 'report' ? await pms.report(site, me, arg('connection')) : rest[0] === 'objects' ? await pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')) : rest[0] === 'occupancy' ? await pms.occupancy(site, me, { tag: arg('tag'), syncing: arg('syncing'), fresh: arg('fresh') }) : rest[0] === 'companies' ? await pms.companies(site, me, arg('q')) : { ...(await pms.state(site, me)), where: cameAt(req), loops: me ? await loopsNaming(me).catch(() => ({})) : {}, uses: await usesSaid(site, me).catch(() => null) }); }
         catch (e) {
           if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });

@@ -492,7 +492,11 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         TeamUsers: [first(pick(t, 'assignee', 'assigneeId'), pick(t, 'assignee', '_id'))] } }; };
   const accountOf = me => ({ id: first(me._id, me.id, 'account'), fields: { AccountName: first(me.name, me.title, me.companyName), AccountEmail: typeof me.email === 'string' ? me.email : undefined, AccountCurrency: me.currency, AccountTimezone: me.timezone,
     AccountCountry: first(pick(me, 'companyInformation', 'country'), pick(me, 'companyInformation', 'address', 'country')) } });
-  const customField = f => ({ id: first(f.fieldId, f._id, f.id), name: first(f.key, f.displayName, f.name, f.label), type: /^number$/i.test(String(f.type || f.fieldType || '')) ? 'decimal' : /^date$/i.test(String(f.type || f.fieldType || '')) ? 'date' : 'text' });
+  const customField = f => ({ id: first(f.fieldId, f._id, f.id), name: first(f.key, f.displayName, f.name, f.label), object: objectOf(f), type: /^number$/i.test(String(f.type || f.fieldType || '')) ? 'decimal' : /^date$/i.test(String(f.type || f.fieldType || '')) ? 'date' : 'text' });
+  // The account's custom fields are of two kinds (Shervin, 14 December 2026): Guesty says which in `object`, listing or
+  // reservation (read from its reference on 14 December). One it does not say is a listing's, as all were taken before.
+  const objectOf = f => /^reserv/i.test(String((f && (f.object || f.objectType)) || '')) ? 'reservation' : 'listing';
+  const fieldsOf = object => r => arr(r).filter(f => f && typeof f === 'object' && objectOf(f) === object);
 
   /* ---------- reading every one of a kind ---------- */
   // Guesty leaves inactive and unlisted listings out unless asked: each way is asked for, and a listing is given once.
@@ -694,7 +698,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       return { total, exact: all.exact && on.exact && off.exact, sample: all.sample.length >= on.sample.length ? all.sample : [...on.sample, ...off.sample].slice(0, 100), note: Sx('SayActiveNot8fvw', "{} active, {} not", on.total, (Math.max(0, total - on.total))) };
     }, pull: allListings, shape: listing },
     { born: 'PMSLicenses', read: counted('/listings', { fields: LICENSE_FIELDS }), pull: allLicenses, shape: licenseRec },
-    { born: 'ListingCustomFields', read: (c, ctx) => whole('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields')(c), pull: (c, ctx) => once('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields')(c), shape: customField },
+    { born: 'ListingCustomFields', read: (c, ctx) => whole('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields', fieldsOf('listing'))(c), pull: (c, ctx) => once('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields', fieldsOf('listing'))(c), shape: customField },
+    { born: 'ReservationCustomFields', read: (c, ctx) => whole('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields', fieldsOf('reservation'))(c), pull: (c, ctx) => once('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields', fieldsOf('reservation'))(c), shape: customField },
     { born: 'ListingTags', read: whole('/listings/tags'), pull: once('/listings/tags'), shape: t => (typeof t === 'string' && t.trim() ? { id: t.trim(), name: t.trim() } : null) },
     { born: 'Amenities', read: whole('/properties-api/amenities/supported'), pull: once('/properties-api/amenities/supported'),
       shape: a => { const name = typeof a === 'string' ? a : a && a.name; return name ? { id: name, name, about: a && a.group ? 'Something a listing offers its guests, in the group ' + String(a.group).slice(0, 60) + '.' : '' } : null; } },

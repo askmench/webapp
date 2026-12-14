@@ -338,7 +338,10 @@ const PROFILE_LIST = [
 //   a saved reply    names the listings it is kept for
 const KINDS = {
   PMSAccount: { as: 'self', profiles: ['PMSAccountProfile'], title: ['AccountName'] },
-  ListingCustomFields: { as: 'field', prefix: 'CustomField', cover: '🧩', about: 'A field an operator added in their PMS.' },
+  // the fields an operator added in their PMS, two kinds of them (Shervin, 14 December 2026): on a listing, and on a booking.
+  // `of`: the kind whose records hold their values
+  ListingCustomFields: { as: 'field', of: 'Listings', prefix: 'CustomField', cover: '🧩', about: 'A field an operator added to listings in their PMS.' },
+  ReservationCustomFields: { as: 'field', of: 'Reservations', prefix: 'ReservationField', cover: '🧩', about: 'A field an operator added to bookings in their PMS.' },
   ListingTags: { as: 'option', choice: 'ListingTags' },
   Amenities: { as: 'option', choice: 'Amenities' },
   Channels: { as: 'option', choice: 'Channels' },
@@ -409,7 +412,7 @@ const KINDS = {
   SavedReplies: { as: 'post', one: 'Saved Reply', group: 'posts', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: { Listings: {} }, most: 400 }
 };
 // the order kinds are written in: what others point at comes first
-const ORDER = ['PMSAccount', 'ListingCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'PMSLicenses', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
+const ORDER = ['PMSAccount', 'ListingCustomFields', 'ReservationCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'PMSLicenses', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
   'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSTools', 'PMSAgentSkills'];
 // what a task is on the ledger, by the handles the task engine's users were born with
 const TASK = { todo: 'todo', workspace: 'workspace', due: 'DueDate', start: 'StartAfter', states: ['Pending', 'Working', 'Finished', 'Cancelled'] };
@@ -503,4 +506,6 @@ function ledger() {
   return { users, place };
 }
 
-module.exports = { TYPE, FIELDS, CHOICES, KINDS, ORDER, OWN, TASK, PERSON, REWORD, fieldOf, choiceOf, profileOf, keysOf, partKeys, ledger };
+// the field kind whose fields a record kind carries the values of: { Listings: 'ListingCustomFields', Reservations: 'ReservationCustomFields' }
+const CUSTOM = Object.fromEntries(Object.entries(KINDS).filter(([, k]) => k.as === 'field' && k.of).map(([born, k]) => [k.of, born]));
+module.exports = { TYPE, FIELDS, CHOICES, KINDS, ORDER, OWN, TASK, PERSON, REWORD, CUSTOM, fieldOf, choiceOf, profileOf, keysOf, partKeys, ledger };

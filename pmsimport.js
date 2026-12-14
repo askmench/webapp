@@ -344,43 +344,143 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   }
 
   /* ---------- fields an operator added in their PMS ---------- */
-  // { the field's id at the PMS → its user }, for this connection: read from the links that mark each one as its own.
-  async function customOf(c) {
-    if (c.cf) return c.cf;
-    const list = c.at.kind.get('ListingCustomFields'), cf = { list, byId: new Map(), byName: new Map(), ids: new Set(), made: new Set() };
-    for (const r of await q(`SELECT l.user_out AS id, u.name, l.creator, u.creator AS maker, l.value FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY l.id`, [list, INCLUDE])) {
+  // Two kinds of them (Shervin, 14 December 2026): on a listing (ListingCustomFields) and on a booking
+  // (ReservationCustomFields). A field is a user under its kind's list; a connection marks the fields it has with a link
+  // from the list to the field, written by the connection, its value the field's id at the PMS on the first line and the
+  // name the PMS gives it on the second. That mark is the field's mapping: the user it is marked on is the user its values
+  // are written from. The same name in another connection is the same user, until a member maps it to another.
+  const markOf = v => { const [id = '', name = ''] = String(v || '').split('\n'); return { id: id.trim(), name: name.trim() }; };
+  // { the field's id at the PMS → its user }, for this connection and this kind: read from the links that mark each one as its own.
+  async function customOf(c, born = 'ListingCustomFields') {
+    if (!c.cf || typeof c.cf.get !== 'function') c.cf = new Map();
+    if (c.cf.has(born)) return c.cf.get(born);
+    const list = c.at.kind.get(born), cf = { born, list, byId: new Map(), byName: new Map(), names: new Map(), marks: new Map(), ids: new Set(), made: new Set() };
+    if (list) for (const r of await q(`SELECT l.id AS link, l.user_out AS id, u.name, l.creator, u.creator AS maker, l.value FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY l.id`, [list, INCLUDE])) {
       const name = low(String(r.name || '').replace(/\s+/g, ' ').trim());
       if (name && !cf.byName.has(name)) cf.byName.set(name, N(r.id));
       if (N(r.maker) === c.by) cf.made.add(N(r.id));
       if (N(r.creator) !== c.by) continue;
       cf.ids.add(N(r.id));
-      if (r.value) cf.byId.set(String(r.value), N(r.id));
+      const m = markOf(r.value);
+      if (m.id) { cf.byId.set(m.id, N(r.id)); cf.marks.set(m.id, N(r.link)); if (m.name) cf.names.set(m.id, m.name); }
     }
-    c.cf = cf;
+    c.cf.set(born, cf);
     return cf;
   }
   // defs: [{ id, name, type: text | decimal | date }]
-  async function ensureCustom(c, defs) {
-    const cf = await customOf(c), spec = M.KINDS.ListingCustomFields, out = { made: 0, marked: 0, same: 0 };
+  async function ensureCustom(c, defs, born = 'ListingCustomFields') {
+    const cf = await customOf(c, born), spec = M.KINDS[born], out = { made: 0, marked: 0, same: 0, moved: 0 };
+    // a field this connection marked under the other kind before the two were told apart (all were a listing's until 14 December):
+    // its mark is moved here, on the same user, so the values it holds stay where they are
+    const others = await Promise.all(Object.keys(M.KINDS).filter(b => b !== born && M.KINDS[b].as === 'field' && c.at.kind.get(b)).map(b => customOf(c, b)));
     const todo = defs.map(d => ({ id: String(d.id), name: whole(String(d.name || '').replace(/\s+/g, ' ').trim().slice(0, 80)).trim(), type: M.TYPE[d.type] || M.TYPE.text })).filter(d => d.id && d.name);
     for (let i = 0; i < todo.length; i += 10) await write(async run => {
       if (todo.slice(i, i + 10).some(d => !cf.byId.has(d.id) && !cf.byName.has(low(d.name)))) await since(run, cf.list, cf.byName);      // a field of that name another import wrote meanwhile is taken, not written again
       for (const d of todo.slice(i, i + 10)) {
-        if (cf.byId.has(d.id)) { out.same++; continue; }
-        let user = cf.byName.get(low(d.name));
-        if (!user) {
+        if (cf.byId.has(d.id)) {
+          // a mark written before the name was kept with it gets it, so the window that maps the fields can say what the PMS calls it
+          if (cf.names.get(d.id) === d.name) { out.same++; continue; }
+          const was = cf.marks.get(d.id), user = cf.byId.get(d.id);
+          const [, mark] = await addMany(run, c.site, c.by, [gone(was), link(cf.list, user, d.id + '\n' + d.name)]);
+          cf.marks.set(d.id, N(mark)); cf.names.set(d.id, d.name); c.chains += 2; out.same++;
+          continue;
+        }
+        const elsewhere = others.find(o => o.byId.has(d.id));
+        let user = elsewhere ? elsewhere.byId.get(d.id) : cf.byName.get(low(d.name));
+        if (elsewhere) {
+          await addMany(run, c.site, c.by, [gone(elsewhere.marks.get(d.id))]);
+          elsewhere.byId.delete(d.id); elsewhere.marks.delete(d.id); elsewhere.names.delete(d.id);
+          if (![...elsewhere.byId.values()].includes(user)) elsewhere.ids.delete(user);
+          out.moved++; c.chains++;
+        } else if (!user) {
           const handle = await freeHandle(run, spec.prefix + (camel(d.name) || 'Field'));
           [user] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\n' + spec.cover + '\n' + d.name + '\n' + spec.about }]);
           const placing = sited(c, [user]);
           await addMany(run, c.site, c.by, [link(FORM, user), link(d.type, user), ...placing]);
           cf.byName.set(low(d.name), user); cf.made.add(user); out.made++; c.chains += 3 + placing.length;
         } else out.marked++;
-        await addMany(run, c.site, c.by, [link(cf.list, user, d.id)]);
-        cf.byId.set(d.id, user); cf.ids.add(user); c.chains++;
+        const [mark] = await addMany(run, c.site, c.by, [link(cf.list, user, d.id + '\n' + d.name)]);
+        cf.byId.set(d.id, user); cf.marks.set(d.id, N(mark)); cf.names.set(d.id, d.name); cf.ids.add(user); c.chains++;
       }
     });
     await place(c, todo.map(d => cf.byId.get(d.id)).filter(id => cf.made.has(id)));
     return out;
+  }
+
+  /* ---------- mapping a connection's custom fields (Shervin, 14 December 2026) ----------
+     "The custom field mapping is essentially giving the user a clear view of what corresponding users have been created in
+     the Mench protocol to represent those custom fields." For one connection and one kind of field: each field as the PMS
+     calls it, the user it is mapped to, its type, how many of the connection's records hold a value in it, and the fields of
+     other connections mapped to the same user. A member can map a field to another user: one of the same kind that a
+     field of any connection is mapped to, or a user of its own. */
+  const TYPE_OF = new Map(Object.entries(M.TYPE).map(([k, v]) => [N(v), k]));
+  const marksOf = (list, connId) => q(`SELECT l.id AS link, l.user_out AS id, l.value, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out
+    WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id`, [list, connId, INCLUDE]);
+  // the records of the kind a field kind's values are held on, that this connection brought in, as SQL taking $2 (the connection), $3 (Include), $4 (the kind's list)
+  const OBJECTS = `SELECT k.user_out FROM mench.links k WHERE k.user_in = $4 AND k.creator = $2 AND k.type = $3 AND k.user_out IS NOT NULL AND ${LIVE('k')}`;
+  async function customMap(connId, born) {
+    const at = await ids(), spec = M.KINDS[born], list = at.kind.get(born), objKind = spec && spec.of ? at.kind.get(spec.of) : 0;
+    if (!spec || spec.as !== 'field' || !list) return { fields: [], shared: [], choices: [] };
+    const marks = await marksOf(list, connId), users = [...new Set(marks.map(r => N(r.id)))];
+    const counts = new Map(users.length && objKind ? (await q(`SELECT l.user_in AS id, count(*)::int AS n FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.creator = $2 AND l.type = $3 AND l.value IS NOT NULL AND ${LIVE('l')}
+      AND l.user_out IN (${OBJECTS}) GROUP BY 1`, [users, connId, INCLUDE, objKind])).map(r => [N(r.id), N(r.n)]) : []);
+    const types = new Map(users.length ? (await q(`SELECT l.user_out AS id, l.user_in AS t FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.user_in = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')}`,
+      [users, [...TYPE_OF.keys()], INCLUDE])).map(r => [N(r.id), TYPE_OF.get(N(r.t))]) : []);
+    const shared = users.length ? await q(`SELECT l.user_out AS id, l.creator AS conn, l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.creator <> $3 AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id`,
+      [list, users, connId, INCLUDE]) : [];
+    const choices = await q(`SELECT DISTINCT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')}`, [list, INCLUDE]);
+    return {
+      fields: marks.map(r => { const m = markOf(r.value); return m.id ? { id: m.id, name: m.name || r.name || r.handle, user: { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover }, type: types.get(N(r.id)) || 'text', values: counts.get(N(r.id)) || 0 } : null; }).filter(Boolean),
+      shared: shared.map(r => ({ user: N(r.id), conn: N(r.conn), name: markOf(r.value).name })).filter(x => x.conn),
+      choices: choices.map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover })).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+    };
+  }
+  // The counts the line of a connection shows: { born → how many fields this connection has of that kind }
+  async function customCounts(connId) {
+    const at = await ids(), lists = Object.keys(M.KINDS).filter(b => M.KINDS[b].as === 'field').map(b => [b, at.kind.get(b)]).filter(x => x[1]);
+    if (!lists.length) return {};
+    const got = new Map((await q(`SELECT l.user_in AS list, count(*)::int AS n FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.creator = $2 AND l.type = $3 AND ${LIVE('l')} GROUP BY 1`, [lists.map(x => x[1]), connId, INCLUDE])).map(r => [N(r.list), N(r.n)]));
+    return Object.fromEntries(lists.map(([b, id]) => [b, got.get(id) || 0]));
+  }
+  // Map a field of one connection to another user. `to`: a user a field of the same kind is mapped to, or 'new' for a user of
+  // its own, named as the PMS names the field. The member's taking back of the old mark is written as the member; the new mark,
+  // and the values moved from the old user to the new one on this connection's records, as the connection, as an import writes them.
+  // Gives { from, to, moved } or { why: 'missing' | 'same' | 'taken' | 'notfield' }.
+  async function remapCustom({ site, by, conn, born, field, to }) {
+    const at = await ids(), spec = M.KINDS[born], list = at.kind.get(born), objKind = spec && spec.of ? at.kind.get(spec.of) : 0;
+    if (!spec || spec.as !== 'field' || !list || !objKind) return { why: 'missing' };
+    const marks = await marksOf(list, conn), mark = marks.find(r => markOf(r.value).id === String(field));
+    if (!mark) return { why: 'missing' };
+    const from = N(mark.id), m = markOf(mark.value), name = whole(String(m.name || mark.name || mark.handle).replace(/\s+/g, ' ').trim().slice(0, 80)).trim() || 'Field';
+    let target = 0;
+    if (to !== 'new') {
+      target = N(to);
+      if (!target || !(await q(`SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [list, target, INCLUDE])).length) return { why: 'notfield' };
+      if (target === from) return { why: 'same' };
+      const other = marks.find(r => N(r.id) === target && markOf(r.value).id !== String(field));
+      if (other) return { why: 'taken', other: markOf(other.value).name || other.name };      // one user, one field of a connection: its values could not be told apart
+    }
+    const type = (await q(`SELECT l.user_in AS t FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [from, [...TYPE_OF.keys()], INCLUDE]))[0];
+    await write(async run => {
+      if (!target) {
+        const handle = await freeHandle(run, spec.prefix + (camel(name) || 'Field'));
+        [target] = await addMany(run, site, conn, [{ t: USER, v: '@' + handle + '\n' + spec.cover + '\n' + name + '\n' + spec.about }]);
+        await addMany(run, site, conn, [link(FORM, target), link(type ? N(type.t) : M.TYPE.text, target), link(conn, target)]);
+      }
+      await addMany(run, site, by, [gone(N(mark.link))]);
+      await addMany(run, site, conn, [link(list, target, m.id + '\n' + (m.name || name))]);
+    });
+    // the values: this connection's records of the kind, a few hundred at a time
+    let moved = 0;
+    for (;;) {
+      const vals = await q(`SELECT l.id, l.user_out, l.value FROM mench.links l WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND l.value IS NOT NULL AND ${LIVE('l')} AND l.user_out IN (${OBJECTS}) ORDER BY l.id LIMIT 250`,
+        [from, conn, INCLUDE, objKind]);
+      if (!vals.length) break;
+      await write(run => addMany(run, site, conn, vals.flatMap(v => [gone(N(v.id)), link(target, N(v.user_out), v.value)])));
+      moved += vals.length;
+      await breathe();
+    }
+    return { from, to: target, moved };
   }
 
   /* ---------- one record, as it stands against the ledger ---------- */
@@ -432,8 +532,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (c.booked.size > 200000) c.booked.clear();
     return out;
   }
-  const customs = (c, rec) => c.left.has('ListingCustomFields') ? [] : (rec.custom || []);
-  const print = (c, rec, s) => hash(JSON.stringify([Object.entries(rec.fields || {}).map(([k, v]) => [k, say(v)]).filter(x => x[1] !== '').sort(), customs(c, rec).map(x => [String(x.id), say(x.value)]).filter(x => x[1] !== '').sort(), s.opt, s.rel]));
+  // what a record says in the fields an operator added: the values of a listing's fields on a listing, of a booking's on a booking, each where its kind is read
+  const customs = (c, born, rec) => { const k = M.CUSTOM[born]; return !k || c.left.has(k) || !c.at.kind.get(k) ? [] : (rec.custom || []); };
+  const print = (c, born, rec, s) => hash(JSON.stringify([Object.entries(rec.fields || {}).map(([k, v]) => [k, say(v)]).filter(x => x[1] !== '').sort(), customs(c, born, rec).map(x => [String(x.id), say(x.value)]).filter(x => x[1] !== '').sort(), s.opt, s.rel]));
 
   // The links a record asks for on its object: [{ a: user_in, b: user_out, v: text, n }] before sealing.
   async function wanted(c, born, rec, s, obj) {
@@ -444,7 +545,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       const norm = key === 'Email' ? sitekey.email(text) : key === 'Phone' ? sitekey.phone(text) : null;
       out.push({ a: f, b: obj, text, n: norm ? sitekey.blind(c.k, f, norm) : null });
     }
-    if (customs(c, rec).length) { const cf = await customOf(c); for (const x of customs(c, rec)) { const f = cf.byId.get(String(x.id)), text = say(x.value); if (f && text !== '') out.push({ a: f, b: obj, text }); } }
+    if (customs(c, born, rec).length) { const cf = await customOf(c, M.CUSTOM[born]); for (const x of customs(c, born, rec)) { const f = cf.byId.get(String(x.id)), text = say(x.value); if (f && text !== '') out.push({ a: f, b: obj, text }); } }
     for (const list of Object.values(s.opt)) for (const o of list) out.push({ a: o, b: obj });
     for (const [target, list] of Object.entries(s.rel)) for (const t of list) out.push(spec.rel[target].over ? { a: obj, b: t } : { a: t, b: obj });
     return out;
@@ -485,7 +586,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         // its record stands for an object a PMS connection brought in, or one an earlier connection of its own account wrote on; one that stands for neither is left out, and said
         let met = 0;
         if (theirs && !had) { const m = metIn(c.k, kindId, c.adopt, theirs, rec); met = m ? m.obj : elder.get(blind) || 0; if (!met) { if (!second) { row.left = (row.left || 0) + 1; if (c.unmet.length < 60) c.unmet.push(leftOut(rec)); } continue; } }
-        const s = await settle(c, born, rec), fp = print(c, rec, s);
+        const s = await settle(c, born, rec), fp = print(c, born, rec, s);
         if (s.waits && !second) again.push(rec);
         if (had && had.fp === fp) { if (!second) row.same++; if (lacks(c, had.id)) unplaced.push(had.id); continue; }      // nothing changed: all it may still lack is its place under a holder
         todo.push({ rec, blind, had, s, fp, same: had ? 0 : met || elder.get(blind) || 0 });      // what an earlier connection to this account brought in is taken up
@@ -517,12 +618,12 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
             if (t.had || t.same) {
               // what this connection holds on the object now: a value that reads the same is kept, the rest of this kind's is replaced or taken back
               const now = await run(`SELECT l.id, l.user_in, l.user_out, l.value FROM mench.links l WHERE (l.user_out = $1 OR l.user_in = $1) AND l.creator = $2 AND l.type = $3 AND l.user_in IS NOT NULL AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [obj, c.by, INCLUDE]);
-              const cf = t.rec.custom ? await customOf(c) : null, keep = new Set(), kindIds = new Set(c.at.kind.values());
+              const cf = t.rec.custom && M.CUSTOM[born] && c.at.kind.get(M.CUSTOM[born]) ? await customOf(c, M.CUSTOM[born]) : null, keep = new Set(), kindIds = new Set(c.at.kind.values());
               // one user under two records (a guest who is also an owner): what this record does not say is left to the other
               const shared = !!t.same || now.filter(l => N(l.user_out) === obj && kindIds.has(N(l.user_in))).length > 1, says = new Set(want.filter(w => w.text !== undefined).map(w => w.a));
               const mine = l => {                              // is this link one this kind's record speaks for?
                 const a = N(l.user_in), b = N(l.user_out);
-                if (b === obj && (fieldIds.has(a) || (cf && !c.left.has('ListingCustomFields') && cf.ids.has(a)))) return true;
+                if (b === obj && (fieldIds.has(a) || (cf && !c.left.has(cf.born) && cf.ids.has(a)))) return true;
                 if (b === obj) for (const key of Object.keys(t.rec.options || {})) { const o = c.left.has(key) ? null : c.opts.get(key); if (o && o.ids.has(a)) return true; }
                 for (const [target, r] of Object.entries(spec.rel || {})) { const all = c.ident.get(target).all; if (r.over ? (a === obj && all.has(b)) : (b === obj && all.has(a) && a !== kindId)) return true; }
                 return false;
@@ -611,9 +712,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function fields(c, born, row, pages) {
     for await (const recs of pages) {
       row.read += recs.length;
-      const before = c.chains, p0 = c.placed, done = await ensureCustom(c, recs.filter(Boolean));
+      const before = c.chains, p0 = c.placed, done = await ensureCustom(c, recs.filter(Boolean), born);
       row.placed = (row.placed || 0) + c.placed - p0;
-      row.made += done.made; row.matched += done.marked; row.same += done.same; row.chains = (row.chains || 0) + c.chains - before;
+      row.made += done.made; row.matched += done.marked + done.moved; row.same += done.same; row.chains = (row.chains || 0) + c.chains - before;
       if (c.stop()) throw new Stop();
     }
   }
@@ -1301,7 +1402,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const [r] = await q(`SELECT max(l.num) AS n FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_out IS NOT NULL`, [N(connId), fLast]);
     return N(r && r.n) || 0;
   }
-  return { ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop };
+  return { customMap, customCounts, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop };
 };
 module.exports.weigh = weigh;
 module.exports.say = say;

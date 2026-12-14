@@ -276,7 +276,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       // what it does with each kind its app holds: none, read, or read and write; how many of it the ledger holds; how often it is read whole, and whether its app calls about it
       const perms = live ? await permsOf(at, c).catch(() => new Map()) : new Map(), ad = live ? c.pms.adapter : null;
       const elements = live ? offers(ad).map(k => { const u = named.find(x => x.born === k.born.toLowerCase()); return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '', perm: (perms.get(k.born) || {}).perm || 'none', sends: mayChange(ad, k.born), n: t ? N(t.kinds[k.born]) || 0 : 0, opens: ['object', 'post'].includes(M.KINDS[k.born].as), every: paceOf(ad, k.born), calls: !!(ad.one && ad.one[k.born] && (ad.hooks || ad.poll)), arrives: M.KINDS[k.born].arrives || undefined } : null; }).filter(Boolean) : undefined;
-      brought.set(c.id, { totals: t ? { properties: t.properties, people: t.people, reservations: t.reservations, posts: t.posts || 0, kinds: named$(t, named) } : null,
+      const fieldKinds = live ? offers(ad).filter(k => (M.KINDS[k.born] || {}).as === 'field') : [], counted = fieldKinds.length ? await engine.customCounts(c.id).catch(() => ({})) : {};
+      brought.set(c.id, { custom: fieldKinds.length ? fieldKinds.map(k => ({ born: k.born, n: N(counted[k.born]) || 0, perm: (perms.get(k.born) || {}).perm || 'none' })) : undefined, totals: t ? { properties: t.properties, people: t.people, reservations: t.reservations, posts: t.posts || 0, kinds: named$(t, named) } : null,
         last: last && last.data ? { at: last.time, state: last.data.state, made: last.data.made || 0, changed: last.data.changed || 0, same: last.data.same || 0, failed: last.data.failed || 0, chains: last.data.chains || 0 } : null,
         cut: !!cut, updates: !!(last && last.data && Array.isArray(last.data.kinds) && last.data.kinds.length && c.pms && c.pms.adapter), checked: checked.has(c.id) ? new Date(checked.get(c.id)).toISOString() : null, elements, settled: live ? perms.size > 0 : undefined });
     }
@@ -1156,6 +1157,56 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (turned.length) log('[pms] connection ' + conn.id + ' was carried over to permissions for member ' + conn.creator + ': ' + turned.filter(t => t.perm !== 'none').map(t => t.born + ' ' + t.perm).join(', ') + (held.length ? '. Left at none until its member says, since they are still one post each: ' + held.join(', ') : ''));
     return turned.length;
   }
+  /* ---------- Map custom fields (Shervin, 14 December 2026) ----------
+     "Through that connection, there should be an edit, a set, or a 'map custom field' ... two types of mapping: reservation
+     custom field mapping, property or listing custom field mapping ... a corresponding @user handle that would be shown next
+     to each custom field, indicating what it's mapped to." Each field as the PMS names it, the user it is mapped to, and the
+     fields of the member's other connections mapped to the same user. A field is mapped to another by the connection's member,
+     signed in on the site; what this connection's records hold in it moves with it. */
+  async function customFields(site, me, handle) {
+    const { at, conn } = await mine(me, handle), adapter = conn.pms && conn.pms.adapter;
+    if (!adapter) throw new Say(Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This connection's PMS cannot be asked yet"));
+    const kinds = offers(adapter).filter(k => (M.KINDS[k.born] || {}).as === 'field');
+    if (!kinds.length) throw new Say(Sx('SayHasNoCustomFieldsToMap92of', "{} has no custom fields to map", conn.pms.name));
+    const perms = await permsOf(at, conn), named = await kindsNamed(at), all = await pmss(at), others = new Map((await connectionsOf(me, at, all)).map(c => [N(c.id), c]));
+    const out = [];
+    for (const k of [...kinds].sort((a, b) => (a.born === 'ReservationCustomFields' ? 0 : 1) - (b.born === 'ReservationCustomFields' ? 0 : 1))) {      // bookings first, as he named them
+      const u = named.find(x => x.born === k.born.toLowerCase()), m = await engine.customMap(conn.id, k.born);
+      const also = new Map();
+      for (const x of m.shared) { const c = others.get(x.conn); (also.get(x.user) || also.set(x.user, []).get(x.user)).push(c ? { connection: c.handle, name: c.name, field: x.name } : { other: true }); }
+      out.push({ born: k.born, handle: u ? u.handle : k.born, name: u ? u.name || u.handle : k.born, perm: (perms.get(k.born) || {}).perm || 'none', of: M.KINDS[k.born].of,
+        fields: m.fields.map(f => ({ ...f, also: (also.get(f.user.id) || []).reduce((a, x) => x.other ? (a.find(y => y.other) ? a.map(y => y.other ? { ...y, n: y.n + 1 } : y) : [...a, { other: true, n: 1 }]) : [...a, x], []) })).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
+        choices: m.choices });
+    }
+    return { ok: true, connection: conn.handle, name: conn.name, pms: conn.pms.name, mine: N(conn.creator) === N(me.id), running: !!(runs.get(conn.id) && runs.get(conn.id).state === 'running'), kinds: out };
+  }
+  // body: { connection, kind: ReservationCustomFields | ListingCustomFields, field: its id at the PMS, to: a field user's handle, or 'new' }
+  async function mapCustom(site, me, body) {
+    const { conn } = await mine(me, body.connection);
+    if (me.viaKey) throw new Refuse(Sx('SayCustomFieldsAreMappedByAMemberSignedInOnTheS8ikb', "Custom fields are mapped by a member signed in on the site, not through a key"));
+    if (N(conn.creator) !== N(me.id)) throw new Refuse(Sx('SayOnlyTheMemberWhoMadeMapsItsFields33la', "Only the member who made {} maps its fields", conn.name));
+    const born = String(body.kind || ''), spec = M.KINDS[born];
+    if (!spec || spec.as !== 'field' || !conn.pms || !conn.pms.adapter || !offers(conn.pms.adapter).some(k => k.born === born)) throw new Say(Sx('SayChooseReservationOrListingFields', "Choose reservation or listing fields"));
+    const r = runs.get(conn.id);
+    if ((r && r.state === 'running') || changing.has(conn.id)) throw new Say(Sx('SayIsSyncingRightNowMapTheFieldOnceItIsDone50qy', "{} is syncing right now. Map the field once it is done", conn.name));
+    let to = 'new';
+    if (String(body.to || '') !== 'new') {
+      const want = String(body.to || '').replace(/^@/, '').toLowerCase(), m = await engine.customMap(conn.id, born), u = m.choices.find(x => String(x.handle).toLowerCase() === want);
+      if (!u) throw new Say(Sx('SayChooseAFieldOfTheSameKindOrAUserOfItsOwn5cbb', "Choose a field of the same kind, or a user of its own"));
+      to = u.id;
+    }
+    changing.add(conn.id);
+    let got;
+    try { got = await engine.remapCustom({ site: N(conn.site) || site.id, by: N(me.id), conn: N(conn.id), born, field: String(body.field || ''), to }); }
+    finally { changing.delete(conn.id); }
+    if (got.why === 'missing') throw new Say(Sx('SayHasNoSuchField7yum', "{} has no such field", conn.name));
+    if (got.why === 'same') throw new Say(Sx('SayItIsMappedToThatUserAlready', "It is mapped to that user already"));
+    if (got.why === 'notfield') throw new Say(Sx('SayChooseAFieldOfTheSameKindOrAUserOfItsOwn5cbb', "Choose a field of the same kind, or a user of its own"));
+    if (got.why === 'taken') throw new Say(Sx('SayOfThisConnectionIsMappedToThatUserAlreadyOne273g', "{} of this connection is mapped to that user already. One user holds one field of a connection, so its values stay apart", got.other || ''));
+    const said = await usersSaid([got.from, got.to]), a = said.get(got.from), b = said.get(got.to);
+    log('[pms] member ' + me.id + ' mapped a ' + (spec.of === 'Reservations' ? 'booking' : 'listing') + ' field of connection ' + conn.id + ' from @' + (a ? a.handle : got.from) + ' to @' + (b ? b.handle : got.to) + ': ' + got.moved + ' values moved');
+    return { ok: true, from: a ? a.handle : '', to: b ? { handle: b.handle, name: b.name || b.handle } : null, moved: got.moved };
+  }
   // Update (Shervin, 8 December): what changed in the PMS since the last import, for the same kinds, without a preview.
   async function update(site, me, body) {
     const { at, conn } = await mine(me, body.connection);
@@ -1164,9 +1215,14 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (had && had.state === 'running') throw new Say(had.what === 'import' ? Sx('SayItIsBeingBroughtInRightNow', "It is being brought in right now") : Sx('SayWaitForThePreviewToFinishFirst', "Wait for the preview to finish first"));
     if (changing.has(conn.id)) throw new Say(Sx('SayAChangeOfItsSettingsIsBeingSentRightNowTryAg4rh2', "A change of its settings is being sent right now. Try again in a moment"));
     if (!conn.company) throw new Say(NEEDS());
-    const { kinds } = await lastKinds(at, conn);
-    if (!kinds.length) throw new Say(Sx('SayImportFirstAnUpdateBringsInWhatChangedSince0t6w', "Import first: an update brings in what changed since"));
+    const { kinds, perms } = await lastKinds(at, conn);
+    if (!kinds.length) throw new Say(perms && perms.size ? Sx('SayNothingIsSetToSyncGiveSomethingReadUnderWhat0qez', "Nothing is set to sync: give something Read under What it syncs") : Sx('SayImportFirstAnUpdateBringsInWhatChangedSince0t6w', "Import first: an update brings in what changed since"));
+    if (conn.pms.adapter.signin && !(await openOf(q, conn, at.pmsaccount))) throw new Say(Sx('SaySignInAtFirst2dq2', "Sign in at {} first", conn.pms.name));
     if (!within(starts, me.id, 20)) throw new Say(Sx('SayThatIsALotOfImportsInOneHourTryAgainALittleL239c', "That is a lot of imports in one hour. Try again a little later"));
+    // pressed Sync (Shervin, 14 December 2026: "allows the user to force a sync at any time on any connection"): every kind it reads, now.
+    // The clock then counts from here, so the same kinds are not read again a minute later
+    const at$ = now(); for (const k of kinds) if (conn.pms.adapter.kinds.some(x => x.born === k.born)) paced.set(conn.id + ':' + k.born, slotOf(conn.id, paceOf(conn.pms.adapter, k.born), at$));
+    log('[pms] member ' + me.id + ' pressed Sync on connection ' + conn.id + ': ' + kinds.length + ' kinds');
     return { ok: true, connection: conn.handle, run: brief(begin(site, me, at, conn, kinds, 0, 'update')) };
   }
   // A loop that names connections (server.js loopRun; Shervin, 9 December: what keeps a connection up to date is a loop post
@@ -1287,6 +1343,12 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
           if (!adapter || !conn.company || !(await allowed(me, at))) continue;
           let perms = await permsOf(at, conn);
           if (!perms.size) { if (carried.has(conn.id)) continue; carried.add(conn.id); await settle(at, conn); perms = await permsOf(at, conn); }
+          // the fields an operator added to bookings are their own kind since 14 December 2026: a connection that read the fields of its
+          // listings reads them too, written once as its member (Shervin: "We have two types of custom fields. Both need to be imported and synced")
+          if (!perms.has('ReservationCustomFields') && reading((perms.get('ListingCustomFields') || {}).perm) && offers(adapter).some(k => k.born === 'ReservationCustomFields')) {
+            const turned = await write(async run => setPerms(run, { id: conn.site }, conn.creator, at, conn.id, await permsOf(at, conn, run), new Map([['ReservationCustomFields', 'read']])));
+            if (turned.length) { unread.add(conn.id + ':ReservationCustomFields'); perms = await permsOf(at, conn); log('[pms] connection ' + conn.id + ' reads the custom fields of its bookings, as it reads those of its listings'); }
+          }
           const reads = offers(adapter).filter(k => reading((perms.get(k.born) || {}).perm));
           if (!reads.length) continue;
           await liveOn(at, conn, me, reads);
@@ -2145,7 +2207,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return write(run => record(run, site, me, objId, list, LICENSES));
   }
   const licensing = { conns: licenseConns, pages: licensePages, sync: licenseSync, change: licenseChange };
-  return { licensing, licenseFields, workspaces, workspaceDo, workspaceCount, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
+  return { customFields, mapCustom, licensing, licenseFields, workspaces, workspaceDo, workspaceCount, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;
