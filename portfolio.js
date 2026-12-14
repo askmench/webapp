@@ -901,7 +901,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     // the channel". So does a page the last reading found gone or closed.
     if (plan) { const c = plan.byName.get(name), gone = c ? plan.seen.gone.get(holder.id + '|' + c) : null;
       if (gone) return { state: 'attention', why: 'gone', pms: word || undefined, gone: gone.said };
-      const page = pageOn(holder, name, plan); if (!(page && page.url)) return { state: 'attention', why: 'nopage', pms: word || undefined }; }
+      const page = pageOn(holder, name, plan); if (!(page && page.url) && !(c && plan.pageless.has(c))) return { state: 'attention', why: 'nopage', pms: word || undefined }; }
     return { state: 'live', pms: word || undefined };
   }
   // A property counts when Genie is on for it and its PMS has it active and listed (Shervin, 13 December 2026, 7:25 pm). The
@@ -927,8 +927,8 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
      it counts against the score. (From 10:37 pm to 11:05 pm a channel counted only once ticked, @ChannelActivated, retired.) */
   let chk = { at: 0, ids: null };
   async function chanIds() {
-    if (!chk.ids || Date.now() - chk.at > 600000) { const got = await born.idsOf(q, ['ChannelDeactivated', 'ChannelNotApplicable', 'ChannelApplicable', 'ChannelAccepts', 'ChannelTask', 'ChannelTaskProjects', 'CompletedTasks', 'todo', 'workspace', 'ChannelLiveRating', 'ChannelPageGone', 'ChannelPage']).catch(() => ({}));
-      chk = { at: Date.now(), ids: { live: N(got.channelliverating), gone: N(got.channelpagegone), page: N(got.channelpage), off: N(got.channeldeactivated), na: N(got.channelnotapplicable), yes: N(got.channelapplicable), takes: N(got.channelaccepts), task: N(got.channeltask), projects: N(got.channeltaskprojects), done: N(got.completedtasks), todo: N(got.todo), workspace: N(got.workspace) } }; }
+    if (!chk.ids || Date.now() - chk.at > 600000) { const got = await born.idsOf(q, ['ChannelDeactivated', 'ChannelNotApplicable', 'ChannelApplicable', 'ChannelAccepts', 'ChannelTask', 'ChannelTaskProjects', 'CompletedTasks', 'todo', 'workspace', 'ChannelLiveRating', 'ChannelPageGone', 'ChannelPage', 'ChannelsWithoutPages']).catch(() => ({}));
+      chk = { at: Date.now(), ids: { live: N(got.channelliverating), gone: N(got.channelpagegone), page: N(got.channelpage), nopage: N(got.channelswithoutpages), off: N(got.channeldeactivated), na: N(got.channelnotapplicable), yes: N(got.channelapplicable), takes: N(got.channelaccepts), task: N(got.channeltask), projects: N(got.channeltaskprojects), done: N(got.completedtasks), todo: N(got.todo), workspace: N(got.workspace) } }; }
     return chk.ids;
   }
   async function planOf(st, r, me, props, units) {
@@ -966,6 +966,8 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       else if (N(l.type) === K.gone) seen.gone.set(k, { link: N(l.id), links, said: v, at });
       else if (/^https:\/\/\S+$/.test(v)) seen.page.set(k, { link: N(l.id), url: v, at });
     }
+    // the channels that give no page address (Hopper; Shervin, 14 December 2026, 12:53 am): live there with none
+    const pageless = new Set(K.nopage ? (await q(`SELECT l.user_out FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')}`, [K.nopage, INCLUDE])).map(x => N(x.user_out)) : []);
     const takes = new Map();                                 // channel id → the room types it takes
     // (asked by the channels themselves, which the index of what stands under a user finds at once: links have no index by type)
     if (K.takes && name.size) for (const l of await q(`SELECT l.user_in, l.user_out FROM mench.links l WHERE l.user_in = ANY($2::bigint[]) AND l.type = $1 AND l.user_out IS NOT NULL AND ${LIVE('l')}`, [K.takes, [...name.keys()]])) {
@@ -978,7 +980,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const cellOf = (o, chan) => { const c = byName.get(chan); if (!c) return { na: '' }; const s = set.get(o.id + '|' + c), rule = ruled(o, c);
       return s && s.kind === 'na' ? { na: 'set', rule } : s && s.kind === 'yes' ? { na: '', forced: true, rule } : { na: rule ? 'rule' : '', rule }; };
     const offNames = new Set([...off.keys()].map(c => name.get(c)));
-    return { K, project, byName, name, rooms, off, offNames, set, takes, seen, cellOf, roomsOf };
+    return { K, project, byName, name, rooms, off, offNames, set, takes, seen, pageless, cellOf, roomsOf };
   }
   /* Tasks from what needs attention (Shervin, 13 December 2026, 11:03 pm). Each task Channels makes is a post that references
      @todo, @ChannelTask, its property and its channel, written by the member and given to them (_@), in their Channels

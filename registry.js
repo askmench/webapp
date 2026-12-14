@@ -557,6 +557,11 @@ WANT.push(
   { handle: 'ChannelPage', name: 'Channel Page', cover: 'far fa-link', by: 'Shervin',
     bio: 'The address of a listing\'s page on a channel, given by a member where its PMS gives none: a link from the listing to the channel, the address as its value. A listing live on a channel with no page address needs attention, since its live rating cannot be read.',
     under: [['ListingChannels', 9], 'Follows', 'HiddenTransaction'] },
+  // Shervin, 14 December 2026, 12:53 am: "make an exception for Hopper that does not require a URL since Hopper does not offer
+  // such a URL. Therefore, you can mark it as live even without one." A channel placed here is live as its PMS says without a page address.
+  { handle: 'ChannelsWithoutPages', name: 'Channels Without Pages', cover: 'far fa-link-slash', by: 'Shervin',
+    bio: 'The channels that give no page address for a listing (Hopper): a listing live on one of them by its PMS is live in Channels with none, and its live rating is not read. Placed here as Shervin, once; take one away and it needs a page address again.',
+    under: [['ListingChannels', 10]] },
   { handle: 'LiveRatings', name: 'Live Channel Ratings', cover: 'far fa-star-half-stroke', by: 'Shervin',
     bio: 'Reference @LiveRatings in a loop: each run opens the live page of every listing its writer\'s connections hold on every channel it has a page address for, and records the rating that page shows and how many reviews make it. A page that is gone or closed, and a listing with no page address, need attention in Channels.',
     under: [['Loops', 4]] },

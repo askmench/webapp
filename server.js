@@ -998,6 +998,20 @@ async function liveRatingsLoop() {
   const loop = (await loopLinks(Number(sh))).find(l => l.post === Number(done.id));
   if (loop) { const r = await loopRun(loop, Math.floor(Date.now() / 60000), null); console.log('[channels] its first run: ' + (r ? r.state + ' ' + (r.value || '') : 'not run')); }
 }
+// Hopper gives no page address for a listing (Shervin, 14 December 2026, 12:53 am: "make an exception for Hopper that does not
+// require a URL"): the channel the imports named hopper is placed under @ChannelsWithoutPages, once, as him. A removal stands.
+async function channelsWithoutPages() {
+  const [list, sh] = await Promise.all(['ChannelsWithoutPages', 'Shervin'].map(h => born.idOf(q, h).catch(() => 0)));
+  const E = await pms.engine.ids().catch(() => null), choice = E && E.choice ? Number(E.choice.get('Channels')) : 0; if (!list || !sh || !choice) return;
+  for (const name of ['hopper']) {
+    const [c] = await q(`SELECT u.id FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND (lower(u.handle) = $3 OR lower(coalesce(u.name, '')) = $3) ORDER BY u.id LIMIT 1`, [choice, pub.INCLUDE, name]);
+    if (!c || (await q(`SELECT 1 FROM mench.chains WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [list, c.id, pub.INCLUDE])).length) continue;
+    const client = await pool.connect();
+    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [HOME.id, Number(sh), pub.INCLUDE, Number(list), Number(c.id)]); await client.query('COMMIT'); }
+    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    beat.at = 0; console.log('[channels] ' + name + ' (user ' + c.id + ') needs no page address now: placed under @ChannelsWithoutPages');
+  }
+}
 // The loops already written that are about one app, made to reference it, so the app names them (Shervin, 13 December
 // 2026, 11:38 pm: "With all the other loops, if they're about a specific app, we make sure that that app is referenced in
 // those loops"). Each post is edited as its writer, a line that references the app added at its end, once: a post that
@@ -5476,6 +5490,7 @@ async function start() {
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.
     jobs.start();
+    asApp('ListingChannels', () => channelsWithoutPages()).catch(e => console.error('[channels] Hopper was not placed among the channels without pages: ' + quiet(e)));
     asApp('Loops', () => loopApps()).catch(e => console.error('[loops] the loops were not made to reference their apps: ' + quiet(e)));
     asApp('Loops', () => liveRatingsLoop()).catch(e => console.error('[channels] the loop that reads the live ratings was not written: ' + quiet(e)));      // once, as Shervin, and run at once (13 December)
     asApp('Loops', () => newModelsRepair().then(() => newModelsLoop()).then(() => modelsFirst()).then(() => modelsReleased())).catch(e => console.error('[models] the loop that adds new AI models was not written or set right: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
