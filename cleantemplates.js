@@ -4,7 +4,7 @@
 // key items on how to get this unit prepped and ready for the next guest to check in").
 //
 // Two levels, all of them posts on the ledger, written once as @Shervin:
-//   the template   a task (@todo) in the cleaning team's workspace, private to it, given to Shervin with _@, with its terms
+//   the template   a task (@todo) in the cleaning team's workspace, private to it, written by Shervin, with its terms
 //                  (@FixedPayoutCAD or @FixedPayoutUSD, @EstimatedMinutes: see cleaning.js, @TaskTerms)
 //   its items      one to-do each (@todo and @ViewPerStart), in the order they are done: a title, and one line on how it
 //                  is done and what done looks like
@@ -18,11 +18,13 @@
 
 const TODO = ['todo', 'ViewPerStart'];
 
-// Each: { task (its hashtag), title, about, workspace, assignee, payout: [term, amount], minutes, items: [[hashtag, title, how]] }
+// Each: { task (its hashtag), title, about, workspace, payout: [term, amount], minutes, items: [[hashtag, title, how]] }
+// Its writer is not named on it with _@ (Shervin, 14 December 2026, 3:03 pm: "the creator is always the admin. If someone
+// is a creator, there's no need for them to add themselves as the admin to the same post, so never do that again").
 const TEMPLATES = [
   { task: 'Clean0B1BDowntown', title: '0B/1B in Downtown',
     about: 'A turnover clean of a downtown studio: one open room with a pull-out bed in the middle and no separate living room, one full bathroom, a kitchen and a locked storage area. Check off each item as you finish it; the cleaning is finished once every item is.',
-    workspace: 'CleanVancouver', assignee: 'Shervin', payout: ['FixedPayoutCAD', 90], minutes: 150,
+    workspace: 'CleanVancouver', payout: ['FixedPayoutCAD', 90], minutes: 150,
     items: [
       ['Downtown0B1BArrive', 'Arrive, check the unit and take before photos', 'Enter with the code or lockbox for this booking. Photograph the kitchen, bathroom, bed and entry as you found them. Comment on this task with any damage, stains or missing items before you clean.'],
       ['Downtown0B1BAirOut', 'Air out the studio', 'Open the windows and turn on the bathroom fan while you work. Bag anything the guest left behind, label it with the date and unit, and say so in a comment.'],
@@ -49,7 +51,7 @@ const TEMPLATES = [
 // this code knows it by.
 const itemPosts = (t, h = x => x) => t.items.map(([hashtag, title, how]) => ({ hashtag, text: [title, how, '', ...TODO.map(x => '@' + h(x))].join('\n') }));
 const taskText = (t, h = x => x) => [t.title, t.about, '', ...t.items.map(i => '#' + i[0]), '',
-  '@' + h(t.payout[0]) + ' ' + t.payout[1], '@' + h('EstimatedMinutes') + ' ' + t.minutes, '@' + h(t.workspace), '_@' + h(t.assignee)].join('\n');
+  '@' + h(t.payout[0]) + ' ' + t.payout[1], '@' + h('EstimatedMinutes') + ' ' + t.minutes, '@' + h(t.workspace)].join('\n');
 
 module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
   const N = Number;
@@ -64,7 +66,7 @@ module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
     if (!by) return [];
     const me = { id: N(by.id), handle: by.handle, admin: true };
     // the users a template names, under the handles they have today
-    const names = [...new Set([...TODO, 'EstimatedMinutes', ...todo.flatMap(t => [t.payout[0], t.workspace, t.assignee])])];
+    const names = [...new Set([...TODO, 'EstimatedMinutes', ...todo.flatMap(t => [t.payout[0], t.workspace])])];
     const ids = await born.idsOf(q, names), today = new Map();
     const lack = names.filter(x => !ids[x.toLowerCase()]);
     if (lack.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [lack.map(x => x.toLowerCase())])) ids[r.h] = N(r.id);
@@ -72,7 +74,7 @@ module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
     const h = x => today.get(ids[x.toLowerCase()]) || '';
     const done = [];
     for (const t of todo) {
-      const missing = [...TODO, 'EstimatedMinutes', t.payout[0], t.workspace, t.assignee].filter(x => !h(x));
+      const missing = [...TODO, 'EstimatedMinutes', t.payout[0], t.workspace].filter(x => !h(x));
       if (missing.length) { log('#' + t.task + ': @' + missing.join(', @') + ' not on the ledger: not written'); continue; }
       // a hashtag of the template that someone else holds today would put their post in it: then it is not written
       const want = itemPosts(t, h), now = new Map((await q(`SELECT lower(hashtag) AS tag, creator FROM mench.posts WHERE lower(hashtag) = ANY($1)`, [[t.task, ...want.map(p => p.hashtag)].map(x => x.toLowerCase())])).map(r => [r.tag, N(r.creator)]));
@@ -88,6 +90,23 @@ module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
     }
     return done;
   }
-  return { write };
+  // A writer named as an admin of their own post, taken off it once, as that writer (Shervin, 14 December, 3:03 pm): the
+  // templates' tasks, and the studio template's (cleaning.js), were first written with "_@Shervin" under Shervin's own
+  // post. A new version of each such post without that line; its words and its other references stay as they are. A post
+  // with no such line is left alone, so a second start writes nothing.
+  async function unselfAdmin(site, tags) {
+    const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator, u.handle FROM mench.posts p JOIN mench.users u ON u.id = p.creator WHERE lower(p.hashtag) = ANY($1) AND p.body IS NOT NULL ORDER BY p.id`, [tags.map(t => t.toLowerCase())]);
+    const out = [];
+    for (const r of rows) {
+      const text = pub.named(r.body, await pub.lookup(q, [r.body])), self = String(r.handle).toLowerCase();
+      const lines = text.split('\n'), kept = lines.filter(l => { const m = /^\s*_@([A-Za-z0-9_.]+)\s*$/.exec(l); return !(m && m[1].toLowerCase() === self); });
+      if (kept.length === lines.length) continue;
+      while (kept.length && !kept[kept.length - 1].trim()) kept.pop();
+      await pub.publish(pool, q, { site, me: { id: N(r.creator), handle: r.handle, admin: true }, edit: N(r.id), text: kept.join('\n'), language: 'en', trusted: true });
+      out.push(r.hashtag);
+    }
+    return out;
+  }
+  return { write, unselfAdmin };
 };
 Object.assign(module.exports, { TEMPLATES, TODO, itemPosts, taskText });

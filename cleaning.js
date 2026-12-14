@@ -100,7 +100,7 @@ const AREAS = [
     ['StudioFinalLock', 'Lock the door and return the key', 'Check the lock from outside, put the key back in the lockbox and scramble the code.'],
     ['StudioFinalReport', 'Comment with your photos and notes', 'Add a comment to this task with the after photos and anything to report: damage, low supplies, laundry still running.']]]];
 
-const TASK = 'StudioApartmentCleaning', WORKSPACE = 'CleanVancouver', ASSIGNEE = 'Shervin', PAYOUT = ['FixedPayoutCAD', 90];
+const TASK = 'StudioApartmentCleaning', WORKSPACE = 'CleanVancouver', PAYOUT = ['FixedPayoutCAD', 90];      // its writer, Shervin, is never named on it with _@: a creator is its post's admin already (14 December)
 const minutes = AREAS.reduce((s, a) => s + a[2], 0);
 
 // What makes every area and item a to-do that is done again from every start
@@ -127,8 +127,7 @@ function task(h = x => x) {
     '',
     '@' + h(PAYOUT[0]) + ' ' + PAYOUT[1],
     '@' + h('EstimatedMinutes') + ' ' + minutes,
-    '@' + WORKSPACE,
-    '_@' + ASSIGNEE].join('\n');
+    '@' + WORKSPACE].join('\n');
 }
 
 module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
@@ -155,7 +154,7 @@ module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
       if (now.has(p.hashtag.toLowerCase())) continue;            // written by an earlier start that stopped half way
       await pub.publish(pool, q, { site, me, text: p.text, hashtag: p.hashtag, language: 'en' }); made++;
     }
-    // the task: in its workspace, private to it, given to Shervin. Its own hashtag is chosen here, as an area's is
+    // the task: in its workspace, private to it, written by Shervin. Its own hashtag is chosen here, as an area's is
     const t = await tasks.create(site, me, { text: task(h), private: true, workspace: WORKSPACE, importing: true, hashtag: TASK });
     return { posts: made, task: t && (t.hashtag || TASK) };
   }

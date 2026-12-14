@@ -22,10 +22,11 @@ t('an area names its items in order, on lines of their own, and its minutes', ()
     assert.ok(lines.includes('@EstimatedMinutes ' + a[2]));
   }
 });
-t('the task names every area, its workspace, who it is given to and its terms', () => {
+t('the task names every area, its workspace and its terms, and never its own writer with _@', () => {
   const lines = c.task().split('\n');
   assert.deepStrictEqual(lines.filter(l => /^#/.test(l)), c.AREAS.map(a => '#' + a[0]));
-  for (const l of ['@CleanVancouver', '_@Shervin', '@FixedPayoutCAD 90', '@EstimatedMinutes ' + c.minutes]) assert.ok(lines.includes(l), l);
+  for (const l of ['@CleanVancouver', '@FixedPayoutCAD 90', '@EstimatedMinutes ' + c.minutes]) assert.ok(lines.includes(l), l);
+  assert.ok(!lines.some(l => l.startsWith('_@')), 'its writer is its admin already');
   assert.strictEqual(c.minutes, 150);
   assert.ok(!lines.some(l => /@FixedPayoutUSD/.test(l)), 'one currency only');
 });

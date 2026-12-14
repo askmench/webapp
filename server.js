@@ -5568,6 +5568,11 @@ async function start() {
     await require('./cleantemplates')({ pool, q, pub, tasks, born, log: line => console.log('[cleaning] ' + line) }).write(HOME)
       .then(done => { for (const d of done) console.log('[cleaning] the template "' + d.title + '": ' + d.items + ' items written, and the task #' + d.task); if (done.length) beat.at = 0; },
         e => console.error('[cleaning] the cleaning templates were not written: ' + e.message));
+    // their writer taken off them as their admin, once (a creator is its post's admin already: Shervin, 14 December, 3:03 pm)
+    await require('./cleantemplates')({ pool, q, pub, tasks, born, log: line => console.log('[cleaning] ' + line) })
+      .unselfAdmin(HOME, [require('./cleaning').TASK, ...require('./cleantemplates').TEMPLATES.map(t => t.task)])
+      .then(done => { if (done.length) { console.log('[cleaning] the writer no longer named as an admin of their own task: #' + done.join(', #')); beat.at = 0; } },
+        e => console.error('[cleaning] the writer was not taken off as admin: ' + e.message));
     // The form that connects a member's own domain (domainform.js; Shervin, 13 December, 7:45 pm): a tree that starts with
     // @start, asks what the site needs, and gives the DNS records that point at this Render service; written once as @Shervin
     await require('./domainform')({ pool, q, pub, born, log: line => console.log('[domain form] ' + line) }).write(HOME)

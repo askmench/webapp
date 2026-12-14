@@ -24,7 +24,8 @@ t('an item is a to-do done again from every start; the template names its items 
   const lines = taskText(tp).split('\n');
   assert.strictEqual(lines[0], '0B/1B in Downtown');
   assert.deepStrictEqual(lines.filter(l => l.startsWith('#')), tp.items.map(i => '#' + i[0]));
-  assert.deepStrictEqual(lines.slice(-4), ['@FixedPayoutCAD 90', '@EstimatedMinutes 150', '@CleanVancouver', '_@Shervin']);
+  assert.deepStrictEqual(lines.slice(-3), ['@FixedPayoutCAD 90', '@EstimatedMinutes 150', '@CleanVancouver']);
+  assert.ok(!lines.some(l => l.startsWith('_@')), 'its writer is its admin already: never named with _@');
 });
 t('the studio template covers what that unit has: the pull-out bed, the one bathroom, the kitchen and the locked storage', () => {
   const words = TEMPLATES[0].items.map(i => i[1] + ' ' + i[2]).join(' ').toLowerCase();
@@ -32,6 +33,17 @@ t('the studio template covers what that unit has: the pull-out bed, the one bath
 });
 
 const waits = [(async () => {
+  // unselfAdmin: the writer's own _@ line taken off, as the writer; another person's _@ kept; a post without one left alone
+  {
+    const bodies = { 5: 'Studio Apartment Cleaning\nWords\n\n#StudioCleanArrival\n\n@CleanVancouver\n_@Shervin', 6: '0B/1B in Downtown\nWords\n\n@CleanVancouver\n_@Maria', 7: 'X\n\n@CleanVancouver' };
+    const edits = [];
+    const q = async sql => { if (/FROM mench\.posts p JOIN mench\.users u/.test(sql)) return [5, 6, 7].map(id => ({ id, hashtag: 'T' + id, body: bodies[id], creator: 1, handle: 'Shervin' })); throw new Error(sql); };
+    const pub = { named: b => b, lookup: async () => ({}), publish: async (pool, q2, o) => { edits.push(o); return {}; } };
+    const done = await make({ pool: {}, q, pub, tasks: {}, born: {} }).unselfAdmin({ id: 2738 }, ['T5', 'T6', 'T7']);
+    assert.deepStrictEqual(done, ['T5']);
+    assert.deepStrictEqual([edits[0].edit, edits[0].me.id, edits[0].text], [5, 1, 'Studio Apartment Cleaning\nWords\n\n#StudioCleanArrival\n\n@CleanVancouver']);
+    n++;
+  }
   const ledger = ({ ever = [], held = [] } = {}) => {
     const handles = { 1: 'Shervin', 10: 'todo', 11: 'ViewPerStart', 12: 'EstimatedMinutes', 13: 'FixedPayoutCAD', 14: 'CleanVancouver' };
     const published = [], created = [];
