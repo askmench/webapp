@@ -4261,3 +4261,10 @@ dialog.chdlg { white-space: normal; }
 .chg-c.na.naq30 span { box-shadow: 0 0 0 1.5px #dd8a0b; }
 .chg-c.na.naq90 span { box-shadow: 0 0 0 1.5px var(--red); }
 .chkey .chg-c.na span { font-size: 10px; }
+/* Reviews, Patterns: each pattern's fix across the board, and where it was found lacking most (13 December 2026) */
+.rttab .rtfix { display: flex; gap: 6px; align-items: flex-start; margin-top: 6px; max-width: 60ch; font-weight: 400; font-size: 13px; white-space: normal; color: var(--ink); }
+.rttab .rtfix > i, .rttab .rtfix > svg { flex: none; margin-top: 2px; color: #dd8a0b; }
+.rttab .rtfix small, .rttab .rtat small { display: inline; color: var(--muted); font-size: 12px; }
+.rttab .rtat { display: block; margin-top: 4px; max-width: 60ch; font-weight: 400; font-size: 12.5px; color: var(--muted); white-space: normal; }
+.rttab .rtat a { color: var(--ink); }
+.rttab tbody th:has(.rtfix), .rttab tbody th:has(.rtat) { min-width: 340px; }

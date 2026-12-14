@@ -141,5 +141,54 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     await portfolio.ratingsFresh(me); moved();
     return { ok: true, tag: t.tag };
   }
-  return { start, stop, status, task };
+  // Carried over (Shervin, 13 December 2026, 11:16 pm: "patterns also need to be populated"). On 12 December at 3:55 pm,
+  // when Guest Reviews was given to read, the import wrote every review that was still one post as a thread, and took the
+  // old post back with every link to it (pmsimport.js, thread): the reasons the reading of that morning had mapped them to,
+  // and the replies of the tasks suggested from them. Nothing of it was lost from the chain, but nothing pointed at the
+  // reviews any more. For each review written anew, found by the fingerprint of its record (the same on the old post and
+  // the new one), the reasons are written again on the new post, by whoever wrote them, with their pattern, feeling and
+  // why; and each suggested task that answered the old post is edited to answer the new one, as making it a task edits it.
+  // A review that has reasons already is left as it is, so this runs at every start and does nothing once it has run.
+  async function carry({ kind, reason, marker }) {
+    const MENTION = 31835, REPLY = 31834, out = { reviews: 0, reasons: 0, tasks: 0, failed: 0 };
+    if (!kind || !reason) return out;
+    // the review posts taken back, by the fingerprint they carried, and the live one that carries it now
+    const pairs = await q(`SELECT DISTINCT ON (o.post_in) o.post_in AS old, n.post_in AS new
+      FROM mench.chains o JOIN mench.links n ON n.user_in = o.user_in AND n.type = o.type AND n.value = o.value AND n.post_in IS NOT NULL AND n.user_out IS NULL AND n.post_out IS NULL
+      JOIN mench.posts np ON np.id = n.post_in AND np.body IS NOT NULL
+      WHERE o.user_in = $1 AND o.type = $2 AND o.post_in IS NOT NULL AND o.user_out IS NULL AND o.post_out IS NULL AND o.value IS NOT NULL AND o.post_in <> n.post_in
+        AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = o.id)
+        AND NOT EXISTS (SELECT 1 FROM mench.posts op WHERE op.id = o.post_in AND op.body IS NOT NULL)
+        AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.post_in = n.post_in AND r.type = $3)
+      ORDER BY o.post_in, n.id DESC`, [kind, MENTION, reason]);
+    if (!pairs.length) return out;
+    const to = new Map(pairs.map(x => [N(x.old), N(x.new)])), olds = [...to.keys()];
+    // the reasons written on the old posts and taken back with them
+    const reasons = await q(`SELECT c.id, c.domain, c.creator, c.user_in, c.post_in, c.num, c.value FROM mench.chains c
+      WHERE c.type = $1 AND c.post_in = ANY($2::bigint[]) AND c.user_in IS NOT NULL AND c.user_out IS NULL AND c.post_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id)
+        AND EXISTS (SELECT 1 FROM mench.chains v WHERE v.type = $3 AND v.voids = c.id) ORDER BY c.id`, [reason, olds, VOID]);
+    // the suggested tasks that answered them: still there, and answering nothing live
+    const tasks = marker ? await q(`SELECT DISTINCT ON (c.post_in) c.post_in AS task, c.post_out AS old, c.domain, p.creator, p.body FROM mench.chains c JOIN mench.posts p ON p.id = c.post_in AND p.body IS NOT NULL
+      WHERE c.type = $1 AND c.post_out = ANY($2::bigint[]) AND c.post_in IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id)
+        AND EXISTS (SELECT 1 FROM mench.links m WHERE m.post_in = c.post_in AND m.user_in = $3 AND m.user_out IS NULL AND m.post_out IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.post_in = c.post_in AND a.type = $1 AND a.post_out IS NOT NULL)
+      ORDER BY c.post_in, c.id DESC`, [REPLY, olds, marker]) : [];
+    const done = new Set();
+    for (const r of reasons) {
+      const post = to.get(N(r.post_in)); if (!post) continue;
+      try { await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_num => $6, p_value => $7)`, [N(r.domain), N(r.creator), reason, N(r.user_in), post, r.num === null ? null : N(r.num), r.value]); out.reasons++; done.add(post); }
+      catch (e) { out.failed++; }
+    }
+    for (const t of tasks) {
+      const post = to.get(N(t.old)); if (!post) continue;
+      const text = String(t.body).replace(new RegExp('(^|\\s)\\+#' + N(t.old) + '(?![0-9])', 'g'), '$1+#' + post);
+      if (text === String(t.body)) { out.failed++; continue; }
+      try { await pub.publish(pool, q, { site: { id: N(t.domain) }, me: { id: N(t.creator), admin: false }, text: text.replace(/\s+$/, ''), edit: N(t.task), trusted: true }); out.tasks++; done.add(post); }
+      catch (e) { out.failed++; if (out.failed < 4) log('[ratings] a suggested task was not carried over: ' + e.message); }
+    }
+    out.reviews = done.size;
+    if (out.reasons || out.tasks || out.failed) log('[ratings] carried over to the reviews written anew on 12 December: ' + out.reviews + ' reviews, ' + out.reasons + ' reasons, ' + out.tasks + ' suggested tasks' + (out.failed ? ', ' + out.failed + ' not carried' : ''));
+    return out;
+  }
+  return { start, stop, status, task, carry };
 };

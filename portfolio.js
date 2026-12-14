@@ -741,13 +741,20 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     // of those are among the latest that count), how many praised it, the average of the ratings that found it lacking,
     // and the tasks suggested for it: still open, made, and done.
     if (tab === 'patterns') {
-      const sum = new Map(K.patterns.map(p => [p.id, { lacking: 0, counting: 0, praised: 0, sum: 0, open: 0, made: 0, done: 0, last: 0 }]));
+      const sum = new Map(K.patterns.map(p => [p.id, { lacking: 0, counting: 0, praised: 0, sum: 0, open: 0, made: 0, done: 0, last: 0, at: new Map(), fix: new Map() }]));
+      // Across the board (Shervin, 13 December 2026, 11:16 pm: "aggregate those patterns into what could be the potential
+      // solution across the board"): for each pattern, the listings it was found lacking at most, and what was suggested for
+      // it most often, the same words counted together however they were written
+      const said = t => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
       rows.forEach((x, i) => {
-        for (const z of x.reasons) { const t = sum.get(z.p); if (!t) continue; if (z.feel > 0) t.praised++; else { t.lacking++; t.sum += x.value; if (i < size) t.counting++; if (x.at > t.last) t.last = x.at; } }
-        for (const k of x.tasks) { const t = sum.get(k.p); if (!t) continue; if (k.state === 'suggested') t.open++; else if (k.state === 'Finished') t.done++; else if (k.state !== 'dismissed' && k.state !== 'Cancelled') t.made++; }
+        for (const z of x.reasons) { const t = sum.get(z.p); if (!t) continue; if (z.feel > 0) t.praised++; else { t.lacking++; t.sum += x.value; if (i < size) t.counting++; if (x.at > t.last) t.last = x.at; const o = propOf(x); if (o) t.at.set(o.id, (t.at.get(o.id) || 0) + 1); } }
+        for (const k of x.tasks) { const t = sum.get(k.p); if (!t) continue; if (k.state === 'suggested') t.open++; else if (k.state === 'Finished') t.done++; else if (k.state !== 'dismissed' && k.state !== 'Cancelled') t.made++;
+          const w = said(k.title); if (w && k.state !== 'dismissed') { const f = t.fix.get(w) || { title: k.title, n: 0 }; f.n++; t.fix.set(w, f); } }
       });
+      const top = (m, most) => [...m].sort((a, b) => (b[1].n ?? b[1]) - (a[1].n ?? a[1])).slice(0, most);
       return { ...head, read: rows.filter(isRead).length, total: rows.length,
-        rows: K.patterns.map(p => { const t = sum.get(p.id); return { key: p.key, h: p.handle, name: p.name, cover: p.cover, about: p.about, lacking: t.lacking, counting: t.counting, praised: t.praised, rating: AVG(t.sum, t.lacking), open: t.open, made: t.made, done: t.done, last: t.last ? new Date(t.last).toISOString() : '' }; })
+        rows: K.patterns.map(p => { const t = sum.get(p.id); return { key: p.key, h: p.handle, name: p.name, cover: p.cover, about: p.about, lacking: t.lacking, counting: t.counting, praised: t.praised, rating: AVG(t.sum, t.lacking), open: t.open, made: t.made,
+          fixes: top(t.fix, 3).map(([, f]) => ({ title: f.title, n: f.n })), at: top(t.at, 3).map(([id, n]) => { const o = st.objs.get(id); return o ? { h: o.handle, t: titleOf(o) || '@' + o.handle, n } : null; }).filter(Boolean), done: t.done, last: t.last ? new Date(t.last).toISOString() : '' }; })
           .filter(x => x.lacking || x.praised || x.open || x.made || x.done).sort((a, b) => b.counting - a.counting || b.lacking - a.lacking || b.praised - a.praised || a.name.localeCompare(b.name)) };
     }
     const sums = key => { const m = new Map(); for (const x of rows) { const k = key(x); if (k === null || k === undefined) continue; const t = m.get(k) || { n: 0, sum: 0, last: 0 }; t.n++; t.sum += x.value; if (x.at > t.last) t.last = x.at; m.set(k, t); } return m; };

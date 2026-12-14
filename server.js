@@ -4786,6 +4786,28 @@ const reserve = require('./reserve')({ pms, engine: pms.engine, portfolio, Say: 
 pms.onChange(id => portfolio.forget(id));      // a workspace switched, a connection shared or taken back: what each member reads is read again
 // Ratings read for what lies behind them (ratingsread.js): on the member's own key, as a run they start
 const ratingsRead = require('./ratingsread')({ pool, q, pub, ai, portfolio, log: m => console.log(m), moved: () => { beat.at = 0; } });
+// Every rating that comes in is read (Shervin, 13 December 2026, 11:16 pm: "process every inbound rating or review and see
+// what's the underlying pattern"): every 30 minutes, for each member who has read their ratings before, the ones not read
+// yet are read, as a press on "Read them" would, on the member's own AI key (their budgets and rests hold). A member who
+// has never read theirs is left to press it once: that is what says their key may be spent on it.
+let carried = null;                                          // the carrying over at the start (ratingsread.js, carry), once it has run
+async function readNewRatings() {
+  if (!carried) return; await carried;
+  const K = await born.idsOf(q, ['RatingReason']); if (!K.ratingreason) return;
+  const sites = await loadSites().catch(() => []);
+  for (const r of await q(`SELECT DISTINCT ON (creator) creator, domain FROM mench.chains WHERE type = $1 ORDER BY creator, id DESC`, [Number(K.ratingreason)])) {
+    try {
+      const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [r.creator]); if (!u) continue;
+      const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) }, now = ratingsRead.status(me);
+      if (now && now.state === 'running') continue;
+      const got = await portfolio.ratingsToRead(me, 1); if (!got || !got.items.length) continue;
+      const s = sites.find(x => Number(x.id) === Number(r.domain)), site = await siteFor({ headers: { host: (s && s.hosts && s.hosts[0]) || '' } });
+      await ratingsRead.start(site, me, {});
+      console.log('[ratings] new ratings of member ' + me.id + ' are being read on their own');
+    } catch (e) { if (!(e instanceof pub.Say)) console.error('[ratings] the new ratings of member ' + r.creator + ' were not read: ' + e.message); }
+  }
+}
+if (pool) { const t = setTimeout(function again() { readNewRatings().catch(e => console.error('[ratings] ' + e.message)).finally(() => { const n = setTimeout(again, 30 * 60000); if (n.unref) n.unref(); }); }, 4 * 60000); if (t.unref) t.unref(); }
 // Genie Billing (geniebilling.js; Shervin, 11 December, 7:02 pm): what each company owes for its Genie listings, its cards at Stripe, its invoices
 const genieBilling = require('./geniebilling')({ pool, q, pub, pms, portfolio, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });
 // All Models, the index of every model (Shervin, 9 December, 11:09 pm): what is known of each version, read daily from Artificial Analysis and Arena
@@ -5193,6 +5215,10 @@ async function start() {
     })().catch(e => console.error('[names] ' + e.message));
     await prepareSearch();
     await prepareLedger();
+    // the reasons and suggested tasks of the reviews the import wrote anew on 12 December, carried to the new posts (ratingsread.js, carry)
+    // (ratings are not read on their own before it has run: what it carries over is read already)
+    carried = new Promise(done => setTimeout(async () => { try { const E = await pms.engine.ids(), K = await born.idsOf(q, ['RatingReason', 'RatingTask']); const out = await ratingsRead.carry({ kind: Number(E.kind.get('GuestReviews')), reason: Number(K.ratingreason), marker: Number(K.ratingtask) }); if (out.reasons || out.tasks) beat.at = 0; }
+      catch (e) { console.error('[ratings] the reasons of the reviews written anew were not carried over: ' + e.message); } done(); }, 20000));
     api.timeline(HOME, null, () => null).catch(e => console.error('[feed] ' + e.message));      // read the feed's posts once now, so its first reader does not wait for it
     await q(`CREATE INDEX IF NOT EXISTS links_by ON mench.links (creator, id DESC)`).catch(e => console.error('[start] the index on who made a link was not created: ' + e.message));   // "the links this user made", for the user menu
     // one superpower (Shervin, 13 December 2026): the others are folded into Ideation and leave the ledger, before anything is placed under one
