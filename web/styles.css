@@ -4517,6 +4517,23 @@ dialog.chdlg { white-space: normal; }
    the title and the step's own words, photos and videos; a press anywhere on the line checks it */
 .tstep.tck { grid-template-columns: 52px minmax(0, 1fr); gap: 4px; padding: 8px 8px 8px calc(var(--d, 0) * 24px + 4px); border-radius: 10px; }
 .tstep.tck.can { cursor: pointer; }
+/* A step that asks something, answered in the checklist (14 December 2026): its photos, its choices with the words a choice
+   asks for, and Send; once sent, who answered and the way to the comment that holds it */
+.tans { flex-basis: 100%; display: grid; gap: 10px; margin: 8px 0 4px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card, transparent); cursor: default; }
+.tansfiles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tansfiles .btn { cursor: pointer; }
+.tansthumbs { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+.tansthumbs:empty { display: none; }
+.tansthumbs img, .tansfile { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); display: grid; place-items: center; }
+.tansopts { display: grid; gap: 6px; }
+.tansopt { display: flex; align-items: center; gap: 8px; cursor: pointer; line-height: 1.3; }
+.tansopt input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent, #1d9bf0); flex: none; }
+.tansdet, .tansval { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; resize: vertical; }
+.tansdet { margin: -2px 0 4px 26px; width: calc(100% - 26px); }
+.tansfoot { display: flex; align-items: center; gap: 10px; }
+.tansfoot .err:empty { display: none; }
+.tansd { flex-basis: 100%; margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+.tansd svg.ic, .tansd i { color: var(--green, #15803d); }
 .tstep.tck.can:hover { background: var(--hover); }
 .tstep.tck.next:hover { background: color-mix(in srgb, var(--accent, #1d9bf0) 14%, transparent); }
 .tstep.tck + .tstep.tck { margin-top: 2px; }

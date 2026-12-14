@@ -1066,8 +1066,8 @@
       const b = rich(said, s.known, s.files, 'task'), html = inert(b.html).replace(/<p>\s*<\/p>/g, '').trim(), media = b.media && b.media.length ? mediaOf({ files: b.media }, b.media) : '';
       return html || media ? '<div class="tckbody text">' + html + media + '</div>' : '';
     };
-    const step = (s, i) => { const on = isOn(s), kids = i + 1 < steps.length && steps[i + 1].depth > s.depth, name = s.title || '#' + s.hashtag, next = i === nextAt, can = !!s.may && !kids;
-      const why = kids ? Tx('SayCheckedByItselfOnceEverythingUnderItIsChecke2yoj', "Checked by itself once everything under it is checked") : !s.may ? Tx('SayOnlyThePeopleThisTaskIsGivenToChangeItsStatu2pu3', "Only the people this task is given to change its status") : on ? Tx('SayPressToTakeTheCheckOff', "Press to take the check off") : Tx('SayPressToCheckIt', "Press to check it");
+    const step = (s, i) => { const on = isOn(s), kids = i + 1 < steps.length && steps[i + 1].depth > s.depth, name = s.title || '#' + s.hashtag, next = i === nextAt, can = !!s.may && !kids && (!s.ask || !!s.ask.answer || on);
+      const why = kids ? Tx('SayCheckedByItselfOnceEverythingUnderItIsChecke2yoj', "Checked by itself once everything under it is checked") : !s.may ? Tx('SayOnlyThePeopleThisTaskIsGivenToChangeItsStatu2pu3', "Only the people this task is given to change its status") : s.ask && !s.ask.answer && !on ? Tx('SayAnswerItHereItIsCheckedOnceTheAnswerIsSent0sn4', "Answer it here: it is checked once the answer is sent") : on ? Tx('SayPressToTakeTheCheckOff', "Press to take the check off") : Tx('SayPressToCheckIt', "Press to check it");
       return '<li class="tstep tck' + (on ? ' on' : '') + (s.state === 'Cancelled' ? ' off' : '') + (kids ? ' area' : '') + (can ? ' can' : '') + (next ? ' next' : '') + '" style="--d:' + Math.min(6, s.depth - 1) + '"' + (next ? ' data-tnext' : '')
         + (can ? ' data-tck="' + esc(s.hashtag) + '"' + (s.task ? ' data-tsub="1"' : ' data-tin="' + esc(s.in) + '"') : '') + ' title="' + esc(why) + '">'
         + '<span class="tckside"><input type="checkbox" class="tckbox"' + (on ? ' checked' : '') + (can ? '' : ' disabled') + ' aria-label="' + esc(name) + '">'
@@ -1076,7 +1076,7 @@
         + (s.state === 'Cancelled' ? '<small class="dim">' + esc(W('Cancelled')) + '</small>' : '')
         + (s.terms || []).map(x => '<small class="dim tterm" title="' + esc(x.name) + '">' + coverIcon(x.cover, 'tag') + esc(termSays(x)) + '</small>').join('')
         + (s.task && s.due ? '<small class="' + (!on && s.state !== 'Cancelled' && taskGroup(s) === 'past' ? 'late' : 'dim') + '">' + esc(dueLabel(s.due)) + '</small>' : '')
-        + stepBody(s) + '</div></li>'; };
+        + stepBody(s) + (s.ask ? askForm(s, on) : '') + '</div></li>'; };
     const whenAgo = h => '<time class="dim" datetime="' + esc(h.time) + '" title="' + esc(new Date(h.time).toLocaleString()) + '">' + ago(h.time) + '</time>';
     const did = h => h.what === 'created' ? 'wrote the task' : h.what === 'edited' ? 'changed the task' : h.what === 'comment' ? 'commented'
       : h.what === 'state' ? Hx('SaySetItTo31po', "set it to {}", '<b>' + (esc(W(h.state))) + '</b>')
@@ -1144,6 +1144,81 @@
     if (/minutes$/.test(h) && n > 0) return n >= 60 ? Tx('SayMinHMin46q3', "{} min ({} h {} min)", n, Math.floor(n / 60), n % 60) : Tx('SayMin1ukc', "{} min", n);
     const cur = /payout(cad|usd)$/.exec(h); return cur && n >= 0 && v !== '' ? n.toLocaleString(undefined, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' ' + cur[1].toUpperCase() : v; };
   const leftSay = n => (n === 1 ? Tx('SayOneOfItsStepsIsStillOpen', "One of its steps is still open") : n + ' of its steps are still open') + '. A task is finished after its steps';
+  // A step that asks something (photos, a choice, words), answered right in the checklist (Shervin, 14 December 2026, 3:15 pm:
+  // the cleaner's guest review first, "photos are a must"). What the step asks comes with it from the server (s.ask); what
+  // is chosen, written and sent waits here, by task and step, until it is sent, so the window can be drawn again meanwhile.
+  // Sent, it is one comment on the task, and the step is checked (tasks.js, answer).
+  const TANS = new Map();
+  const tansKey = s => String(s.in || '') + ':' + String(s.hashtag).toLowerCase();
+  const tansOf = key => { if (!TANS.has(key)) TANS.set(key, { files: [], picks: [], details: {}, value: '', busy: 0 }); return TANS.get(key); };
+  const tansNeed = a => a.inputs.includes('file') ? Math.max(a.required ? 1 : 0, a.min || 0) : 0;
+  const tansCount = (n, need) => need > 1 ? Tx('SayOfAtLeastPhotos1xkh', "{} of at least {} photos", n, need) : need === 1 ? (n ? Tx('SaySent7mhp', "{} sent", n) : Tx('SayAPhotoOrAVideoIsNeeded', "A photo or a video is needed")) : n ? Tx('SaySent7mhp', "{} sent", n) : '';
+  function askForm(s, on) {
+    const a = s.ask;
+    if (a.answer) return '<p class="tansd">' + icon('check') + ' ' + Hx('SayAnsweredBy372r', "Answered by {}", '<b>' + esc((a.answer.by && (a.answer.by.name || a.answer.by.handle)) || '') + '</b>') + ' · <a href="/' + esc(a.answer.comment) + '" target="_blank" rel="noopener">' + Hx('SaySeeTheAnswer', "See the answer") + '</a></p>';
+    if (on || !s.may) return '';
+    const st = tansOf(tansKey(s)), need = tansNeed(a), pick = a.inputs.includes('multi') ? 'multi' : a.inputs.includes('single') ? 'single' : '', written = a.inputs.find(x => x === 'text' || x === 'number' || x === 'date' || x === 'url');
+    let h = '<form class="tans" data-tans="' + esc(s.hashtag) + '" data-tanin="' + esc(s.in) + '" data-need="' + need + '" novalidate>';
+    if (a.inputs.includes('file')) h += '<div class="tansfiles"><label class="btn ghost small">' + icon('image') + ' ' + Hx('SayAddPhotos', "Add photos") + '<input type="file" accept="image/*,video/*" multiple hidden data-tansfile></label>'
+      + ' <span class="dim" data-tanscount>' + esc(tansCount(st.files.length, need)) + '</span><div class="tansthumbs">' + st.files.map(f => f.url ? '<img src="' + esc(f.url) + '" alt="">' : '<span class="tansfile">' + icon('image') + '</span>').join('') + '</div></div>';
+    if (pick && a.options && a.options.length) h += '<div class="tansopts" role="' + (pick === 'multi' ? 'group' : 'radiogroup') + '">' + a.options.map(o => { const p = st.picks.includes(o.hashtag);
+      return '<label class="tansopt"><input type="' + (pick === 'multi' ? 'checkbox' : 'radio') + '" name="tans_' + esc(s.hashtag) + '" value="' + esc(o.hashtag) + '" data-tanspick' + (p ? ' checked' : '') + '><span>' + esc(o.title) + '</span></label>'
+        + (o.details ? '<textarea class="tansdet" rows="2" data-tansdet="' + esc(o.hashtag) + '" placeholder="' + esc(o.required ? Tx('SayWhatHappenedWriteItHereNeeded1i0w', "What happened? Write it here (needed)") : Tx('SayWhatHappened7tcf', "What happened?")) + '"' + (p ? '' : ' hidden') + '>' + esc(st.details[o.hashtag] || '') + '</textarea>' : ''); }).join('') + '</div>'
+      + (pick === 'multi' && !a.required ? '<p class="hint">' + Hx('SayNothingToReportSendItWithNoneChecked6vym', "Nothing to report? Send it with none checked.") + '</p>' : '');
+    if (written) h += written === 'text' ? '<textarea class="tansval" rows="3" data-tansval>' + esc(st.value) + '</textarea>' : '<input class="tansval" type="' + (written === 'number' ? 'number' : written === 'date' ? 'date' : 'url') + '" data-tansval value="' + esc(st.value) + '">';
+    return h + '<div class="tansfoot"><button type="submit" class="btn small">' + Hx('SaySend', "Send") + '</button><span class="err" data-tanserr role="alert"></span></div></form>';
+  }
+  // a step's answer, as it is made: photos sent one by one as they are chosen, choices and words kept as they change
+  document.addEventListener('change', async e => {
+    const f = e.target.closest && e.target.closest('#tdlg form.tans'); if (!f) return;
+    const key = String(f.dataset.tanin) + ':' + String(f.dataset.tans).toLowerCase(), st = tansOf(key);
+    if (e.target.matches('[data-tanspick]')) {
+      const multi = e.target.type === 'checkbox', h = e.target.value;
+      st.picks = multi ? (e.target.checked ? [...new Set([...st.picks, h])] : st.picks.filter(x => x !== h)) : [h];
+      f.querySelectorAll('[data-tansdet]').forEach(t => { t.hidden = !st.picks.includes(t.dataset.tansdet); });
+      const d = f.querySelector('[data-tansdet="' + CSS.escape(h) + '"]'); if (d && !d.hidden && e.target.checked) d.focus();
+      return;
+    }
+    if (!e.target.matches('[data-tansfile]') || !e.target.files.length) return;
+    const lim = SITE.uploads, count = f.querySelector('[data-tanscount]'), err = f.querySelector('[data-tanserr]'), thumbs = f.querySelector('.tansthumbs');
+    const list = [...e.target.files].slice(0, 20); e.target.value = '';
+    st.busy++;
+    for (let i = 0; i < list.length; i++) {
+      const file = list[i], video = /^video\//.test(file.type);
+      if (!lim || !/^(image|video)\//.test(file.type)) { err.textContent = Tx('SayThatIsNotAPhotoOrAVideo', "That is not a photo or a video"); continue; }
+      count.textContent = Tx('SaySendingOf4q4y', "Sending {} of {}…", i + 1, list.length);
+      const blob = video ? file : await smaller(file);
+      if (blob.size > (video ? lim.video : lim.photo)) { err.textContent = Tx('SayThatFileIsTooLargeUpTo1uv5', "That file is too large: up to {}", sizeOf(video ? lim.video : lim.photo)); continue; }
+      const r = await sendFile(blob, part => { count.textContent = Tx('SaySendingOf772h', "Sending {} of {}: {}%", i + 1, list.length, Math.round(part * 100)); });
+      if (!r || !r.ok) { err.textContent = (r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); continue; }
+      const url = video ? '' : URL.createObjectURL(blob);
+      st.files.push({ handle: r.handle, url });
+      if (thumbs && thumbs.isConnected) thumbs.insertAdjacentHTML('beforeend', url ? '<img src="' + esc(url) + '" alt="">' : '<span class="tansfile">' + icon('image') + '</span>');
+    }
+    st.busy--;
+    const now = $('tdlg') && $('tdlg').querySelector('form.tans[data-tans="' + CSS.escape(f.dataset.tans) + '"] [data-tanscount]');
+    if (now) now.textContent = tansCount(st.files.length, Number(f.dataset.need || 0) || 0) || Tx('SaySent7mhp', "{} sent", st.files.length);
+  });
+  document.addEventListener('input', e => {
+    const f = e.target.closest && e.target.closest('#tdlg form.tans'); if (!f) return;
+    const st = tansOf(String(f.dataset.tanin) + ':' + String(f.dataset.tans).toLowerCase());
+    if (e.target.matches('[data-tansdet]')) st.details[e.target.dataset.tansdet] = e.target.value;
+    else if (e.target.matches('[data-tansval]')) st.value = e.target.value;
+  });
+  document.addEventListener('submit', async e => {
+    const f = e.target.closest && e.target.closest('#tdlg form.tans'); if (!f) return;
+    e.preventDefault();
+    const key = String(f.dataset.tanin) + ':' + String(f.dataset.tans).toLowerCase(), st = tansOf(key), err = f.querySelector('[data-tanserr]'), btn = f.querySelector('button[type="submit"]');
+    if (st.busy) { err.textContent = Tx('SayWaitForThePhotosToFinishSending', "Wait for the photos to finish sending"); return; }
+    btn.disabled = true; err.textContent = '';
+    const details = {}; for (const h of st.picks) if (st.details[h]) details[h] = st.details[h];
+    const r = await post('/api/tasks/answer', { task: f.dataset.tanin, step: f.dataset.tans, files: st.files.map(x => x.handle), picks: st.picks, details, value: st.value }).catch(() => null);
+    if (!r || !r.ok) { err.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); btn.disabled = false; return; }
+    for (const x of st.files) if (x.url) URL.revokeObjectURL(x.url);
+    TANS.delete(key);
+    toast(Tx('SaySentAndTheStepIsChecked2rn7', "Sent, and the step is checked"));
+    await taskAfter();
+  });
   async function taskSet(body) {
     let r = await post('/api/tasks/state', body).catch(() => null);
     if (r && r.busy) {                                        // their clock runs on another task: one at a time, so they choose

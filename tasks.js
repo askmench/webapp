@@ -46,12 +46,16 @@
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], source, read, ruleFrom = 0 }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], source, read, ruleFrom = 0, IS_FILE = null }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const N = Number;
   const INCLUDE = 4230, FOLLOW = 3453406, USER = 12274, VOID = 44395, NEXT = 4228, POST = 12273, REPLY = 31834;
   const CHOICE_MARKS = [6684, 7231], CHOOSE = 7712;         // @SingleChoice and @MultipleChoice: a post that asks to pick; and the link that says what a member picked
+  // What a step asks, answered in the task itself (Shervin, 14 December 2026, 3:15 pm: the guest review a cleaner writes first,
+  // with photos that are a must): the forms a post references, as discover.js reads them, and @Required. A step that asks
+  // for files may say how many at least, with @MinFileCount and a number on its line.
+  const ASK = { 6684: 'single', 7231: 'multi', 6683: 'text', 31794: 'number', 30350: 'date', 42915: 'url', 7637: 'file' }, REQUIRED = 28239, MENTION = 31835;
   const NAMED = 27984, ALL_OF = 43513, GRANT = 3453361;
   // the references that put a member on a post: Mention, Includes Any, Includes All, Admin User, User Include, User Notify
   const ASSIGN = [31835, NAMED, ALL_OF, GRANT, 7545, 10573];
@@ -79,7 +83,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // the users this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
   async function ids() {
-    const want = ['todo', 'workspace', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'UnassignedTasks', 'ViewPerStart', 'CompletedTasks'], got = await idsOf(q, want);
+    const want = ['todo', 'workspace', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'UnassignedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount'], got = await idsOf(q, want);
     const missing = want.map(h => h.toLowerCase()).filter(h => !got[h]);
     if (missing.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [missing])) got[r.h] = Number(r.id);      // a user written by hand (Shervin made @workspace himself) is found by the handle it has today
     const k = { todo: got.todo, workspace: got.workspace, due: got.duedate, state: {} };
@@ -89,6 +93,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     k.start = got.startafter || 0;
     k.archive = got.archivedtasks || 0;
     k.perStart = got.viewperstart || 0;                             // a to-do that is done again from every start (see "its steps")
+    k.minFiles = got.minfilecount || 0;                             // how many files a step that asks for them needs at least (asksOf)
     k.fresh = N(ruleFrom) || got.unassignedtasks || 0;              // a task written after this user was is given only to the members it names with _@ (ruleFrom: a local check says from which post instead)
     k.time = got.timetracking && got.timetracked && got.timestarted && got.timeended ? { list: got.timetracking, link: got.timetracked, from: got.timestarted, to: got.timeended } : null;
     k.stateIds = STATES.map(s => k.state[s]);
@@ -175,12 +180,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         for (const r of await run(`SELECT DISTINCT post_in, user_in FROM mench.links WHERE user_in = ANY($1::bigint[]) AND post_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [[k.todo, k.perStart || k.todo], [...fresh]]))
           (N(r.user_in) === k.todo ? todo : per).add(String(r.post_in));
         for (const f of fresh) isTask.set(f, todo.has(f) && !(k.perStart && per.has(f)));
+        // a step that asks to pick, at any level, leads to its choices: they are picked when it is answered, not checked off
+        for (const r of await run(`SELECT DISTINCT post_in FROM mench.links WHERE user_in = ANY($1::bigint[]) AND post_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [CHOICE_MARKS, [...fresh]])) forms.add(String(r.post_in));
       }
       const next = new Map();
       for (const [root, nodes] of front) {
         const o = own.get(root), on = [];
         for (const n of nodes) for (const c of kids.get(n) || []) {
-          if (n === root && forms.has(root)) continue;      // a form's choices
+          if (forms.has(n)) continue;      // a form's choices: the task's own, or those of a step that asks to pick
           const closed = !opened.has(c);
           if (c === root || (closed && !(all && isTask.get(c))) || o.list.includes(c) || o.list.length >= STEPS_MOST) continue;
           o.list.push(c); if (closed) o.shut.add(c);
@@ -220,6 +227,51 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
   // the state of a step as a task counts it: its own when it is a task, the one it has in this task otherwise
   const stepState = (states, taskId, stepId, sub) => (states.get(sub ? stepId + ':' + stepId : String(taskId) + ':' + stepId) || {}).state || 'Pending';
+  // What each of these posts asks when it is a step: id → { inputs: ['file', 'single', ...], required, min }. Only the posts
+  // that ask something are in it. A post picks one or several, never both (the first it names), as discover.js reads it.
+  async function asksOf(run, postIds, k) {
+    const out = new Map();
+    if (!postIds.length) return out;
+    const marks = [...Object.keys(ASK).map(N), REQUIRED, ...(k.minFiles ? [k.minFiles] : [])];
+    for (const r of await run(`SELECT post_in, user_in, value FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND type = $3 AND user_out IS NULL AND post_out IS NULL ORDER BY id`, [postIds.map(String), marks, MENTION])) {
+      const id = String(r.post_in), u = N(r.user_in), a = out.get(id) || { inputs: [], required: false, min: 0 };
+      const kind = ASK[u];
+      if (kind && !a.inputs.includes(kind) && !((kind === 'single' || kind === 'multi') && a.inputs.some(x => x === 'single' || x === 'multi'))) a.inputs.push(kind);
+      if (u === REQUIRED) a.required = true;
+      if (k.minFiles && u === k.minFiles) a.min = Math.max(0, Math.min(50, parseInt(String(r.value || '').trim(), 10) || 0));
+      out.set(id, a);
+    }
+    for (const [id, a] of out) if (!a.inputs.length) out.delete(id);
+    return out;
+  }
+  // The choices of the steps that ask to pick: step id → [{ id, hashtag, title, details, required }], in the author's order.
+  // A choice that asks for words (@LongText) wants them written when it is picked, and must have them when it is @Required.
+  async function choicesOf(run, stepIds, k) {
+    const out = new Map();
+    if (!stepIds.length) return out;
+    const rows = await run(`SELECT n.post_in, o.id, o.hashtag, o.body FROM mench.links n JOIN mench.posts o ON o.id = n.post_out WHERE n.post_in = ANY($1::bigint[]) AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL AND o.body IS NOT NULL ORDER BY ${ledgerOrder.LEADS('n')}`, [stepIds.map(String), NEXT]);
+    const theirs = await asksOf(run, [...new Set(rows.map(r => String(r.id)))], k);
+    for (const r of rows) {
+      const list = out.get(String(r.post_in)) || [], a = theirs.get(String(r.id));
+      if (list.some(o => o.id === String(r.id)) || list.length >= 30) continue;
+      list.push({ id: String(r.id), hashtag: r.hashtag, title: String(r.body).split('\n')[0].trim() || r.hashtag, details: !!(a && a.inputs.includes('text')) || undefined, required: !!(a && a.inputs.includes('text') && a.required) || undefined });
+      out.set(String(r.post_in), list);
+    }
+    return out;
+  }
+  // The answers already given in these tasks: "task:step" → { comment, by, at }, the latest comment on the task that
+  // references the step (answer, below, writes it so).
+  async function answersOf(run, taskIds, stepIds) {
+    const out = new Map();
+    if (!taskIds.length || !stepIds.length) return out;
+    for (const r of await run(`SELECT c.post_out AS task, s.post_out AS step, p.hashtag, p.creator, p.id FROM mench.links c
+        JOIN mench.links s ON s.post_in = c.post_in AND s.type = $4 AND s.user_in IS NULL AND s.user_out IS NULL
+        JOIN mench.posts p ON p.id = c.post_in
+      WHERE c.post_out = ANY($1::bigint[]) AND c.type = ANY($3::bigint[]) AND c.user_in IS NULL AND c.user_out IS NULL AND s.post_out = ANY($2::bigint[]) ORDER BY p.id`, [taskIds.map(String), stepIds.map(String), ANSWERS, NEXT]))
+      out.set(String(r.task) + ':' + String(r.step), { comment: r.hashtag, by: N(r.creator), id: String(r.id) });
+    return out;
+  }
+
   // a status that is done: one @CompletedTasks lists (read again with the other users of this app, in ids)
   const DONE_FIRST = ['Finished', 'Cancelled'];
   let DONE = new Set(DONE_FIRST);
@@ -442,6 +494,24 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         // step right there without them having to go further down")
         text: c.text || '', known: c.known, files: c.files && c.files.length ? c.files : undefined };
     }).filter(Boolean);
+    // what a step asks, answered right here in the task (answer, below): its forms, its choices, and the answer given in
+    // the task it is in, if one was
+    const plainIds = nest.filter(x => !x.task).map(x => x.id), asks = await asksOf(q, plainIds, k);
+    if (asks.size) {
+      const choices = await choicesOf(q, [...asks].filter(([, a]) => a.inputs.includes('single') || a.inputs.includes('multi')).map(([id]) => id), k);
+      const given = await answersOf(q, [...new Set(nest.filter(x => asks.has(x.id)).map(x => x.in))], [...asks.keys()]);
+      const authors = new Map((await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set([...given.values()].map(g => g.by))]]))
+        .map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
+      const byTag = new Map(stepRows.map(r => [String(r.hashtag).toLowerCase(), String(r.id)]));
+      for (const e of stepsList) {
+        const id = byTag.get(String(e.hashtag).toLowerCase()), a = id && asks.get(id), x = a && nest.find(n => n.id === id && tagOf(n.in) === e.in);
+        if (!a || !x) continue;
+        const g = given.get(String(x.in) + ':' + id);
+        e.ask = { inputs: a.inputs, required: a.required || undefined, min: a.min || undefined,
+          options: (choices.get(id) || []).map(o => ({ hashtag: o.hashtag, title: o.title, details: o.details, required: o.required })),
+          answer: g ? { comment: g.comment, by: authors.get(g.by) } : undefined };
+      }
+    }
     const own = states.get(String(row.id) + ':' + String(row.id));
     // the tasks it is a step of: every task that leads straight to it and that this member may open
     const ups = await q(`SELECT ${CARD}, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p
@@ -646,6 +716,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
           }
         }
       }
+      // a step that asks something (photos, a choice, words) is checked off by answering it, in this task (answer, below)
+      if (node !== task && want === 'Finished' && (await asksOf(run, [String(node.id)], k)).size && !(await answersOf(run, [String(task.id)], [String(node.id)])).size) {
+        await client.query('ROLLBACK');
+        return { ok: false, ask: node.hashtag, error: Sx('SayThisStepAsksForAnAnswerAnswerItHereAndItIsCh7o3q', "This step asks for an answer: answer it here, and it is checked once it is sent") };
+      }
       const stand = await standing(run, me, task, k);
       if (!stand.may.state) throw await notYours(run, stand, Sx('SayChangeItsStatus7oi6', "change its status"));
       // finished after its steps: each of them Finished, or Cancelled and so out of the way
@@ -811,6 +886,69 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       chains += (await pub.publish(pool, q, { site, me, text: String(parent.text).replace(/\s+$/, '') + '\n#' + done.hashtag, edit: N(parent.id), trusted: true })).chains;      // (who adds a step to it was settled above)
     if (!body.importing) try { await wake(site, me, done); } catch (e) { /* an AI that could not answer says so in its own log */ }
     return { ok: true, hashtag: done.hashtag, chains, created: done.created && done.created.length ? done.created : undefined, under: parent ? parent.hashtag : undefined };
+  }
+
+  // A step that asks something, answered in the task (Shervin, 14 December 2026, 3:15 pm: the cleaner's guest review,
+  // "photos are a must"): what the step's post asks is checked here against what is sent (at least as many photos as it
+  // says, one choice or several, the words each picked choice asks for, words or a number of its own), then the answer is
+  // one comment on the task: the step's title, what was picked with what was written for it, the photos and videos, and a
+  // reference to the step and to each choice, so the ledger keeps which answer is which. The step is then checked
+  // (Finished) as whoever answered, and what is above it follows as it always does.
+  async function answer(site, me, body) {
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const k = await ready();
+    const find = async h => (await q(`SELECT p.id, p.hashtag, p.creator, p.body, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(h), LIMITS, me.id]))[0];
+    const task = await find(body.task);
+    if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That task no longer exists"));
+    if (!may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
+    const stand = await standing(q, me, task, k);
+    if (!stand.may.state) throw await notYours(q, stand, Sx('SayAnswerItsSteps6so0', "answer its steps"));
+    const node = await find(body.step), own = (await stepsOf(q, [task.id], me, k)).get(String(task.id));
+    if (!node || !own.list.includes(String(node.id)) || own.tasks.has(String(node.id))) throw new Say(Sx('SayThatIsNotAStepOfThisTask', "That is not a step of this task"));
+    const a = (await asksOf(q, [String(node.id)], k)).get(String(node.id));
+    if (!a) throw new Say(Sx('SayThisStepAsksForNothingCheckItOffInstead14v7', "This step asks for nothing: check it off instead"));
+    const lines = [String(node.body || '').split('\n')[0].trim() || '#' + node.hashtag], refs = ['#' + node.hashtag];
+    // what a person wrote stays words: an @ or a # in it does not reference anything (as an AI's answer is kept, ai.js)
+    const words = v => pub.clean(String(v ?? '')).trim().replace(/(^|[^A-Za-z0-9_])([-+!?:;.,|=_~^*]?[@#])(?=[A-Za-z0-9])/gm, '$1$2\u200b');
+    // the photos and videos: users that stand for files, at least as many as the step says
+    const files = [...new Set((Array.isArray(body.files) ? body.files : []).slice(0, 40).map(h => String(h || '').replace(/^@/, '').trim()).filter(h => /^[A-Za-z0-9_.]{1,80}$/.test(h)))];
+    if (a.inputs.includes('file')) {
+      const need = Math.max(a.required ? 1 : 0, a.min || 0);
+      const real = files.length ? (await q(`SELECT u.handle FROM mench.users u WHERE lower(u.handle) = ANY($1)` + (IS_FILE ? ` AND ${IS_FILE}` : ''), [files.map(h => h.toLowerCase())])).map(r => r.handle) : [];
+      if (real.length < files.length) throw new Say(Sx('SayOneOfThosePhotosIsNotOnMenchAnyMoreAddItAgai4oac', "One of those photos is not on Mench any more. Add it again"));
+      if (real.length < need) throw new Say(need === 1 ? Sx('SayThisStepAsksForAPhotoOrAVideo', "This step asks for a photo or a video") : Sx('SayThisStepAsksForAtLeastPhotosOrVideosSoFar3vs3', "This step asks for at least {} photos or videos: {} so far", need, real.length));
+      files.length = 0; files.push(...real);
+    } else if (files.length) throw new Say(Sx('SayThisStepDoesNotAskForPhotos', "This step does not ask for photos"));
+    // what was picked: one, or several; the words a picked choice asks for
+    const pick = a.inputs.find(x => x === 'single' || x === 'multi');
+    if (pick) {
+      const options = (await choicesOf(q, [String(node.id)], k)).get(String(node.id)) || [];
+      const want = [...new Set((Array.isArray(body.picks) ? body.picks : []).map(h => tag(h).toLowerCase()))], picked = options.filter(o => want.includes(o.hashtag.toLowerCase()));
+      if (picked.length !== want.length) throw new Say(Sx('SayOneOfThoseAnswersIsNoLongerThereOpenTheTreeA7t3w', "One of those answers is no longer there. Open the tree again"));
+      if (pick === 'single' && options.length && (picked.length > 1 || (a.required && !picked.length))) throw new Say(Sx('SayPickOneToGoOn', "Pick one to go on"));
+      if (pick === 'multi' && a.required && !picked.length) throw new Say(Sx('SayPickAtLeastOneToGoOn', "Pick at least one to go on"));
+      const said = body.details && typeof body.details === 'object' ? body.details : {};
+      for (const o of picked) {
+        const w = words(said[o.hashtag] || said[o.hashtag.toLowerCase()]).replace(/\s+/g, ' ').slice(0, 1000);
+        if (o.required && !w) throw new Say(Sx('SayWriteWhatHappenedFor4usa', "Write what happened for {}", o.title));
+        lines.push((pick === 'multi' ? '- ' : '') + o.title + (w ? ': ' + w : ''));
+        refs.push('#' + o.hashtag);
+      }
+      if (!picked.length) lines.push(pick === 'multi' ? Sx('SayNoneOfThese', "None of these") : Sx('SayNothingPicked', "Nothing picked"));
+    }
+    // words, or a number, of the step's own
+    const written = a.inputs.find(x => x === 'text' || x === 'number' || x === 'date' || x === 'url');
+    if (written) {
+      const v = words(body.value).slice(0, 4000);
+      if (!v && a.required) throw new Say(Sx('SayThisStepAsksForAnAnswer', "This step asks for an answer"));
+      if (v && written === 'number' && !/^-?\d{1,15}([.,]\d{1,6})?$/.test(v)) throw new Say(Sx('SayThisStepAsksForANumber', "This step asks for a number"));
+      if (v && written === 'url' && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(v)) throw new Say(Sx('SayThisStepAsksForAWebAddressThatStartsWithHttp2lye', "This step asks for a web address that starts with https://"));
+      if (v) lines.push(v);
+    }
+    const text = [...lines, ...(files.length ? ['', ...files.map(h => '@' + h)] : []), '', ...refs].join('\n');
+    const c = await comment(site, me, { task: task.hashtag, text });
+    const set = await setState(site, me, { task: task.hashtag, step: node.hashtag, state: 'Finished' });
+    return { ok: true, hashtag: c.hashtag, comment: c.hashtag, state: set, chains: (c.chains || 0) + ((set && set.chains) || 0) };
   }
 
   // A comment: a reply to the task that carries the task's own limits, so a private task's comments are as private as it is
@@ -1179,5 +1317,5 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
 
-  return { Refuse, STATES, list, naming, one, setState, create, comment, newWorkspace, member, ownsWorkspace, edit, assign, adminOf: (me, post) => adminOf(q, me, post), addTime, removeTime, archive, duplicate, workspaceDo };
+  return { Refuse, STATES, list, naming, one, setState, answer, create, comment, newWorkspace, member, ownsWorkspace, edit, assign, adminOf: (me, post) => adminOf(q, me, post), addTime, removeTime, archive, duplicate, workspaceDo };
 };

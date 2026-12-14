@@ -4885,7 +4885,7 @@ async function usageOf(me, asked) {
 }
 const calendar = require('./calendar')({ q, LIMITS, OPEN, GRANTED, CARD, present, born });      // every date that bears on a member
 const notify = require('./notify')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageUsers: (...a) => api.messageUsers(...a), members: () => members(), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // what others did that concerns a member
-const tasks = require('./tasks')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
+const tasks = require('./tasks')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
   idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE, NOTIFY, members, ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // (ruleFrom: a local check alone; on Render it is never set)
 // Listings, People, Reservations and Channels (Shervin, 9 December, 9:35 and 10:28 pm): what a member's PMS connections brought in, opened for them
 // A member's own left menu on a site (mymenu.js). What can be put in one: the entries the ledger lists under @LeftMenu
@@ -5563,11 +5563,17 @@ async function start() {
       const up = await cleaning.upgrade(HOME);
       if (up) { console.log('[cleaning] the template brought in line as @Shervin: ' + up.edited + ' areas and items now reference @todo and @ViewPerStart' + (up.said ? ', and the task says areas check themselves off' : '')); beat.at = 0; }
     })().catch(e => console.error('[cleaning] the template was not brought in line: ' + e.message));
-    // Cleaning templates by property type (cleantemplates.js; Shervin, 14 December): each a task over 15 to 20 to-dos, in
-    // @CleanVancouver and given to him, written once as @Shervin after the task terms above
-    await require('./cleantemplates')({ pool, q, pub, tasks, born, log: line => console.log('[cleaning] ' + line) }).write(HOME)
-      .then(done => { for (const d of done) console.log('[cleaning] the template "' + d.title + '": ' + d.items + ' items written, and the task #' + d.task); if (done.length) beat.at = 0; },
-        e => console.error('[cleaning] the cleaning templates were not written: ' + e.message));
+    // Cleaning templates by property type (cleantemplates.js; Shervin, 14 December, 2:44 and 3:15 pm): @MinFileCount, then the
+    // shared guest reviews, steps and after photos, then each template, in @CleanVancouver, written once as @Shervin
+    await (async () => {
+      const made = await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./cleantemplates').SPEC, log: line => console.log('[cleaning] ' + line) });
+      if (made.users || made.links) { console.log('[cleaning] @MinFileCount: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; }
+      const done = await require('./cleantemplates')({ pool, q, pub, tasks, born, log: line => console.log('[cleaning] ' + line) }).write(HOME);
+      if (done.posts) console.log('[cleaning] the shared guest reviews, steps and after photos: ' + done.posts + ' posts written as @Shervin');
+      for (const d of done.tasks) console.log('[cleaning] the template "' + d.title + '" written: #' + d.task);
+      if (done.reshaped.length) console.log('[cleaning] given the shared shape, guest review first and after photos last: #' + done.reshaped.join(', #'));
+      if (done.posts || done.tasks.length || done.reshaped.length) beat.at = 0;
+    })().catch(e => console.error('[cleaning] the cleaning templates were not written: ' + e.message));
     // their writer taken off them as their admin, once (a creator is its post's admin already: Shervin, 14 December, 3:03 pm)
     await require('./cleantemplates')({ pool, q, pub, tasks, born, log: line => console.log('[cleaning] ' + line) })
       .unselfAdmin(HOME, [require('./cleaning').TASK, ...require('./cleantemplates').TEMPLATES.map(t => t.task)])
@@ -6616,7 +6622,7 @@ http.createServer(async (req, res) => {
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           const verb = url.slice('/api/tasks'.length).replace(/^\//, '');
           try {
-            const done = verb === '' ? await tasks.create(site, me, body) : verb === 'state' ? await tasks.setState(site, me, body) : verb === 'comment' ? await tasks.comment(site, me, body)
+            const done = verb === '' ? await tasks.create(site, me, body) : verb === 'state' ? await tasks.setState(site, me, body) : verb === 'answer' ? await tasks.answer(site, me, body) : verb === 'comment' ? await tasks.comment(site, me, body)
               : verb === 'workspace' ? await tasks.newWorkspace(site, me, body) : verb.startsWith('workspace/') ? await tasks.workspaceDo(site, me, verb.slice(10), body) : verb === 'member' ? await tasks.member(site, me, body)
               : verb === 'edit' ? await tasks.edit(site, me, body) : verb === 'assign' ? await tasks.assign(site, me, body) : verb === 'archive' ? await tasks.archive(site, me, body) : verb === 'duplicate' ? await tasks.duplicate(site, me, body) : verb === 'time' ? (body.remove ? await tasks.removeTime(site, me, { entry: body.remove, confirm: body.confirm }) : await tasks.addTime(site, me, body)) : undefined;
             if (done === undefined) return json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") });
