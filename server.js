@@ -5381,6 +5381,10 @@ async function start() {
       const up = await cleaning.upgrade(HOME);
       if (up) { console.log('[cleaning] the template brought in line as @Shervin: ' + up.edited + ' areas and items now reference @todo and @ViewPerStart' + (up.said ? ', and the task says areas check themselves off' : '')); beat.at = 0; }
     })().catch(e => console.error('[cleaning] the template was not brought in line: ' + e.message));
+    // The form that connects a member's own domain (domainform.js; Shervin, 13 December, 7:45 pm): a tree that starts with
+    // @start, asks what the site needs, and gives the DNS records that point at this Render service; written once as @Shervin
+    await require('./domainform')({ pool, q, pub, born, log: line => console.log('[domain form] ' + line) }).write(HOME)
+      .then(done => { if (done) { console.log('[domain form] #' + done.root + ': ' + done.posts + ' posts written as @Shervin'); beat.at = 0; } }, e => console.error('[domain form] the form was not written: ' + e.message));
     await registry.order(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] the versions were not put in order: ' + e.message));
     // the types of link the presses of the thirty ideas write (Shervin, 8 December), found by the handles they were born with
     social.extend(Object.fromEntries(await Promise.all(Object.entries({ fewer: 'ShowFewer', repost: 'Reposted' }).map(async ([verb, h]) => [verb, await born.idOf(q, h).catch(() => 0)]))),
