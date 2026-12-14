@@ -46,7 +46,8 @@ const PEOPLE = ['Guests', 'TeamUsers', 'HomeOwners', 'Vendors', 'PhoneBook'];
 // what each app reads of each kind, by the keys the model gives its fields and choices (pmsmodel.js)
 const SECTIONS = {
   listings: { kinds: ['Listings'], choices: ['ListingTags', 'ListingType', 'Channels', 'PropertyType', 'RoomType'],      // (the room type: whether a channel that takes only some of them takes the listing, 13 December 2026)
-    fields: ['Nickname', 'Title', 'Picture', 'Address', 'City', 'State', 'Country', 'Bedrooms', 'Bathrooms', 'Accommodates', 'Active', 'Listed', 'BasePrice', 'Currency', 'AirbnbLink', 'BookingLink', 'VrboLink', 'CreatedAt', 'ChannelStatus'] },
+    fields: ['Nickname', 'Title', 'Picture', 'Address', 'City', 'State', 'Country', 'Bedrooms', 'Bathrooms', 'Accommodates', 'Active', 'Listed', 'BasePrice', 'Currency', 'AirbnbLink', 'BookingLink', 'VrboLink', 'CreatedAt', 'ChannelStatus',
+      'LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration'] },      // licensing (14 December 2026)
   people: { kinds: PEOPLE, choices: [], fields: ['FullName', 'Email', 'Phone', 'Picture', 'City', 'Country', 'Company', 'JobTitle', 'BusinessName'] },
   bookings: { kinds: ['Reservations'], choices: ['ReservationStatus', 'Channels'],
     fields: ['ConfirmationCode', 'GuestName', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount', 'Subtotal', 'TotalTaxes', 'AccommodationFare', 'CleaningFare', 'TotalPaid', 'HostPayout', 'Currency', 'BookedAt', 'Source'] }
@@ -1185,6 +1186,24 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     }
     return { L, out, seen };
   }
+  // What the PMS holds of a listing's licensing (guesty.js licenseOf; Shervin, 14 December 2026, 1:33 am): on the property, or
+  // where it holds none, on the first of its units that does. null where it holds nothing.
+  const LIC_PMS = ['LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration'];
+  const licPms = (o, us) => { const x = [o, ...us].find(u => LIC_PMS.some(k => u.f[k])); if (!x) return null; const f = x.f;
+    return { number: f.LicenseNumber || '', booking: f.BookingLicenseNumber || '', reg: f.BookingRegistration || '', expires: day(f.BookingLicenseExpires) || '', holder: f.BookingLicenseHolder || '', exempt: f.BookingLicenseExempt || '',
+      airbnb: String(f.AirbnbRegistration || '').split('\n').map(x => x.trim()).filter(Boolean) }; };
+  const bare = v => low(v).replace(/[^a-z0-9]/g, '');
+  // the team user or home owner whose name is the one the PMS gives (its words, in any order and case): one alone, or none
+  const holderNamed = (st, name) => { const want = words(name).sort().join(' '); if (!want) return null;
+    const hits = [...st.objs.values()].filter(p => (p.kind === 'TeamUsers' || p.kind === 'HomeOwners') && words(p.f.FullName || p.f.BusinessName || '').sort().join(' ') === want);
+    return hits.length === 1 ? hits[0] : hits.find(p => p.kind === 'HomeOwners') || hits[0] || null; };
+  // what the PMS would set where nothing is set yet: the city's number Booking.com was given, else the PMS's own; the
+  // provincial registration; Booking.com's expiry; the holder by name. And where something is set, what differs from it.
+  const licFrom = (st, g) => { if (!g) return null; const local = g.booking || g.number, fed = g.reg; if (!local && !fed) return null;
+    const p = g.holder ? holderNamed(st, g.holder) : null;
+    return { local, fed, localExp: g.expires, holder: p ? { h: p.handle, name: p.f.FullName || p.f.BusinessName || '@' + p.handle, kind: p.kind, email: p.f.Email || '', phone: p.f.Phone || '' } : null, named: g.holder || '' }; };
+  const licDiff = (t, from) => { if (!t || !t.holder || !from) return [];
+    return [['local', from.local], ['fed', from.fed]].filter(([k, v]) => v && bare(v) !== bare(t[k])).map(([k, v]) => ({ field: k, pms: v })); };
   const licState = (t, today) => {
     if (!t || !t.holder) return 'none';
     const soon = new Date(Date.parse(today + 'T00:00:00Z') + LIC_SOON * 86400000).toISOString().slice(0, 10), dates = [t.localExp, t.fedExp].filter(Boolean);
@@ -1199,9 +1218,9 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers)); return reads.get(by); };
     const { out, seen } = await licensesOf(st, props, readsOf);
     const who = id => { const p = st.objs.get(id); return p ? { h: p.handle, name: p.f.FullName || p.f.BusinessName || p.f.Company || p.f.Email || '@' + p.handle, kind: p.kind } : { h: '', name: Sx('SaySomeoneThisConnectionDoesNotHold', "Someone this connection does not hold"), kind: '' }; };
-    const sum = { total: 0, licensed: 0, missing: 0, soon: 0, expired: 0, unseen: 0 };      // (missing, not none: none says a member reads no connection)
+    const sum = { total: 0, licensed: 0, missing: 0, soon: 0, expired: 0, unseen: 0, differs: 0, exempt: 0, importable: 0, waiting: 0 };      // (missing, not none: none says a member reads no connection)
     const rows = props.filter(counts_).map(o => {
-      const t = out.get(o.id), state = licState(t, today), chans = channelsOf(o, units.get(o.id) || []);
+      const t = out.get(o.id), state = licState(t, today), chans = channelsOf(o, units.get(o.id) || []), g = licPms(o, units.get(o.id) || []), from = licFrom(st, g), differs = licDiff(t, from);
       const channels = LIC_CHANNELS.map(([key, label]) => {
         const name = [...chans.keys()].find(n => siteKey(n) === key), holder = name ? chans.get(name) : null, cid = name ? plan.byName.get(name) : null;
         if (!holder) return { key, name: label, on: false };
@@ -1210,10 +1229,12 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
         const looked = s && want.length && s.value === want.join(' ') ? { local: !!(s.num & 1) || !t.local, fed: !!(s.num & 2) || !t.fed, at: s.at } : null;
         return { key, name, on: true, state: at.state, why: at.why, page: page && page.url ? page.url : '', seen: looked || undefined };
       });
-      sum.total++; if (state === 'none') sum.missing++; else sum.licensed++; if (state === 'soon') sum.soon++; if (state === 'expired') sum.expired++;
+      sum.total++; if (state === 'none') sum.missing++; else sum.licensed++;
+      if (differs.length) sum.differs++; if (g && g.exempt) sum.exempt++; if (!(t && t.holder) && from) { if (from.holder) sum.importable++; else sum.waiting++; } if (state === 'soon') sum.soon++; if (state === 'expired') sum.expired++;
       if (t && t.holder && channels.some(c => c.on && c.seen && !(c.seen.local && c.seen.fed))) sum.unseen++;
       return { h: o.handle, t: titleOf(o) || '@' + o.handle, where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), room: plan.roomsOf(o).join(', '), state,
-        license: t && t.holder ? { holder: who(t.holder), local: t.local || '', localExp: t.localExp || '', fed: t.fed || '', fedExp: t.fedExp || '', email: t.email || '', phone: t.phone || '', at: t.at || '' } : null, channels };
+        license: t && t.holder ? { holder: who(t.holder), local: t.local || '', localExp: t.localExp || '', fed: t.fed || '', fedExp: t.fedExp || '', email: t.email || '', phone: t.phone || '', at: t.at || '' } : null, channels,
+        pms: g || undefined, from: from || undefined, differs: differs.length ? differs : undefined };
     }).sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' }));
     return { ok: true, today, soonDays: LIC_SOON, people: !!people, ...sum, percent: sum.total ? Math.round(sum.licensed / sum.total * 100) : null, can: !me.viaKey, rows };
   }
@@ -1288,6 +1309,23 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       if (chanOf(holder, name, plan).reset) cells.push({ listing: o.handle, channel: plan.byName.get(name) });
     }
     return cells.length ? chanTasksMake(site, me, plan, props, units, { cells }) : { made: 0 };
+  }
+  // Licenses brought in from the PMS (Shervin, 14 December 2026, 1:33 am): for each listing that counts and has no license yet,
+  // where its PMS holds a number and names a holder who is one of the team users or home owners: set as a member sets one,
+  // with the holder's email and phone. A license already set is never touched. Confirmed in a second step.
+  async function importLicenses(site, me, body = {}) {
+    const r = await licenses(me, { day: body.day });
+    if (!r || !r.ok || r.loading || r.none) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
+    const want = r.rows.filter(x => !x.license && x.from && x.from.holder);
+    if (body.confirmed !== true) return { ok: true, ask: true, will: want.length, waiting: r.rows.filter(x => !x.license && x.from && !x.from.holder).length };
+    let made = 0; const failed = [];
+    for (const x of want) {
+      const f = x.from, ok = v => v && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v : '';
+      try { const done = await setLicense(site, me, { listing: x.h, holder: f.holder.h, local: f.local, localExp: f.localExp, fed: f.fed, email: ok(f.holder.email), phone: f.holder.phone }); if (done.changed) made++; }
+      catch (e) { failed.push({ listing: x.t, why: e.message }); }
+    }
+    log('[licenses] member ' + me.id + ' brought in ' + made + ' licenses from the PMS' + (failed.length ? ', ' + failed.length + ' not' : ''));
+    return { ok: true, made, failed: failed.length ? failed : undefined };
   }
   async function setChannels(site, me, body = {}) {
     const { r, st } = await begin(me);
@@ -1488,6 +1526,6 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, importLicenses, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;

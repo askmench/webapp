@@ -180,7 +180,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const GUEST_COLUMNS = 'id fullName firstName lastName guestEmail guestOtherEmails guestPhone guestOtherPhones guestHometown address nationality preferredLanguage birthday gender tags notes goodToKnowNotes allergies interests dietaryPreferences returningGuest lastCommunicationDate marketingConsent';
   const TASK_COLUMNS = 'id taskTitle status type listing reservation scheduledFor endTime canStartAfter mustFinishBefore assignee';
   const CHANNEL_FIELDS = '_id platform', channelOnly = i => i && typeof i === 'object' ? { _id: i._id, id: i.id, platform: i.platform } : i;      // of a connection to a booking site, only which site it is
-  const LISTING_FIELDS = '_id accountId title nickname type active isListed listed tags propertyType roomType accommodates bedrooms beds bathrooms areaSquareFeet address timezone defaultCheckInTime defaultCheckOutTime publicDescription prices terms picture pictures amenities integrations owners mtl customFields checkInInstructions cleaning createdAt';
+  const LISTING_FIELDS = '_id accountId title nickname type active isListed listed tags propertyType roomType accommodates bedrooms beds bathrooms areaSquareFeet address timezone defaultCheckInTime defaultCheckOutTime publicDescription prices terms picture pictures amenities integrations owners mtl customFields checkInInstructions cleaning createdAt license propertyLicenseNumber';
   const reviews = r => { const d = r && (r.data || r); return Array.isArray(d) ? d : (d && (d.reviews || d.results)) || []; };
 
   /* ---------- Guesty's answers, in the one shape ---------- */
@@ -266,11 +266,45 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     }
     return [...by].map(([name, words]) => name + ': ' + words.join(', ')).join('\n');
   }
+  // A listing's licensing, as Guesty keeps it (Shervin, 14 December 2026, 1:33 am; read from both accounts that night):
+  //   propertyLicenseNumber, license.licenseNumber    the License number of its Owner & license page
+  //   integrations[bookingCom].bookingCom.license      what Booking.com was given: information.contentData [{ name, value }], the
+  //                                                    names its region's own (BC: Number, reg_num, F_Name, L_Name, Unit_Num ...;
+  //                                                    Los Angeles: home_sharing_number ...; San Francisco: number, expiration_date;
+  //                                                    an exemption: exempt_reg)
+  //   integrations[airbnb2].airbnb2.permits             Airbnb's regulations, { regulatoryBody, regulationType, status }: no numbers
+  // A field of an address (street, unit, postal code) is not a license number, nor is an approval.
+  function licenseOf(l) {
+    const out = {}, own = first(l.propertyLicenseNumber, pick(l, 'license', 'licenseNumber'));
+    if (typeof own === 'string' && own.trim()) out.number = own.trim().slice(0, 120);
+    for (const ig of list(l.integrations)) {
+      if (!ig || typeof ig !== 'object') continue;
+      const b = pick(ig, 'bookingCom', 'license'), p = pick(ig, 'airbnb2', 'permits');
+      if (b && typeof b === 'object' && !out.booking) {
+        out.booking = true;
+        for (const d of list(pick(b, 'information', 'contentData'))) {
+          if (!d || typeof d.name !== 'string') continue;
+          const v = typeof d.value === 'string' ? d.value.trim() : d.value === undefined || d.value === null || typeof d.value === 'object' ? '' : String(d.value); if (!v) continue;
+          const n = d.name.toLowerCase();
+          if (/exempt/.test(n)) out.exempt = v.slice(0, 120);
+          else if (/(^|_)f_?name$/.test(n)) out.first = v.slice(0, 60);
+          else if (/(^|_)l_?name$/.test(n)) out.last = v.slice(0, 60);
+          else if (/(^|_)reg_?num$/.test(n)) out.reg = v.slice(0, 120);
+          else if (/expir/.test(n)) out.expires = /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : undefined;
+          else if (/(street|unit|(^|_)u)_?num(ber)?$|zip|postal|street_?name|approval/.test(n)) continue;
+          else if (/num(ber)?$|license ?number|lic_?num/.test(n) && !out.bnumber) out.bnumber = v.slice(0, 120);
+        }
+      }
+      if (p && typeof p === 'object' && Array.isArray(p.regulations) && out.airbnb === undefined)
+        out.airbnb = p.regulations.filter(r => r && typeof r.regulatoryBody === 'string').map(r => [r.regulatoryBody, r.regulationType, r.status].filter(x => typeof x === 'string' && x).join(' ').slice(0, 120)).join('\n');
+    }
+    return out;
+  }
   // The values of the fields an operator added: Guesty cuts a long text short in `value` and gives it whole in `fullText`.
   const customValues = rows => list(rows).filter(x => x && typeof x === 'object').map(x => ({ id: first(x.fieldId, pick(x, 'customField', '_id'), pick(x, 'customField', 'id'), x._id, x.id), value: val(first(x.fullText, x.value)) })).filter(x => x.id);
   function listing(l) {
     if (l.unchanged) return { id: l._id, unchanged: true };
-    const a = l.address || {}, pd = l.publicDescription || {}, pr = l.prices || {}, tm = l.terms || {}, at = channelLinks(l), ci = l.checkInInstructions || {};
+    const a = l.address || {}, pd = l.publicDescription || {}, pr = l.prices || {}, tm = l.terms || {}, at = channelLinks(l), ci = l.checkInInstructions || {}, lic = licenseOf(l);
     const typed = String(l.type || '').toUpperCase(), parent = typed === 'MTL_CHILD' || l.mtl ? first(pick(l, 'mtl', 'p'), pick(l, 'mtl', 'parent'), pick(l, 'mtl', 'parentId'), l.parentId) : undefined;
     const told = v => typeof v === 'string' ? v : v && typeof v === 'object' ? first(v.instructions, v.text, v.description, v.type) : undefined;
     return { id: first(l._id, l.id), fields: { Title: l.title, Nickname: l.nickname, Active: l.active, Listed: first(l.isListed, l.listed), Address: a.full, Street: a.street, City: a.city, State: a.state, PostalCode: first(a.zipcode, a.zipCode), Country: a.country,
@@ -279,7 +313,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       CheckInInstructions: [told(ci.primaryCheckIn), told(ci.alternativeCheckIn), told(ci.notes)].filter(x => typeof x === 'string' && x.trim()).join('\n\n'), CleaningInstructions: pick(l, 'cleaning', 'instructions'),
       BasePrice: pr.basePrice, WeekendPrice: pr.weekendBasePrice, Currency: pr.currency, CleaningFee: pr.cleaningFee, SecurityDeposit: pr.securityDepositFee, ExtraPersonFee: pr.extraPersonFee, GuestsIncluded: pr.guestsIncludedInRegularFee,
       WeeklyFactor: pr.weeklyPriceFactor, MonthlyFactor: pr.monthlyPriceFactor, MinNights: tm.minNights, MaxNights: tm.maxNights, CancellationPolicy: typeof tm.cancellation === 'string' ? tm.cancellation : undefined,
-      Picture: picture(l.picture), Pictures: list(l.pictures).map(picture).filter(x => typeof x === 'string').slice(0, 80).join('\n'), AirbnbLink: at.airbnb, BookingLink: at.booking, VrboLink: at.vrbo, CreatedAt: l.createdAt, ChannelStatus: channelStates(l) || undefined },
+      Picture: picture(l.picture), Pictures: list(l.pictures).map(picture).filter(x => typeof x === 'string').slice(0, 80).join('\n'), AirbnbLink: at.airbnb, BookingLink: at.booking, VrboLink: at.vrbo,
+      LicenseNumber: lic.number, BookingLicenseNumber: lic.bnumber, BookingRegistration: lic.reg, BookingLicenseExpires: lic.expires, BookingLicenseHolder: [lic.first, lic.last].filter(Boolean).join(' ') || undefined,
+      BookingLicenseExempt: lic.exempt, AirbnbRegistration: lic.airbnb || undefined, CreatedAt: l.createdAt, ChannelStatus: channelStates(l) || undefined },
       options: { ListingType: [LISTING_TYPE[typed] || title(l.type)], PropertyType: [title(l.propertyType)], RoomType: [title(l.roomType)], ListingTags: words(l.tags), Amenities: words(l.amenities), Channels: list(l.integrations).map(i => channel(i && i.platform)) },
       links: { HomeOwners: list(l.owners).map(idOf), Listings: [parent] }, custom: customValues(l.customFieldValues || l.customFields) };
   }

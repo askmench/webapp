@@ -121,6 +121,15 @@ const FIELDS = [
   // Shervin, 13 December 2026, 7:25 pm: Channels said Hopper needs attention where Guesty says it is active and live. Where a
   // listing stands on each booking site is what its PMS says of that connection, not what its bookings suggest
   ['ChannelStatus', 'PMSChannelStatus', 'Channel Status', '🚦', 'text', 'Where a listing stands on each booking site it is connected to, as its PMS says: one line a site, its name, a colon and the PMS\'s own word for it.'],
+  // A listing's licensing, as its PMS keeps it (Shervin, 14 December 2026, 1:33 am: "go ahead with all those items proposed
+  // there, build them out, and sync all the data from Guesty"): read into Licenses, compared with what is set there
+  ['LicenseNumber', 'PMSLicenseNumber', 'License Number', '🪪', 'text', 'A listing\'s license number, as the Owner & license page of its PMS keeps it.'],
+  ['BookingLicenseNumber', 'PMSBookingLicenseNumber', 'Booking.com License Number', '🪪', 'text', 'The license number Booking.com was given for a listing: a city\'s business licence, say.'],
+  ['BookingRegistration', 'PMSBookingRegistration', 'Booking.com Registration Number', '🪪', 'text', 'The provincial or state registration number Booking.com was given for a listing.'],
+  ['BookingLicenseExpires', 'PMSBookingLicenseExpires', 'Booking.com License Expires', '📅', 'date', 'The day the license Booking.com was given for a listing expires, where it asks for one.'],
+  ['BookingLicenseHolder', 'PMSBookingLicenseHolder', 'Booking.com License Holder', '👤', 'text', 'The name Booking.com was given as the holder of a listing\'s license.'],
+  ['BookingLicenseExempt', 'PMSBookingLicenseExempt', 'Booking.com License Exemption', '🚫', 'text', 'The exemption a listing claims on Booking.com in place of a license number.'],
+  ['AirbnbRegistration', 'PMSAirbnbRegistration', 'Airbnb Registration', '🏛️', 'text', 'Where a listing\'s registration stands with each authority Airbnb asks about, one a line: the authority, the kind and its status.'],
   // a reservation
   ['ConfirmationCode', 'PMSConfirmationCode', 'Confirmation Code', '🎫', 'text', 'The code a booking is known by to the guest and the channel.'],
   ['Source', 'PMSSource', 'Source', '🧭', 'text', 'Where a booking came from, in the PMS\'s own words.'],
@@ -279,7 +288,8 @@ const PROFILE_LIST = [
       'CleaningFee', 'SecurityDeposit', 'ExtraPersonFee', 'GuestsIncluded', 'WeeklyFactor', 'MonthlyFactor', 'MinNights', 'MaxNights', 'CancellationPolicy', 'Picture', 'Pictures', 'AirbnbLink', 'BookingLink', 'VrboLink',
       'ListingTags', 'Amenities', 'Channels', 'CreatedAt',
       // a pricing tool's settings come last: a place the ledger gave a field is never changed, so new ones are added at the end
-      'MinPrice', 'MaxPrice', 'RecommendedBasePrice', 'PriceSync', 'PricesPushedAt', 'PricesRefreshedAt', 'PricingGroup', 'PricingSubgroup', 'ChannelStatus']],
+      'MinPrice', 'MaxPrice', 'RecommendedBasePrice', 'PriceSync', 'PricesPushedAt', 'PricesRefreshedAt', 'PricingGroup', 'PricingSubgroup', 'ChannelStatus',
+      'LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration']],
   ['PMSComplexProfile', 'PMS Complex Profile', '🏬', 'What a PMS holds about a building or a group of listings.', ['Title', 'Nickname', 'Tags']],
   ['PMSReservationProfile', 'PMS Reservation Profile', '🗓️', 'What a PMS holds about a booking: when, for whom, where it stands and what it is worth.',
     ['ConfirmationCode', 'ReservationStatus', 'Channels', 'Source', 'GuestName', 'CheckInDate', 'CheckOutDate', 'CheckIn', 'CheckOut', 'Nights', 'GuestsCount', 'Adults', 'Children', 'Infants', 'Pets', 'BookedAt', 'ConfirmedAt',

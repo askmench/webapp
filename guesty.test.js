@@ -272,5 +272,26 @@ function stub(c, routes) {
     assert.strictEqual(asked, 1);
   });
 
+  await test('a listing\'s licensing: its own number, what Booking.com was given, and Airbnb\'s registrations (14 December 2026)', async () => {
+    const g = guesty({}), shape = g.kinds.find(k => k.born === 'Listings').shape;
+    const bc = { _id: 'l1', propertyLicenseNumber: '26-162485', license: { licenseNumber: '26-162485' }, integrations: [
+      { platform: 'bookingCom', bookingCom: { license: { information: { variantId: 817, contentData: [
+        { name: 'CA_British_Columbia_Regional_R_reg_num', value: 'H087820831' }, { name: 'CA_British_Columbia_Regional_R_F_Name', value: 'Atousa' }, { name: 'CA_British_Columbia_Regional_R_L_Name', value: 'Shojaie' },
+        { name: 'CA_British_Columbia_Regional_R_Unit_Num', value: '1701' }, { name: 'British_Columbia_Regional_R_Street_number', value: '58' }, { name: 'CA_British_Columbia_Regional_R_Street_name', value: 'Keefer Place' },
+        { name: 'CA_British_Columbia_Regional_R_zip', value: 'V6B0B8' }, { name: 'CA_British_Columbia_Regional_R_Number', value: '26-162485' }] } } } },
+      { platform: 'airbnb2', airbnb2: { permits: { regulations: [{ regulatoryBody: 'vancouver', regulationType: 'registration', status: 'success' }, { regulatoryBody: 'canada', regulationType: 'tax_reporting', status: 'initial' }] } } }] };
+    const f = shape(bc).fields;
+    assert.deepStrictEqual([f.LicenseNumber, f.BookingLicenseNumber, f.BookingRegistration, f.BookingLicenseHolder, f.BookingLicenseExpires, f.BookingLicenseExempt, f.AirbnbRegistration],
+      ['26-162485', '26-162485', 'H087820831', 'Atousa Shojaie', undefined, undefined, 'vancouver registration success\ncanada tax_reporting initial']);
+    const la = shape({ _id: 'l2', integrations: [{ platform: 'bookingCom', bookingCom: { license: { information: { contentData: [{ name: 'US_CA_Los_Angeles_R_home_sharing_number', value: 'HSR26-000370' },
+      { name: 'US_CA_Los_Angeles_R_U_Number', value: '' }, { name: 'US_CA_Los_Angeles_R_Street_number', value: '137' }, { name: 'extended_home_sharing_approval_R', value: 'no' }, { name: 'US_CA_Los_Angeles_R_U_Number', value: '4' }] } } } }] }).fields;
+    assert.strictEqual(la.BookingLicenseNumber, 'HSR26-000370');
+    const sf = shape({ _id: 'l3', integrations: [{ platform: 'bookingCom', bookingCom: { license: { information: { contentData: [{ name: 'expiration_date', value: '2026-12-31' }, { name: 'number', value: 'STR-0007666' }] } } } }] }).fields;
+    assert.deepStrictEqual([sf.BookingLicenseNumber, sf.BookingLicenseExpires], ['STR-0007666', '2026-12-31']);
+    const ex = shape({ _id: 'l4', integrations: [{ platform: 'bookingCom', bookingCom: { license: { information: { contentData: [{ name: 'exempt_reg', value: 'Time share properties' }] } } } }] }).fields;
+    assert.deepStrictEqual([ex.BookingLicenseExempt, ex.BookingLicenseNumber], ['Time share properties', undefined]);
+    assert.strictEqual(shape({ _id: 'l5', integrations: [] }).fields.LicenseNumber, undefined);
+  });
+
   console.log(passed + ' Guesty tests passed' + (process.exitCode ? ', some failed' : ''));
 })();
