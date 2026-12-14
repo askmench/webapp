@@ -165,7 +165,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
 const WORDS = { HiddenApp: 0, BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIPacks: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, AIInstructions: 0, AISkills: 0, AIMemory: 0, AIKnowledge: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
-  LeftMenuEditor: 0, LeftMenuWidgets: 0, AIChats: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, Relaunch: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+  LeftMenuEditor: 0, LeftMenuWidgets: 0, AIChats: 0, MyData: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, Relaunch: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -696,22 +696,25 @@ async function aiChats(me, { before = '', n = 10 } = {}) {
   if (!all.length) return { ok: true, total: 0, rows: [], more: null };
   // the guides to connecting an agent (agents.js) reference the agent too, and are written in their writer's name: they reference @PartialAccess or @FullAccess, and are no chat
   const guides = Object.values(await born.idsOf(q, ['PartialAccess', 'FullAccess']).catch(() => ({}))).map(Number).filter(Boolean);
-  const START = `p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL)
+  // a conversation brought in from another service (mydata.js) is one of them: a post of theirs that carries an import's mark. It references no agent, and its answers are the posts it leads to
+  const imports = await myData.importIds(me).catch(() => []), mine = imports.length ? imports : [0];
+  const START = `p.creator = $1 AND p.body IS NOT NULL AND (${myData.BROUGHT('p', '$4')} OR (EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL)
     AND NOT EXISTS (SELECT 1 FROM mench.links r JOIN mench.posts o ON o.id = r.post_out WHERE r.post_in = p.id AND r.type = ANY($3::bigint[]) AND r.user_in IS NULL AND o.creator = ANY($2::bigint[]))
-    AND NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.post_in = p.id AND g.user_in = ANY('{${guides.join(',')}}'::bigint[]) AND g.user_out IS NULL AND g.post_out IS NULL)`;
-  const [c] = await q(`SELECT count(*)::int AS n FROM mench.posts p WHERE ${START}`, [me.id, all, REPLY]);
-  const rows = await q(`SELECT p.id, p.hashtag, p.body, (SELECT time FROM mench.chains c WHERE c.id = p.id) AS at FROM mench.posts p WHERE ${START} AND ($4::bigint = 0 OR p.id < $4) ORDER BY p.id DESC LIMIT $5`, [me.id, all, REPLY, from, most + 1]);
+    AND NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.post_in = p.id AND g.user_in = ANY('{${guides.join(',')}}'::bigint[]) AND g.user_out IS NULL AND g.post_out IS NULL)))`;
+  const [c] = await q(`SELECT count(*)::int AS n FROM mench.posts p WHERE ${START}`, [me.id, all, REPLY, mine]);
+  const rows = await q(`SELECT p.id, p.hashtag, p.body, (SELECT time FROM mench.chains c WHERE c.id = p.id) AS at FROM mench.posts p WHERE ${START} AND ($5::bigint = 0 OR p.id < $5) ORDER BY p.id DESC LIMIT $6`, [me.id, all, REPLY, mine, from, most + 1]);
   const page = rows.slice(0, most), under = new Map();
   if (page.length) for (const r of await q(`WITH RECURSIVE t AS (SELECT p.id AS root, p.id, 0 AS depth FROM mench.posts p WHERE p.id = ANY($1::bigint[])
         UNION ALL SELECT t.root, l.post_in, t.depth + 1 FROM t JOIN mench.links l ON l.post_out = t.id AND l.type = ANY($2::bigint[]) AND l.user_in IS NULL AND l.post_in IS NOT NULL WHERE t.depth < 12)
       SELECT t.root, count(DISTINCT x.id) FILTER (WHERE x.creator = ANY($3::bigint[]))::int AS answers, max(t.id) AS last, array_agg(DISTINCT x.creator) FILTER (WHERE x.creator = ANY($3::bigint[])) AS who
         FROM t JOIN mench.posts x ON x.id = t.id GROUP BY t.root`, [page.map(r => r.id), REPLY, all])) under.set(String(r.root), r);
+  const brought = imports.length && page.length ? await myData.broughtAmong(me, page.map(r => r.id)).catch(() => new Map()) : new Map();
   // its first line of words: the references a line starts with are left out (the agent it asks is shown beside it), and so is a line that is only a schedule
   const line = b => { for (const l of String(b || '').replace(/\u200b/g, '').split('\n')) { const t = l.trim().replace(/^(?:[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+[\s,]*)+/, '').trim(); if (t && !/^[\d*\/,\- ]+$/.test(t)) return t.slice(0, 160); } return ''; };
   return { ok: true, total: Number(c.n), more: rows.length > most ? String(page[page.length - 1].id) : null,
-    rows: page.map(r => { const u = under.get(String(r.id)) || { answers: 0, who: [] }, seen = new Map();
+    rows: page.map(r => { const b = brought.get(String(r.id)), u = b ? { answers: b.answers, who: b.who } : under.get(String(r.id)) || { answers: 0, who: [] }, seen = new Map();
       for (const id of u.who || []) { const a = appOf.get(Number(id)); if (a && !seen.has(a.handle)) seen.set(a.handle, { handle: a.handle, name: a.name, cover: a.cover || '' }); }
-      return { id: String(r.id), hashtag: r.hashtag, line: line(r.body) || '#' + r.hashtag, at: r.at, answers: u.answers, agents: [...seen.values()].slice(0, 4), more: Math.max(0, seen.size - 4) }; }) };
+      return { id: String(r.id), hashtag: r.hashtag, line: line(r.body) || '#' + r.hashtag, at: b && b.at ? new Date(b.at).toISOString() : r.at, answers: u.answers, agents: [...seen.values()].slice(0, 4), more: Math.max(0, seen.size - 4), brought: !!b || undefined }; }) };
 }
 async function createdBy(me, before, n, { only = '', noFiles = false } = {}) {      // only: 'users' or 'posts'; noFiles: a file a member sent is a user too, and Drive counts it among the files
   const from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0, most = Math.min(Math.max(Number(n) || 10, 1), 60);
@@ -975,6 +978,7 @@ const menuCount = require('./menucount')({
   agreements: async (site, me) => agreements.total(site, me),      // Agreements: the posts that ask for a signature which the member wrote or administers
   drive: async (site, me) => drive.total(me),      // Drive: the member's files and the sheets, documents and presentations they opened
   calendar: async (site, me, { day } = {}) => (await calendar.counts(site, me, day)).upcoming,      // the member's events that are not yet over on their day (Shervin, 13 December, 2:34 pm)
+  mydata: async (site, me) => myData.total(me),      // My Data: the conversations the member brought in from other AI services
   aichats: async (site, me) => (await aiChats(me, { n: 1 })).total,      // AI Chats: the conversations the member started with AI agents
   recentlycreated: async (site, me) => (await createdBy(me, 0, 1)).total,      // Recently Created: every user and post the member made
   workspaces: async (site, me) => pms.workspaceCount(me),      // Workspaces: the workspaces they belong to, their own included      // Genie Billing: invoices of their companies still to be paid
@@ -1919,7 +1923,7 @@ const appSeen = async (site, me, born, on) => {
 };
 const APPS_HOME = 6287, WAIT = { steps: () => Sx('SayWaitsForRecordingAReadersStepsAndAnswers0bhv', "Waits for recording a reader's steps and answers"), send: () => Sx('SayWaitsForScheduledSendingByEmailAndText', "Waits for scheduled sending by email and text"), pay: () => Sx('SayWaitsForPayPal9gmg', "Waits for PayPal"),
   power: () => Sx('SayWaitsForSuperpowersSinceItOpensOrChangesPriv2lay', "Waits for superpowers, since it opens or changes private values"), ai: () => Sx('SayWaitsForAKeyFromTheAIProvider8s11', "Waits for a key from the AI provider"), new: () => Sx('SayRegisteredOnTheOldLedgerWithoutAPageOfItsOwn', "Registered on the old ledger without a page of its own") };
-const APP_STATE = { aichats: ['live', 'self', () => Sx('SayTheConversationsYouStartedWithAIAgentsNewest8z97', "The conversations you started with AI agents, newest first")], credentials: ['live', 'self', () => Sx('SayYourCredentialsVaultEachOneLockedAndOpenedOn7o4n', "Your credentials vault: each one locked, and opened only for you")], recentlycreated: ['live', 'self', () => Sx('SayTheUsersAndPostsYouCreatedNewestFirst1nwa', "The users and posts you created, newest first")], fork: ['live', 'self', () => Sx('SayStartAMenchOfYourOwnTheOpenCodeAndOneFileWit8ko4', "Start a Mench of your own: the open code, and one file with the basic users every Mench needs")], relaunch: ['live', 'self', () => Sx('SayABriefingForWhoeverJoinsTheWorkWhatMenchIsIt7xwp', "A briefing for whoever joins the work: what Mench is, its rules, how an AI reads and writes it, and what is open")], allmodels: ['live', 'self', () => Sx('SayEveryAIModelOnMenchRankedPricesReleaseDatesI0k9v', "Every AI model on Mench, ranked: prices, release dates, Intelligence Index, latency, cost per task and Arena score")],
+const APP_STATE = { mydata: ['live', 'self', () => Sx('SayBringYourConversationsAndMemoryInFromOtherAI7ctn', "Bring your conversations and memory in from other AI services, and take what you have here out to them")], aichats: ['live', 'self', () => Sx('SayTheConversationsYouStartedWithAIAgentsNewest8z97', "The conversations you started with AI agents, newest first")], credentials: ['live', 'self', () => Sx('SayYourCredentialsVaultEachOneLockedAndOpenedOn7o4n', "Your credentials vault: each one locked, and opened only for you")], recentlycreated: ['live', 'self', () => Sx('SayTheUsersAndPostsYouCreatedNewestFirst1nwa', "The users and posts you created, newest first")], fork: ['live', 'self', () => Sx('SayStartAMenchOfYourOwnTheOpenCodeAndOneFileWit8ko4', "Start a Mench of your own: the open code, and one file with the basic users every Mench needs")], relaunch: ['live', 'self', () => Sx('SayABriefingForWhoeverJoinsTheWorkWhatMenchIsIt7xwp', "A briefing for whoever joins the work: what Mench is, its rules, how an AI reads and writes it, and what is open")], allmodels: ['live', 'self', () => Sx('SayEveryAIModelOnMenchRankedPricesReleaseDatesI0k9v', "Every AI model on Mench, ranked: prices, release dates, Intelligence Index, latency, cost per task and Arena score")],
   listings: ['live', 'self', () => Sx('SayEveryListingYourPMSConnectionsBroughtInFilte8jrc', "Every listing your PMS connections brought in, filtered by tag, with Genie turned on or off for one or many")],
   people: ['live', 'self', () => Sx('SayTheGuestsTeamOwnersVendorsAndContactsYourPMS5215', "The guests, team, owners, vendors and contacts your PMS connections brought in, each with their bookings and tasks")],
   reservations: ['live', 'self', () => Sx('SayTheBookingsOfTheListingsGenieIsOnForAsAListA7z9a', "The bookings of the listings Genie is on for, as a list and on a calendar")],
@@ -4432,7 +4436,7 @@ const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && 
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
 // (Who to Follow notes what it showed). A page with no line here fails health.test.js: a new app says what it reads.
-const PAGE_DATA = { backgroundview: '/api/background', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/workspaces', geniebilling: '/api/geniebilling', fork: '/api/fork', relaunch: '/api/relaunch', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
+const PAGE_DATA = { backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/workspaces', geniebilling: '/api/geniebilling', fork: '/api/fork', relaunch: '/api/relaunch', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
   whotofollow: null, namesearch: '/api/names?q=mench&kind=users', login: null, logout: null, stats: '/api/stats', apps: '/api/apps', about: '/api/about', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/chains', sourceduplicates: null,
   messages: '/api/messages', tasks: '/api/tasks', notifications: '/api/notifications', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
@@ -4612,8 +4616,17 @@ const FILE_KIND = { photo: 4260, video: 4258, audio: 4259 };   // @Image, @Video
 const kindOfFile = k => Number(k) === FILE_KIND.video ? 'video' : Number(k) === FILE_KIND.audio ? 'audio' : 'photo';
 // Agreements (agreements.js; Shervin, 12 December, 4:13 pm): the form that asks for a signature, and the signatures a post collected, for who wrote it or administers it
 const agreements = require('./agreements')({ pool, q, pub, LIMITS, OPEN, GRANTED, TITLE, isAdmin: me => isAdmin(me), manages: async (me, p) => !!(await tasks.adminOf(me, p).catch(() => false)), walkOf: (site, tag, who) => api.discover(site, tag, who), drive: () => drive, log: m => console.log(m) });
+// My Data (mydata.js; Shervin, 13 December, 4:29 pm): what a member brings in from other AI services, written as posts only they open, and its file kept sealed
+const myData = require('./mydata')({ pool, q, pub, keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), versions: a => ai.versions(a), get brief() { return ai.brief; } },
+  admin: me => isAdmin(me), fresh: me => isFresh(me), moved: () => { beat.at = 0; }, log: m => console.log(m) });
+const dataKept = new Map();                                // the files of imports a member sent to be kept: five a day
+function mayKeepData(id, kept = false, now = Date.now()) {      // kept: one was kept just now, and is counted
+  const log = (dataKept.get(id) || []).filter(t => now - t < 86400000);
+  if (kept) { if (dataKept.size > 5000) dataKept.clear(); dataKept.set(id, [...log, now]); return true; }
+  return log.length < 5;
+}
 // Drive (drive.js; Shervin, 12 December, 4:08 pm): a member's files and the sheets, documents and presentations they opened of a post
-const drive = require('./drive')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_KIND, TITLE, created: (me, before, n, only) => createdBy(me, before, n, { only, noFiles: true }), START: T.startUser, isAdmin: me => isAdmin(me), maySheet: async (me, p) => Number(p.creator) === me.id || isAdmin(me) || !!(await tasks.adminOf(me, p).catch(() => false)), log: m => console.log(m) });
+const drive = require('./drive')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_KIND, TITLE, data: (me, before, n) => myData.files(me, before, n), created: (me, before, n, only) => createdBy(me, before, n, { only, noFiles: true }), START: T.startUser, isAdmin: me => isAdmin(me), maySheet: async (me, p) => Number(p.creator) === me.id || isAdmin(me) || !!(await tasks.adminOf(me, p).catch(() => false)), log: m => console.log(m) });
 const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.user_out = u.id AND k.type = ${pub.INCLUDE} AND k.post_in IS NULL AND k.post_out IS NULL)`;
 const discover = require('./discover')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart'), sign: () => agreements.formId(), signature: body => agreements.compose(body) });      // walking a tree: start, next, skip, choose; once, or once per start
 // the task manager: tasks are posts that reference @todo, their states links of the four types under @TaskStatus (tasks.js)
@@ -4793,11 +4806,11 @@ const readRaw = req => new Promise((resolve, reject) => {        // a body as it
   req.on('end', () => size > 512000 ? reject(Object.assign(new Error('Too large'), { status: 413 })) : resolve(Buffer.concat(parts).toString('utf8')));
   req.on('error', reject);
 });
-const readJson = req => new Promise((resolve, reject) => {       // a body past 120 KB is read to its end and refused, so the answer still reaches the sender
+const readJson = (req, most = 120000) => new Promise((resolve, reject) => {       // a body past 120 KB (or what its address takes) is read to its end and refused, so the answer still reaches the sender
   let size = 0; const parts = [];
-  req.on('data', d => { size += d.length; if (size <= 120000) parts.push(d); });
+  req.on('data', d => { size += d.length; if (size <= most) parts.push(d); });
   req.on('end', () => {
-    if (size > 120000) return reject(Object.assign(new Error('Too large'), { status: 413, say: Sx('SayThatIsTooLongToSend', "That is too long to send") }));
+    if (size > most) return reject(Object.assign(new Error('Too large'), { status: 413, say: Sx('SayThatIsTooLongToSend', "That is too long to send") }));
     try { resolve(JSON.parse(Buffer.concat(parts).toString('utf8') || '{}')); } catch (e) { reject(Object.assign(new Error('Not JSON'), { status: 400, say: Sx('SayThatWasNotReadable', "That was not readable") })); }
   });
   req.on('error', reject);
@@ -5188,6 +5201,9 @@ async function start() {
     // Drive (drive.js; Shervin, 12 December): the app, the hidden link that remembers a post opened as a sheet, a document or a presentation, and those three apps placed under it, written once as @Shervin
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./drive').SPEC, log: line => console.log('[drive] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[drive] Drive: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; drive.reread(); } }, e => console.error('[drive] Drive was not written: ' + e.message));
+    // My Data (mydata.js; Shervin, 13 December, 4:29 pm): the app, the list of imports and the list of the imports whose file is kept, written once as @Shervin
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./mydata').SPEC, log: line => console.log('[mydata] ' + line) })
+      .then(made => { if (made.users || made.links) { console.log('[mydata] My Data: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; myData.reread(); } }, e => console.error('[mydata] My Data was not written: ' + e.message));
     // the app the old ledger called Present, which had no page until now: named as Shervin names it, and said what it is. Only where it is still as it was: a name or a description given by hand since stays
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, names: [['presentation', 'Present', 'Presentation']], log: line => console.log('[drive] ' + line) }).catch(e => console.error('[drive] the presentation was not renamed: ' + e.message));
     await registry.describe(pool, { domain: HOME.id, creator: HOME.id, said: [['presentation', "A post's whole tree as slides, one post a slide, to step through with the arrow keys or a swipe.", 'Shervin']], log: line => console.log('[drive] ' + line) }).then(() => drive.reread(), e => console.error('[drive] the presentation was not described: ' + e.message));
@@ -5783,12 +5799,14 @@ http.createServer(async (req, res) => {
       const [f] = await q(`SELECT u.id, u.creator FROM mench.users u WHERE u.cover LIKE '%/' || $1 AND ${IS_FILE} LIMIT 1`, [name]);
       const may = f && (Number(f.creator) === me.id || (await q(`SELECT 1 FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL
         AND (p.creator = $2 OR ${GRANTED('p', '$2')} OR ${OPEN.replace('$L', '$3')}) LIMIT 1`, [f.id, me.id, LIMITS])).length > 0);
-      if (!may) return no(404, Sx('SayNotFound', "Not found"));
+      const kept = !may && /\.(zip|json)$/.test(name) && await myData.fileMay(me, name);      // the file of an import (mydata.js): its member's alone
+      if (!may && !kept) return no(404, Sx('SayNotFound', "Not found"));
       await keys();
       const got = await media.openSealedFile(name, req.headers.range, b => siteKey.fileKey(keyring, b)).catch(() => null);
       if (!got) return no(404, Sx('SayNotFound', "Not found"));
       if (got.bad) { res.writeHead(416, { 'content-range': 'bytes */' + got.size }); return res.end(); }
-      const head = { 'content-type': got.type, 'content-length': got.end - got.start + 1, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff' };
+      const head = { 'content-type': got.type, 'content-length': got.end - got.start + 1, 'accept-ranges': 'bytes', 'cache-control': kept ? 'private, no-store' : 'private, max-age=3600', 'x-content-type-options': 'nosniff',
+        ...(kept ? { 'content-disposition': 'attachment; filename="import-' + name.slice(1, 13) + name.slice(name.lastIndexOf('.')) + '"' } : {}) };
       if (got.ranged) head['content-range'] = 'bytes ' + got.start + '-' + got.end + '/' + got.size;
       res.writeHead(got.ranged ? 206 : 200, head);
       if (req.method === 'HEAD') { got.stream.destroy(); return res.end(); }
@@ -5860,6 +5878,28 @@ http.createServer(async (req, res) => {
           console.log('[media] member ' + me.id + ' sent a ' + kept.kind + ' of ' + kept.bytes + ' bytes: ' + kept.name + (as.created ? ', written as user ' + as.id : ', which is user ' + as.id + ' already'));
           return json(res, 200, { ok: true, handle: as.handle, created: as.created, url: fileUrl(kept.url), kind: kept.kind, bytes: kept.bytes, sealed: kept.sealed || undefined });
         } catch (e) { if (e instanceof media.Refuse) return json(res, e.status, { ok: false, error: e.say }); throw e; }
+      }
+      if (req.method === 'POST' && url === '/api/mydata/file') {                      // My Data: the file of an import, as the body of the request. Kept sealed, and opened for its member alone
+        const refuse = (code, error) => { req.resume(); return json(res, code, { ok: false, error }); };
+        if (req.headers['x-mench'] !== 'upload' || req.headers['sec-fetch-site'] === 'cross-site') return refuse(400, Sx('SaySendTheFileFromThisSite', "Send the file from this site"));
+        if (!me || me.viaKey || me.viaLoop) return refuse(401, Sx('SaySignInFirst', "Sign in first"));
+        if (!media.on) return refuse(503, Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"));
+        if (!(await myData.owns(me, u.searchParams.get('import')))) return refuse(400, Sx('SayThatImportIsNotYours', "That import is not yours"));
+        if (!mayKeepData(me.id)) return refuse(429, Sx('SayFiveFilesADayAreKeptAtTheMostTryAgainTomorro8n6u', "Five files a day are kept at the most. Try again tomorrow"));
+        try {
+          await keys();
+          const kept = await media.takeData(req, 'https://' + site.host + await pathOf('Media'), { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) });
+          const r = await myData.fileKept(site, me, u.searchParams.get('import'), kept);
+          if (r.chains) { beat.at = 0; mayKeepData(me.id, true); }
+          console.log('[mydata] member ' + me.id + ' kept the file of an import, sealed: ' + kept.bytes + ' bytes');
+          return json(res, 200, { ok: true, bytes: kept.bytes });
+        } catch (e) { if (e instanceof media.Refuse) return json(res, e.status, { ok: false, error: e.say }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+      }
+      if (req.method === 'POST' && url === '/api/mydata/bring') {                     // My Data: a few conversations of an import, read in the member's own browser and written here. A larger body than most
+        if (!/application\/json/.test(req.headers['content-type'] || '')) { req.resume(); return json(res, 415, { error: Sx('SaySendJSON175d', "Send JSON") }); }
+        if (!me || me.viaKey || me.viaLoop) { req.resume(); return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") }); }
+        const body = await readJson(req, myData.MOST.body);
+        try { res.setHeader('cache-control', 'no-store'); return json(res, 200, await myData.bring(site, me, body)); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
       }
       if (req.method === 'POST' && url.startsWith('/api/pms/hook/')) {              // a call from a PMS (Guesty's webhooks): its own address for one connection, signed with that address's key. Nobody is signed in
         applayer.enter(await appDir.find('PMSImporter').catch(() => 0));      // what a connection's app sends in is the doing of Connectors
@@ -6217,6 +6257,12 @@ http.createServer(async (req, res) => {
           if (made.ok) console.log('[fork] made by member ' + me.id + ' under the postfix ' + made.postfix);
           res.setHeader('cache-control', 'no-store'); return json(res, made.ok ? 200 : 400, made);
         }
+        if (url === '/api/mydata') {                                                 // My Data: an import begun, what the ledger holds of it already, or one taken back (asked once more)
+          if (!me || me.viaKey || me.viaLoop) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
+          try { res.setHeader('cache-control', 'no-store');
+            return json(res, 200, body.begin ? await myData.begin(site, me, body.begin) : body.have ? await myData.have(site, me, body.have) : body.remove ? await myData.remove(site, me, body.remove) : { ok: false, error: Sx('SayThatWasNotReadable', "That was not readable") });
+          } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+        }
         if (url === '/api/vault') {                                                  // the member's own credentials: added, changed, removed, or one opened
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { res.setHeader('cache-control', 'no-store'); return json(res, 200, await vaultDo(site, me, body)); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
@@ -6463,6 +6509,7 @@ http.createServer(async (req, res) => {
         : name === 'agreements' ? (!me ? { signin: true } : rest.length ? await agreements.one(site, me, rest.join('/'), arg('by')) : await agreements.mine(site, me, { tab: arg('tab'), before: arg('before'), all: arg('all') === '1', n: arg('n') }))
         : name === 'drive' ? (!me ? { signin: true } : await drive.mine(me, { tab: arg('tab'), before: arg('before'), n: arg('n') }))
         : name === 'aichats' ? (!me ? { signin: true } : await aiChats(me, { before: arg('before'), n: arg('n') }))
+        : name === 'mydata' ? (!me || me.viaKey ? { signin: true } : await (rest[0] === 'chats' ? myData.chats(me, { before: arg('before'), n: arg('n') }) : rest[0] === 'memory' ? myData.memory(site, me) : rest[0] === 'chat' ? myData.conversation(site, me, arg('post')) : myData.state(site, me)).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))
         : name === 'created' ? (!me ? { signin: true } : await createdBy(me, arg('before'), arg('n')))
         : name === 'workspaces' ? (!me ? { signin: true } : await pms.workspaces(me, { find: arg('find') }))
         : name === 'geniebilling' ? (!me ? { signin: true } : await genieBilling.overview(site, me, { company: arg('company') }))

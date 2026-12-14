@@ -12,14 +12,21 @@ const Sx = require('./say');                                  // what the server
 const crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path');
 
 const MB = 1024 * 1024;
-const LIMIT = { photo: 25 * MB, video: 300 * MB, audio: 25 * MB };
+const LIMIT = { photo: 25 * MB, video: 300 * MB, audio: 25 * MB, data: 300 * MB };
 const KINDS = { jpg: ['photo', 'image/jpeg'], png: ['photo', 'image/png'], gif: ['photo', 'image/gif'], webp: ['photo', 'image/webp'], mp4: ['video', 'video/mp4'], mov: ['video', 'video/quicktime'], webm: ['video', 'video/webm'],
   weba: ['audio', 'audio/webm'], m4a: ['audio', 'audio/mp4'], ogg: ['audio', 'audio/ogg'] };      // a voice note: what a browser records (WebM or Ogg with Opus, MP4 with AAC)
 // A recording arrives in the same containers as a video, so the sender says that it is a voice note; it is then kept and
 // served as sound.
 const VOICE = { webm: 'weba', mp4: 'm4a', mov: 'm4a' };
+// The file of an import (mydata.js; Shervin, 13 December 2026): what another AI service exported for its member, a .zip
+// or a .json. Taken only where the sender says that is what it is (takeData), kept only sealed, and never shown in a
+// post: nothing that takes a photo or a video takes one of these.
+const DATA = { zip: ['data', 'application/zip'], json: ['data', 'application/json'] };
+const kindOf = ext => KINDS[ext] || DATA[ext];
+// what such a file is, by its first bytes: a .zip opens with PK and a .json with a bracket or a brace
+const sniffData = b => (b.length >= 4 && b.readUInt32BE(0) === 0x504B0304 ? 'zip' : /^[\[{]/.test(b.toString('utf8', 0, Math.min(b.length, 64)).replace(/^\ufeff/, '').trimStart()) ? 'json' : null);
 const NAME = /^[0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg)$/;
-const SEALED_NAME = /^s([0-9a-f]{64})\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg)$/;          // a sealed file: "s", a keyed fingerprint of its hash, its kind
+const SEALED_NAME = /^s([0-9a-f]{64})\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg|zip|json)$/;          // a sealed file: "s", a keyed fingerprint of its hash, its kind
 
 class Refuse extends Error { constructor(say, status = 400) { super(say); this.say = say; this.status = status; } }
 
@@ -146,19 +153,23 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
   const opened = () => { const s = at(); return s && openOf === s.bucket + '\n' + s.region ? open : null; };
 
   // The body of a request, written to a file of its own while it is hashed, and stopped the moment it is too large.
-  function receive(req, voice) {
+  function receive(req, voice, data) {
     return new Promise((resolve, reject) => {
       const tmp = path.join(os.tmpdir(), 'mench-up-' + crypto.randomBytes(12).toString('hex')), file = fs.createWriteStream(tmp, { mode: 0o600 });
-      let size = 0, ext = null, limit = LIMIT.video, head = Buffer.alloc(0), done = false;
+      let size = 0, ext = null, limit = data ? LIMIT.data : LIMIT.video, head = Buffer.alloc(0), done = false;
       const fail = e => { if (done) return; done = true; file.once('close', () => fs.unlink(tmp, () => {})); file.destroy(); req.resume(); reject(e); };      // the rest of the body is read and dropped, so the answer still reaches the sender
       const said = Number(req.headers['content-length'] || 0);
+      if (data && said > LIMIT.data) return fail(new Refuse(Sx('SayThatFileIsTooLargeToKeepUpToMBAreKept83pb', "That file is too large to keep: up to {} MB are kept", (LIMIT.data / MB)), 413));
       if (said > LIMIT.video) return fail(new Refuse(Sx('SayThatFileIsTooLargeAVideoCanBeUpToMB7q2e', "That file is too large: a video can be up to {} MB", (LIMIT.video / MB)), 413));
       req.on('data', d => {
         if (done) return;
         size += d.length;
         if (!ext && head.length < 16) {
           head = Buffer.concat([head, d]);
-          if (head.length >= 12) {
+          if (data && head.length >= 12) {
+            ext = sniffData(head);
+            if (!ext) return fail(new Refuse(Sx('SayThatIsNotAFileAnAIServiceExportsAZipOrAJson3ep3', "That is not a file an AI service exports: a .zip or a .json")));
+          } else if (head.length >= 12) {
             ext = sniff(head);
             if (voice) { ext = VOICE[ext] || ext; if (!ext || !KINDS[ext] || KINDS[ext][0] !== 'audio') return fail(new Refuse(Sx('SayThatIsNotAVoiceNoteThisSiteTakes', "That is not a voice note this site takes"))); }
             if (ext === 'heic') return fail(new Refuse(Sx('SayThatIsAHEICOrAVIFPictureWhichBrowsersDoNotSh02r9', "That is a HEIC or AVIF picture, which browsers do not show. Send it as a JPEG")));
@@ -166,7 +177,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
             limit = LIMIT[KINDS[ext][0]];
           }
         }
-        if (size > limit) return fail(new Refuse(Sx('SayThatFileIsTooLargeACanBeUpToMB09tj', "That file is too large: a {} can be up to {} MB", (KINDS[ext || 'mp4'][0]), (limit / MB)), 413));
+        if (size > limit) return fail(new Refuse(data ? Sx('SayThatFileIsTooLargeToKeepUpToMBAreKept83pb', "That file is too large to keep: up to {} MB are kept", (limit / MB)) : Sx('SayThatFileIsTooLargeACanBeUpToMB09tj', "That file is too large: a {} can be up to {} MB", (KINDS[ext || 'mp4'][0]), (limit / MB)), 413));
         if (!file.write(d)) { req.pause(); file.once('drain', () => req.resume()); }
       });
       req.on('error', fail); file.on('error', fail);
@@ -216,6 +227,13 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     if (!isOn()) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
     return store(await receive(req, voice), base, sealing);
   }
+  // The file of an import, sent as the body of a request: kept sealed or not at all, and named by a fingerprint that says
+  // nothing about it. Only the server opens it, for the member whose import it is (mydata.js, fileMay).
+  async function takeData(req, base, sealing) {
+    if (!isOn()) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
+    if (!sealing) throw new Refuse(Sx('SayTheFileCouldNotBeKeptTryAgain61r9', "The file could not be kept. Try again"), 500);
+    return store(await receive(req, false, true), base, sealing);
+  }
   const ivAt = block => { const iv = Buffer.alloc(16); iv.writeBigUInt64BE(BigInt(block), 8); return iv; };      // AES-CTR's counter at a 16-byte block
   // A voice note as sound alone, with its length written in (a recording made in a page carries none, so a player cannot
   // show how long it is) and nothing else the recorder wrote into it. Where the server has no ffmpeg it is kept as it came.
@@ -230,11 +248,11 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
   }
   async function store(got, base, sealing) {
     let { tmp, ext, size } = got;
-    if (KINDS[ext][0] === 'audio') ({ tmp, size } = await soundOnly(tmp, ext, size));
+    if (kindOf(ext)[0] === 'audio') ({ tmp, size } = await soundOnly(tmp, ext, size));
     if (sealing) {
       let sealedTmp = '';
       try {
-        const [kind, type] = KINDS[ext];
+        const [kind, type] = kindOf(ext);
         if (kind === 'photo') { const raw = await fs.promises.readFile(tmp), clean = CLEAN[ext] ? CLEAN[ext](raw) : raw; if (clean !== raw) await fs.promises.writeFile(tmp, clean); size = clean.length; }
         const sha = await hashOf(tmp), blind = sealing.name(sha), name = 's' + blind + '.' + ext;
         sealedTmp = tmp + '.sealed';
@@ -268,7 +286,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
   async function openSealedFile(name, range, key) {
     const m = SEALED_NAME.exec(name || '');
     if (!isOn() || !m) return null;
-    const type = KINDS[m[2]][1];
+    const type = kindOf(m[2])[1];
     let size;
     if (dir) { const st = await fs.promises.stat(path.join(dir, name)).catch(() => null); if (!st) return null; size = st.size; }
     else {
@@ -387,5 +405,5 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     finally { fs.unlink(tmp, () => {}); }
   }
 
-  return { get on() { return isOn(); }, take, takeBytes, takeSealed, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
+  return { get on() { return isOn(); }, take, takeBytes, takeSealed, takeData, DATA, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
 };

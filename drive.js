@@ -47,7 +47,7 @@ const SPEC = { users: [
   place: [[BORN.app, 'Forms', 0], [BORN.app, 'sheet', 1], [BORN.app, 'doc', 2], [BORN.app, 'presentation', 3], [BORN.app, 'Agreements', 4], ['RequiredIdeaInput', 'Forms']] };
 const N = Number;
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KIND, TITLE, isAdmin = () => false, maySheet = async () => false, created = async () => ({ users: 0, posts: 0, rows: [] }), START = 0, log = () => {} }) => {      // START: the id of @Start, which a post references to be a form
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KIND, TITLE, isAdmin = () => false, maySheet = async () => false, created = async () => ({ users: 0, posts: 0, rows: [] }), data = async () => ({ n: 0, rows: [] }), START = 0, log = () => {} }) => {      // data: the files of a member's imports that are kept (mydata.js)      // START: the id of @Start, which a post references to be a form
   const { Say } = pub;
   class Refuse extends Say {}
   async function write(work) {                               // one change, under the ledger's writer lock
@@ -117,8 +117,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
   async function mine(me, { tab = '', before = '', n = 30 } = {}) {
     const k = await known(), most = Math.min(Math.max(N(n) || 30, 1), 60), from = /^\d{1,18}$/.test(String(before || '')) ? N(before) : 0;
     const kinds = Object.values(FILE_KIND), want = String(tab || '').toLowerCase(), one = k.byKey.get(want);
-    const made = want === 'users' || want === 'posts' ? want : '', mineToo = made || (!one && want !== 'files');
-    const tabs = [{ key: 'users', n: 0 }, { key: 'posts', n: 0 }, { key: 'files', n: 0 }, ...k.apps.map(a => ({ key: a.key, handle: a.handle, name: a.name, cover: a.cover, n: 0 }))];
+    const made = want === 'users' || want === 'posts' ? want : '', onData = want === 'data', mineToo = made || (!one && want !== 'files' && !onData);
+    const tabs = [{ key: 'users', n: 0 }, { key: 'posts', n: 0 }, { key: 'files', n: 0 }, { key: 'data', n: 0 }, ...k.apps.map(a => ({ key: a.key, handle: a.handle, name: a.name, cover: a.cover, n: 0 }))];
     const own = await created(me, from, most, made).catch(() => ({ users: 0, posts: 0, rows: [] }));      // their own users and posts: counted always, listed in their folders and under everything
     tabs[0].n = N(own.users); tabs[1].n = N(own.posts);
     if (k.type) for (const r of await q(`SELECT l.num, count(*)::int AS n FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL GROUP BY l.num`, [k.type, me.id])) {
@@ -130,22 +130,27 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     if (MYFORMS) { const [c] = await q(`SELECT count(*)::int AS n, count(*) FILTER (WHERE p.creator = $1)::int AS own ${MYFORMS}`, [me.id]); tabs.find(t => t.key === 'forms').n = c.n; ownForms = c.own; }
     const FILES = `FROM mench.links f JOIN mench.users u ON u.id = f.user_out WHERE f.user_in = ANY($2) AND f.type = ${INCLUDE} AND f.post_in IS NULL AND f.post_out IS NULL AND u.creator = $1`;
     tabs[2].n = N((await q(`SELECT count(DISTINCT u.id)::int AS n ${FILES}`, [me.id, kinds]))[0].n);
+    // The files of what the member brought in from other AI services (mydata.js; Shervin, 13 December): each import whose
+    // file is kept, sealed. An import is a user of theirs too, so it is counted once in the total.
+    const kept = await data(me, onData ? from : 0, most + 1).catch(() => ({ n: 0, rows: [] }));
+    tabs[3].n = N(kept.n) || 0;
     const rows = [];
+    if (onData) rows.push(...kept.rows.map(r => ({ id: String(r.id), kind: 'data', handle: r.handle, name: r.name, provider: r.provider, url: r.url, bytes: r.bytes, at: r.at })));
     if (mineToo) rows.push(...own.rows.map(r => r.kind === 'user' ? { id: r.id, kind: 'user', handle: r.handle, name: r.name, cover: r.cover, at: r.at } : { id: r.id, kind: 'post', hashtag: r.hashtag, title: r.line, at: r.at }));
     if (MYFORMS && onForms) rows.push(...(await q(`SELECT p.id, p.hashtag, ${TITLE('p.body')} AS title, (SELECT time FROM mench.chains c WHERE c.id = p.id) AS at,
         (SELECT max(l.id) FROM mench.links l WHERE l.type = ${N(k.type) || 0} AND l.user_in = $1 AND l.post_in = p.id AND l.num = ${formsApp.id} AND l.user_out IS NULL AND l.post_out IS NULL) AS cut
         ${MYFORMS} AND ($2::bigint = 0 OR p.id < $2) ORDER BY p.id DESC LIMIT $3`, [me.id, from, most + 1]))
       .map(r => ({ id: String(r.id), kind: 'forms', app: { handle: formsApp.handle, name: formsApp.name, cover: formsApp.cover }, hashtag: r.hashtag, title: r.title || '#' + r.hashtag, at: r.at, cut: r.cut ? String(r.cut) : null })));      // cut: the member's own shortcut to it, if they opened it: that is what can be taken out
-    if (k.type && want !== 'files' && !made && !onForms) rows.push(...(await q(`SELECT l.id, l.num, p.hashtag, ${TITLE('p.body')} AS title, (SELECT time FROM mench.chains c WHERE c.id = l.id) AS at
+    if (k.type && want !== 'files' && !made && !onForms && !onData) rows.push(...(await q(`SELECT l.id, l.num, p.hashtag, ${TITLE('p.body')} AS title, (SELECT time FROM mench.chains c WHERE c.id = l.id) AS at
         FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_out IS NULL AND ($3::bigint = 0 OR l.id < $3) AND ($4::bigint = 0 OR l.num = $4) AND l.num = ANY($5)
         ORDER BY l.id DESC LIMIT $6`, [k.type, me.id, from, one ? one.id : 0, k.apps.map(a => a.id), most + 1]))
       .map(r => { const a = k.byId.get(N(r.num)); return { id: String(r.id), kind: a.key, app: { handle: a.handle, name: a.name, cover: a.cover }, hashtag: r.hashtag, title: r.title || '#' + r.hashtag, at: r.at }; }));
-    if (!one && !made) rows.push(...(await q(`SELECT DISTINCT ON (u.id) u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, f.user_in AS grp, (SELECT time FROM mench.chains c WHERE c.id = u.id) AS at
+    if (!one && !made && !onData) rows.push(...(await q(`SELECT DISTINCT ON (u.id) u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, f.user_in AS grp, (SELECT time FROM mench.chains c WHERE c.id = u.id) AS at
         ${FILES} AND ($3::bigint = 0 OR u.id < $3) ORDER BY u.id DESC LIMIT $4`, [me.id, kinds, from, most + 1]))
       .map(r => ({ id: String(r.id), kind: 'file', file: kindOf[String(r.grp)] || 'photo', handle: r.handle, name: r.name, url: /^https?:\/\/|^\//.test(r.cover) ? r.cover : '', about: r.about, at: r.at })));
     rows.sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : BigInt(b.id) < BigInt(a.id) ? -1 : 0));
     const page = rows.slice(0, most);
-    return { ok: true, tab: one ? one.key : want === 'files' ? 'files' : made, tabs, total: tabs.reduce((s, t) => s + t.n, 0) - ownForms, rows: page, more: page.length && (rows.length > most || (mineToo && own.more)) ? page[page.length - 1].id : null };
+    return { ok: true, tab: one ? one.key : want === 'files' ? 'files' : onData ? 'data' : made, tabs, total: tabs.reduce((s, t) => s + t.n, 0) - ownForms - tabs[3].n, rows: page, more: page.length && (rows.length > most || (mineToo && own.more)) ? page[page.length - 1].id : null };
   }
   const total = async me => { const d = await mine(me, { n: 1 }); return d.total; };
 

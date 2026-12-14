@@ -30,6 +30,7 @@ const KINDS = {
   agreements: 'total',      // Agreements: the posts that ask for a signature which the member wrote or administers (Shervin, 12 December, 4:13 pm)
   drive: 'total',      // Drive: the member's files and the sheets, documents and presentations they opened (Shervin, 12 December, 4:08 pm)
   calendar: 'total',        // the member's upcoming events, those still running included: the same number the Calendar opens on (Shervin, 13 December, 2:34 pm)
+  mydata: 'total',       // My Data: the conversations the member brought in from other AI services (Shervin, 13 December, 4:29 pm)
   aichats: 'total',      // AI Chats: the conversations the member started with AI agents (Shervin, 12 December, 4:44 pm)
   recentlycreated: 'total',      // Recently Created: every user and post the member made (Shervin, 12 December, 2:14 pm)
   workspaces: 'total',      // Workspaces: the workspaces they belong to, their own included (Shervin, 11 December, 6:57 pm)
@@ -65,6 +66,7 @@ const MEANS = {
   agreements: () => Sx('SayPostsOfYoursThatAskForASignature', "Posts of yours that ask for a signature"),
   drive: () => Sx('SayFilesSheetsDocumentsAndPresentationsInYourDr4966', "Files, sheets, documents and presentations in your Drive"),
   calendar: () => Sx('SayYourUpcomingEventsThoseStillRunningIncluded5phy', "Your upcoming events, those still running included"),
+  mydata: () => Sx('SayConversationsYouBroughtInFromOtherAIServices8psq', "Conversations you brought in from other AI services"),
   aichats: () => Sx('SayConversationsYouStartedWithAIAgents5vpb', "Conversations you started with AI agents"),
   recentlycreated: () => Sx('SayUsersAndPostsYouCreated', "Users and posts you created"),
   workspaces: () => Sx('SayProjectsYouBelongToYourOwnIncluded3v8n', "Projects you belong to, your own included"),

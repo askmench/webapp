@@ -525,6 +525,7 @@ A member adds a file in the composer: the Upload button (named by `@FileUpload`)
 - **What is taken out.** The server removes from every JPEG, PNG and WebP what the camera wrote beside the picture: where it was taken, on which device, when, comments. Which way up a JPEG is stays. A video is kept as sent: its own record of where it was filmed is **not** removed.
 - **Its name is its hash.** A file is kept as `<SHA-256 of its bytes>.<ext>`, taken after the cleaning above, so anyone can check that a file is the one its user says it is.
 - **Where it is kept.** An S3 bucket: the bucket of the AWS connection the home site uses (see "The connection a site uses"). With no such connection uploads are off and the button is not shown; nothing is read from the server's settings. A connection should name the bucket the files are already in: the ones kept before stay where they are. If the bucket hands its files to anyone who asks, the user's cover is the bucket's own address. If it keeps them closed, the cover is `https://<site>/media/<name>`, which passes each reader on to the file for an hour.
+- **A file that is neither a photo nor a video.** My Data keeps the file a member was given by another AI service: a `.zip` or a `.json`, up to 300 MB (`takeData`). It is known by its first bytes like every other file, and it is kept sealed or not at all: AES-256-CTR under a key made from the site key, named `s` and a keyed fingerprint of its hash, so its name says nothing of what is in it. It is never given an open name, never shown in a post, and the server opens it for the member who sent it alone, as a download. See "My Data".
 
 | Setting | Default | |
 |---|---|---|
@@ -1050,6 +1051,37 @@ Asked by Shervin on 12 December 2026 (`drive.js`). Drive is one page for a membe
 - **In the left menu**: the latest eight at the foot, above Recently Created (`['AIChats', 'foot']` in `leftmenu.js`), for a signed-in member on every page but the home page. A site or a member leaves it out as any entry, asked once more, and puts it back from the page.
 - **The plus** opens the writing window with the reference to all the member's agents (`@AllAIAgents`, by the handle it has today) already in it.
 - **The page** has two sections: every chat, and the agents themselves, each leading to the talk kept with it in Messages.
+### My Data
+
+`@MyData` at `/mydata` (Shervin, 13 December 2026, 4:29 pm): what a member has at other AI services, brought onto the ledger, and what they have here, written out for those services. For any member who is signed in. Nothing here asks an AI anything: an import costs its member nothing.
+
+**Bringing in.** The services stand in a list, the ones the member has connected first (`ai.mine`), each with the steps its own help pages give for asking for an export. The file is read in the member's own browser (`web/mydata.js`): a `.zip` is opened where it lies and each list in it read one conversation at a time, so a file of hundreds of megabytes is never held whole and never sent whole. What it reads, each by its shape:
+
+| Service | File | What is read |
+|---|---|---|
+| ChatGPT | `conversations.json`, or `conversations-000.json` and on | each conversation along the branch its member last saw; what they told it to do; what it remembered |
+| Claude | `conversations.json`, `projects.json`, `memories.json` | conversations; a project's documents and instructions; memory |
+| Grok | `prod-grok-backend.json` | conversations |
+| Gemini | Takeout, My Activity, Gemini Apps, as JSON | one prompt with its answer a record, by time and not by chat: a day of them is kept as one conversation |
+| any | a list of `{ messages: [{ role, content }] }` | conversations, under the service whose panel it was dropped on |
+
+What is in the file is said before anything is written, and what the ledger holds already is passed over, so the same file chosen again goes on from where it stopped. Then it is sent a few conversations at a time (`POST /api/mydata/bring`, up to 700 KB), the conversation last spoken in last, so it is the newest here as it was there.
+
+**On the ledger** (`mydata.js`), all of it limited to its member with `;@` naming themselves:
+
+- **An import** is a user its member makes, placed under `@DataImports`. The value of that link is the service and a keyed fingerprint of the file.
+- **A conversation** is a post of the member's that references the import with a mark and leads to its messages in order. The mark is `c:`, a keyed fingerprint of the service's own id for the conversation (the id itself is not written), and the second it began. Each message is a post: the member's written by the member, the service's written in the name of its AI app (`writeOne` with `as`). A message longer than 12,000 characters goes on in the next post, and a conversation of more than 400 posts goes on as a further part.
+- **The post itself references no AI app.** It asks nothing, so nothing that looks for what a member asked an agent (Messages, `ai.wake`) takes it for that. AI Chats lists it by its mark.
+- **Words from outside are made inert.** A word joiner after every `@` and `#` keeps the grammar from reading a name into them, and the limit stands on the second line, before any block of code in the message can open. A post that comes back from the writer without its limit takes the whole change back.
+- **Memory** is a post a line, each referencing `@AIMemory`; **instructions** reference `@AIInstructions` and are brought in only when ticked; **a project's document** is a post that leads to its parts of 2,000 characters, and references `@AIKnowledge` when its member says agents may draw on it. From then on the harness tells them as it tells any other (`brief.js`): a limited one only to an agent answering a post that is its member's alone.
+- **The file** is kept sealed in the site's file store (`media.takeData`: AES-256-CTR under a key made from the site key, named by a keyed fingerprint), up to 300 MB, five a day. The import is placed under `@DataFiles` with the file's address as the value. It opens for its member alone, as a download, and Drive lists it in its own folder.
+
+**Reading and going on.** A conversation that was brought in opens at `/mydata?chat=<hashtag>` as who said what. Under it stand the agents the member has connected: pressing one opens the writing window on a post that names the agent, is limited to the member, and leads to the conversation. The agent is then given the whole of it (`treeOf`), whichever service it came from, and its answer keeps the limit.
+
+**Limits.** 5,000 posts a day for a member, 500 in an account's first days, 100,000 for an administrator (`MOST.day`). The day is counted from the ledger: every post limited to its member that the member wrote in the last 24 hours, a conversation's own post among them, so what the page says it wrote, what the day counts and what taking it back voids are one number. Taking an import back is asked once more and then voids its posts a hundred or so at a time, and last the import's own user; the ledger keeps the chains, as it keeps every chain.
+
+**Taking out.** The member's conversations with agents, those held here and those brought in, are written in the browser as a `.zip` in the shape of a ChatGPT export or of a Claude export (`conversations.json`), or as one Markdown document; what they asked AIs to remember and to do, as a few lines to paste. Gemini's own import takes either `.zip`; Claude's takes the pasted memory. `GET /api/mydata/chats` and `/api/mydata/memory` are what the page reads.
+
 ### How long a model has been out
 
 Asked by Shervin on 13 December 2026. In New Post, the models under each AI app are listed with the most recently released first, and each says how long it has been out on the left of its information icon: "New" on its first day, then days (`1D`, `2D`), months from a month on (`1M`, `2M`) and years from a year on (`1Y`, `2Y`), counted on the calendar. Hovering over it shows the exact date. All Models shows the same age in its release column. The day is the ledger's own: `@ReleasedOn`'s link to the version, written from Artificial Analysis, else from the maker's list, else from the days looked up by hand in `models.js` (`RELEASED`), which are written once as @Shervin for versions that have none. Days count from the start of the release day (UTC). All Models lists rank, model, total score, release day, Arena score and prices; the Intelligence Index, Best Answer, cost per task, latency and output speed were taken out, since no model had any of them. Pressing a column's name orders the list by it.

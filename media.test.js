@@ -69,6 +69,27 @@ const req = (body, headers = {}) => Object.assign(Readable.from([body]), { heade
   ok('a connection that names no bucket keeps no files', led.on === false);
   const both = require('./media.js')({ env: { AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test' }, store: () => conn });
   ok('and a key in the settings does not stand in where no connection keeps files', both.on === false && await both.where(name) === null);
+  // The file of an import (mydata.js; Shervin, 13 December 2026): a .zip or a .json another AI service exported. Taken only
+  // where it is sent as one, kept sealed or not at all, and never by what takes a photo or a video.
+  {
+  const sealing = { name: sha => crypto.createHash('sha256').update('name:' + sha).digest('hex'), key: name => crypto.createHash('sha256').update('key:' + name).digest() };
+  const turned = async work => { try { await work(); return false; } catch (e) { return e instanceof media.Refuse; } };
+  const zip = Buffer.concat([Buffer.from([0x50, 0x4b, 3, 4]), Buffer.from('an export made up for this test, ' + 'x'.repeat(4000))]);
+  const kept = await media.takeData(req(zip), 'https://site.test/uploads', sealing);
+  ok('an export is kept sealed, as data, under a name that says nothing of it', kept.sealed === true && kept.kind === 'data' && kept.type === 'application/zip' && kept.bytes === zip.length && /^s[0-9a-f]{64}\.zip$/.test(kept.name) && kept.url === 'https://site.test/uploads/' + kept.name
+    && !kept.name.includes(crypto.createHash('sha256').update(zip).digest('hex')));
+  const lying = fs.readFileSync(path.join(dir, kept.name));
+  ok('what lies in the store is not what was sent', lying.length === zip.length && !lying.includes('an export made up'));
+  const opened = await media.openSealedFile(kept.name, '', sealing.key), back = []; for await (const c of opened.stream) back.push(c);
+  ok('and it opens whole again with its key', Buffer.concat(back).equals(zip) && opened.type === 'application/zip' && opened.size === zip.length);
+  const j = await media.takeData(req(Buffer.from('﻿  [{"a":1}]' + ' '.repeat(40))), 'https://site.test/uploads', sealing);
+  ok('a .json is taken too, by how it opens', /^s[0-9a-f]{64}\.json$/.test(j.name) && j.type === 'application/json');
+  ok('a picture, a page or plain words sent as an export are refused', await turned(() => media.takeData(req(Buffer.from('GIF89a' + 'x'.repeat(60))), 'https://site.test/uploads', sealing)) && await turned(() => media.takeData(req(Buffer.from('<!doctype html><html>' + 'x'.repeat(60))), 'https://site.test/uploads', sealing))
+    && await turned(() => media.takeData(req(Buffer.from('only some words, nothing that was exported')), 'https://site.test/uploads', sealing)));
+  ok('an export is never kept unsealed', await turned(() => media.takeData(req(zip), 'https://site.test/uploads', null)));
+  ok('and what takes a photo or a video takes no export', await turned(() => media.take(req(zip), 'https://site.test/uploads')) && await turned(() => media.takeSealed(req(zip), 'https://site.test/uploads', sealing)) && await turned(() => media.takeBytes(zip, 'https://site.test/uploads')));
+  ok('its name is a sealed file\'s, never an open one\'s', media.SEALED_NAME.test(kept.name) && !media.NAME.test(kept.name.slice(1)) && await media.where(kept.name.slice(1)) === null);
+  }
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(n + ' media checks passed');
 })().catch(e => { console.error(e); process.exit(1); });
