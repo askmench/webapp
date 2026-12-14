@@ -6697,7 +6697,8 @@ http.createServer(async (req, res) => {
         return res.end();
       }
       if (name === 'pms') {                                                           // PMS Importer: the PMSs, a member's own connections, and a preview as far as it has come
-        try { return json(res, 200, rest[0] === 'report' ? await pms.report(site, me, arg('connection')) : rest[0] === 'objects' ? await pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')) : rest[0] === 'occupancy' ? await pms.occupancy(site, me, { tag: arg('tag'), syncing: arg('syncing'), fresh: arg('fresh') }) : rest[0] === 'companies' ? await pms.companies(site, me, arg('q')) : { ...(await pms.state(site, me)), where: cameAt(req), loops: me ? await loopsNaming(me).catch(() => ({})) : {}, uses: await usesSaid(site, me).catch(() => null) }); }
+        try { return json(res, 200, rest[0] === 'licensefields' ? await pms.licenseFields(site, me, arg('connection'))      // what the PMS's listings say of licensing, to an administrator (14 December 2026)
+          : rest[0] === 'report' ? await pms.report(site, me, arg('connection')) : rest[0] === 'objects' ? await pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')) : rest[0] === 'occupancy' ? await pms.occupancy(site, me, { tag: arg('tag'), syncing: arg('syncing'), fresh: arg('fresh') }) : rest[0] === 'companies' ? await pms.companies(site, me, arg('q')) : { ...(await pms.state(site, me)), where: cameAt(req), loops: me ? await loopsNaming(me).catch(() => ({})) : {}, uses: await usesSaid(site, me).catch(() => null) }); }
         catch (e) {
           if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
           if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
