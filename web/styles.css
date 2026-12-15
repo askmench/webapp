@@ -4736,3 +4736,30 @@ button.automore:hover { background: none; }
   article.post[data-go]:has(.emb[data-go]:hover), .now:has(.emb[data-go]:hover) { background: none; }
 }
 @media (hover: none) { .post:hover, .rel:hover { background: none; } }      /* a phone's touch leaves no shade behind on a row it did not open */
+/* ---------- Mench for Chrome (14 December 2026): the app's page, and the window a browser is connected in ---------- */
+.cx { padding: 4px 16px 40px; display: grid; gap: 22px; }
+.cxhero { display: flex; align-items: center; gap: 16px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--soft); }
+.cxhero h2 { margin: 0 0 4px; font-size: 22px; }
+.cxhero p { margin: 0; color: var(--muted); }
+.cxlogo { flex: none; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--ink); color: var(--bg); font-size: 28px; }
+.cxlogo.small { width: 36px; height: 36px; border-radius: 11px; font-size: 18px; }
+.cxlogo i, .cxlogo .ic { width: 1em; height: 1em; }
+.cxfeat { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.cxfeat li { display: flex; gap: 14px; align-items: flex-start; }
+.cxfeat b { display: block; }
+.cxfeat small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+.cxfi { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); }
+.cxstate { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); }
+.cxstate > span { flex: 1; min-width: 200px; } .cxstate > .ic, .cxstate > i { color: var(--green); }
+.cxsec { display: grid; gap: 10px; margin: 0; }
+.cxsec h2 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+.cxdl { width: fit-content; }
+.cxsteps { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.cxsteps b { font-weight: 600; }
+.cxlist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; }
+.cxrow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.cxrow + .cxrow { border-top: 1px solid var(--line); }
+.cxb { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); }
+.cxw { flex: 1; min-width: 0; display: grid; } .cxw b, .cxw small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cxname { display: grid; gap: 6px; font-weight: 500; }
+.cxpair, .cxdone { margin: 8px 16px 40px; }

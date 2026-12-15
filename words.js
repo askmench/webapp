@@ -78,7 +78,7 @@ function sources(root) {
 }
 // The part of the site a source of the server answers for. Its texts are listed under "what the server answers", those
 // of a file with a subject of its own under that subject.
-const SERVER_ABOUT = { publish: 'writing a post', manage: 'managing', tasks: 'tasks', social: 'likes, saves and follows', ai: 'AI apps', discover: 'focus', media: 'photos and videos', profiles: 'profiles',
+const SERVER_ABOUT = { browserext: 'Mench for Chrome', publish: 'writing a post', manage: 'managing', tasks: 'tasks', social: 'likes, saves and follows', ai: 'AI apps', discover: 'focus', media: 'photos and videos', profiles: 'profiles',
   pms: 'connectors', pmsimport: 'connectors', guesty: 'connectors', pricelabs: 'connectors', pmsmodel: 'connectors', connectors: 'connectors', apiv1: 'the API', mcp: 'AI agents', oauth: 'AI agents', agents: 'AI agents',
   notify: 'notifications', calendar: 'the calendar', health: 'test cases', cron: 'loops', fonts: 'fonts and sizes', ranges: 'ranges of time', mail: 'email', leftmenu: 'the left menu', relaunch: 'the relaunch' };
 const serverPart = file => { const about = SERVER_ABOUT[String(file).replace(/^.*\//, '').replace(/\.js$/, '')]; return 'what the server answers' + (about ? ' about ' + about : ''); };

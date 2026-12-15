@@ -1,0 +1,93 @@
+// Mench for Chrome: the window under the toolbar button. Connected, it shows the credentials the vault keeps for the site
+// in front (fill one in, or copy its user name or password), a search through all of them, a way to add one, and Snap.
+import { siteOf, fit, esc, avatar, strongPassword } from './shared.js';
+
+const $ = id => document.getElementById(id), main = $('main');
+const ask = msg => chrome.runtime.sendMessage(msg).catch(e => ({ ok: false, error: e.message }));
+const I = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14.5 8.5l2.5 2.5"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', dice: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/>',
+  open: '<path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>'
+};
+const icon = n => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + I[n] + '</svg>';
+let state = null, tab = null, words = '', adding = false;
+
+function toast(text) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = text; document.body.appendChild(t); setTimeout(() => t.remove(), 1800); }
+async function copy(text, said) { try { await navigator.clipboard.writeText(text); toast(said); } catch (e) { toast('Could not copy'); } }
+
+const row = (r, fillable) => '<li class="row" data-id="' + esc(r.id) + '"><span class="av letter" style="width:30px;height:30px">' + esc((r.username || r.title || '?').slice(0, 1).toUpperCase()) + '</span>'
+  + '<span class="w"><b>' + esc(r.title) + '</b><small class="dim">' + esc(r.username || 'No user name') + '</small></span><span class="acts">'
+  + (fillable ? '<button class="fillbtn" data-fill title="Fill in on this page">Fill</button>' : '')
+  + (r.username ? '<button class="iconbtn" data-user title="Copy user name" aria-label="Copy user name">' + icon('user') + '</button>' : '')
+  + (r.password ? '<button class="iconbtn" data-pass title="Copy password" aria-label="Copy password">' + icon('key') + '</button>' : '') + '</span></li>';
+
+function drawSignedOut() {
+  $('who').innerHTML = '';
+  const host = (() => { try { return new URL(state.server).host; } catch (e) { return state.server; } })();
+  main.innerHTML = '<div class="hero"><img class="logo" src="icons/icon.svg" alt=""><h1>Mench for Chrome</h1>'
+    + '<p>Your Mench credentials where you sign in, saved and updated when you say so. Snap any page to see what Mench holds that it speaks of.</p>'
+    + '<button class="btn wide" id="connect">Connect to Mench</button>'
+    + '<div class="srv"><span>Server: ' + esc(host) + '</span>·<button id="srvopen">Change</button></div></div>'
+    + '<form class="srvform" id="srvform"><input class="field" id="srv" placeholder="https://mench.com" value="' + esc(state.server) + '" spellcheck="false"><button class="btn small">Use this server</button></form>';
+  $('connect').onclick = async () => { await ask({ type: 'connect' }); window.close(); };
+  $('srvopen').onclick = () => $('srvform').classList.toggle('on');
+  $('srvform').onsubmit = async e => { e.preventDefault(); const r = await ask({ type: 'setServer', server: $('srv').value }); if (r && r.ok === false) return toast(r.error); await load(); };
+}
+
+function draw() {
+  if (!state.connected) return drawSignedOut();
+  const m = state.member || {};
+  $('who').innerHTML = avatar(m, 24) + '<span>@' + esc(m.handle || '') + '</span>';
+  const here = tab && /^https?:/.test(tab.url || '') ? tab.url : '', at = here ? siteOf(here) : null;
+  const rows = state.rows, mine = here ? rows.map(r => ({ ...r, f: fit(r, here) })).filter(r => r.f).sort((a, b) => b.f - a.f) : [];
+  const w = words.trim().toLowerCase().split(/\s+/).filter(Boolean), found = w.length ? rows.filter(r => w.every(x => (r.title + ' ' + r.url + ' ' + r.username).toLowerCase().includes(x))) : rows;
+  let html = '';
+  html += here ? '<div class="snapcard">' + (/^https:\/\//.test(tab.favIconUrl || '') ? '<img class="fav" src="' + esc(tab.favIconUrl) + '" alt="">' : '<span class="av letter" style="width:20px;height:20px">' + esc(at.host.slice(0, 1).toUpperCase()) + '</span>') + '<span class="w"><b>' + esc(tab.title || at.host) + '</b><small class="dim">' + esc(at.host) + '</small></span><button class="btn small" id="snap">' + icon('camera') + 'Snap</button></div>'
+    : '<p class="note">Open a web page to snap it to Mench.</p>';
+  if (!state.open) html += '<p class="note">' + esc(state.why || 'Your vault did not open.') + '</p>';
+  else {
+    html += '<div class="find">' + icon('search') + '<input class="field" id="q" type="search" placeholder="' + (rows.length === 1 ? 'Search your 1 password' : 'Search your ' + rows.length + ' passwords') + '" value="' + esc(words) + '" autocomplete="off"></div>';
+    if (!w.length && here) html += '<h2 class="sec"><span>' + esc(at.host) + '</span></h2>' + (mine.length ? '<ul class="list">' + mine.map(r => row(r, true)).join('') + '</ul>' : '<p class="more">Nothing saved for this site yet. Sign in and Mench for Chrome asks to save it.</p>');
+    html += '<h2 class="sec"><span>' + (w.length ? found.length + ' found' : 'All passwords') + '</span><button class="iconbtn" id="add" title="Add a password" aria-label="Add a password">' + icon('plus') + '</button></h2>';
+    if (adding) html += '<form class="addform" id="addform"><label>Site<input class="field" name="url" value="' + esc(at ? 'https://' + at.host : '') + '" placeholder="https://example.com" required></label>'
+      + '<label>User name<input class="field" name="username" autocomplete="off" spellcheck="false"></label>'
+      + '<label>Password<span class="pw"><input class="field" name="password" autocomplete="off" spellcheck="false" required><button type="button" class="iconbtn" id="gen" title="Make a strong password" aria-label="Make a strong password">' + icon('dice') + '</button></span></label>'
+      + '<p class="err" id="adderr" hidden></p><div class="b"><button type="button" class="btn small line" id="addno">Cancel</button><button class="btn small">Save to Mench</button></div></form>';
+    html += found.length ? '<ul class="list">' + found.slice(0, 60).map(r => row(r, !!here && fit(r, here) > 0)).join('') + '</ul>' + (found.length > 60 ? '<p class="more">' + (found.length - 60) + ' more. Search to narrow them down.</p>' : '')
+      : '<p class="more">' + (w.length ? 'Nothing fits that search.' : 'Your vault is empty.') + '</p>';
+  }
+  html += '<div class="foot"><a href="#" id="vault">' + icon('open') + ' Open my vault on Mench</a><button id="out">Disconnect</button></div>';
+  main.innerHTML = html;
+  const q = $('q'); if (q) { q.oninput = () => { words = q.value; const at = q.selectionStart; draw(); const n = $('q'); n.focus(); n.setSelectionRange(at, at); }; if (!adding && document.activeElement === document.body) q.focus(); }
+  if ($('snap')) $('snap').onclick = async () => { await ask({ type: 'snap', tab: tab.id }); window.close(); };
+  if ($('add')) $('add').onclick = () => { adding = !adding; draw(); if (adding) $('addform').querySelector('[name=username]').focus(); };
+  if ($('addno')) $('addno').onclick = () => { adding = false; draw(); };
+  if ($('gen')) $('gen').onclick = () => { $('addform').querySelector('[name=password]').value = strongPassword(); };
+  if ($('addform')) $('addform').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, s = siteOf(f.url.value);
+    if (!s) { $('adderr').textContent = 'Write the site as an address, such as example.com'; $('adderr').hidden = false; return; }
+    const r = await ask({ type: 'add', entry: { title: s.base, url: 'https://' + s.host, username: f.username.value.trim(), password: f.password.value } });
+    if (!r || r.ok === false) { $('adderr').textContent = (r && r.error) || 'That was not saved'; $('adderr').hidden = false; return; }
+    adding = false; toast('Saved to Mench'); await load(true);
+  };
+  $('vault').onclick = async e => { e.preventDefault(); chrome.tabs.create({ url: state.server + '/credentials' }); window.close(); };
+  $('out').onclick = async () => { if (!confirm('Disconnect this browser from Mench? Your vault stays as it is.')) return; await ask({ type: 'disconnect' }); await load(); };
+  main.onclick = async e => {
+    const li = e.target.closest('[data-id]'); if (!li) return; const id = li.dataset.id, r = state.rows.find(x => x.id === id); if (!r) return;
+    if (e.target.closest('[data-user]')) return copy(r.username, 'User name copied');
+    if (e.target.closest('[data-pass]')) { const c = await ask({ type: 'reveal', id }); return c && c.password !== undefined && !c.error ? copy(c.password, 'Password copied') : toast((c && c.error) || 'Could not open it'); }
+    if (e.target.closest('[data-fill]')) { const c = await ask({ type: 'fillTab', id, tab: tab.id }); if (c && c.ok) window.close(); else toast((c && c.error) || 'No sign-in field on this page'); }
+  };
+}
+
+async function load(fresh = false) {
+  [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  state = await ask({ type: 'state', fresh });
+  if (!state || state.ok === false) { main.innerHTML = '<p class="pad err">' + esc((state && state.error) || 'Mench for Chrome could not start.') + '</p>'; return; }
+  draw();
+}
+$('home').onclick = e => { e.preventDefault(); chrome.tabs.create({ url: state ? state.server : 'https://mench.com' }); window.close(); };
+chrome.runtime.onMessage.addListener(msg => { if (msg && msg.type === 'signedOut') load(); });
+load(true);

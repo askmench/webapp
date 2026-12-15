@@ -35,7 +35,7 @@ function namesInCode(root = __dirname) {
   const words = new Set(), numbers = new Set(), files = [];
   const walk = dir => {
     for (const f of fs.readdirSync(dir)) {
-      if (/^(node_modules|\.git|genie|coverage)$/.test(f)) continue;
+      if (/^(node_modules|\.git|genie|coverage|extension)$/.test(f)) continue;      // (extension/: Mench for Chrome, a program of its own that names nothing on the ledger)
       const p = path.join(dir, f), st = fs.statSync(p);
       if (st.isDirectory()) walk(p); else if (/\.(js|html)$/.test(f) && !/\.test\.js$/.test(f)) files.push(p);
     }

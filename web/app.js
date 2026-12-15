@@ -53,9 +53,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { loginas: 'LoginAs', agreements: 'Agreements', drive: 'Drive', forms: 'Forms', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', userdupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', multicalendar: 'MultiCalendar', payroll: 'Payroll', licenses: 'Licenses', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats', mydata: 'MyData' };
+  const APP_VIEWS = { loginas: 'LoginAs', agreements: 'Agreements', drive: 'Drive', forms: 'Forms', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', userdupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', multicalendar: 'MultiCalendar', payroll: 'Payroll', licenses: 'Licenses', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats', mydata: 'MyData', chromeext: 'ChromeExtension' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['loginas', 'mydata', 'aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'userdupes', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'payroll'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['chromeext', 'loginas', 'mydata', 'aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'userdupes', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'payroll'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* The app in front (Shervin, 12 December 2026: "anything that must be displayed on Mench must be loaded on an app").
@@ -9515,6 +9515,94 @@
     laWait = setTimeout(async () => { const r = await get('/api/loginas?q=' + encodeURIComponent(v)).catch(() => null); if (mine !== laTurn || !r || !r.ok || !$('laout')) return; $('laout').innerHTML = laList(r); }, 160);
   });
   document.addEventListener('click', e => { const b = e.target.closest('[data-loginas]'); if (b) loginAsAsk(b.dataset.loginas); });
+  /* Mench for Chrome (Shervin, 14 December 2026, 5:18 pm; browserext.js, extension/). The app's page hands out the
+     extension, says how to install it, lists the browsers a member connected (each disconnected, asked first), and is where
+     a browser is connected: the extension opens it with a word of its own (?pair=), the member presses Connect, and the key
+     made for that browser is handed to the extension through the page itself (window.postMessage, answered by the
+     extension's script on this site), never put in an address. */
+  const CX_OS = [[/Mac OS X/, 'Mac'], [/Windows/, Tx('SayWindows', "Windows")], [/CrOS/, 'ChromeOS'], [/Android/, Tx('SayAndroid', "Android")], [/Linux/, Tx('SayLinux', "Linux")]], CX_BROWSER = [[/Edg\//, 'Edge'], [/Brave/, Tx('SayBrave', "Brave")], [/OPR\//, Tx('SayOpera', "Opera")], [/./, Tx('SayChrome', "Chrome")]];
+  const cxName = () => { const ua = navigator.userAgent, pick = list => (list.find(x => x[0].test(ua)) || [null, ''])[1], os = pick(CX_OS), b = navigator.brave ? Tx('SayBrave', "Brave") : pick(CX_BROWSER); return os ? b + ' · ' + os : b; };      // what a browser is called until its member names it: its maker and its system
+  let cxTurn = 0;
+  // A question to the extension in this browser, through the page: its answer, or null when nothing answers in time
+  const cxAsk = (what, extra = {}, wait = 1500) => new Promise(done => {
+    const id = 'cx' + (++cxTurn) + Math.random().toString(36).slice(2, 8);
+    const hear = e => { if (e.source !== window || !e.data || e.data.menchExt !== what + ':re' || e.data.id !== id) return; window.removeEventListener('message', hear); clearTimeout(t); done(e.data); };
+    const t = setTimeout(() => { window.removeEventListener('message', hear); done(null); }, wait);
+    window.addEventListener('message', hear); window.postMessage({ menchExt: what, id, ...extra }, location.origin);
+  });
+  const cxWhen = t => { const a = ago(t); return a === 'now' ? Tx('SayJustNow7at0', "just now") : Tx('SayAgo072k', "{} ago", a); };
+  const cxRow = b => '<li class="cxrow"><span class="cxb">' + icon('browser') + '</span><span class="cxw"><b>' + esc(b.name) + '</b><small class="dim">'
+    + Hx('SayConnected2qy5', "Connected {}", esc(cxWhen(b.time))) + (b.used ? ' · ' + Hx('SayUsed443k', "used {}", esc(cxWhen(b.used))) : '') + '</small></span>'
+    + '<button type="button" class="btn small line" data-cxdrop="' + esc(b.id) + '" data-name="' + esc(b.name) + '">' + Hx('SayDisconnect', "Disconnect") + '</button></li>';
+  const cxBrowsers = r => !r || !r.rows ? '' : '<section class="cxsec"><h2>' + Hx('SayYourBrowsers', "Your browsers") + ' <span class="hnum">' + n(r.total) + '</span></h2>'
+    + (r.rows.length ? '<ul class="cxlist">' + r.rows.map(cxRow).join('') + '</ul>' : '<p class="dim">' + Hx('SayNoBrowserIsConnectedYetInstallMenchForChrome4rlf', "No browser is connected yet. Install Mench for Chrome, then press Connect in it.") + '</p>') + '</section>';
+  const cxFeature = (ic, title, text) => '<li><span class="cxfi">' + icon(ic) + '</span><span><b>' + title + '</b><small>' + text + '</small></span></li>';
+  views.chromeext = async () => {
+    document.title = W('ChromeExtension') + ' | ' + SITE.name;
+    const word = new URLSearchParams(location.search).get('pair') || '';
+    if (word) return cxPairPage(word);
+    const [r, ext] = await Promise.all([ME ? get('/api/ext/browsers').catch(() => null) : null, cxAsk('hello')]);
+    const here = urlOf('chromeext'), v = (r && r.version) || (ext && ext.version) || '';
+    const state = !ext ? '' : '<p class="cxstate">' + icon('circle-check') + '<span>' + (ext.connected ? Hx('SayMenchForChromeIsInstalledInThisBrowserAndCon6n6i', "Mench for Chrome is installed in this browser and connected as {}.", '<b>@' + esc(ext.handle || '') + '</b>') : Hx('SayMenchForChromeIsInstalledInThisBrowser0744', "Mench for Chrome is installed in this browser.")) + '</span>'
+      + (ext.connected ? '' : '<button type="button" class="btn small" data-cxstart>' + Hx('SayConnectThisBrowser', "Connect this browser") + '</button>') + '</p>';
+    return appHead('ChromeExtension', v ? '<b class="hnum">' + esc(v) + '</b>' : '') + '<div class="cx">'
+      + '<div class="cxhero"><div class="cxlogo">' + pic('ChromeExtension', 'globe') + '</div><div><h2>' + esc(W('ChromeExtension')) + '</h2><p>' + Hx('SayMenchInYourBrowserYourCredentialsWhereYouSig05cr', "Mench, in your browser. Your credentials where you sign in, and every page you read, cross-referenced with Mench.") + '</p></div></div>'
+      + '<ul class="cxfeat">'
+      + cxFeature('key', Hx('SayYourCredentialsWhereYouSignIn02b2', "Your credentials, where you sign in"), Hx('SayOnASignInPageTheCredentialsYourVaultKeepsFor6bo0', "On a sign-in page, the credentials your vault keeps for that site are offered in the field. Choose one and it is filled in. A password is fetched only when it is filled, one at a time."))
+      + cxFeature('floppy-disk', Hx('SaySavedAndUpdatedWhenYouSaySo', "Saved and updated when you say so"), Hx('SaySignInWithAPasswordYourVaultDoesNotHaveOrCha5h05', "Sign in with a password your vault does not have, or change one, and Mench for Chrome asks whether to save it or update the one it keeps. It suggests a strong password on a sign-up page."))
+      + cxFeature('camera', Hx('SaySnapAnyPage', "Snap any page"), Hx('SayOnePressReadsThePageYouAreOnItsKeyIdeasTheSo8m3c', "One press reads the page you are on: its key ideas, the sources it cites, and the users and posts of Mench it speaks of. Post its key ideas with the page as a source."))
+      + '</ul>' + state
+      + '<section class="cxsec"><h2>' + Hx('SayInstallIt', "Install it") + '</h2>'
+      + '<a class="btn cxdl" href="' + esc(here) + '/download" target="_self" download>' + icon('download') + '<span>' + Hx('SayDownloadForChrome8l7w', "Download for Chrome") + '</span></a>'
+      + '<ol class="cxsteps"><li>' + Hx('SayUnzipTheDownloadItIsAFolderNamedMenchForChro1g5o', "Unzip the download. It is a folder named mench-for-chrome.") + '</li>'
+      + '<li>' + Mx('SayOpenChromeExtensionsInChromeAndTurnOnDevelop1s1h', "Open <b>chrome://extensions</b> in Chrome and turn on <b>Developer mode</b>, at the top right.") + '</li>'
+      + '<li>' + Mx('SayPressLoadUnpackedAndChooseTheMenchForChromeF9986', "Press <b>Load unpacked</b> and choose the mench-for-chrome folder.") + '</li>'
+      + '<li>' + Hx('SayPinItFromThePuzzlePieceInTheToolbarOpenItAnd61am', "Pin it from the puzzle piece in the toolbar, open it, and press Connect. You are brought back here to say yes.") + '</li></ol>'
+      + '<p class="dim small">' + Hx('SayItWorksTheSameInEdgeBraveAndOtherBrowsersMad9awn', "It works the same in Edge, Brave and other browsers made on Chrome. Your credentials vault is for members who hold the superpower of Ideation; snapping pages is for every member.") + '</p></section>'
+      + (ME ? cxBrowsers(r) : '<p class="cxsec dim">' + Hx('SaySignInToSeeTheBrowsersYouConnected9e38', "Sign in to see the browsers you connected.") + '</p>') + '</div>';
+  };
+  // The page a browser is connected on: who is signing in, what the browser will do, and the answer
+  async function cxPairPage(word) {
+    if (!ME) return signInFirst();
+    return appHead('ChromeExtension') + '<form class="agask cxpair" data-cxpair="' + esc(word) + '" novalidate>'
+      + '<h2><span class="cxlogo small">' + pic('ChromeExtension', 'globe') + '</span><span>' + Hx('SayConnectThisBrowserToYourMench22tx', "Connect this browser to your Mench") + '</span></h2>'
+      + '<p class="agme">' + Hx('SayYouAreSignedInAs5v2g', "You are signed in as {}.", '<b>@' + esc(ME.handle) + '</b>') + '</p>'
+      + '<label class="cxname"><span>' + Hx('SayNameThisBrowser', "Name this browser") + '</span><input class="field" name="name" maxlength="60" value="' + esc(cxName()) + '" autocomplete="off"></label>'
+      + '<p class="hint">' + Hx('SayMenchForChromeWillActAsYouFromThisBrowserOnl83c8', "Mench for Chrome will act as you, from this browser only: it offers the credentials of your vault on the sites you sign in to, saves or updates one when you say so, and searches Mench for the pages you snap. Disconnect it on this page whenever you like.") + '</p>'
+      + '<p class="err" role="alert" hidden></p>'
+      + '<div class="agbtns"><a class="btn line" href="' + esc(urlOf('chromeext')) + '">' + Hx('SayNotNow', "Not now") + '</a><button class="btn" data-cxgo>' + Hx('SayConnect', "Connect") + '</button></div></form>';
+  }
+  async function cxPair(f) {
+    const err = f.querySelector('[role=alert]'), go = f.querySelector('[data-cxgo]'), say = text => { err.textContent = text; err.hidden = false; go.disabled = false; };
+    go.disabled = true; err.hidden = true;
+    const hi = await cxAsk('hello');
+    if (!hi) return say(Tx('SayMenchForChromeDidNotAnswerMakeSureItIsInstal89wb', "Mench for Chrome did not answer. Make sure it is installed and turned on in this browser, then press Connect in it again."));
+    const r = await post('/api/ext/pair', { name: f.querySelector('[name=name]').value }).catch(() => null);
+    if (!r || !r.ok) return say((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    const took = await cxAsk('pair', { nonce: f.dataset.cxpair, token: r.token, member: r.member }, 4000);
+    if (!took || !took.ok) {                                  // the browser did not take it: the key is taken back at once
+      await post('/api/ext/forget', { id: r.id }).catch(() => null);
+      return say((took && took.error) || Tx('SayThisRequestToConnectHasRunOutOpenMenchForChr097g', "This request to connect has run out. Open Mench for Chrome and press Connect again."));
+    }
+    history.replaceState(null, '', urlOf('chromeext'));
+    f.outerHTML = '<div class="agask cxdone"><h2><span class="cxlogo small">' + pic('ChromeExtension', 'globe') + '</span><span>' + Hx('SayThisBrowserIsConnected', "This browser is connected") + '</span></h2>'
+      + '<p>' + Hx('SayMenchForChromeIsSignedInAsOpenItFromTheToolb98ul', "Mench for Chrome is signed in as {}. Open it from the toolbar to see your credentials, or snap the page you are on.", '<b>@' + esc(ME.handle) + '</b>') + '</p>'
+      + '<p><a class="btn line" href="' + esc(urlOf('chromeext')) + '">' + Hx('SayYourBrowsers', "Your browsers") + '</a></p></div>';
+  }
+  document.addEventListener('submit', e => { const f = e.target.closest && e.target.closest('[data-cxpair]'); if (!f) return; e.preventDefault(); cxPair(f); });
+  // the extension's script came after the page asked it: the page is drawn again, once, now that it can answer
+  let cxReady = false;
+  window.addEventListener('message', e => { if (e.source !== window || !e.data || e.data.menchExt !== 'ready' || cxReady) return; cxReady = true; if (route()[0] === 'chromeext' && !new URLSearchParams(location.search).get('pair') && !document.querySelector('.cxstate')) render(); });
+  document.addEventListener('click', async e => {
+    const start = e.target.closest('[data-cxstart]'), drop = e.target.closest('[data-cxdrop]');
+    if (start) { start.disabled = true; const r = await cxAsk('start'); if (!r || !r.ok) { start.disabled = false; toast(Tx('SayMenchForChromeDidNotAnswerOpenItFromTheToolb83im', "Mench for Chrome did not answer. Open it from the toolbar and press Connect.")); } return; }
+    if (drop) {
+      if (!(await sure(Tx('SayDisconnect8skx', "Disconnect {}?", drop.dataset.name), Tx('SayDisconnect', "Disconnect"), Tx('SayMenchForChromeStopsWorkingInThatBrowserUntil3yoo', "Mench for Chrome stops working in that browser until it is connected again. Nothing in your vault changes.")))) return;
+      const r = await post('/api/ext/forget', { id: drop.dataset.cxdrop }).catch(() => null);
+      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+      toast(Tx('SayDisconnected', "Disconnected")); render();
+    }
+  });
   views.vault = async () => {
     if (!ME) return signInFirst();
     document.title = W('Credentials') + ' | ' + SITE.name;
@@ -11492,7 +11580,7 @@
   };
   // the app a reader was on the way to, by the name the ledger gives it, for the line that says why they are asked to sign in
   const bound = () => { const next = onward(); if (!next || passing(next)) return null; const page = next.split(/[?#]/)[0].toLowerCase(); const k = Object.keys(APP_VIEWS).find(v => urlOf(v) === page); return k ? APP_VIEWS[k] : ''; };
-  const arrived = () => { const next = onward(); if (next && passing(next)) location.assign(next); else go(next || (ME ? '/@' + ME.handle : '/')); };
+  const arrived = () => { const next = onward(); if (next && passing(next)) location.assign(next); else { go(next || (ME ? '/@' + ME.handle : '/')); composeWaiting(); } };
   const joinForm = (contact, ticket, suggest) => '<form class="signin" data-join data-ticket="' + esc(ticket) + '"><h2>' + pic('NewSource') + ' ' + esc(W('NewSource')) + '</h2>'
     + '<p class="dim">' + Hx('SayIsConfirmedTellUsWhoYouAreAndYourAccountIsRe42j6', "{} is confirmed. Tell us who you are and your account is ready.", esc(contact)) + '</p>'
     + '<label for="jname">' + esc(W('username')) + '</label><input class="field" id="jname" name="name" required maxlength="233" autocomplete="name" value="' + esc(suggest || '') + '">'
@@ -11661,5 +11749,22 @@
 
   // The page is drawn once it knows who is reading (Shervin, 9 December). Drawn before, a member-only page showed the
   // sign-in screen for a moment to someone who was signed in. If the answer does not come, it is drawn for a visitor.
-  get('/api/me').then(r => { ME = (r && r.user) || null; }, () => {}).then(() => { started = true; render(); });
+  /* A post started somewhere else (Mench for Chrome's Snap, 14 December 2026): /#compose= and its words open the writing
+     window with them, to read, change and publish; nothing is published by the address itself. Signed out, the words wait
+     in this tab while the member signs in. The words travel after the #, which is never sent to the server. */
+  function composeWaiting() {
+    let text = ''; try { text = sessionStorage.getItem('menchCompose') || ''; } catch (e) { return; }
+    if (!text || !ME) return; try { sessionStorage.removeItem('menchCompose'); } catch (e) { /* kept, and offered again */ }
+    setTimeout(() => composer({ text: text.slice(0, 12000) }), 60);
+  }
+  function composeFromHash() {
+    const m = /^#compose=([\s\S]*)$/.exec(location.hash); if (!m) return;
+    let text = ''; try { text = decodeURIComponent(m[1]); } catch (e) { return; }
+    history.replaceState(history.state, '', location.pathname + location.search);
+    if (!text.trim()) return;
+    try { sessionStorage.setItem('menchCompose', text.slice(0, 12000)); } catch (e) { if (ME) composer({ text: text.slice(0, 12000) }); return; }
+    if (ME) composeWaiting(); else go(loginFor());
+  }
+  window.addEventListener('hashchange', composeFromHash);
+  get('/api/me').then(r => { ME = (r && r.user) || null; }, () => {}).then(() => { started = true; render(); composeFromHash(); });
 })();

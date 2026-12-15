@@ -1,0 +1,33 @@
+/* Mench for Chrome: the look of Mench itself (web/styles.css): black and white, round buttons, thin lines. */
+:root {
+  --bg: #fff; --ink: #000; --muted: #5d6673; --line: #e7e9ec; --soft: #f5f6f7; --hover: #f0f1f3;
+  --blue: #1f6bff; --red: #e5383b; --green: #0f9d63;
+  --font: "Rubik", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --mono: "Roboto Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #000; --ink: #f2f3f5; --muted: #8b95a3; --line: #262a30; --soft: #121418; --hover: #181b20; --blue: #5b93ff; --green: #2fc487; }
+  .brand img, .logo { filter: invert(1); }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 14px/1.45 var(--font); }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
+.dim { color: var(--muted); }
+.small { font-size: 12.5px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 0 16px; border-radius: 999px; font-weight: 700; background: var(--ink); color: var(--bg); white-space: nowrap; }
+.btn:hover { opacity: .88; }
+.btn[disabled] { opacity: .4; cursor: default; }
+.btn.line { background: none; color: var(--ink); border: 1px solid var(--line); }
+.btn.line:hover { background: var(--hover); opacity: 1; }
+.btn.small { min-height: 30px; padding: 0 12px; font-size: 13px; }
+.btn.wide { width: 100%; }
+.field { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; background: var(--bg); color: inherit; font: inherit; }
+.field:focus { outline: none; border-color: var(--ink); }
+.err { color: var(--red); font-weight: 500; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font: 700 20px/1 "Bodoni Moda", Georgia, serif; }
+.av { flex: none; border-radius: 50%; object-fit: cover; background: var(--soft); }
+.av.letter { display: inline-grid; place-items: center; background: var(--ink); color: var(--bg); font-weight: 700; font-size: 12px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 12.5px; white-space: nowrap; }
+.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

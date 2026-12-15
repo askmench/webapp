@@ -752,6 +752,19 @@ WANT.push({ handle: 'LoginAs', name: 'Login As', cover: 'far fa-user-secret', by
 WANT.push({ handle: 'CopyHandle', name: 'Copy handle', cover: 'far fa-at', by: 'Shervin', bio: 'Puts the handle of this user, with its @, on your clipboard, to paste anywhere.', under: [12887, 14956] },
   { handle: 'CopyHashtag', name: 'Copy hashtag', cover: 'far fa-hashtag', by: 'Shervin', bio: 'Puts the hashtag of this post, with its #, on your clipboard, to paste anywhere.', under: [11047, 14955, 28787] });
 WANT.push({ handle: 'DuplicateCopy', name: 'Duplicate', cover: 'far fa-copy', by: 'Shervin', bio: 'Opens a copy of a user or a post in a window, to change before it is saved as a new one.', under: [12887, 11047] });
+// Mench for Chrome (Shervin, 14 December 2026, 5:18 pm; browserext.js, extension/): the app whose page hands out the
+// extension and connects a browser to its member; the list a browser connection is a link of (a fingerprint of its key, a
+// private value, as an API key's); and the list every page brought on as a source is placed under.
+WANT.push(
+  { handle: 'ChromeExtension', name: 'Mench for Chrome', cover: 'far fa-browser', by: 'Shervin',
+    bio: 'Mench in your browser. Your credentials are offered on the sites you sign in to, and a password you type is saved to your vault, or changed there, when you say so. Snap any page to see the users and posts of Mench it speaks of, and post its key ideas with the page as a source.',
+    under: ['apps', 'InputsNothing'] },
+  { handle: 'BrowserConnections', name: 'Browser Connections', cover: 'far fa-plug', by: 'Shervin',
+    bio: 'The browsers members connected with Mench for Chrome. A browser\'s key is never written here: only a fingerprint of it, by which the server knows the key when it is sent. Disconnecting a browser voids its link.',
+    under: ['ChromeExtension'] },
+  { handle: 'WebPages', name: 'Web Pages', cover: 'far fa-globe', by: 'Shervin',
+    bio: 'Pages of the web brought onto Mench as sources with Mench for Chrome: each is a user, written once for its address, whose description opens with that address. A post that speaks of a page references its user.',
+    under: ['ChromeExtension'] });
 // Mass Edit Links (Shervin, 14 December 2026, 4:20 pm): an entry of a user's dropdown (12887), on its page, for whoever may
 // change the user and a post that references it (linkvalues.js; the server asks again)
 WANT.push({ handle: 'MassEditLinks', name: 'Mass Edit Links', cover: 'far fa-pen-to-square', by: 'Shervin',
@@ -984,7 +997,7 @@ const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin
 // drafts and passkeys
 const PRIVATE = [...PMS_FIELDS.map(f => f[0]), 'ClientID', 'ClientSecret', 'AWSRegion', 'AWSBucket', 'PMSAccessToken', 'PMSAccount', 'PMSWebhook', 'PMSLines', 'PMSRunning', 'PMSImportReports',
   'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'APIKeys', 'Draft', 'Passkey', 'RatingReason', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'WorkspaceNow', 'VaultEntry',
-  'LicenseLocalNumber', 'LicenseLocalExpires', 'LicenseFederalNumber', 'LicenseFederalExpires', 'LicenseEmail', 'LicensePhone', 'LicenseSeen', 'ChannelPage'].map(h => ['PrivateValues', h, 'Shervin']);
+  'LicenseLocalNumber', 'LicenseLocalExpires', 'LicenseFederalNumber', 'LicenseFederalExpires', 'LicenseEmail', 'LicensePhone', 'LicenseSeen', 'ChannelPage', 'BrowserConnections'].map(h => ['PrivateValues', h, 'Shervin']);
 // Shervin, 13 December 2026, 7:00 pm: no check in Tasks; a task is done by its status, and "the two statuses that would mark
 // a task as done are finished or cancelled ... map the done to those two statuses and use that user as your logical user to
 // track status, progress, and completion". Both are placed under @CompletedTasks (DONE), written as him: what DONE lists is

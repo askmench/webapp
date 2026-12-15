@@ -27,6 +27,7 @@ const KINDS = {
   people: 'total',          // the people their connections brought in
   reservations: 'total',    // confirmed reservations that will check out in the future: guests staying now and still to arrive (Shervin, 10 December)
   credentials: 'total',      // Credentials: the credentials in the member's vault
+  chromeextension: 'total',      // Mench for Chrome: the browsers the member connected (14 December 2026)
   loginas: 'total',        // Login As: the members a holder of the superpower of Ideation may sign in as (Shervin, 13 December, 11:08 pm)
   agreements: 'total',      // Agreements: the posts that ask for a signature which the member wrote or administers (Shervin, 12 December, 4:13 pm)
   drive: 'total',      // Drive: the member's files and the sheets, documents and presentations they opened (Shervin, 12 December, 4:08 pm)
@@ -67,6 +68,7 @@ const MEANS = {
   people: () => Sx('SayGuestsAndOwnersOfYourGenieListingsAndYourTea0l89', "Guests and owners of your Genie listings, and your team, vendors and contacts"),
   reservations: () => Sx('SayUpcomingConfirmedReservationsOfYourGenieList4syw', "Upcoming confirmed reservations of your Genie listings, guests staying now included"),
   credentials: () => Sx('SayCredentialsInYourVault', "Credentials in your vault"),
+  chromeextension: () => Sx('SayBrowsersConnected', "Browsers connected"),
   loginas: () => Sx('SayMembersYouMaySignInAs', "Members you may sign in as"),
   agreements: () => Sx('SayPostsOfYoursThatAskForASignature', "Posts of yours that ask for a signature"),
   drive: () => Sx('SayFilesSheetsDocumentsAndPresentationsInYourDr4966', "Files, sheets, documents and presentations in your Drive"),
