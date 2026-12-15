@@ -1,0 +1,25 @@
+# Every push is tested (Shervin, 15 December 2026).
+#
+# These are the three checks a person runs before pushing (AGENTS.md): every test of the repository, no text of the
+# site written bare, and the type notes of the sources that begin with // @ts-check. None of them needs a database.
+# The host can be told to deploy only once this has passed (on Render: Auto-Deploy, "After CI Checks Pass").
+name: tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26          # the version the live site runs on
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: node tools/words.js
+      - run: npm run types

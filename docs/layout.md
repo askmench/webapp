@@ -28,7 +28,8 @@ down in the repository (`docs/`), and type notes with no build step.
 3. **The first of an app's code was taken out of `server.js`**: what `/about.md` and `/llms.txt` answer is now
    `apps/3895523.js` (About).
 4. **Every test file is run** by `npm test`, wherever it lies (`tools/test.js`), in place of a list kept by hand that
-   two tests had been left out of.
+   two tests had been left out of. A workflow runs the same, with the words check and the type notes, on every push
+   (`.github/workflows/tests.yml`).
 5. **27 of 106 sources begin with `// @ts-check`** and are held to it by `npm run types`.
 
 How it was checked: every test before and after; the texts the site asks the ledger to hold (`words.want`) compared,

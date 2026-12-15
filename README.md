@@ -15,6 +15,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `tools/test.js` | Runs every `*.test.js` of the repository, wherever it lies: `npm test`. |
 | `tools/needs.js` | What a stretch of a source needs from the rest of its file: read before a group of functions is taken out of `server.js`. |
 | `layout.test.js` | Holds the layout: every file of `apps/` named by an id and listed in the index, every part of the page joined, every `require()` naming a file that is there, every shared module named in `AGENTS.md`. |
+| `.github/workflows/tests.yml` | Every push is tested by itself: `npm test`, `node tools/words.js`, `npm run types`. |
 | `types.d.ts`, `jsconfig.json` | The shapes of the ledger for type notes, and what `npm run types` checks: every source that begins with `// @ts-check`. No TypeScript is built. |
 | `db/schema.sql` | The ledger (`mench.chains`) and its three caches (`mench.users`, `mench.posts`, `mench.links`). One write path, `mench.append()`, and the same with the app a chain was written through, `mench.append_via()`. The caches can be rebuilt from the ledger at any time. |
 | `db/merge.js` | Sets `mench.project` (the one that reads a merge) at every start, once the ledger is known to hold no chain of that shape from before. |

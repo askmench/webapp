@@ -217,6 +217,9 @@ node tools/words.js      # no text is written bare
 npm run types            # the files that begin with // @ts-check
 ```
 
+Every push to GitHub runs these three by itself (`.github/workflows/tests.yml`); a red mark on a commit is one of
+them failing.
+
 To look at the site, give it a PostgreSQL database of your own with the `mench` schema (`db/schema.sql`, or a fork made
 by the Fork app) and start it with `MENCH_DEV=1 DATABASE_URL=… npm start`. Never point a development server at the
 live database.
