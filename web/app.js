@@ -17,6 +17,16 @@
   'use strict';
   const SITE = window.MENCH_SITE || { name: 'Mench', handle: 'MENCH' };
   let ME = null;                                           // the signed-in member, or null
+  /* The back arrow at the top of a page (Shervin, 14 December 2026, 5:19 pm): "It should basically do the same as the
+     browser's back." Every entry this page writes in the tab's history says how many of the site's own pages lie behind
+     it (mDepth), whoever writes it, so the arrow knows whether going back stays on the site. It used to ask how the visit
+     began (document.referrer), which never changes inside the site: after a visit that began from a bookmark, a typed
+     address or another site, the arrow led home from every page instead of back. */
+  const DEPTH = 'mDepth', depthNow = () => { const s = history.state; return s && typeof s === 'object' ? Number(s[DEPTH]) || 0 : 0; };
+  { const push = history.pushState.bind(history), swap = history.replaceState.bind(history), keep = st => st && typeof st === 'object' ? st : {};
+    history.pushState = (st, t, u) => push({ ...keep(st), [DEPTH]: depthNow() + 1 }, t, u);      // one page further in
+    history.replaceState = (st, t, u) => swap({ ...keep(st), [DEPTH]: depthNow() }, t, u);       // the same page, under another address
+    if (!(history.state && typeof history.state === 'object' && DEPTH in history.state)) swap({ ...keep(history.state), [DEPTH]: 0 }, '', location.href); }      // the first page of this load (a reload keeps what it had)
   // What things are called. A part of this page that stands for a user on the ledger (an app, a menu entry, a button)
   // shows that user's own name and cover. They arrive with the page and are read again whenever the ledger changes.
   let LEDGER = window.MENCH_WORDS || { words: {} };
@@ -11340,7 +11350,11 @@
     const a = e.target.closest('a');
     if (a) {
       const href = a.getAttribute('href') || '';
-      if (a.hasAttribute('data-back') && history.length > 1 && document.referrer.startsWith(location.origin)) { e.preventDefault(); return history.back(); }
+      // the back arrow: one page back while the page before is the site's own (gone to inside the site, or loaded from one of
+      // its pages); on the first page of a visit, where its address says (home, or the app it belongs to)
+      if (a.hasAttribute('data-back') && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault();
+        if (depthNow() > 0 || (history.length > 1 && document.referrer.startsWith(location.origin + '/'))) return history.back();
+        return go(href.startsWith('/') ? href : '/'); }
       if (href === urlOf('logout')) return;                         // the server answers this one itself: it removes the session and sends the reader home
       if (href.startsWith('/') && !a.target && !e.metaKey && !e.ctrlKey) { e.preventDefault(); go(href, a.hasAttribute('data-keep')); }
       return;

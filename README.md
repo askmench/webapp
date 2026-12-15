@@ -1346,6 +1346,10 @@ A line a listing: the holder, the two numbers, and a column for each of Airbnb, 
 
 The app's user is born `@ListingChannels`, because `@Channels` is the birth of the kind the booking sites are listed under (its page is Ratings). `registry.rehandle` gives it the handle `@Channels`, so its address is `/channels`, where no user and no post holds that name.
 
+### The back arrow
+
+Asked by Shervin on 14 December 2026. The arrow at the top of a post, a profile, a form, a document, a sheet or a presentation does what the browser's back does: it goes one page back while the page before is one of the site's own, whether it was reached inside the site or loaded whole from one of its pages. On the first page of a visit (a bookmark, a typed address, a link from another site, a new tab) it goes where its address says, home or the app it belongs to. Every entry the page writes in the tab's history carries how many of the site's pages lie behind it (`mDepth`), so a reload keeps it.
+
 ### The left menu
 
 **The left menu is the users the ledger places under `@LeftMenu`, in the order of the numbers on those links** (`leftmenu.js`; 9 December). The page holds no list of its own. Open `@LeftMenu` and every entry and button of the menu is there; open any of them (All Agents, say) and `@LeftMenu` is among the users it is placed under. So the menu is changed on the ledger: place an app under `@LeftMenu` and it is offered, take it away and it is gone from every menu (its page still opens by its address), change the number on its link and it moves, rename it or change its cover and the menu follows.
