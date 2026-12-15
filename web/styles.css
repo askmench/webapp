@@ -3235,6 +3235,10 @@ body.lit #tabbar .mnum.new { background: #fff; color: #000; text-shadow: none; }
 .ulim .ubv { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 14px; }
 .ulim .field { padding: 6px 10px; font-size: 14px; }
 @media (max-width: 640px) { .ulim { grid-template-columns: minmax(0, 1fr) 96px; } .ulim .ubv { grid-column: 1; grid-row: 2; font-size: 13px; color: var(--muted); } .ulim .ubar { grid-column: 1 / -1; grid-row: 3; } .ulim .field { grid-column: 2; grid-row: 1 / 3; } .ulim > span:empty { display: none; } }
+.ulmore > summary { cursor: pointer; padding: 4px 16px; font-size: 13.5px; color: var(--muted); list-style: none; }
+.ulmore > summary::-webkit-details-marker { display: none; }
+.ulmore > summary::before { content: '+ '; }
+.ulmore[open] > summary::before { content: '− '; }
 .aisave { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
 .aisave .aisaid { margin-right: auto; font-size: 13.5px; }
 .aisave .btn[disabled] { opacity: .45; }
