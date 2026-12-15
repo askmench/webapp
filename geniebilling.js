@@ -24,7 +24,7 @@ const born = require('./born');
 
 module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () => {}, moved = () => {}, now = Date.now }) => {
   const { Say } = pub, N = Number, INCLUDE = 4230, VOID = 44395;
-  const HANDLES = ['GenieBilling', 'GenieBaseRate', 'GenieNoPMSRate', 'GenieAutoCharge', 'GenieInvoice', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'GenieCommissionRate', 'TalkToGenieAI'];
+  const HANDLES = ['GenieBilling', 'GenieBaseRate', 'GenieNoPMSRate', 'GenieAutoCharge', 'GenieInvoice', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'GenieCommissionRate'];
   const ids = async () => { const got = await born.idsOf(q, HANDLES); const K = {}; for (const h of HANDLES) K[h] = N(got[h.toLowerCase()]) || 0; return K; };
   const add = async (run, site, by, type, slots) => (await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
     [site, by, type, slots.user_in || null, slots.user_out || null, slots.post_in || null, slots.num ?? null, slots.value ?? null, slots.voids || null]))[0].id;
@@ -36,7 +36,9 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
   async function settings(K) {
     const rows = K.GenieBilling ? await q(`SELECT user_out, num FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [K.GenieBilling, INCLUDE, [K.GenieAutoCharge]]) : [];
     const num = id => { const r = rows.filter(x => N(x.user_out) === id).pop(); return r && r.num !== null ? N(r.num) : null; };
-    const [c] = K.GenieCommissionRate && K.TalkToGenieAI ? await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [K.TalkToGenieAI, K.GenieCommissionRate, INCLUDE]) : [];
+    // (the newest link that places it with a value: under Talk To Genie, as the registry wrote it; the site's user is not
+    // looked for by name, since a site's handle is its own to change)
+    const [c] = K.GenieCommissionRate ? await q(`SELECT value FROM mench.links WHERE user_out = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL AND coalesce(value, '') <> '' ORDER BY id DESC LIMIT 1`, [K.GenieCommissionRate, INCLUDE]) : [];
     const commission = c ? B.percentOf(c.value) : null;
     return { rates: { commission: commission === null ? B.RATES.commission : commission }, auto: num(K.GenieAutoCharge) === 1 };
   }

@@ -1049,10 +1049,12 @@ function commissionTexts(rate, typical, h) {
   return { explain, compare };
 }
 async function genieCommission() {
-  const [sh, rate, typical, site, billing] = await Promise.all(['Shervin', 'GenieCommissionRate', 'TypicalPropertyManagerFee', 'TalkToGenieAI', 'GenieBilling'].map(h => born.idOf(q, h).catch(() => 0)));
-  if (!sh || !rate || !typical || !site || !billing) return;
-  const valueOf = async id => { const [r] = await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [site, id, pub.INCLUDE]); return r ? genieBillingRates.percentOf(r.value) : null; };
-  const r = await valueOf(rate), t = await valueOf(typical); if (!r || !t) return;
+  const [sh, rate, typical, billing] = await Promise.all(['Shervin', 'GenieCommissionRate', 'TypicalPropertyManagerFee', 'GenieBilling'].map(h => born.idOf(q, h).catch(() => 0)));
+  if (!sh || !rate || !typical || !billing) return;
+  // each rate: the newest link that places it with a value, and the site it is placed under (Talk To Genie, whatever it is called today)
+  const placed = async id => { const [r] = await q(`SELECT user_in, value FROM mench.links WHERE user_out = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL AND coalesce(value, '') <> '' ORDER BY id DESC LIMIT 1`, [id, pub.INCLUDE]); return r ? { site: Number(r.user_in), pct: genieBillingRates.percentOf(r.value) } : null; };
+  const rp = await placed(rate), tp = await placed(typical), r = rp && rp.pct, t = tp && tp.pct, site = rp && rp.site;
+  if (!r || !t || !site) { console.log('[genie] the commission posts wait for both rates to be placed with a value'); return; }
   const handles = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[sh, rate, typical, site, billing]])).map(u => [Number(u.id), u.handle]));
   const h = { rate: handles.get(Number(rate)), typical: handles.get(Number(typical)), billing: handles.get(Number(billing)) }, texts = commissionTexts(r, t, h);
   const me = { id: Number(sh), admin: ADMINS.has(Number(sh)) }, at = { ...HOME, id: Number(site), handle: handles.get(Number(site)) };
