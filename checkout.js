@@ -14,8 +14,9 @@
                     given (_@) to the group's cleaners, references the listing and the reservation (so the next run finds
                     it), and answers the loop that made it
      the cleaners   the members placed under the task group who are not its managers: a manager is the group's maker,
-                    an administrator of the site, or someone placed under every task group these listings name (Shervin,
-                    10:52 pm: only the cleaners, since a fixed payout is shared among everyone a task is given to)
+                    an administrator of the site, or someone placed under every task group these listings name that holds
+                    more than one person (Shervin, 10:52 pm: only the cleaners, since a fixed payout is shared among
+                    everyone a task is given to; 15 December, 9:06 am: a group of one, as @NadineTasks, does not count)
      no cleaning    a reservation cancelled (or declined, expired, an inquiry), or extended: the same guest checks in again
                     at the same listing on the day they check out. Its task, while still open, is Cancelled, and the
                     people it is given to are told why in a comment on it
@@ -47,6 +48,14 @@ const dayName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { we
 function times(b) {
   const leaves = clock(b.leaves), start = leaves && leaves > START ? leaves : START, due = start >= DUE ? plusMinutes(start, 60) : DUE;
   return { start: b.out + ' ' + start, due: b.out + ' ' + due, late: start !== START ? start : '' };
+}
+// The managers among the people of these task groups: whoever is placed under every one of them that has more than one
+// person in it (Shervin, 15 December 2026, 9:06 am: Amir Omidvar and Jack Byrne are under every group but @NadineTasks,
+// which holds Nadine alone; they are managers, and a group of one says nothing about who manages). With fewer than two
+// such groups, nobody is told apart this way. (exported for the tests)
+function managersOf(groups) {
+  const shared = groups.filter(g => g.people.length > 1);
+  return shared.length > 1 ? new Set(shared[0].people.map(p => p.id).filter(id => shared.every(g => g.people.some(p => p.id === id)))) : new Set();
 }
 // Which checkouts need a cleaning, and why the others do not (exported for the tests)
 function plan(bookings) {
@@ -106,7 +115,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins
     const groups = new Map();
     for (const l of data.listings) if (l.group && !groups.has(l.group.toLowerCase())) groups.set(l.group.toLowerCase(), await groupOf(l.group));
     const named = [...groups.values()].filter(Boolean);
-    const everywhere = named.length > 1 ? new Set(named[0].people.map(p => p.id).filter(id => named.every(g => g.people.some(p => p.id === id)))) : new Set();
+    const everywhere = managersOf(named);
     for (const g of named) g.cleaners = g.people.filter(p => p.id !== g.creator && !admins.has(p.id) && !everywhere.has(p.id));
     const templates = new Map();
     for (const l of data.listings) if (!templates.has(l.template.toLowerCase())) templates.set(l.template.toLowerCase(), await templateOf(me, l.template));
@@ -215,4 +224,4 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins
     + '\nThese are done: do not write them again. Say what needs a person, if anything does.';
   return { sync, said, toldOf };
 };
-Object.assign(module.exports, { plan, times, clock, todayIn, addDays, DAYS, NOT_BOOKED, ZONE, DUE });
+Object.assign(module.exports, { plan, times, clock, todayIn, addDays, managersOf, DAYS, NOT_BOOKED, ZONE, DUE });

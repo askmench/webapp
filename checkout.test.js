@@ -1,6 +1,6 @@
 // Checkout cleaning sync: which checkouts need a cleaning, and when it starts and is due (checkout.js)
 const assert = require('assert');
-const { plan, times, clock, addDays } = require('./checkout');
+const { plan, times, clock, addDays, managersOf } = require('./checkout');
 let passed = 0;
 const t = (name, f) => { f(); passed++; console.log('ok - ' + name); };
 
@@ -35,5 +35,15 @@ t('times of day as a PMS writes them', () => {
   assert.strictEqual(clock('noon'), ''); assert.strictEqual(clock('25:00'), '');
 });
 t('days are added across a month', () => { assert.strictEqual(addDays('2026-12-25', 14), '2027-01-08'); });
+t('managers: under every group of more than one person; a group of one does not count against them', () => {
+  const g = (...ids) => ({ people: ids.map(id => ({ id })) });
+  // Amir (1) and Jack (2) under every shared group, but not under Nadine's (9), which holds her alone
+  assert.deepStrictEqual([...managersOf([g(1, 2, 3), g(1, 2, 4, 5), g(1, 2, 6), g(9)])].sort(), [1, 2]);
+  // a cleaner under every shared group is one too: only someone under all of them
+  assert.deepStrictEqual([...managersOf([g(1, 2, 3), g(1, 3)])].sort(), [1, 3]);
+  // one shared group alone tells nobody apart
+  assert.deepStrictEqual([...managersOf([g(1, 2, 3), g(9)])], []);
+  assert.deepStrictEqual([...managersOf([])], []);
+});
 
 console.log(passed + ' passed');
