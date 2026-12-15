@@ -441,6 +441,27 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const [r] = kindId ? await q(`SELECT l.user_out FROM mench.links l WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND l.num IS NOT NULL AND ${LIVE('l')} AND split_part(l.value, E'\\n', 1) = $4 ORDER BY l.id DESC LIMIT 1`, [kindId, N(connId), INCLUDE, String(pmsId)]) : [];
     return r ? N(r.user_out) : 0;
   }
+  // What a connection holds of every record of a kind, for a look that compares its PMS's list with the ledger and writes nothing:
+  // { the record's id at the PMS → { obj, values: { field user → [text] } } }, the values the connection itself wrote.
+  async function heldOf(connId, born) {
+    const at = await ids(), kindId = at.kind.get(born), out = new Map(), byObj = new Map();
+    if (!kindId) return out;
+    for (const r of await q(`SELECT l.user_out, l.value FROM mench.links l WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [kindId, N(connId), INCLUDE])) {
+      const e = { obj: N(r.user_out), values: new Map() }; out.set(String(r.value || '').split('\n')[0], e); byObj.set(e.obj, e);
+    }
+    for (const l of byObj.size ? await q(`SELECT l.user_in, l.user_out, l.value FROM mench.links l WHERE l.creator = $1 AND l.type = $2 AND l.value IS NOT NULL AND l.value <> '' AND l.user_in IS NOT NULL AND ${LIVE('l')}
+        AND l.user_out IN (SELECT k.user_out FROM mench.links k WHERE k.user_in = $3 AND k.creator = $1 AND k.type = $2 AND k.num IS NOT NULL AND ${LIVE('k')})`, [N(connId), INCLUDE, kindId]) : []) {
+      const e = byObj.get(N(l.user_out)); if (!e) continue;
+      const f = N(l.user_in); e.values.set(f, [...(e.values.get(f) || []), String(l.value)]);
+    }
+    return out;
+  }
+  // { the id of a field at the PMS → the user it is mapped to }, for one connection and one kind of field
+  async function customUsers(connId, born) {
+    const at = await ids(), list = at.kind.get(born), out = new Map();
+    if (list) for (const r of await marksOf(list, connId)) { const m = markOf(r.value); if (m.id) out.set(m.id, N(r.id)); }
+    return out;
+  }
   // The ids, at the PMS, of the fields of one kind this connection has mapped. Null where the kind is not on the ledger.
   async function customIds(connId, born) {
     const at = await ids(), list = at.kind.get(born);
@@ -596,11 +617,15 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const size = Math.max(1, batch);
     const ck = M.CUSTOM[born], cf = ck && !c.left.has(ck) && c.at.kind.get(ck) ? await customOf(c, ck) : null;
     // the values the ledger holds, by this connection, in the mapped fields of the records of one page: { object → { field user → [text] } }
+    // (a listing is checked in every field it holds, since 15 December 2026, 9:05 am: "every other field that we've imported, such as
+    // activated on PMS, active, listed ... if those values change, we're getting the value change as well". There are few listings
+    // and they are what Genie acts on; the other kinds are checked in their custom fields, as before)
+    const whole = born === 'Listings', checked = [...new Set([...(cf ? cf.byId.values() : []), ...(whole ? fieldIds : [])])];
     const heldCustom = async recs => {
       const out = new Map();
-      if (!cf || !cf.byId.size) return out;
-      const objs = [...new Set(recs.filter(rec => rec && !rec.unchanged && (rec.custom || []).some(x => cf.byId.has(String(x.id)) && say(x.value) !== '')).map(rec => held.map.get(blindOf(c, kindId, String(rec.id)))).filter(Boolean).map(h => h.id))];
-      for (const l of objs.length ? await q(`SELECT l.user_in, l.user_out, l.value FROM mench.links l WHERE l.creator = $1 AND l.type = $2 AND l.user_in = ANY($3::bigint[]) AND l.user_out = ANY($4::bigint[]) AND ${LIVE('l')}`, [c.by, INCLUDE, [...new Set(cf.byId.values())], objs]) : []) {
+      if (!checked.length) return out;
+      const objs = [...new Set(recs.filter(rec => rec && !rec.unchanged && (whole || (rec.custom || []).some(x => cf.byId.has(String(x.id)) && say(x.value) !== ''))).map(rec => held.map.get(blindOf(c, kindId, String(rec.id)))).filter(Boolean).map(h => h.id))];
+      for (const l of objs.length ? await q(`SELECT l.user_in, l.user_out, l.value FROM mench.links l WHERE l.creator = $1 AND l.type = $2 AND l.user_in = ANY($3::bigint[]) AND l.user_out = ANY($4::bigint[]) AND ${LIVE('l')}`, [c.by, INCLUDE, checked, objs]) : []) {
         const of = out.get(N(l.user_out)) || new Map(); out.set(N(l.user_out), of);
         of.set(N(l.user_in), [...(of.get(N(l.user_in)) || []), String(l.value ?? '')]);
       }
@@ -609,7 +634,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const page = async (recs, second) => {
       const todo = [], unplaced = [], has = await heldCustom(recs);
       // does the ledger lack a value this record holds in a mapped field? Asked of a record whose fingerprint has not changed
-      const lacking = (rec, obj) => !!cf && customs(c, born, rec).some(x => { const u = cf.byId.get(String(x.id)), text = say(x.value); return !!u && text !== '' && !((has.get(obj) || new Map()).get(u) || []).includes(text); });
+      const lacking = (rec, obj) => (!!cf && customs(c, born, rec).some(x => { const u = cf.byId.get(String(x.id)), text = say(x.value); return !!u && text !== '' && !((has.get(obj) || new Map()).get(u) || []).includes(text); }))
+        || (whole && Object.entries(rec.fields || {}).some(([key, v]) => { const f = c.at.field.get(key), text = say(v); return !!f && fieldIds.has(f) && text !== '' && !((has.get(obj) || new Map()).get(f) || []).includes(text); }));
       for (const rec of recs) {
         if (!rec || rec.id === undefined || rec.id === null || rec.id === '') { row.failed++; continue; }
         if (rec.unchanged) { const b = blindOf(c, kindId, String(rec.id)); seen.add(b); if (!second) row.same++; const h = held.map.get(b); if (h && lacks(c, h.id)) unplaced.push(h.id); continue; }      // not read again: this same import wrote it before a restart
@@ -1436,7 +1462,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const [r] = await q(`SELECT max(l.num) AS n FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_out IS NOT NULL`, [N(connId), fLast]);
     return N(r && r.n) || 0;
   }
-  return { customMap, customCounts, customIds, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop };
+  return { customMap, customCounts, customIds, customUsers, heldOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop };
 };
 module.exports.weigh = weigh;
 module.exports.say = say;

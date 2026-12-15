@@ -553,6 +553,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     }
   }
   const shaped = (path, query, more) => ({ pull: all(path, query, more) });
+  // A look at every listing between syncs (pms.js, glance): the same list, a few requests, with each listing's own copy of its custom values
+  const glance = { Listings: (c, ctx) => allListings(c, { ...ctx, custom: false, resumed: false }) };
 
   /* ---------- both ways (Shervin, 9 December): what Mench changes at Guesty, and what Guesty tells Mench ---------- */
   // What may be changed at Guesty from Mench. For a listing: the fields his own sheet has changed there for years (title,
@@ -659,10 +661,11 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     const tried = async f => { try { return { got: await f() }; } catch (e) { if (!(e instanceof PmsError)) throw e; return { error: [e.kind, e.status].filter(Boolean).join(' ') || 'error' }; } };
     const item = x => ({ id: String(first(x.fieldId, pick(x, 'customField', '_id'), pick(x, 'customField', 'id'), x._id, x.id) || ''), name: text(first(x.displayName, x.key)) || '', value: val(first(x.fullText, x.value)) });
     const a = await tried(() => c.get('/properties-api/custom-fields/' + encodeURIComponent(id)));
-    const l = await tried(() => c.get('/listings/' + encodeURIComponent(id), { fields: '_id nickname title type mtl customFields' }));
+    const l = await tried(() => c.get('/listings/' + encodeURIComponent(id), { fields: LISTING_FIELDS }));
     const d = await tried(() => c.get('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields'));
     const doc = l.got && typeof l.got === 'object' ? l.got : {};
-    return { id: String(id), nickname: text(doc.nickname) || '', title: text(doc.title) || '', type: text(doc.type) || '', parent: text(first(pick(doc, 'mtl', 'p'), pick(doc, 'mtl', 'parent'), pick(doc, 'mtl', 'parentId'))) || '',
+    // `raw`: the listing as an import would read it now (its own fields, and its custom values by their own route), for every field to be compared
+    return { id: String(id), raw: l.error || !doc._id ? null : { ...doc, ...(a.error ? {} : { customFieldValues: arr(a.got) }) }, nickname: text(doc.nickname) || '', title: text(doc.title) || '', type: text(doc.type) || '', parent: text(first(pick(doc, 'mtl', 'p'), pick(doc, 'mtl', 'parent'), pick(doc, 'mtl', 'parentId'))) || '',
       api: a.error ? { error: a.error } : { shape: Array.isArray(a.got) ? 'list' : a.got && typeof a.got === 'object' ? Object.keys(a.got).slice(0, 12).join(', ') : typeof a.got, rows: arr(a.got).filter(x => x && typeof x === 'object').map(item) },
       doc: l.error ? { error: l.error } : { rows: list(doc.customFields).filter(x => x && typeof x === 'object').map(item) },
       defs: d.error ? { error: d.error } : { rows: arr(d.got).filter(x => x && typeof x === 'object').map(customField) } };
@@ -766,7 +769,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // own address); its custom fields, under Details & Layout (15 December 2026, 8:56 am: "points to the custom fields of that listing")
   const pages = { Listings: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id), PMSLicenses: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/owners-and-license',
     ListingCustomFields: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/custom-fields' };
-  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, audit, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
+  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, audit, glance, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.PmsError = PmsError;
 module.exports.parse = parse;

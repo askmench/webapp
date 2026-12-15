@@ -1285,8 +1285,16 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         return { id, name: (f && f.name) || (a && a.name) || (d && d.name) || '', kind: d ? d.object : '', user: f ? f.user.handle : '', pms: pmsNow, pmsListing: pmsDoc, mench,
           state: !f ? (want !== '' || pmsDoc !== '' ? 'not mapped' : 'no value') : want === mench ? (want === '' ? (inherited ? 'from its multi-unit' : 'empty') : 'same') : want === '' ? 'only on Mench' : mench === '' ? 'missing on Mench' : pmsNow === '' && mench.startsWith(pmsDoc.replace(/(\.\.\.|…)$/, '')) ? 'same' : 'differs' };
       }).sort((x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: 'base' }));
+      // every other field an import writes of a listing (active, listed, its channels' status, its prices ...): how each stands, without its value
+      let standard = [];
+      if (g.raw) {
+        const kindL = conn.pms.adapter.kinds.find(k => k.born === 'Listings'), recL = kindL ? kindL.shape(g.raw, ctx) : null, E = await engine.ids();
+        const keys = M.keysOf('Listings').filter(k => !M.partKeys('Listings').has(k) && N(E.field.get(k))), have = await engine.valuesOf(conn.id, u.id, keys.map(k => N(E.field.get(k))));      // (its fields; the lists it chooses from, its tags and amenities, are not values)
+        if (recL) standard = keys.map(key => { const f = N(E.field.get(key)), p = sayValue((recL.fields || {})[key]), m = f ? String(have.get(f) || '') : '';
+          return { key, state: !f ? 'no field' : p === m ? (p === '' ? 'empty' : 'same') : p === '' ? 'only on Mench' : m === '' ? 'missing on Mench' : 'differs' }; });
+      }
       let wrote = null;
-      if (fix && rows.some(r => ['missing on Mench', 'differs', 'only on Mench'].includes(r.state) || (r.state === 'not mapped' && r.kind === 'listing'))) {
+      if (fix && (standard.some(r => ['missing on Mench', 'differs', 'only on Mench'].includes(r.state)) || rows.some(r => ['missing on Mench', 'differs', 'only on Mench'].includes(r.state) || (r.state === 'not mapped' && r.kind === 'listing')))) {
         const run = runs.get(conn.id);
         if ((run && run.state === 'running') || changing.has(conn.id)) wrote = { waited: true };
         else { const kind = conn.pms.adapter.kinds.find(k => k.born === 'Listings'), raw = await conn.pms.adapter.one.Listings(client, ctx, pmsId), rec = raw && kind ? kind.shape(raw, ctx) : null;
@@ -1294,7 +1302,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       }
       out.push({ connection: conn.handle, name: conn.name, pms: conn.pms.name, pmsId, nickname: g.nickname, title: g.title, type: g.type, parent: g.parent,
         routes: { values: g.api && g.api.error ? g.api.error : 'ok (' + ((g.api || {}).rows || []).length + ', ' + ((g.api || {}).shape || '') + ')', listing: g.doc && g.doc.error ? g.doc.error : 'ok (' + ((g.doc || {}).rows || []).length + ')', fields: g.defs && g.defs.error ? g.defs.error : 'ok (' + ((g.defs || {}).rows || []).length + ')' },
-        reads: kinds.some(k => k.born === 'ListingCustomFields'), fields: rows, wrote });
+        reads: kinds.some(k => k.born === 'ListingCustomFields'), fields: rows, standard, wrote });
     }
     return { ok: true, listing: u.handle, connections: out };
   }
@@ -1519,6 +1527,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
           await liveOn(at, conn, me, reads);
           const r = runs.get(conn.id);
           if ((r && r.state === 'running') || changing.has(conn.id)) continue;
+          if (adapter.glance && reads.some(k => k.born === 'Listings') && !glancing.has(conn.id) && !(adapter.signin && !(await openOf(q, conn, at.pmsaccount)))) {
+            if (!lastGlance.has(conn.id)) lastGlance.set(conn.id, now() - (GLANCE - 120000) / quick);
+            if (now() - lastGlance.get(conn.id) >= GLANCE / quick) {
+              lastGlance.set(conn.id, now()); glancing.add(conn.id);
+              lastKinds(at, conn).then(l => glance(at, conn, me, l.kinds)).catch(e => { if (!(e instanceof Say)) log('[pms] the listings of connection ' + conn.id + ' were not looked at: ' + String(e && e.message).slice(0, 160)); }).finally(() => glancing.delete(conn.id));
+            }
+          }
           const t = now(), due = reads.filter(k => { const key = conn.id + ':' + k.born, pace = paceOf(adapter, k.born); if (!paced.has(key)) paced.set(key, slotOf(conn.id, pace, t - GRACE / quick)); return unread.has(key) || slotOf(conn.id, pace, t) > paced.get(key); });
           if (!due.length) continue;
           const under = [...runs.values()].filter(x => x.state === 'running' && x.what === 'import');
@@ -2273,10 +2288,57 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   }
   // One record a member just made at the app through this connection (a booking, reserve.js): read on its own and written
   // as a call from the app about it would be, in the same line, so a run under way is waited for and nothing is written twice.
-  function readSoon(connId, born, id, hint = {}) {
+  function readSoon(connId, born, id, hint = {}, event = 'made on Mench') {
     const key = N(connId), line = hookLine.get(key) || { items: new Map(), busy: false }; hookLine.set(key, line);
-    if (id && line.items.size < 5000) line.items.set(born + ':' + id, { born, id: String(id), hint, event: 'made on Mench' });
+    if (id && line.items.size < 5000 && !line.items.has(born + ':' + id)) line.items.set(born + ':' + id, { born, id: String(id), hint, event });
     if (!line.busy) drain(key).catch(e => log('[pms] what was made through connection ' + key + ' was not read back: ' + String(e && e.message).slice(0, 160)));
+  }
+  // A look at a connection's listings between syncs (Shervin, 15 December 2026, 9:05 am: "every other field that we've imported, such
+  // as activated on PMS, active, listed, or channel listed on PMS ... if those values change, we're getting the value change as
+  // well ... really synchronized nicely and tightly"). The PMS calls when a listing changes, but a call can be lost, and not every
+  // change makes it call; a whole read of the listings comes every six hours. In between, every ten minutes, the PMS's own list
+  // of listings is read (a few requests) and each listing is compared, field by field, with what the ledger holds of it: one
+  // that differs, in a field of its own or in a custom field, or that the ledger does not hold yet, is read again on its own,
+  // in the same line a call's record is read in. Nothing is written by the look itself. A listing that still differs after it
+  // was read again for what the list shows is not read a second time for it: it is left to the next sync.
+  const LOOKED = 'a look at the listings', GLANCE = 600000, lastGlance = new Map(), glancing = new Set(), glanced = new Map();
+  async function glance(at, conn, me, kinds) {
+    const adapter = conn.pms.adapter, look = adapter.glance && adapter.glance.Listings, kind = adapter.kinds.find(k => k.born === 'Listings');
+    if (!look || !kind || !kinds.some(k => k.born === 'Listings')) return 0;
+    const held = await engine.heldOf(conn.id, 'Listings');
+    if (!held.size) return 0;                                  // nothing brought in yet: the import's to do
+    const client = await clientOf({ id: conn.site }, me, at, conn), ctx = await ctxOf(conn, client, kinds), E = await engine.ids();
+    const fid = new Map(M.keysOf('Listings').filter(k => !M.partKeys('Listings').has(k)).map(k => [k, N(E.field.get(k))]).filter(x => x[1]));
+    const marks = kinds.some(k => k.born === 'ListingCustomFields') ? await engine.customUsers(conn.id, 'ListingCustomFields') : new Map();
+    const changed = [], why = new Map(), said = k => why.set(k, (why.get(k) || 0) + 1);
+    let seen = 0;
+    for await (const rows of look(client, ctx)) for (const raw of rows || []) {
+      let rec = null; try { rec = kind.shape(raw, ctx); } catch (e) { rec = null; }
+      if (!rec || rec.unchanged || rec.id === undefined || rec.id === null || rec.id === '') continue;
+      seen++;
+      const h = held.get(String(rec.id)), mine = f => (h && h.values.get(f)) || [];
+      let differs = '';
+      if (!h) differs = 'new';
+      else {
+        for (const [key, f] of fid) { const text = sayValue((rec.fields || {})[key]); if (text !== '' ? !mine(f).includes(text) : mine(f).length > 0) { differs = key; break; } }
+        if (!differs && marks.size) {
+          // a room of a multi-unit shows its multi-unit's values among its own: one of those is no change of its own
+          const up = ((rec.links || {}).Listings || []).find(Boolean), parent = up ? held.get(String(up)) : null, doc = new Map((rec.custom || []).map(x => [String(x.id), sayValue(x.value)]));
+          for (const [id, u] of marks) {
+            const text = doc.get(id) || '', own = mine(u), inherited = !!parent && text !== '' && (parent.values.get(u) || []).includes(text);
+            if (up ? ((own.length > 0 && !own.includes(text)) || (text !== '' && !own.includes(text) && !inherited && !!parent)) : (text !== '' ? !own.includes(text) : own.length > 0)) { differs = 'a custom field'; break; }
+          }
+        }
+      }
+      if (!differs) continue;
+      const key = conn.id + ':' + rec.id, sig = crypto.createHash('sha256').update(JSON.stringify([rec.fields || {}, rec.custom || []])).digest('hex').slice(0, 16);
+      if (glanced.get(key) === sig) continue;
+      if (glanced.size > 20000) glanced.clear();
+      glanced.set(key, sig); changed.push(String(rec.id)); said(differs);
+    }
+    for (const id of changed.slice(0, 80)) readSoon(conn.id, 'Listings', id, {}, LOOKED);
+    if (changed.length) log('[pms] a look at the ' + seen + ' listings of connection ' + conn.id + ' found ' + changed.length + ' that differ from what the ledger holds (' + [...why].map(([k, n]) => k + ' ' + n).join(', ') + '): ' + Math.min(80, changed.length) + ' are read again');
+    return changed.length;
   }
   // A record read on its own that holds a value in a field its connection has not met (its operator added the field at the PMS
   // since the fields were last read): the fields are read first, one request, so the value has a user to be written from. Until
@@ -2371,7 +2433,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const rec = kind.shape(raw, ctx); if (!rec) return;
     await fieldsFirst(at, conn, me, client, ctx, kinds, item.born, [rec]);
     const res = await writeOne(at, conn, me, item.born, [rec], kinds), stat = hookStat.get(connId); if (stat) stat.read++;
-    log((item.event === 'made on Mench' ? '[pms] one ' + item.born + ' made on Mench through connection ' + connId + ' was read back from @' + conn.pms.handle : '[pms] a call from @' + conn.pms.handle + ' (' + item.event + ') about one ' + item.born + ' of connection ' + connId) + ': ' + (res.made ? 'new' : res.changed || res.posts ? 'changed' : 'the same') + ', ' + res.chains + ' chains');
+    log((item.event === 'made on Mench' ? '[pms] one ' + item.born + ' made on Mench through connection ' + connId + ' was read back from @' + conn.pms.handle : item.event === LOOKED ? '[pms] one ' + item.born + ' of connection ' + connId + ' that a look found changed was read again from @' + conn.pms.handle : '[pms] a call from @' + conn.pms.handle + ' (' + item.event + ') about one ' + item.born + ' of connection ' + connId) + ': ' + (res.made ? 'new' : res.changed || res.posts ? 'changed' : 'the same') + ', ' + res.chains + ' chains');
   }
   // The preview as far as it has come, for the member who owns the connection.
   async function report(site, me, handle) {
