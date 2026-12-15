@@ -1824,10 +1824,17 @@
   // post's words and in its title alike (Shervin, 12 December: "all user and post references within the post are
   // highlighted in blue"). `real`: the references the ledger resolved; without it every name is drawn.
   const REF_AT = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g;
-  const refsIn = (escaped, real) => escaped.replace(REF_AT, (all, lead, prefix, sign, typed) => {
+  // at: the post these words are of. A plain reference to an app that opens on a post leads to that app with this post in
+  // it (Shervin, 14 December: "that reference in the preview should transform to a link to that app (where this post is
+  // loaded) ... it's kind of like a shortcut"): where each app opens with a post is the ledger's (appsOnPost in server.js).
+  // A pointer resting on it still shows the app's user.
+  const appOnPost = (name, at) => { const to = at && (LEDGER.appsOnPost || {})[String(name).toLowerCase()]; return to ? to.replace('{post}', encodeURIComponent(at)) : ''; };
+  const refsIn = (escaped, real, at) => escaped.replace(REF_AT, (all, lead, prefix, sign, typed) => {
     const name = typed.replace(/[._]+$/, ''), tail = typed.slice(name.length);     // a full stop after a name belongs to the sentence
     if (real && !real.has(sign + name) && !real.has((sign + name).toLowerCase())) return all;
     const why = limitSay(prefix + sign, sign + name);       // a reference that limits who reads the post: a lock beside it says how (Shervin, 8 December)
+    const app = sign === '@' && !prefix ? appOnPost(name, at) : '';
+    if (app) return lead + '<a class="at ref appref" href="' + esc(app) + '" data-glance="@' + name + '">' + sign + name + '</a>' + tail;
     return lead + '<a class="' + (sign === '#' ? 'tag' : 'at') + ' ref" href="/' + (sign === '@' ? '@' : '') + name + '">' + prefix + sign + name + '</a>'
       + (why ? '<button type="button" class="rlock" data-rlock="' + esc(why) + '" aria-label="' + esc(why) + '" title="' + esc(why) + '">' + icon('lock') + '</button>' : '') + tail;
   });
@@ -1857,7 +1864,13 @@
     const b = e.target.closest('[data-pmore]'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
     const p = longPosts.get(b.dataset.pmore), box = b.closest('.text'); if (!p || !box) return;
-    const body = rich(p.text, p.known, p.files, undefined, b.dataset.keep ? undefined : dropOf(p), embedsOf(p, EMB_CARD)), rest = box.parentNode.querySelector(':scope > .pmedia');
+    if (p.embedsCut && p.hashtag) {                         // a list sent only some of the posts it leads on to: the rest are read from its page first
+      if (b.disabled) return; b.disabled = true;
+      return ask('/api/post/' + encodeURIComponent(p.hashtag) + '?inside=1').then(r => {
+        if (r && Array.isArray(r.embeds)) p.embeds = r.embeds;
+        p.embedsCut = false; b.disabled = false; if (b.isConnected) b.click(); });
+    }
+    const body = rich(p.text, p.known, p.files, undefined, b.dataset.keep ? undefined : dropOf(p), embedsOf(p, EMB_CARD), p.hashtag), rest = box.parentNode.querySelector(':scope > .pmedia');
     b.remove(); box.querySelector('.pbody').innerHTML = body.html;
     if (rest) rest.innerHTML = mediaOf(p, body.media);
     const leads = box.parentNode.querySelector(':scope > .leads');      // what it leads on to, by title: the ones now shown inside it go
@@ -1893,24 +1906,62 @@
       + '<p>' + top + (other ? '<span class="embby">' + avatar(e.author, 's') + '<span>' + esc(e.author.name || e.author.handle) + '</span></span>' : '') + '</p></div>'
       + '<div class="embb">' + inner + '</div></div>';
   }
+  // Expand all and Minimize all (Shervin, 14 December: "add a button at the top to expand all and minimize all, because
+  // initially it's expanded all. That expand all/minimize all menu should pop up only when the user starts expanding or
+  // starts minimizing the first item ... in light gray at the very top of the menu"): one light gray line above the first
+  // post shown inside a post that shows two or more, hidden until its reader opens or closes one of them, and kept from
+  // then on as the page is drawn again. The one that would change nothing is dimmed.
+  const embTouched = new Set();                             // the posts whose reader has opened or closed one shown inside them
+  const embAllSays = () => [Tx('SayExpandAll', "Expand all"), Tx('SayMinimizeAll', "Minimize all")];
+  function embAllBar(E, tags) {
+    const shut = [...tags].filter(t => embShut.has(E.at + '>' + t)).length, [open, close] = embAllSays();
+    return '<div class="emball" data-emball="' + esc(E.at) + '"' + (embTouched.has(E.at) ? '' : ' hidden') + '>'
+      + '<button type="button" data-emball-do="open"' + (shut ? '' : ' disabled') + '>' + icon('chevron-down') + '<span>' + esc(open) + '</span></button>'
+      + '<button type="button" data-emball-do="shut"' + (shut < tags.size ? '' : ' disabled') + '>' + icon('chevron-up') + '<span>' + esc(close) + '</span></button></div>';
+  }
+  const embSet = (box, shut) => {                           // one post shown inside, opened or closed
+    box.classList.toggle('shut', shut);
+    const b = box.querySelector(':scope > .embh > .embt');
+    if (b) { b.setAttribute('aria-expanded', shut ? 'false' : 'true'); b.setAttribute('aria-label', embSay(shut, b.dataset.embt)); b.title = embSay(shut, b.dataset.embt); }
+    if (shut) embShut.add(box.dataset.emb); else embShut.delete(box.dataset.emb);
+  };
+  const embAllSync = (host, held) => {                      // the bar of the post these are shown inside: shown, and the one that would do nothing dimmed
+    const bar = host && host.querySelector(':scope > .emball'); if (!bar) return;
+    embTouched.add(bar.dataset.emball);
+    if (bar.hidden) {                                       // appearing, it does not move what was just pressed from under the pointer
+      const was = held ? held.getBoundingClientRect().top : 0;
+      bar.hidden = false;
+      if (held) { const moved = held.getBoundingClientRect().top - was; if (moved) window.scrollBy(0, moved); }
+    }
+    const all = host.querySelectorAll(':scope > .emb'), shut = host.querySelectorAll(':scope > .emb.shut').length;
+    bar.querySelector('[data-emball-do=open]').disabled = !shut;
+    bar.querySelector('[data-emball-do=shut]').disabled = shut >= all.length;
+  };
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-embt]'); if (!b) return;
     e.preventDefault(); e.stopPropagation();                // a press on the toggle is not a press on the post around it
     const box = b.closest('.emb'); if (!box) return;
-    const shut = box.classList.toggle('shut');
-    b.setAttribute('aria-expanded', shut ? 'false' : 'true'); b.setAttribute('aria-label', embSay(shut, b.dataset.embt)); b.title = embSay(shut, b.dataset.embt);
-    if (shut) embShut.add(box.dataset.emb); else embShut.delete(box.dataset.emb);
+    embSet(box, !box.classList.contains('shut'));
+    embAllSync(box.parentNode, b);
+  }, true);
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-emball-do]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();                // nor is a press on Expand all or Minimize all
+    const bar = b.closest('.emball'), host = bar && bar.parentNode; if (!host) return;
+    for (const box of host.querySelectorAll(':scope > .emb')) embSet(box, b.dataset.emballDo === 'shut');
+    embAllSync(host);
+    const other = bar.querySelector('button:not([disabled])'); if (other && document.activeElement === b) other.focus();      // the button pressed is now dimmed: the other one takes the focus
   }, true);
   // a post's words as a card shows them: the whole of them, or a preview cut cleanly with Show more under it
   function cardBody(p, most, keep) {                       // keep: no line is left out to be shown otherwise (a reply above a post shows no quotes or polls)
-    const short = shortOf(p.text, most), body = rich(short.text, p.known, p.files, undefined, keep ? undefined : dropOf(p), embedsOf(p, EMB_CARD));
-    if (!short.cut) return { html: body.html, media: mediaOf(p, body.media), embedded: body.embedded };
+    const short = shortOf(p.text, most), body = rich(short.text, p.known, p.files, undefined, keep ? undefined : dropOf(p), embedsOf(p, EMB_CARD), p.hashtag);
+    if (!short.cut && !p.embedsCut) return { html: body.html, media: mediaOf(p, body.media), embedded: body.embedded };      // (a list that sent only some of the posts it leads on to: Show more brings the rest)
     const key = (p.inside ? 'in:' : '') + String(p.id || p.hashtag); longPosts.set(key, p);      // (a post shown inside another has a key of its own: it carries nothing inside it)
     return { html: '<div class="pbody">' + body.html + '</div>' + moreBtn(key, keep), media: '<div class="pmedia">' + mediaOf(p, body.media) + '</div>', embedded: body.embedded };
   }
-  function rich(text, known, files, minimal, drop, E) {           // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos. E: the posts shown inside it (embedsOf)
+  function rich(text, known, files, minimal, drop, E, at) {           // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos. E: the posts shown inside it (embedsOf)
     const real = known ? new Set(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [], embedded = new Set();
-    let group = [];
+    let group = [], firstIn = -1;
     const flush = () => { if (group.length) { out.push(mediaBlock(group)); group = []; } };
     for (const line of String(text || '').split('\n')) {
       const t = line.trim(), m = /^@([A-Za-z0-9]{1,80})(?:\s|$)/.exec(t), f = m && byHandle.get(m[1].toLowerCase());
@@ -1922,11 +1973,12 @@
       if (minimal === 'home') { if (/^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t)) continue; if (!t && (!out.length || /^<p>\s*<\/p>$/.test(out[out.length - 1]))) continue; }
       else if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t) || (minimal === 'task' && (dueLine().test(t) || /^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t))))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show
       flush();
-      const drawn = refsIn(esc(line), real).replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (all, lead, url) => lead + '<a href="' + url + '" rel="noopener nofollow" target="_blank">' + url.replace(/^https?:\/\//, '').slice(0, 48) + '</a>');
+      const drawn = refsIn(esc(line), real, minimal ? '' : at).replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (all, lead, url) => lead + '<a href="' + url + '" rel="noopener nofollow" target="_blank">' + url.replace(/^https?:\/\//, '').slice(0, 48) + '</a>');
       const inside = E && !minimal ? embedsIn(line, real, E, embedded) : [];
       if (inside.length) {                                 // the posts it references, each under it; a line that is one of them alone is that post's top line
         const alone = inside.length === 1 && new RegExp('^#' + inside[0].hashtag + '(?![A-Za-z0-9])', 'i').test(t);
         if (!alone) out.push('<p>' + drawn + '</p>');
+        if (firstIn < 0) firstIn = out.length;
         for (const e of inside) out.push(embedBlock(e, alone ? drawn : '', E));
         continue;
       }
@@ -1934,6 +1986,7 @@
     }
     flush();
     if (minimal === 'home') while (out.length && /^<p>\s*<\/p>$/.test(out[out.length - 1])) out.pop();      // and no empty lines left after them
+    if (firstIn >= 0 && embedded.size > 1) out.splice(firstIn, 0, embAllBar(E, embedded));
     return { html: out.join(''), media: (files || []).filter(f => !placed.has(f.handle)), embedded };      // media: the photos and videos it did not place; embedded: the posts shown inside it
   }
   const via = v => v && v.name ? '<span class="via">' + (v.mark ? '<code>' + esc(v.mark) + '</code>' : '') + esc(v.name) + '</span>' : '';
@@ -5333,7 +5386,7 @@
     if (r.closed) return '<p class="dim">' + icon('lock') + ' ' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some members only.", esc(r.post)) + '</p>';
     if (r.user) return '<a class="glhead" href="/@' + esc(r.user) + '">' + avatar({ cover: r.cover, name: r.name, handle: r.user }) + '<span><b>' + esc(r.name) + '</b><small>@' + esc(r.user) + '</small></span></a>'
       + (r.bio ? '<p class="glbio">' + rich(r.bio, []).html + '</p>' : '') + glGroups(r.groups, k => '/@' + esc(r.user) + '?tab=' + encodeURIComponent(k));
-    const body = rich(r.text, r.known), pic = (r.files || [])[0];
+    const body = rich(r.text, r.known, undefined, undefined, undefined, undefined, r.post), pic = (r.files || [])[0];
     return '<a class="glhead" href="/@' + esc(r.author.handle) + '">' + avatar(r.author) + '<span><b>' + esc(r.author.name || r.author.handle) + '</b><small>@' + esc(r.author.handle) + ' · ' + ago(r.time) + '</small></span></a>'
       + '<a class="gltitle" href="/' + esc(r.post) + '"><b>' + esc(r.title) + '</b><small>#' + esc(r.post) + '</small></a>'
       + (r.text ? '<p class="glbio">' + body.html + '</p>' : '') + (pic && pic.kind !== 'video' ? '<img class="glpic" src="' + esc(pic.url) + '" alt="" loading="lazy">' : '')
@@ -6592,8 +6645,7 @@
       if (!p) return head('#' + tag, true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", tag), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The hashtag may have been renamed or removed."));
       if (p.hashtag && p.hashtag !== tag && p.hashtag.toLowerCase() === tag.toLowerCase()) history.replaceState(null, '', '/' + p.hashtag + location.search + location.hash);      // the address is spelled as the ledger spells the hashtag
       if (p.locked) return head('#' + p.hashtag, true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsLimited6huj', "#{} is limited", esc(p.hashtag)) + '</b>' + (ME ? Hx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people.") : Hx('SaySignInToSeeWhetherItIsOpenToYou7t2k', "Sign in to see whether it is open to you.") + '<br><br><a class="btn" href="' + urlOf('login') + '">' + Hx('SaySignIn', "Sign in") + '</a>') + '</div>';
-      const body = rich(p.text, p.known, p.files, undefined, dropOf(p), embedsOf(p, EMB_PAGE)), choice = !p.poll && (p.input === 'single' || p.input === 'multi');
-      const alsoLeads = p.nexts.slice(1).filter(x => !body.embedded.has(String(x.hashtag).toLowerCase()));      // what it leads on to that its words do not show inside them
+      const body = rich(p.text, p.known, p.files, undefined, dropOf(p), embedsOf(p, EMB_PAGE), p.hashtag), choice = !p.poll && (p.input === 'single' || p.input === 'multi');
       transFor = p;
       const next = p.nexts[0];
       document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;
@@ -6631,7 +6683,6 @@
         + '<div class="go">' + (views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.agreement && ME && !p.agreement.signed ? Tx('SaySign', "Sign") : p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')
         + '<span class="hint">' + (p.tree > 1 ? Hx('SayASequenceOfPostsBy4m3a', "A sequence of {} posts by @{}.", p.tree, esc(p.author.handle)) + ' <a class="at" href="' + urlOf('doc') + '/' + esc(p.hashtag) + '">' + Hx('SayReadItAsOneDocument1ltl', "Read it as one document.") + '</a>' : '') + (views.focusTag ? ' ' + Hx('SaySwipeUpOrPressToGoThroughItOnePostAtATime9f1f', "Swipe up or press ↓ to go through it one post at a time.") : '') + (p.closedNexts ? ' ' + Hx('SayFurtherLimited9oup', "{} further {} limited.", p.closedNexts, (p.closedNexts === 1 ? Hx('SayStepIs3l9l', "step is") : Hx('SayStepsAre41t5', "steps are"))) : '') + '</span></div>'
         + actsOf(p, true) + '</div>' + replyBox(p)
-        + (!choice && alsoLeads.length ? '<div class="card" style="margin:14px 16px"><h2>' + Hx('SayAlsoLeadsTo', "Also leads to") + '</h2>' + alsoLeads.map(x => '<a class="li" href="/' + esc(x.hashtag) + '"><div><b>' + esc(x.title || x.hashtag) + '</b><br><span class="dim">#' + esc(x.hashtag) + '</span></div>' + icon('chevron-right') + '</a>').join('') + '</div>' : '')
         + (!p.nexts.length && !p.closedNexts ? '<div class="done"><b>' + esc(W('Youre100Done')) + '</b></div>' : '')
         + refs + (up.length ? '<div id="uproom" aria-hidden="true"></div>' : '');
     },

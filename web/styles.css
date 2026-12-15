@@ -1154,6 +1154,16 @@ body.lit .rail .sugg { display: none; }
 .embby { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; color: var(--muted); font-size: 13px; font-weight: 400; vertical-align: middle; }
 .embby .av.s { width: 18px; height: 18px; font-size: 9px; }
 .now .embb { font-size: 17px; }
+.emb { margin: 4px -8px 8px; padding: 2px 8px 4px; border-radius: 10px; }      /* the frame a pointer shades: its words stay where they were */
+/* Expand all and Minimize all: one light gray line above the first post shown inside, once its reader has opened or closed one */
+.emball { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 6px 0 2px; font-size: 13px; line-height: 1.3; }
+.emball[hidden] { display: none; }
+.emball button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; margin-left: -6px; border-radius: 6px; color: var(--muted); opacity: .8; }
+.emball button .ic { width: 10px; height: 10px; }
+.emball button i { font-size: 10px; }
+.emball button:hover:not(:disabled), .emball button:focus-visible { background: var(--hover); color: var(--ink); opacity: 1; }
+.emball button:disabled { opacity: .4; cursor: default; }
+.now .emball { font-size: 14px; }
 
 /* an AI app's versions: in the reference guide, and in its window */
 .gcount { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 8px 0 10px; border-radius: 999px; color: var(--muted); font-size: 13px; white-space: nowrap; }
@@ -4713,3 +4723,16 @@ dialog.chdlg { white-space: normal; }
 button.automore, .automore { display: block; margin: 8px auto 16px; padding: 6px 12px; border: 0; background: none; box-shadow: none; color: var(--muted); font: inherit; font-size: 13px; cursor: default; }
 button.automore:hover { background: none; }
 .more { padding: 6px 16px 20px; }
+
+/* What a press opens, shown before the press (Shervin, 14 December 2026: "when I hover my mouse on the desktop view over that
+   post, make the background slightly different to indicate that I'm about to click on that post. Even change the cursor as
+   well"; and "The same effect should happen for users"): with a mouse, the whole frame of a post or of a user in a list turns
+   a shade darker under the pointer (a shade lighter in the dark), and the pointer is a hand. A post shown inside a post is a
+   frame of its own: under the pointer it alone is shaded, not the post around it. */
+@media (hover: hover) and (pointer: fine) {
+  article.post[data-go], a.post, a.rel, .pfp, .pfr, .nsr, .emb[data-go] { cursor: pointer; transition: background-color .12s ease; }
+  article.post[data-go]:hover, a.post:hover, a.rel:hover, .pfp:hover, .pfr:hover, .nsr:hover { background: var(--hover); }
+  .emb[data-go]:hover { background: var(--hover); }
+  article.post[data-go]:has(.emb[data-go]:hover), .now:has(.emb[data-go]:hover) { background: none; }
+}
+@media (hover: none) { .post:hover, .rel:hover { background: none; } }      /* a phone's touch leaves no shade behind on a row it did not open */

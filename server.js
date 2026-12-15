@@ -1861,6 +1861,7 @@ async function legend() {
       says: e.says, members: e.members || undefined, gated: e.gated || undefined, page: !!(APP_STATE[e.born] && APP_STATE[e.born][0] === 'live' && APP_STATE[e.born][1] === 'self') || undefined })),
     // what a post can reference to become something more: the forms of @PostType, and the AI apps of @AIApps, as the ledger lists them
     lists: { forms: await ledgerList(4737), ai: await aiList() },
+    appsOnPost: await appsOnPost().catch(e => { console.error('[apps] ' + e.message); return {}; }),      // a reference to one of these apps leads to it with the post (appsOnPost)
     // every list among the users this code names, in the order of its followers (ledgerorder.js): the page draws a menu made
     // of a list's users in this order and in no order of its own (Shervin, 13 December 2026, 6:30 pm)
     under: await listsInOrder(keyById),
@@ -2018,7 +2019,7 @@ function readable(body, names, known) {
   const shown = String(body || '').split('\n').map(l => named(l, names, known)), first = shown.findIndex(l => l.trim());
   return { title: first < 0 ? '' : shown[first].trim(), text: first < 0 ? '' : shown.slice(first + 1).join('\n').trim() };
 }
-async function present(rows, { embeds = false } = {}) {      // embeds: each post comes with the posts it leads on to (embedsOf), for the views that show them inside it
+async function present(rows, { embeds = false } = {}) {      // embeds: each post comes with the posts it leads on to (embedsOf), for the views that show them inside it ('page': all of them, on the post's own page)
   typeTree = await pub.types(q); await quietIds();
   // a limited post's words, for this reader where they may read them; a post they may not open shows its hashtag alone
   const { bodies, limited, opened } = await readFor(rows);
@@ -2053,7 +2054,7 @@ async function present(rows, { embeds = false } = {}) {      // embeds: each pos
     quoting.set(k, l);
   }
   // the posts each one leads on to, shown inside it (embedsOf): only where its reader may read its words, and never a poll's options, which are the poll
-  const inside = embeds ? await embedsOf(rows.filter(r => bodies.get(String(r.id)) !== null && !polls.get(String(r.id)))) : new Map();
+  const inside = embeds ? await embedsOf(rows.filter(r => bodies.get(String(r.id)) !== null && !polls.get(String(r.id))), embeds === 'page') : new Map();
   const tongues = await pub.languages(q), langOf = body => { for (const m of String(body || '').matchAll(/(^|[\s(\[{"'])@(\d+)(?![A-Za-z0-9])/g)) { const l = tongues.byId.get(Number(m[2])); if (l) return { handle: l.handle, name: l.name, code: l.code }; } return undefined; };
   return rows.map(r => {
     const known = new Set(), { title, text } = readable(textOf(r), names, known), a = names.un.get(Number(r.creator)) || {};
@@ -2068,7 +2069,7 @@ async function present(rows, { embeds = false } = {}) {      // embeds: each pos
       link: r.said !== undefined && r.link ? String(r.link) : undefined,                                    // the link this card is listed by, where it can carry a value
       said: said ? String(said) : undefined, hidden: r.said && !said ? true : undefined,
       secret: secret || undefined, closed: secret && !opened.has(String(r.id)) ? true : undefined, starts: starts.has(String(r.id)) || undefined,
-      embeds: inside.get(String(r.id)) };
+      embeds: inside.has(String(r.id)) ? inside.get(String(r.id)).list : undefined, embedsCut: inside.has(String(r.id)) && inside.get(String(r.id)).cut || undefined };
   });
 }
 // The posts each of these leads on to, shown inside it, indented under the line that references them (Shervin, 14 December
@@ -2076,23 +2077,29 @@ async function present(rows, { embeds = false } = {}) {      // embeds: each pos
 // the user should be able to toggle each hashtag reference's content open and closed. By default, it's open"). A post
 // leads on to another by a #hashtag in its words: a Next link. Only those: the post a reply answers (+#) stands above it,
 // and a copy's original (=#) or a limit (:# and the rest) is not what a post says. One level: what a post shown inside
-// another leads on to stays a link. One this reader may not open comes with its hashtag alone, closed. A post shows the
-// first EMBED_EACH it leads on to, and one page EMBED_ALL at the most; a reference past them stays a link.
-const EMBED_EACH = 12, EMBED_ALL = 240;
-async function embedsOf(rows) {
+// another leads on to stays a link. One this reader may not open comes with its hashtag alone, closed.
+// Every one it leads on to is shown (Shervin, 14 December: "at some point, the expanded menu stops, and it no longer expands
+// the menus for additional posts that are referenced"): on a post's own page all of them (EMBED.page, which no post comes
+// near); in a list the first EMBED.list a post leads on to, which is more than its preview shows, and one page EMBED.all
+// at the most. A post with more than its list sent says so (embedsCut), and its Show more reads the rest from its page.
+const EMBED = { page: 400, list: 40, all: 600 };
+async function embedsOf(rows, whole) {
+  const EACH = whole ? EMBED.page : EMBED.list, ALL = whole ? EMBED.page : EMBED.all, cut = new Set();
   const ids = rows.map(r => r.id), out = new Map();
   if (!ids.length) return out;
   const each = new Map(), want = new Set();
   for (const l of await q(`SELECT l.post_in, l.post_out FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.post_out IS NOT NULL AND l.post_out <> l.post_in
       AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.post_in, ${ledgerOrder.LEADS('l')}`, [ids, T.next])) {
     const k = String(l.post_in), id = String(l.post_out), list = each.get(k) || [];
-    if (list.length >= EMBED_EACH || list.includes(id) || (!want.has(id) && want.size >= EMBED_ALL)) continue;
+    if (list.includes(id)) continue;
+    if (list.length >= EACH || (!want.has(id) && want.size >= ALL)) { cut.add(k); continue; }
     list.push(id); want.add(id); each.set(k, list);
   }
-  if (!want.size) return out;
+  if (!want.size) { for (const k of cut) out.set(k, { cut: true, list: [] }); return out; }
   const shown = new Map((await present(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE p.id = ANY($1::bigint[])`, [[...want], LIMITS]))).map(c => [String(c.id), c]));
-  for (const [k, list] of each) out.set(k, list.map(id => shown.get(id)).filter(Boolean).map(c => c.closed ? { id: c.id, hashtag: c.hashtag, closed: true }      // (nothing of it but its hashtag, which the words that reference it hold already)
-    : { id: c.id, hashtag: c.hashtag, title: c.title, text: c.text, known: c.known, files: c.files, time: c.time, author: c.author, lang: c.lang, limited: c.limited || undefined }));
+  for (const k of cut) if (!each.has(k)) each.set(k, []);
+  for (const [k, list] of each) out.set(k, { cut: cut.has(k), list: list.map(id => shown.get(id)).filter(Boolean).map(c => c.closed ? { id: c.id, hashtag: c.hashtag, closed: true }      // (nothing of it but its hashtag, which the words that reference it hold already)
+    : { id: c.id, hashtag: c.hashtag, title: c.title, text: c.text, known: c.known, files: c.files, time: c.time, author: c.author, lang: c.lang, limited: c.limited || undefined }) });
   return out;
 }
 const shapeOut = x => x && { min: x.min, max: x.max, dmin: x.dmin, dmax: x.dmax, more: x.more };
@@ -2210,7 +2217,23 @@ const INPUTS = { 42922: '', 42905: 'user', 42911: 'post', 44329: 'post post', 44
 // entries of a profile's menu, by the handles the ledger gives them.
 const APP_OPEN = { forms: '/forms/{post}', presentation: '/presentation/{post}', doc: '/doc/{post}', json: '/json/{post}', sheet: '/sheet/{post}', tree: '/{post}', treemap: 'map:{post}', up: '/@{user}?tab={Followings}', community: '/@{user}?tab={Followers}',
   // every view is an app (Shervin, 12 December): a post's page and a user's page open on what they are given, and the windows that write a post or a user open as windows (new: and edit:, see appEnter in web/app.js)
-  post: '/{post}', profile: '/@{user}', newidea: 'new:post', newsource: 'new:user', ideaeditor: 'edit:{post}', sourceeditor: 'edit:@{user}' };
+  post: '/{post}', profile: '/@{user}', newidea: 'new:post', newsource: 'new:user', ideaeditor: 'edit:{post}', sourceeditor: 'edit:@{user}',
+  // two pages of their own that open on a post they are given: a task in its window over Tasks, a loop opened in Loops
+  tasks: '/tasks?task={post}', loops: '/loops?loop={post}' };
+// Where each live app that opens on a post opens with one, by the handle the app has today (Shervin, 14 December 2026,
+// 5:23 pm: "if a certain post references a user that is an app, then that reference in the preview should transform to a
+// link to that app (where this post is loaded), so they can essentially load this post via the app directly as well. In
+// that way, it's kind of like a shortcut"). The page sends a post's reference to one of these apps there, with the post.
+async function appsOnPost() {
+  const at = Object.entries(APP_OPEN).filter(([b, to]) => /^\/[^:]*\{post\}/.test(to) && (APP_STATE[b] || [])[0] === 'live');
+  const ids = await born.idsOf(q, at.map(([b]) => b)), rows = await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(ids).filter(Boolean)]);
+  const out = {};
+  for (const [b, to] of at) {
+    const r = rows.find(x => Number(x.id) === Number(ids[b] || ids[b.toLowerCase()])); if (!r) continue;
+    out[String(r.handle).toLowerCase()] = to.replace(new RegExp('^/' + b + '(?=[/?])', 'i'), '/' + String(r.handle).toLowerCase());      // an address is the app's handle as the ledger spells it today
+  }
+  return out;
+}
 // The apps as the ledger lists them (applayer.js): found by the handle each was born with, the one it has today, or the
 // page a request came from. PAGE_APPS: the three pages whose address is not their app's handle, by the handles the apps
 // were born with: the home page, a profile (/@handle) and a post (/hashtag).
@@ -2658,7 +2681,8 @@ const api = {
     }
     if (!p.open && !p.granted && Number(p.creator) !== mine && !admin) return { locked: true, hashtag: p.hashtag };
     const quick = tab === COUNTS_ONLY;                                              // a glance: only the entries of its menu and their counts
-    const [card] = quick ? [null] : await present([p], { embeds: true });
+    const [card] = quick ? [null] : await present([p], { embeds: 'page' });
+    if (tab === INSIDE_ONLY) return { hashtag: card.hashtag, embeds: card.embeds || [] };      // the posts it leads on to, for a list that sent only some of them (?inside=1)
     const nexts = quick ? [] : await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 ORDER BY ${ledgerOrder.LEADS('l')}`, [p.id, T.next, LIMITS]);
     const prev = quick ? [] : await q(`SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, admin]);
     const marks = (await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startUser]])).map(x => Number(x.user_in));
@@ -5172,6 +5196,7 @@ async function fileUser(site, me, kept) {
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
 }
 // The files among these users: id → { handle, url, kind }.
+const INSIDE_ONLY = '\u0000inside';                         // api.post asked for the posts shown inside it alone: all of them, for a list's Show more
 const COUNTS_ONLY = '\u0000counts';                         // api.user and api.post asked for their menu's counts alone (a glance)
 const report = { memo: new Map() };                           // the pages of api.report, until the pulse moves
 let tofollowMemo = { at: 0, rows: null };                      // the members most followed, the same for every reader, read again every five minutes
@@ -7025,7 +7050,7 @@ http.createServer(async (req, res) => {
         : name === 'order' ? await orderRead(me, decodeURIComponent(rest[0] || '')).catch(e => ({ error: e.message }))
         : name === 'handle' ? { handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '' }      // a handle made from a name, free on the ledger: what a new user or workspace is offered
         : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'shares' ? await ai.shares(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say || e instanceof ai.Refuse ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'usage' ? await usageOf(me, { range: arg('range'), from: arg('from'), to: arg('to'), tz: arg('tz') })
-        : name === 'skill' ? await ai.brief.skillMd(me, arg('post')).then(x => x ? { ok: true, ...x } : { ok: false, error: Sx('SayThereIsNoSuchSkillOrItIsNotOpenToYou7o1j', "There is no such skill, or it is not open to you") }) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await homeFeed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
+        : name === 'skill' ? await ai.brief.skillMd(me, arg('post')).then(x => x ? { ok: true, ...x } : { ok: false, error: Sx('SayThereIsNoSuchSkillOrItIsNotOpenToYou7o1j', "There is no such skill, or it is not open to you") }) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await homeFeed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('inside') === '1' ? INSIDE_ONLY : arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'messages' ? (me ? (rest[0] && /^ai:/i.test(decodeURIComponent(rest[0])) ? await api.aiThread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before'))
