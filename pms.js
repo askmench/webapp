@@ -2460,7 +2460,26 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return write(run => record(run, site, me, objId, list, LICENSES));
   }
   const licensing = { conns: licenseConns, pages: licensePages, sync: licenseSync, change: licenseChange };
-  return { customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, licenseFields, workspaces, workspaceDo, workspaceCount, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
+  /* Where each of these listings is at its PMS, for one part of it (Shervin, 15 December 2026, 8:56 am: "the dynamic URL of
+     that PMS ... that points to the custom fields of that listing on that PMS ... a dynamic PMS kind of URL format"): each
+     PMS's adapter says where a kind of record lives there (its pages, by the kind's born handle), and the listing's id at
+     that PMS is what the connection that brought it in wrote. `kind`: the part asked for (ListingCustomFields); where a PMS
+     has no page of its own for it, the listing's page. Through the member's connections, own and shared.
+     Gives Map(listing → { url, pms, connection, own: true where the PMS has a page for that part }). */
+  async function listingPages(me, kind, objIds) {
+    const at = await ids(), out = new Map(); if (!me || !objIds.length || !at.pmsconnections) return out;
+    const all = await pmss(at), kindId = (await engine.ids()).kind.get('Listings'); if (!kindId) return out;
+    const own = await connectionsOf(me, at, all), conns = [...own, ...(await sharedWith(me, at, all)).filter(x => !own.some(o => o.id === x.id))];
+    for (const c of conns) {
+      const ad = c.pms && c.pms.adapter, page = ad && ad.pages && (ad.pages[kind] || ad.pages.Listings); if (!page) continue;
+      const left = objIds.map(N).filter(id => !out.has(id)); if (!left.length) break;
+      for (const r of await q(`SELECT l.user_out, l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.creator = $3 AND l.type = $4 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [kindId, left, c.id, INCLUDE])) {
+        const id = String(r.value || '').split('\n')[0].trim(); if (id && !out.has(N(r.user_out))) out.set(N(r.user_out), { url: page(id), pms: c.pms.name, connection: c.handle, own: !!ad.pages[kind] });
+      }
+    }
+    return out;
+  }
+  return { customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, licenseFields, workspaces, workspaceDo, workspaceCount, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

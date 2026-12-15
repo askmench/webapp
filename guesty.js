@@ -762,7 +762,10 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
 
   // where a member changes a record at Guesty: a listing's page (its ID is what follows /properties/ in Guesty's own address
   // bar), and its Owner & license page, where its license is edited (Shervin, 14 December 2026, 3:32 am)
-  const pages = { Listings: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id), PMSLicenses: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/owners-and-license' };
+  // Where a record is at Guesty, for a member to open it there: a listing; its license (14 December 2026, 3:32 am, Shervin's
+  // own address); its custom fields, under Details & Layout (15 December 2026, 8:56 am: "points to the custom fields of that listing")
+  const pages = { Listings: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id), PMSLicenses: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/owners-and-license',
+    ListingCustomFields: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/custom-fields' };
   return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, audit, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.PmsError = PmsError;

@@ -9325,11 +9325,14 @@
       rows = rows.slice().sort((a, b) => (val(a) === null) - (val(b) === null) || cf.dir * String(val(a) || '').localeCompare(String(val(b) || ''), undefined, { numeric: true, sensitivity: 'base' })); }
     const mark = i => cf.sort === i ? '<i class="cford">' + (cf.dir > 0 ? '↑' : '↓') + '</i>' : '';
     const head = '<thead><tr><th scope="col" class="cfl" data-cfsort="-1" title="' + esc(Tx('SayBackToTheListingsOrder0km7', "Back to the listings' order")) + '">' + esc(W('Listings')) + ' <small>' + n(rows.length) + '</small></th>'
+      // the listing's custom fields at its PMS, a press away (Shervin, 15 December 2026, 8:56 am: "a vertical title for PMS URL")
+      + '<th scope="col" class="cfh cfuh" title="' + esc(Tx('SayEachListingsCustomFieldsAtItsPMSOpenedInANew5eee', "Each listing's custom fields at its PMS, opened in a new tab")) + '"><span class="cfv">' + esc(Tx('SayPMSURL6veg', "PMS URL")) + '</span></th>'
       + cols.map(i => { const f = r.fields[i]; return '<th scope="col" class="cfh" data-cfsort="' + i + '" title="' + esc([f.name, Tx('SayListings8f6b', "{} listings", n(f.n)), '@' + f.h, ...f.as.map(a => '@' + a.conn + (a.name ? ': ' + a.name : ''))].join('\n')) + '"><span class="cfv">' + esc(f.name) + ' <small>' + n(f.n) + '</small>' + mark(i) + '</span></th>'; }).join('') + '</tr></thead>';
     const cell = (x, i) => { const c = x.cells[i];
       if (!c) return '<td class="cfc none"></td>';
       return '<td class="cfc' + (c.up ? ' up' : '') + '" data-cfcell="' + esc(x.h) + ':' + i + '" tabindex="0" aria-label="' + esc(r.fields[i].name + ': ' + (cfLine(c.v)[0] || c.v)) + '"><span class="cfpv">' + esc([...(cfLine(c.v)[0] || c.v)].slice(0, 6).join('')) + '</span></td>'; };      // the first few characters, in a very small type (Shervin, 15 December 2026, 8:35 am: "at least the first two or three characters of it")
     return (rows.length ? '<div class="cfbox"><table class="cftab">' + head + '<tbody>' + rows.map(x => '<tr' + (x.multi ? ' class="cfmulti"' : x.parent ? ' class="cfunit"' : '') + '><th scope="row" class="cfl"><button type="button" data-cfone="' + esc(x.h) + '" title="' + esc([x.t, x.parent, ...x.src].filter(Boolean).join(' · ')) + '">' + esc(x.t) + '</button></th>'
+        + (x.pms ? '<td class="cfc cfu"><a href="' + esc(x.pms.url) + '" target="_blank" rel="noopener" title="' + esc(x.pms.own ? Tx('SayOpenTheCustomFieldsOfIn07xc', "Open the custom fields of {} in {}", x.t, x.pms.name) : Tx('SayOpenIn0bbd', "Open {} in {}", x.t, x.pms.name)) + '" aria-label="' + esc(Tx('SayOpenTheCustomFieldsOfIn07xc', "Open the custom fields of {} in {}", x.t, x.pms.name)) + '">' + icon('arrow-up-right-from-square') + '</a></td>' : '<td class="cfc none"></td>')
         + cols.map(i => cell(x, i)).join('') + '</tr>').join('') + '</tbody></table></div>'
       : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No listing fits.")));
   }

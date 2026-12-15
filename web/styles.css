@@ -4950,6 +4950,12 @@ button.automore:hover { background: none; }
 .cftab td.cfc.up { background: var(--bg); }
 .cftab td.cfc.up .cfpv { color: var(--muted); font-style: italic; }
 .cftab td.cfc:hover, .cftab td.cfc:focus-visible { background: color-mix(in srgb, var(--blue) 22%, var(--bg)); }
+/* the PMS URL column: a link to the listing's custom fields at its PMS (8:56 am) */
+.cftab td.cfc.cfu { background: var(--bg); text-align: center; }
+.cftab td.cfc.cfu a { display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 18px; color: var(--blue); }
+.cftab td.cfc.cfu a .ic { width: 11px; height: 11px; fill: currentColor; }
+.cftab td.cfc.cfu a:hover { background: color-mix(in srgb, var(--blue) 14%, var(--bg)); }
+.cftab thead th.cfuh { cursor: default; }
 .cftip { position: fixed; z-index: 60; max-width: 320px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); box-shadow: 0 8px 28px rgba(0, 0, 0, .18); font-size: 12.5px; line-height: 1.45; pointer-events: none; }
 .cftip[hidden] { display: none; }
 .cftip b { display: block; }

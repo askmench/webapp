@@ -71,7 +71,7 @@ const totalOf = f => {
 };
 const TYPE = { 'single unit': 'single', 'multi-unit': 'multi', 'sub-unit': 'sub' };
 
-module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(), Say, Refuse, tasks = null, licensing = null, log = () => {} }) => {
+module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(), Say, Refuse, tasks = null, licensing = null, listingPages = null, log = () => {} }) => {
   const stores = new Map();                                  // by the connections read: what they brought in, opened
 
   /* ---------- who reads what ---------- */
@@ -397,8 +397,12 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const rows = lists.map(o => {
       const p = parentOf(st, o);
       const cells = cols.map(f => { const own = got.get(o.id + ':' + f.id); if (own) return own; const up = p ? got.get(p.id + ':' + f.id) : null; return up ? { v: up.v, at: up.at, up: 1 } : null; });
-      return { h: o.handle, t: titleOf(o) || o.handle, parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id) || undefined, src: sources(r, o), cells };
+      return { id: o.id, h: o.handle, t: titleOf(o) || o.handle, parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id) || undefined, src: sources(r, o), cells };
     });
+    // each listing's custom fields at its PMS, a press away (Shervin, 15 December 2026, 8:56 am: "a vertical title for PMS URL
+    // ... the dynamic URL of that PMS ... that points to the custom fields of that listing on that PMS")
+    const at = listingPages ? await listingPages(me, 'ListingCustomFields', rows.map(x => x.id)).catch(() => new Map()) : new Map();
+    for (const x of rows) { const pg = at.get(x.id); if (pg) x.pms = { url: pg.url, name: pg.pms, own: pg.own || undefined }; delete x.id; }
     const cmp = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
     rows.sort((a, b) => cmp(a.parent || a.t, b.parent || b.t) || (a.multi ? -1 : b.multi ? 1 : 0) || cmp(a.t, b.t));
     // each field with how many listings hold a value of their own in it: the fullest first
