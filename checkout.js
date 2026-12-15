@@ -15,7 +15,7 @@
                     it), and answers the loop that made it
      the cleaners   the members placed under the task group who are not its managers: a manager is the group's maker,
                     an administrator of the site, or someone placed under every task group these listings name that holds
-                    more than one person (Shervin, 10:52 pm: only the cleaners, since a fixed payout is shared among
+                    more than one person besides its maker and the administrators (Shervin, 10:52 pm: only the cleaners, since a fixed payout is shared among
                     everyone a task is given to; 15 December, 9:06 am: a group of one, as @NadineTasks, does not count)
      no cleaning    a reservation cancelled (or declined, expired, an inquiry), or extended: the same guest checks in again
                     at the same listing on the day they check out. Its task, while still open, is Cancelled, and the
@@ -51,8 +51,9 @@ function times(b) {
 }
 // The managers among the people of these task groups: whoever is placed under every one of them that has more than one
 // person in it (Shervin, 15 December 2026, 9:06 am: Amir Omidvar and Jack Byrne are under every group but @NadineTasks,
-// which holds Nadine alone; they are managers, and a group of one says nothing about who manages). With fewer than two
-// such groups, nobody is told apart this way. (exported for the tests)
+// which holds Nadine alone; they are managers, and a group of one says nothing about who manages). The people given are
+// each group's own apart from its maker and the site's administrators (@NadineTasks holds Shervin too). With fewer than
+// two such groups, nobody is told apart this way. (exported for the tests)
 function managersOf(groups) {
   const shared = groups.filter(g => g.people.length > 1);
   return shared.length > 1 ? new Set(shared[0].people.map(p => p.id).filter(id => shared.every(g => g.people.some(p => p.id === id)))) : new Set();
@@ -115,8 +116,10 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins
     const groups = new Map();
     for (const l of data.listings) if (l.group && !groups.has(l.group.toLowerCase())) groups.set(l.group.toLowerCase(), await groupOf(l.group));
     const named = [...groups.values()].filter(Boolean);
-    const everywhere = managersOf(named);
-    for (const g of named) g.cleaners = g.people.filter(p => p.id !== g.creator && !admins.has(p.id) && !everywhere.has(p.id));
+    // each group's people apart from its maker and the site's administrators, who are managers wherever they are
+    for (const g of named) g.crew = g.people.filter(p => p.id !== g.creator && !admins.has(p.id));
+    const everywhere = managersOf(named.map(g => ({ people: g.crew })));
+    for (const g of named) g.cleaners = g.crew.filter(p => !everywhere.has(p.id));
     const templates = new Map();
     for (const l of data.listings) if (!templates.has(l.template.toLowerCase())) templates.set(l.template.toLowerCase(), await templateOf(me, l.template));
     // the tasks this run's member made for these reservations before: each references its reservation
