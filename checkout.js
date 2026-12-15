@@ -28,7 +28,7 @@ const N = Number;
 const MENTION = 31835, INCLUDE = 4230, VOID = 44395, ADMIN_MARK = '_@';
 const REF_LINE = /^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+(\s+\S.*)?$/;      // a line that only references (with a value after it, as @FixedPayoutCAD 40)
 const NOT_BOOKED = new Set(['inquiry', 'canceled', 'cancelled', 'declined', 'expired', 'closed']);
-const ZONE = 'America/Vancouver', START = '11:00', DUE = '16:00';
+const ZONE = 'America/Vancouver', START = '11:00', DUE = '16:00', DAYS = 14;      // DAYS: how far ahead the sync makes tasks, from today
 const todayIn = (ms, zone = ZONE) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
 const addDays = (d, k) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
 // a time of day as the PMS says it ("13:00", "1:00 PM", "1 pm"), as HH:MM, or ''
@@ -92,9 +92,9 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins
     return text.split('\n').filter(l => !drop.test(l));
   }
 
-  async function sync(site, me, { days = 14, dry = false, loop = '' } = {}) {
+  async function sync(site, me, { days = DAYS, dry = false, loop = '' } = {}) {
     if (!me) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
-    const today = todayIn(now()), end = addDays(today, Math.max(1, Math.min(31, N(days) || 14)));
+    const today = todayIn(now()), end = addDays(today, Math.max(1, Math.min(31, N(days) || DAYS)));
     const nowAt = today + ' ' + new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(now()));
     const data = await portfolio.checkouts(me, { from: today, to: end, wait: 90000 });
     if (!data) throw new pub.Say(Sx('SayYourReservationsAreStillBeingReadTryAgainInA5ht4', "Your reservations are still being read. Try again in a minute"));
@@ -215,4 +215,4 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins
     + '\nThese are done: do not write them again. Say what needs a person, if anything does.';
   return { sync, said, toldOf };
 };
-Object.assign(module.exports, { plan, times, clock, todayIn, addDays });
+Object.assign(module.exports, { plan, times, clock, todayIn, addDays, DAYS, NOT_BOOKED, ZONE, DUE });

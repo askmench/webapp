@@ -487,6 +487,14 @@ WANT.push(
     ['LicensePhone', 'Licensee Phone', 'far fa-phone', 'The license holder\'s phone for a listing\'s license: the value of a link from the listing to its license holder.'],
     ['LicenseSeen', 'License Seen Live', 'far fa-eye', 'What a loop that references @LiveRatings found of a listing\'s license numbers on its live page on a channel: a link from the listing to the channel, the numbers it looked for as its value and, as its number, 1 where the local one was there and 2 where the other was (3: both). Written again only when it changed.']
   ].map(([handle, name, cover, bio], i) => ({ handle, name, cover, by: 'Shervin', bio, under: [['Licenses', i + 1], 'Follows', 'HiddenTransaction'] })));
+// Task Mapper (Shervin, 15 December 2026, 7:39 am; taskmapper.js): "map all the tasks of the checkout cleaning jobs of all
+// the reservations that have been imported by PMS connections that have Genie activated ... the active checkouts ... at the
+// top of the page with their corresponding tasks ... At the bottom ... the corresponding tasks that have been created and
+// cancelled ... In this view, we would audit ... and make sure everything is as expected." It reads, and writes nothing.
+WANT.push(
+  { handle: 'TaskMapper', name: 'Task Mapper', cover: 'far fa-diagram-project', by: 'Shervin',
+    bio: 'Every checkout of the listings Genie is on for, beside the cleaning task made for it: the reservation and the task a press away, when the task was made, its state and its people. Below them, the cleaning tasks that were cancelled or moved, with why: the reservation was cancelled, extended or moved. What needs a look is marked.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] });
 // Calendar (Shervin, 14 December 2026, 4:55 pm): "give the different views: daily, weekly, or monthly view. And allow each
 // user to click on the customized calendar settings to get a range of 5 to 8 standard settings that they get to choose on
 // their custom calendar (such as which day of the week to start their calendar, etc.)." The views are users under
@@ -1189,6 +1197,8 @@ const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'Su
   ['Licenses', 'TalkToGenieAI', 'Follow', 'Shervin'], ['Licenses', 'Shervin', 'Follow', 'Shervin'],
   // Payroll (14 December 2026, 4:37 pm: "add the payroll app to the left fixed menu so I can have a look at it on the TalkToGenie.ai domain")
   ['Payroll', 'TalkToGenieAI', 'Follow', 'Shervin'], ['Payroll', 'Shervin', 'Follow', 'Shervin'],
+  // Task Mapper (15 December 2026, 7:39 am: "Pin this new task to the left menu" of TalkToGenie.ai)
+  ['TaskMapper', 'TalkToGenieAI', 'Follow', 'Shervin'], ['TaskMapper', 'Shervin', 'Follow', 'Shervin'],
   // Shervin, 13 December 2026, 10:37 pm: "VRBO only accepts entire house listings. If it's a private room in a homestay, that
   // listing does not qualify for VRBO." The channel (born @VRBO, named Vrbo) takes the room type an import named Entire
   // Home/Apt: a link of the type @ChannelAccepts from the channel to it. Where the room type was never imported, nothing is written.

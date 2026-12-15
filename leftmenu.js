@@ -124,6 +124,7 @@ async function adopt(pool, { domain, creator, sites, app, follow, by = 'Shervin'
 // 13 December, 7:23 pm: "Pin the MultiCalendar app to TalkToGenie so it's visible in the left main menu."
 // 14 December 2026, 12:30 am: "pin this new licenses app to the left menu of TalkToGenie.ai".
 // 14 December 2026, 4:37 pm: "add the payroll app to the left fixed menu so I can have a look at it on the TalkToGenie.ai domain".
-const SITE_MENUS = [{ host: 'talktogenie.ai', follow: ['Listings', 'Reservations', 'Loops', 'GenieBilling', 'Workspaces', 'Credentials', 'MultiCalendar', 'Licenses', 'Payroll'], block: ['saved'] }];
+// 15 December 2026, 7:39 am: Task Mapper, "Pin this new task to the left menu" of TalkToGenie.ai.
+const SITE_MENUS = [{ host: 'talktogenie.ai', follow: ['Listings', 'Reservations', 'Loops', 'GenieBilling', 'Workspaces', 'Credentials', 'MultiCalendar', 'Licenses', 'Payroll', 'TaskMapper'], block: ['saved'] }];
 
 module.exports = { LIST, OWN, BASE, TAIL, REVALUE, ADOPT, SITE_MENUS, spec, says, list, adopt };

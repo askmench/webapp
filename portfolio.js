@@ -362,6 +362,32 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     }
     return { listings, bookings, isBooked };
   }
+  /* Task Mapper (Shervin, 15 December 2026, 7:39 am: "map all the tasks of the checkout cleaning jobs of all the reservations
+     that have been imported by PMS connections that have Genie activated"; taskmapper.js): every listing Genie is on for,
+     with its cleaning fields, and every reservation of those listings, whatever its status or days, each under the listing
+     it shows under elsewhere (a room of a multi-unit before the multi-unit). null while the store is still being read. */
+  async function checkoutBook(me, wait = 8000) {
+    const { st } = await begin(me);
+    if (!st) return { none: true, listings: [], bookings: [], activated: 0 };
+    if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null;
+    const on = await genieOf(st), live = liveOf(st, on), values = await cleanValues(st), listings = new Map(), byHandle = new Map();
+    const parents = new Set(); for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) parents.add(p.id); }
+    for (const o of st.objs.values()) {
+      if (o.kind !== 'Listings' || !live(o.id)) continue;
+      const v = cleanOf(st, values, o), p = parentOf(st, o);
+      listings.set(o.id, { id: o.id, handle: o.handle, title: titleOf(o) || o.handle, parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id), template: v.template, group: v.group, from: v.from });
+      byHandle.set(o.handle, o.id);
+    }
+    const bookings = [];
+    for (const o of st.objs.values()) {
+      if (o.kind !== 'Reservations') continue;
+      const b = bookingRow(st, o, on), at = b.listing ? byHandle.get(b.listing.h) : 0;
+      if (!at) continue;
+      const guest = o.rel.find(id => { const x = st.objs.get(id); return !x || x.kind === 'Guests'; }) || 0;
+      bookings.push({ id: o.id, h: b.h, code: b.code, guest: b.guest, gid: N(guest), in: b.in, out: b.out, status: low(b.status), ch: b.ch, listing: at });
+    }
+    return { listings: [...listings.values()], bookings, activated: on.size };
+  }
   // The team users a member's connections brought in, each with whether Genie is on for them, the connections that keep
   // them and the projects those connections are shared with: who a project's team is, by default (Shervin, 14 December
   // 2026, 4:37 pm: "The user should be assigned to the projects of the account that they're being synced towards, and if
@@ -1607,6 +1633,6 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;

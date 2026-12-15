@@ -4829,3 +4829,61 @@ button.automore:hover { background: none; }
 .intools { flex-wrap: wrap; }
 .intools .ingroupby { flex: 1 1 calc(50% - 6px); order: 2; }
 .intools > .btn[data-inpickmode] { margin-left: auto; }
+
+/* Task Mapper (Shervin, 15 December 2026, 7:39 am): the checkouts of the Genie listings beside their cleaning tasks */
+.tm .tmhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 14px 16px 6px; }
+.tm .tmhead p { margin: 0; flex: 1 1 320px; line-height: 1.5; }
+.tm .tmhead p small { display: block; margin-top: 4px; font-size: 12.5px; }
+.tm .tmlook { color: #b07d0c; }
+.tm .tmdays { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); white-space: nowrap; }
+.tm .tmdays select { width: auto; padding: 5px 8px; }
+.tm .tmchips { flex-wrap: wrap; gap: 6px; }
+.tm .tmchips small { opacity: .62; font-size: 12px; }
+.tm .tmh { margin: 18px 16px 6px; font-size: 15px; font-weight: 650; }
+.tm .tmh small { margin-left: 4px; color: var(--muted); font-weight: 500; }
+.tm .tmnone { margin: 4px 16px 24px; }
+.tmgrid td small, .tmgrid th small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); white-space: normal; }
+.tmgrid .tmday b { font-weight: 600; }
+.tmgrid tr.tm-warn > td:first-child { box-shadow: inset 3px 0 0 #e0a21a; }
+.tmres { display: block; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tmres b { color: var(--blue); font-weight: 600; }
+.tmres:hover b { text-decoration: underline; }
+.tmres small { color: var(--muted); font-size: 12px; }
+.tmgrid .tmrs { margin-top: 3px; text-transform: capitalize; }
+.tmtask + .tmtask { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.tmgrid .tmday { white-space: nowrap; }
+.tmgrid tbody th { min-width: 130px; max-width: 190px; }
+.tmgrid td.tmrc { min-width: 120px; white-space: normal; }
+.tmgrid td.tmtc { min-width: 190px; max-width: 280px; white-space: normal; }
+.tmgrid td.tmsc { min-width: 140px; max-width: 220px; white-space: normal; }
+.tmgrid .tmmade { margin-top: 3px; }
+.tmwhat { display: inline-flex; align-items: flex-start; gap: 6px; font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+.tmwhat .ic { width: 12px; height: 12px; margin-top: 3px; fill: currentColor; flex: none; }
+.tmwhat.warn { color: #9a6a00; } .tmwhat.info { color: var(--muted); }
+.tmtask a { display: inline-flex; align-items: flex-start; gap: 6px; color: var(--blue); font-weight: 600; text-decoration: none; white-space: normal; }
+.tmtask a:hover span { text-decoration: underline; }
+.tmtask a .ic { width: 13px; height: 13px; margin-top: 3px; fill: currentColor; flex: none; }
+.tmmade { display: block; }
+.tmts { font-style: normal; font-weight: 600; }
+.tmts.s-finished { color: var(--green); } .tmts.s-cancelled { color: var(--muted); text-decoration: line-through; } .tmts.s-working { color: var(--blue); } .tmts.s-pending { color: #b07d0c; }
+.tmst { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.tmst .ic { width: 12px; height: 12px; fill: currentColor; flex: none; }
+.tmst.ok { color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.tmst.warn { color: #9a6a00; background: color-mix(in srgb, #ffc21a 22%, transparent); }
+.tmst.info { color: var(--muted); background: var(--soft); }
+.tmgrid .tmwhy { display: none; margin-top: 4px; }
+.tmgrid tr.tm-warn .tmwhy { display: block; }
+:root[data-theme="dark"] .tmst.warn, :root[data-theme="dark"] .tmwhat.warn, :root[data-theme="dark"] .tm .tmlook { color: #ffc21a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tmst.warn, :root:not([data-theme="light"]) .tmwhat.warn, :root:not([data-theme="light"]) .tm .tmlook { color: #ffc21a; } }
+/* on a phone, each checkout a card: its day at the side, and the listing, the reservation, the task and how it stands under one another */
+@media (max-width: 640px) {
+  .tmgrid { padding: 0 12px 16px; }
+  .tmgrid table, .tmgrid tbody, .tmgrid tbody th, .tmgrid td { display: block; }
+  .tmgrid thead { display: none; }
+  .tmgrid tr { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .tmgrid tbody th, .tmgrid td { grid-column: 2; padding: 0; border: 0; min-width: 0 !important; max-width: none !important; }
+  .tmgrid td.tmday { grid-column: 1; grid-row: 1 / span 4; }
+  .tmgrid tr.tm-warn { box-shadow: inset 3px 0 0 #e0a21a; padding-left: 10px; }
+  .tmgrid tr.tm-warn > td:first-child { box-shadow: none; }
+  .tmgrid td.tmtc.none { display: none; }
+}

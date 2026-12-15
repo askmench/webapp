@@ -460,6 +460,50 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     return describe(rows.filter(r => may(r, me)), me, k, spaces);
   }
 
+  /* Task Mapper (Shervin, 15 December 2026, 7:39 am; taskmapper.js): the tasks that reference any of these users (the
+     reservations a checkout cleaning references), and the tasks due from `from` to `to` that reference any of `near` (the
+     task groups and listings a cleaning made by hand or imported names), read lightly: no steps, no time tracked. Each with
+     when it was written, its state with who set it and when, when it starts and is due, the day it was first due (a task
+     the checkout sync moved was due another day before), the members it is given to, and the users it references. Only
+     those the reader may read are described; the others are given as the users they reference alone, with no hashtag. */
+  async function mapped(me, { refs = [], near = [], from = '', to = '' } = {}) {
+    const k = await ids();
+    if (!k || !me) return { tasks: [], hidden: [] };
+    const R = [...new Set(refs.map(N).filter(Boolean))], G = [...new Set(near.map(N).filter(Boolean))], dayRe = /^\d{4}-\d{2}-\d{2}$/;
+    const pick = `SELECT ${CARD}, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4')} AS granted FROM mench.posts p
+      WHERE p.body IS NOT NULL AND p.id IN (SELECT r.post_in FROM mench.links r WHERE r.user_in = ANY($1::bigint[]) AND r.post_in IS NOT NULL AND r.user_out IS NULL AND r.post_out IS NULL)
+        AND EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = p.id AND t.user_in = $2 AND t.user_out IS NULL AND t.post_out IS NULL)`;
+    const byRef = R.length ? await q(pick + ` ORDER BY p.id DESC LIMIT 3000`, [R, k.todo, LIMITS, me.id]) : [];
+    const byDay = G.length && dayRe.test(from) && dayRe.test(to) ? await q(pick + ` AND EXISTS (SELECT 1 FROM mench.links d WHERE d.post_in = p.id AND d.user_in = $5 AND d.user_out IS NULL AND d.post_out IS NULL AND left(trim(d.value), 10) BETWEEN $6 AND $7)
+      ORDER BY p.id DESC LIMIT 2000`, [G, k.todo, LIMITS, me.id, k.due, from, to]) : [];
+    const rows = [...new Map([...byRef, ...byDay].map(r => [String(r.id), r])).values()];
+    if (!rows.length) return { tasks: [], hidden: [] };
+    const ids$ = rows.map(r => r.id);
+    const refsAll = await q(`SELECT l.post_in, l.type, l.user_in, l.value FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id`, [ids$]);
+    const refsOf = new Map(); for (const l of refsAll) { const key = String(l.post_in); if (!refsOf.has(key)) refsOf.set(key, []); refsOf.get(key).push(l); }
+    const shown = rows.filter(r => may(r, me)), hidden = rows.filter(r => !may(r, me)).map(r => ({ refs: [...new Set((refsOf.get(String(r.id)) || []).map(l => N(l.user_in)))] }));
+    if (!shown.length) return { tasks: [], hidden };
+    const sIds = shown.map(r => r.id), cards = new Map((await present(shown)).map(c => [String(c.id), c]));
+    const states = await statesOf(q, sIds.map(String), k);
+    // the day each was first due: the oldest link to @DueDate the ledger holds for it, a voided one included
+    const firstDue = new Map();
+    for (const c of await q(`SELECT c.post_in, c.value FROM mench.chains c WHERE c.post_in = ANY($1::bigint[]) AND c.user_in = $2 AND c.user_out IS NULL AND c.post_out IS NULL AND c.value IS NOT NULL ORDER BY c.id`, [sIds, k.due]))
+      if (!firstDue.has(String(c.post_in))) firstDue.set(String(c.post_in), String(c.value).trim());
+    const userIds = [...new Set([...refsAll.map(l => N(l.user_in)), ...shown.map(r => N(r.creator)), ...[...states.values()].map(s => N(s.by))])].filter(Boolean);
+    const users = new Map((await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [userIds])).map(u => [N(u.id), { handle: u.handle, name: u.name }]));
+    const folk = new Set((await q(`SELECT user_out FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, await members(), userIds])).map(r => N(r.user_out)));
+    const when = v => { const m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2}))?/.exec(String(v || '').trim()); return m ? m[1] + (m[2] ? ' ' + m[2].padStart(5, '0') : '') : ''; };
+    const tasks = shown.map(r => {
+      const c = cards.get(String(r.id)) || {}, own = refsOf.get(String(r.id)) || [], st = states.get(String(r.id) + ':' + String(r.id));
+      const valueOf = field => { const l = field ? own.find(x => N(x.user_in) === N(field)) : null; return l ? when(l.value) : ''; };
+      const { who } = givenTo(own.filter(x => ASSIGN.includes(N(x.type))), r.id, folk, k);
+      return { id: N(r.id), hashtag: r.hashtag, title: c.title || '', text: String(c.text || ''), time: c.time || null, author: users.get(N(r.creator)) || null,
+        due: valueOf(k.due), start: valueOf(k.start), firstDue: when(firstDue.get(String(r.id))), state: st ? st.state : 'Pending', closed: isClosed(st ? st.state : 'Pending'),
+        stateAt: st ? st.at : null, stateBy: st ? users.get(N(st.by)) || null : null, people: who.map(id => users.get(id)).filter(Boolean), refs: [...new Set(own.map(x => N(x.user_in)))] };
+    });
+    return { tasks, hidden };
+  }
+
   // One task, whole: its words, its steps with who checked each off and when, its comments, and its history
   async function one(site, me, wanted) {
     if (!me) return { signin: true };
@@ -1317,5 +1361,5 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
 
-  return { Refuse, STATES, list, naming, one, setState, answer, create, comment, newWorkspace, member, ownsWorkspace, edit, assign, adminOf: (me, post) => adminOf(q, me, post), addTime, removeTime, archive, duplicate, workspaceDo };
+  return { Refuse, STATES, list, naming, mapped, one, setState, answer, create, comment, newWorkspace, member, ownsWorkspace, edit, assign, adminOf: (me, post) => adminOf(q, me, post), addTime, removeTime, archive, duplicate, workspaceDo };
 };
