@@ -495,6 +495,14 @@ WANT.push(
   { handle: 'TaskMapper', name: 'Task Mapper', cover: 'far fa-diagram-project', by: 'Shervin',
     bio: 'Every checkout of the listings Genie is on for, beside the cleaning task made for it: the reservation and the task a press away, when the task was made, its state and its people. Below them, the cleaning tasks that were cancelled or moved, with why: the reservation was cancelled, extended or moved. What needs a look is marked.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] });
+// Custom Fields (Shervin, 15 December 2026, 8:04 am; portfolio.js customGrid): "map all the custom fields of all the
+// properties of all the PMS connections that have been loaded onto the system that are Genie-activated properties ... the
+// latest value of the custom field data that we have on chain on Mench ... a table showing the listings tightly per row and
+// then the corresponding custom fields in the columns." It reads, and writes nothing.
+WANT.push(
+  { handle: 'CustomFields', name: 'Custom Fields', cover: 'far fa-table-cells', by: 'Shervin',
+    bio: 'Every listing Genie is on for, a line each, and each custom field its PMS connections brought in, a column each: the newest value the ledger holds for it, with when it was written. A room with no value of its own shows its multi-unit\'s, marked as such.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] });
 // Calendar (Shervin, 14 December 2026, 4:55 pm): "give the different views: daily, weekly, or monthly view. And allow each
 // user to click on the customized calendar settings to get a range of 5 to 8 standard settings that they get to choose on
 // their custom calendar (such as which day of the week to start their calendar, etc.)." The views are users under
@@ -1199,6 +1207,8 @@ const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'Su
   ['Payroll', 'TalkToGenieAI', 'Follow', 'Shervin'], ['Payroll', 'Shervin', 'Follow', 'Shervin'],
   // Task Mapper (15 December 2026, 7:39 am: "Pin this new task to the left menu" of TalkToGenie.ai)
   ['TaskMapper', 'TalkToGenieAI', 'Follow', 'Shervin'], ['TaskMapper', 'Shervin', 'Follow', 'Shervin'],
+  // Custom Fields (15 December 2026, 8:04 am: "pin this new app to the left menu of TalkToGenie")
+  ['CustomFields', 'TalkToGenieAI', 'Follow', 'Shervin'], ['CustomFields', 'Shervin', 'Follow', 'Shervin'],
   // Shervin, 13 December 2026, 10:37 pm: "VRBO only accepts entire house listings. If it's a private room in a homestay, that
   // listing does not qualify for VRBO." The channel (born @VRBO, named Vrbo) takes the room type an import named Entire
   // Home/Apt: a link of the type @ChannelAccepts from the channel to it. Where the room type was never imported, nothing is written.

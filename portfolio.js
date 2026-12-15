@@ -362,6 +362,51 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     }
     return { listings, bookings, isBooked };
   }
+  /* Custom Fields (Shervin, 15 December 2026, 8:04 am: "map all the custom fields of all the properties of all the PMS
+     connections that have been loaded onto the system that are Genie-activated properties. We want to see the latest value
+     of the custom field data that we have on chain on Mench ... a table showing the listings tightly per row and then the
+     corresponding custom fields in the columns"). The columns: every user the member's connections mark as one of their
+     fields under @ListingCustomFields, each with what each connection's PMS calls it. The rows: every listing Genie is on
+     for, a multi-unit before its rooms. A cell: the newest value the ledger holds for that field on that listing, written by
+     a connection that keeps it, with when it was written; where a room holds none and its multi-unit does, the multi-unit's,
+     marked as its (the checkout sync reads a room's cleaning fields so). null while the listings are still being read. */
+  async function customGrid(me) {
+    const { r, st } = await begin(me);
+    if (!st) return { ok: true, none: true, fields: [], rows: [] };
+    if (!(await ensure(st, ['listings'], 8000))) return waiting(st);
+    const E = await engine.ids(), list = N(E.kind.get('ListingCustomFields')), live = liveOf(st, await genieOf(st));
+    const connOf = k => r.conns.find(c => N(c.id) === k || (c.kin || []).map(N).includes(k));
+    // the fields, each once, with the name each connection's PMS gives it (the second line of its mark)
+    const fields = new Map();
+    if (list) for (const m of await q(`SELECT l.user_out AS id, l.creator, l.value, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.links l JOIN mench.users u ON u.id = l.user_out
+        WHERE l.user_in = $1 AND l.type = $2 AND l.creator = ANY($3::bigint[]) AND ${LIVE('l')} ORDER BY l.id`, [list, INCLUDE, st.keepers])) {
+      const f = fields.get(N(m.id)) || fields.set(N(m.id), { id: N(m.id), h: m.handle, name: String(m.name), as: [] }).get(N(m.id));
+      const c = connOf(N(m.creator)), said = String(m.value || '').split('\n')[1] || '';
+      if (c && !f.as.some(x => x.conn === c.handle)) f.as.push({ conn: c.handle, name: said.trim() });
+    }
+    const lists = [...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id)), parents = new Set();
+    for (const o of lists) { const p = parentOf(st, o); if (p) parents.add(p.id); }
+    // the newest value of each field on each listing, as its connections wrote it
+    const got = new Map(), ids = [...fields.keys()], objIds = [...new Set([...lists.map(o => o.id), ...lists.map(o => (parentOf(st, o) || {}).id).filter(Boolean)])];
+    if (ids.length && objIds.length) for (const l of await q(`SELECT l.id, l.user_in, l.user_out, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at FROM mench.links l
+        WHERE l.type = $1 AND l.user_in = ANY($2::bigint[]) AND l.user_out = ANY($3::bigint[]) AND l.creator = ANY($4::bigint[]) AND l.value IS NOT NULL AND ${LIVE('l')} ORDER BY l.id DESC`, [INCLUDE, ids, objIds, st.keepers])) {
+      const key = N(l.user_out) + ':' + N(l.user_in);
+      if (!got.has(key) && String(l.value).trim() !== '') got.set(key, { v: String(l.value), at: l.at });
+    }
+    const cols = [...fields.values()];
+    const rows = lists.map(o => {
+      const p = parentOf(st, o);
+      const cells = cols.map(f => { const own = got.get(o.id + ':' + f.id); if (own) return own; const up = p ? got.get(p.id + ':' + f.id) : null; return up ? { v: up.v, at: up.at, up: 1 } : null; });
+      return { h: o.handle, t: titleOf(o) || o.handle, parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id) || undefined, src: sources(r, o), cells };
+    });
+    const cmp = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+    rows.sort((a, b) => cmp(a.parent || a.t, b.parent || b.t) || (a.multi ? -1 : b.multi ? 1 : 0) || cmp(a.t, b.t));
+    // each field with how many listings hold a value of their own in it: the fullest first
+    const filled = cols.map((f, i) => rows.filter(x => x.cells[i] && !x.cells[i].up).length);
+    const order = cols.map((f, i) => i).sort((a, b) => filled[b] - filled[a] || cmp(cols[a].name, cols[b].name));
+    return { ok: true, fields: order.map(i => ({ h: cols[i].h, name: cols[i].name, as: cols[i].as, n: filled[i] })), rows: rows.map(x => ({ ...x, cells: order.map(i => x.cells[i]) })),
+      connections: r.conns.map(c => ({ handle: c.handle, name: c.name })) };
+  }
   /* Task Mapper (Shervin, 15 December 2026, 7:39 am: "map all the tasks of the checkout cleaning jobs of all the reservations
      that have been imported by PMS connections that have Genie activated"; taskmapper.js): every listing Genie is on for,
      with its cleaning fields, and every reservation of those listings, whatever its status or days, each under the listing
@@ -1557,6 +1602,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   async function counts(me, what, opts = {}) {
     const { st } = await begin(me);
     if (!st) return 0;
+    if (what === 'customfields') { const g = await customGrid(me); return g && g.ok && !g.loading && !g.none ? g.fields.filter(f => f.n).length : g && g.none ? 0 : null; }      // Custom Fields: the fields that hold a value on a Genie listing (15 December 2026)
     if (what === 'licenses') { const r = await licenses(me, opts); return r && r.ok && !r.loading && !r.none ? r.percent : null; }      // Licenses: the share of the listings that count with a license (14 December 2026)
     if (what === 'reservations') {
       // Confirmed reservations that will check out in the future (Shervin, 10 December, 2:14 pm): every guest staying now
@@ -1633,6 +1679,6 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;

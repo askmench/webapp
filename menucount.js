@@ -37,6 +37,7 @@ const KINDS = {
   workspaces: 'total',      // Workspaces: the workspaces they belong to, their own included (Shervin, 11 December, 6:57 pm)
   geniebilling: 'total',    // Genie Billing: the invoices of their companies still to be paid (Shervin, 11 December, 7:02 pm)
   listingchannels: 'total', // Channels (born @ListingChannels): the share of the channels of the listings that count (Genie on, active and listed in the PMS) that are live as the PMS says, out of 100 (Shervin, 13 December, 7:25 pm)
+  customfields: 'total',    // Custom Fields: the custom fields that hold a value on a listing Genie is on for (Shervin, 15 December 2026, 8:04 am)
   taskmapper: 'total',      // Task Mapper: the checkouts of the next 14 days and the changed cleaning tasks that need a look (Shervin, 15 December 2026, 7:39 am)
   licenses: 'total',        // Licenses: the share of the listings that count (Genie on, active and listed in the PMS) with a license, in percent (Shervin, 14 December 2026)
   payroll: 'total',         // Payroll: the people of the first payroll the member runs whose settings are saved (Shervin, 14 December 2026, 4:37 pm)
@@ -78,6 +79,7 @@ const MEANS = {
   workspaces: () => Sx('SayProjectsYouBelongToYourOwnIncluded3v8n', "Projects you belong to, your own included"),
   geniebilling: () => Sx('SayGenieInvoicesOfYourProjectsStillToBePaid', "Genie invoices of your projects still to be paid"),
   listingchannels: () => Sx('SayOfTheChannelsOfYourGenieListingsThatAreActiv2fik', "Of the channels of your Genie listings that are active and listed in the PMS, the share that is live, in percent"),
+  customfields: () => Sx('SayCustomFieldsThatHoldAValueOnAListingGenieIsO9c20', "Custom fields that hold a value on a listing Genie is on for"),
   taskmapper: () => Sx('SayCheckoutsOfTheNext14DaysAndCleaningTasksThat3t8i', "Checkouts of the next 14 days, and cleaning tasks that were cancelled or moved, that need a look"),
   licenses: () => Sx('SayOfYourGenieListingsThatAreActiveAndListedInT5ryz', "Of your Genie listings that are active and listed in the PMS, the share with a license, in percent"),
   payroll: () => Sx('SayPeopleInYourPayroll', "People in your payroll"),

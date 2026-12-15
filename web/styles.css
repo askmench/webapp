@@ -4887,3 +4887,32 @@ button.automore:hover { background: none; }
   .tmgrid tr.tm-warn > td:first-child { box-shadow: none; }
   .tmgrid td.tmtc.none { display: none; }
 }
+
+/* Custom Fields (Shervin, 15 December 2026, 8:04 am): a listing a line, a custom field a column. The table scrolls inside
+   its own box, so its head and the listings stay in sight. */
+.cfg .cfhead { padding: 14px 16px 6px; }
+.cfg .cfhead p { margin: 0; line-height: 1.5; }
+.cfg .cfhead small { display: block; margin-top: 4px; font-size: 12.5px; }
+.cfg .cfbox { overflow: auto; max-height: calc(100vh - 200px); border-bottom: 1px solid var(--line); }
+.cftab { border-collapse: separate; border-spacing: 0; font-size: 12.5px; line-height: 1.35; white-space: nowrap; }
+.cftab th, .cftab td { padding: 4px 8px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); text-align: left; vertical-align: top; background: var(--bg); }
+.cftab thead th { position: sticky; top: 0; z-index: 2; font-weight: 600; vertical-align: bottom; cursor: pointer; }
+.cftab thead th:hover { background: var(--soft); }
+.cftab thead th small { display: block; color: var(--muted); font-weight: 500; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.cftab .cfn { display: block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.cftab .cford { margin-left: 4px; font-style: normal; color: var(--blue); }
+.cftab .cfl { position: sticky; left: 0; z-index: 1; min-width: 150px; max-width: 210px; overflow: hidden; text-overflow: ellipsis; box-shadow: 1px 0 0 var(--line); }
+.cftab thead th.cfl { z-index: 3; }
+.cftab tbody th.cfl button { max-width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.cftab tbody th.cfl button:hover { color: var(--blue); text-decoration: underline; }
+.cftab tr.cfunit th.cfl { padding-left: 20px; }
+.cftab tr.cfunit th.cfl button { font-weight: 500; }
+.cftab td.cfc { max-width: 170px; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.cftab td.cfc.up { color: var(--muted); }
+.cftab td.cfc .cfmore { font-style: normal; color: var(--muted); }
+.cftab tbody tr:hover > * { background: var(--soft); }
+.cftab td.cfc:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
+.cfwin { padding: 4px 16px 8px; }
+.cfwin .cfval { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); font: 13.5px/1.5 var(--font); white-space: pre-wrap; word-break: break-word; max-height: 50vh; overflow: auto; }
+@media (max-width: 640px) { .cfg .cfbox { max-height: calc(100vh - 250px); } .cftab .cfl { min-width: 120px; max-width: 150px; } }

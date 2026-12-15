@@ -53,9 +53,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { loginas: 'LoginAs', agreements: 'Agreements', drive: 'Drive', forms: 'Forms', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', userdupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', multicalendar: 'MultiCalendar', payroll: 'Payroll', licenses: 'Licenses', taskmapper: 'TaskMapper', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats', mydata: 'MyData' };
+  const APP_VIEWS = { loginas: 'LoginAs', agreements: 'Agreements', drive: 'Drive', forms: 'Forms', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', userdupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', multicalendar: 'MultiCalendar', payroll: 'Payroll', licenses: 'Licenses', taskmapper: 'TaskMapper', customfields: 'CustomFields', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats', mydata: 'MyData' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['loginas', 'mydata', 'aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'userdupes', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'payroll', 'taskmapper'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['loginas', 'mydata', 'aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'userdupes', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'payroll', 'taskmapper', 'customfields'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* The app in front (Shervin, 12 December 2026: "anything that must be displayed on Mench must be loaded on an app").
@@ -9267,6 +9267,80 @@
   document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-tmdays]')) { tm.days = Number(e.target.value) || 0; render(); } });
   document.addEventListener('input', e => { if (e.target.id !== 'tmq') return; tm.q = e.target.value.trim(); tmRedraw(); });
 
+  /* Custom Fields (Shervin, 15 December 2026, 8:04 am; portfolio.js customGrid): "a table showing the listings tightly per
+     row and then the corresponding custom fields in the columns". A line a listing Genie is on for, a multi-unit before its
+     rooms; a column a custom field, the fullest first; in each cell the newest value the ledger holds, on one line, the whole
+     of it where the pointer rests and in a window when pressed, with when it was written. A room with no value of its own
+     shows its multi-unit's, in gray. The fields no Genie listing holds a value in are left out until asked for. A column's
+     head puts the lines in the order of its values; the listings' head puts them back. The search narrows the lines. */
+  const cf = { q: '', empty: false, sort: -1, dir: 1, data: null };
+  views.customfields = async () => {
+    document.title = W('CustomFields') + ' | ' + SITE.name;
+    if (!ME) return signInFirst();
+    const r = await get('/api/customfields');
+    if (r && r.loading) return pfLoading('CustomFields', 'customfields', r);
+    if (!r || r.none) return pfNone('CustomFields');
+    if (!r.ok) return appHead('CustomFields') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), esc(r.error || ''));
+    cf.data = r;
+    return appHead('CustomFields') + '<div class="pf cfg">' + cfBar(r) + '<div id="cfout">' + cfGrid(r) + '</div></div>';
+  };
+  const cfLine = v => String(v || '').split('\n').map(x => x.trim()).filter(Boolean);
+  const cfEmptySaid = k => cf.empty ? (k === 1 ? Tx('SayHideTheEmptyField', "Hide the empty field") : Tx('SayHideTheEmptyFields6m7v', "Hide the {} empty fields", k))
+    : (k === 1 ? Tx('SayShowTheEmptyField', "Show the empty field") : Tx('SayShowTheEmptyFields9bbw', "Show the {} empty fields", k));
+  const cfShown = r => r.fields.map((f, i) => i).filter(i => cf.empty || r.fields[i].n);
+  function cfBar(r) {
+    const full = r.fields.filter(f => f.n).length, none = r.fields.length - full, vals = r.rows.reduce((s, x) => s + x.cells.filter(c => c && !c.up).length, 0);
+    return '<div class="cfhead"><p>' + Hx('SayListingsGenieIsOnForAndCustomFieldsThatHoldV509b', "{} listings Genie is on for, and {} custom fields that hold {} values.", '<b>' + n(r.rows.length) + '</b>', '<b>' + n(full) + '</b>', '<b>' + n(vals) + '</b>')
+      + '<small class="dim">' + Hx('SayEachCellIsTheNewestValueOnMenchAsBroughtItIn74rs', "Each cell is the newest value on Mench, as {} brought it in. Gray: a room's multi-unit's value.", esc(r.connections.map(c => c.name).join(', '))) + '</small></p></div>'
+      + '<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input class="field" id="cfq" type="search" value="' + esc(cf.q) + '" placeholder="' + esc(Tx('SayListingOrValue', "Listing or value")) + '" aria-label="' + esc(Tx('SaySearchTheListingsAndTheirValues', "Search the listings and their values")) + '"></div>'
+      + (none ? '<div class="pfrow"><button type="button" class="pfchip" data-cfempty aria-pressed="' + cf.empty + '">' + esc(cfEmptySaid(none)) + '</button></div>' : '') + '</div>';
+  }
+  function cfGrid(r) {
+    if (!r.fields.length) return empty(Tx('SayNoCustomFieldsYet', "No custom fields yet"), Tx('SayNoneOfYourPMSConnectionsHasBroughtCustomFiel54l7', "None of your PMS connections has brought custom fields in. Give its Listing Custom Fields Read in its settings."));
+    const cols = cfShown(r), want = low(cf.q).split(/\s+/).filter(Boolean);
+    let rows = r.rows.filter(x => !want.length || want.every(w => low([x.t, x.parent, ...cols.map(i => x.cells[i] && x.cells[i].v)].filter(Boolean).join(' ')).includes(w)));
+    if (cf.sort >= 0) { const i = cf.sort, val = x => x.cells[i] ? x.cells[i].v : null;
+      rows = rows.slice().sort((a, b) => (val(a) === null) - (val(b) === null) || cf.dir * String(val(a) || '').localeCompare(String(val(b) || ''), undefined, { numeric: true, sensitivity: 'base' })); }
+    const mark = i => cf.sort === i ? '<i class="cford">' + (cf.dir > 0 ? '↑' : '↓') + '</i>' : '';
+    const head = '<thead><tr><th scope="col" class="cfl" data-cfsort="-1" title="' + esc(Tx('SayBackToTheListingsOrder0km7', "Back to the listings' order")) + '">' + esc(W('Listings')) + ' <small>' + n(rows.length) + '</small></th>'
+      + cols.map(i => { const f = r.fields[i]; return '<th scope="col" data-cfsort="' + i + '" title="' + esc(['@' + f.h, ...f.as.map(a => '@' + a.conn + (a.name ? ': ' + a.name : ''))].join('\n')) + '"><span class="cfn">' + esc(f.name) + mark(i) + '</span><small>' + n(f.n) + '</small></th>'; }).join('') + '</tr></thead>';
+    const cell = (x, i) => { const c = x.cells[i];
+      if (!c) return '<td class="cfc none"></td>';
+      const lines = cfLine(c.v), said = c.v + '\n\n' + Tx('SayWritten0fnm', "Written {}", tmStamp(c.at)) + (c.up ? ' · ' + Tx('SayOnItsMultiUnit82d6', "on its multi-unit {}", x.parent) : '');
+      return '<td class="cfc' + (c.up ? ' up' : '') + '" data-cfcell="' + esc(x.h) + ':' + i + '" tabindex="0" title="' + esc(said) + '">' + esc(lines[0] || c.v) + (lines.length > 1 ? '<i class="cfmore">…</i>' : '') + '</td>'; };
+    return (rows.length ? '<div class="cfbox"><table class="cftab">' + head + '<tbody>' + rows.map(x => '<tr' + (x.multi ? ' class="cfmulti"' : x.parent ? ' class="cfunit"' : '') + '><th scope="row" class="cfl"><button type="button" data-cfone="' + esc(x.h) + '" title="' + esc([x.t, x.parent, ...x.src].filter(Boolean).join(' · ')) + '">' + esc(x.t) + '</button></th>'
+        + cols.map(i => cell(x, i)).join('') + '</tr>').join('') + '</tbody></table></div>'
+      : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No listing fits.")));
+  }
+  const cfRedraw = () => { const out = $('cfout'); if (out && cf.data) { const box = out.querySelector('.cfbox'), at = box ? [box.scrollLeft, box.scrollTop] : null; out.innerHTML = cfGrid(cf.data); const nb = out.querySelector('.cfbox'); if (nb && at) { nb.scrollLeft = at[0]; nb.scrollTop = at[1]; } } };
+  // one value, whole, in a window: the field, the listing, when it was written, and a way to copy it
+  function cfOpen(key) {
+    const r = cf.data; if (!r) return;
+    const at = key.lastIndexOf(':'), x = r.rows.find(y => y.h === key.slice(0, at)), i = Number(key.slice(at + 1)), f = r.fields[i], c = x && x.cells[i];
+    if (!c || !f) return;
+    const d = document.createElement('dialog'); d.className = 'dlg cfdlg'; d.setAttribute('aria-label', f.name);
+    d.innerHTML = '<div class="sortform"><div class="dhead"><b>' + esc(f.name) + '</b><button type="button" class="tdots" data-close aria-label="' + esc(Tx('SayClose', "Close")) + '">' + icon('times') + '</button></div>'
+      + '<div class="cfwin"><p class="dim">' + esc(x.t) + (c.up ? ' · ' + esc(Tx('SayTheValueOfItsMultiUnit8nld', "the value of its multi-unit {}", x.parent)) : '') + '</p><pre class="cfval">' + esc(c.v) + '</pre>'
+      + '<p class="dim">' + esc(Tx('SayWritten0fnm', "Written {}", tmStamp(c.at))) + ' · <a class="u" href="/@' + esc(f.h) + '">@' + esc(f.h) + '</a>' + (f.as.length ? ' · ' + esc(f.as.map(a => a.name ? a.conn + ': ' + a.name : a.conn).join(', ')) : '') + '</p></div>'
+      + '<div class="dfoot"><span></span><span><button type="button" class="btn line" data-cfcopy>' + icon('copy') + ' ' + esc(Tx('SayCopy', "Copy")) + '</button> <button type="button" class="btn" data-close>' + esc(Tx('SayDone', "Done")) + '</button></span></div></div>';
+    document.body.appendChild(d); d.showModal();
+    d.addEventListener('click', async e => {
+      if (e.target === d || e.target.closest('[data-close]')) return d.close();
+      if (e.target.closest('[data-cfcopy]')) { try { await navigator.clipboard.writeText(c.v); toast(Tx('SayCopied', "Copied")); } catch (err) { toast(Tx('SayItCouldNotBeCopiedHere', "It could not be copied here")); } }
+    });
+    d.addEventListener('close', () => d.remove());
+  }
+  document.addEventListener('click', e => {
+    if (!e.target.closest || !document.querySelector('.pf.cfg')) return;
+    const sort = e.target.closest('[data-cfsort]'), one = e.target.closest('[data-cfone]'), c = e.target.closest('[data-cfcell]'), emptyB = e.target.closest('[data-cfempty]');
+    if (one) { e.preventDefault(); return pfListingOpen(one.dataset.cfone); }
+    if (c) return cfOpen(c.dataset.cfcell);
+    if (sort) { const i = Number(sort.dataset.cfsort); if (i < 0) { cf.sort = -1; cf.dir = 1; } else if (cf.sort === i) cf.dir = -cf.dir; else { cf.sort = i; cf.dir = 1; } return cfRedraw(); }
+    if (emptyB) { cf.empty = !cf.empty; if (!cf.empty && cf.sort >= 0 && !cf.data.fields[cf.sort].n) cf.sort = -1; emptyB.setAttribute('aria-pressed', String(cf.empty)); const none = cf.data.fields.filter(f => !f.n).length; emptyB.textContent = cfEmptySaid(none); return cfRedraw(); }
+  });
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-cfcell]')) { e.preventDefault(); cfOpen(e.target.dataset.cfcell); } });
+  document.addEventListener('input', e => { if (e.target.id !== 'cfq') return; cf.q = e.target.value.trim(); cfRedraw(); });
+
   /* Channels, the app born @ListingChannels (Shervin, 11 December, 1:06 pm): how far the listings Genie is on for are
      seen. Its number is every live channel of every one of them, added up. Under it, each channel: how many listings
      are live on it, how many are connected and not live, how many are not on it, and its rating. Then each listing with
@@ -11691,7 +11765,7 @@
      place. Nothing is touched while someone is typing, pressing or selecting, and a list the reader lengthened with
      "Show more" is not pulled from under them: they are offered the latest instead. The site's own name and pictures and
      the signed-in member's name are read again the same way. */
-  const QUIET = new Set(['login', 'explore', 'stats', 'about', 'backgroundview', 'ledger', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'taskmapper']);      // the last four are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time    // pages someone types on, and the three that already keep themselves current
+  const QUIET = new Set(['login', 'explore', 'stats', 'about', 'backgroundview', 'ledger', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'taskmapper', 'customfields']);      // the last four are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time    // pages someone types on, and the three that already keep themselves current
   let pulseSeen = '', stale = false, syncing = false, pressed = false, siteSeen = JSON.stringify(window.MENCH_SITE || null);
   document.addEventListener('pointerdown', () => { pressed = true; }, true);
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);

@@ -1382,6 +1382,17 @@ Shervin, 15 December 2026, 7:39 am: "map all the tasks of the checkout cleaning 
 - **Cancelled and moved tasks**, below them: every task that references a reservation and was cancelled (when and by whom, and why: the reservation was cancelled, the stay extended, or the checkout moved), every open one whose reservation no longer needs a cleaning, and every open one the sync moved (first due on another day).
 - **Its number** in the menu: the checkouts of the next 14 days and the changed tasks that need a look, each reservation once.
 
+### Custom Fields
+
+Shervin, 15 December 2026, 8:04 am: "map all the custom fields of all the properties of all the PMS connections that have been loaded onto the system that are Genie-activated properties ... the latest value of the custom field data that we have on chain on Mench ... a table showing the listings tightly per row and then the corresponding custom fields in the columns". `/customfields` (portfolio.js `customGrid`), in the left menu of TalkToGenie.ai and of Shervin's own. It reads; it writes nothing.
+
+- **Rows:** every listing Genie is on for, one line each, a multi-unit before its rooms. A listing's name opens its window.
+- **Columns:** every user the member's connections mark as one of their fields under `@ListingCustomFields`, the fullest first, each with how many listings hold a value of their own in it. Its head names the field's user and what each connection's PMS calls it. A field no Genie listing holds a value in is left out until "Show the empty fields".
+- **A cell:** the newest live value the ledger holds for that field on that listing, written by a connection that keeps the listing, on one line. The whole value shows where the pointer rests, and in a window when pressed, with when it was written and a Copy button. A room with no value of its own shows its multi-unit's in gray, as the checkout sync reads it.
+- **Order and search:** a column's head orders the lines by its values (again: the other way); the Listings head puts them back. The search narrows the lines by listing or value.
+- **Who reads it:** a member signed in on the site, for their own connections. An API key does not read it, since the values include door codes.
+- **Its number** in the menu: the custom fields that hold a value on a Genie listing.
+
 ### The back arrow
 
 Asked by Shervin on 14 December 2026. The arrow at the top of a post, a profile, a form, a document, a sheet or a presentation does what the browser's back does: it goes one page back while the page before is one of the site's own, whether it was reached inside the site or loaded whole from one of its pages. On the first page of a visit (a bookmark, a typed address, a link from another site, a new tab) it goes where its address says, home or the app it belongs to. Every entry the page writes in the tab's history carries how many of the site's pages lie behind it (`mDepth`), so a reload keeps it.
