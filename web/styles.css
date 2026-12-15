@@ -4991,3 +4991,9 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .cfwin { padding: 4px 16px 8px; }
 .cfwin .cfval { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); font: 13.5px/1.5 var(--font); white-space: pre-wrap; word-break: break-word; max-height: 50vh; overflow: auto; }
 @media (max-width: 640px) { .cftab .cfl { min-width: 120px; max-width: 150px; } }
+
+/* About, the Context section (15 December): a numbered stage, its features, and the mark on one not live yet */
+.about h3.cxh { display: flex; align-items: center; gap: 10px; }
+.about .cxn { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 700; flex: none; }
+.about .cxs { margin: 6px 0 4px; }
+.about .cxb { display: inline-block; margin-left: 4px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; color: var(--muted); white-space: nowrap; }

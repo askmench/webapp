@@ -1047,6 +1047,15 @@ Shervin, 12 December 2026: "Apps are used for everything on Mench. Every single 
 - **Reading it back.** The ledger page shows the app on each chain (the field `@ChainApp`, Chain App) and filters by it: `GET /api/chains?app=<handle>`, or `app=0` for the chains with none. The index `chains_app` covers only chains that have one.
 - **A new view** needs three things and nothing else: a user under `@apps` (the registry writes it), its entry in `APP_VIEWS` in `web/app.js`, and its state in `APP_STATE` in `server.js`. Its loads and its chains are then counted with no further code.
 
+### Context management on the About page
+
+Asked on 15 December 2026: every feature of context management, collectively referenced on the ledger and shown under a Context section of `/about`.
+
+- `@ContextManagement` lists five stages in order: `@ContextBuild`, `@ContextAssemble`, `@ContextRun`, `@ContextTest`, `@ContextShare`.
+- Each stage lists its features. A feature is a user: one the ledger had already (AI Instructions, My Data, Auto, AI Settings, AI Packs) or one of the twelve chosen that day.
+- A feature that is not live yet is also listed under `@ContextBeingBuilt`, and the page marks it "Being built". When one ships, take it off that list (`registry.unlist`); nothing else changes.
+- `contextmap.js` writes the list once as @Shervin and reads it; `api.about` hands it on as `context`; `/about` and `/about.md` draw it. No feature is named in the page's code.
+
 ### The Left Menu Editor, pins among the apps, and the widgets
 
 Asked by Shervin on 13 December 2026. The cog at the foot of the open menu opens the Left Menu Editor (`@LeftMenuEditor`). On top is everything in the menu in one list, in short rows so all of it shows: apps, pinned users and pinned posts together, put in order by dragging or with a row's arrows. A pinned user wears its own picture; a pinned post wears a hashtag, or the picture of the AI app it references. Under the list is one search: plain words find apps, `@` finds users, `#` finds posts, and the info button beside it says so. With nothing typed it offers the next twenty apps that are not in the menu. What is added goes into the list on top and blinks there. Nothing is written until Save menu.
