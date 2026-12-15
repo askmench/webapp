@@ -229,10 +229,11 @@
   // kind, grouped, and picked from many at a time. Arriving at Messages from anywhere else starts it afresh: pending, every
   // source, newest first.
   const chatDraft = new Map(), chatState = { key: '', bottom: true, files: [], reply: null, requests: false,
-    source: '', status: 'pending', date: '', from: '', to: '', kind: '', listing: '', group: '', panel: false, pick: false, picked: new Set(), lastPick: '' };
-  const chatAfresh = () => { Object.assign(chatState, { requests: false, source: '', status: 'pending', date: '', from: '', to: '', kind: '', listing: '', group: '', panel: false, pick: false, lastPick: '' }); chatState.picked.clear(); };
+    source: '', status: 'pending', date: '', from: '', to: '', kind: '', listing: '', group: '', mark: '', assignee: '', panel: false, pick: false, picked: new Set(), lastPick: '' };
+  const chatAfresh = () => { Object.assign(chatState, { requests: false, source: '', status: 'pending', date: '', from: '', to: '', kind: '', listing: '', group: '', mark: '', assignee: '', panel: false, pick: false, lastPick: '' }); chatState.picked.clear(); };
   // each menu of the list: [what it sets, the user on the ledger that names it], drawn in the order of that menu's followers
-  const MSG_STATUS = [['pending', 'MessagesPending'], ['done', 'MessagesDone'], ['all', 'MessagesAll']];
+  const MSG_STATUS = [['pending', 'MessagesPending'], ['done', 'MessagesDone'], ['all', 'MessagesAll'], ['snoozed', 'MessagesSnoozed']];
+  const MSG_SHOW = [['', 'MessagesShowEvery'], ['unread', 'MessagesShowUnread'], ['priority', 'MessagesShowPriority'], ['starred', 'MessagesShowStarred'], ['assigned', 'MessagesShowAssigned']];
   const MSG_DATES = [['', 'MessagesAnyTime'], ['today', 'MessagesToday'], ['yesterday', 'MessagesYesterday'], ['7', 'MessagesLast7Days'], ['30', 'MessagesLast30Days'], ['90', 'MessagesLast90Days'], ['between', 'MessagesBetweenDates']];
   const MSG_GROUPS = [['', 'MessagesNewestFirst'], ['date', 'MessagesByDate'], ['listing', 'MessagesByProperty'], ['source', 'MessagesByConnection'], ['kind', 'MessagesByKind'], ['state', 'MessagesByStatus']];
   const ymdOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -244,10 +245,10 @@
   const inSource = () => chatState.source && chatState.source !== 'dm' ? chatState.source : '';
   function inboxUrl(before, extra) {
     const [from, to] = inRange();
-    return '/api/inbox?' + new URLSearchParams({ source: inSource(), state: chatState.status, from, to, kind: chatState.kind, listing: chatState.listing, group: chatState.group, tz: String(new Date().getTimezoneOffset()), ...(before ? { before } : {}), ...(extra || {}) });
+    return '/api/inbox?' + new URLSearchParams({ source: inSource(), state: chatState.status, from, to, kind: chatState.kind, listing: chatState.listing, group: chatState.group, mark: chatState.mark, assignee: chatState.assignee, tz: String(new Date().getTimezoneOffset()), ...(before ? { before } : {}), ...(extra || {}) });
   }
-  const inFilters = () => (chatState.date ? 1 : 0) + (chatState.kind ? 1 : 0) + (chatState.listing ? 1 : 0);
-  const inSig = () => JSON.stringify([chatState.source, chatState.status, inRange(), chatState.kind, chatState.listing, chatState.group, chatState.requests]);
+  const inFilters = () => (chatState.date ? 1 : 0) + (chatState.kind ? 1 : 0) + (chatState.listing ? 1 : 0) + (chatState.assignee ? 1 : 0);
+  const inSig = () => JSON.stringify([chatState.source, chatState.status, inRange(), chatState.kind, chatState.listing, chatState.group, chatState.requests, chatState.mark, chatState.assignee]);
   // What the list holds, kept while Messages is open so that it can grow, be read again in place, and be drawn again with
   // boxes to pick from: the member's own chats and talk with AI apps (`own`), and the conversations their connections
   // brought in, page by page (`rows`, by hashtag, in the order they came).
@@ -268,9 +269,13 @@
   // What a connection brought in sits in the same list (Shervin, 9 December): a conversation with a guest, an email thread,
   // a review. Each is a row with its source, its newest message, the property it is about and a button that says it is done.
   const inRow = (t, at, src) => { const href = chatHref('in:' + t.tag), last = t.last || {}, pick = chatState.pick, on = chatState.picked.has(t.tag);
-    return '<li class="inrow' + (pick ? ' picking' : '') + (on ? ' picked' : '') + '" data-intag="' + esc(t.tag) + '">' + (pick ? '<label class="inpick"><input type="checkbox" data-inpick="' + esc(t.tag) + '"' + (on ? ' checked' : '') + ' aria-label="' + Hx('SayPick4m0c', "Pick {}", esc(t.title)) + '"></label>' : '')
+    // what it is marked with: unread in bold with a dot, a flag for a priority, a star, when a snooze ends, who it is assigned to
+    const marks = (t.priority ? '<i class="inm pri" title="' + esc(W('MessagesPriority')) + '">' + icon('flag') + '</i>' : '') + (t.starred ? '<i class="inm star" title="' + esc(W('MessagesStar')) + '">' + icon('star') + '</i>' : '')
+      + (t.snoozed ? '<i class="inm" title="' + esc(Tx('SaySnoozedUntil3mhs', "Snoozed until {}", whenSaid(t.snoozed))) + '">' + icon('clock') + '<small>' + esc(whenSaid(t.snoozed)) + '</small></i>' : '')
+      + (t.assigned && t.assigned.name ? '<i class="inm who" title="' + esc(Tx('SayAssignedTo0ikz', "Assigned to {}", t.assigned.name)) + '">' + icon('user') + '<small>' + esc(t.assigned.name.split(' ')[0]) + '</small></i>' : '');
+    return '<li class="inrow' + (pick ? ' picking' : '') + (on ? ' picked' : '') + (t.read === false ? ' unread' : '') + '" data-intag="' + esc(t.tag) + '">' + (pick ? '<label class="inpick"><input type="checkbox" data-inpick="' + esc(t.tag) + '"' + (on ? ' checked' : '') + ' aria-label="' + Hx('SayPick4m0c', "Pick {}", esc(t.title)) + '"></label>' : '')
       + '<a href="' + esc(href) + '"' + (at === href ? ' aria-current="page"' : '') + '><span class="chatav insrc" title="' + esc(src ? src.name : '') + '">' + coverIcon(src ? src.cover : '', t.kind === 'GuestReviews' ? 'heart' : 'comment') + '</span><span class="chatmid"><b>' + esc(t.title) + '</b><small>'
-      + (last.way === 'out' ? icon('arrow-right') + ' ' : '') + esc((last.who ? last.who + ': ' : '') + (last.text || '')) + '</small>' + (t.listing && chatState.group !== 'listing' ? '<i class="inprop">' + esc(t.listing.name) + '</i>' : '') + '</span><span class="dim chatwhen">' + (t.time ? ago(t.time) : '') + '</span></a>'
+      + (last.way === 'out' ? icon('arrow-right') + ' ' : '') + esc((last.who ? last.who + ': ' : '') + (last.text || '')) + '</small>' + (t.listing && chatState.group !== 'listing' ? '<i class="inprop">' + esc(t.listing.name) + '</i>' : '') + (marks ? '<span class="inms">' + marks + '</span>' : '') + '</span><span class="dim chatwhen">' + (t.read === false ? '<i class="indot" aria-label="' + esc(Tx('SayUnread', "Unread")) + '"></i>' : '') + (t.time ? ago(t.time) : '') + '</span></a>'
       + (pick ? '' : t.done ? '<button type="button" class="indone on" data-indone="' + esc(t.tag) + '" data-on="0" title="' + Hx('SayMarkAsPending', "Mark as pending") + '" aria-label="' + Hx('SayMarkAsPending', "Mark as pending") + '">' + icon('clock-rotate-left') + '</button>'
         : '<button type="button" class="indone" data-indone="' + esc(t.tag) + '" data-on="1" title="' + Hx('SayMarkAsDone', "Mark as done") + '" aria-label="' + Hx('SayMarkAsDone', "Mark as done") + '">' + icon('check') + '</button>') + '</li>'; };
   // the button over a thread that says it is done, or pending again
@@ -280,7 +285,7 @@
   function inGroupName(g, x) {
     if (g === 'date') { const k = x.key, w = { today: 'MessagesToday', yesterday: 'MessagesYesterday', week: 'MessagesLast7Days', month: 'MessagesLast30Days' }[k];
       if (w) return W(w); const m = /^(\d{4})-(\d\d)$/.exec(k); return m ? new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : k; }
-    if (g === 'state') return W(x.key === 'done' ? 'MessagesDone' : 'MessagesPending');
+    if (g === 'state') return W(x.key === 'done' ? 'MessagesDone' : x.key === 'snoozed' ? 'MessagesSnoozed' : 'MessagesPending');
     if (g === 'listing' && x.key === 'none') return Tx('SayAboutNoProperty', "About no property");
     return x.name || x.key;
   }
@@ -349,9 +354,11 @@
     if (!inbox) return asksBar;
     const old = sources.filter(x => x.old > 0 && (src === '' || src === x.handle));
     const opt = (v, now, label) => '<option value="' + esc(v) + '"' + (v === now ? ' selected' : '') + '>' + label + '</option>';
-    const count = { pending: box.pending || 0, done: box.done || 0, all: (box.pending || 0) + (box.done || 0) }, f = inFilters();
+    const count = { pending: box.pending || 0, done: box.done || 0, all: (box.pending || 0) + (box.done || 0), snoozed: box.snoozed || 0 }, f = inFilters(), mk = box.marks || {};
     const status = src === 'dm' ? '' : '<span class="inst" role="group" aria-label="' + esc(W('MessagesStatus')) + '">' + inOrder('MessagesStatus', MSG_STATUS, x => x[1]).map(([v, h]) => '<button type="button" data-instate="' + v + '" aria-pressed="' + (chatState.status === v) + '">' + esc(W(h)) + ' <b>' + n(count[v]) + '</b></button>').join('') + '</span>';
     const tools = src === 'dm' ? '' : '<div class="intools"><button type="button" class="btn line small" data-inpanel aria-expanded="' + !!chatState.panel + '">' + icon('filter') + '<span>' + Hx('SayFilters', "Filters") + '</span>' + (f ? '<b class="inbadge">' + f + '</b>' : '') + '</button>'
+      // only unread, priority, starred or assigned (Shervin, 14 December 2026, 5:40 pm)
+      + '<label class="ingroupby inshow">' + pic('MessagesShow', 'eye') + '<select class="field" data-inshow aria-label="' + esc(W('MessagesShow')) + '">' + inOrder('MessagesShow', MSG_SHOW, x => x[1]).map(([v, h]) => opt(v, chatState.mark, esc(W(h)) + (v && mk[v] !== undefined ? ' (' + n(mk[v]) + ')' : ''))).join('') + '</select></label>'
       + '<label class="ingroupby">' + pic('MessagesGroupBy', 'list-ul') + '<select class="field" data-ingroup aria-label="' + esc(W('MessagesGroupBy')) + '">' + inOrder('MessagesGroupBy', MSG_GROUPS, x => x[1]).map(([v, h]) => opt(v, chatState.group, esc(W(h)))).join('') + '</select></label>'
       + '<button type="button" class="btn line small" data-inpickmode aria-pressed="' + !!chatState.pick + '">' + icon('square-check') + '<span>' + Hx('SaySelect', "Select") + '</span></button></div>';
     const [from, to] = [chatState.from, chatState.to], lists = box.listings || [], kinds = box.kinds || [];
@@ -361,16 +368,23 @@
       + '<label><span>' + esc(W('MessagesByProperty')) + '</span><select class="field" data-inlisting>' + opt('', chatState.listing, Hx('SayEveryProperty', "Every property"))
         + lists.map(l => opt(l.handle, chatState.listing, (l.handle === 'none' ? Hx('SayAboutNoProperty', "About no property") : esc(l.name)) + ' (' + n(l.count) + ')')).join('') + '</select></label>'
       + '<label><span>' + esc(W('MessagesByKind')) + '</span><select class="field" data-inkind>' + opt('', chatState.kind, Hx('SayEveryKind', "Every kind")) + kinds.map(k => opt(k.kind, chatState.kind, esc(k.name) + ' (' + n(k.count) + ')')).join('') + '</select></label>'
+      + ((box.assignees || []).length ? '<label><span>' + esc(W('MessagesAssignTo')) + '</span><select class="field" data-inassignee>' + opt('', chatState.assignee, Hx('SayAnyoneOrNoOne5p7w', "Anyone, or no one")) + box.assignees.map(a => opt(a.handle, chatState.assignee, esc(a.name) + ' (' + n(a.count) + ')')).join('') + '</select></label>' : '')
       + (f ? '<button type="button" class="btn line small" data-inclear>' + Hx('SayClearTheFilters', "Clear the filters") + '</button>' : '') + '</div>';
     const said = f || chatState.group ? '<p class="hint inmatch">' + (box.matching === 1 ? Hx('Say1Conversation755y', "1 conversation") : Hx('SayConversations5hwy', "{} conversations", n(box.matching || 0))) + '</p>' : '';
     const picked = chatState.picked.size, pickBar = !chatState.pick || src === 'dm' ? '' : '<div class="inpickbar" role="toolbar" aria-label="' + Hx('SayPickedConversations', "Picked conversations") + '"><b>' + (picked === 1 ? Hx('Say1Picked4kns', "1 picked") : Hx('SayPicked1c8t', "{} picked", n(picked))) + '</b>'
       + (box.matching > picked ? '<button type="button" class="btn line small" data-inpickall>' + Hx('SayPickAll55ma', "Pick all {}", n(box.matching)) + '</button>' : '')
       + (picked ? (chatState.status !== 'done' ? '<button type="button" class="btn small" data-inmark="1">' + icon('check') + '<span>' + Hx('SayMarkAsDone', "Mark as done") + '</span></button>' : '')
         + (chatState.status !== 'pending' ? '<button type="button" class="btn small line" data-inmark="0">' + icon('clock-rotate-left') + '<span>' + Hx('SayMarkAsPending', "Mark as pending") + '</span></button>' : '')
+        // the conversation menu's marks, for every one picked
+        + '<button type="button" class="btn small line" data-inmany="read">' + pic('MessagesMarkRead', 'eye') + '<span>' + Hx('SayMarkAsRead', "Mark as read") + '</span></button>'
+        + '<button type="button" class="btn small line" data-inmany="unread">' + icon('eye-slash') + '<span>' + Hx('SayMarkAsUnread', "Mark as unread") + '</span></button>'
+        + '<button type="button" class="btn small line" data-inmany="priority">' + pic('MessagesPriority', 'flag') + '<span>' + esc(W('MessagesPriority')) + '</span></button>'
+        + '<button type="button" class="btn small line" data-inmany="star">' + pic('MessagesStar', 'star') + '<span>' + esc(W('MessagesStar')) + '</span></button>'
+        + '<label class="inmanysnooze">' + pic('MessagesSnooze', 'clock') + '<select class="field" data-inmanysnooze aria-label="' + esc(W('MessagesSnooze')) + '"><option value="">' + esc(W('MessagesSnooze')) + '</option>' + inOrder('MessagesSnooze', IN_SNOOZE, x => x[0]).filter(x => x[1]).map(([h, hours]) => '<option value="' + hours + '">' + esc(W(h)) + '</option>').join('') + '</select></label>'
         + '<button type="button" class="btn line small" data-inunpick>' + Hx('SayClear', "Clear") + '</button>' : '') + '</div>';
     return '<div class="inbar"><select class="field" data-insrc aria-label="' + Hx('SayShowTheConversationsOf', "Show the conversations of") + '">' + opt('', src, Hx('SayAllSources', "All sources"))
       // only the sources that brought in a conversation of this status, each with how many (Shervin, 14 December 2026, 3:37 am); the one chosen stays
-      + sources.map(x => [x, chatState.status === 'done' ? x.done || 0 : chatState.status === 'all' ? (x.pending || 0) + (x.done || 0) : x.pending || 0]).filter(([x, k]) => k > 0 || x.handle === src)
+      + sources.map(x => [x, chatState.status === 'done' || chatState.status === 'snoozed' ? x.done || 0 : chatState.status === 'all' ? (x.pending || 0) + (x.done || 0) : x.pending || 0]).filter(([x, k]) => k > 0 || x.handle === src)
         .map(([x, k]) => opt(x.handle, src, esc(x.name) + ' (' + n(k) + ')')).join('') + opt('dm', src, Hx('SayDirectMessages', "Direct messages")) + '</select>' + status + '</div>'
       + (box.waiting ? '<p class="hint inwait">' + icon('clock-rotate-left') + ' ' + Hx('SayReadingWhichPropertiesGenieIsOnForTheirConve8m1k', "Reading which properties Genie is on for: their conversations show here once it is read.") + '</p>' : '')
       + tools + panel + said + pickBar + asksBar
@@ -416,6 +430,135 @@
   // A thread a connection brought in: what it is about, then every message in the order they were sent. What came from the
   // other side stands on the left, what our side sent on the right, a note of the team's between them. The words are shown
   // as they were written and name nobody: an @ a guest typed is not a reference.
+  /* The menu over a conversation (Shervin, 14 December 2026, 5:40 pm): on its left, who it is assigned to (where two or more
+     team users Genie is on for could take it); on its right, compact: read, snooze, priority, star, done; and More, with a
+     summary and a translation made by the member's own AI app. Each is a user under @MessagesConversationMenu, drawn in
+     its followers' order with its own name. */
+  const IN_MENU = [['read', 'MessagesMarkRead'], ['snooze', 'MessagesSnooze'], ['priority', 'MessagesPriority'], ['star', 'MessagesStar'], ['done', 'MessagesMarkDone'], ['more', 'MessagesMore']];
+  const IN_SNOOZE = [['MessagesSnooze1Hour', 1], ['MessagesSnooze3Hours', 3], ['MessagesSnooze6Hours', 6], ['MessagesSnooze12Hours', 12], ['MessagesSnooze24Hours', 24], ['MessagesSnooze48Hours', 48], ['MessagesSnoozeCustom', 0]];
+  const inTr = { key: '', to: null, map: {}, busy: false }, inLangs = { got: null };
+  const whenSaid = iso => { const d = new Date(iso), today = new Date(); return d.toLocaleString(undefined, { weekday: d.toDateString() === today.toDateString() ? undefined : 'short', month: Math.abs(d - today) > 6 * 864e5 ? 'short' : undefined, day: Math.abs(d - today) > 6 * 864e5 ? 'numeric' : undefined, hour: 'numeric', minute: '2-digit' }); };
+  function inMenu(r) {
+    const tag = esc(r.tag), btn = (act, on, ic, h, label) => '<button type="button" class="inact' + (on ? ' on' : '') + '" data-inact="' + act + '" data-tag="' + tag + '" aria-pressed="' + !!on + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + pic(h, ic) + '</button>';
+    const team = r.team && r.team.length > 1 ? '<label class="inassign" title="' + esc(W('MessagesAssignTo')) + '">' + pic('MessagesAssignTo', 'user') + '<select data-inassign="' + tag + '" aria-label="' + esc(W('MessagesAssignTo')) + '"><option value="">' + (r.assigned ? Hx('SayNoOne', "No one") : esc(W('MessagesAssignTo'))) + '</option>'
+      + r.team.map(t => '<option value="' + esc(t.handle) + '"' + (r.assigned && r.assigned.handle === t.handle ? ' selected' : '') + '>' + esc(t.name) + (t.job ? ' · ' + esc(t.job) : '') + '</option>').join('') + '</select></label>' : '';
+    const item = ([k, h]) => k === 'read' ? btn(r.read ? 'unread' : 'read', r.read, r.read ? 'eye' : 'eye-slash', h, r.read ? Tx('SayMarkAsUnread', "Mark as unread") : Tx('SayMarkAsRead', "Mark as read"))
+      : k === 'snooze' ? '<span class="indrop"><button type="button" class="inact' + (r.snoozed ? ' on' : '') + '" data-indrop="snooze" aria-haspopup="true" aria-expanded="false" title="' + esc(r.snoozed ? Tx('SaySnoozedUntil3mhs', "Snoozed until {}", whenSaid(r.snoozed)) : W(h)) + '" aria-label="' + esc(W(h)) + '">' + pic(h, 'clock') + '</button><div class="indropmenu" role="menu" hidden>'
+          + (r.snoozed ? '<button type="button" role="menuitem" data-inact="unsnooze" data-tag="' + tag + '"><b>' + Hx('SayEndTheSnooze', "End the snooze") + '</b><small>' + Hx('SaySnoozedUntil3mhs', "Snoozed until {}", esc(whenSaid(r.snoozed))) + '</small></button>' : '')
+          + inOrder('MessagesSnooze', IN_SNOOZE, x => x[0]).map(([sh, hours]) => hours ? '<button type="button" role="menuitem" data-insnooze="' + hours + '" data-tag="' + tag + '"><span>' + esc(W(sh)) + '</span><small>' + esc(whenSaid(new Date(Date.now() + hours * 36e5).toISOString())) + '</small></button>'
+            : '<form class="insnoozeat" data-insnoozeat="' + tag + '"><label><span>' + esc(W(sh)) + '</span><input type="datetime-local" name="at" required min="' + esc(new Date(Date.now() - new Date().getTimezoneOffset() * 6e4 + 6e4).toISOString().slice(0, 16)) + '"></label><button class="btn small">' + esc(W('MessagesSnooze')) + '</button></form>').join('') + '</div></span>'
+      : k === 'priority' ? btn(r.priority ? 'unpriority' : 'priority', r.priority, 'flag', h, r.priority ? Tx('SayNotAPriority', "Not a priority") : W(h))
+      : k === 'star' ? btn(r.starred ? 'unstar' : 'star', r.starred, 'star', h, r.starred ? Tx('SayUnstar', "Unstar") : W(h))
+      : k === 'done' ? '<button type="button" class="inact indoneb' + (r.done ? ' on' : '') + '" data-indone="' + tag + '" data-on="' + (r.done ? '0' : '1') + '" aria-pressed="' + !!r.done + '" title="' + esc(r.done ? Tx('SayNotDone', "Not done") : W(h)) + '" aria-label="' + esc(r.done ? Tx('SayNotDone', "Not done") : W(h)) + '">' + pic(h, 'check') + '</button>'
+      : '<span class="indrop"><button type="button" class="inact" data-indrop="more" aria-haspopup="true" aria-expanded="false" title="' + esc(W(h)) + '" aria-label="' + esc(W(h)) + '">' + pic(h, 'bars') + '</button><div class="indropmenu wide" role="menu" hidden>'
+          + '<button type="button" role="menuitem" data-insum="' + tag + '">' + pic('MessagesSummarize', 'list-check') + '<span>' + esc(W('MessagesSummarize')) + '</span></button>'
+          + '<form class="intrform" data-intr="' + tag + '"><span>' + pic('MessagesTranslate', 'comment') + esc(W('MessagesTranslate')) + '</span><select name="to" aria-label="' + esc(W('MessagesTranslate')) + '">'
+            + (inLangs.got && inLangs.got.languages ? inLangs.got.languages.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === ((r.primary || {}).handle || 'English') ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('')
+              : '<option value="' + esc((r.primary || {}).handle || '') + '">' + esc((r.primary || {}).name || Tx('SayEnglish', "English")) + '</option>') + '</select><button class="btn small">' + esc(W('MessagesTranslate')) + '</button></form>'
+          + (inTr.to ? '<button type="button" role="menuitem" data-inuntr>' + icon('eye-slash') + '<span>' + Hx('SayHideTheTranslation', "Hide the translation") + '</span></button>' : '') + '</div></span>';
+    return '<div class="inmenu" data-inmenu="' + tag + '">' + team + '<span class="inacts" role="toolbar" aria-label="' + esc(W('MessagesConversationMenu')) + '">' + inOrder('MessagesConversationMenu', IN_MENU, x => x[1]).map(item).join('') + '</span></div>';
+  }
+  // under the head: what it is marked with, the summary made of it, and a translation offered where its other side writes in another language
+  function inAside(r) {
+    const marks = [r.snoozed ? '<span class="inmark">' + icon('clock') + Hx('SaySnoozedUntil3mhs', "Snoozed until {}", esc(whenSaid(r.snoozed))) + '</span>' : '',
+      r.assigned && r.assigned.name ? '<span class="inmark">' + icon('user') + Hx('SayAssignedTo0ikz', "Assigned to {}", '<b>' + esc(r.assigned.name) + '</b>') + '</span>' : '',
+      r.priority ? '<span class="inmark pri">' + icon('flag') + esc(W('MessagesPriority')) + '</span>' : ''].filter(Boolean).join('');
+    const own = (r.primary && r.primary.code) || (navigator.language || 'en').slice(0, 2).toLowerCase(), other = r.spoken && r.spoken !== own && !inTr.to;
+    const sum = r.summary ? '<section class="insum"><h3>' + pic('MessagesSummarize', 'list-check') + esc(W('ConversationSummary')) + '<small class="dim">' + esc(r.summary.by.name) + ' · ' + (r.summary.time ? ago(r.summary.time) : '') + '</small>'
+        + (r.summary.stale ? '<button type="button" class="btn small line" data-insum="' + esc(r.tag) + '">' + Hx('SaySummarizeAgainNewMessagesCame27jj', "Summarize again: new messages came") + '</button>' : '') + '</h3><p>' + esc(r.summary.text) + '</p></section>' : '';
+    const offer = other ? '<p class="inoffer">' + icon('comment') + '<span>' + Hx('SayTheyWriteIn9qky', "They write in {}.", '<b>' + esc(langName(r.spoken)) + '</b>') + '</span><button type="button" class="btn small" data-intrto="' + esc((r.primary || {}).handle || own) + '" data-tag="' + esc(r.tag) + '">'
+        + Hx('SayTranslateInto7tcq', "Translate into {}", esc((r.primary || {}).name || langName(own))) + '</button>' + (r.primary || !ME ? '' : '<button type="button" class="linkish dim" data-editme="' + esc(ME.handle) + '">' + Hx('SaySetYourPrimaryLanguage', "Set your primary language") + '</button>') + '</p>' : '';
+    // shown in a language: said so, with the way back, and an offer to make it the member's own
+    const shown = inTr.to ? '<p class="inoffer on">' + icon('comment') + '<span>' + Hx('SayShownIn9e0l', "Shown in {}", '<b>' + esc(inTr.to.name) + '</b>') + '</span>'
+        + (!r.primary || r.primary.handle !== inTr.to.handle ? '<button type="button" class="btn small line" data-inprimary="' + esc(inTr.to.handle) + '">' + Hx('SayMakeItMyPrimaryLanguage', "Make it my primary language") + '</button>' : '')
+        + '<button type="button" class="btn small line" data-inuntr>' + Hx('SayHideTheTranslation', "Hide the translation") + '</button></p>' : '';
+    return (marks ? '<p class="inmarks">' + marks + '</p>' : '') + offer + shown + sum;
+  }
+  const langName = code => { try { return new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
+  // read, said as soon as a conversation shows, and in the list beside it
+  async function inMarkRead(tag) {
+    const row = msgSide.rows.get(tag); if (row) { row.read = true; sideDraw(true, true); }
+    await post('/api/inbox/act', { thread: tag, do: 'read' }).catch(() => null);
+  }
+  // every language, with the member's primary one first, once
+  async function inLanguages() { if (!inLangs.got) inLangs.got = await get('/api/inbox/languages').catch(() => null); return inLangs.got; }
+  async function inTranslate(tag, to) {
+    if (inTr.busy) return; inTr.busy = true; toast(Tx('SayTranslating85dr', "Translating…"));
+    const r = await post('/api/inbox/translate', { thread: tag, to }).catch(() => null);
+    inTr.busy = false;
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    Object.assign(inTr, { key: 'in:' + tag, to: r.to, map: r.messages || {} });
+    toast(r.made ? Tx('SayTranslatedInto5d2s', "Translated into {}", r.to.name) : Tx('SayShownIn9e0l', "Shown in {}", r.to.name)); render();
+  }
+  document.addEventListener('click', async e => {
+    if (!e.target.closest) return;
+    const t = e.target, drop = t.closest('[data-indrop]');
+    // a menu opens under its button, and closes on a press anywhere else
+    for (const m of document.querySelectorAll('.indropmenu:not([hidden])')) if (!m.parentElement.contains(t)) { m.hidden = true; const b = m.parentElement.querySelector('[data-indrop]'); if (b) b.setAttribute('aria-expanded', 'false'); }
+    if (drop) {
+      e.preventDefault(); const m = drop.parentElement.querySelector('.indropmenu'), open = m.hidden; m.hidden = !open; drop.setAttribute('aria-expanded', String(open));
+      if (open && drop.dataset.indrop === 'more') {      // the languages, the member's primary one first
+        const sel = m.querySelector('select[name=to]'), L = await inLanguages();
+        if (sel && L && L.languages && sel.options.length < 2) { const first = (L.primary || {}).handle || sel.value || 'English'; sel.innerHTML = L.languages.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === first ? ' selected' : '') + '>' + esc(x.name) + '</option>').join(''); }
+      }
+      return;
+    }
+    const act = t.closest('[data-inact]:not(.indoneb)'), snooze = t.closest('[data-insnooze]'), sum = t.closest('[data-insum]'), to = t.closest('[data-intrto]'), untr = t.closest('[data-inuntr]');
+    if (untr) { e.preventDefault(); Object.assign(inTr, { to: null, map: {} }); return render(); }
+    const prim = t.closest('[data-inprimary]');
+    if (prim) { e.preventDefault(); prim.disabled = true; const r = await post('/api/inbox/primary', { language: prim.dataset.inprimary }).catch(() => null);
+      if (!r || !r.ok) { prim.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
+      inLangs.got = null; toast(Tx('SayIsYourPrimaryLanguageNow6222', "{} is your primary language now", r.primary.name)); return render(); }
+    if (to) { e.preventDefault(); return inTranslate(to.dataset.tag, to.dataset.intrto); }
+    if (sum) {
+      e.preventDefault(); if (sum.disabled) return; sum.disabled = true; toast(Tx('SaySummarizing1de5', "Summarizing…"));
+      const r = await post('/api/inbox/summary', { thread: sum.dataset.insum }).catch(() => null);
+      sum.disabled = false;
+      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+      return render();
+    }
+    if (!act && !snooze) return;
+    e.preventDefault(); const b = act || snooze; if (b.disabled) return; b.disabled = true;
+    const tag = b.dataset.tag, what = act ? act.dataset.inact : 'snooze';
+    const r = await post('/api/inbox/act', { thread: tag, do: what, ...(snooze ? { hours: Number(snooze.dataset.insnooze) } : {}) }).catch(() => null);
+    b.disabled = false;
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    inAfter(tag, what, snooze ? new Date(Date.now() + Number(snooze.dataset.insnooze) * 36e5).toISOString() : '');
+  });
+  // what a mark changes in the list beside, at once, then the conversation drawn again
+  function inAfter(tag, what, until) {
+    const row = msgSide.rows.get(tag), bx = msgSide.box;
+    if (row) {
+      if (what === 'read' || what === 'unread') row.read = what === 'read';
+      if (what === 'priority' || what === 'unpriority') row.priority = what === 'priority';
+      if (what === 'star' || what === 'unstar') row.starred = what === 'star';
+      if (what === 'snooze') { row.snoozed = until; row.done = false; if (chatState.status === 'pending' && bx) { msgSide.rows.delete(tag); bx.pending = Math.max(0, (bx.pending || 0) - 1); bx.done = (bx.done || 0) + 1; } }
+      if (what === 'unsnooze') row.snoozed = undefined;
+    }
+    toast({ read: Tx('SayMarkedAsRead', "Marked as read"), unread: Tx('SayMarkedAsUnread', "Marked as unread"), priority: Tx('SayFlaggedAsAPriority', "Flagged as a priority"), unpriority: Tx('SayNotAPriorityAnyMore', "Not a priority any more"),
+      star: Tx('SayStarred', "Starred"), unstar: Tx('SayUnstarred', "Unstarred"), snooze: Tx('SaySnoozedUntil3mhs', "Snoozed until {}", until ? whenSaid(until) : ''), unsnooze: Tx('SayTheSnoozeIsOver', "The snooze is over"), assign: Tx('SayAssigned', "Assigned"), unassign: Tx('SayAssignedToNoOne', "Assigned to no one") }[what] || '');
+    menuNumsAt = 0; menuNums(true); render();
+  }
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.matches) return;
+    if (f.matches('[data-insnoozeat]')) {
+      e.preventDefault(); const at = f.elements.at.value, until = at ? new Date(at).toISOString() : '', b = f.querySelector('button'); if (!until || b.disabled) return; b.disabled = true;
+      const r = await post('/api/inbox/act', { thread: f.dataset.insnoozeat, do: 'snooze', until }).catch(() => null);
+      b.disabled = false;
+      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+      return inAfter(f.dataset.insnoozeat, 'snooze', until);
+    }
+    if (f.matches('[data-intr]')) { e.preventDefault(); return inTranslate(f.dataset.intr, f.elements.to.value); }
+  });
+  document.addEventListener('change', async e => {
+    const sel = e.target.closest && e.target.closest('[data-inassign]'); if (!sel) return;
+    sel.disabled = true;
+    const what = sel.value ? 'assign' : 'unassign', r = await post('/api/inbox/act', { thread: sel.dataset.inassign, do: what, to: sel.value }).catch(() => null);
+    sel.disabled = false;
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    const row = msgSide.rows.get(sel.dataset.inassign); if (row) row.assigned = sel.value ? { handle: sel.value, name: sel.options[sel.selectedIndex].textContent.split(' · ')[0] } : undefined;
+    inAfter(sel.dataset.inassign, what, '');
+  });
   async function inThreadPage(tag) {
     const before = new URLSearchParams(location.search).get('before') || '';
     const r = await get('/api/messages/' + encodeURIComponent('in:' + tag) + (/^\d{1,6}$/.test(before) ? '?before=' + before : ''));
@@ -429,12 +572,16 @@
     const a = r.kind === 'PMSTexts' || r.kind === 'PMSWhatsApp' || r.kind === 'Conversations' ? await get('/api/msg/thread?thread=' + encodeURIComponent(r.tag)).catch(() => null) : null, can = (a && a.ok && a.can) || {};
     if (inDraft.key !== key) { inDraft.key = key; inDraft.text = ''; inDraft.way = ''; }
     const ways = (a && a.ways) || [], wayNow = ways.some(w => w.key === inDraft.way) ? inDraft.way : ways.length ? ways[0].key : '';
-    ready = () => { if (chatState.bottom) chatToEnd(); };
+    // opened: read (Shervin, 14 December 2026, 5:40 pm), said once, as soon as it shows
+    ready = () => { if (chatState.bottom) chatToEnd(); if (!r.read) inMarkRead(r.tag); if (!inLangs.got) inLanguages().then(() => { const sel = document.querySelector('.intrform select'); if (sel && sel.options.length < 2 && inLangs.got && inLangs.got.languages) { const first = (r.primary || {}).handle || 'English'; sel.innerHTML = inLangs.got.languages.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === first ? ' selected' : '') + '>' + esc(x.name) + '</option>').join(''); } }); };
+    if (inTr.key !== key) Object.assign(inTr, { key, to: null, map: {}, busy: false });
+    else if (inTr.to) { const again = await get('/api/inbox/translation?thread=' + encodeURIComponent(r.tag) + '&to=' + encodeURIComponent(inTr.to.handle)).catch(() => null); if (again && again.ok) inTr.map = again.messages || {}; }
+    const tr = inTr.to ? inTr.map : {};
     // (a message here is not reported as seen, as one of a chat is: nobody waits for a receipt, and every one would be a chain)
     const msg = m => '<li class="msg' + (m.way === 'out' ? ' own' : m.way === 'note' ? ' note' : '') + '" data-inmid="' + esc(m.tag) + '"><div class="bubble"><b class="msgby">' + (m.by ? '<a href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + esc(m.who || m.by.name) + '</a>' : esc(m.who || r.source.name)) + '</b>'
-      + '<p class="intext">' + esc(m.text) + '</p><a class="msgwhen" href="/' + esc(m.tag) + '" title="' + esc(m.time ? new Date(m.time).toLocaleString() : '') + '">' + esc(m.via ? m.via + ' · ' : '') + (m.time ? ago(m.time) : '') + '</a></div></li>';
+      + '<p class="intext">' + esc(m.text) + '</p>' + (tr[m.tag] && tr[m.tag] !== m.text ? '<p class="intrans" lang="' + esc(inTr.to.code || '') + '">' + icon('comment') + '<span>' + esc(tr[m.tag]) + '</span></p>' : '') + '<a class="msgwhen" href="/' + esc(m.tag) + '" title="' + esc(m.time ? new Date(m.time).toLocaleString() : '') + '">' + esc(m.via ? m.via + ' · ' : '') + (m.time ? ago(m.time) : '') + '</a></div></li>';
     return '<div class="chathead inhead">' + back + '<a class="chatav insrc" href="/@' + esc(r.source.handle) + '" data-glance="@' + esc(r.source.handle) + '">' + coverIcon(r.source.cover, 'comment') + '</a><div><b>' + esc(r.title) + '</b><small class="dim">' + esc(r.source.name) + ' · ' + (r.count === 1 ? Hx('Say1Message5257', "1 message") : Hx('SayMessages9zej', "{} messages", n(r.count))) + '</small></div>'
-      + inDoneBtn(r.tag, r.done) + '</div>'
+      + inMenu(r) + '</div>' + inAside(r)
       + (r.about.length || (a && a.member) ? '<p class="inabout">' + r.about.map(a => '<a class="pmschip" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + coverIcon(a.cover, 'cube') + esc(a.name) + '</a>').join('')
         // whoever wrote in from a number a member of Mench signs in with: said here, looked up now and kept nowhere
         + (a && a.member ? '<a class="pmschip" href="/@' + esc(a.member.handle) + '" data-glance="@' + esc(a.member.handle) + '">' + coverIcon(a.member.cover, 'user') + Hx('SayOnMench55dy', "On Mench: {}", '<b>' + esc(a.member.name) + '</b>') + '</a>' : '') + '</p>' : '')
@@ -533,9 +680,26 @@
     else if (t.matches('input[data-into]')) chatState.to = t.value;
     else if (t.matches('select[data-inlisting]')) chatState.listing = t.value;
     else if (t.matches('select[data-inkind]')) chatState.kind = t.value;
+    else if (t.matches('select[data-inshow]')) chatState.mark = t.value;
+    else if (t.matches('select[data-inassignee]')) chatState.assignee = t.value;
+    else if (t.matches('select[data-inmanysnooze]')) { if (t.value) inMany('snooze', { hours: Number(t.value) }); return; }
     else return;
     msgRedraw();
   });
+  // the conversation menu's marks for every conversation picked, a hundred at a time
+  async function inMany(what, extra) {
+    const tags = [...chatState.picked]; if (!tags.length) return;
+    for (const b of document.querySelectorAll('#main .inpickbar button, #main .inpickbar select')) b.disabled = true;
+    let made = 0;
+    for (let i = 0; i < tags.length; i += 100) {
+      const r = await post('/api/inbox/act', { threads: tags.slice(i, i + 100), do: what, ...extra }).catch(() => null);
+      if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); break; }
+      made += Math.min(100, tags.length - i);
+    }
+    toast(Tx('SayConversationsMarked1vkb', "{} conversations marked", n(made)));
+    chatState.picked.clear(); chatState.pick = false; menuNumsAt = 0; menuNums(true);
+    return msgRedraw();
+  }
   // A conversation picked, or let go: a press on its box, or on the row while picking (shift picks every row between)
   function pickRow(tag, on, shift) {
     const rows = [...document.querySelectorAll('#main .mside li.inrow')].map(li => li.dataset.intag), at = rows.indexOf(tag), from = rows.indexOf(chatState.lastPick);
@@ -569,7 +733,8 @@
     const st = t.closest('[data-instate]'), done = t.closest('[data-indone]'), more = t.closest('[data-inmore]'), box = t.closest('[data-inpick]'), gbox = t.closest('[data-ingpick]');
     if (st) { chatState.status = st.dataset.instate; return msgRedraw(); }
     if (t.closest('[data-inpanel]')) { chatState.panel = !chatState.panel; return toolsDraw(); }
-    if (t.closest('[data-inclear]')) { Object.assign(chatState, { date: '', from: '', to: '', kind: '', listing: '' }); return msgRedraw(); }
+    if (t.closest('[data-inclear]')) { Object.assign(chatState, { date: '', from: '', to: '', kind: '', listing: '', assignee: '' }); return msgRedraw(); }
+    const many = t.closest('[data-inmany]'); if (many) return inMany(many.dataset.inmany, {});
     if (t.closest('[data-inpickmode]')) { chatState.pick = !chatState.pick; if (!chatState.pick) chatState.picked.clear(); return sideDraw(true, true); }
     if (t.closest('[data-inunpick]')) { chatState.picked.clear(); return sideDraw(true, true); }
     if (box) { e.stopPropagation(); return pickRow(box.dataset.inpick, box.checked, e.shiftKey); }
@@ -615,11 +780,10 @@
     const on = over.dataset.on === '1', tag = over.dataset.indone, r = await post('/api/inbox/done', { thread: tag, done: on }).catch(() => null);
     if (!r || !r.ok) { over.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
     toast(on ? Tx('SayMarkedAsDone', "Marked as done") : Tx('SayPendingAgain', "Pending again"));
-    for (const b of document.querySelectorAll('.indoneb[data-indone="' + CSS.escape(tag) + '"]')) b.outerHTML = inDoneBtn(tag, on);
     const row = msgSide.rows.get(tag), bx = msgSide.box;
-    if (row) { if (chatState.status === 'all') row.done = on; else if ((chatState.status === 'done') !== on) msgSide.rows.delete(tag); }
+    if (row) { row.snoozed = undefined; if (chatState.status === 'all') row.done = on; else if ((chatState.status === 'done') !== on) msgSide.rows.delete(tag); }
     if (bx) { bx.pending = Math.max(0, (bx.pending || 0) + (on ? -1 : 1)); bx.done = Math.max(0, (bx.done || 0) + (on ? 1 : -1)); }
-    sideDraw(true, true); menuNumsAt = 0; menuNums(true);
+    sideDraw(true, true); menuNumsAt = 0; menuNums(true); render();
   });
   // A conversation with an AI app: the member's questions on the right, its answers on the left, each marked private or
   // public; a public one is a post anyone can open. Writing here asks it in private, as a message to it alone.

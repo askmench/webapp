@@ -509,6 +509,40 @@ WANT.push(
     ['CalendarWeekNumbers', 'Week numbers', 'far fa-hashtag', 'Whether each week of the month view says its number in the year.', [['CalendarWeekNumbersHidden', 'Hidden'], ['CalendarWeekNumbersShown', 'Shown']]]
   ].flatMap(([handle, name, cover, bio, choices], i) => [{ handle, name, cover, by: 'Shervin', bio, under: [['CalendarSettings', i + 1]] },
     ...choices.map(([h, n, standard], j) => ({ handle: h, name: n, cover: cover, by: 'Shervin', bio: name + ': ' + n + '.' + ((standard || (j === 0 && !choices.some(c => c[2]))) ? ' Chosen where nothing is.' : ''), under: [[handle, j + 1]] }))]));
+// Messages, a conversation's own menu (Shervin, 14 December 2026, 5:40 pm): "each message to have this primary done/undone
+// functionality ... a snooze option ... a flag option for every conversation to be set as priority ... a separate option to
+// be starred ... generate conversation summary ... show translation ... read functionality ... assign a conversation to a
+// specific team user that's activated on Genie". The menus are users under @Messages, drawn in their followers' order
+// with their own names; what a person marks is a link of a hidden type on the conversation's first post (inbox.js).
+WANT.push(
+  { handle: 'MessagesSnoozed', name: 'Snoozed', cover: 'far fa-alarm-snooze', by: 'Shervin', bio: 'Conversations snoozed: done until the time they come back, then pending again, and unread.', under: [['MessagesStatus', 4]] },
+  { handle: 'MessagesConversationMenu', name: 'Conversation menu', cover: 'far fa-bars', by: 'Shervin', bio: 'What can be done to a conversation, over it as it opens.', under: [['Messages', 5]] },
+  ...[['MessagesMarkRead', 'Read', 'far fa-envelope-open', 'Read or unread. A conversation is unread until it is opened, and again when a new message comes in or its snooze ends.'],
+    ['MessagesSnooze', 'Snooze', 'far fa-alarm-snooze', 'Done for now, and back when the time comes: pending again, and unread.'],
+    ['MessagesPriority', 'Priority', 'far fa-flag', 'A conversation flagged as a priority, for everyone who reads it.'],
+    ['MessagesStar', 'Star', 'far fa-star', 'A conversation you starred: your own, apart from its priority.'],
+    ['MessagesMarkDone', 'Done', 'far fa-check', 'Done, or not done. Done is what Guesty calls archived.'],
+    ['MessagesMore', 'More', 'far fa-ellipsis', 'More that can be done to a conversation.']
+  ].map(([handle, name, cover, bio], i) => ({ handle, name, cover, by: 'Shervin', bio, under: [['MessagesConversationMenu', i + 1]] })),
+  { handle: 'MessagesSummarize', name: 'Summarize the conversation', cover: 'far fa-list-radio', by: 'Shervin', bio: 'A summary of the conversation, made by your own AI app with your own key, in your primary language: who, about what, what was said and promised, and what is still open.', under: [['MessagesMore', 1]] },
+  { handle: 'MessagesTranslate', name: 'Translate', cover: 'far fa-language', by: 'Shervin', bio: 'The messages of the conversation in another language, your primary language first, made by your own AI app with your own key.', under: [['MessagesMore', 2]] },
+  { handle: 'MessagesAssignTo', name: 'Assign to', cover: 'far fa-user-tag', by: 'Shervin', bio: 'The team user a conversation is given to, among those Genie is on for that its connection brought in. Offered where there are two or more.', under: [['Messages', 6]] },
+  ...[['MessagesSnooze1Hour', '1 hour', 1], ['MessagesSnooze3Hours', '3 hours', 3], ['MessagesSnooze6Hours', '6 hours', 6], ['MessagesSnooze12Hours', '12 hours', 12], ['MessagesSnooze24Hours', '24 hours', 24], ['MessagesSnooze48Hours', '48 hours', 48], ['MessagesSnoozeCustom', 'Pick a time', 0]]
+    .map(([handle, name, hours], i) => ({ handle, name, cover: 'far fa-alarm-snooze', by: 'Shervin', bio: hours ? 'Snoozed for ' + name + ': the value of its link under @MessagesSnooze is how many hours.' : 'Snoozed until a day and a time you choose.', under: [['MessagesSnooze', i + 1, hours ? String(hours) : null]] })),
+  { handle: 'MessagesShow', name: 'Show', cover: 'far fa-eye', by: 'Shervin', bio: 'Which of the conversations Messages lists: every one, or only those unread, flagged as a priority, starred or assigned.', under: [['Messages', 7]] },
+  ...[['MessagesShowEvery', 'Every conversation', 'far fa-layer-group'], ['MessagesShowUnread', 'Unread', 'far fa-envelope'], ['MessagesShowPriority', 'Priority', 'far fa-flag'], ['MessagesShowStarred', 'Starred', 'far fa-star'], ['MessagesShowAssigned', 'Assigned', 'far fa-user-tag']]
+    .map(([handle, name, cover], i) => ({ handle, name, cover, by: 'Shervin', bio: name + '.', under: [['MessagesShow', i + 1]] })),
+  { handle: 'ConversationSummary', name: 'Conversation Summary', cover: 'far fa-list-radio', by: 'Shervin', bio: 'A summary of a conversation a connection brought in, made by a member\'s own AI app at their press: a post that references this, limited as the conversation is.', under: [['Messages', 8]] },
+  ...[['ConversationRead', 'Conversation Read', 'far fa-envelope-open', 'A conversation read: a link from whoever read it at its first post, its value the second it was read (0: marked unread). The newest stands.'],
+    ['ConversationPriority', 'Conversation Priority', 'far fa-flag', 'A conversation flagged as a priority: a link from whoever flagged it at its first post, 1 or 0. The newest stands.'],
+    ['ConversationStarred', 'Conversation Starred', 'far fa-star', 'A conversation a member starred: a link from them at its first post, 1 or 0. Each member\'s own; their newest stands.'],
+    ['ConversationSnoozed', 'Conversation Snoozed', 'far fa-alarm-snooze', 'A conversation snoozed: a link from whoever snoozed it at its first post, its value the moment it comes back (none: no snooze). The newest stands.'],
+    ['ConversationAssigned', 'Conversation Assigned', 'far fa-user-tag', 'Who a conversation is given to: a link from the team user at its first post (value assigned), or from whoever took it away (value unassigned). The newest stands.'],
+    ['ConversationAside', 'Made of a Conversation', 'far fa-sparkles', 'What an AI app made of a conversation (a summary, a translation): a link from that post to the conversation\'s first post, its value saying what it is.']
+  ].map(([handle, name, cover, bio], i) => ({ handle, name, cover, by: 'Shervin', bio, under: [['Messages', 20 + i], 'Follows', 'HiddenTransaction'] })),
+  // A member's primary language, on their profile: the languages are its choices (placed under it once: server.js)
+  { handle: 'PrimaryLanguage', name: 'Primary language', cover: 'far fa-language', by: 'Shervin',
+    bio: 'The language you read best. Messages offers to translate a conversation into it, and writes its summaries in it.', under: ['UniversalDynamicInputs', 'DynamicInputField', 33331] });
 // Payroll (Shervin, 14 December 2026, 4:37 and 4:44 pm; payroll.js): "a new payroll app where the manager gets to set the
 // frequency of payroll ... Based on that payroll frequency, all the tasks would translate into payroll ... The Canadian
 // project would have their payroll, and the US project would have their payroll." A project's payroll settings are links

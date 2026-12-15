@@ -3101,6 +3101,49 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return { ok: true, hashtag: done.hashtag, by: by.handle, existing: false };
   }
 
+  // Something an AI app makes about a conversation a connection brought in, at a member's press (Shervin, 14 December 2026,
+  // 5:40 pm: "generate a conversation summary ... the show translation button from any language to any other language"):
+  // asked of the member's own AI app with their own key (Mench pays for no AI, and nothing that runs by itself calls this),
+  // within their budget and their guardrails. What it made is kept as a post by the version that made it, limited as the
+  // conversation is (`limits`: the lines that limit it, such as ;@ and the connection), so whoever reads the conversation
+  // reads it too and nobody pays for the same one twice; it names the member who asked and ends with what it took.
+  // `refs`: handles the post references (what it is: @ConversationSummary, @Translation, a language). No @handle or
+  // #hashtag the model writes becomes a link. { text, hashtag, by: { handle, name } }
+  async function aside(site, me, { title, system, text, refs = [], limits = [], language = 'en', app: want = '', reshape = null }) {
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const connected = await mine(me);
+    if (!connected.length) throw new Say(Sx('SayConnectAnAIAppWithYourOwnKeyFirstItIsMadeWit0ra6', "Connect an AI app with your own key first: it is made with it"));
+    const app = connected.find(a => a.handle.toLowerCase() === String(want || '').replace(/^@/, '').toLowerCase()) || connected[0];
+    const h = await held(q, me, app.id);
+    if (!h) throw new Say(Sx('SayConnectWithYourOwnKeyFirst1k31', "Connect @{} with your own key first", app.handle));
+    if (!within(asked, me.id, 60)) throw new Say(Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later"));
+    { const set = await harnessOf(me), b = await budgetOf(me, await fields(), set); if (b.state === 'spent' && set.over === 'stop') throw new Say(await spentSays(b)); }
+    const model = await latest(me, app, h), m = await marks();
+    const g = await guardOf(me), barred = g.set.never.length ? guardRules.holds(text, g.set.never) : '';
+    if (barred) throw new Say(harness.neverSays(app.service.who, barred, g.field('never')));
+    let got = null; try { got = await app.service.ask(h.key, model, system, [{ text: g.mask.out(String(text).slice(0, 60000)) }]); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
+    if (got.error) throw new Say(got.error);
+    let said = String(got.text || '').replace(/\r/g, '').trim();
+    if (g.mask.on) said = g.mask.back(said);
+    if (!said) throw new Say(Sx('SaySentBackAnEmptyAnswer6ylp', "{} sent back an empty answer", app.service.who));
+    // what is kept may be the answer put in shape (a translation's messages, one after another): `reshape` says it, or that nothing usable came
+    if (reshape) { said = String(reshape(said) || '').trim(); if (!said) throw new Say(Sx('SaySentBackAnAnswerThatCouldNotBeRead9zxf', "{} sent back an answer that could not be read", app.service.who)); }
+    const f = await fields(), by = await modelUser(site, app, model, h.key), price = await priceOf(f, by.id);
+    const took = got.used ? tally(f, { used: got.used, price }, []) : [];
+    const none = { marks: new Set(), settings: new Set(), posts: new Set() };
+    const head = (await protocol(String(title || '').replace(/\n/g, ' ').slice(0, 140), none, { left: 0 })), body = await protocol(said.slice(0, 18000), none, { left: 0 });
+    const full = [head, body, ...refs.map(r => m.mark(AI_LINKS[0]) + String(r).replace(/^@/, '')), peopleLines(me, h, true, m), ...limits, ...took].filter(x => x && String(x).trim()).join('\n');
+    const tagBase = pub.intentTag(head, head).base;
+    let done = null;
+    for (let turn = 0; !done; turn++) {
+      try { done = await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: await pub.freeTag(q, tagBase), language }); }
+      catch (e) { if (!(e instanceof Say) || !e.taken || turn >= 5) throw e; }
+    }
+    paid.delete(me.id);
+    log('[ai] @' + by.handle + ' made #' + done.hashtag + ' (' + refs.join(', ') + '), asked by member ' + me.id);
+    return { text: said, hashtag: done.hashtag, id: N(done.id), by: { handle: by.handle, name: by.name || by.handle } };
+  }
+
   // One answer in a conversation a messaging connection carries on (messaging.js; Shervin, 9 December: an AI assistant
   // answers a WhatsApp number). Asked of the AI app its member chose, with that member's own key: Mench pays for none.
   // Nothing is published here: the answer is handed back with the model's own user and the lines that say who asked and
@@ -3264,7 +3307,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; commandsAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

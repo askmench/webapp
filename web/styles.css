@@ -4736,3 +4736,71 @@ button.automore:hover { background: none; }
   article.post[data-go]:has(.emb[data-go]:hover), .now:has(.emb[data-go]:hover) { background: none; }
 }
 @media (hover: none) { .post:hover, .rel:hover { background: none; } }      /* a phone's touch leaves no shade behind on a row it did not open */
+
+/* Messages: a conversation's menu, its marks, its summary and translation (14 December 2026) */
+.inhead { flex-wrap: wrap; row-gap: 6px; }
+.inhead > div.inmenu { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; }
+.inacts { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); }
+.inact { width: 34px; height: 34px; display: inline-grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; font: inherit; }
+.inact svg, .inact i { width: 15px; height: 15px; font-size: 15px; }
+.inact:hover { background: var(--hover); color: var(--ink); }
+.inact.on { color: var(--ink); }
+.inact[data-inact="unpriority"].on, .inact[data-inact="unpriority"] { color: #d1453b; }
+.inact[data-inact="unstar"] { color: #d99a00; }
+.inact.indoneb { background: none; border: 0; }
+.inact.indoneb.on { background: var(--green); color: #fff; }
+.inact.indoneb:not(.on):hover { color: var(--green); }
+.inact[disabled] { opacity: .45; cursor: default; }
+.inassign { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 10px; height: 38px; border: 1px solid var(--line); border-radius: 999px; font-size: 13.5px; color: var(--muted); }
+.inassign svg, .inassign i { width: 13px; height: 13px; font-size: 13px; }
+.inassign select { max-width: 170px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13.5px; padding: 6px 4px; }
+.indrop { position: relative; display: inline-flex; }
+.indropmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 230px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); box-shadow: 0 10px 30px rgba(0, 0, 0, .14); display: grid; gap: 2px; }
+.indropmenu.wide { min-width: 280px; }
+.indropmenu[hidden] { display: none; }
+.indropmenu > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.indropmenu > button:hover { background: var(--hover); }
+.indropmenu > button > svg, .indropmenu > button > i { width: 14px; height: 14px; flex: none; color: var(--muted); }
+.indropmenu > button > span { flex: 1; }
+.indropmenu > button small { color: var(--muted); font-size: 12.5px; }
+.insnoozeat, .intrform { display: grid; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); margin-top: 4px; }
+.insnoozeat label, .intrform > span { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.intrform > span { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; }
+.intrform > span svg, .intrform > span i { width: 14px; height: 14px; color: var(--muted); }
+.insnoozeat input, .intrform select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; }
+.inmarks { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 8px 16px 0; }
+.inmark { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--soft); font-size: 13px; color: var(--muted); }
+.inmark svg, .inmark i { width: 12px; height: 12px; font-size: 12px; }
+.inmark b { color: var(--ink); font-weight: 600; }
+.inmark.pri { color: #d1453b; background: color-mix(in srgb, #d1453b 10%, transparent); }
+.inoffer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 16px 0; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--blue) 35%, var(--line)); border-radius: 12px; background: color-mix(in srgb, var(--blue) 7%, transparent); font-size: 14px; }
+.inoffer.on { border-color: var(--line); background: var(--soft); }
+.inoffer > svg, .inoffer > i { width: 15px; height: 15px; color: var(--blue); flex: none; }
+.inoffer > span { flex: 1 1 200px; }
+.insum { margin: 10px 16px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.insum h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 6px; font-size: 14px; }
+.insum h3 svg, .insum h3 i { width: 14px; height: 14px; color: var(--muted); }
+.insum h3 small { font-weight: 400; font-size: 12.5px; }
+.insum h3 .btn { margin-left: auto; }
+.insum p { margin: 0; white-space: pre-wrap; font-size: 14px; line-height: 1.5; }
+.intrans { display: flex; gap: 8px; margin: 6px 0 0; padding: 6px 0 0; border-top: 1px dashed color-mix(in srgb, currentColor 25%, transparent); font-size: 14px; white-space: pre-wrap; }
+.intrans svg, .intrans i { width: 13px; height: 13px; flex: none; margin-top: 3px; opacity: .6; }
+/* the list: unread, and what each is marked with */
+.chats li.inrow.unread .chatmid b { font-weight: 800; }
+.chats li.inrow:not(.unread) .chatmid b { font-weight: 500; }
+.indot { display: block; width: 8px; height: 8px; margin: 6px 0 0 auto; border-radius: 50%; background: var(--blue); }
+.inms { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 3px; }
+.inm { display: inline-flex; align-items: center; gap: 3px; font-style: normal; font-size: 12px; color: var(--muted); }
+.inm svg, .inm i { width: 11px; height: 11px; font-size: 11px; }
+.inm.pri { color: #d1453b; }
+.inm.star { color: #d99a00; }
+.inm small { font-size: 12px; }
+.inpickbar { flex-wrap: wrap; }
+.inmanysnooze { display: inline-flex; align-items: center; gap: 4px; }
+.inmanysnooze svg, .inmanysnooze i { width: 13px; height: 13px; color: var(--muted); }
+.inmanysnooze select { padding: 4px 8px; font-size: 13px; }
+@media (max-width: 690px) { .inhead > div.inmenu { flex: 1 1 100%; justify-content: space-between; margin-left: 0; gap: 6px; } .inact { width: 32px; height: 32px; } .inassign { padding-left: 8px; } .inassign select { max-width: 112px; } .indropmenu { right: -4px; max-width: calc(100vw - 24px); } }
+/* the list's tools on two lines: Filters and Select, then Show and Group by side by side */
+.intools { flex-wrap: wrap; }
+.intools .ingroupby { flex: 1 1 calc(50% - 6px); order: 2; }
+.intools > .btn[data-inpickmode] { margin-left: auto; }
