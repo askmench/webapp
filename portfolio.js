@@ -405,7 +405,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const filled = cols.map((f, i) => rows.filter(x => x.cells[i] && !x.cells[i].up).length);
     const order = cols.map((f, i) => i).sort((a, b) => filled[b] - filled[a] || cmp(cols[a].name, cols[b].name));
     return { ok: true, fields: order.map(i => ({ h: cols[i].h, name: cols[i].name, as: cols[i].as, n: filled[i] })), rows: rows.map(x => ({ ...x, cells: order.map(i => x.cells[i]) })),
-      connections: r.conns.map(c => ({ handle: c.handle, name: c.name })) };
+      connections: r.conns.filter(c => cols.some(f => f.as.some(a => a.conn === c.handle))).map(c => ({ handle: c.handle, name: c.name })) };      // the connections that brought custom fields in, not every one the member has
   }
   /* Task Mapper (Shervin, 15 December 2026, 7:39 am: "map all the tasks of the checkout cleaning jobs of all the reservations
      that have been imported by PMS connections that have Genie activated"; taskmapper.js): every listing Genie is on for,
