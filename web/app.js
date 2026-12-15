@@ -979,6 +979,10 @@
   // digits only when it is not this one ("Dec 8", "Jan 12 '27"). No Today or Tomorrow (Shervin, 8 December)
   const MONTHS3 = [Tx('SayJan', "Jan"), Tx('SayFeb', "Feb"), Tx('SayMar', "Mar"), Tx('SayApr', "Apr"), Tx('SayMay', "May"), Tx('SayJun', "Jun"), Tx('SayJul', "Jul"), Tx('SayAug', "Aug"), Tx('SaySep', "Sep"), Tx('SayOct', "Oct"), Tx('SayNov', "Nov"), Tx('SayDec', "Dec")];
   const rowDate = v => { const [y, m, d] = String(v).slice(0, 10).split('-').map(Number); return !m ? '' : MONTHS3[m - 1] + ' ' + d + (y !== new Date().getFullYear() ? " '" + String(y).slice(-2) : ''); };
+  // and its hour, where one was set (Shervin, 15 December 2026, 9:58 am: "they're also not just date selectors but time
+  // selectors ... December 15, 11 a, and then December 15, 4 p"): "Dec 15, 11a", "Dec 15, 4:30p"; a day alone stays "Dec 15"
+  const rowTime = v => { const m = /[ T](\d{1,2}):(\d{2})/.exec(String(v || '')); if (!m) return ''; const h = Number(m[1]); return (h % 12 || 12) + (m[2] !== '00' ? ':' + m[2] : '') + (h < 12 ? 'a' : 'p'); };
+  const rowWhen = v => { const d = rowDate(v), t = rowTime(v); return d && t ? d + ', ' + t : d; };
   const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || String(b.time || '').localeCompare(String(a.time || ''));
   const stateIcon = s => pic(s, { Pending: 'circle', Working: 'circle-half-stroke', Finished: 'circle-check', Cancelled: 'circle-xmark' }[s] || 'circle');
   // time: a span as "1h 05m", a running clock as "1:05:09"
@@ -1023,7 +1027,7 @@
   function fieldCell(t, what, late, wide, faces) {
     const inner = what === 'workspace' ? (t.workspace ? wsIcon(t.workspace) + '<span>' + esc(t.workspace.name) + '</span>' : '')
       : what === 'people' ? (!t.people.length ? nobody() : wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people, faces))
-      : t[what] ? '<time datetime="' + esc(t[what]) + '" title="' + esc(dueLabel(t[what]) + ' · ' + t[what]) + '">' + esc(wide ? dueLabel(t[what]) : rowDate(t[what])) + '</time>' + (wide ? '<small class="dim">' + esc(t[what]) + '</small>' : '') : '';
+      : t[what] ? '<time datetime="' + esc(t[what]) + '" title="' + esc(dueLabel(t[what]) + ' · ' + t[what]) + '">' + esc(wide ? dueLabel(t[what]) : rowWhen(t[what])) + '</time>' + (wide ? '<small class="dim">' + esc(t[what]) + '</small>' : '') : '';
     const cls = 'tcell f-' + what + (late ? ' late' : '') + (inner ? '' : ' none') + (wide ? ' wide' : '');
     // a task with no due date shows a calendar with a star in its place, in the list and in its window: a press opens the calendar that sets one (Shervin, 9 December)
     const blank = what === 'due' ? (icon('calendar-star') || icon('calendar') || '+') + (wide ? '<span>' + Hx('SaySetADate', "Set a date") + '</span>' : '')

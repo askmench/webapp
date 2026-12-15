@@ -5215,7 +5215,7 @@ async function listingCustom(site, me, handle) {
   return { ok: true, listing: l.handle, fields: users.map(u => ({ field: u.user.name || u.user.handle, handle: u.user.handle, value: (vals.get(Number(u.user.id)) || {}).value || '' })) };
 }
 // Checkout cleaning tasks kept in step with the reservations (checkout.js; Shervin, 14 December 2026, 10:42 pm), by a loop that references @CheckoutCleaningSync, or by hand
-const checkout = require('./checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, admins: ADMINS, members, log: m => console.log(m) });
+const checkout = require('./checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, read: (...a) => api.sourceRead(...a), admins: ADMINS, members, log: m => console.log(m) });
 // The list of Projects, each with how many team users it has beside its members: one list of members in the app (Shervin, 15 December 2026, 8:25 am)
 async function projectsList(me, find) {
   const r = await pms.workspaces(me, { find });
