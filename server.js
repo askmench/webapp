@@ -5168,6 +5168,15 @@ async function widgetsFor(site, me) {
 }
 const livepages = require('./livepages');
 const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pms.Refuse, tasks, licensing: pms.licensing, log: m => console.log(m) });
+// The cleaning fields of every listing Genie is on for, to whoever may run the checkout cleaning sync
+async function checkoutSetup(me) {
+  if (!me || me.viaKey) return { signin: true };
+  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) return { ok: false, error: Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for members who hold the superpower of Ideation") };
+  const got = await portfolio.cleaningSetup(me);
+  if (!got) return { ok: false, error: Sx('SayYourReservationsAreStillBeingReadTryAgainInA5ht4', "Your reservations are still being read. Try again in a minute") };
+  const l = got.listings;
+  return { ok: true, genie: l.length, withTemplate: l.filter(x => x.template).length, listings: l };
+}
 // Checkout cleaning tasks kept in step with the reservations (checkout.js; Shervin, 14 December 2026, 10:42 pm), by a loop that references @CheckoutCleaningSync, or by hand
 const checkout = require('./checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, admins: ADMINS, members, log: m => console.log(m) });
 // Payroll (payroll.js; Shervin, 14 December 2026, 4:37 and 4:44 pm): a project's payroll, period by period, from its people's tasks
@@ -7135,6 +7144,7 @@ http.createServer(async (req, res) => {
         : name === 'messages' ? (me ? (rest[0] && /^ai:/i.test(decodeURIComponent(rest[0])) ? await api.aiThread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before'))
             : rest[0] && /^in:/i.test(decodeURIComponent(rest[0])) ? await inbox.thread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before'))      // a thread a connection brought in
             : rest[0] ? await api.conversation(site, me, rest[0], arg('before')) : await api.conversations(site, me)) : { signin: true })
+        : name === 'tasks' && rest[0] === 'checkoutsetup' ? await checkoutSetup(me)      // every Genie listing and its cleaning fields (checkout.js; Shervin, 14 December 2026, 11:04 pm)
         : name === 'tasks' ? (rest[0] ? await tasks.one(site, me, decodeURIComponent(rest[0])) : await tasks.list(site, me))
         : name === 'firststeps' ? (me ? await firstSteps(site, me) : { signin: true })
         : name === 'drafts' ? (me ? await drafts(me) : { signin: true })

@@ -300,11 +300,9 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
      included, each with its guest, its days, its status and the time the guest said they will leave. Values read are those
      the connections that keep the listing wrote. null while the store is still being read. */
   const CLEAN_FIELDS = { template: 'CustomFieldCleaningTaskTemplate', group: 'CustomFieldCleaningTaskGroup', checkin: 'CustomFieldInstructionsCheckin', cleaner: 'CustomFieldInstructionsCleaner' };
-  async function checkouts(me, { from, to, wait = 60000 } = {}) {
-    const { st } = await begin(me);
-    if (!st) return { listings: [], bookings: [] };
-    if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null;
-    const E = await engine.ids(), ids = await born.idsOf(q, Object.values(CLEAN_FIELDS)).catch(() => ({})), fid = h => N(ids[h.toLowerCase()]) || 0;
+  // the cleaning fields of every listing of a store, by listing id: what the connections that keep it wrote
+  async function cleanValues(st) {
+    const ids = await born.idsOf(q, Object.values(CLEAN_FIELDS)).catch(() => ({})), fid = h => N(ids[h.toLowerCase()]) || 0;
     const byField = new Map(Object.entries(CLEAN_FIELDS).map(([k, h]) => [fid(h), k]).filter(x => x[0]));
     const values = new Map();
     if (byField.size) for (const l of await q(`SELECT l.user_in, l.user_out, l.value FROM mench.links l WHERE l.type = $1 AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.value IS NOT NULL AND ${LIVE('l')} ORDER BY l.id DESC`, [INCLUDE, [...byField.keys()], st.keepers])) {
@@ -313,13 +311,42 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       if (v[k] === undefined) v[k] = String(l.value).trim();
       values.set(o.id, v);
     }
+    return values;
+  }
+  // a listing's cleaning fields, a unit taking what its multi-unit says where it says nothing itself (Shervin set the
+  // template on a multi-unit for all its rooms)
+  const cleanOf = (st, values, o) => { const own = values.get(o.id) || {}, p = parentOf(st, o), up = p ? values.get(p.id) || {} : {};
+    const v = {}; for (const k of Object.keys(CLEAN_FIELDS)) v[k] = own[k] || up[k] || ''; v.from = own.template ? 'own' : up.template ? 'multi-unit' : ''; return v; };
+  // Every listing Genie is on for, with its cleaning fields (Shervin, 14 December 2026, 11:04 pm: "how many of the properties
+  // have a cleaning task template set across all the properties that are Genie activated? give me a list"). null while read
+  async function cleaningSetup(me, wait = 60000) {
+    const { st } = await begin(me);
+    if (!st) return { listings: [] };
+    if (!(await ensure(st, ['listings'], wait))) return null;
+    const values = await cleanValues(st), live = liveOf(st, await genieOf(st)), parents = new Set();
+    for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) parents.add(p.id); }
+    const out = [];
+    for (const o of st.objs.values()) {
+      if (o.kind !== 'Listings' || !live(o.id)) continue;
+      const v = cleanOf(st, values, o), p = parentOf(st, o);
+      out.push({ handle: o.handle, title: titleOf(o) || o.handle, multi: parents.has(o.id), parent: p ? titleOf(p) || p.handle : '', template: v.template, group: v.group, from: v.from, checkin: !!v.checkin, cleaner: !!v.cleaner });
+    }
+    return { listings: out.sort((a, b) => (a.parent || a.title).localeCompare(b.parent || b.title) || (a.multi ? -1 : b.multi ? 1 : 0) || a.title.localeCompare(b.title)) };
+  }
+  async function checkouts(me, { from, to, wait = 60000 } = {}) {
+    const { st } = await begin(me);
+    if (!st) return { listings: [], bookings: [] };
+    if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null;
+    const E = await engine.ids(), values = await cleanValues(st);
     const listings = [];
-    for (const [id, v] of values) { if (!v.template) continue; const o = st.objs.get(id); listings.push({ id, handle: o.handle, title: titleOf(o) || o.handle, template: v.template, group: v.group || '', checkin: v.checkin || '', cleaner: v.cleaner || '' }); }
+    const parents = new Set(); for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) parents.add(p.id); }
+    for (const o of st.objs.values()) { if (o.kind !== 'Listings') continue; const v = cleanOf(st, values, o); if (!v.template) continue;
+      listings.push({ id: o.id, handle: o.handle, title: titleOf(o) || o.handle, template: v.template, group: v.group, checkin: v.checkin, cleaner: v.cleaner, from: v.from, multi: parents.has(o.id) }); }
     const on = new Set(listings.map(l => l.id)), first = (() => { const d = new Date(from + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
     const bookings = [];
     for (const o of st.objs.values()) {
       if (o.kind !== 'Reservations') continue;
-      const listing = o.rel.find(id => on.has(id)); if (!listing) continue;
+      const listing = o.rel.find(id => on.has(id) && !parents.has(id)) || o.rel.find(id => on.has(id)); if (!listing) continue;      // a room of a multi-unit before the multi-unit
       const a = day(o.f.CheckInDate), z = day(o.f.CheckOutDate);
       if (!z || z < first || (a && a > to)) continue;
       const guest = o.rel.find(id => { const x = st.objs.get(id); return !x || x.kind === 'Guests'; }) || 0;
@@ -1580,6 +1607,6 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;
