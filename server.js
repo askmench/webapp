@@ -5889,8 +5889,8 @@ async function start() {
     social.extend(Object.fromEntries(await Promise.all(Object.entries({ fewer: 'ShowFewer', repost: 'Reposted' }).map(async ([verb, h]) => [verb, await born.idOf(q, h).catch(() => 0)]))),
       { acceptMessages: await born.idOf(q, 'MessageAccepted').catch(() => 0) });
     social.TYPE.reaction = (await born.idOf(q, 'MessageReaction').catch(() => 0)) || 0;
-    asApp('PMSImporter', () => pms.resume()).catch(e => console.error('[pms] imports were not taken up again: ' + e.message)).finally(() => { state.resumed = Date.now(); });
-    { const t = setTimeout(() => asApp('PMSImporter', () => pms.takeCalls()).catch(e => console.error('[pms] the calls kept by the server before were not taken up: ' + e.message)), 20000); if (t.unref) t.unref(); }      // after the model is on the ledger and the imports have gone on      // an import a restart cut short goes on; not awaited: the site opens meanwhile
+    // first the calls the server before this one kept (a minute at the most), then the runs a restart cut short: a run under way holds calls back
+    asApp('PMSImporter', () => pms.takeCalls()).catch(e => console.error('[pms] the calls kept by the server before were not taken up: ' + e.message)).then(() => asApp('PMSImporter', () => pms.resume())).catch(e => console.error('[pms] imports were not taken up again: ' + e.message)).finally(() => { state.resumed = Date.now(); });
     // What the server does by itself from here on is its background jobs (jobs.js, and the list above start()): loops when
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.

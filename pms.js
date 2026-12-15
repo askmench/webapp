@@ -1687,7 +1687,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         const kept = await engine.marked(id);
         if (!kept || !kept.data || !Array.isArray(kept.data.kinds) || runs.has(id)) continue;
         const moved$ = (await wroteSoFar(id)) > N(kept.data.had || 0), tries = moved$ ? 1 : N(kept.data.tries) + 1;
-        if (tries > 5) { log('[pms] the import of connection ' + id + ' was cut short five times without writing anything: left for its member to start again'); continue; }
+        if (tries > 5) {
+          // a first import waits for its member. A sync or an update does not: what it had left is read at each kind's next turn of the
+          // clock, and its mark is taken off, so the connection is not shown as troubled for a run the restarts of a busy day cut short
+          if (kept.data.how && kept.data.how !== '') { await engine.mark(N(kept.data.site) || 0, kept.by, id, null).catch(() => {}); log('[pms] the ' + kept.data.how + ' of connection ' + id + ' was cut short five times by restarts: what it had left is read at its next turn of the clock'); }
+          else log('[pms] the import of connection ' + id + ' was cut short five times without writing anything: left for its member to start again');
+          continue;
+        }
         const me = { id: kept.by }, all = await pmss(at), conn = (await connectionsOf(me, at, all)).find(c => c.id === id);
         if (!conn || !conn.pms || !conn.pms.adapter || !conn.company || !(await allowed(me, at))) continue;
         const kinds = kept.data.kinds.filter(k => k && M.KINDS[k.born] && conn.pms.adapter.kinds.some(x => x.born === k.born && x.pull && x.shape));
@@ -2301,7 +2307,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // that differs, in a field of its own or in a custom field, or that the ledger does not hold yet, is read again on its own,
   // in the same line a call's record is read in. Nothing is written by the look itself. A listing that still differs after it
   // was read again for what the list shows is not read a second time for it: it is left to the next sync.
-  const LOOKED = 'a look at the listings', GLANCE = 600000, lastGlance = new Map(), glancing = new Set(), glanced = new Map();
+  const LOOKED = 'a look at the listings', GLANCE = 600000, lastGlance = new Map(), glancing = new Set(), glanced = new Map(), lookSaid = new Set();
   async function glance(at, conn, me, kinds) {
     const adapter = conn.pms.adapter, look = adapter.glance && adapter.glance.Listings, kind = adapter.kinds.find(k => k.born === 'Listings');
     if (!look || !kind || !kinds.some(k => k.born === 'Listings')) return 0;
@@ -2338,6 +2344,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     for (const id of changed.slice(0, 80)) readSoon(conn.id, 'Listings', id, {}, LOOKED);
     if (changed.length) log('[pms] a look at the ' + seen + ' listings of connection ' + conn.id + ' found ' + changed.length + ' that differ from what the ledger holds (' + [...why].map(([k, n]) => k + ' ' + n).join(', ') + '): ' + Math.min(80, changed.length) + ' are read again');
+    else if (!lookSaid.has(conn.id)) log('[pms] a look at the ' + seen + ' listings of connection ' + conn.id + ': each as the ledger holds it. They are looked at every ten minutes; only a look that finds a change is said from here on');
+    lookSaid.add(conn.id);
     return changed.length;
   }
   // A record read on its own that holds a value in a field its connection has not met (its operator added the field at the PMS
@@ -2375,6 +2383,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const at = await ids();
     if (!at.pmscallswaiting) return 0;
     let n = 0;
+    const waits = [];
     for (const l of await q(`SELECT l.id, l.user_out, l.creator, l.value FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [at.pmscallswaiting, INCLUDE])) {
       const conn = await connById(at, l.user_out);
       let items = []; try { items = JSON.parse(l.value); } catch (e) { items = []; }
@@ -2385,9 +2394,12 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         if (!w || !w.born || line.items.size >= 5000) continue;
         line.items.set(w.born + ':' + (w.id || JSON.stringify(w.hint || {})), { born: String(w.born), id: String(w.id || ''), hint: w.hint && typeof w.hint === 'object' ? w.hint : {}, event: String(w.event || '').slice(0, 60), tries: N(w.tries) || 0 }); n++;
       }
-      if (!line.busy) drain(conn.id).catch(e => log('[pms] the calls kept for connection ' + conn.id + ' were not followed: ' + String(e && e.message).slice(0, 160)));
+      if (!line.busy) waits.push(drain(conn.id).catch(e => log('[pms] the calls kept for connection ' + conn.id + ' were not followed: ' + String(e && e.message).slice(0, 160))));
     }
     if (n) log('[pms] ' + n + ' calls the server before this one had kept are taken up');
+    // they are read before any run is taken up again (server.js calls this first): a run under way holds every call of its
+    // connection back until it ends, and on a day of many restarts a long run was never done. A minute at the most.
+    if (waits.length) await Promise.race([Promise.all(waits), sleep(60000 / quick)]);
     return n;
   }
   const notFields = new Map();
