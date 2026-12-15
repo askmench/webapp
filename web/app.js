@@ -7021,7 +7021,8 @@
       // kept, sent and come back to. A day is the member's own day: the server is told their time zone.
       const here = urlOf('usage'), at = new URLSearchParams(location.search), DAY = /^\d{4}-\d{2}-\d{2}$/, tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } })();
       const dates = DAY.test(at.get('from') || '') && DAY.test(at.get('to') || ''), named = /^[A-Za-z0-9]{1,55}$/.test(at.get('range') || '') ? at.get('range') : '';
-      const r = await get('/api/ai/usage?' + new URLSearchParams({ ...(dates ? { from: at.get('from'), to: at.get('to') } : named ? { range: named } : {}), tz }));
+      const [r, ed] = await Promise.all([get('/api/ai/usage?' + new URLSearchParams({ ...(dates ? { from: at.get('from'), to: at.get('to') } : named ? { range: named } : {}), tz })),
+        get('/api/manage/user/' + encodeURIComponent(ME.handle)).catch(() => null)]);      // AI Settings: the member's own profiles, as their editor reads them
       const options = (r && r.ranges) || [], on = r && r.range ? r.range : null, said = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
       const first = options.find(o => o.first), open = dates || (!!r && !r.ok && !!at.get('from'));
       const picker = !options.length ? '' : '<div class="urange"><div class="chips" role="group" aria-label="' + Hx('SayOverWhatTime', "Over what time") + '">' + options.map(o => o.kind === 'custom'
@@ -7031,6 +7032,13 @@
           + '<label><span>' + Hx('SayTo', "To") + '</span><input class="field" type="date" name="to" value="' + esc(dates ? at.get('to') : (on && on.until) || '') + '" required></label><button class="btn small">' + Hx('SayShow', "Show") + '</button></form>'
         + (on && on.since ? '<p class="uspan dim">' + icon('calendar') + ' <span>' + esc(on.since === on.until ? said(on.since) : said(on.since) + ' – ' + said(on.until)) + '</span></p>' : '') + '</div>';
       if (!r || !r.ok) return appHead('AIUsage') + picker + empty(Tx('SayYourUsageCouldNotBeRead', "Your usage could not be read"), (r && r.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
+      // AI Settings (Shervin, 15 December 2026, 8:54 am): "Merge the AI Settings app idea I told you before with the AI usage
+      // app idea that we currently have, and call it AI Settings ... so that we get all the settings, the budget, and the
+      // budget restrictions all in one place, so it can be easily controlled." So every field of the member's AI Harness and
+      // AI Guardrails is answered here, on the page, as the editor answers it (dpField): in the ledger's order, under the
+      // ledger's names, and Apply Changes writes only what changed (dpRead), as the editor does. Above the fields, where each
+      // budget stands. The profiles are read as the member's own editor reads them; where they cannot be, the summary below
+      // is shown with its Edit buttons, as before.
       // The harness (Shervin, 10 December): where the member's budgets stand over the last 24 hours and the last 30 days, and
       // what they chose for @Auto, for a fallback and for a budget that is spent. Every name here is the ledger's: the
       // profile @AIHarness, its fields and the options the member is placed under. It is changed in the editor, which opens on it.
@@ -7038,10 +7046,10 @@
       const cap = (k, h) => { const c = B.caps[k], s = B.spent[k], at = c ? Math.round(s / c * 100) : 0;
         return '<div class="ubud"><span class="ubn" data-glance="@' + esc((word(h) || {}).handle || h) + '">' + pic(h, 'gauge-high') + '<b>' + esc(W(h)) + '</b></span><span class="ubv">' + cash(s) + (c ? ' / ' + cash(c) : '') + '</span>'
           + (c ? '<span class="ubar' + (s >= c ? ' over' : s >= c * 0.8 ? ' near' : '') + '" role="img" aria-label="' + at + '%"><i style="width:' + Math.min(100, at) + '%"></i></span>' : '<small class="dim">' + Hx('SayNoLimit', "No limit") + '</small>') + '</div>'; };
-      const G = B && B.rules ? B.rules : null;
+      const G = B && B.rules ? B.rules : null, budgetBars = !B ? '' : '<div class="aibars">' + cap('day', 'AIBudgetDaily') + cap('month', 'AIBudgetMonthly') + '</div>';
       const val = (field, value) => '<span class="ubo"><span data-glance="@' + esc((word(field) || {}).handle || field) + '">' + esc(W(field)) + '</span> <b>' + value + '</b></span>';
       const opt = (field, option) => '<span class="ubo"><span data-glance="@' + esc((word(field) || {}).handle || field) + '">' + esc(W(field)) + '</span> <b data-glance="@' + esc((word(option) || {}).handle || option) + '">' + pic(option, 'check') + esc(W(option)) + '</b></span>';
-      const harness = !B ? '' : '<section class="uhar"><h2 class="sec"><span data-glance="@' + esc(B.profile.handle) + '">' + coverIcon(B.profile.cover, 'gauge-high') + ' ' + esc(B.profile.name) + '</span>'
+      const summary = !B ? '' : '<section class="uhar"><h2 class="sec"><span data-glance="@' + esc(B.profile.handle) + '">' + coverIcon(B.profile.cover, 'gauge-high') + ' ' + esc(B.profile.name) + '</span>'
           + '<button type="button" class="btn small line" data-uharness="' + esc(B.profile.handle) + '">' + coverIcon(edits.cover, 'pen') + '<span>' + (edits.name ? esc(edits.name) : Hx('SayEdit', "Edit")) + '</span></button></h2>'
         + cap('day', 'AIBudgetDaily') + cap('month', 'AIBudgetMonthly')
         + '<p class="uopts">' + opt('AIRouting', B.policy === 'lowest' ? 'RouteLowestCost' : B.policy === 'best' ? 'RouteBestQuality' : B.policy === 'picks' ? 'RouteMyPicks' : 'RouteBalanced') + opt('AIFallback', B.fallback ? 'FallbackOn' : 'FallbackOff') + opt('AIBudgetSpent', B.over === 'cheapest' ? 'BudgetCheapest' : 'BudgetStop')
@@ -7056,6 +7064,20 @@
           + B.told.map(k => '<span class="utk"><a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + coverIcon(k.cover, 'list-ul') + '<span>' + esc(k.name) + '</span><b>' + n(k.count) + '</b></a>'
             + '<button type="button" class="btn small line" data-briefnew="' + esc(k.handle) + '" aria-label="' + Hx('SayWriteOne8u41', "Write one: {}", esc(k.name)) + '">' + icon('plus') + '</button></span>').join('') + '</p>' : '')
         + (B.auto ? '<p class="hint">' + Hx('SayReferenceInAPostAndTheRulesAboveChooseWhichO680m', "Reference {}@{}{} in a post and the rules above choose which of your connected models answers. Choosing spends no tokens, and the answer says which model was chosen and why.", '<a class="at" href="/@' + esc(B.auto.handle) + '" data-glance="@' + esc(B.auto.handle) + '">', esc(B.auto.handle), '</a>') + '</p>' : '') + '</section>';
+
+      const profOf = h => ed && ed.ok !== false && ed.profile && h ? (ed.profile.profiles || []).find(x => String(x.handle).toLowerCase() === String(h).toLowerCase()) || null : null;
+      const PH = B && ed && ed.user ? profOf(B.profile.handle) : null, PG = PH && G && G.profile ? profOf(G.profile.handle) : null;
+      const part = (p, pict, top) => '<section class="uhar aiset"><h2 class="sec"><span data-glance="@' + esc(p.handle) + '">' + coverIcon(p.cover, pict) + ' ' + esc(p.name) + '</span></h2>'
+        + (p.about ? '<p class="aisay dim">' + esc(p.about) + '</p>' : '') + (top || '') + '<div class="dps">' + p.fields.map(dpField).join('') + '</div></section>';
+      const told = B && (B.told || []).length ? '<p class="utold"><span class="utn" data-glance="@' + esc((word('AIContext') || {}).handle || 'AIContext') + '">' + pic('AIContext', 'list-ul') + esc(W('AIContext')) + '</span>'
+          + B.told.map(k => '<span class="utk"><a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + coverIcon(k.cover, 'list-ul') + '<span>' + esc(k.name) + '</span><b>' + n(k.count) + '</b></a>'
+            + '<button type="button" class="btn small line" data-briefnew="' + esc(k.handle) + '" aria-label="' + Hx('SayWriteOne8u41', "Write one: {}", esc(k.name)) + '">' + icon('plus') + '</button></span>').join('') + '</p>' : '';
+      const autoHint = B && B.auto ? '<p class="hint">' + Hx('SayReferenceInAPostAndTheRulesAboveChooseWhichO680m', "Reference {}@{}{} in a post and the rules above choose which of your connected models answers. Choosing spends no tokens, and the answer says which model was chosen and why.", '<a class="at" href="/@' + esc(B.auto.handle) + '" data-glance="@' + esc(B.auto.handle) + '">', esc(B.auto.handle), '</a>') + '</p>' : '';
+      if (PH) { aisetUser = ed.user; ready = aisetReady; }
+      const harness = !PH ? summary : '<form class="aisets" data-aiset="' + esc(ed.user.id) + '" novalidate>'
+          + part(PH, 'gauge-high', budgetBars) + (PG ? part(PG, 'shield') : '')
+          + '<div class="aisave"><span class="aisaid dim" role="status" aria-live="polite"></span><button class="btn" type="submit" disabled>' + pic('ApplyChanges', 'check') + '<span>' + esc(W('ApplyChanges')) + '</span></button></div></form>'
+        + (told || autoHint ? '<section class="uhar">' + told + autoHint + '</section>' : '');
       // a cost is kept in the currency it was priced in: one line for each currency, never added together
       const t = r.total, money = x => (r.currencies.length ? r.currencies : [{ cost: '', currency: { name: '', cover: '' } }]).filter(c => !c.cost || x.cost[c.cost] !== undefined || r.currencies.length === 1)
         .map(c => '<span class="um" title="' + esc(c.currency.name) + '">' + (c.currency.cover && r.currencies.length > 1 ? esc(c.currency.cover) + ' ' : '') + cash(x.cost[c.cost] || 0) + '</span>').join('')
@@ -8108,7 +8130,7 @@
     const b = e.target.closest('[data-aishare-ws]'); if (!b || b.disabled) return;
     e.preventDefault();
     const on = b.getAttribute('aria-pressed') !== 'true';
-    if (!on && !(await sure(Tx('SayStopSharingThisKeyWith9684', "Stop sharing this key with {}?", b.innerText.trim()), Tx('SayStopSharing', "Stop sharing"), Tx('SayItsPeopleAreNoLongerAnsweredWithYourKeyWhatI32bz', "Its people are no longer answered with your key. What it paid for so far stays on your AI Usage.")))) return;
+    if (!on && !(await sure(Tx('SayStopSharingThisKeyWith9684', "Stop sharing this key with {}?", b.innerText.trim()), Tx('SayStopSharing', "Stop sharing"), Tx('SayItsPeopleAreNoLongerAnsweredWithYourKeyWhatI27xe', "Its people are no longer answered with your key. What it paid for so far stays on your {}.", W('AIUsage'))))) return;
     b.disabled = true;
     const r = await post('/api/ai/share', { app: b.dataset.app, workspace: b.dataset.aishareWs, on }).catch(() => null);
     b.disabled = false;
@@ -8127,6 +8149,37 @@
   });
   // AI Usage: the member's own editor, opened on the profile the button names (the AI Harness)
   document.addEventListener('click', e => { const b = e.target.closest('[data-uharness]'); if (!b || !ME) return; e.preventDefault(); act('editUser', { k: 'user', user: ME.handle, own: true, open: b.dataset.uharness }); });
+  /* AI Settings (Shervin, 15 December 2026): the fields of the AI Harness and the AI Guardrails, answered on the page. Apply
+     Changes is pressable once something differs from what is saved, and sends only that, through the member's own editor's
+     address (the user's handle, name, picture and description go as they are, so only the profile changes). Answers that
+     would be given up are named and asked about once, as the editor asks. */
+  let aisetUser = null;
+  const aisetDirty = f => { const b = f.querySelector('.aisave [type=submit]'), c = dpRead(f); if (b) b.disabled = !c; const s = f.querySelector('.aisaid'); if (s && c) s.textContent = ''; return c; };
+  function aisetReady() {
+    const f = document.querySelector('form[data-aiset]'); if (!f) return;
+    f.querySelectorAll('.dpo input[type=radio]').forEach(x => { if (x.checked) x.dataset.held = '1'; });      // a chosen answer pressed again is let go, as in the editor
+    f.querySelectorAll('.dpta').forEach(dpGrow);
+  }
+  ['input', 'change'].forEach(t => document.addEventListener(t, e => { const f = e.target.closest && e.target.closest('form[data-aiset]'); if (f) aisetDirty(f); }));
+  document.addEventListener('click', e => { const f = e.target.closest && e.target.closest('form[data-aiset]'); if (f && e.target.closest('.dpo')) setTimeout(() => aisetDirty(f), 0); });      // a choice let go fires no change
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.matches || !f.matches('form[data-aiset]')) return;
+    e.preventDefault();
+    const btn = f.querySelector('.aisave [type=submit]'), said = f.querySelector('.aisaid'), changed = dpRead(f), u = aisetUser;
+    if (!changed || !u || String(u.id) !== f.dataset.aiset) return;
+    btn.disabled = true;
+    const body = { handle: u.handle, name: u.name, cover: u.cover, bio: u.bio, profile: changed };
+    try {
+      let r = await post('/api/manage/user/' + encodeURIComponent(u.id), body);
+      if (!r.ok && r.ask) {                                   // answers were given up: named, and asked once more before they are taken off the ledger
+        if (!(await sure(r.ask.join(' · '), W('Unlink')))) { btn.disabled = false; return; }
+        r = await post('/api/manage/user/' + encodeURIComponent(u.id), { ...body, profile: { ...changed, sure: true } });
+      }
+      if (!r.ok) { btn.disabled = false; if (said) said.textContent = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); return; }
+      toast(r.chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed"));
+      const y = window.scrollY; await render(); window.scrollTo(0, y);      // read again, so every figure above stands as now saved
+    } catch (err) { btn.disabled = false; if (said) said.textContent = Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); }
+  });
   async function pfListingOpen(h) {
     dialog(Tx('SayOpening961o', "Opening…"), '', '<p class="hint">' + Hx('SayOpeningTheListing0lgk', "Opening the listing…") + '</p>');
     dlgApp('Listings');      // its app's window, wherever it was opened from (a search result, another window)
@@ -11446,6 +11499,7 @@
     // what it opens on, like every app that asks for a post or a user. /profile alone is the member's own; /post alone
     // has nothing to open, so it is the Apps page asking which post.
     if (spelled === '/workspaces') return ['workspaces', second || ''];      // Projects was Workspaces until 12 December: its old address still leads to it
+    if (spelled === '/aiusage') return ['usage', second || ''];      // AI Settings was AI Usage until 15 December: its old address still leads to it
     if (spelled === '/' + String(H('Post')).toLowerCase()) { if (second) return ['post', second]; appsOpen = 'Post'; return ['apps', '']; }
     if (spelled === '/' + String(H('Profile')).toLowerCase()) return second ? ['user', second.replace(/^@/, '')] : ME ? ['user', ME.handle] : ['login', ''];
     return ['post', first];

@@ -3219,6 +3219,17 @@ body.lit #tabbar .mnum.new { background: #fff; color: #000; text-shadow: none; }
 .uopts .ubo b { color: var(--ink); font-weight: 500; display: inline-flex; align-items: center; gap: 5px; }
 .uhar .hint { padding: 6px 16px 0; margin: 0; }
 @media (max-width: 640px) { .ubud { grid-template-columns: minmax(0, 1fr) auto; } .ubud .ubar, .ubud small { grid-column: 1 / -1; } }
+/* AI Settings (Shervin, 15 December 2026): the same fields the editor draws, on the page, a part for each profile, and
+   Apply Changes held at the foot of the screen while anything waits to be saved */
+.aisets { margin: 0 0 8px; }
+.aiset { border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+.aiset .aisay { margin: 0; padding: 0 16px 6px; font-size: 13.5px; line-height: 1.45; }
+.aiset .aibars { padding: 2px 0 10px; }
+.aiset .dps { gap: 16px; padding: 6px 16px 0; }
+.aisave { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.aisave .aisaid { margin-right: auto; font-size: 13.5px; }
+.aisave .btn[disabled] { opacity: .45; }
+@media (max-width: 690px) { .aisave { bottom: calc(56px + env(safe-area-inset-bottom)); } }      /* above the bar at the foot */
 
 /* the window of an AI connection whose service the ledger does not mirror (10 December): the model that answers, and the button beside it */
 .aipick { display: flex; gap: 8px; align-items: center; margin: 6px 0 4px; }

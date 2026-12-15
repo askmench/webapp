@@ -5160,10 +5160,10 @@ const widgetRows = {
     return ((r && r.items) || []).filter(x => x.kind === 'date' && x.post && x.date >= today).sort((x, y) => (x.date + ' ' + x.time).localeCompare(y.date + ' ' + y.time)).slice(0, 8)
       .map(x => ({ href: '/' + x.post.hashtag, title: x.post.title || '#' + x.post.hashtag, sub: x.date + (x.time ? ' ' + x.time : '') + (x.field && x.field.name ? ' · ' + x.field.name : '') })); },
   // what the answers this member's keys paid for cost today and this month (the days and months of UTC)
-  aiusage: async (site, me) => { const now = new Date(), day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())), month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  aiusage: async (site, me, href = '/aiusage') => { const now = new Date(), day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())), month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const [d, m] = await Promise.all([ai.spent(me, { from: day.toISOString() }), ai.spent(me, { from: month.toISOString() })]);
     const money = r => ((r && r.currencies) || []).map(c => ((c.currency && c.currency.name) || c.name || '') + ' ' + (Math.round((r.total.cost[c.cost] || 0) * 100) / 100).toFixed(2)).join(', ') || '0.00';
-    const line = (title, r) => ({ href: '/aiusage', title, sub: Sx('SayAnswers0bff', "{} answers", ((r && r.total && r.total.answers) || 0).toLocaleString()), count: money(r) });
+    const line = (title, r) => ({ href, title, sub: Sx('SayAnswers0bff', "{} answers", ((r && r.total && r.total.answers) || 0).toLocaleString()), count: money(r) });
     return [line(Sx('SayToday', "Today"), d), line(Sx('SayThisMonth', "This month"), m)]; } };
 const widgetMore = { saved: '/saved', aiusage: '/aiusage', mytasksdue: '/tasks', upcomingevents: '/calendar' };
 async function widgetsFor(site, me) {
@@ -5171,7 +5171,8 @@ async function widgetsFor(site, me) {
   // in the member's own order where they sorted them (the Left Menu Editor), else as the ledger lists them
   const all = mymenu.inOrder(widgetsApp.forMember(await widgetsApp.list(), await mymenu.chosen(site, me).catch(() => new Map())), await mymenu.placed(site, me).catch(() => new Map())), out = [];
   for (const w of all) { const key = String(w.born || w.handle).toLowerCase(), read = widgetRows[key];
-    out.push({ key, handle: w.handle, name: w.name, cover: w.cover, on: w.on, href: widgetMore[key] || undefined, rows: w.on && read ? await read(site, me).catch(e => { console.error('[widgets] ' + key + ': ' + e.message); return []; }) : undefined }); }
+    const href = key === 'aiusage' ? '/' + String(w.handle || 'aiusage').toLowerCase() : widgetMore[key];      // AI Settings: at the handle it goes by today
+    out.push({ key, handle: w.handle, name: w.name, cover: w.cover, on: w.on, href: href || undefined, rows: w.on && read ? await read(site, me, href).catch(e => { console.error('[widgets] ' + key + ': ' + e.message); return []; }) : undefined }); }
   return { ok: true, widgets: out };
 }
 const livepages = require('./livepages');
@@ -5790,7 +5791,12 @@ async function start() {
       if (made) { beat.at = 0; menuMemo.clear(); }
     })().catch(e => console.error('[menu] a site\'s own menu was not written: ' + e.message));
     await registry.retire(pool, { domain: HOME.id, creator: HOME.id, gone: [...registry.RETIRE, ...require('./health').RETIRE], log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a removal was not written: ' + e.message));
-    await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a rename was not written: ' + e.message));
+    await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
+      // AI Usage becoming AI Settings (Shervin, 15 December 2026) brings it back among the apps: it was hidden on 13 December
+      // as a widget of the left menu, and it is now where every AI setting is made, to be found on the App Store and added to
+      // a menu. Done the once it is renamed, as him: hidden again by anyone afterwards, it stays hidden.
+      .then(made => made.some(([h, was]) => String(h).toLowerCase() === 'aiusage' && was === 'AI Usage') ? registry.unlist(pool, { domain: HOME.id, creator: HOME.id, lists: [['HiddenApp', ['AIUsage'], 'Shervin']], log: line => console.log('[registry] ' + line) }).then(() => { beat.at = 0; menuMemo.clear(); }) : null)
+      .catch(e => console.error('[registry] a rename was not written: ' + e.message));
     // The name an app is about to take is the app's (one name, one thing after the slash; Shervin, 9 December): a post that
     // holds it is renamed first, as its own author, to that name with Post after it, so the app can be given the handle.
     for (const [was, now] of registry.REHANDLE) {

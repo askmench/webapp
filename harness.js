@@ -250,6 +250,13 @@ const LISTS = [
   ['AINeverSend', 'Never Send to an AI', 'far fa-ban', 'Words or phrases, separated by commas. A post of yours that holds one, or that answers or leads to a post that does, is sent to no AI: you are told which word, and nothing is spent. What your AIs are told beyond the post is left out where it holds one.', 'passport, bank account'],
   ['AINeverAnswer', 'Never Answer With', 'far fa-comment-slash', 'Words or phrases, separated by commas. An answer that holds one is held back: in its place the answer says which word, and what it took is still counted. For an assistant that answers your messages, nothing is sent.', 'guaranteed, refund approved']];
 const GUARD_ORDER = ['AIMask', 'AIMaskWords', 'AINeverSend', 'AINeverAnswer'];
+// AI Usage is AI Settings (Shervin, 15 December 2026): the descriptions that named the page by its old name, or sent a
+// member to their profile for what is now set on it, say so. Each changes only where the ledger still reads as written.
+for (const [u, from, to] of [[AUTO, 'Set how it chooses under AI Harness in your profile.', 'Set how it chooses in AI Settings.'], [BILLED_TO, 'AI Usage', 'AI Settings'],
+  [TRACES.find(t => t.handle === 'BestAnswer'), 'AI Usage', 'AI Settings'], [GUARD, 'listed on AI Usage', 'listed on AI Settings']]) {
+  if (!u || !u.bio.includes(from)) continue;
+  const was = u.bio; u.bio = was.replace(from, to); REWORD.push([u.handle, was, u.bio]);
+}
 
 // What the ledger is asked to hold, in the shape registry.model() takes.
 function spec() {

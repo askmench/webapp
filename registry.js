@@ -1023,7 +1023,11 @@ const RENAME = [['WorkspaceNow', 'Workspace In Use', 'Project In Use'], ['worksp
   ['WorkspaceNow', 'Workspace In Use', 'Project In Use', 'Shervin'],
   // Shervin, 14 December 2026, 1:37 am: "in the tasks app, we also have a section called Project. That is different. We need
   // to call that task groups or something like that, so it's more specific to tasks because that's the only place it's used"
-  ['workspace', 'Project', 'Task Group', 'Shervin']];
+  ['workspace', 'Project', 'Task Group', 'Shervin'],
+  // Shervin, 15 December 2026, 8:54 am: "Merge the AI Settings app idea I told you before with the AI usage app idea that
+  // we currently have, and call it AI Settings as a new one. Basically, rename that so that we get all the settings, the
+  // budget, and the budget restrictions all in one place". Its handle follows (REHANDLE), and its description (REWORD).
+  ['AIUsage', 'AI Usage', 'AI Settings', 'Shervin']];
 // A list this registry was asked to put in a new order: [the list, its entries as they stood, its entries as asked].
 // It is changed only while the list still holds exactly the entries it held then, in that order: once anyone has
 // reordered it on the ledger, the ledger's order stands. Entries are placed by the number on the links that list them.
@@ -1068,7 +1072,7 @@ const PLACE = [...KINDED, ...PRIVATE, ...DONE_STATES, ...['Listings', 'Reservati
   // The five widgets that are apps (the other four, Trending Posts, My Tasks Due, Recently Viewed and Upcoming Events, are
   // users under @LeftMenuWidgets alone and were on no shelf). Each still opens at its address, which is where its widget's
   // title leads; Saved stays in the menu, where the ledger's own list has it. Unlinked on the ledger, one is on the shelf again.
-  ['HiddenApp', 'AIChats', 'Shervin'], ['HiddenApp', 'RecentlyCreated', 'Shervin'], ['HiddenApp', 'WhoToFollow', 'Shervin'], ['HiddenApp', 'saved', 'Shervin'], ['HiddenApp', 'AIUsage', 'Shervin'],
+  ['HiddenApp', 'AIChats', 'Shervin'], ['HiddenApp', 'RecentlyCreated', 'Shervin'], ['HiddenApp', 'WhoToFollow', 'Shervin'], ['HiddenApp', 'saved', 'Shervin'], ['HiddenApp', 'AIUsage', 'Shervin'],      // (AI Usage left the list again on 15 December, renamed AI Settings: server.js)
   ['apps', 'NewSource', 'Shervin'], ['RequireMemberApps', 'NewSource', 'Shervin'], ['InputsNothing', 'NewSource', 'Shervin'], ['SuperpowerOfIdeation', 'NewSource', 'Shervin'],
   ['apps', 'IdeaEditor', 'Shervin'], ['apps', 'SourceEditor', 'Shervin'],
   ['chaintype', 'AppViewed', 'Shervin'], ['Follows', 'AppViewed', 'Shervin'], ['HiddenTransaction', 'AppViewed', 'Shervin'],
@@ -1242,7 +1246,8 @@ async function link(pool, { domain, creator, links = LINK, log = () => {} }) {
 //   Shervin, 11 December, 1:06 pm: the new Channels app. @Channels is the birth of the kind the booking sites are listed
 //   under, whose page is Ratings now and whose handle he changed to Ratings, so the address /channels can be the new app's.
 const REHANDLE = [['ListingChannels', 'Channels', 'Shervin'],
-  ['Workspaces', 'Projects', 'Shervin']];      // Shervin, 12 December, 3:41 pm: the app is Projects, at /projects (a post that held the name is moved aside first: server.js)
+  ['Workspaces', 'Projects', 'Shervin'],      // Shervin, 12 December, 3:41 pm: the app is Projects, at /projects (a post that held the name is moved aside first: server.js)
+  ['AIUsage', 'AISettings', 'Shervin']];      // Shervin, 15 December 2026: AI Usage is AI Settings, at /aisettings (/aiusage still leads there: web/app.js)
 async function rehandle(pool, { domain, creator, moves = REHANDLE, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
   for (const [was, now, by] of moves) {
@@ -1337,9 +1342,13 @@ async function review(pool, { domain, creator, by = 'Shervin', rows, log = () =>
   return out;
 }
 
+// What AI Settings says of itself (Shervin, 15 December 2026): what AI Usage said, after the settings it now holds
+const AI_SETTINGS_SAYS = 'Everything about how your AI apps work for you, in one place: your budgets and the limits that keep to them, which model answers, what happens when an app cannot, how long it waits before answering, and your guardrails. Under them, the tokens your AI answers took and what they cost at list price, by app and version, over the stretch of time you choose.';
 // A description this registry gave and was later asked to change. It is changed only while the user still reads exactly
 // as written here: once anyone has described it otherwise on the ledger, the ledger's words stand. [handle, as it read, as it reads]
-const REWORD = [['AIUsage', 'The tokens your AI answers took and what they cost at list price: by app, by version and by month.', 'The tokens your AI answers took and what they cost at list price, by app and version, over the stretch of time you choose.']];
+const REWORD = [['AIUsage', 'The tokens your AI answers took and what they cost at list price: by app, by version and by month.', 'The tokens your AI answers took and what they cost at list price, by app and version, over the stretch of time you choose.'],
+  // Shervin, 15 December 2026: AI Usage is AI Settings, every setting of a member's AI apps in one place
+  ['AIUsage', 'The tokens your AI answers took and what they cost at list price, by app and version, over the stretch of time you choose.', AI_SETTINGS_SAYS]];
 // The rates before it: no longer read (14 December 2026, 5:04 pm), each said so while it still reads as first written
 REWORD.push(['GenieBilling', 'What Genie costs: a share of the monthly income of the listings Genie is on for, 1.5% where a PMS is connected and 4.5% where only a booking site is, for the part of the month Genie was on. Last month, this month and next, the cards it is charged to, its invoices and what was paid.',
   'What Genie costs: the Genie Commission Rate of the top-line revenue of the listings Genie is on for, for the part of the month it was on. Last month, this month and next, the cards it is charged to, its invoices and what was paid.'],
