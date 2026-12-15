@@ -112,6 +112,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const starts = new Map();                                  // imports started an hour by one member
   const checked = new Map();                                 // connection id → when its last run ended, while the server runs: a run by the schedule that changed nothing leaves no report behind
   const engine = require('./pmsimport')({ pool, q, pub, sitekey, keys, freeHandle, log, moved });
+  const sayValue = require('./pmsimport').say;      // a value as an import writes it (trimmed, a list joined)
   const totalsMemo = new Map();                              // what a connection brought in, counted on the ledger, kept a minute
   // The member's earlier connections to the same account as this one, removed since: found by the account's blind index, which stays on a removed connection.
   const kinOf = async (me, at, conn) => at.pmsaccount ? (await q(`SELECT DISTINCT c.id FROM mench.links mine JOIN mench.links a ON a.user_in = mine.user_in AND a.num = mine.num AND a.type = $3 AND ${LIVE('a')} JOIN mench.users c ON c.id = a.user_out AND c.creator = $4
@@ -1260,6 +1261,43 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
      to each custom field, indicating what it's mapped to." Each field as the PMS names it, the user it is mapped to, and the
      fields of the member's other connections mapped to the same user. A field is mapped to another by the connection's member,
      signed in on the site; what this connection's records hold in it moves with it. */
+  // One listing's custom fields, Guesty beside Mench (Shervin, 15 December 2026, 8:17 am: "I can audit and see that currently on
+  // the Guesty PMS ... in the imported data, there is no such data"). For each connection of the member's that keeps the listing:
+  // what the PMS answers now by each of its routes, what the ledger holds, and which of the two differ. Reads only; `fix` writes
+  // the listing again from what the PMS answered, as a call from the PMS about it would.
+  async function auditCustom(site, me, handle, fix = false) {
+    if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInOnTheSiteToCompareAListingWithItsPMS3hyu', "Sign in on the site to compare a listing with its PMS"));
+    const at = await ids(), all = await pmss(at), [u] = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(handle || '').replace(/^@/, '').trim().slice(0, 80)]);
+    if (!u) throw new Say(Sx('SayNotFound', "Not found"));
+    const keepers = new Set((await engine.keepers(u.id, 'Listings')).map(N)), out = [];
+    for (const conn of (await connectionsOf(me, at, all)).filter(c => keepers.has(N(c.id)) && c.pms && c.pms.adapter && c.pms.adapter.audit && c.pms.adapter.audit.Listings)) {
+      const pmsId = await engine.pmsIdOf(conn.id, 'Listings', u.id);
+      if (!pmsId) continue;
+      const { kinds } = await lastKinds(at, conn), client = await clientOf({ id: conn.site }, { id: conn.creator }, at, conn), ctx = await ctxOf(conn, client, kinds);
+      const g = await conn.pms.adapter.audit.Listings(client, ctx, pmsId), map = await engine.customMap(conn.id, 'ListingCustomFields');
+      const held = await engine.valuesOf(conn.id, u.id, map.fields.map(f => f.user.id)), byId = new Map(map.fields.map(f => [String(f.id), f]));
+      const api = new Map(((g.api || {}).rows || []).map(x => [x.id, x])), doc = new Map(((g.doc || {}).rows || []).map(x => [x.id, x])), defs = new Map(((g.defs || {}).rows || []).map(x => [String(x.id), x]));
+      const rows = [...new Set([...byId.keys(), ...api.keys(), ...doc.keys()])].map(id => {
+        const f = byId.get(id), d = defs.get(id), a = api.get(id), l = doc.get(id);
+        const pmsNow = sayValue(a ? a.value : undefined), pmsDoc = sayValue(l ? l.value : undefined), mench = f ? String(held.get(N(f.user.id)) || '') : '';
+        // Guesty cuts a long text short in a listing's own copy of it: that copy counts for the audit only where the whole text is not given
+        const want = pmsNow !== '' ? pmsNow : pmsDoc;
+        return { id, name: (f && f.name) || (a && a.name) || (d && d.name) || '', kind: d ? d.object : '', user: f ? f.user.handle : '', pms: pmsNow, pmsListing: pmsDoc, mench,
+          state: !f ? (want !== '' ? 'not mapped' : 'no value') : want === mench ? (want === '' ? 'empty' : 'same') : want === '' ? 'only on Mench' : mench === '' ? 'missing on Mench' : pmsNow === '' && mench.startsWith(pmsDoc.replace(/(\.\.\.|…)$/, '')) ? 'same' : 'differs' };
+      }).sort((x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: 'base' }));
+      let wrote = null;
+      if (fix && rows.some(r => ['missing on Mench', 'differs', 'only on Mench'].includes(r.state))) {
+        const run = runs.get(conn.id);
+        if ((run && run.state === 'running') || changing.has(conn.id)) wrote = { waited: true };
+        else { const kind = conn.pms.adapter.kinds.find(k => k.born === 'Listings'), raw = await conn.pms.adapter.one.Listings(client, ctx, pmsId), rec = raw && kind ? kind.shape(raw, ctx) : null;
+          if (rec) { const res = await writeOne(at, conn, { id: conn.creator }, 'Listings', [rec], kinds); wrote = { chains: res.chains, changed: !!(res.changed || res.made) }; log('[pms] member ' + me.id + ' had one listing of connection ' + conn.id + ' read again after an audit: ' + res.chains + ' chains'); } }
+      }
+      out.push({ connection: conn.handle, name: conn.name, pms: conn.pms.name, pmsId, nickname: g.nickname, title: g.title, type: g.type, parent: g.parent,
+        routes: { values: g.api && g.api.error ? g.api.error : 'ok (' + ((g.api || {}).rows || []).length + ', ' + ((g.api || {}).shape || '') + ')', listing: g.doc && g.doc.error ? g.doc.error : 'ok (' + ((g.doc || {}).rows || []).length + ')', fields: g.defs && g.defs.error ? g.defs.error : 'ok (' + ((g.defs || {}).rows || []).length + ')' },
+        reads: kinds.some(k => k.born === 'ListingCustomFields'), fields: rows, wrote });
+    }
+    return { ok: true, listing: u.handle, connections: out };
+  }
   async function customFields(site, me, handle) {
     if (!String(handle || '').trim()) return customFieldsAll(site, me);
     const { at, conn } = await mine(me, handle), adapter = conn.pms && conn.pms.adapter;
@@ -1567,7 +1605,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
           adopt: conn.pms.adapter.adopts ? await sourcesOf(at, all, conn) : null });      // a pricing tool writes on the listings its company's PMS connections brought in, and makes none
         // `known` and `held`: what the ledger already holds of a record, so an adapter need not ask the PMS again for what takes a request of its own
         // (a conversation's messages; and, in a run taken up after a restart, a listing's custom fields)
-        const ctx = { account, since: await backOf(at, conn), custom: wanted.has('ListingCustomFields'), resumed: (tries || 0) > 0 || Object.keys(done).length > 0, known: (born, id, stamp) => engine.known(c, born, id, stamp), held: (born, id) => engine.has(c, born, id) };
+        // `resumed` is for a first import alone: there a listing the ledger holds was written by this same import before the restart, whole.
+        // In a sync or an update every listing is held already, so taking one for read would leave all of them unread after a restart
+        // (15 December 2026: every push restarts the server, and a sync cut short went on without asking Guesty for one listing)
+        const ctx = { account, since: await backOf(at, conn), custom: wanted.has('ListingCustomFields'), resumed: !how && ((tries || 0) > 0 || Object.keys(done).length > 0), known: (born, id, stamp) => engine.known(c, born, id, stamp), held: (born, id) => engine.has(c, born, id) };
         for (const row of run.kinds) {
           const kind = conn.pms.adapter.kinds.find(k => k.born === row.born);
           if (run.stop) throw new engine.Stop();
@@ -2334,7 +2375,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return write(run => record(run, site, me, objId, list, LICENSES));
   }
   const licensing = { conns: licenseConns, pages: licensePages, sync: licenseSync, change: licenseChange };
-  return { customFields, mapCustom, licensing, licenseFields, workspaces, workspaceDo, workspaceCount, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
+  return { customFields, mapCustom, auditCustom, licensing, licenseFields, workspaces, workspaceDo, workspaceCount, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

@@ -652,6 +652,21 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         ...(note ? { notes: { other: note } } : {}) }, { plain401: true }));
     },
   };
+  // What Guesty holds in one listing's custom fields at this moment, by each of its two routes, and the fields its account
+  // defines (Shervin, 15 December 2026, 8:17 am: a value set in Guesty did not reach Mench; the audit reads Guesty as an
+  // import does and says where each value is). A route that does not answer is named with why, never passed over.
+  const audit = { Listings: async (c, ctx, id) => {
+    const tried = async f => { try { return { got: await f() }; } catch (e) { if (!(e instanceof PmsError)) throw e; return { error: [e.kind, e.status].filter(Boolean).join(' ') || 'error' }; } };
+    const item = x => ({ id: String(first(x.fieldId, pick(x, 'customField', '_id'), pick(x, 'customField', 'id'), x._id, x.id) || ''), name: text(first(x.displayName, x.key)) || '', value: val(first(x.fullText, x.value)) });
+    const a = await tried(() => c.get('/properties-api/custom-fields/' + encodeURIComponent(id)));
+    const l = await tried(() => c.get('/listings/' + encodeURIComponent(id), { fields: '_id nickname title type mtl customFields' }));
+    const d = await tried(() => c.get('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields'));
+    const doc = l.got && typeof l.got === 'object' ? l.got : {};
+    return { id: String(id), nickname: text(doc.nickname) || '', title: text(doc.title) || '', type: text(doc.type) || '', parent: text(first(pick(doc, 'mtl', 'p'), pick(doc, 'mtl', 'parent'), pick(doc, 'mtl', 'parentId'))) || '',
+      api: a.error ? { error: a.error } : { shape: Array.isArray(a.got) ? 'list' : a.got && typeof a.got === 'object' ? Object.keys(a.got).slice(0, 12).join(', ') : typeof a.got, rows: arr(a.got).filter(x => x && typeof x === 'object').map(item) },
+      doc: l.error ? { error: l.error } : { rows: list(doc.customFields).filter(x => x && typeof x === 'object').map(item) },
+      defs: d.error ? { error: d.error } : { rows: arr(d.got).filter(x => x && typeof x === 'object').map(customField) } };
+  } };
   // Guesty's calls (webhooks). Subscribed through its API for one address, signed with a key of that address's own
   // (Guesty sends them through Svix: the id, the time and the body, signed with HMAC-SHA256 under the key after "whsec_").
   const HOOK_EVENTS = ['reservation.created.v2', 'reservation.updated.v2', 'reservation.messageReceived', 'reservation.messageSent', 'guest.created', 'guest.updated', 'listing.new', 'listing.updated', 'task.created', 'task.updated', 'guest-folio.created', 'guest-folio.updated'];
@@ -748,7 +763,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // where a member changes a record at Guesty: a listing's page (its ID is what follows /properties/ in Guesty's own address
   // bar), and its Owner & license page, where its license is edited (Shervin, 14 December 2026, 3:32 am)
   const pages = { Listings: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id), PMSLicenses: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/owners-and-license' };
-  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
+  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, audit, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.PmsError = PmsError;
 module.exports.parse = parse;
