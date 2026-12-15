@@ -1,3 +1,4 @@
+// @ts-check
 // App 5701822 on mench.com: Relaunch (@Relaunch), as it was named on 15 December 2026. Until then this file was relaunch.js.
 // Relaunch (Shervin, 10 December 2026): one public page that brings an AI, or a person, joining the work up to date:
 // what Mench is, the rules it is built by, how to read and write it, how private values are kept, what the

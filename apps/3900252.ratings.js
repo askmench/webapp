@@ -1,3 +1,4 @@
+// @ts-check
 // App 3900252 on mench.com: Reviews (@Reviews, born @Channels), as it was named on 15 December 2026. Until then this file was ratings.js.
 // Ratings: ranked by when they were received, and read for what lies behind them (Shervin, 11 December 2026, 6:09 pm).
 //

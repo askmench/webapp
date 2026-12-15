@@ -1,3 +1,4 @@
+// @ts-check
 // App 5733853 on mench.com: Genie Billing (@GenieBilling), as it was named on 15 December 2026. Until then this file was billing.js.
 // Genie Billing: what a company owes for the listings Genie works on (Shervin, 11 December 2026, 7:02 pm).
 //

@@ -1,3 +1,4 @@
+// @ts-check
 // App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter), as it was named on 15 December 2026. Until then this file was catalog.js.
 // The catalogue of connectors that can be asked for (Shervin, 11 December 2026).
 //

@@ -1,3 +1,4 @@
+// @ts-check
 // App 3895523 on mench.com: About (@about), as it was named on 15 December 2026. Until then this was a part of server.js.
 // The About page as plain text: what /about.md and /llms.txt answer.
 //

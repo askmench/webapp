@@ -1,3 +1,4 @@
+// @ts-check
 // App 5705432 on mench.com: Auto (@Auto), as it was named on 15 December 2026. Until then this file was route.js.
 // @Auto: which model answers a post, chosen by fixed rules, with no AI and no tokens (Shervin, 10 December 2026: "reroute
 // prompts based on different factors to optimize the user's cost, while not making them dependent on any one given model").

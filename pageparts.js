@@ -1,3 +1,4 @@
+// @ts-check
 // The page's code, in parts.
 //
 // The page is one program: one function that every part of it is written inside, so each part reads the names of every

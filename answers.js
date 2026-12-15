@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 // The answers to a post that asks several things at once, kept as one value (Shervin, 13 December 2026, 1:28 pm): "We
 // would allow the same post to be of multiple form types at the same time ... the same post can be a starting post ... but

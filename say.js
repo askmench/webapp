@@ -1,3 +1,4 @@
+// @ts-check
 // What the server says in its own words, as users on the ledger (see words.js).
 //
 // The rule (Shervin, 3 and 8 December): the site invents no names. A text the server writes itself, a refusal, a note
@@ -23,10 +24,16 @@ let SAID = Object.create(null);                               // the handle of a
 
 // The text as the ledger has it today, its values where its {} stand. A value with no place left is left out, and a
 // place with no value stays empty, as on the page.
-function Sx(handle, text) {
-  const a = arguments, now = SAID[handle], name = typeof now === 'string' && now ? now : String(text);
-  let i = 2;
-  return name.indexOf('{}') < 0 ? name : name.replace(/\{\}/g, () => i < a.length ? String(a[i++]) : '');
+/**
+ * @param {string} handle the handle of the text's user on the ledger ('' until tools/words.js --fix has named it)
+ * @param {string} text the text as the source has it, each {} a place for a value
+ * @param {...any} values what stands in the places, in their order
+ * @returns {string}
+ */
+function Sx(handle, text, ...values) {
+  const now = SAID[handle], name = typeof now === 'string' && now ? now : String(text);
+  let i = 0;
+  return name.indexOf('{}') < 0 ? name : name.replace(/\{\}/g, () => i < values.length ? String(values[i++]) : '');
 }
 // What the ledger says today: { handle: text } for the texts whose user says something else than the source.
 Sx.told = said => { const next = Object.create(null); for (const [handle, text] of Object.entries(said || {})) if (typeof text === 'string' && text) next[handle] = text; SAID = next; };

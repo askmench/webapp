@@ -1,3 +1,4 @@
+// @ts-check
 // App 5840354 on mench.com: Credentials (@Credentials), as it was named on 15 December 2026. Until then this file was vault.js.
 'use strict';
 // The credentials vault (Shervin, 11 and 12 December 2026): what a member keeps to sign in elsewhere. Each credential is

@@ -1,3 +1,4 @@
+// @ts-check
 // App 3904406 on mench.com: Loops (@Loops), as it was named on 15 December 2026. Until then this file was cron.js.
 // When a loop runs (Shervin, 9 December): the five fields of a cron expression, read in UTC.
 //   minute (0-59)  hour (0-23)  day of month (1-31)  month (1-12 or jan-dec)  day of week (0-7 or sun-sat; 0 and 7 are Sunday)

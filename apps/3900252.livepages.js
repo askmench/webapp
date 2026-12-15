@@ -1,3 +1,4 @@
+// @ts-check
 // App 3900252 on mench.com: Reviews (@Reviews, born @Channels), as it was named on 15 December 2026. Until then this file was livepages.js.
 // Live channel pages (Shervin, 13 December 2026, 11:34 pm): "a new loop that updates the live ratings of all the listings
 // across all the channels ... take a look at the live website of those channels, the ones that it has the website URL for

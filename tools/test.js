@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 // Every test of the repository, one after another: `npm test`.
 //
 // A test is a file whose name ends in .test.js, wherever it lies (beside the code it tests: the root, apps/, page/,

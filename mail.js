@@ -1,3 +1,4 @@
+// @ts-check
 // Who an email is from. Each site says so itself, on the ledger: the value of the link that places the site under
 // @EmailUs is its address (such as "support@" and its own domain). A message sent on a site's behalf goes out from that address, under
 // the site's name. Amazon SES sends only from addresses it has verified, so when it refuses a site's address the message

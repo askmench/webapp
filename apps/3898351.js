@@ -1,3 +1,4 @@
+// @ts-check
 // App 3898351 on mench.com: Notifications (@Notifications), as it was named on 15 December 2026. Until then this file was notify.js.
 // Notifications (Shervin, 7 December): what others did that concerns a member, read from the ledger as it stands. Nothing
 // is written to make a notification. The ledger already holds each of them as a link:

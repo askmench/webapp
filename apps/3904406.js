@@ -1,3 +1,4 @@
+// @ts-check
 // App 3904406 on mench.com: Loops (@Loops), as it was named on 15 December 2026. Until then this file was loops.js.
 // Loop views (Shervin, 11 December 2026, 5:00 pm): "Every time a loop runs, a view needs to be generated, with the creator
 // of that view being whoever initiated the loop. It could be an app, a user, or a human, but the point is: for every

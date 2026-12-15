@@ -1,3 +1,4 @@
+// @ts-check
 // Wraps every text the page writes itself in a call that names its user on the ledger (see ../words.js).
 //
 //   node tools/words.js              what would change: how many texts are still written bare, and where

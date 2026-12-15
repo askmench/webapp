@@ -1,3 +1,4 @@
+// @ts-check
 // Who answers a reply to a post an AI wrote, and what a picture or a video made in reply is made from.
 //
 // Shervin, 7 December 2026: a reply to a post an AI wrote is asked of that AI as if it were referenced. 13 December,

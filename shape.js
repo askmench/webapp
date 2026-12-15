@@ -1,3 +1,4 @@
+// @ts-check
 // How long a tree is to walk: the fewest and the most posts a reader goes through from a post to the end of its
 // tree, and the fewest and the most choices they make on the way.
 //

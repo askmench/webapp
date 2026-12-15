@@ -1,0 +1,19 @@
+{
+  // What `npm run types` reads, and what an editor reads to know these files as one project. There is no TypeScript to
+  // build: a source that begins with `// @ts-check` is checked from its JSDoc notes and the shapes in types.d.ts; every
+  // other source is read but not checked. The page's parts are left out: each is a piece of one function, and is no
+  // program by itself.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "target": "es2022",
+    "module": "commonjs",
+    "strict": false,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "maxNodeModuleJsDepth": 0
+  },
+  "include": ["*.js", "apps/*.js", "engine/*.js", "tools/*.js", "db/*.js", "types.d.ts"],
+  "exclude": ["node_modules", "genie", "**/*.test.js", "apps/*.page.js", "apps/*.page.*.js", "apps/*.browser.js"]
+}

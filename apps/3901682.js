@@ -1,3 +1,4 @@
+// @ts-check
 // App 3901682 on mench.com: API (@API), as it was named on 15 December 2026. Until then this file was apiv1.js.
 // The Mench API, version 1 (Shervin, 8 December: an API center where members make their own keys and read and write the
 // ledger, documented in full, with a plain-text file that introduces the protocol to every bot and AI).

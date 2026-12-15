@@ -1,3 +1,4 @@
+// @ts-check
 // What an AI is told beyond the post it answers (Shervin, 10 December 2026): the harness's context, kept wholly in the
 // Mench protocol. Nothing here is a table or a setting: each thing an AI is told is a post, and what kind of thing it is
 // is the user the post mentions.

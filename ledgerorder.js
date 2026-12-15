@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 // The order of a list on the ledger, written once for every reader (Shervin, 13 December 2026, 6:30 pm: "like anything else
 // on Mench, the source of the truth and the ordering must be on-chain, meaning that the user must have the correct followers

@@ -1,3 +1,4 @@
+// @ts-check
 // Time ranges (Shervin, 9 December 2026): "over what time", as a list on the ledger.
 //
 // AI Usage adds its numbers up over a range of time the member picks: today, yesterday, the last 7 days, the last 30
