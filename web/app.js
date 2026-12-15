@@ -9305,7 +9305,7 @@
   function cfBar(r) {
     const full = r.fields.filter(f => f.n).length, none = r.fields.length - full, vals = r.rows.reduce((s, x) => s + x.cells.filter(c => c && !c.up).length, 0);
     return '<div class="cfhead"><p>' + Hx('SayListingsGenieIsOnForAndCustomFieldsThatHoldV509b', "{} listings Genie is on for, and {} custom fields that hold {} values.", '<b>' + n(r.rows.length) + '</b>', '<b>' + n(full) + '</b>', '<b>' + n(vals) + '</b>')
-      + '<small class="dim">' + Hx('SayEachBlobIsTheNewestValueOnMenchAsBroughtItIn64au', "Each blob is the newest value on Mench, as {} brought it in: rest the pointer on it to read it, press it for the whole of it. An outlined blob is a room's multi-unit's value.", esc(r.connections.map(c => c.name).join(', '))) + '</small></p></div>'
+      + '<small class="dim">' + Hx('SayEachCellBeginsTheNewestValueOnMenchAsBrought3283', "Each cell begins the newest value on Mench, as {} brought it in: rest the pointer on it to read it, press it for the whole of it. A gray one is a room's multi-unit's value.", esc(r.connections.map(c => c.name).join(', '))) + '</small></p></div>'
       + '<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input class="field" id="cfq" type="search" value="' + esc(cf.q) + '" placeholder="' + esc(Tx('SayListingOrValue', "Listing or value")) + '" aria-label="' + esc(Tx('SaySearchTheListingsAndTheirValues', "Search the listings and their values")) + '"></div>'
       + (none ? '<div class="pfrow"><button type="button" class="pfchip" data-cfempty aria-pressed="' + cf.empty + '">' + esc(cfEmptySaid(none)) + '</button></div>' : '') + '</div>';
   }
@@ -9320,7 +9320,7 @@
       + cols.map(i => { const f = r.fields[i]; return '<th scope="col" class="cfh" data-cfsort="' + i + '" title="' + esc([f.name, Tx('SayListings8f6b', "{} listings", n(f.n)), '@' + f.h, ...f.as.map(a => '@' + a.conn + (a.name ? ': ' + a.name : ''))].join('\n')) + '"><span class="cfv">' + esc(f.name) + ' <small>' + n(f.n) + '</small>' + mark(i) + '</span></th>'; }).join('') + '</tr></thead>';
     const cell = (x, i) => { const c = x.cells[i];
       if (!c) return '<td class="cfc none"></td>';
-      return '<td class="cfc' + (c.up ? ' up' : '') + '" data-cfcell="' + esc(x.h) + ':' + i + '" tabindex="0" aria-label="' + esc(r.fields[i].name + ': ' + (cfLine(c.v)[0] || c.v)) + '"><i class="cfdot"></i></td>'; };
+      return '<td class="cfc' + (c.up ? ' up' : '') + '" data-cfcell="' + esc(x.h) + ':' + i + '" tabindex="0" aria-label="' + esc(r.fields[i].name + ': ' + (cfLine(c.v)[0] || c.v)) + '"><span class="cfpv">' + esc([...(cfLine(c.v)[0] || c.v)].slice(0, 6).join('')) + '</span></td>'; };      // the first few characters, in a very small type (Shervin, 15 December 2026, 8:35 am: "at least the first two or three characters of it")
     return (rows.length ? '<div class="cfbox"><table class="cftab">' + head + '<tbody>' + rows.map(x => '<tr' + (x.multi ? ' class="cfmulti"' : x.parent ? ' class="cfunit"' : '') + '><th scope="row" class="cfl"><button type="button" data-cfone="' + esc(x.h) + '" title="' + esc([x.t, x.parent, ...x.src].filter(Boolean).join(' · ')) + '">' + esc(x.t) + '</button></th>'
         + cols.map(i => cell(x, i)).join('') + '</tr>').join('') + '</tbody></table></div>'
       : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No listing fits.")));
