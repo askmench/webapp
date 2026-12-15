@@ -167,7 +167,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
 const WORDS = { AIBudgetWeekly: 0, AISpendAlerts: 0, AIAppBudget: 0, AIModelBudget: 0, HiddenApp: 0, BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIPacks: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, AIInstructions: 0, AISkills: 0, AIMemory: 0, AIKnowledge: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
-  LeftMenuEditor: 0, LeftMenuWidgets: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, CustomFields: 0, MessagesSnoozed: 0, MessagesConversationMenu: 0, MessagesMarkRead: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesMarkDone: 0, MessagesMore: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesSnooze1Hour: 0, MessagesSnooze3Hours: 0, MessagesSnooze6Hours: 0, MessagesSnooze12Hours: 0, MessagesSnooze24Hours: 0, MessagesSnooze48Hours: 0, MessagesSnoozeCustom: 0, MessagesShow: 0, MessagesShowEvery: 0, MessagesShowUnread: 0, MessagesShowPriority: 0, MessagesShowStarred: 0, MessagesShowAssigned: 0, PrimaryLanguage: 0, ConversationSummary: 0, CalendarViews: 0, CalendarMonthView: 0, CalendarWeekView: 0, CalendarDayView: 0, CalendarSettings: 0, CalendarWeekStarts: 0, CalendarWeekStartsSunday: 0, CalendarWeekStartsMonday: 0, CalendarWeekStartsSaturday: 0, CalendarOpensOn: 0, CalendarOpensMonth: 0, CalendarOpensWeek: 0, CalendarOpensDay: 0, CalendarTimeFormat: 0, CalendarTime12Hour: 0, CalendarTime24Hour: 0, CalendarWeekends: 0, CalendarWeekendsShown: 0, CalendarWeekendsHidden: 0, CalendarDayStartsAt: 0, CalendarDayFrom7: 0, CalendarDayFrom6: 0, CalendarDayFrom8: 0, CalendarDayFrom9: 0, CalendarDayFromMidnight: 0, CalendarPastEvents: 0, CalendarPastGray: 0, CalendarPastHidden: 0, CalendarWrittenPosts: 0, CalendarWrittenShown: 0, CalendarWrittenHidden: 0, CalendarWeekNumbers: 0, CalendarWeekNumbersHidden: 0, CalendarWeekNumbersShown: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, Relaunch: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, TimePerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesAll: 0, MessagesDates: 0, MessagesAnyTime: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesLast90Days: 0, MessagesBetweenDates: 0, MessagesGroupBy: 0, MessagesNewestFirst: 0, MessagesByDate: 0, MessagesByProperty: 0, MessagesByConnection: 0, MessagesByKind: 0, MessagesByStatus: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+  LeftMenuEditor: 0, LeftMenuWidgets: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, CustomFields: 0, MessagesSnoozed: 0, MessagesConversationMenu: 0, MessagesMarkRead: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesMarkDone: 0, MessagesMore: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesSnooze1Hour: 0, MessagesSnooze3Hours: 0, MessagesSnooze6Hours: 0, MessagesSnooze12Hours: 0, MessagesSnooze24Hours: 0, MessagesSnooze48Hours: 0, MessagesSnoozeCustom: 0, MessagesShow: 0, MessagesShowEvery: 0, MessagesShowUnread: 0, MessagesShowPriority: 0, MessagesShowStarred: 0, MessagesShowAssigned: 0, PrimaryLanguage: 0, ConversationSummary: 0, CalendarViews: 0, CalendarMonthView: 0, CalendarWeekView: 0, CalendarDayView: 0, CalendarSettings: 0, CalendarWeekStarts: 0, CalendarWeekStartsSunday: 0, CalendarWeekStartsMonday: 0, CalendarWeekStartsSaturday: 0, CalendarOpensOn: 0, CalendarOpensMonth: 0, CalendarOpensWeek: 0, CalendarOpensDay: 0, CalendarTimeFormat: 0, CalendarTime12Hour: 0, CalendarTime24Hour: 0, CalendarWeekends: 0, CalendarWeekendsShown: 0, CalendarWeekendsHidden: 0, CalendarDayStartsAt: 0, CalendarDayFrom7: 0, CalendarDayFrom6: 0, CalendarDayFrom8: 0, CalendarDayFrom9: 0, CalendarDayFromMidnight: 0, CalendarPastEvents: 0, CalendarPastGray: 0, CalendarPastHidden: 0, CalendarWrittenPosts: 0, CalendarWrittenShown: 0, CalendarWrittenHidden: 0, CalendarWeekNumbers: 0, CalendarWeekNumbersHidden: 0, CalendarWeekNumbersShown: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, Relaunch: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, TimePerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesAll: 0, MessagesDates: 0, MessagesAnyTime: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesLast90Days: 0, MessagesBetweenDates: 0, MessagesGroupBy: 0, MessagesNewestFirst: 0, MessagesByDate: 0, MessagesByProperty: 0, MessagesByConnection: 0, MessagesByKind: 0, MessagesByStatus: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -1543,88 +1543,6 @@ async function loopCheck(me, text, editing) {
   if (!editing && (await loopLinks(me.id)).length >= LOOP_MOST) throw new pub.Say(Sx('SayYouHaveLoopsRemoveOneFirst74tb', "You have {} loops. Remove one first", LOOP_MOST));
 }
 
-// Passkeys (Shervin, 8 December). A member adds a passkey of their own device while signed in, and from then on can sign
-// in with it: the device signs a one-time challenge with a key that never leaves it, and the server checks the signature
-// against the public half it kept. That half is kept on a link of the hidden type @Passkey at the member, a private
-// value. A passkey is made for one site (its domain) and signs in there. No attestation is asked for: the
-// member is signed in when they add it, and the browser hands over the public key it made.
-const PASS_ALGS = [-7, -257, -8], passAsks = new Map(), passTries = new Map();      // ES256, RS256, EdDSA; the challenges handed out, each good once for five minutes
-const b64u = b => Buffer.from(b).toString('base64url'), unb64u = v => Buffer.from(String(v || ''), 'base64url');
-const PASS_ROWS = `l.user_in = $1 AND l.type = $1 AND l.post_in IS NULL AND l.post_out IS NULL`;
-async function passkeysOf(uid) {
-  const t = await born.idOf(q, 'Passkey').catch(() => 0); if (!t || !(uid > 0)) return [];
-  const out = [];
-  for (const r of await q(`SELECT l.id, l.value FROM mench.links l WHERE ${PASS_ROWS} AND l.user_out = $2 ORDER BY l.id`, [t, uid])) { const j = await draftRead(uid, r.value); if (j && j.id && j.pk) out.push({ link: String(r.id), ...j }); }
-  return out;
-}
-const passShown = list => list.map(k => ({ link: k.link, name: k.name || Sx('SayPasskey', "Passkey"), at: k.at || null }));
-function passAsk(member) {
-  const now = Date.now(); if (passAsks.size > 5000) for (const [k, v] of passAsks) if (now - v.at > 300000) passAsks.delete(k);
-  const challenge = b64u(crypto.randomBytes(32)); passAsks.set(challenge, { at: now, member: member || 0 }); return challenge;
-}
-// what the browser says it signed: the kind of act, the one-time challenge this server handed out, and the site it was done on
-function passClient(raw, type, site) {
-  let c = null; try { c = JSON.parse(unb64u(raw).toString('utf8')); } catch (e) { /* not what a browser sends */ }
-  const ask = c && passAsks.get(String(c.challenge));
-  if (!c || c.type !== type || !ask || Date.now() - ask.at > 300000) throw new pub.Say(Sx('SayThatTookTooLongTryAgain6zp1', "That took too long. Try again"));
-  passAsks.delete(String(c.challenge));
-  let o = null; try { o = new URL(c.origin); } catch (e) { /* no origin */ }
-  const here = h => h === site.host || h === 'www.' + site.host;
-  if (!o || !here(o.hostname) || (o.protocol !== 'https:' && !(DEV && o.hostname === 'localhost'))) throw new pub.Say(Sx('SayThatPasskeyIsForAnotherSite', "That passkey is for another site"));
-  return ask;
-}
-async function passkeyOptions(site, me, body) {
-  if (body.for === 'add') {
-    if (!me) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
-    const have = await passkeysOf(me.id);
-    return { ok: true, passkeys: passShown(have), create: { challenge: passAsk(me.id), rp: { id: site.host, name: site.name }, user: { id: b64u(String(me.id)), name: me.handle, displayName: me.name || me.handle },
-      pubKeyCredParams: PASS_ALGS.map(alg => ({ type: 'public-key', alg })), authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, excludeCredentials: have.map(k => ({ type: 'public-key', id: k.id })), attestation: 'none', timeout: 120000 } };
-  }
-  return { ok: true, get: { challenge: passAsk(0), rpId: site.host, userVerification: 'preferred', timeout: 120000 } };
-}
-async function passkeyAdd(site, me, body) {
-  const t = await born.idOf(q, 'Passkey').catch(() => 0); if (!t) throw new pub.Say(Sx('SayPasskeysAreNotSetUpOnThisLedgerYet', "Passkeys are not set up on this ledger yet"));
-  if (passClient(body.clientDataJSON, 'webauthn.create', site).member !== me.id) throw new pub.Say(Sx('SayThatTookTooLongTryAgain6zp1', "That took too long. Try again"));
-  const id = String(body.id || ''), alg = Number(body.alg), pk = unb64u(body.publicKey);
-  let good = /^[A-Za-z0-9_-]{16,1400}$/.test(id) && PASS_ALGS.includes(alg) && pk.length >= 32 && pk.length <= 2048;
-  if (good) try { const k = crypto.createPublicKey({ key: pk, format: 'der', type: 'spki' }); good = k.asymmetricKeyType === (alg === -7 ? 'ec' : alg === -257 ? 'rsa' : 'ed25519'); } catch (e) { good = false; }
-  if (!good) throw new pub.Say(Sx('SayThatPasskeyCouldNotBeReadTryAnotherBrowserOr0lrm', "That passkey could not be read. Try another browser or device"));
-  const have = await passkeysOf(me.id);
-  if (!have.some(k => k.id === id)) {
-    if (have.length >= 10) throw new pub.Say(Sx('SayTenPasskeysAtMostRemoveOneFirst5m16', "Ten passkeys at most. Remove one first"));
-    const kept = await draftKey(me.id, { id, pk: b64u(pk), alg, name: String(body.name || '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Passkey', at: Date.now() });
-    const client = await pool.connect();
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-      await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, t, t, me.id, kept]);
-      await client.query('COMMIT'); beat.at = 0; console.log('[passkey] member ' + me.id + ' added a passkey');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
-  }
-  return { ok: true, passkeys: passShown(await passkeysOf(me.id)) };
-}
-async function passkeyRemove(site, me, body) {
-  const mine = (await passkeysOf(me.id)).find(k => k.link === String(body.link || ''));
-  if (mine) { await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, mine.link]); beat.at = 0; console.log('[passkey] member ' + me.id + ' removed a passkey'); }
-  return { ok: true, passkeys: passShown(await passkeysOf(me.id)) };
-}
-async function passkeySignin(site, body, from) {
-  const now = Date.now(), tries = (passTries.get(from) || []).filter(t => now - t < 3600000);
-  if (tries.length >= 30) throw new pub.Say(Sx('SayThatIsALotOfTriesWaitAWhileOrSignInWithACode6l3h', "That is a lot of tries. Wait a while, or sign in with a code"));
-  if (passTries.size > 5000) passTries.clear(); passTries.set(from, [...tries, now]);
-  passClient(body.clientDataJSON, 'webauthn.get', site);
-  const no = new pub.Say(Sx('SayThatPasskeyIsNotKnownHereSignInWithACodeInst2vz5', "That passkey is not known here. Sign in with a code instead")), uid = Number(unb64u(body.userHandle).toString('utf8'));
-  const key = uid > 0 && Number.isSafeInteger(uid) ? (await passkeysOf(uid)).find(k => k.id === String(body.id || '')) : null;
-  if (!key) throw no;
-  const auth = unb64u(body.authenticatorData), sig = unb64u(body.signature), client = unb64u(body.clientDataJSON);
-  const site32 = crypto.createHash('sha256').update(site.host).digest();
-  if (auth.length < 37 || !crypto.timingSafeEqual(auth.subarray(0, 32), site32) || !(auth[32] & 1)) throw no;      // made for this site, with the person there
-  let ok = false;
-  try { ok = crypto.verify(key.alg === -8 ? null : 'sha256', Buffer.concat([auth, crypto.createHash('sha256').update(client).digest()]), crypto.createPublicKey({ key: unb64u(key.pk), format: 'der', type: 'spki' }), sig); } catch (e) { ok = false; }
-  const [u] = ok ? await q(`SELECT id, handle FROM mench.users WHERE id = $1`, [uid]) : [];
-  if (!u) throw no;
-  await backAgain(uid).catch(() => {});
-  console.log('[passkey] member ' + uid + ' signed in with a passkey');
-  return { ok: true, handle: u.handle, cookie: await sessionCookie(uid) };
-}
 async function websiteOf(uid) {
   const f = await born.idOf(q, 'VerifiedWebsite').catch(() => 0); if (!f) return '';
   const [r] = await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND creator <> $2 AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [f, uid, pub.INCLUDE]);
@@ -4007,7 +3925,7 @@ const searching = { ready: false, fuzzy: false, trgm: '', values: false };   // 
 //     and for the users they made, which is the authority over a user the rest of the code goes by;
 //   - what a connection brought in (a guest's name, email, phone, a booking's code): an administrator, for every
 //     connection; anyone else, for the connections they read in the project they are in, as before;
-//   - a credential, a key, a passkey, a draft, a vault entry, what a member keeps on their Follow of an app: nobody.
+//   - a credential, a key, a draft, a vault entry, what a member keeps on their Follow of an app: nobody.
 // The wider reading is for a person signed in on the site: an API key, a loop and an AI app search as a visitor would.
 async function valueHits(words, me, raw = '') {
   await privateFields();
@@ -4290,11 +4208,11 @@ pub.limitWith({ limits: LIMITS });
 /* ---------- values no list shows ---------- */
 // A link's value is shown by every list of links, except these: a member's email and phone (by their field), what a
 // member keeps on their Follow of an app (its key), and the value of any field placed under @PrivateValues on the ledger
-// (a credential, a key, a draft, a passkey: every field whose values were encrypted until 10 December), and every field
+// (a credential, a key, a draft: every field whose values were encrypted until 10 December), and every field
 // and kind of the model a connection writes what it brings in by (apps/3900164.pmsmodel.js). The code that needs such a value reads it
 // where it is; no list, page or download shows it.
 const SECRET_FIELDS = new Set([EMAIL, PHONE, 30860, 30859, 44355, 44354]);      // the contacts, and four fields that once held service secrets
-const privateValues = { fields: new Set(), imported: new Set(), listed: new Set(), kinds: new Map(), at: -1, id: 0 };      // listed: what is placed under @PrivateValues itself (credentials, keys, passkeys, drafts): never searched by anyone
+const privateValues = { fields: new Set(), imported: new Set(), listed: new Set(), kinds: new Map(), at: -1, id: 0 };      // listed: what is placed under @PrivateValues itself (credentials, keys, drafts): never searched by anyone
 async function privateFields() {
   const v = await pulse().catch(() => 0);
   if (privateValues.at === v) return privateValues.fields;
@@ -4327,7 +4245,7 @@ const hiddenValue = r => !!r && (Number(r.type) === social.TYPE.follow || SECRET
 //   - a member's email or phone: an administrator, for every user; anyone else, for themselves and the users they made;
 //   - what a connection brought in (its fields, and the fields an operator added in the PMS): an administrator, for every
 //     connection; anyone else, for the connections they read in the project they are in;
-//   - a credential, a key, a passkey, a draft, a vault entry, a connection's own state, what a member keeps on their Follow
+//   - a credential, a key, a draft, a vault entry, a connection's own state, what a member keeps on their Follow
 //     of an app: nobody, administrators included. A secret is never shown again once it is sent.
 // Only for a member signed in on the site: an API key, a loop and an AI app read lists as before. Rows need user_in, type,
 // creator (who wrote the link), user_out and made (who made the user it is about). Call privateFields() first.
@@ -4405,10 +4323,10 @@ async function sessionCookie(userId) {
 // the system on their behalf ...). It would confirm that they're going to be logged out of themselves, and instead they're
 // going to be logged in as that particular user." Only a member who holds @SuperpowerOfIdeation, signed in on the site
 // itself (never through an API key, a loop or the API's gateway), and only as a member: someone who can sign in themselves,
-// with an address, a number or a passkey of their own. Never as another member who holds the superpower: that would let one
+// with an address or a number of their own. Never as another member who holds the superpower: that would let one
 // of them act as another, the owner of the ledger included. The session made is the other member's own, as signing in
 // makes it; who took it over, and when, is told to the server's log, and nothing of it is written on the ledger.
-const signsIn = async id => { const c = await ownContact(id); return !!c && (c.emails.length + c.phones.length > 0) || (await passkeysOf(id).catch(() => [])).length > 0; };
+const signsIn = async id => { const c = await ownContact(id); return !!c && (c.emails.length + c.phones.length > 0); };
 async function loginAsMay(me) {
   if (!me || me.viaKey || me.viaLoop) throw new pub.Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the site first"));
   if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayLoginAsIsForMembersWhoHoldTheSuperpowerOfIde427v', "Login As is for members who hold the superpower of Ideation"));
@@ -6710,18 +6628,6 @@ http.createServer(async (req, res) => {
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { return json(res, 200, await website(site, me, body)); }
           catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
-        }
-        if (url.startsWith('/api/passkey/')) {                                        // passkeys: adding one, removing one, and signing in with one
-          const what = url.slice(13);
-          try {
-            if (what === 'options') return json(res, 200, await passkeyOptions(site, me, body));
-            if (what === 'signin') { if (!state.ready) return json(res, 503, { ok: false, error: Sx('SaySignInIsBeingPreparedTryAgainInAFewMinutes4cnb', "Sign-in is being prepared. Try again in a few minutes") });
-              const r = await passkeySignin(site, body, String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim()); res.setHeader('set-cookie', r.cookie); return json(res, 200, { ok: true, handle: r.handle }); }
-            if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-            if (what === 'add') return json(res, 200, await passkeyAdd(site, me, body));
-            if (what === 'remove') return json(res, 200, await passkeyRemove(site, me, body));
-            return json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") });
-          } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
         }
         if (url === '/api/allmodels/key' || url === '/api/allmodels/read') {           // the index's sources: an administrator connects Artificial Analysis, or has them read again now
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });

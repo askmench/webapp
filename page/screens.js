@@ -605,7 +605,6 @@
         + '<div data-step1><label for="contact">' + Hx('SayOr6hra', "{} or {}", (esc(W('EmailAddress'))), (esc(W('Phone')))) + '</label>'
         + '<input class="field big" id="contact" name="contact" autocomplete="username" inputmode="email" placeholder="' + Hx('SayYouExampleComOr1604555010021sd', "you@example.com or +1 604 555 0100") + '" required autofocus>'
         + '<button class="btn big" name="by" value="auto" data-send>' + Hx('SaySendMeACode', "Send me a code") + '</button>'
-        + (window.PublicKeyCredential ? '<button type="button" class="btn big line pkin" data-pksignin>' + pic('PasskeySignIn', 'key') + '<span>' + esc(W('PasskeySignIn')) + '</span></button>' : '')
         + '<p class="dim small">' + Hx('SayASixDigitCodeComesToYouByEmailOrByTextThereI20j2', "A six-digit code comes to you by email or by text. There is no password, and if you are new here, this is also how an account begins.") + '</p></div>'
         + '<div data-step2 hidden><p class="sent" data-sent></p><label for="code">' + esc(W('LoginCode')) + '</label>'
         + '<input class="field big code" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······">'

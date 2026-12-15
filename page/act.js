@@ -34,7 +34,6 @@
     if (does === 'copyHandle') return copyText('@' + String(c.user).replace(/^@/, ''));
     if (does === 'copyHashtag') return copyText('#' + String(c.post).replace(/^#/, ''));
     if (does === 'verifyWebsite') return websiteAsk();
-    if (does === 'passkeys') return passkeysOpen();
     if (does === 'loginAs') return loginAsAsk(String(c.user).replace(/^@/, ''));
     if (does === 'linkValues') return linkValuesOpen(String(c.user).replace(/^@/, ''), entryOf(c.k, does));
     if (does === 'mergeUsers') return mergeOpen(String(c.user).replace(/^@/, ''), entryOf(c.k, does));

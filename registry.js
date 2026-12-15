@@ -778,17 +778,6 @@ WANT.push(
   { handle: 'AIAPIKey', name: 'AI API Key', cover: 'far fa-key', by: 'Shervin',
     bio: 'The key of a connection to an AI app, made at the app\'s maker and given by the member who named the connection. Tried with the app once, then kept as a private value: never shown again, to its member included.',
     under: ['PMSCredentials', 'PrivateValues'] });
-// Passkeys (Shervin, 8 December, from the thirty ideas he checked).
-WANT.push(
-  { handle: 'Passkey', name: 'Passkey', cover: 'far fa-key', by: 'Shervin',
-    bio: 'A member can sign in with a passkey of their own device. A link at the member that holds the public half of the passkey, a private value; the private half never leaves the device. One of the hidden types.',
-    under: ['Follows', 'HiddenTransaction'] },
-  { handle: 'Passkeys', name: 'Passkeys', cover: 'far fa-key', by: 'Shervin',
-    bio: 'Sign in with the fingerprint, face or PIN of your own device instead of a code. A passkey never leaves your device: Mench keeps only its public half.',
-    under: [12887] },
-  { handle: 'PasskeySignIn', name: 'Sign in with a passkey', cover: 'far fa-key', by: 'Shervin',
-    bio: 'Signs you in with a passkey you added to your account, with no code to wait for.',
-    under: [['login', 1]] });
 // First steps and a verified website (Shervin, 8 December, from the thirty ideas he checked).
 WANT.push(
   { handle: 'FirstSteps', name: 'First Steps', cover: 'far fa-shoe-prints', by: 'Shervin',
@@ -1039,17 +1028,17 @@ const ARRANGE = [['SourceLoadingOrder', ['Followers', 'Followings'], ['posts', '
 // Every link type sits under one of the four kinds (@Follows, @Views, @Mentions, and @PostLinks, born @Ideas), so Stats
 // counts every link chain in one of them (Shervin, 10 December, 12:27 pm). These four were written under @HiddenTransaction
 // alone, and @PMSLastMessageAt as a PMS field that is also a link type; each goes under the kind its links are:
-// a draft and a passkey are links at the member from their type (user to user), a loop run is the member at the post, and
+// a draft is a link at the member from its type (user to user), a loop run is the member at the post, and
 // a conversation's latest is the newest message to the first post, from the connection that keeps it.
-const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin'], ['Views', 'LoopRun', 'Shervin'], ['Views', 'LoopPaused', 'Shervin'], ['Views', 'RatingReason', 'Shervin'], ['Views', 'RatingTaskDismissed', 'Shervin'], ['Views', 'StripeCustomer', 'Shervin'], ['Views', 'BillingCards', 'Shervin'], ['Views', 'BillingPayment', 'Shervin'], ['Ideas', 'PMSLastMessageAt', 'Shervin'],
+const KINDED = [['Follows', 'Draft', 'Shervin'], ['Views', 'LoopRun', 'Shervin'], ['Views', 'LoopPaused', 'Shervin'], ['Views', 'RatingReason', 'Shervin'], ['Views', 'RatingTaskDismissed', 'Shervin'], ['Views', 'StripeCustomer', 'Shervin'], ['Views', 'BillingCards', 'Shervin'], ['Views', 'BillingPayment', 'Shervin'], ['Ideas', 'PMSLastMessageAt', 'Shervin'],
   ['HiddenTransaction', 'PMSLastMessageAt', 'Shervin']];      // and stays private, as the other three are: a conversation is its connection's
 // Users the ledger held already that the site serves a page or an address for: each is listed under @apps, once, so the
 // page it stands for is an app like the others. [the list, the user to place under it]
 // A third name is who asked for it: the link is then written as that user (Shervin, 7 December: Tasks among the featured apps).
 // what stays private (@PrivateValues): the answers a PMS asks for, what a connection keeps on itself, a member's API keys,
-// drafts and passkeys
+// drafts
 const PRIVATE = [...PMS_FIELDS.map(f => f[0]), 'ClientID', 'ClientSecret', 'AWSRegion', 'AWSBucket', 'PMSAccessToken', 'PMSAccount', 'PMSWebhook', 'PMSLines', 'PMSRunning', 'PMSImportReports',
-  'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'PMSCallsWaiting', 'APIKeys', 'Draft', 'Passkey', 'RatingReason', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'WorkspaceNow', 'VaultEntry',
+  'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'PMSCallsWaiting', 'APIKeys', 'Draft', 'RatingReason', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'WorkspaceNow', 'VaultEntry',
   'LicenseLocalNumber', 'LicenseLocalExpires', 'LicenseFederalNumber', 'LicenseFederalExpires', 'LicenseEmail', 'LicensePhone', 'LicenseSeen', 'ChannelPage'].map(h => ['PrivateValues', h, 'Shervin']);
 // Shervin, 13 December 2026, 7:00 pm: no check in Tasks; a task is done by its status, and "the two statuses that would mark
 // a task as done are finished or cancelled ... map the done to those two statuses and use that user as your logical user to
@@ -1385,7 +1374,6 @@ REWORD.push(
   ["Draft", "A post a member is still writing, or one set to be published later. A link at the member, with its words sealed so only they read them and, for a scheduled post, its time as the number; one of the hidden types.", "A post a member is still writing, or one set to be published later. A link at the member, with its words, which only they read, and, for a scheduled post, its time as the number; one of the hidden types."],
   ["Drafts", "Keep a post to finish later, or set the time it is published. Your drafts are sealed: only you read them.", "Keep a post to finish later, or set the time it is published. Your drafts are yours alone: only you read them."],
   ["Relaunch", "A briefing for whoever joins the work, an AI or a person: what Mench is, the rules it is built by, how to read and write it, how private values are sealed, what the connectors are and what is still open. Open to everyone, with nothing private in it. As plain text at /relaunch.md.", "A briefing for whoever joins the work, an AI or a person: what Mench is, the rules it is built by, how to read and write it, how private values are kept, what the connectors are and what is still open. Open to everyone, with nothing private in it. As plain text at /relaunch.md."],
-  ["Passkey", "A member can sign in with a passkey of their own device. A link at the member that holds the public half of the passkey, sealed; the private half never leaves the device. One of the hidden types.", "A member can sign in with a passkey of their own device. A link at the member that holds the public half of the passkey, a private value; the private half never leaves the device. One of the hidden types."],
   ["PMSAPIKey", "A key a PMS gives an account for its API. It is sealed before it is written and never shown again.", "A key a PMS gives an account for its API. It is a private value: never shown again once it is written."],
   ["PMSAPISecret", "The private half that goes with an API key. It is sealed before it is written and never shown again.", "The private half that goes with an API key. It is a private value: never shown again once it is written."],
   ["PMSAccountID", "The number or code that names an account in a PMS. Sealed on the ledger like every other answer.", "The number or code that names an account in a PMS. A private value, like every other answer."],
@@ -1576,7 +1564,11 @@ const RETIRE = [
   ['ideaduplicates', 'Shervin'], ['iconsearch', 'Shervin'], ['treelister', 'Shervin'], ['list', 'Shervin'],
   // Shervin, 13 December 2026, 10:59 pm: every channel counts until it is unticked, so the type that ticked one (written at
   // 10:57 pm) goes, with every link written as that type; @ChannelDeactivated is the unticking
-  ['ChannelActivated', 'Shervin']
+  ['ChannelActivated', 'Shervin'],
+  // Shervin, 15 December 2026, 11:27 am: "there's a passkey option that does not really work. Entirely remove the passkey,
+  // so we only have login with email and phone." The sign-in button, the profile's Passkeys entry and the type that kept
+  // each member's passkey leave the ledger, with every passkey a member kept (the links written as that type)
+  ['PasskeySignIn', 'Shervin'], ['Passkeys', 'Shervin'], ['Passkey', 'Shervin']
 ];
 const VOID = 44395;
 async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) {

@@ -22,7 +22,7 @@ test('every hidden link type the registry writes is under one of the four kinds'
 });
 test('the four that were not are placed now, the last-message type kept private as well', () => {
   const has = (list, user) => reg.PLACE.some(([l, u]) => l === list && u === user);
-  assert.ok(has('Follows', 'Draft') && has('Follows', 'Passkey') && has('Views', 'LoopRun') && has('Ideas', 'PMSLastMessageAt'));
+  assert.ok(has('Follows', 'Draft') && !has('Follows', 'Passkey') && has('Views', 'LoopRun') && has('Ideas', 'PMSLastMessageAt'));
   assert.ok(has('HiddenTransaction', 'PMSLastMessageAt'));
 });
 console.log(passed + ' link kind tests passed');

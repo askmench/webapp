@@ -102,7 +102,7 @@ const ALERTS = ['AISpendAlerts', 'AI Spend Alerts', 'far fa-bell', 'An email the
 // The limits on one AI app and on one model (Shervin, 13 December 2026, 2:35 pm: "per-model monthly limit, per-AI-app
 // limit", written 15 December). A member may set one for any app or model, so neither is a field of the profile: each is a
 // type of link from the member to the app or the model, the most its answers may cost in any 30 days its value, in US
-// dollars at list price. A new one voids the one before; voided, there is no limit. Hidden, as a draft and a passkey are.
+// dollars at list price. A new one voids the one before; voided, there is no limit. Hidden, as a draft is.
 const LIMITS = [
   { handle: 'AIAppBudget', name: 'AI Budget for One App', cover: 'far fa-robot', under: [['Follows'], ['HiddenTransaction']],
     bio: 'The most a member\'s answers by one AI app, whichever of its models answers, may cost in any 30 days, in US dollars at list price: a link from the member to the app, the amount its value. Set on AI Settings beside what the app has cost. Past it, the app is not asked and @Auto chooses among the others. Hidden: only they and administrators see it.' },
