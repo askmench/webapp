@@ -5177,6 +5177,22 @@ async function checkoutSetup(me) {
   const l = got.listings;
   return { ok: true, genie: l.length, withTemplate: l.filter(x => x.template).length, listings: l };
 }
+// Every listing custom field of one listing (its handle), as the member's connections brought them in: each field its PMS
+// has, with the value it holds for this listing or none (Shervin, 14 December 2026, 11:24 pm: "for unit 3305, what are all
+// the custom fields you see on Guesty?")
+async function listingCustom(site, me, handle) {
+  if (!me || me.viaKey) return { signin: true };
+  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) return { ok: false, error: Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for members who hold the superpower of Ideation") };
+  const [l] = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(handle || '').replace(/^@/, '').slice(0, 80)]);
+  if (!l) return { ok: false, error: Sx('SayNotFound', "Not found") };
+  const keepers = (await portfolio.keepersOf(me)).map(Number);
+  const all = await pms.customFields(site, me, ''), kind = (all.kinds || []).find(k => k.born === 'ListingCustomFields');
+  const users = kind ? kind.users : [], ids = users.map(u => Number(u.user.id)).filter(Boolean);
+  const vals = new Map();
+  if (ids.length && keepers.length) for (const r of await q(`SELECT l.user_in, l.value, l.creator FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id DESC`, [l.id, ids, keepers, pub.INCLUDE]))
+    if (!vals.has(Number(r.user_in))) vals.set(Number(r.user_in), { value: String(r.value ?? ''), by: Number(r.creator) });
+  return { ok: true, listing: l.handle, fields: users.map(u => ({ field: u.user.name || u.user.handle, handle: u.user.handle, value: (vals.get(Number(u.user.id)) || {}).value || '' })) };
+}
 // Checkout cleaning tasks kept in step with the reservations (checkout.js; Shervin, 14 December 2026, 10:42 pm), by a loop that references @CheckoutCleaningSync, or by hand
 const checkout = require('./checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, admins: ADMINS, members, log: m => console.log(m) });
 // Payroll (payroll.js; Shervin, 14 December 2026, 4:37 and 4:44 pm): a project's payroll, period by period, from its people's tasks
@@ -7144,7 +7160,7 @@ http.createServer(async (req, res) => {
         : name === 'messages' ? (me ? (rest[0] && /^ai:/i.test(decodeURIComponent(rest[0])) ? await api.aiThread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before'))
             : rest[0] && /^in:/i.test(decodeURIComponent(rest[0])) ? await inbox.thread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before'))      // a thread a connection brought in
             : rest[0] ? await api.conversation(site, me, rest[0], arg('before')) : await api.conversations(site, me)) : { signin: true })
-        : name === 'tasks' && rest[0] === 'checkoutsetup' ? await checkoutSetup(me)      // every Genie listing and its cleaning fields (checkout.js; Shervin, 14 December 2026, 11:04 pm)
+        : name === 'tasks' && rest[0] === 'checkoutsetup' ? (arg('listing') ? await listingCustom(site, me, arg('listing')) : await checkoutSetup(me))      // every Genie listing and its cleaning fields (checkout.js; Shervin, 14 December 2026, 11:04 pm)
         : name === 'tasks' ? (rest[0] ? await tasks.one(site, me, decodeURIComponent(rest[0])) : await tasks.list(site, me))
         : name === 'firststeps' ? (me ? await firstSteps(site, me) : { signin: true })
         : name === 'drafts' ? (me ? await drafts(me) : { signin: true })
