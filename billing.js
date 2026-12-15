@@ -13,8 +13,12 @@
 //                   in: a stay of 28 November to 3 December earns three nights in November and two in December
 //   its share       of the month, the part Genie was on for it: on from the 11th of a 30-day month is 20 of 30 days.
 //                   For this month and the next, Genie is taken to stay on to the month's end
-//   its rate        1.5% where a PMS brought it in; 1.5% and 3% more (4.5%) where only a booking site connected
-//                   straight did. Both are numbers on the ledger (@GenieBaseRate, @GenieNoPMSRate)
+//   its rate        the Genie Commission Rate, the same for every property, with a PMS or without (14 December 2026,
+//                   5:04 pm: "use that universal commission rate ... apply that commission on the top-line revenue"):
+//                   the value of @GenieCommissionRate's link under @TalkToGenieAI, 2.5%. Until then 1.5% with a PMS and
+//                   4.5% without (@GenieBaseRate, @GenieNoPMSRate, no longer read)
+//   its income      is its top-line revenue: what guests paid for their stays before taxes (the nightly rate, cleaning
+//                   and fees), before channel fees and expenses
 //   its fee         rate × share × income, in the currency its stays were paid in
 'use strict';
 
@@ -65,8 +69,11 @@ function nights(checkIn, checkOut, ym) {
 const incomeIn = (stay, ym) => { const nt = nights(stay.in, stay.out, ym); return nt.all ? stay.gross * nt.inMonth / nt.all : 0; };
 
 /* ---------- the rate ---------- */
-const RATES = { base: 1.5, noPms: 3 };                       // percent, unless the ledger says otherwise
-const rateOf = (kind, rates = RATES) => kind === 'direct' ? r2(N(rates.base) + N(rates.noPms)) : r2(N(rates.base));
+const RATES = { commission: 2.5 };                           // percent, unless the ledger says otherwise
+// the same for every property: how it is reached (`kind`) no longer changes it
+const rateOf = (kind, rates = RATES) => r2(N(rates && rates.commission !== undefined ? rates.commission : RATES.commission));
+// A rate as the ledger writes it ("2.5%", "2.5 %", "2,5%"): the percent, or null where it says none
+const percentOf = v => { const m = /(\d+(?:[.,]\d+)?)/.exec(String(v ?? '')); if (!m) return null; const x = parseFloat(m[1].replace(',', '.')); return Number.isFinite(x) && x >= 0 && x <= 100 ? x : null; };
 
 /* ---------- a month, added up ----------
    props: [{ id, title, kind: 'pms' | 'direct', intervals }]; stays: [{ prop, in, out, gross, currency }].
@@ -102,4 +109,4 @@ function invoiceText({ company, ym, currency, total }, rows) {
   return lines.join('\n');
 }
 
-module.exports = { TZ, monthOf, addMonth, daysIn, bounds, nameOf, share, grossOf, nights, incomeIn, RATES, rateOf, month, cents, LEAST, money, invoiceText };
+module.exports = { TZ, monthOf, addMonth, daysIn, bounds, nameOf, share, grossOf, nights, incomeIn, RATES, rateOf, percentOf, month, cents, LEAST, money, invoiceText };

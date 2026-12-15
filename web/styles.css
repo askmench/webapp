@@ -190,6 +190,12 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 .hero h2 { margin: 12px 0 4px; font: 700 34px/1.05 "Bodoni Moda", Georgia, serif; }
 .hero p { margin: 0; max-width: 34rem; }
 .hero .av.l { border: 0; background: rgba(255, 255, 255, .16); }
+/* what a site's home states under its name (@HomeFacts): a pill a fact, its name small and its value large */
+.hero p.hfacts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.hero .hfact { display: inline-flex; align-items: baseline; gap: 8px; padding: 7px 14px; border-radius: 999px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .28); color: inherit; text-decoration: none; backdrop-filter: blur(6px); }
+.hero .hfact span { font-size: 13px; opacity: .85; }
+.hero .hfact b { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.hero .hfact:hover, .hero .hfact:focus-visible { background: rgba(255, 255, 255, .24); }
 .opts a.opt { display: block; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; font-weight: 500; }
 .opts a.opt:hover { background: var(--hover); border-color: var(--ink); }
 .post > a, a.post { display: contents; }

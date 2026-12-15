@@ -527,13 +527,13 @@ WANT.push(
 // links under @GenieBilling, in hundredths of a percent (150 is 1.5%): change the number and the rate follows.
 WANT.push(
   { handle: 'GenieBilling', name: 'Genie Billing', cover: 'far fa-file-invoice-dollar', by: 'Shervin',
-    bio: 'What Genie costs: a share of the monthly income of the listings Genie is on for, 1.5% where a PMS is connected and 4.5% where only a booking site is, for the part of the month Genie was on. Last month, this month and next, the cards it is charged to, its invoices and what was paid.',
+    bio: 'What Genie costs: the Genie Commission Rate of the top-line revenue of the listings Genie is on for, for the part of the month it was on. Last month, this month and next, the cards it is charged to, its invoices and what was paid.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'GenieBaseRate', name: 'Genie Rate', cover: 'far fa-percent', by: 'Shervin',
-    bio: 'The share of a property\'s monthly income Genie charges where a PMS connection brings it in. The number of its link under Genie Billing is the rate in hundredths of a percent: 150 is 1.5%.',
+    bio: 'No longer read: since 14 December 2026 Genie charges the Genie Commission Rate on every property. Before then, the share of a property\'s monthly income Genie charged where a PMS connection brought it in, in hundredths of a percent (150 was 1.5%).',
     under: [['GenieBilling', 150]] },
   { handle: 'GenieNoPMSRate', name: 'Genie Rate Without a PMS', cover: 'far fa-percent', by: 'Shervin',
-    bio: 'What Genie adds to its rate for a property only a booking site connected straight brings in, with no PMS: Genie does the PMS\'s work too. The number of its link under Genie Billing is the rate in hundredths of a percent: 300 is 3%.',
+    bio: 'No longer read: since 14 December 2026 Genie charges the Genie Commission Rate on every property, with or without a PMS. Before then, what Genie added to its rate for a property only a booking site brought in (300 was 3%).',
     under: [['GenieBilling', 300]] },
   { handle: 'GenieAutoCharge', name: 'Charge Invoices Automatically', cover: 'far fa-bolt', by: 'Shervin',
     bio: 'When the number of its link under Genie Billing is 1, a month\'s invoices are charged to each company\'s cards as soon as they are made. Otherwise an invoice waits to be paid, by its company or by an administrator. Set in Genie Billing by an administrator.',
@@ -550,6 +550,22 @@ WANT.push(
   { handle: 'BillingPayment', name: 'Billing Payment', cover: 'far fa-receipt', by: 'Shervin',
     bio: 'A payment of a Genie invoice, or a try that failed: a link from the invoice to its company, written by whoever charged it, whose value says what came of it, how much, and on which card (its brand and last four digits). One of the hidden types.',
     under: ['Views', 'HiddenTransaction'] });
+
+// Genie's commission (Shervin, 14 December 2026, 5:04 pm: "create a Genie commission rate user and set that to Genie with a
+// value of 2.5%. Then use that universal commission rate ... on the TalkToGenie.ai website homepage and in a new message that
+// explains the commission rate and how it's calculated ... in the Genie billing app ... apply that commission on the
+// top-line revenue ... we charge one-sixth of what a normal property manager charges (at 15%)"). Each is placed under
+// @TalkToGenieAI with its rate as the link's value: change the value there, and Genie Billing, the home page and the two
+// posts follow. @HomeFacts lists what a site's home page states beside its name.
+WANT.push(
+  { handle: 'HomeFacts', name: 'Home Facts', cover: 'far fa-badge-check', by: 'Shervin',
+    bio: 'What a site\'s home page states under its name. A user placed here, that a site holds with a value (placed under the site\'s own user, with the value on that link), is shown on that site\'s home with its value, leading to the site\'s post that explains it.' },
+  { handle: 'GenieCommissionRate', name: 'Genie Commission Rate', cover: 'far fa-percent', by: 'Shervin',
+    bio: 'What Genie charges, the same for every property: a share of its top-line revenue (what guests paid for their stays before taxes: the nightly rate, cleaning and fees, before channel fees and expenses), for the days of the month Genie was on for it. The rate is the value of its link under Talk To Genie.',
+    under: [['TalkToGenieAI', null, '2.5%'], ['HomeFacts', 1]] },
+  { handle: 'TypicalPropertyManagerFee', name: 'Typical Property Manager Fee', cover: 'far fa-user-tie', by: 'Shervin',
+    bio: 'What a traditional property manager usually charges, as a share of a property\'s revenue: what Genie\'s commission is compared with. The value of its link under Talk To Genie.',
+    under: [['TalkToGenieAI', null, '15%']] });
 
 // Ratings read for what lies behind them (Shervin, 11 December, 6:09 pm; ratings.js, ratingsread.js). The patterns a rating
 // is mapped to are users the ledger lists under @RatingPatterns: place another there and it is offered like these. A task
@@ -1236,6 +1252,13 @@ async function review(pool, { domain, creator, by = 'Shervin', rows, log = () =>
 // A description this registry gave and was later asked to change. It is changed only while the user still reads exactly
 // as written here: once anyone has described it otherwise on the ledger, the ledger's words stand. [handle, as it read, as it reads]
 const REWORD = [['AIUsage', 'The tokens your AI answers took and what they cost at list price: by app, by version and by month.', 'The tokens your AI answers took and what they cost at list price, by app and version, over the stretch of time you choose.']];
+// The rates before it: no longer read (14 December 2026, 5:04 pm), each said so while it still reads as first written
+REWORD.push(['GenieBilling', 'What Genie costs: a share of the monthly income of the listings Genie is on for, 1.5% where a PMS is connected and 4.5% where only a booking site is, for the part of the month Genie was on. Last month, this month and next, the cards it is charged to, its invoices and what was paid.',
+  'What Genie costs: the Genie Commission Rate of the top-line revenue of the listings Genie is on for, for the part of the month it was on. Last month, this month and next, the cards it is charged to, its invoices and what was paid.'],
+['GenieBaseRate', 'The share of a property\'s monthly income Genie charges where a PMS connection brings it in. The number of its link under Genie Billing is the rate in hundredths of a percent: 150 is 1.5%.',
+  'No longer read: since 14 December 2026 Genie charges the Genie Commission Rate on every property. Before then, the share of a property\'s monthly income Genie charged where a PMS connection brought it in, in hundredths of a percent (150 was 1.5%).'],
+['GenieNoPMSRate', 'What Genie adds to its rate for a property only a booking site connected straight brings in, with no PMS: Genie does the PMS\'s work too. The number of its link under Genie Billing is the rate in hundredths of a percent: 300 is 3%.',
+  'No longer read: since 14 December 2026 Genie charges the Genie Commission Rate on every property, with or without a PMS. Before then, what Genie added to its rate for a property only a booking site brought in (300 was 3%).']);
 // Nothing on the ledger is sealed any more (Shervin, 10 December 2026): the descriptions that said a value was sealed say
 // how it is kept now. Each is changed only while the user still carries the description written before.
 // @Start is where a form begins (Shervin, 12 December 2026, 5:08 pm: "update the starting point to essentially mean a start of a form")

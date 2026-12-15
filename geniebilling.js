@@ -24,18 +24,21 @@ const born = require('./born');
 
 module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () => {}, moved = () => {}, now = Date.now }) => {
   const { Say } = pub, N = Number, INCLUDE = 4230, VOID = 44395;
-  const HANDLES = ['GenieBilling', 'GenieBaseRate', 'GenieNoPMSRate', 'GenieAutoCharge', 'GenieInvoice', 'StripeCustomer', 'BillingCards', 'BillingPayment'];
+  const HANDLES = ['GenieBilling', 'GenieBaseRate', 'GenieNoPMSRate', 'GenieAutoCharge', 'GenieInvoice', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'GenieCommissionRate', 'TalkToGenieAI'];
   const ids = async () => { const got = await born.idsOf(q, HANDLES); const K = {}; for (const h of HANDLES) K[h] = N(got[h.toLowerCase()]) || 0; return K; };
   const add = async (run, site, by, type, slots) => (await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
     [site, by, type, slots.user_in || null, slots.user_out || null, slots.post_in || null, slots.num ?? null, slots.value ?? null, slots.voids || null]))[0].id;
   const write = async work => { const c = await pool.connect(), run = async (sql, a) => (await c.query(sql, a)).rows; try { await c.query('BEGIN'); await c.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await c.query('COMMIT'); moved(); return out; } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); } };
 
-  // the settings on the ledger: the two rates and the switch, by the numbers of their links under @GenieBilling
+  // the settings on the ledger: the commission, the value of @GenieCommissionRate's newest link under @TalkToGenieAI (Shervin,
+  // 14 December 2026, 5:04 pm: "a Genie commission rate user ... set that to Genie with a value of 2.5% ... apply that
+  // commission on the top-line revenue"), the same for every property; and the switch, by the number of its link under @GenieBilling
   async function settings(K) {
-    const rows = K.GenieBilling ? await q(`SELECT user_out, num FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [K.GenieBilling, INCLUDE, [K.GenieBaseRate, K.GenieNoPMSRate, K.GenieAutoCharge]]) : [];
+    const rows = K.GenieBilling ? await q(`SELECT user_out, num FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [K.GenieBilling, INCLUDE, [K.GenieAutoCharge]]) : [];
     const num = id => { const r = rows.filter(x => N(x.user_out) === id).pop(); return r && r.num !== null ? N(r.num) : null; };
-    const base = num(K.GenieBaseRate), extra = num(K.GenieNoPMSRate);
-    return { rates: { base: base === null ? B.RATES.base : base / 100, noPms: extra === null ? B.RATES.noPms : extra / 100 }, auto: num(K.GenieAutoCharge) === 1 };
+    const [c] = K.GenieCommissionRate && K.TalkToGenieAI ? await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [K.TalkToGenieAI, K.GenieCommissionRate, INCLUDE]) : [];
+    const commission = c ? B.percentOf(c.value) : null;
+    return { rates: { commission: commission === null ? B.RATES.commission : commission }, auto: num(K.GenieAutoCharge) === 1 };
   }
   // the Stripe account: the newest Stripe connection an administrator made, and a way to ask it
   async function stripe() {
@@ -76,7 +79,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     const K = await ids(), set = await settings(K), companies = await companiesOf(me, data), admin = admins.has(me.id);
     const co = mayRead(companies, query.company) || companies[0] || null;
     const st = await stripe(), sc = st && st.conn ? st.conn.id : 0;
-    const out = { ok: true, companies, company: co, rates: { pms: B.rateOf('pms', set.rates), direct: B.rateOf('direct', set.rates) }, admin: admin || undefined,
+    const out = { ok: true, companies, company: co, rates: { commission: B.rateOf('', set.rates) }, admin: admin || undefined,
       stripe: st ? { ready: !!st.client, mode: st.client ? st.client.mode : '', why: st.why || undefined, name: st.conn.name } : null, auto: set.auto };
     if (!co) return { ...out, months: [], props: [], cards: [], invoices: [] };
     const props = data.props.filter(p => p.company === co.id), stays = data.stays.filter(s => props.some(p => p.id === s.prop));
@@ -277,5 +280,30 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     let n = 0; for (const co of cos) n += (await invoicesOf(K, co)).filter(i => i.state !== 'paid').length;
     return n;
   }
-  return { overview, cardStart, cardDone, card, pay, admin, tick, makeFor, charge, unpaid };
+  // What Genie would have cost over past months, had it been on all along for each property it is on for now (Shervin, 14
+  // December 2026, 5:05 pm: "how much each listing would have paid on average in the last 10 months ... start from February
+  // all the way to November ... as a sample user myself with all my Genie-activated listings, how much would I have paid at
+  // the current rate of 2.5%"). Each property's top-line revenue month by month, the commission on it, and the average a
+  // month; every company the member reads; each currency on its own. Nothing is written or charged.
+  // query: { from, to } as YYYY-MM (by default the ten months before this one)
+  async function would(site, me, query = {}) {
+    if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
+    const ok = ym => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(ym || ''));
+    const to = ok(query.to) ? query.to : B.addMonth(B.monthOf(now()), -1), from = ok(query.from) && query.from <= to ? query.from : B.addMonth(to, -9), months = [];
+    for (let m = from; m <= to && months.length < 36; m = B.addMonth(m, 1)) months.push(m);
+    const data = await portfolio.billingOf(me, 60000); if (!data) return { ok: true, loading: true };
+    const set = await settings(await ids()), rate = B.rateOf('', set.rates);
+    const props = data.props.filter(p => p.on).map(p => ({ ...p, intervals: [[0, null]] })), of = new Set(props.map(p => p.id)), stays = data.stays.filter(x => of.has(x.prop));
+    const rows = new Map(props.map(p => [p.id, { h: p.h, title: p.title, via: p.via, months: {}, income: {}, fee: {} }])), totals = {}, add = (o, c, v) => { o[c] = Math.round(((o[c] || 0) + v) * 100) / 100; };
+    for (const ym of months) {
+      const m = B.month(props, stays, ym, { now: now(), open: true, rates: set.rates });
+      for (const p of m.props) { const r = rows.get(p.id); for (const [c, v] of Object.entries(p.income)) { r.months[ym] = { ...(r.months[ym] || {}), [c]: v }; add(r.income, c, v); add(r.fee, c, p.fee[c] || 0); } }
+    }
+    const n = months.length, out = [...rows.values()].map(r => ({ ...r, perMonth: Object.fromEntries(Object.entries(r.fee).map(([c, v]) => [c, Math.round(v / n * 100) / 100])) }))
+      .sort((a, b) => Object.values(b.income).reduce((x, y) => x + y, 0) - Object.values(a.income).reduce((x, y) => x + y, 0));
+    for (const r of out) for (const c of Object.keys(r.income)) { const t = totals[c] || (totals[c] = { income: 0, fee: 0, props: 0 }); add(t, 'income', r.income[c]); add(t, 'fee', r.fee[c]); t.props++; }
+    for (const t of Object.values(totals)) t.perMonth = Math.round(t.fee / n * 100) / 100;
+    return { ok: true, from, to, months, rate, props: out, totals, listings: props.length };
+  }
+  return { overview, would, cardStart, cardDone, card, pay, admin, tick, makeFor, charge, unpaid };
 };

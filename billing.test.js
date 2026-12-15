@@ -38,8 +38,9 @@ test("a stay's income: before taxes, spread over its nights, each in its month",
   assert.strictEqual(B.incomeIn({ in: '2026-11-28', out: '2026-12-03', gross: 500 }, '2026-11'), 300);
 });
 
-test('the rate: 1.5% with a PMS, 4.5% for a booking site connected straight, or what the ledger says', () => {
-  assert.deepStrictEqual([B.rateOf('pms'), B.rateOf('direct'), B.rateOf('direct', { base: 2, noPms: 2.5 })], [1.5, 4.5, 4.5]);
+test('the rate: the Genie Commission Rate, 2.5%, the same with a PMS or without, or what the ledger says', () => {
+  assert.deepStrictEqual([B.rateOf('pms'), B.rateOf('direct'), B.rateOf('direct', { commission: 3 })], [2.5, 2.5, 3]);
+  assert.deepStrictEqual(['2.5%', '2.5 %', '2,5%', ' 3 ', 'none', '', null, '150%'].map(B.percentOf), [2.5, 2.5, 2.5, 3, null, null, null, null]);
 });
 
 test('a month added up: each property, each currency, its share and its rate', () => {
@@ -48,10 +49,10 @@ test('a month added up: each property, each currency, its share and its rate', (
   const stays = [{ prop: 1, in: '2026-11-01', out: '2026-11-11', gross: 1000, currency: 'cad' }, { prop: 1, in: '2026-11-28', out: '2026-12-03', gross: 500, currency: 'CAD' },
     { prop: 2, in: '2026-11-20', out: '2026-11-25', gross: 400, currency: 'USD' }, { prop: 3, in: '2026-11-05', out: '2026-11-08', gross: 300, currency: 'CAD' }, { prop: 9, in: '2026-11-05', out: '2026-11-08', gross: 300, currency: 'CAD' }];
   const m = B.month(props, stays, '2026-11');
-  assert.deepStrictEqual(m.props.map(p => [p.id, p.rate, Math.round(p.share * 100) / 100, p.income, p.fee]), [[1, 1.5, 1, { CAD: 1300 }, { CAD: 19.5 }], [2, 4.5, 0.5, { USD: 400 }, { USD: 9 }]]);
-  assert.deepStrictEqual(m.totals, { CAD: { income: 1300, fee: 19.5, props: 1 }, USD: { income: 400, fee: 9, props: 1 } });
+  assert.deepStrictEqual(m.props.map(p => [p.id, p.rate, Math.round(p.share * 100) / 100, p.income, p.fee]), [[1, 2.5, 1, { CAD: 1300 }, { CAD: 32.5 }], [2, 2.5, 0.5, { USD: 400 }, { USD: 5 }]]);
+  assert.deepStrictEqual(m.totals, { CAD: { income: 1300, fee: 32.5, props: 1 }, USD: { income: 400, fee: 5, props: 1 } });
   const dec = B.month(props, stays, '2026-12');
-  assert.deepStrictEqual(dec.totals, { CAD: { income: 200, fee: 3, props: 1 } }, 'the two December nights of the stay over the month end');
+  assert.deepStrictEqual(dec.totals, { CAD: { income: 200, fee: 5, props: 1 } }, 'the two December nights of the stay over the month end');
 });
 
 test('money: cents, the least charged, and an invoice in words', () => {

@@ -166,7 +166,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
 const WORDS = { HiddenApp: 0, BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIPacks: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, AIInstructions: 0, AISkills: 0, AIMemory: 0, AIKnowledge: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
-  LeftMenuEditor: 0, LeftMenuWidgets: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, Relaunch: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, TimePerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesAll: 0, MessagesDates: 0, MessagesAnyTime: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesLast90Days: 0, MessagesBetweenDates: 0, MessagesGroupBy: 0, MessagesNewestFirst: 0, MessagesByDate: 0, MessagesByProperty: 0, MessagesByConnection: 0, MessagesByKind: 0, MessagesByStatus: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+  LeftMenuEditor: 0, LeftMenuWidgets: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, Relaunch: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, TimePerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesAll: 0, MessagesDates: 0, MessagesAnyTime: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesLast90Days: 0, MessagesBetweenDates: 0, MessagesGroupBy: 0, MessagesNewestFirst: 0, MessagesByDate: 0, MessagesByProperty: 0, MessagesByConnection: 0, MessagesByKind: 0, MessagesByStatus: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -1016,6 +1016,66 @@ async function liveRatingsRun(site, me) {
 // should run once every day, and it could be any time throughout the day"; and at 11:38 pm: "In that loop, we should also
 // reference @Channels"). Every day at 11:17 UTC, in the small hours in Vancouver. It is his, private to him, and his to
 // change or remove: once the ledger has held a post of his that references @LiveRatings, this writes none again.
+// Genie's commission on talktogenie.ai's home (Shervin, 14 December 2026, 5:04 pm: "use that universal commission rate to
+// both present on the TalkToGenie.ai website homepage and in a new message that explains the commission rate and how it's
+// calculated ... add another post to showcase that we charge one-sixth of what a normal property manager charges (at 15%),
+// but offer a much better product that's faster, cheaper, more affordable, and personalized and customized with full
+// accuracy and a human in the loop"). Two posts, written once as him from the rates on the ledger (@GenieCommissionRate and
+// @TypicalPropertyManagerFee, the values of their links under @TalkToGenieAI) and pinned on the site, how the commission is
+// worked out first. Each says the rates it was written with on lines of their own; once a rate on the ledger is no longer
+// the one a post says, the post is written again with it. A post or a pin taken back stays taken back.
+const RATE_WORDS = { 2: 'one-half', 3: 'one-third', 4: 'one-quarter', 5: 'one-fifth', 6: 'one-sixth', 7: 'one-seventh', 8: 'one-eighth', 9: 'one-ninth', 10: 'one-tenth' };
+function commissionTexts(rate, typical, h) {
+  const pc = x => String(Math.round(x * 100) / 100), usd = x => '$' + Math.round(x).toLocaleString('en-US'), ratio = typical / rate;
+  const part = Number.isInteger(Math.round(ratio * 1000) / 1000) && RATE_WORDS[Math.round(ratio)] ? RATE_WORDS[Math.round(ratio)] : 'about 1/' + (Math.round(ratio * 10) / 10);
+  const fee = 10000 * rate / 100, theirs = 10000 * typical / 100;
+  const explain = ["Genie's commission: " + pc(rate) + '% of top-line revenue',
+    'Genie charges a commission of ' + pc(rate) + '% on the top-line revenue of each property it is on for, the same for every property.',
+    '', 'How it is worked out, month by month and property by property:',
+    '1. Top-line revenue is what guests paid for their stays before taxes: the nightly rate, cleaning and fees, before channel fees and your own costs.',
+    '2. Each night counts in the month it falls in. A stay from November 28 to December 3 earns three nights in November and two in December.',
+    '3. Genie is paid only for the days it was on. Switch it on halfway through a month, and that month counts half.',
+    '4. The commission is the top-line revenue, times the share of the month Genie was on, times ' + pc(rate) + '%.',
+    '', 'For example, a property that earns ' + usd(10000) + ' in a month, with Genie on all month, pays ' + usd(fee) + '.',
+    '', 'Each currency is billed on its own, and last month, this month and next month are always in @' + h.billing + '.',
+    '', '@' + h.rate + ' ' + pc(rate) + '%'].join('\n');
+  const compare = [part[0].toUpperCase() + part.slice(1) + ' of what a property manager charges',
+    'A traditional property manager takes ' + pc(typical) + '% of your revenue. Genie takes ' + pc(rate) + '%: ' + part + ' of that. And you get more for it, not less.',
+    '', '- Faster: every guest call, email and message answered in seconds, day and night.',
+    '- More affordable: on ' + usd(10000) + ' of monthly revenue, a property manager takes ' + usd(theirs) + '. Genie takes ' + usd(fee) + ', and you keep the other ' + usd(theirs - fee) + '.',
+    '- Personalized and customized: Genie follows your own SOPs, house rules and voice, property by property.',
+    '- Full accuracy, with a human in the loop: answers come from your live PMS data, and a person steps in whenever a decision needs one.',
+    '', '@' + h.rate + ' ' + pc(rate) + '%', '@' + h.typical + ' ' + pc(typical) + '%'].join('\n');
+  return { explain, compare };
+}
+async function genieCommission() {
+  const [sh, rate, typical, site, billing] = await Promise.all(['Shervin', 'GenieCommissionRate', 'TypicalPropertyManagerFee', 'TalkToGenieAI', 'GenieBilling'].map(h => born.idOf(q, h).catch(() => 0)));
+  if (!sh || !rate || !typical || !site || !billing) return;
+  const valueOf = async id => { const [r] = await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [site, id, pub.INCLUDE]); return r ? genieBillingRates.percentOf(r.value) : null; };
+  const r = await valueOf(rate), t = await valueOf(typical); if (!r || !t) return;
+  const handles = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[sh, rate, typical, site, billing]])).map(u => [Number(u.id), u.handle]));
+  const h = { rate: handles.get(Number(rate)), typical: handles.get(Number(typical)), billing: handles.get(Number(billing)) }, texts = commissionTexts(r, t, h);
+  const me = { id: Number(sh), admin: ADMINS.has(Number(sh)) }, at = { ...HOME, id: Number(site), handle: handles.get(Number(site)) };
+  // the posts he wrote that say the commission: kept in step with the rates
+  const said = (body, handle) => { const m = new RegExp('^@' + handle + '[ \\t]+(.+)$', 'mi').exec(String(body || '')); return m ? genieBillingRates.percentOf(m[1]) : null; };
+  const had = await q(`SELECT DISTINCT p.id, p.hashtag, p.body FROM mench.links m JOIN mench.posts p ON p.id = m.post_in WHERE m.type = $1 AND m.user_in = $2 AND p.creator = $3 ORDER BY p.id`, [T.mention, rate, sh]);
+  for (const p of had) {
+    const explains = new RegExp('@' + h.billing + '\\b', 'i').test(p.body), stale = said(p.body, h.rate) !== r || (!explains && said(p.body, h.typical) !== t);
+    if (!stale) continue;
+    await pub.publish(pool, q, { site: at, me, text: explains ? texts.explain : texts.compare, edit: Number(p.id), language: 'en' });
+    beat.at = 0; console.log('[genie] #' + p.hashtag + ' written again with the rates on the ledger: ' + r + '% and ' + t + '%');
+  }
+  // written once: never again after he wrote any post that references the rate, even one since taken back
+  if ((await q(`SELECT 1 FROM mench.chains WHERE type = $1 AND user_in = $2 AND creator = $3 AND post_in IS NOT NULL LIMIT 1`, [T.mention, rate, sh])).length) return;
+  for (const [tag, text] of [['GenieCommission', texts.explain], ['OneSixthOfAPropertyManager', texts.compare]]) {
+    const done = await pub.publish(pool, q, { site: at, me, text, hashtag: await pub.freeTag(q, tag), language: 'en' });
+    const client = await pool.connect();
+    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5)`, [Number(site), Number(sh), T.pin, Number(site), Number(done.id)]); await client.query('COMMIT'); }
+    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    beat.at = 0; console.log('[genie] #' + done.hashtag + ' written as @' + handles.get(Number(sh)) + ' and pinned on @' + at.handle);
+  }
+  factsMemo.clear();
+}
 async function liveRatingsLoop() {
   const [sh, lr, lp, ch] = await Promise.all(['Shervin', 'LiveRatings', 'Loops', 'ListingChannels'].map(h => born.idOf(q, h).catch(() => 0)));
   if (!sh || !lr || !lp || !ch) return;
@@ -1838,6 +1898,33 @@ async function standProjects() {
   projectsStood = ids.join(',');
   return asApp('Workspaces', () => pms.stand(HOME, { projects: [HOME.id, ...ids.filter(id => id !== HOME.id)], members: ['Shervin'], by: 'Shervin' }));
 }
+// What a site's home states under its name (Shervin, 14 December 2026, 5:04 pm: "present on the TalkToGenie.ai website
+// homepage"): each user placed under @HomeFacts that the site holds with a value (placed under the site's own user, the
+// value on that link), its newest value, in @HomeFacts' order, leading to the first post pinned on the site that
+// references it. Read again a minute later at most.
+const factsMemo = new Map();
+async function factsOf(siteId) {
+  const had = factsMemo.get(siteId); if (had && Date.now() - had.at < 60000) return had.facts;
+  const facts = [];
+  try {
+    const hf = await born.idOf(q, 'HomeFacts');
+    if (hf) {
+      const rows = await q(`SELECT DISTINCT ON (l.user_out) l.user_out AS id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, l.value,
+          (SELECT f.num FROM mench.links f WHERE f.user_in = $2 AND f.user_out = l.user_out AND f.type = $3 AND f.post_in IS NULL AND f.post_out IS NULL ORDER BY f.id DESC LIMIT 1) AS place
+        FROM mench.links l JOIN mench.users u ON u.id = l.user_out
+        WHERE l.user_in = $1 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL AND coalesce(l.value, '') <> ''
+          AND EXISTS (SELECT 1 FROM mench.links f WHERE f.user_in = $2 AND f.user_out = l.user_out AND f.type = $3 AND f.post_in IS NULL AND f.post_out IS NULL)
+        ORDER BY l.user_out, l.id DESC`, [siteId, hf, pub.INCLUDE]);
+      for (const r of rows.sort((a, b) => (Number(a.place) || 0) - (Number(b.place) || 0) || Number(a.id) - Number(b.id))) {
+        const [p] = await q(`SELECT p.hashtag FROM mench.links pin JOIN mench.posts p ON p.id = pin.post_out
+          WHERE pin.type = $1 AND pin.user_in = $2 AND EXISTS (SELECT 1 FROM mench.links m WHERE m.post_in = p.id AND m.type = $3 AND m.user_in = $4) ORDER BY pin.id LIMIT 1`, [T.pin, siteId, T.mention, r.id]);
+        facts.push({ handle: r.handle, name: r.name, value: String(r.value).split('\n')[0].trim().slice(0, 60), post: p ? p.hashtag : '' });
+      }
+    }
+  } catch (e) { console.error('[sites] what the home of site ' + siteId + ' states was not read: ' + e.message); }
+  factsMemo.set(siteId, { at: Date.now(), facts });
+  return facts;
+}
 async function siteFor(req) {
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(':')[0].replace(/^www\./, '');
   let found = null;
@@ -1850,7 +1937,8 @@ async function siteFor(req) {
     logo: Number(s.id) === HOME.id ? '/logo.svg' : s.cover || '', background: s.background || '', ink: s.dark || s.ink === 'dark' ? 'dark' : 'light', host,
     home: Number(s.id) === HOME.id,
     uploads: media.on ? { photo: media.LIMIT.photo, video: media.LIMIT.video } : null,      // whether members can send photos and videos here, and how large
-    homeKind: s.tree ? 'tree' : '' };                         // which home page the ledger gives this site: listed under @HomeTree, its posts as a tree to walk                          // Mench's own site, which does not say what it is powered by
+    homeKind: s.tree ? 'tree' : '',
+    facts: await factsOf(Number(s.id)) };                         // which home page the ledger gives this site: listed under @HomeTree, its posts as a tree to walk                          // Mench's own site, which does not say what it is powered by
 }
 // The icon a browser tab shows for a site: its picture, its emoji, or its first letter.
 const isPicture = c => /^https:\/\/\S+$/.test(c || '');
@@ -5057,6 +5145,7 @@ async function readNewRatings() {
 }
 if (pool) { const t = setTimeout(function again() { readNewRatings().catch(e => console.error('[ratings] ' + e.message)).finally(() => { const n = setTimeout(again, 30 * 60000); if (n.unref) n.unref(); }); }, 4 * 60000); if (t.unref) t.unref(); }
 // Genie Billing (geniebilling.js; Shervin, 11 December, 7:02 pm): what each company owes for its Genie listings, its cards at Stripe, its invoices
+const genieBillingRates = require('./billing');                 // how a rate written on the ledger ("2.5%") is read
 const genieBilling = require('./geniebilling')({ pool, q, pub, pms, portfolio, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });
 // All Models, the index of every model (Shervin, 9 December, 11:09 pm): what is known of each version, read daily from Artificial Analysis and Arena
 const models = require('./models')({ q, pool, ai, Say: pub.Say, Refuse: pms.Refuse, log: m => console.log(m) });
@@ -5384,7 +5473,7 @@ jobs.add({ key: 'JobAgentTasks', every: BATCH_EVERY, app: 'AllAIAgents', single:
 jobs.add({ key: 'JobConnections', kept: 'Connectors', reads: async () => { const h = await pms.health();                             // Connectors keeps its own clock: how it stands is read from it
   return { every: h.every || 0, turned: h.looked || 0, busy: h.running > 0, said: h.connections + (h.connections === 1 ? ' connection' : ' connections') + (h.running ? ', ' + h.running + (h.running === 1 ? ' import' : ' imports') + ' under way' : ''),
     trouble: (h.troubled || []).filter(c => !c.cut || state.resumed).map(c => '@' + c.handle + ': ' + c.why).join('; ') }; } });
-jobs.add({ key: 'JobGenieBilling', every: 3600000, first: 600000, app: 'GenieBilling', single: true, run: async () => { await genieBilling.tick({ id: HOME.id }); return ''; } });      // a month's Genie invoices, made once it is over
+jobs.add({ key: 'JobGenieBilling', every: 3600000, first: 600000, app: 'GenieBilling', single: true, run: async () => { await genieBilling.tick({ id: HOME.id }); await genieCommission().catch(e => console.error('[genie] the commission posts were not kept in step: ' + quiet(e))); return ''; } });      // a month's Genie invoices, made once it is over
 jobs.add({ key: 'JobTestCases', every: 900000, first: 240000, app: 'TestCases', single: true, most: 300000, run: () => testCasesByClock() });
 jobs.add({ key: 'JobAdministrators', every: 60000, fixed: true, run: async () => { await readAdmins('a minute on'); return ''; } });      // who is an administrator: the ledger says, and each server reads it
 jobs.add({ key: 'JobFileStore', every: 60000, fixed: true, run: async () => { await readFileStore('a minute on'); return ''; } });        // the connection that keeps files
@@ -5672,6 +5761,7 @@ async function start() {
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.
     jobs.start();
     asApp('ListingChannels', () => channelsWithoutPages()).catch(e => console.error('[channels] Hopper was not placed among the channels without pages: ' + quiet(e)));
+    asApp('GenieBilling', () => genieCommission()).catch(e => console.error('[genie] the commission posts were not written: ' + quiet(e)));      // once, as Shervin, then kept in step with the rate (14 December)
     asApp('Loops', () => loopApps()).catch(e => console.error('[loops] the loops were not made to reference their apps: ' + quiet(e)));
     asApp('Loops', () => liveRatingsLoop()).catch(e => console.error('[channels] the loop that reads the live ratings was not written: ' + quiet(e)));
     asApp('Loops', () => payrollLoop()).catch(e => console.error('[payroll] the loop that adds the payroll periods was not written: ' + quiet(e)));      // once, as Shervin (14 December 2026, 4:37 pm)      // once, as Shervin, and run at once (13 December)
@@ -6947,7 +7037,7 @@ http.createServer(async (req, res) => {
         : name === 'created' ? (!me ? { signin: true } : await createdBy(me, arg('before'), arg('n')))
         : name === 'workspaces' ? (!me ? { signin: true } : rest[0] === 'project' ? await payroll.projectView(me, arg('project')) : await pms.workspaces(me, { find: arg('find') }))
         : name === 'payroll' ? (!me ? { signin: true } : await payroll.page(me, { project: arg('project'), start: arg('start'), end: arg('end') }))
-        : name === 'geniebilling' ? (!me ? { signin: true } : await genieBilling.overview(site, me, { company: arg('company') }))
+        : name === 'geniebilling' ? (!me ? { signin: true } : rest[0] === 'would' ? await genieBilling.would(site, me, { from: arg('from'), to: arg('to') }) : await genieBilling.overview(site, me, { company: arg('company') }))
         : name === 'loops' ? (!me ? { signin: true } : rest[0] === 'views' ? await loopViewsOf(me, arg('loop'), arg('only'), arg('before')) : rest[0] === 'of' ? await loopsOfApp(me, arg('app')) : await loopsOf(me))
         : name === 'testcases' ? await testCases(me, arg('fresh') === '1')
         : name === 'background' ? await backgroundOf(me)

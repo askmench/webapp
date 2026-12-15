@@ -5382,11 +5382,14 @@
      post branches into the posts it leads to. One node is "here": the posts it leads to are named beside it, and a press on
      one steps there. The way walked is drawn in yellow and listed beside the tree, where a step back is a press too.
      Everything named is a post on the ledger; nothing is drawn that is not there. */
+  // What a site's home states under its name (@HomeFacts; Shervin, 14 December 2026, 5:04 pm): each with its name and value
+  // as the ledger gives them, leading to the post that explains it, or to the user itself
+  const heroFacts = () => (SITE.facts || []).length ? '<p class="hfacts">' + SITE.facts.map(f => '<a class="hfact" href="' + esc(f.post ? '/' + f.post : '/@' + f.handle) + '"><span>' + esc(f.name) + '</span><b>' + esc(f.value) + '</b></a>').join('') + '</p>' : '';
   const grove = { path: null, grown: false, stop: null }, aboutGrove = { path: null, grown: false, stop: null };      // where the reader is in each tree: the home page's, and the one on the About page
   function groveHtml(forest) {
     const hint = (word('HomeTree') || {}).about || '', more = word('LearnMore');
     return '<section class="grove' + (ME ? ' brief' : '') + '" id="grove">'
-      + '<div class="hero"><div>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p>'
+      + '<div class="hero"><div>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p>' + heroFacts()
       + '<div class="go">' + (more ? '<a class="btn" href="' + urlOf('about') + '">' + esc(more.name) + icon('arrow-right') + '</a>' : '') + (ME ? '' : '<a class="btn line" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div></div></div>'
       + '<div class="trail" id="trail" aria-live="polite"></div>'
       + '<div class="canopy" id="canopy" role="group" aria-label="' + esc(hint || SITE.name) + '" tabindex="-1"><svg class="edges" aria-hidden="true"></svg></div>'
@@ -6562,7 +6565,7 @@
   const views = {
     async home() {
       const bg = SITE.background || '';
-      const hero = '<div class="hero' + (bg ? ' lit' : '') + '"><div>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p></div></div>';
+      const hero = '<div class="hero' + (bg ? ' lit' : '') + '"><div>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p>' + heroFacts() + '</div></div>';
       // a site the ledger lists under @HomeTree opens on its own posts as a tree; with nothing to walk it opens as any other
       const [feed, forest] = await Promise.all([get('/api/feed'), SITE.homeKind === 'tree' ? get('/api/forest').catch(() => null) : null]);
       const walk = !!forest && !!forest.roots && forest.roots.length > 0;
@@ -8274,7 +8277,7 @@
       : !r.stripe.ready ? '<div class="gbwarn">' + icon('circle-xmark') + '<span>' + Hx('SayTheStripeConnectionCannotBeOpened2nvd', "The Stripe connection {} cannot be opened: {}", esc(r.stripe.name), esc(r.stripe.why || '')) + '</span></div>'
       : r.stripe.mode === 'test' ? '<div class="gbwarn test">' + icon('circle-info') + '<span>' + Hx('SayStripeIsConnectedWithATestKeyCardsAndPayment0niq', "Stripe is connected with a test key: cards and payments are pretend, and no money moves.") + '</span></div>' : '';
     if (!co) return appHead('GenieBilling') + '<div class="pf gb">' + stripeLine + empty(Tx('SayNoProjectYet', "No project yet"), Tx('SayGenieBillingBillsTheProjectYourConnectionsIm0zsu', "Genie Billing bills the project your connections import for. Connect your PMS in Connectors, then turn Genie on for your listings.")) + '</div>';
-    const rate = '<p class="gbrate">' + Hx('SayGenieChargesOfTheMonthlyIncomeOfEachListingI4ivk', "Genie charges {} of the monthly income of each listing it is on for where a PMS is connected, and {} where only a booking site is connected, for the part of the month it was on.", '<b>' + r.rates.pms + '%</b>', '<b>' + r.rates.direct + '%</b>') + '</p>';
+    const rate = '<p class="gbrate">' + Hx('SayGenieChargesOfTheTopLineRevenueOfEachListing5joh', "Genie charges {} of the top-line revenue of each listing it is on for: what guests paid for their stays before taxes (the nightly rate, cleaning and fees), for the part of the month Genie was on. The same rate for every listing, with a PMS or without.", '<b>' + r.rates.commission + '%</b>') + ' <a class="u" href="/@GenieCommissionRate">' + esc(W('GenieCommissionRate')) + '</a></p>';
     const months = '<div class="gbms">' + r.months.map(gbMonth).join('') + '</div>';
     const pct = v => Math.round(v * 1000) / 10 + '%';
     const props = r.props.length ? '<details class="gbprops"' + (r.props.length <= 8 ? ' open' : '') + '><summary>' + (r.props.length === 1 ? Hx('Say1GenieProperty103w', "1 Genie property") : Hx('SayGenieProperties6lk6', "{} Genie properties", n(r.props.length))) + ' · ' + Hx('SayThisMonth5h4l', "this month") + '</summary><div class="pftable rttab"><table><thead><tr><th scope="col">' + Hx('SayProperty', "Property") + '</th><th scope="col">' + Hx('SayConnectedThrough', "Connected through") + '</th><th scope="col" class="num">' + Hx('SayRate', "Rate") + '</th><th scope="col" class="num">' + Hx('SayGenieOn', "Genie on") + '</th><th scope="col" class="num">' + Hx('SayIncome', "Income") + '</th><th scope="col" class="num">' + Hx('SayFee', "Fee") + '</th></tr></thead><tbody>'
