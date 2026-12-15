@@ -2626,6 +2626,14 @@ const api = {
   // One post, with the lists of its own menu (see below). `tab` is an entry's handle, as in ?links=Quotes.
   async post(site, tag, me, tab, before, only) {
     const mine = me ? me.id : 0, admin = !!me && isAdmin(me);
+    // A post's id in place of its hashtag (/7687579): it leads to the post's own address (Shervin, 15 December 2026,
+    // 11:46 am). A hashtag always holds a letter, so a number is never one. A post the reader may not open is not named:
+    // its hashtag could say what it is about, and ids are easy to count through.
+    if (/^\d{1,18}$/.test(String(tag))) {
+      const [byId] = await q(`SELECT p.hashtag, p.creator, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.posts p WHERE p.id = $1`, [tag, LIMITS]);
+      if (!byId) return null;
+      return byId.open || byId.granted || Number(byId.creator) === mine || admin ? { moved: byId.hashtag } : { locked: true, hashtag: String(tag) };
+    }
     const [p] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag, LIMITS]);
     if (!p) {                                                                       // a hashtag it had before; or the old address of an app, whose user was renamed
       const now = await formerly('#', tag); if (now) return { moved: now };
@@ -3011,6 +3019,9 @@ const api = {
   // member themselves, and the members in ADMINS, see every entry. The entry that opens first is the ledger's to say
   // (@SourceLoadingOrder), then the first that holds something. `tab` is an entry's handle.
   async user(site, handle, me, tab, before, only) {
+    // A user's id in place of its handle (/@43017): it leads to the user's own address (Shervin, 15 December 2026,
+    // 11:46 am). A handle always holds a letter, so a number is never one.
+    if (/^\d{1,18}$/.test(String(handle))) { const [byId] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [handle]); return byId ? { moved: byId.handle } : null; }
     const [u] = await q(`SELECT id, handle, name, cover, bio, creator FROM mench.users WHERE lower(handle) = lower($1)`, [handle]);
     if (!u) { const now = await formerly('@', handle); return now ? { moved: now } : null; }      // a handle it had before: the page goes on to the one it has now
     typeTree = await pub.types(q);
