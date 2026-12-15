@@ -101,10 +101,12 @@
   }
   /* The users that share an email or a phone number, merged group by group into the one with the most links (Shervin, 13
      December 2026: "so I can approve their merger into their most prominent user"; 15 December: "make sure they're unified
-     and unique"). Every group is ticked; one unticked stays as it is. The button asks first, then sends the ticked groups
+     and unique"). Every group of two or three is ticked, and a larger one is not (more often a shared line than one person); one unticked stays as it is. The button asks first, then sends the ticked groups
      twenty at a time and says how far it has got; a user that may not be merged is named with why. */
   const mgGroupsBar = x => '<div class="mgbar"><button type="button" class="btn bad" data-mergegroups>' + icon('check') + '<span>' + Hx('SayMergeTheTickedGroups', "Merge the ticked groups") + '</span></button>'
-    + '<span class="dim small" data-mgticked>' + Hx('SayGroupsTickedUsers3j4n', "{} groups ticked, {} users", n(x.rows.length), n(x.users.reduce((a, b) => a + b, 0))) + '</span><p class="mgprog" data-mgprog aria-live="polite" hidden></p></div>';
+    + '<span class="dim small" data-mgticked>' + Hx('SayGroupsTickedUsers3j4n', "{} groups ticked, {} users", n(x.users.filter(k => k <= 3).length), n(x.users.filter(k => k <= 3).reduce((a, b) => a + b, 0))) + '</span>'
+    + (x.users.some(k => k > 3) ? '<p class="dim small mgbig">' + Hx('SayGroupsOfFourOrMoreUsersStartUntickedManyPeop9pl2', "Groups of four or more users start unticked: many people sharing one number or address is more often a shared line than one person. Tick one to merge it.") + '</p>' : '')
+    + '<p class="mgprog" data-mgprog aria-live="polite" hidden></p></div>';
   const mgTicked = () => [...document.querySelectorAll('[data-mgkeep]')].filter(i => i.checked);
   const mgSay = () => { const t = mgTicked(), out = document.querySelector('[data-mgticked]'); if (out) out.textContent = Tx('SayGroupsTickedUsers3j4n', "{} groups ticked, {} users", n(t.length), n(t.reduce((a, i) => a + Number(i.dataset.mgsize || 0), 0))); };
   document.addEventListener('change', e => {

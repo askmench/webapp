@@ -92,8 +92,8 @@
       // a further table of the same report, under a heading of its own (the users that share an email or a phone number)
       + (r.sections || []).map(x => '<section class="rsec"><h2>' + esc(x.title) + '</h2>' + (x.note ? '<p class="hint pad">' + esc(x.note) + '</p>' : '')
         + (x.merge && x.rows.length ? mgGroupsBar(x) : '')
-        + (x.rows.length ? '<div class="utw"><table class="utab rtab"><thead><tr>' + (x.merge ? '<th scope="col" class="mgtickc"><input type="checkbox" data-mgall checked aria-label="' + esc(Tx('SayTickEveryGroup', "Tick every group")) + '"></th>' : '') + x.cols.map(c => '<th scope="col">' + esc(c) + '</th>').join('') + '</tr></thead><tbody>'
-          + x.rows.map((row, r) => '<tr>' + (x.merge ? '<td class="mgtickc"><input type="checkbox" data-mgkeep="' + esc(x.keys[r]) + '" data-mgsize="' + esc(x.users[r]) + '" checked aria-label="' + esc(Tx('SayMergeThisGroup', "Merge this group")) + '"></td>' : '') + row.map((c, i) => i === 0 ? '<th scope="row">' + cell(c) + '</th>' : '<td>' + cell(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : '') + '</section>').join('');
+        + (x.rows.length ? '<div class="utw"><table class="utab rtab"><thead><tr>' + (x.merge ? '<th scope="col" class="mgtickc"><input type="checkbox" data-mgall' + (x.users.every(k => k <= 3) ? ' checked' : '') + ' aria-label="' + esc(Tx('SayTickEveryGroup', "Tick every group")) + '"></th>' : '') + x.cols.map(c => '<th scope="col">' + esc(c) + '</th>').join('') + '</tr></thead><tbody>'
+          + x.rows.map((row, r) => '<tr>' + (x.merge ? '<td class="mgtickc"><input type="checkbox" data-mgkeep="' + esc(x.keys[r]) + '" data-mgsize="' + esc(x.users[r]) + '"' + (x.users[r] <= 3 ? ' checked' : '') + ' aria-label="' + esc(Tx('SayMergeThisGroup', "Merge this group")) + '"></td>' : '') + row.map((c, i) => i === 0 ? '<th scope="row">' + cell(c) + '</th>' : '<td>' + cell(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : '') + '</section>').join('');
   }
   document.addEventListener('submit', e => {
     const f = e.target; if (!f.matches('[data-report]')) return;

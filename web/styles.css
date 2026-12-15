@@ -607,6 +607,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .46); }
 .mgbar .btn { display: inline-flex; align-items: center; gap: 6px; }
 .mgbar .btn svg, .mgbar .btn i { width: 14px; height: 14px; font-size: 14px; }
 .mgprog { flex-basis: 100%; margin: 0; font-weight: 500; }
+.mgbig { flex-basis: 100%; margin: 0; }
 .mgtickc { width: 34px; text-align: center; }
 .mgtickc input { width: 16px; height: 16px; cursor: pointer; }
 
