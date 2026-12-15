@@ -4928,7 +4928,6 @@ button.automore:hover { background: none; }
 .cftab thead th { position: sticky; top: 0; z-index: 2; font-weight: 600; vertical-align: bottom; cursor: pointer; }
 .cftab thead th:hover { background: var(--soft); }
 .cftab thead th small { display: block; color: var(--muted); font-weight: 500; font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.cftab .cfn { display: block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 .cftab .cford { margin-left: 4px; font-style: normal; color: var(--blue); }
 .cftab .cfl { position: sticky; left: 0; z-index: 1; min-width: 150px; max-width: 210px; overflow: hidden; text-overflow: ellipsis; box-shadow: 1px 0 0 var(--line); }
 .cftab thead th.cfl { z-index: 3; }
@@ -4936,9 +4935,21 @@ button.automore:hover { background: none; }
 .cftab tbody th.cfl button:hover { color: var(--blue); text-decoration: underline; }
 .cftab tr.cfunit th.cfl { padding-left: 20px; }
 .cftab tr.cfunit th.cfl button { font-weight: 500; }
-.cftab td.cfc { max-width: 170px; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.cftab td.cfc.up { color: var(--muted); }
-.cftab td.cfc .cfmore { font-style: normal; color: var(--muted); }
+/* a field's column: narrow and fixed, its name on its side reading upward (Shervin, 15 December 2026, 8:28 am: "inverted
+   vertically ... a very small fixed width ... a really small blob, and that way, a lot more columns can fit") */
+.cftab thead th.cfh { width: 28px; min-width: 28px; max-width: 28px; padding: 8px 0; text-align: center; }
+.cftab thead th.cfh .cfv { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); max-height: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.2; }
+.cftab thead th.cfh .cfv small { display: inline; font-size: 11px; color: var(--muted); font-weight: 500; }
+.cftab thead th.cfh.hot, .cftab thead th.cfh:hover { background: var(--soft); color: var(--blue); }
+.cftab td.cfc { width: 28px; min-width: 28px; max-width: 28px; padding: 0; text-align: center; vertical-align: middle; cursor: pointer; }
+.cftab td.cfc .cfdot { display: inline-block; width: 14px; height: 10px; border-radius: 4px; background: var(--blue); opacity: .75; vertical-align: middle; transition: transform .08s; }
+.cftab td.cfc.up .cfdot { background: none; box-shadow: inset 0 0 0 1.5px var(--blue); opacity: .6; }
+.cftab td.cfc:hover .cfdot, .cftab td.cfc:focus-visible .cfdot { opacity: 1; transform: scale(1.3); }
+.cftip { position: fixed; z-index: 60; max-width: 320px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); box-shadow: 0 8px 28px rgba(0, 0, 0, .18); font-size: 12.5px; line-height: 1.45; pointer-events: none; }
+.cftip[hidden] { display: none; }
+.cftip b { display: block; }
+.cftip small { display: block; color: var(--muted); font-size: 11.5px; }
+.cftip .cftv { margin: 6px 0; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: hidden; }
 .cftab tbody tr:hover > * { background: var(--soft); }
 .cftab td.cfc:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }

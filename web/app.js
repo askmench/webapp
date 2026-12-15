@@ -9305,7 +9305,7 @@
   function cfBar(r) {
     const full = r.fields.filter(f => f.n).length, none = r.fields.length - full, vals = r.rows.reduce((s, x) => s + x.cells.filter(c => c && !c.up).length, 0);
     return '<div class="cfhead"><p>' + Hx('SayListingsGenieIsOnForAndCustomFieldsThatHoldV509b', "{} listings Genie is on for, and {} custom fields that hold {} values.", '<b>' + n(r.rows.length) + '</b>', '<b>' + n(full) + '</b>', '<b>' + n(vals) + '</b>')
-      + '<small class="dim">' + Hx('SayEachCellIsTheNewestValueOnMenchAsBroughtItIn74rs', "Each cell is the newest value on Mench, as {} brought it in. Gray: a room's multi-unit's value.", esc(r.connections.map(c => c.name).join(', '))) + '</small></p></div>'
+      + '<small class="dim">' + Hx('SayEachBlobIsTheNewestValueOnMenchAsBroughtItIn64au', "Each blob is the newest value on Mench, as {} brought it in: rest the pointer on it to read it, press it for the whole of it. An outlined blob is a room's multi-unit's value.", esc(r.connections.map(c => c.name).join(', '))) + '</small></p></div>'
       + '<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input class="field" id="cfq" type="search" value="' + esc(cf.q) + '" placeholder="' + esc(Tx('SayListingOrValue', "Listing or value")) + '" aria-label="' + esc(Tx('SaySearchTheListingsAndTheirValues', "Search the listings and their values")) + '"></div>'
       + (none ? '<div class="pfrow"><button type="button" class="pfchip" data-cfempty aria-pressed="' + cf.empty + '">' + esc(cfEmptySaid(none)) + '</button></div>' : '') + '</div>';
   }
@@ -9317,16 +9317,35 @@
       rows = rows.slice().sort((a, b) => (val(a) === null) - (val(b) === null) || cf.dir * String(val(a) || '').localeCompare(String(val(b) || ''), undefined, { numeric: true, sensitivity: 'base' })); }
     const mark = i => cf.sort === i ? '<i class="cford">' + (cf.dir > 0 ? '↑' : '↓') + '</i>' : '';
     const head = '<thead><tr><th scope="col" class="cfl" data-cfsort="-1" title="' + esc(Tx('SayBackToTheListingsOrder0km7', "Back to the listings' order")) + '">' + esc(W('Listings')) + ' <small>' + n(rows.length) + '</small></th>'
-      + cols.map(i => { const f = r.fields[i]; return '<th scope="col" data-cfsort="' + i + '" title="' + esc(['@' + f.h, ...f.as.map(a => '@' + a.conn + (a.name ? ': ' + a.name : ''))].join('\n')) + '"><span class="cfn">' + esc(f.name) + mark(i) + '</span><small>' + n(f.n) + '</small></th>'; }).join('') + '</tr></thead>';
+      + cols.map(i => { const f = r.fields[i]; return '<th scope="col" class="cfh" data-cfsort="' + i + '" title="' + esc([f.name, Tx('SayListings8f6b', "{} listings", n(f.n)), '@' + f.h, ...f.as.map(a => '@' + a.conn + (a.name ? ': ' + a.name : ''))].join('\n')) + '"><span class="cfv">' + esc(f.name) + ' <small>' + n(f.n) + '</small>' + mark(i) + '</span></th>'; }).join('') + '</tr></thead>';
     const cell = (x, i) => { const c = x.cells[i];
       if (!c) return '<td class="cfc none"></td>';
-      const lines = cfLine(c.v), said = c.v + '\n\n' + Tx('SayWritten0fnm', "Written {}", tmStamp(c.at)) + (c.up ? ' · ' + Tx('SayOnItsMultiUnit82d6', "on its multi-unit {}", x.parent) : '');
-      return '<td class="cfc' + (c.up ? ' up' : '') + '" data-cfcell="' + esc(x.h) + ':' + i + '" tabindex="0" title="' + esc(said) + '">' + esc(lines[0] || c.v) + (lines.length > 1 ? '<i class="cfmore">…</i>' : '') + '</td>'; };
+      return '<td class="cfc' + (c.up ? ' up' : '') + '" data-cfcell="' + esc(x.h) + ':' + i + '" tabindex="0" aria-label="' + esc(r.fields[i].name + ': ' + (cfLine(c.v)[0] || c.v)) + '"><i class="cfdot"></i></td>'; };
     return (rows.length ? '<div class="cfbox"><table class="cftab">' + head + '<tbody>' + rows.map(x => '<tr' + (x.multi ? ' class="cfmulti"' : x.parent ? ' class="cfunit"' : '') + '><th scope="row" class="cfl"><button type="button" data-cfone="' + esc(x.h) + '" title="' + esc([x.t, x.parent, ...x.src].filter(Boolean).join(' · ')) + '">' + esc(x.t) + '</button></th>'
         + cols.map(i => cell(x, i)).join('') + '</tr>').join('') + '</tbody></table></div>'
       : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No listing fits.")));
   }
   const cfRedraw = () => { const out = $('cfout'); if (out && cf.data) { const box = out.querySelector('.cfbox'), at = box ? [box.scrollLeft, box.scrollTop] : null; out.innerHTML = cfGrid(cf.data); const nb = out.querySelector('.cfbox'); if (nb && at) { nb.scrollLeft = at[0]; nb.scrollTop = at[1]; } } };
+  // the value a blob holds, shown beside it where the pointer rests (or the keyboard is): the field, the listing, the value,
+  // and when it was written; its column's head is lit, since the names stand on their side
+  function cfTip(td) {
+    let tip = $('cftip');
+    document.querySelectorAll('.cftab th.hot').forEach(t => t.classList.remove('hot'));
+    const r = cf.data, key = td && td.dataset.cfcell, at = key ? key.lastIndexOf(':') : -1, x = r && key ? r.rows.find(y => y.h === key.slice(0, at)) : null, i = Number(key ? key.slice(at + 1) : -1), f = r && r.fields[i], c = x && x.cells[i];
+    if (!c || !f) { if (tip) tip.hidden = true; return; }
+    const th = td.closest('table').querySelector('thead th[data-cfsort="' + i + '"]'); if (th) th.classList.add('hot');
+    if (!tip) { tip = document.createElement('div'); tip.id = 'cftip'; tip.className = 'cftip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
+    tip.innerHTML = '<b>' + esc(f.name) + '</b><small>' + esc(x.t) + (c.up ? ' · ' + esc(Tx('SayItsMultiUnitsValue6fik', "its multi-unit's value")) : '') + '</small><div class="cftv">' + esc(c.v) + '</div><small>' + esc(Tx('SayWritten0fnm', "Written {}", tmStamp(c.at))) + '</small>';
+    tip.hidden = false;
+    const b = td.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    let left = b.right + 8, top = b.top - 6;
+    if (left + w > innerWidth - 8) left = b.left - w - 8;
+    if (top + h > innerHeight - 8) top = innerHeight - h - 8;
+    tip.style.left = Math.max(8, left) + 'px'; tip.style.top = Math.max(8, top) + 'px';
+  }
+  document.addEventListener('mouseover', e => { if (!e.target.closest || !document.querySelector('.pf.cfg')) { const t = $('cftip'); if (t) t.hidden = true; return; } cfTip(e.target.closest('[data-cfcell]')); });
+  document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('[data-cfcell]')) cfTip(e.target); });
+  document.addEventListener('scroll', () => { const t = $('cftip'); if (t && !t.hidden) cfTip(null); }, true);
   // one value, whole, in a window: the field, the listing, when it was written, and a way to copy it
   function cfOpen(key) {
     const r = cf.data; if (!r) return;
@@ -9337,7 +9356,7 @@
       + '<div class="cfwin"><p class="dim">' + esc(x.t) + (c.up ? ' · ' + esc(Tx('SayTheValueOfItsMultiUnit8nld', "the value of its multi-unit {}", x.parent)) : '') + '</p><pre class="cfval">' + esc(c.v) + '</pre>'
       + '<p class="dim">' + esc(Tx('SayWritten0fnm', "Written {}", tmStamp(c.at))) + ' · <a class="u" href="/@' + esc(f.h) + '">@' + esc(f.h) + '</a>' + (f.as.length ? ' · ' + esc(f.as.map(a => a.name ? a.conn + ': ' + a.name : a.conn).join(', ')) : '') + '</p></div>'
       + '<div class="dfoot"><span></span><span><button type="button" class="btn line" data-cfcopy>' + icon('copy') + ' ' + esc(Tx('SayCopy', "Copy")) + '</button> <button type="button" class="btn" data-close>' + esc(Tx('SayDone', "Done")) + '</button></span></div></div>';
-    document.body.appendChild(d); d.showModal();
+    cfTip(null); document.body.appendChild(d); d.showModal();
     d.addEventListener('click', async e => {
       if (e.target === d || e.target.closest('[data-close]')) return d.close();
       if (e.target.closest('[data-cfcopy]')) { try { await navigator.clipboard.writeText(c.v); toast(Tx('SayCopied', "Copied")); } catch (err) { toast(Tx('SayItCouldNotBeCopiedHere', "It could not be copied here")); } }
