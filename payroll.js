@@ -418,6 +418,19 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
       others: (team || []).filter(t => t.genie && !there.has(t.id)).map(t => ({ handle: t.handle, name: t.name, job: t.job, via: t.via })),
       off: (team || []).filter(t => !t.genie && t.via.some(h => conns.has(h))).length };
   }
+  // How many team users each project has, for the list of Projects, where they are counted with its members (Shervin, 15 December
+  // 2026, 8:25 am: team and members are one list). Null while the team is still being read from the connections.
+  async function teamCounts(me, pids) {
+    const k = await ids(), out = new Map(pids.map(p => [N(p), 0]));
+    if (!out.size) return out;
+    const team = await portfolio.teamUsers(me, 1500).catch(() => null);
+    if (!team) return null;
+    const hand = new Map();
+    if (k.ProjectTeamUser) for (const r of await q(`SELECT user_in, user_out, value FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [k.ProjectTeamUser, [...out.keys()]]))
+      hand.set(N(r.user_in) + ':' + N(r.user_out), String(r.value || '').toLowerCase());
+    for (const pid of out.keys()) out.set(pid, team.filter(t => { const mark = hand.get(pid + ':' + t.id) || ''; return t.genie && (mark === 'in' || (t.projects.includes(pid) && mark !== 'out')); }).length);
+    return out;
+  }
   // the left menu's number for Payroll: the people of the first payroll the member runs, once one is set
   const counted = new Map();
   async function count(me) {
@@ -438,6 +451,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
   }
   const forget = me => counted.delete(me.id);
 
-  return { page, act, loopRun, projectView, count, forget, ids, Say };
+  return { page, act, loopRun, projectView, teamCounts, count, forget, ids, Say };
 };
 Object.assign(module.exports, { periodOf, nextOf, beforeOf, payDaysOf, dayStarts, todayIn, codeOf, amountOf, FREQS });

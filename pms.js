@@ -457,7 +457,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     for (const r of rows.filter(r => r.belongs === true)) {
       const w = { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, creator: N(r.creator), site: r.site === true }, runs = await runs$(me, w), p = await peopleOf(at, w);
       // (the home site's own project stands for the whole platform: what an administrator shares with it, the platform itself uses)
-      list.push({ handle: w.handle, name: w.name, cover: w.cover, runs, ...(w.id === N(home) ? { everywhere: true } : {}), connections: conns.filter(c => (c.workspaces || []).includes(w.id)).length, members: p.members.length, people: p.members.slice(0, 40), asking: runs ? p.asking.slice(0, 40) : undefined });
+      list.push({ id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs, ...(w.id === N(home) ? { everywhere: true } : {}), connections: conns.filter(c => (c.workspaces || []).includes(w.id)).length, members: p.members.length, people: p.members.slice(0, 40), asking: runs ? p.asking.slice(0, 40) : undefined });
     }
     const asked = rows.filter(r => r.belongs !== true && r.asked === true).map(r => ({ handle: r.handle, name: r.name, cover: r.cover }));
     // to ask to join: workspaces found by their name

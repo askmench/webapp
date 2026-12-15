@@ -5203,6 +5203,14 @@ async function listingCustom(site, me, handle) {
 }
 // Checkout cleaning tasks kept in step with the reservations (checkout.js; Shervin, 14 December 2026, 10:42 pm), by a loop that references @CheckoutCleaningSync, or by hand
 const checkout = require('./checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, admins: ADMINS, members, log: m => console.log(m) });
+// The list of Projects, each with how many team users it has beside its members: one list of members in the app (Shervin, 15 December 2026, 8:25 am)
+async function projectsList(me, find) {
+  const r = await pms.workspaces(me, { find });
+  if (!r || !r.ok || !Array.isArray(r.list)) return r;
+  const counts = await payroll.teamCounts(me, r.list.filter(w => w.id).map(w => w.id)).catch(() => null);
+  r.list = r.list.map(({ id, ...w }) => (id && counts ? { ...w, team: counts.get(Number(id)) || 0 } : w));
+  return r;
+}
 // Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved (taskmapper.js; Shervin, 15 December 2026, 7:39 am)
 const taskMapper = require('./taskmapper')({ q, portfolio, tasks });
 // Payroll (payroll.js; Shervin, 14 December 2026, 4:37 and 4:44 pm): a project's payroll, period by period, from its people's tasks
@@ -7204,7 +7212,7 @@ http.createServer(async (req, res) => {
         : name === 'aichats' ? (!me ? { signin: true } : await aiChats(me, { before: arg('before'), n: arg('n') }))
         : name === 'mydata' ? (!me || me.viaKey ? { signin: true } : await (rest[0] === 'chats' ? myData.chats(me, { before: arg('before'), n: arg('n') }) : rest[0] === 'memory' ? myData.memory(site, me) : rest[0] === 'chat' ? myData.conversation(site, me, arg('post')) : myData.state(site, me)).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))
         : name === 'created' ? (!me ? { signin: true } : await createdBy(me, arg('before'), arg('n')))
-        : name === 'workspaces' ? (!me ? { signin: true } : rest[0] === 'project' ? await payroll.projectView(me, arg('project')) : await pms.workspaces(me, { find: arg('find') }))
+        : name === 'workspaces' ? (!me ? { signin: true } : rest[0] === 'project' ? await payroll.projectView(me, arg('project')) : await projectsList(me, arg('find')))
         : name === 'payroll' ? (!me ? { signin: true } : await payroll.page(me, { project: arg('project'), start: arg('start'), end: arg('end') }))
         : name === 'geniebilling' ? (!me ? { signin: true } : rest[0] === 'would' ? await genieBilling.would(site, me, { from: arg('from'), to: arg('to') }) : await genieBilling.overview(site, me, { company: arg('company') }))
         : name === 'loops' ? (!me ? { signin: true } : rest[0] === 'views' ? await loopViewsOf(me, arg('loop'), arg('only'), arg('before')) : rest[0] === 'of' ? await loopsOfApp(me, arg('app')) : await loopsOf(me))

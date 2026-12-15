@@ -8882,6 +8882,7 @@
      list of projects that I can add and choose from ... list all the projects in a tight, neat way"). A connection is given
      its projects when it is made, and here after; everyone in a project reads what its connections bring in. */
   const ws = { find: '', open: '' };
+  const wsOthers = new Map();      // by project: the team users it could take (the one Add box looks a name up among them)
   // One project's settings and people (pms.js project, payroll.js projectView). Who runs it changes them; everyone in it sees them.
   function wsPanel(p) {
     if (!p) return '<div class="wspanel"><p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p></div>';
@@ -8894,21 +8895,25 @@
     const roleOf = m => m.role === 'maker' ? '<span class="wsrole">' + Hx('SayMadeIt', "Made it") + '</span>'
       : can ? '<select data-wsrole="' + esc(m.handle) + '" data-ws="' + h + '" aria-label="' + Hx('SayRoleOf8h1x', "Role of {}", esc(m.name)) + '"><option value="admin"' + (m.role === 'admin' ? ' selected' : '') + '>' + Hx('SayAdministrator', "Administrator") + '</option><option value="member"' + (m.role === 'member' ? ' selected' : '') + '>' + Hx('SayMember', "Member") + '</option></select>'
       : '<span class="wsrole">' + (m.role === 'admin' ? Hx('SayAdministrator', "Administrator") : Hx('SayMember', "Member")) + '</span>';
-    const members = '<div class="wsgrp"><h3>' + Hx('SayMembers', "Members") + ' <small class="dim">' + n(p.members.length) + '</small></h3><ul class="wspeople">'
+    // One list of members (Shervin, 15 December 2026, 8:25 am: "I'm not sure what the difference is between team and members ...
+    // they should be the same ... a simple list where I get to see the current ones, remove them, or add new ones"): the Mench
+    // members placed in the project and the team users its connections brought in, together. One box adds either.
+    wsOthers.set(p.project.handle.toLowerCase(), p.others || []);
+    const takeOut = (attr, x) => can ? '<button type="button" class="btn small line" ' + attr + ' data-ws="' + h + '" data-name="' + esc(x.name) + '" data-wname="' + esc(p.project.name) + '">' + Hx('SayTakeOut', "Take out") + '</button>' : '';
+    const from = t => t.how === 'added' || !t.via.length ? '' : '<small class="dim">' + Hx('SayFrom372w', "from {}", esc(t.via.map(v => '@' + v).join(', '))) + '</small>';
+    const label = t => esc(t.name) + (p.others.filter(o => o.name.toLowerCase() === t.name.toLowerCase()).length > 1 ? ' @' + esc(t.handle) : '');
+    const members = '<div class="wsgrp"><h3>' + Hx('SayMembers', "Members") + ' <small class="dim">' + n(p.members.length + p.team.length) + '</small></h3><ul class="wspeople">'
       + p.members.map(m => '<li><span class="wsic">' + coverIcon(m.cover, 'user') + '</span><a href="/@' + esc(m.handle) + '">' + esc(m.name) + '</a><small class="dim">@' + esc(m.handle) + '</small><span class="wsgrow"></span>' + roleOf(m)
-        + (can && m.role !== 'maker' ? '<button type="button" class="btn small line" data-wsremove="' + esc(m.handle) + '" data-ws="' + h + '" data-name="' + esc(m.name) + '" data-wname="' + esc(p.project.name) + '">' + Hx('SayTakeOut', "Take out") + '</button>' : '') + '</li>').join('') + '</ul>'
-      + (can ? '<form class="wsform wsaddm" data-wsadd="' + h + '" autocomplete="off"><input name="member" maxlength="60" required placeholder="' + Hx('SayAMembersHandle6pd4', "A member's handle") + '" aria-label="' + Hx('SayHandleOfTheMemberToAdd', "Handle of the member to add") + '">'
-        + '<select name="role" aria-label="' + Hx('SayRole', "Role") + '"><option value="member">' + Hx('SayMember', "Member") + '</option><option value="admin">' + Hx('SayAdministrator', "Administrator") + '</option></select><button class="btn small">' + Hx('SayAdd', "Add") + '</button></form>'
-        + '<p class="hint">' + Hx('SayAdministratorsChangeThisProjectItsPeopleAndI0gyh', "Administrators change this project, its people and its payroll; members see them.") + '</p>' : '') + '</div>';
-    const how = t => t.how === 'added' ? Hx('SayAddedByHand5tqz', "added by hand") : Hx('SayFrom372w', "from {}", esc(t.via.map(v => '@' + v).join(', ')));
-    const team = '<div class="wsgrp"><h3>' + Hx('SayTeam', "Team") + ' <small class="dim">' + n(p.team.length) + '</small></h3>'
+        + (m.role !== 'maker' ? takeOut('data-wsremove="' + esc(m.handle) + '"', m) : '') + '</li>').join('')
+      + p.team.map(t => '<li><span class="wsic">' + icon('user') + '</span><a href="/@' + esc(t.handle) + '">' + esc(t.name) + '</a>' + (t.job ? '<small class="dim">' + esc(t.job) + '</small>' : '') + '<span class="wsgrow"></span>' + from(t)
+        + takeOut('data-wsteam="' + esc(t.handle) + '" data-on="false"', t) + '</li>').join('') + '</ul>'
       + (p.reading ? '<p class="dim">' + Hx('SayReadingYourTeamFromYourConnections37aq', "Reading your team from your connections…") + '</p>' : '')
-      + (p.team.length ? '<ul class="wspeople">' + p.team.map(t => '<li><span class="wsic">' + icon('user') + '</span><a href="/@' + esc(t.handle) + '">' + esc(t.name) + '</a>' + (t.job ? '<small class="dim">' + esc(t.job) + '</small>' : '') + '<span class="wsgrow"></span><small class="dim">' + how(t) + '</small>'
-        + (can ? '<button type="button" class="btn small line" data-wsteam="' + esc(t.handle) + '" data-on="false" data-ws="' + h + '" data-name="' + esc(t.name) + '" data-wname="' + esc(p.project.name) + '">' + Hx('SayTakeOut', "Take out") + '</button>' : '') + '</li>').join('') + '</ul>'
-        : !p.reading ? '<p class="dim">' + Hx('SayNoTeamUserYetTeamUsersComeInWithTheConnectio3cny', "No team user yet. Team users come in with the connections shared with this project, once Genie is on for them in People.") + '</p>' : '')
-      + (can && p.others.length ? '<label class="wsset"><span>' + Hx('SayAddATeamUser', "Add a team user") + '</span><select data-wsteamadd="' + h + '"><option value="">' + Hx('SayChoose6573', "Choose…") + '</option>' + p.others.map(t => '<option value="' + esc(t.handle) + '">' + esc(t.name) + (t.via.length ? ' (' + esc(t.via.map(v => '@' + v).join(', ')) + ')' : '') + '</option>').join('') + '</select></label>' : '')
-      + '<p class="hint">' + Hx('SayATeamUserGenieIsOnForIsInTheTeamOfEachProjec1me3', "A team user Genie is on for is in the team of each project their connection is shared with, and moves with it.") + (p.off ? ' ' + Hx('SayMoreHaveGenieOffTurnItOnIn1ad5', "{} more have Genie off: turn it on in {}.", n(p.off), '<a class="at" href="' + urlOf('people') + '">' + esc(W('People')) + '</a>') : '') + '</p></div>';
-    return '<div class="wspanel">' + defaults + members + team + '</div>';
+      + (can ? '<form class="wsform wsaddm" data-wsadd="' + h + '" autocomplete="off"><input name="member" maxlength="80" required list="wsdl-' + h + '" placeholder="' + Hx('SayAddAMemberANameOrAHandle797s', "Add a member: a name or a handle") + '" aria-label="' + Hx('SayNameOrHandleOfTheMemberToAdd', "Name or handle of the member to add") + '">'
+        + '<datalist id="wsdl-' + h + '">' + p.others.map(t => '<option value="' + label(t) + '">' + esc([t.job, t.via.map(v => '@' + v).join(', ')].filter(Boolean).join(' · ')) + '</option>').join('') + '</datalist><button class="btn small">' + Hx('SayAdd', "Add") + '</button></form>' : '')
+      + '<p class="hint">' + Hx('SayEveryoneHereSeesWhatThisProjectsConnectionsB0ifw', "Everyone here sees what this project's connections bring in and is on its payroll. The team users of a connection shared with it join by themselves once Genie is on for them.")
+      + (p.off ? ' ' + Hx('SayMoreHaveGenieOffTurnItOnIn1ad5', "{} more have Genie off: turn it on in {}.", n(p.off), '<a class="at" href="' + urlOf('people') + '">' + esc(W('People')) + '</a>') : '')
+      + (can ? ' ' + Hx('SayAdministratorsChangeTheProjectItsMembersAndI07fg', "Administrators change the project, its members and its payroll.") : '') + '</p></div>';
+    return '<div class="wspanel">' + defaults + members + '</div>';
   }
   document.addEventListener('click', async e => {
     if (!e.target.closest) return;
@@ -8916,7 +8921,7 @@
     const rm = e.target.closest('[data-wsremove]'), out = e.target.closest('[data-wsteam]'), btn = rm || out; if (!btn) return;
     e.preventDefault();
     // taking someone out is asked once more
-    if (!(await sure(Tx('SayTakeOutOf6zo0', "Take {} out of {}?", btn.dataset.name, btn.dataset.wname), Tx('SayTakeThemOut', "Take them out"), rm ? Tx('SayTheyStopSeeingWhatItsConnectionsBringInAndLe9oep', "They stop seeing what its connections bring in, and leave its payroll.") : Tx('SayTheyLeaveItsTeamAndItsPayrollTheirConnection6f2f', "They leave its team and its payroll. Their connection stays shared.")))) return;
+    if (!(await sure(Tx('SayTakeOutOf6zo0', "Take {} out of {}?", btn.dataset.name, btn.dataset.wname), Tx('SayTakeThemOut', "Take them out"), rm ? Tx('SayTheyStopSeeingWhatItsConnectionsBringInAndLe9oep', "They stop seeing what its connections bring in, and leave its payroll.") : Tx('SayTheyLeaveThisProjectAndItsPayrollTheirConnec065n', "They leave this project and its payroll. Their connection stays shared.")))) return;
     btn.disabled = true;
     const r = await post('/api/workspaces', rm ? { do: 'remove', workspace: btn.dataset.ws, member: btn.dataset.wsremove, confirmed: true } : { do: 'team', workspace: btn.dataset.ws, person: btn.dataset.wsteam, on: false, confirmed: true }).catch(() => null);
     if (!r || !r.ok) { btn.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
@@ -8930,12 +8935,14 @@
     const body = set ? { do: 'settings', workspace: set.dataset.ws, [set.dataset.wssetting]: set.value } : role ? { do: 'role', workspace: role.dataset.ws, member: role.dataset.wsrole, role: role.value } : { do: 'team', workspace: add.dataset.wsteamadd, person: add.value, on: true };
     const r = await post('/api/workspaces', body).catch(() => null);
     if (!r || !r.ok) { el.disabled = false; toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return render(); }
-    toast(set ? Tx('SaySaved', "Saved") : role ? Tx('SayRoleChanged', "Role changed") : Tx('SayAddedToTheTeam', "Added to the team")); wsSeen = null; render();
+    toast(set ? Tx('SaySaved', "Saved") : role ? Tx('SayRoleChanged', "Role changed") : Tx('SayAdded', "Added")); wsSeen = null; render();
   });
   document.addEventListener('submit', async e => {
     const f = e.target.closest && e.target.closest('[data-wsadd]'); if (!f) return;
     e.preventDefault(); const b = f.querySelector('button'); b.disabled = true;
-    const r = await post('/api/workspaces', { do: 'add', workspace: f.dataset.wsadd, member: f.elements.member.value.trim(), role: f.elements.role.value }).catch(() => null);
+    const v = f.elements.member.value.trim(), low = v.replace(/^@/, '').toLowerCase(), others = wsOthers.get(String(f.dataset.wsadd).toLowerCase()) || [];
+    const t = others.find(x => x.handle.toLowerCase() === low || v.toLowerCase().endsWith(' @' + x.handle.toLowerCase())) || others.find(x => x.name.toLowerCase() === v.toLowerCase());
+    const r = await post('/api/workspaces', t ? { do: 'team', workspace: f.dataset.wsadd, person: t.handle, on: true } : { do: 'add', workspace: f.dataset.wsadd, member: v, role: 'member' }).catch(() => null);
     if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
     toast(Tx('SayAdded', "Added")); wsSeen = null; render();
   });
@@ -8953,7 +8960,8 @@
     // minimize, where you naturally expand into the settings"): its picture, its name, how many members and connections, who
     // asks to join, and a chevron on the right. Opened, it shows its people, its settings and team, and who asks to join.
     const row = w => {
-      const meta = [w.personal ? Tx('SayJustYou271x', "just you") : w.members === 1 ? Tx('Say1Member437x', "1 member") : Tx('SayMembers2ptg', "{} members", n(w.members)),
+      const all = w.members + (w.team || 0);      // its members and the team users of its connections, one list (15 December 2026)
+      const meta = [w.personal ? Tx('SayJustYou271x', "just you") : all === 1 ? Tx('Say1Member437x', "1 member") : Tx('SayMembers2ptg', "{} members", n(all)),
         w.connections === 1 ? Tx('Say1Connection6h2b', "1 connection") : Tx('SayConnections8lre', "{} connections", n(w.connections))];
       const on = !w.personal && ws.open === w.handle, asks = (w.asking || []).length;
       const what = w.runs ? Tx('SaySettingsAndPeople', "Settings and people") : Tx('SayPeople', "People");
