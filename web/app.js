@@ -7046,7 +7046,18 @@
       const cap = (k, h) => { const c = B.caps[k], s = B.spent[k], at = c ? Math.round(s / c * 100) : 0;
         return '<div class="ubud"><span class="ubn" data-glance="@' + esc((word(h) || {}).handle || h) + '">' + pic(h, 'gauge-high') + '<b>' + esc(W(h)) + '</b></span><span class="ubv">' + cash(s) + (c ? ' / ' + cash(c) : '') + '</span>'
           + (c ? '<span class="ubar' + (s >= c ? ' over' : s >= c * 0.8 ? ' near' : '') + '" role="img" aria-label="' + at + '%"><i style="width:' + Math.min(100, at) + '%"></i></span>' : '<small class="dim">' + Hx('SayNoLimit', "No limit") + '</small>') + '</div>'; };
-      const G = B && B.rules ? B.rules : null, budgetBars = !B ? '' : '<div class="aibars">' + cap('day', 'AIBudgetDaily') + cap('month', 'AIBudgetMonthly') + '</div>';
+      /* The limits on one app and one model (Shervin, 13 December 2026, 2:35 pm, written 15 December): every app the member
+         connected and every model that answered them in the last 30 days, what each cost in those 30 days, and a box for
+         the most it may. Named as the ledger names the two types of link that keep them (@AIAppBudget, @AIModelBudget).
+         Apply Changes saves a box changed with the rest. Empty: no limit. */
+      const L = B && B.limits ? B.limits : null;
+      const limRow = (x, pict) => { const c = x.cap, at = c ? Math.round(x.spent / c * 100) : 0;
+        return '<div class="ulim"><span class="ubn" data-glance="@' + esc(x.handle) + '">' + coverIcon(x.cover, pict) + '<b>' + esc(x.name) + '</b></span><span class="ubv">' + cash(x.spent) + (c ? ' / ' + cash(c) : '') + '</span>'
+          + (c ? '<span class="ubar' + (x.spent >= c ? ' over' : x.spent >= c * 0.8 ? ' near' : '') + '" role="img" aria-label="' + at + '%"><i style="width:' + Math.min(100, at) + '%"></i></span>' : '<span></span>')
+          + '<input class="field" type="number" min="0" step="any" inputmode="decimal" data-ailimit="' + esc(x.handle) + '" data-was="' + esc(c ? String(c) : '') + '" value="' + esc(c ? String(c) : '') + '" placeholder="' + Hx('SayNoLimit', "No limit") + '" aria-label="' + esc(x.name) + '"></div>'; };
+      const limPart = (type, list, pict) => !type || !list.length ? '' : '<div class="ulims"><h3 class="ulh"><span data-glance="@' + esc(type.handle) + '">' + coverIcon(type.cover, pict) + ' ' + esc(type.name) + '</span><small class="dim">' + Hx('SayTheLast30Days0qm1', "the last 30 days") + '</small></h3>' + list.map(x => limRow(x, pict)).join('') + '</div>';
+      const limitParts = !L ? '' : limPart(L.app, L.apps || [], 'robot') + limPart(L.model, L.models || [], 'microchip');
+      const G = B && B.rules ? B.rules : null, budgetBars = !B ? '' : '<div class="aibars">' + cap('day', 'AIBudgetDaily') + (B.caps.week !== undefined ? cap('week', 'AIBudgetWeekly') : '') + cap('month', 'AIBudgetMonthly') + '</div>' + limitParts;
       const val = (field, value) => '<span class="ubo"><span data-glance="@' + esc((word(field) || {}).handle || field) + '">' + esc(W(field)) + '</span> <b>' + value + '</b></span>';
       const opt = (field, option) => '<span class="ubo"><span data-glance="@' + esc((word(field) || {}).handle || field) + '">' + esc(W(field)) + '</span> <b data-glance="@' + esc((word(option) || {}).handle || option) + '">' + pic(option, 'check') + esc(W(option)) + '</b></span>';
       const summary = !B ? '' : '<section class="uhar"><h2 class="sec"><span data-glance="@' + esc(B.profile.handle) + '">' + coverIcon(B.profile.cover, 'gauge-high') + ' ' + esc(B.profile.name) + '</span>'
@@ -7120,7 +7131,7 @@
               + (a.billed || []).map(b => '<span>' + Hx('SayFor6xk3', "for {}", '<a href="/@' + esc(b.handle) + '" data-glance="@' + esc(b.handle) + '">' + esc(b.name) + '</a>') + '</span>').join('') + '</div>'
           + (why(a).length ? '<details class="utd"><summary>' + why(a).map(([k]) => '<span>' + esc(k) + '</span>').join('') + '</summary>' + why(a).map(([k, v]) => '<p class="utw1"><b>' + esc(k) + '</b> ' + esc(v) + '</p>').join('') + '</details>' : '') + '</li>').join('') + '</ul>';
       const TROUBLE = { credit: Hx('SayOutOfCredit7esj', "out of credit"), busy: Hx('SayTakingNoMoreRequests5yt4', "taking no more requests"), key: Hx('SayItsKeyWasRefused1bsx', "its key was refused"), empty: Hx('SayAnEmptyAnswer7rg4', "an empty answer"), batch: Hx('SayItsBatchDidNotComeBack2z0y', "its batch did not come back"), error: Hx('SayAnError2pk5', "an error") };
-      const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent' };      // stopped by a rule of the member's own: named as the ledger names the rule
+      const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget' };      // stopped by a rule of the member's own: named as the ledger names the rule
       const lost = !TR.failed.length ? '' : '<h2 class="sec"><span>' + esc(W('FailedAnswer')) + '</span><small class="dim">' + n(TR.failed.length) + '</small></h2><ul class="utr">'
         + TR.failed.map(x => '<li><div class="utr1"><a class="utq" href="/' + esc(x.question) + '">#' + esc(x.question) + '</a><span class="utm">' + esc(x.model) + (x.app ? (x.model ? ' · ' : '') + '<a href="/@' + esc(x.app) + '" data-glance="@' + esc(x.app) + '">' + esc(x.appName) + '</a>' : '') + '</span><time class="dim">' + esc(when(x.at)) + '</time></div><div class="utr2"><span class="ufail">' + (RULE[x.why] ? esc(W(RULE[x.why])) : TROUBLE[x.why] || TROUBLE.error) + '</span></div></li>').join('') + '</ul>';
       // a stretch of up to three months is laid out by its days, a longer one (and everything) by its months
@@ -8154,7 +8165,9 @@
      address (the user's handle, name, picture and description go as they are, so only the profile changes). Answers that
      would be given up are named and asked about once, as the editor asks. */
   let aisetUser = null;
-  const aisetDirty = f => { const b = f.querySelector('.aisave [type=submit]'), c = dpRead(f); if (b) b.disabled = !c; const s = f.querySelector('.aisaid'); if (s && c) s.textContent = ''; return c; };
+  // the limits on one app or one model whose boxes were changed: [{ to, value }]
+  const aisetLimits = f => [...f.querySelectorAll('[data-ailimit]')].filter(i => i.value.trim() !== i.dataset.was).map(i => ({ to: i.dataset.ailimit, value: i.value.trim() }));
+  const aisetDirty = f => { const b = f.querySelector('.aisave [type=submit]'), c = dpRead(f) || (aisetLimits(f).length ? {} : null); if (b) b.disabled = !c; const s = f.querySelector('.aisaid'); if (s && c) s.textContent = ''; return c; };
   function aisetReady() {
     const f = document.querySelector('form[data-aiset]'); if (!f) return;
     f.querySelectorAll('.dpo input[type=radio]').forEach(x => { if (x.checked) x.dataset.held = '1'; });      // a chosen answer pressed again is let go, as in the editor
@@ -8165,18 +8178,27 @@
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches || !f.matches('form[data-aiset]')) return;
     e.preventDefault();
-    const btn = f.querySelector('.aisave [type=submit]'), said = f.querySelector('.aisaid'), changed = dpRead(f), u = aisetUser;
-    if (!changed || !u || String(u.id) !== f.dataset.aiset) return;
+    const btn = f.querySelector('.aisave [type=submit]'), said = f.querySelector('.aisaid'), changed = dpRead(f), limits = aisetLimits(f), u = aisetUser;
+    if ((!changed && !limits.length) || !u || String(u.id) !== f.dataset.aiset) return;
     btn.disabled = true;
     const body = { handle: u.handle, name: u.name, cover: u.cover, bio: u.bio, profile: changed };
     try {
-      let r = await post('/api/manage/user/' + encodeURIComponent(u.id), body);
-      if (!r.ok && r.ask) {                                   // answers were given up: named, and asked once more before they are taken off the ledger
-        if (!(await sure(r.ask.join(' · '), W('Unlink')))) { btn.disabled = false; return; }
-        r = await post('/api/manage/user/' + encodeURIComponent(u.id), { ...body, profile: { ...changed, sure: true } });
+      let chains = 0;
+      if (changed) {
+        let r = await post('/api/manage/user/' + encodeURIComponent(u.id), body);
+        if (!r.ok && r.ask) {                                 // answers were given up: named, and asked once more before they are taken off the ledger
+          if (!(await sure(r.ask.join(' · '), W('Unlink')))) { btn.disabled = false; return; }
+          r = await post('/api/manage/user/' + encodeURIComponent(u.id), { ...body, profile: { ...changed, sure: true } });
+        }
+        if (!r.ok) { btn.disabled = false; if (said) said.textContent = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); return; }
+        chains += r.chains || 0;
       }
-      if (!r.ok) { btn.disabled = false; if (said) said.textContent = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); return; }
-      toast(r.chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed"));
+      for (const l of limits) {                               // each limit on one app or one model, as its box says (empty: none)
+        const r = await post('/api/ai/limit', l);
+        if (!r.ok) { btn.disabled = false; if (said) said.textContent = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); return; }
+        chains += r.chains || 0; const box = f.querySelector('[data-ailimit="' + CSS.escape(l.to) + '"]'); if (box) box.dataset.was = l.value;
+      }
+      toast(chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed"));
       const y = window.scrollY; await render(); window.scrollTo(0, y);      // read again, so every figure above stands as now saved
     } catch (err) { btn.disabled = false; if (said) said.textContent = Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); }
   });

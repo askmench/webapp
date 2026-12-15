@@ -596,7 +596,7 @@ function ownAddress(who) {
   return svc;
 }
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, openBody = async row => row.body, acts = null, pms = null, freeHandle, scores = null, admins = () => [], log = () => {} }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, openBody = async row => row.body, acts = null, pms = null, freeHandle, scores = null, admins = () => [], log = () => {}, alert = null }) => {      // alert(site, me, rows): a spend alert, emailed (server.js)
   const { Say } = pub;
   class Refuse extends Say {}
   // what an AI is told beyond the post it answers: its member's instructions, skills, memory and knowledge, each a post (brief.js)
@@ -2030,7 +2030,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const set = await harnessOf(me), f = await fields(), b = await budgetOf(me, f, set);
     if (b.state === 'spent' && set.over === 'stop') {
       for (const r of [...ready, ...makers, ...(auto ? [{ app: auto }] : [])]) last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: await spentSays(b), budget: true });
-      log('[ai] nothing was asked for #' + p.hashtag + ': member ' + me.id + ' has spent their AI budget for ' + (b.which === 'day' ? '24 hours' : '30 days'));
+      log('[ai] nothing was asked for #' + p.hashtag + ': member ' + me.id + ' has spent their AI budget for ' + (b.which === 'day' ? '24 hours' : b.which === 'week' ? '7 days' : '30 days'));
       return [];
     }
     let tree = null;
@@ -2132,7 +2132,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // @VideoPrice (a second), or by the token for a picture model priced that way; their cost is added to the answer's.
   const FIELD = { input: 'inputtokens', output: 'outputtokens', app: 'aiusage', inPrice: 'inputprice', outPrice: 'outputprice', image: 'imagesmade', video: 'videoseconds', imgPrice: 'imageprice', vidPrice: 'videoprice', search: 'websearches', searchPrice: 'websearchprice', usd: 'usdollars', time: harness.BORN.seconds, rounds: harness.BORN.rounds,
     cached: 'cachedinputtokens', wrote: 'cachewritetokens', cachedPrice: 'cachedinputprice', writePrice: 'cachewriteprice',
-    auto: harness.BORN.auto, batch: harness.BORN.batch, team: harness.BORN.team, flow: harness.BORN.flow, runs: harness.BORN.runs, sandbox: harness.BORN.sandbox, rank: harness.BORN.rank, things: harness.BORN.things, fell: harness.BORN.fallback, dayCap: harness.BORN.day, monthCap: harness.BORN.month, overCap: harness.BORN.spent }, CURRENCIES = 26661;      // @PaymentCurrency lists the currencies
+    auto: harness.BORN.auto, batch: harness.BORN.batch, team: harness.BORN.team, flow: harness.BORN.flow, runs: harness.BORN.runs, sandbox: harness.BORN.sandbox, rank: harness.BORN.rank, things: harness.BORN.things, fell: harness.BORN.fallback, dayCap: harness.BORN.day, weekCap: harness.BORN.week, monthCap: harness.BORN.month, overCap: harness.BORN.spent, appCap: harness.BORN.appBudget, modelCap: harness.BORN.modelBudget }, CURRENCIES = 26661;      // @PaymentCurrency lists the currencies
   async function fields() {
     // found by the handles they were born with, so each can be renamed on the ledger
     const ids = await idsOf(q, Object.values(FIELD)), rows = await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1)`, [Object.values(ids)]);
@@ -2401,7 +2401,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
      said on the answer it was decided for. Nothing below asks an AI anything. */
   // What a member chose: { policy: balanced | lowest | best, fallback, day, month (US dollars, or null), over: stop | cheapest }
   async function harnessOf(me) {
-    const B = harness.BORN, at = await idsOf(q, [B.lowest, B.best, B.picks, B.fallbackOff, B.day, B.month, B.cheapest, B.answerCap, B.loopEvery, B.lead, B.delay5, B.delay10, B.delay30]), ids = Object.values(at).filter(id => id !== at[B.lead]);
+    const B = harness.BORN, at = await idsOf(q, [B.lowest, B.best, B.picks, B.fallbackOff, B.day, B.week, B.month, B.cheapest, B.answerCap, B.loopEvery, B.lead, B.delay5, B.delay10, B.delay30, B.alertHalf, B.alert80, B.alertSpent]), ids = Object.values(at).filter(id => id !== at[B.lead]);
     // the AI app chosen to go first in a ranking (@AIOrchestrator): this user is placed under one of the field's choices (the
     // newest, should there be two), and that choice is placed under its AI app (harness.leadOptions)
     const [lead] = at[B.lead] ? await q(`SELECT a.user_in AS app FROM mench.links l JOIN mench.links o ON o.user_in = $2 AND o.user_out = l.user_in AND o.type = ANY($3) AND o.post_in IS NULL AND o.post_out IS NULL
@@ -2410,7 +2410,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const rows = ids.length ? await q(`SELECT l.user_in, l.value FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = ANY($3) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id`, [me.id, ids, PLACED]) : [];
     const on = h => !!at[h] && rows.some(r => N(r.user_in) === at[h]);
     const amount = h => { const r = rows.filter(x => N(x.user_in) === at[h]).pop(), v = r ? Number(String(r.value || '').replace(/[$,\s]/g, '')) : NaN; return Number.isFinite(v) && v > 0 ? v : null; };
-    return { policy: on(B.lowest) ? 'lowest' : on(B.best) ? 'best' : on(B.picks) ? 'picks' : 'balanced', fallback: !on(B.fallbackOff), day: amount(B.day), month: amount(B.month), over: on(B.cheapest) ? 'cheapest' : 'stop', answer: amount(B.answerCap), loopEvery: amount(B.loopEvery), lead: lead ? N(lead.app) : null,
+    return { policy: on(B.lowest) ? 'lowest' : on(B.best) ? 'best' : on(B.picks) ? 'picks' : 'balanced', fallback: !on(B.fallbackOff), day: amount(B.day), week: amount(B.week), month: amount(B.month),
+      alerts: [[0.5, B.alertHalf], [0.8, B.alert80], [1, B.alertSpent]].filter(([, h]) => on(h)).map(([share]) => share),      // the shares of a budget an email is sent at (@AISpendAlerts; 15 December) over: on(B.cheapest) ? 'cheapest' : 'stop', answer: amount(B.answerCap), loopEvery: amount(B.loopEvery), lead: lead ? N(lead.app) : null,
       delay: on(B.delay30) ? 30 : on(B.delay10) ? 10 : on(B.delay5) ? 5 : 0 };      // seconds between a post and its answer (@AIResponseDelay; 13 December)
   }
   // What a member's answers cost in the last 24 hours and the last 30 days, in US dollars: the @AICostUSD values on the
@@ -2422,16 +2423,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const pk = kinds === PAYS ? me.id : me.id + ':' + kinds.join('|');
     const had = paid.get(pk); if (had && Date.now() - had.at < 20000) return had.v;
     const usd = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, all = await apps();
-    let v = { day: 0, month: 0 };
+    let v = { day: 0, week: 0, month: 0 };
     if (usd && all.length) {
       const [r] = await q(`WITH makers AS (SELECT lu.user_out AS id FROM mench.links lv JOIN mench.users x ON x.id = lv.user_out AND (${BORN('x')} LIKE '%versions' OR ${BORN('x')} LIKE '%models')
             JOIN mench.links lu ON lu.user_in = x.id AND lu.type = $4 AND lu.post_in IS NULL AND lu.post_out IS NULL
             WHERE lv.user_in = ANY($5::bigint[]) AND lv.type = $4 AND lv.post_in IS NULL AND lv.post_out IS NULL UNION SELECT unnest($5::bigint[]))
-        SELECT coalesce(sum(CASE WHEN c.time >= now() - interval '24 hours' THEN n.v ELSE 0 END), 0)::float8 AS day, coalesce(sum(n.v), 0)::float8 AS month
+        SELECT coalesce(sum(CASE WHEN c.time >= now() - interval '24 hours' THEN n.v ELSE 0 END), 0)::float8 AS day, coalesce(sum(CASE WHEN c.time >= now() - interval '7 days' THEN n.v ELSE 0 END), 0)::float8 AS week, coalesce(sum(n.v), 0)::float8 AS month
         FROM mench.links k JOIN mench.posts a ON a.id = k.post_in JOIN mench.chains c ON c.id = a.id
           JOIN LATERAL (SELECT sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END) AS v FROM mench.links l WHERE l.post_in = a.id AND l.user_in = $3 AND l.user_out IS NULL AND l.post_out IS NULL) n ON true
         WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($2) AND c.time >= now() - interval '30 days' AND a.creator IN (SELECT id FROM makers)`, [me.id, kinds, usd.id, INCLUDE, all.map(a => a.id)]);
-      v = { day: N(r.day), month: N(r.month) };
+      v = { day: N(r.day), week: N(r.week), month: N(r.month) };
     }
     if (paid.size > 5000) paid.clear();
     paid.set(pk, { at: Date.now(), v });
@@ -2445,16 +2446,84 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return out;
   }
   const POLICY = { balanced: harness.BORN.balanced, lowest: harness.BORN.lowest, best: harness.BORN.best, picks: harness.BORN.picks }, HARNESS = harness.PROFILE.handle.toLowerCase();
-  const spentSays = async b => harness.spentSays(b, (await titles([HARNESS]))[HARNESS]);
+  const spentSays = async b => harness.spentSays(b, (await titles(['aiusage'])).aiusage);      // the budget is raised on AI Settings (15 December), by the name the ledger gives it
   // Where a member's budgets stand: { caps, spent, which, share, state }. state: none (no budget set), ok, near (four
   // fifths of one spent) or spent; `which` is the budget nearest its end, day or month.
   async function budgetOf(me, f, set, always = false, kinds = PAYS) {
-    const caps = { day: set.day, month: set.month };
-    if (!caps.day && !caps.month && !always) return { caps, spent: { day: 0, month: 0 }, which: '', share: 0, state: 'none' };      // with no budget set, an answer does not wait for the sum
-    const had = await paidBy(me, f, kinds), air = flying.get(me.id) || 0, spent = { day: had.day + air, month: had.month + air };
-    if (!caps.day && !caps.month) return { caps, spent, which: '', share: 0, state: 'none' };
-    const [which, share] = ['day', 'month'].filter(k => caps[k]).map(k => [k, spent[k] / caps[k]]).sort((a, b) => b[1] - a[1])[0];
+    const caps = { day: set.day, week: set.week || null, month: set.month };      // the week since 15 December (@AIBudgetWeekly)
+    if (!caps.day && !caps.week && !caps.month && !always) return { caps, spent: { day: 0, week: 0, month: 0 }, which: '', share: 0, state: 'none' };      // with no budget set, an answer does not wait for the sum
+    const had = await paidBy(me, f, kinds), air = flying.get(me.id) || 0, spent = { day: had.day + air, week: (had.week || 0) + air, month: had.month + air };
+    if (!caps.day && !caps.week && !caps.month) return { caps, spent, which: '', share: 0, state: 'none' };
+    const [which, share] = ['day', 'week', 'month'].filter(k => caps[k]).map(k => [k, spent[k] / caps[k]]).sort((a, b) => b[1] - a[1])[0];
     return { caps, spent, which, share, state: share >= 1 ? 'spent' : share >= 0.8 ? 'near' : 'ok' };
+  }
+  /* ---------- the limits on one AI app and on one model (AI Settings; Shervin, 13 December 2026, 2:35 pm, written 15 December) ----------
+     A member's limit on an app or a model is a link of the type @AIAppBudget or @AIModelBudget from them to it, the most
+     its answers may cost in any 30 days its value, in US dollars (harness.js LIMITS). The newest stands. What each app and
+     each model cost is read back from the answers in US dollars, as paidBy reads the whole: by the version or model that
+     wrote each answer, and the app that lists it. Kept twenty seconds, and cleared when an answer is written. */
+  const eachPaid = new Map();
+  async function limitsOf(me) {
+    const B = harness.BORN, t = await idsOf(q, [B.appBudget, B.modelBudget]), out = { apps: new Map(), models: new Map(), types: t };
+    const types = [t[B.appBudget], t[B.modelBudget]].filter(Boolean);
+    if (!me || !types.length) return out;
+    const rows = await q(`SELECT type, user_out, value FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [me.id, types]);
+    for (const r of rows) { const v = Number(String(r.value || '').replace(/[$,\s]/g, '')); const to = N(r.type) === t[B.appBudget] ? out.apps : out.models;
+      if (Number.isFinite(v) && v > 0) to.set(N(r.user_out), v); else to.delete(N(r.user_out)); }
+    return out;
+  }
+  async function paidEach(me, f) {
+    const had = eachPaid.get(me.id); if (had && Date.now() - had.at < 20000) return had.v;
+    const usd = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, all = await apps(), v = { apps: new Map(), models: new Map() };
+    if (usd && all.length) {
+      const rows = await q(`WITH makers AS (SELECT lu.user_out AS id, lv.user_in AS app FROM mench.links lv JOIN mench.users x ON x.id = lv.user_out AND (${BORN('x')} LIKE '%versions' OR ${BORN('x')} LIKE '%models')
+            JOIN mench.links lu ON lu.user_in = x.id AND lu.type = $4 AND lu.post_in IS NULL AND lu.post_out IS NULL
+            WHERE lv.user_in = ANY($5::bigint[]) AND lv.type = $4 AND lv.post_in IS NULL AND lv.post_out IS NULL UNION SELECT a, a FROM unnest($5::bigint[]) a)
+        SELECT a.creator AS model, (SELECT m.app FROM makers m WHERE m.id = a.creator ORDER BY m.app LIMIT 1) AS app, coalesce(sum(n.v), 0)::float8 AS v
+        FROM mench.links k JOIN mench.posts a ON a.id = k.post_in JOIN mench.chains c ON c.id = a.id
+          JOIN LATERAL (SELECT sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END) AS v FROM mench.links l WHERE l.post_in = a.id AND l.user_in = $3 AND l.user_out IS NULL AND l.post_out IS NULL) n ON true
+        WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($2) AND c.time >= now() - interval '30 days' AND a.creator IN (SELECT id FROM makers)
+        GROUP BY a.creator`, [me.id, PAYS, usd.id, INCLUDE, all.map(a => a.id)]);
+      for (const r of rows) { const x = N(r.v) || 0; v.models.set(N(r.model), (v.models.get(N(r.model)) || 0) + x); if (r.app) v.apps.set(N(r.app), (v.apps.get(N(r.app)) || 0) + x); }
+    }
+    if (eachPaid.size > 5000) eachPaid.clear();
+    eachPaid.set(me.id, { at: Date.now(), v });
+    return v;
+  }
+  // whether a limit the member set stops this app or this model: { kind: 'app' | 'model', id, spent, cap }, or null
+  async function overLimit(me, f, appId, versionId, lim = null) {
+    lim = lim || await limitsOf(me);
+    const cap = lim.apps.get(N(appId)) || null, mcap = versionId ? lim.models.get(N(versionId)) || null : null;
+    if (!cap && !mcap) return null;
+    const each = await paidEach(me, f), a = each.apps.get(N(appId)) || 0, m = versionId ? each.models.get(N(versionId)) || 0 : 0;
+    if (cap && a >= cap) return { kind: 'app', id: N(appId), spent: a, cap };
+    if (mcap && m >= mcap) return { kind: 'model', id: N(versionId), spent: m, cap: mcap };
+    return null;
+  }
+  // Set, change or take off the member's limit on one app or one model, from AI Settings: { to: the app's or the model's
+  // handle, value: US dollars, empty to take it off }. Written as the member; the limit before is voided.
+  async function setLimit(site, me, body) {
+    if (!me || me.viaKey) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const B = harness.BORN, t = await idsOf(q, [B.appBudget, B.modelBudget]);
+    const [u] = await q(`SELECT id, handle, name FROM mench.users WHERE lower(handle) = lower($1)`, [String(body && body.to || '').replace(/^@/, '').slice(0, 60)]);
+    if (!u) throw new Say(Sx('SayNoSuchUser', "No such user"));
+    const all = await apps(), app = all.find(a => a.id === N(u.id));
+    let type = app ? t[B.appBudget] : 0;
+    if (!app) { const [v] = await q(`SELECT 1 FROM mench.links lv JOIN mench.users x ON x.id = lv.user_out AND (${BORN('x')} LIKE '%versions' OR ${BORN('x')} LIKE '%models')
+        JOIN mench.links lu ON lu.user_in = x.id AND lu.user_out = $2 AND lu.type = $3 AND lu.post_in IS NULL AND lu.post_out IS NULL
+      WHERE lv.user_in = ANY($1::bigint[]) AND lv.type = $3 AND lv.post_in IS NULL AND lv.post_out IS NULL LIMIT 1`, [all.map(a => a.id), u.id, INCLUDE]);
+      if (v) type = t[B.modelBudget]; }
+    if (!type) throw new Say(Sx('SayALimitIsSetOnAnAIAppOrOneOfItsModels8w22', "A limit is set on an AI app or one of its models"));
+    const typed = String(body.value ?? '').replace(/[$,\s]/g, ''), value = typed === '' ? null : Number(typed);
+    if (value !== null && !(Number.isFinite(value) && value > 0 && value < 1e7)) throw new Say(Sx('SayALimitIsAnAmountInUSDollarsSuchAs108xzw', "A limit is an amount in US dollars, such as 10"));
+    const kept = value === null ? null : String(Math.round(value * 100) / 100);
+    return write(async run => {
+      const had = await run(`SELECT id, value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [me.id, u.id, type]);
+      if (kept === null ? !had.length : had.length === 1 && String(had[0].value) === kept) return { ok: true, chains: 0, to: u.handle, value: kept };
+      for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) });
+      if (kept !== null) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, type, me.id, u.id, kept]);
+      return { ok: true, chains: had.length + (kept === null ? 0 : 1), to: u.handle, value: kept };
+    });
   }
   // what a member is shown of their budgets and choices (AI Usage): never a key
   async function budget(me) {
@@ -2465,9 +2534,20 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const gs = await guard.of(me).catch(() => null), gu = gs ? gs.users : {};
     const rules = !gs ? null : { profile: await named(at[harness.BORN.guard]), masks: guardRules.KINDS.filter(k => gs.kinds.has(k) && gu[k]).map(k => ({ handle: gu[k].handle, name: gu[k].name })),
       lists: [['words', gs.words], ['never', gs.never], ['neverAnswer', gs.neverAnswer]].filter(([k]) => gu[k]).map(([k, list]) => ({ handle: gu[k].handle, name: gu[k].name, count: list.length })), mask: gu.mask ? { handle: gu.mask.handle, name: gu.mask.name } : null };
-    return { ok: true, policy: set.policy, fallback: set.fallback, over: set.over, caps: b.caps, spent: { day: Math.round(b.spent.day * 1e6) / 1e6, month: Math.round(b.spent.month * 1e6) / 1e6 }, state: b.state, which: b.which,
+    // the limits on one app or one model, with what each cost in the last 30 days, by the names the ledger gives them (AI Settings)
+    // every app the member connected and every model that answered them in the last 30 days, with any they set a limit on
+    const lim = await limitsOf(me), each = await paidEach(me, f), all = await apps(), mine = new Set((await connections(q, me).catch(() => [])).map(c => N(c.app)));
+    const appIds = [...new Set([...mine, ...lim.apps.keys(), ...[...each.apps.keys()].filter(id => each.apps.get(id) > 0)])].filter(id => all.some(a => a.id === id));
+    const modelIds = [...new Set([...lim.models.keys(), ...[...each.models.keys()].filter(id => each.models.get(id) > 0 && !all.some(a => a.id === id))])];
+    const ids = [...appIds, ...modelIds], who = ids.length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [ids]) : [];
+    const said = (list, caps, spentOf) => list.map(id => { const u = who.find(x => N(x.id) === id); return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover, cap: caps.get(id) || null, spent: Math.round((spentOf.get(id) || 0) * 1e6) / 1e6 } : null; })
+      .filter(Boolean).sort((x, y) => (y.cap ? 1 : 0) - (x.cap ? 1 : 0) || y.spent - x.spent || String(x.name).localeCompare(String(y.name)));
+    const T = lim.types, type = async id => id ? (await q(`SELECT handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about FROM mench.users WHERE id = $1`, [id]))[0] || null : null;
+    return { ok: true, policy: set.policy, fallback: set.fallback, over: set.over, caps: b.caps, spent: { day: Math.round(b.spent.day * 1e6) / 1e6, week: Math.round((b.spent.week || 0) * 1e6) / 1e6, month: Math.round(b.spent.month * 1e6) / 1e6 }, state: b.state, which: b.which,
+      limits: { apps: said(appIds, lim.apps, each.apps), models: said(modelIds, lim.models, each.models), app: await type(T[harness.BORN.appBudget]), model: await type(T[harness.BORN.modelBudget]) },
+      alerts: set.alerts,
       profile: await named(at[harness.PROFILE.handle.toLowerCase()]), auto: await named(at[harness.BORN.auto]),
-      fields: { day: f.dayCap ? { handle: f.dayCap.handle } : null, month: f.monthCap ? { handle: f.monthCap.handle } : null },
+      fields: { day: f.dayCap ? { handle: f.dayCap.handle } : null, week: f.weekCap ? { handle: f.weekCap.handle } : null, month: f.monthCap ? { handle: f.monthCap.handle } : null },
       answer: set.answer, loopEvery: set.loopEvery, rules,
       told: await brief.counts(me).catch(() => []) };      // what their AIs are told beyond a post: how many posts of each kind they wrote (brief.js)
   }
@@ -2523,15 +2603,18 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   async function candidates(me, f, skip = new Set(), shared = null) {
     const all = await apps(), by = await ratings(), out = [], boxed = await sandboxOf();
     const conns = shared && shared.size ? [...shared.values(), ...(await connections(q, me)).filter(c => !shared.has(c.app))] : await connections(q, me);
+    // the limits the member set on one app or one model (AI Settings): one past its limit is not among those chosen from. A key shared with them answers under its workspace's budgets
+    const lim = await limitsOf(me), each = lim.apps.size || lim.models.size ? await paidEach(me, f) : null, past = (map, spent, id) => !!(each && id && map.get(id) && (spent.get(id) || 0) >= map.get(id));
     for (const c of conns) {
       const app = all.find(a => a.id === c.app);
       if (!app || !app.service || skip.has(app.id)) continue;
+      if (!c.shared && past(lim.apps, each ? each.apps : null, app.id)) continue;
       const l = last.get(me.id + ':' + app.id);
       if (l && !l.ok && l.trouble && Date.now() - l.at < 600000) continue;
       const can = await offered(me, app, c.key), vs = (await versions(app)).filter(v => !can || has(can, v.model));
       // a key whose models the ledger does not list answers with the one its member chose; a service the ledger does not mirror offers that one beside the versions that have answered
       if (c.model && !vs.some(v => v.model === c.model) && (!vs.length || app.service.open)) vs.push({ id: 0, handle: '', name: c.model, model: c.model });
-      for (const v of vs)
+      for (const v of vs) if (c.shared || !past(lim.models, each ? each.models : null, N(v.id)))
         out.push({ id: app.id + ':' + v.model, app: app.id, the: app, h: { key: c.key, model: v.model, conn: c.id, ...(c.shared ? { shared: c.shared } : {}) }, name: v.name || v.model, price: v.id ? await listPrice(f, v.id) : null,
           score: v.handle && by.has(v.handle.toLowerCase()) ? by.get(v.handle.toLowerCase()) : app.service.open ? await sameModel(all, by, v.model) : null, video: !!app.service.video, draws: !!app.service.draws, films: !!app.service.films, web: !!app.service.web, code: !!app.service.code && boxed.has(app.id) });
     }
@@ -2728,6 +2811,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (acts && !me.viaKey && !me.viaLoop && !via.batch) { try { through = await acts.acting(me, via.actPost || p, { model: by.handle, signs: 'Proposed by @' + by.handle + ' on Mench, asked by @' + me.handle + '.' }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
     // what this answer is taken to cost, at this version's price, counts against the member's budgets until it is written
     const f = await fields(), shape = shapeOf(me, say(p.body), { tree, files, thread: thread.length, through: !!through, extra: Math.min(told.chars, 60000), asks: await askedBy(p.id) });
+    // the member's limit on this app or this model (AI Settings): past it, neither is asked, and they are told (their own key: a shared one answers under its workspace's budgets)
+    if (!via.got && !h.shared) { const over = await overLimit(me, f, app.id, by.id);
+      if (over) { const B = harness.BORN, born = over.kind === 'app' ? B.appBudget : B.modelBudget;
+        last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.limitSays(over.kind === 'app' ? app.name : await titleOf(app, h.model), over.spent, over.cap, (await titles([born]))[born] || ''), guard: true });
+        await failedAt(site, me, p.id, app.id, h.model, born);
+        log('[ai] #' + p.hashtag + ' was not asked of @' + app.handle + ' for member ' + me.id + ': past their limit on the ' + over.kind);
+        return; } }
     { const at = await listPrice(f, by.id), cost = route.costOf(at, shape.est), cap = via.got ? null : (await harnessOf(h.shared ? h.shared.workspace : me)).answer;      // a shared key answers under its workspace's budget for one answer
       // the member's budget for one answer (@AIBudgetAnswer): a model that would cost more is not asked
       if (cap && cost && cost > cap) {
@@ -2934,10 +3024,21 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       if (via.batch && via.got && f.batch) said.push('@' + f.batch.handle + ' ' + harness.batchSays(app.service.who, via.batch, Date.now() - (via.since || Date.now())));
       if (via.over && f.overCap) said.push('@' + f.overCap.handle + ' ' + harness.overSays(via.over.b, await called()));
       const set = await harnessOf(me);
-      if (!via.over && payer === me.id && (set.day || set.month)) {
+      const lim = payer === me.id ? await limitsOf(me) : null, limited = !!lim && (!!lim.apps.get(app.id) || !!lim.models.get(N(by.id)));
+      if (!via.over && payer === me.id && (set.day || set.week || set.month || limited)) {
         const usd = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, line = usd ? took.find(t => t.startsWith('@' + usd.handle + ' ')) : null, cost = line ? N(line.slice(usd.handle.length + 2)) || 0 : 0;
-        paid.delete(me.id); const before = await paidBy(me, f);
-        for (const [k, cap, to] of [['day', set.day, f.dayCap], ['month', set.month, f.monthCap]]) if (cap && to && cost > 0 && before[k] < cap * 0.8 && before[k] + cost >= cap * 0.8) said.push('@' + to.handle + ' ' + harness.nearSays(k, before[k] + cost, cap));
+        paid.delete(me.id); eachPaid.delete(me.id); const before = await paidBy(me, f);
+        for (const [k, cap, to] of [['day', set.day, f.dayCap], ['week', set.week, f.weekCap], ['month', set.month, f.monthCap]]) if (cap && to && cost > 0 && before[k] < cap * 0.8 && before[k] + cost >= cap * 0.8) said.push('@' + to.handle + ' ' + harness.nearSays(k, before[k] + cost, cap));
+        // spend alerts (@AISpendAlerts; AI Settings): an email for each share the member chose that this answer passed, of a budget or of a limit on this app or this model
+        if (cost > 0 && set.alerts && set.alerts.length && alert) {
+          const each = limited ? await paidEach(me, f) : null, rows = [];
+          const passed = (what, which, was, cap) => { for (const share of set.alerts) if (cap && was < cap * share && was + cost >= cap * share) rows.push({ what, which, share, spent: was + cost, cap }); };
+          const name = async u => u ? ((await q(`SELECT name FROM mench.users WHERE id = $1`, [u.id]))[0] || {}).name || u.handle : '';
+          for (const [k, cap, to] of [['day', set.day, f.dayCap], ['week', set.week, f.weekCap], ['month', set.month, f.monthCap]]) if (cap && to) passed(await name(to), k, before[k], cap);
+          if (each && lim.apps.get(app.id)) passed(app.name, 'month', each.apps.get(app.id) || 0, lim.apps.get(app.id));
+          if (each && lim.models.get(N(by.id))) passed(await titleOf(app, h.model), 'month', each.models.get(N(by.id)) || 0, lim.models.get(N(by.id)));
+          if (rows.length) { rows.sort((x, y) => y.share - x.share); Promise.resolve(alert(site, me, rows)).catch(e => log('[ai] the spend alert for member ' + me.id + ' was not sent: ' + String(e && e.message).slice(0, 160))); }
+        }
       }
     } catch (e) { log('[ai] what the harness decided for an answer to #' + p.hashtag + ' could not be said: ' + String(e && e.message).slice(0, 160)); }
     const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, tail, [picsOf(-1), ...proposes, ...rankLines, ...took, ...said].filter(Boolean).join('\n'));
@@ -3307,7 +3408,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; commandsAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

@@ -4,21 +4,25 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 const harness = require('./harness'), route = require('./route');
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
-const DECIMAL = 4319, SINGLE = 33331, PROFILES = 42145, FORM = 42179;
+const DECIMAL = 4319, SINGLE = 33331, MULTI_CHOICE = 33332, PROFILES = 42145, FORM = 42179;
 const spec = harness.spec(), by = new Map(spec.users.map(u => [u.handle, u]));
 const under = (u, parent) => (u.under || []).find(x => x[0] === parent);
 const SECRETISH_OF = () => eval(/const SECRETISH = (\/.+?\/i);/.exec(fs.readFileSync(path.join(__dirname, 'profiles.js'), 'utf8'))[1]);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 70);      // (58, @AIResponseDelay with its four choices, the list @AICommands, and the six commands that stand where a test on words stood, 13 December)
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 70, 'no handle twice');
+  assert.strictEqual(spec.users.length, 77);      // (58, @AIResponseDelay with its four choices, the list @AICommands, and the six commands that stand where a test on words stood, 13 December; @AIBudgetWeekly, @AISpendAlerts with its three choices, @AIAppBudget and @AIModelBudget, 15 December)
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 77, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');
   for (const id of harness.MEMBERS) assert.ok(spec.place.some(p => p[0] === 'AIHarness' && p[1] === id), 'the profile is for the members placed under ' + id);
 });
 test('the fields are dynamic profile fields, in order: a choice is one choice, a budget is a decimal with a hint', () => {
-  harness.ORDER.forEach((h, i) => { const f = by.get(h); assert.ok(f, h); assert.deepStrictEqual(under(f, 'AIHarness'), ['AIHarness', i + 1]); assert.ok(under(f, FORM), h + ' is an input field'); });
+  // a field added later takes the place of the one it goes before (15 December): of two at one place the profile lists the later written first
+  harness.ORDER.forEach(h => { const f = by.get(h); assert.ok(f, h); assert.deepStrictEqual(under(f, 'AIHarness'), ['AIHarness', harness.ORDER_WAS.indexOf(harness.BEFORE[h] || h) + 1]); assert.ok(under(f, FORM), h + ' is an input field'); });
+  for (const [h, before] of Object.entries(harness.BEFORE)) assert.strictEqual(harness.ORDER.indexOf(h) + 1, harness.ORDER.indexOf(before), h + ' is listed right before ' + before);
+  { const [h, , , , options] = harness.ALERTS; assert.ok(under(by.get(h), MULTI_CHOICE), h + ' takes several answers'); options.forEach(([o], i) => assert.deepStrictEqual(by.get(o).under, [[h, i + 1]], o + ' is an option of ' + h)); }
+  for (const l of harness.LIMITS) assert.deepStrictEqual(by.get(l.handle).under, [['Follows'], ['HiddenTransaction']], l.handle + ' is a hidden type of link between two users');
   for (const [h, , , , options] of harness.CHOICES) {
     assert.ok(under(by.get(h), SINGLE), h + ' takes one answer');
     options.forEach(([o], i) => assert.deepStrictEqual(by.get(o).under, [[h, i + 1]], o + ' is an option of ' + h));
@@ -30,7 +34,7 @@ test('no field reads like a credential, which profiles.js would lock', () => {
   assert.ok(m, 'profiles.js still says what reads like a credential');
   const secretish = eval(m[1]);
   const fields = spec.users.filter(u => under(u, FORM));
-  assert.strictEqual(fields.length, 15);      // five of the harness and two more, the response delay, who goes first in a ranking, two of an AI app, four of the guardrails
+  assert.strictEqual(fields.length, 17);      // five of the harness and two more, the response delay, who goes first in a ranking, two of an AI app, four of the guardrails; the weekly budget and the spend alerts (15 December)
   for (const u of fields) assert.ok(!secretish.test(u.name + ' ' + u.handle), u.handle + ' would be locked');
 });
 test('any service that speaks Chat Completions is an AI app by an address on the ledger', () => {
@@ -123,7 +127,7 @@ test('two more fields of the harness: a budget for one answer and the least minu
   assert.deepStrictEqual(under(by.get('AIBudgetAnswer'), 'AIHarness'), ['AIHarness', 6]);
   assert.deepStrictEqual(under(by.get('AILoopEvery'), 'AIHarness'), ['AIHarness', 7]);
   for (const h of ['AIBudgetAnswer', 'AILoopEvery']) assert.ok(spec.place.some(p => p[0] === DECIMAL && p[1] === h && p[3]), h + ' is a decimal with a hint');
-  assert.deepStrictEqual(harness.ORDER.slice(0, 5), ['AIRouting', 'AIFallback', 'AIBudgetDaily', 'AIBudgetMonthly', 'AIBudgetSpent'], 'the five that were placed first keep their places');
+  assert.deepStrictEqual(harness.ORDER_WAS.slice(0, 5), ['AIRouting', 'AIFallback', 'AIBudgetDaily', 'AIBudgetMonthly', 'AIBudgetSpent'], 'the five that were placed first keep their places');
 });
 test('what a rule says: which word, which rule by its ledger name, and never a reference of its own', () => {
   assert.strictEqual(harness.neverSays('Anthropic', 'passport', 'Never Send to an AI'), 'Not sent to Anthropic: the post, or one it answers or leads to, holds \u201cpassport\u201d, and Never Send to an AI in your profile says such a post is sent to no AI.');
@@ -164,8 +168,13 @@ test('what an answer says holds nothing a post would read as a reference, and fi
   assert.ok(/was out of credit, so Claude Opus 5\.5 answered in its place\.$/.test(lines[6]) && /^Grok 4\.7 did not answer, so/.test(lines[7]), lines[6] + ' | ' + lines[7]);
   assert.strictEqual(lines[8], 'US$2.61 of US$2.50 spent in the last 24 hours: answered by Claude Haiku 5.5, the lowest cost model your keys offer.');
   assert.strictEqual(lines[9], '86% spent: US$21.50 of US$25.00 in the last 30 days.');
-  const told = harness.spentSays({ which: 'day', spent: { day: 2.61 }, caps: { day: 2.5 } }, 'AI Harness');
-  assert.ok(/^Your AI budget is spent: US\$2\.61 of US\$2\.50 in the last 24 hours\./.test(told) && /under AI Harness in your profile$/.test(told), told);
+  const told = harness.spentSays({ which: 'day', spent: { day: 2.61 }, caps: { day: 2.5 } }, 'AI Settings');      // raised on AI Settings since 15 December
+  assert.ok(/^Your AI budget is spent: US\$2\.61 of US\$2\.50 in the last 24 hours\./.test(told) && /raise the budget on AI Settings$/.test(told), told);
+  assert.strictEqual(harness.nearSays('week', 8.5, 10), '85% spent: US$8.50 of US$10.00 in the last 7 days.');
+  assert.strictEqual(harness.limitSays('@Claude', 12.3, 12, 'AI Budget for One App'), 'Not asked of Claude: it has cost US$12.30 in the last 30 days, past the limit of US$12.00 you set on it (AI Budget for One App).');
+  const rows = [{ what: 'AI Budget for 7 Days', which: 'week', share: 0.8, spent: 8.1, cap: 10 }];
+  assert.strictEqual(harness.alertTitle(rows), 'Your AI spending has passed 80% of AI Budget for 7 Days');
+  assert.strictEqual(harness.alertLine(rows[0]), 'AI Budget for 7 Days: US$8.10 of US$10.00 in the last 7 days, past 80%.');
 });
 test('money reads to the cent, and finer under a cent', () => {
   assert.strictEqual(harness.money(12.345), 'US$12.35'); assert.strictEqual(harness.money(1), 'US$1.00');

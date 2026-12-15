@@ -5003,6 +5003,16 @@ const health = require('./health')({
     const byId = new Map(rows.map(r => [Number(r.id), r])); return Object.fromEntries(Object.entries(at).filter(([, id]) => byId.has(id)).map(([h, id]) => { const r = byId.get(id); return [h, { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about }]; })); }
 });
 const ai = require('./ai')({ pool, q, pub, LIMITS, OPEN, acts, pms, freeHandle, admins: () => [...ADMINS], log: m => console.log(m),
+  // a spend alert (AI Settings, @AISpendAlerts; Shervin, 15 December 2026): emailed to the member, from the site they asked on
+  alert: async (site, me, rows) => {
+    const address = await contactOf(me.id, EMAIL).catch(() => '');
+    if (!address) return console.log('[ai] a spend alert for member ' + me.id + ' was not sent: no email address');
+    const harness = require('./harness'), app = (await q(`SELECT u.handle, u.name FROM mench.users u WHERE ${born.BORN('u')} = 'aiusage' LIMIT 1`).catch(() => []))[0] || { handle: 'AISettings', name: 'AI Settings' };
+    const at = 'https://' + site.host + '/' + String(app.handle).toLowerCase(), subject = harness.alertTitle(rows);
+    const text = rows.map(harness.alertLine).join('\n') + '\n\n' + at + '\n\n' + harness.alertFoot(app.name || app.handle, at);
+    if (DEV) return console.log('[dev] spend alert for member ' + me.id + ': ' + subject + '\n' + text);
+    await sendEmail(address, subject, text, site); console.log('[ai] a spend alert went to member ' + me.id + ': ' + rows.map(r => Math.round(r.share * 100) + '% of ' + r.which).join(', '));
+  },
   media: { read: (...a) => media.read(...a), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
   // a picture an AI made: kept like a member's, and written as a file user by the AI version that made it
   keepFile: async (site, by, bytes, sealed) => { if (sealed) await keys(); const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media'), sealed ? { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) } : null), as = await fileUser(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind }; },
@@ -6639,6 +6649,15 @@ http.createServer(async (req, res) => {
         if (url === '/api/ai/share') {      // a member shares a connection of theirs with a workspace, or stops: signed in on the site, never through a key
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { const done = await ai.share(site, me, body); beat.at = 0; return json(res, 200, done); }
+          catch (e) {
+            if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message });
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
+          }
+        }
+        if (url === '/api/ai/limit') {      // AI Settings: a member's limit on one AI app or one model, set, changed or taken off (@AIAppBudget, @AIModelBudget)
+          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
+          try { const done = await ai.setLimit(site, me, body); beat.at = 0; if (done.chains) console.log('[ai] member ' + me.id + ' set their limit on @' + done.to + ' to ' + (done.value ? 'US$' + done.value : 'none')); return json(res, 200, done); }
           catch (e) {
             if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message });
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });

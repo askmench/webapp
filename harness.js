@@ -93,9 +93,26 @@ CHOICES.push(['AIResponseDelay', 'AI Response Delay', 'far fa-hourglass-half', '
   ['Delay5Seconds', '5 Seconds', 'far fa-hourglass-start', 'An answer is asked for 5 seconds after the post is published.'],
   ['Delay10Seconds', '10 Seconds', 'far fa-hourglass-half', 'An answer is asked for 10 seconds after the post is published.'],
   ['Delay30Seconds', '30 Seconds', 'far fa-hourglass-end', 'An answer is asked for 30 seconds after the post is published.']]]);
+// Spend alerts (Shervin, 13 December 2026, 2:35 pm, chosen for AI Settings; written 15 December): a choice of several,
+// as @AIMask is. An email the moment an answer takes the member's spending past a share they chose of a budget.
+const ALERTS = ['AISpendAlerts', 'AI Spend Alerts', 'far fa-bell', 'An email the moment your AI answers pass the share you choose of a budget: your budgets for 24 hours, 7 days and 30 days, and each limit you set on one AI app or one model. Each share passed is one email. Choose none and nothing is sent.', [
+  ['AlertAtHalf', 'At 50%', 'far fa-battery-half', 'An email when your answers have cost half of a budget.'],
+  ['AlertAt80', 'At 80%', 'far fa-battery-quarter', 'An email when your answers have cost four fifths of a budget.'],
+  ['AlertAtSpent', 'When a Budget Is Spent', 'far fa-battery-empty', 'An email when your answers have cost all of a budget.']]];
+// The limits on one AI app and on one model (Shervin, 13 December 2026, 2:35 pm: "per-model monthly limit, per-AI-app
+// limit", written 15 December). A member may set one for any app or model, so neither is a field of the profile: each is a
+// type of link from the member to the app or the model, the most its answers may cost in any 30 days its value, in US
+// dollars at list price. A new one voids the one before; voided, there is no limit. Hidden, as a draft and a passkey are.
+const LIMITS = [
+  { handle: 'AIAppBudget', name: 'AI Budget for One App', cover: 'far fa-robot', under: [['Follows'], ['HiddenTransaction']],
+    bio: 'The most a member\'s answers by one AI app, whichever of its models answers, may cost in any 30 days, in US dollars at list price: a link from the member to the app, the amount its value. Set on AI Settings beside what the app has cost. Past it, the app is not asked and @Auto chooses among the others. Hidden: only they and administrators see it.' },
+  { handle: 'AIModelBudget', name: 'AI Budget for One Model', cover: 'far fa-microchip', under: [['Follows'], ['HiddenTransaction']],
+    bio: 'The most a member\'s answers by one model may cost in any 30 days, in US dollars at list price: a link from the member to the model, the amount its value. Set on AI Settings beside what the model has cost. Past it, the model is not asked and @Auto chooses among the others. Hidden: only they and administrators see it.' }];
 // [handle, name, cover, what it is, what the empty box says]
 const NUMBERS = [
   ['AIBudgetDaily', 'AI Budget for 24 Hours', 'far fa-hourglass-half', 'The most your AI answers may cost in any 24 hours, in US dollars at list price. Left empty, there is no limit.', 'US dollars, such as 2.50'],
+  // Shervin, 13 December 2026, 2:35 pm, chosen for AI Settings: a weekly overall limit (written 15 December)
+  ['AIBudgetWeekly', 'AI Budget for 7 Days', 'far fa-calendar-week', 'The most your AI answers may cost in any 7 days, in US dollars at list price. Left empty, there is no limit.', 'US dollars, such as 10'],
   ['AIBudgetMonthly', 'AI Budget for 30 Days', 'far fa-calendar-days', 'The most your AI answers may cost in any 30 days, in US dollars at list price. Left empty, there is no limit.', 'US dollars, such as 25'],
   ['AIBudgetAnswer', 'AI Budget for One Answer', 'far fa-coins', 'The most one answer may be taken to cost before it is asked, in US dollars at list price, worked out from the size of the post. @Auto chooses among the models that stay under it; a model asked by name that would cost more is not asked, and you are told. Left empty, there is no limit. A model with no price on the ledger cannot be checked.', 'US dollars, such as 0.25'],
   ['AILoopEvery', 'Least Minutes Between Runs of a Loop', 'far fa-hourglass-start', 'The least time between two runs of any one of your loops, in minutes, whatever its schedule says. A loop asks your AI apps with your own keys each time it runs. Left empty, a loop runs as often as its schedule says.', 'Minutes, such as 60']];
@@ -235,7 +252,11 @@ const leadOptions = apps => (apps || []).filter(a => a && Number(a.id) > 0 && le
   under: [[LEAD[0], i + 1], [Number(a.id)]] }));
 const LEAD_PLACE = 2;
 // the order the profile lists its fields in
-const ORDER = ['AIRouting', 'AIFallback', 'AIBudgetDaily', 'AIBudgetMonthly', 'AIBudgetSpent', 'AIBudgetAnswer', 'AILoopEvery', 'AIResponseDelay'];
+// (A field added later takes the number of the one it goes before: of two fields at one place the profile lists the later
+// written first, so on a ledger that held the others it lands where it is listed here, and nothing that was there moves.)
+const ORDER = ['AIRouting', 'AIFallback', 'AIBudgetDaily', 'AIBudgetWeekly', 'AIBudgetMonthly', 'AIBudgetSpent', 'AISpendAlerts', 'AIBudgetAnswer', 'AILoopEvery', 'AIResponseDelay'];
+const BEFORE = { AIBudgetWeekly: 'AIBudgetMonthly', AISpendAlerts: 'AIBudgetAnswer' };      // the place each takes on a ledger written before it (15 December)
+const ORDER_WAS = ['AIRouting', 'AIFallback', 'AIBudgetDaily', 'AIBudgetMonthly', 'AIBudgetSpent', 'AIBudgetAnswer', 'AILoopEvery', 'AIResponseDelay'];
 // Guardrails (guard.js; 10 December): a profile of its own, for every member
 const GUARD = { handle: 'AIGuardrails', name: 'AI Guardrails', cover: 'far fa-shield-halved',
   bio: 'What an AI may be sent, and what it may say to you. Each rule is a fixed test, run before your post is sent and before an answer is written: no AI is asked and no tokens are spent to check. The answer says what a rule changed, and a post a rule stopped is listed on AI Usage.' };
@@ -260,12 +281,16 @@ for (const [u, from, to] of [[AUTO, 'Set how it chooses under AI Harness in your
 
 // What the ledger is asked to hold, in the shape registry.model() takes.
 function spec() {
-  const place = h => ORDER.indexOf(h) + 1, users = [{ ...AUTO, under: [['AIApps', 8]] }, { ...PROFILE, under: [[PROFILES, 8]] }], placed = [];
+  const place = h => ORDER_WAS.indexOf(BEFORE[h] || h) + 1, users = [{ ...AUTO, under: [['AIApps', 8]] }, { ...PROFILE, under: [[PROFILES, 8]] }], placed = [];
   for (const [handle, name, cover, bio, options] of CHOICES) {
     users.push({ handle, name, cover, bio, under: [[PROFILE.handle, place(handle)], [FORM], [SINGLE]] });
     options.forEach(([h, n, c, b], i) => users.push({ handle: h, name: n, cover: c, bio: b, under: [[handle, i + 1]] }));
   }
   for (const [handle, name, cover, bio, hint] of NUMBERS) { users.push({ handle, name, cover, bio, under: [[PROFILE.handle, place(handle)], [FORM]] }); placed.push([DECIMAL, handle, null, hint]); }
+  { const [handle, name, cover, bio, options] = ALERTS;
+    users.push({ handle, name, cover, bio, under: [[PROFILE.handle, place(handle)], [FORM], [MULTI]] });
+    options.forEach(([h, n, c, b], i) => users.push({ handle: h, name: n, cover: c, bio: b, under: [[handle, i + 1]] })); }
+  users.push(...LIMITS);
   for (const id of MEMBERS) placed.push([PROFILE.handle, id]);
   // who goes first in a ranking: a choice of one among the AI apps, which are placed under it when the server starts
   // (its place is 2, the place @AIFallback has: of two fields at one place the profile lists the later written first, so it comes right after @AIRouting and no field that was there moves)
@@ -319,7 +344,7 @@ function spec() {
 }
 // every handle above, as it was born: what ai.js looks up
 const BORN = { auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', picks: 'routemypicks', seconds: 'answerseconds', rounds: 'actionrounds', failed: 'failedanswer', bestAnswer: 'bestanswer', fallback: 'aifallback', fallbackOff: 'fallbackoff',
-  day: 'aibudgetdaily', month: 'aibudgetmonthly', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun',
+  day: 'aibudgetdaily', week: 'aibudgetweekly', month: 'aibudgetmonthly', alerts: 'aispendalerts', alertHalf: 'alertathalf', alert80: 'alertat80', alertSpent: 'alertatspent', appBudget: 'aiappbudget', modelBudget: 'aimodelbudget', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun',
   answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', delay5: 'delay5seconds', delay10: 'delay10seconds', delay30: 'delay30seconds', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun', sandbox: 'codesandbox', runs: 'coderuns', rank: 'airanking', things: 'rankedthings', lead: 'aiorchestrator', commands: 'aicommands', emails: 'emailanswer' };
 // what a post asks of the model that answers it, by the command it references: the handle a command was born with → what route.js is told
 const ASKS = Object.fromEntries(COMMANDS_MORE.filter(c => c.asks).map(c => [c.handle.toLowerCase(), c.asks]));
@@ -393,7 +418,7 @@ const rankLeftSays = () => Sx('SayLeftOutOfTheRankingThePostNamesItAndItIsNotO2h
 const rankFewSays = () => Sx('SayOnlyOneModelGaveAnOrderSoThereIsNothingToSum2sdj', "Only one model gave an order, so there is nothing to sum up");
 const fellSays = (from, trouble, name) => Sx('SaySoAnsweredInItsPlace0agt', "{} {}, so {} answered in its place.", from, TROUBLE(trouble), name).replace(/[@#]/g, '').slice(0, 300);
 // a budget that is spent, and an answer that crossed four fifths of one
-const stretch = which => which === 'day' ? Sx('SayTheLast24Hours3jvl', "the last 24 hours") : Sx('SayTheLast30Days0qm1', "the last 30 days");
+const stretch = which => which === 'day' ? Sx('SayTheLast24Hours3jvl', "the last 24 hours") : which === 'week' ? Sx('SayTheLast7Days6sxn', "the last 7 days") : Sx('SayTheLast30Days0qm1', "the last 30 days");
 const overSays = (b, name) => Sx('SayOfSpentInAnsweredByTheLowestCostModelYourKey7far', "{} of {} spent in {}: answered by {}, the lowest cost model your keys offer.", money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which), name).replace(/[@#]/g, '').slice(0, 300);
 const nearSays = (which, spent, cap) => Sx('SaySpentOfIn1czi', "{} spent: {} of {} in {}.", pct(spent / cap), money(spent), money(cap), stretch(which)).replace(/[@#]/g, '');
 // what an answer that came through a batch says: who made it, what share of the list price it cost, how long it was away
@@ -403,7 +428,14 @@ const batchSays = (who, share, ms) => Sx('SayAnsweredThroughTheBatchServiceOfAtO
 const sentSays = who => Sx('SaySentToTheBatchServiceOfTheAnswerIsWrittenWhe8kgo', "Sent to the batch service of {}. The answer is written when the batch comes back: most often within the hour, always within a day", who);
 const lostSays = (who, why) => why === 'late' ? Sx('SayTheBatchSentToDidNotComeBackWithinADaySoItWa81tp', "The batch sent to {} did not come back within a day, so it was let go. Ask again", who) : why === 'gone' ? Sx('SayTheConnectionThatSentABatchToIsNoLongerThere6pb7', "The connection that sent a batch to {} is no longer there, so its answer was not fetched", who) : Sx('SayTheBatchSentToCameBackWithoutAnAnswerAskAgai29ki', "The batch sent to {} came back without an answer. Ask again", who);
 // what a member is told when nothing is asked. `profile`: what the ledger calls @AIHarness at this moment
-const spentSays = (b, profile) => Sx('SayYourAIBudgetIsSpentOfInNothingMoreIsAskedUnt1sbp', "Your AI budget is spent: {} of {} in {}. Nothing more is asked until that stretch of time moves on, or you raise the budget under {} in your profile", money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which), profile || PROFILE.name);
+// (`profile`: since 15 December, what the ledger calls AI Settings, where the budget is raised)
+const spentSays = (b, profile) => Sx('SayYourAIBudgetIsSpentOfInNothingMoreIsAskedUnt1g3o', "Your AI budget is spent: {} of {} in {}. Nothing more is asked until that stretch of time moves on, or you raise the budget on {}", money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which), profile || 'AI Settings');
+// one app or one model past the limit its member set on it (AI Settings): it is not asked. `what`: its name; `field`: the limit's name on the ledger
+const limitSays = (what, spent, cap, field) => Sx('SayNotAskedOfItHasCostInTheLast30DaysPastTheLim031l', "Not asked of {}: it has cost {} in the last 30 days, past the limit of {} you set on it ({}).", plainName(what), money(spent), money(cap), plainName(field)).slice(0, 300);
+// a spend alert (AI Settings): the subject and the lines of the email. `rows`: [{ what, share, spent, cap, which }] passed by one answer
+const alertTitle = rows => Sx('SayYourAISpendingHasPassedOf3xv2', "Your AI spending has passed {} of {}", pct(rows[0].share), plainName(rows[0].what)).slice(0, 150);
+const alertLine = r => Sx('SayOfInPast73m6', "{}: {} of {} in {}, past {}.", plainName(r.what), money(r.spent), money(r.cap), stretch(r.which), pct(r.share));
+const alertFoot = (app, at) => Sx('SayYouGetThisEmailBecauseYouChoseAISpendAlertsO54rn', "You get this email because you chose AI Spend Alerts on {}: {}. Choose none there and nothing more is sent.", plainName(app), at);
 const noneSays = handle => Sx('SayConnectAnAIAppWithYourOwnKeyFirstChoosesAmon8tjb', "Connect an AI app with your own key first: @{} chooses among the apps you have connected", handle);
 
-module.exports = { REWORD, RANKING, RANKED, COMMANDS, COMMANDS_FIRST, COMMANDS_MORE, ASKS, LEAD, leadOptions, leadHandle, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankFewSays, rankLeftSays, SANDBOX, SANDBOX_APPS, CODE_RUNS, sandboxNoneSays, sandboxBatchSays, FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { ALERTS, LIMITS, ORDER_WAS, BEFORE, limitSays, alertTitle, alertLine, alertFoot, stretch, REWORD, RANKING, RANKED, COMMANDS, COMMANDS_FIRST, COMMANDS_MORE, ASKS, LEAD, leadOptions, leadHandle, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankFewSays, rankLeftSays, SANDBOX, SANDBOX_APPS, CODE_RUNS, sandboxNoneSays, sandboxBatchSays, FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
