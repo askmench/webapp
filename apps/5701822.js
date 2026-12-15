@@ -22,7 +22,7 @@ function text(c) {
   p(Sx('SayThisPageIsForAnAIOrAPersonWhoIsNewToMenchAnd1v2c', "This page is for an AI, or a person, who is new to Mench and has to understand what it is, how it is built and what is happening now. It is public, it holds no secret, and it is written when it is asked for, so its numbers are current. As plain text: {}", w + '/relaunch.md'));
 
   h(Sx('SayWhatMenchIs415q', "What Mench is"));
-  p(Sx('SayMenchIsAnOpenSourceSocialNetworkAndAProtocol5kj2', "Mench is an open-source social network and a protocol. Everything on it is a user (written `@handle`) or a post (written `#hashtag`), and every relation between two of them is a link. All of it is kept on one append-only ledger, where each entry (a chain) is hashed over the one before it."));
+  p(Sx('SayMenchIsAnOpenSourceSocialNetworkAndAProtocol0q92', "Mench is an open-source social network and a protocol. Everything on it is a user (written `@handle`) or a post (written `#hashtag`), and every relation between two of them is a link. All of it is kept on one append-only ledger, where each entry (a chain) is written after the one before it and never changed."));
   p(Sx('SayItWasFoundedByShervinEnayatiShervinWhoDecide7uxx', "It was founded by Shervin Enayati (`@Shervin`), who decides what is built. An earlier platform ran for years; the relaunch moved its ledger to a new one and rebuilt the site on it, starting in early December 2026."));
   p(Sx('SayOneServerAnswersForManyDomainsEachDomainIsAU643j', "One server answers for many domains. Each domain is a user on the ledger, and the host of a request decides whose home page loads. The code is public under AGPL-3.0: {}", 'https://github.com/askmench/webapp'));
 
