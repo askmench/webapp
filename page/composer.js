@@ -56,8 +56,8 @@
       + privBtn('data-private', privOn(draft.text))      // private: a ;@ line for the writer, so the post is limited and only they (and whoever else it names with ;@) read it
       + '<button class="btn" id="pub">' + (draft.edit ? Hx('SaySave', "Save") : draft.reply ? esc(W('PublicReply')) : Hx('SayPublish', "Publish")) + '</button></div>'
       + '<div class="wdrop" id="wdrop" role="menu" hidden></div><div class="wsets" id="wsets" hidden></div>'
-      // a new post is named when it is done: the hashtag and the posts that may say the same come up under this row at the first press of Publish
-      + (draft.edit ? '<div class="naming" id="naming" hidden><div class="refs" id="refs"></div></div>' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="refs" id="refs"></div><div class="similar" id="similar"></div></div>')      // an edit is read for the users it names too (readEdit)
+      // a new post is named when it is done: its hashtag comes up under this row at the first press of Publish, and what its writer's AI suggests for it
+      + (draft.edit ? '<div class="naming" id="naming" hidden><div class="refs" id="refs"></div></div>' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="tagai" id="tagai" aria-live="polite"></div><div class="refs" id="refs"></div></div>')      // an edit is read for the users it names too (readEdit)
       + '<div class="emo" id="emo" hidden></div></div></div></form>';
   }
   // A poll's options, under the question: two to ten, one answer or several
@@ -99,7 +99,10 @@
       if (btn) btn.disabled = bad;
     }, now ? 0 : 140);
   }
-  // step one of publishing a new post: read it, name it, and show what the ledger already holds on the same thing
+  // Step one of publishing a new post: it is named. From its title at once, by fixed rules and no AI; then, where its
+  // writer's AI feature for it is on, an AI app they connected reads the post for what it is for and suggests a hashtag
+  // that says so (tagIt). Until 15 December 2026 the posts that may say the same were listed here too (Shervin, that day:
+  // "we no longer want to search for similar posts ... we just need to go ahead and finalize the hashtag").
   async function nameIt(f) {
     const btn = $('pub'), msg = f.querySelector('[data-msg]');
     btn.disabled = true; btn.textContent = Tx('SayReadingYourPost80yk', "Reading your post…");
@@ -108,15 +111,53 @@
     if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotGoThroughYourTextIsStillHereTryAga6oqy', "That did not go through. Your text is still here: try again in a moment."); return; }
     const box = $('tag'), typed = box.value.trim() && box.value.trim() !== f.dataset.auto;
     if (!typed) { box.value = r.hashtag; draft.hashtag = r.hashtag; f.dataset.auto = r.hashtag; }
-    $('similar').innerHTML = r.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayThisPostHasALimitOnItOnlyItsAuthorAndThePeop5161', "This post has a limit on it: only its author and the people its limits name can read what it says, and its hashtag is made at random unless you give one. Who it names stays on the ledger.") + '</p>'
-      : r.similar.length
-      ? '<h3>' + (r.similar.length === 1 ? Hx('SayOnePostMaySayTheSame', "One post may say the same") : Hx('SayPostsMaySayTheSame99kr', "{} posts may say the same", r.similar.length)) + '</h3><p class="hint">' + Hx('SayRestOnOneToLookAtItItOpensInANewTabSoYourPos85a9', "Rest on one to look at it{}. It opens in a new tab, so your post stays here.", (window.matchMedia('(hover: hover)').matches ? '' : ' ' + Hx('SayTheEye019h', "(the eye)"))) + '</p>'
-        + r.similar.map(x => '<div class="gref simr"><div class="simb" tabindex="0" data-glance="#' + esc(x.hashtag) + '"><b>#' + esc(x.hashtag) + '</b><span>' + esc(x.title) + '</span><small>@' + esc(x.by) + '</small></div><button type="button" class="eye" data-eye aria-label="' + Hx('SayAbout1mrr', "About #{}", esc(x.hashtag)) + '">' + icon('eye') + '</button></div>').join('')
-      : '<p class="hint">' + Hx('SayNothingOnTheLedgerLooksLikeThisPostYet45sp', "Nothing on the ledger looks like this post yet.") + '</p>';
+    f.dataset.titled = r.hashtag || '';                     // the hashtag its title makes: what a suggestion can be given up for
+    $('tagai').innerHTML = r.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayThisPostHasALimitOnItOnlyItsAuthorAndThePeop5161', "This post has a limit on it: only its author and the people its limits name can read what it says, and its hashtag is made at random unless you give one. Who it names stays on the ledger.") + '</p>' : '';
     f.dataset.named = '1'; $('naming').hidden = false; tagCheck(true);
     msg.textContent = ''; btn.focus(); $('naming').scrollIntoView({ block: 'nearest' });
+    if (r.by && !r.limited) tagIt(f, r.by.name);            // a hashtag that says what the post is for, by the writer's own AI
     readIt(f);      // and, meanwhile, an AI app the writer connected reads it for the users it names
   }
+  /* A hashtag suggested by the writer's own AI (Shervin, 15 December 2026, 11:18 am: "instead of just giving them the short
+     hashtag title of the first words of their post title ... use one of their AI connections to process the post and
+     extract its core intent. Based on that intent, it then identifies and suggests a hashtag that's more relevant").
+     Asked once the post is named from its title, where the writer's AI feature for it is on (AI Settings): the one
+     that came from the title stands until the suggestion arrives, and the post can be published meanwhile. A hashtag the
+     writer typed themselves stays, and the suggestion is offered beside it. Either can be taken with one press. A draft
+     that was read is not read again until its words change. */
+  let tagAsk = 0;
+  async function tagIt(f, who) {
+    const out = $('tagai'); if (!out || draft.edit) return;
+    const text = fullText(f.text.value), mine = ++tagAsk;
+    let r = draft.tagged && draft.tagged.text === text ? draft.tagged.r : null;
+    if (!r) {
+      out.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span><span>' + Hx('SayIsReadingYourPostToSuggestAHashtagThatSaysWh9lhm', "{} is reading your post to suggest a hashtag that says what it is for…", '<b>' + esc(who) + '</b>') + '</span></p>';
+      try { r = await post('/api/ai/hashtag', { text }); } catch (e) { r = null; }
+      if (r && r.ok && r.hashtag) draft.tagged = { text, r };
+      if (mine !== tagAsk || !$('tagai') || f.dataset.named !== '1') return;      // the words changed meanwhile: the next press of Publish names them
+    }
+    if (!r || !r.ok || !r.hashtag) { out.innerHTML = ''; return; }
+    const box = $('tag');
+    if (!box.value.trim() || box.value.trim() === f.dataset.auto) tagUse(f, r.hashtag);      // nothing typed by hand: the suggestion takes the place of the title's
+    tagSaid(f, r);
+  }
+  const tagUse = (f, tag) => { const box = $('tag'); box.value = tag; draft.hashtag = tag; f.dataset.auto = tag; tagCheck(true); };
+  // the line under the hashtag: who suggested it and what the post is for, with the other hashtag one press away
+  function tagSaid(f, r) {
+    const out = $('tagai'), box = $('tag'); if (!out || !box) return;
+    const using = box.value.trim().toLowerCase() === r.hashtag.toLowerCase(), titled = f.dataset.titled || '', by = '<b>' + esc(r.by.name) + '</b>', why = r.intent ? ' <span class="tagwhy">' + esc(r.intent) + '</span>' : '';
+    out.innerHTML = '<p class="hint tagby">' + icon('wand-magic-sparkles') + '<span>' + (using ? Hx('SaySuggestedBy54m3', "Suggested by {}.", by) : Hx('SaySuggests4l5p', "{} suggests {}.", by, '<b>#' + esc(r.hashtag) + '</b>')) + why + '</span>'
+      + (using ? (titled && titled.toLowerCase() !== r.hashtag.toLowerCase() ? '<button type="button" class="linkish" data-taguse="' + esc(titled) + '">' + Hx('SayUseFromYourTitle9xvq', "Use {} from your title", '#' + esc(titled)) + '</button>' : '')
+        : '<button type="button" class="linkish" data-taguse="' + esc(r.hashtag) + '">' + Hx('SayUseIt', "Use it") + '</button>') + '</p>';
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-taguse]'); if (!b) return;
+    e.preventDefault();
+    const box = $('tag'), f = box && box.form; if (!f) return;
+    tagUse(f, b.dataset.taguse);
+    if (draft.tagged) tagSaid(f, draft.tagged.r);
+  });
+  document.addEventListener('input', e => { if (e.target.id === 'tag' && draft.tagged && e.target.form && e.target.form.dataset.named === '1') tagSaid(e.target.form, draft.tagged.r); });      // a hashtag typed by hand: the suggestion is offered beside it
   /* The post read before it is published (Shervin, 11 December, 3:17 pm). While the post is named, one AI app its writer
      connected reads the draft and its photos, on their own key, and names the particular things in it. Each is shown
      with whether Mench holds it already: one that is there is a user to reference, one that is not can be made. What

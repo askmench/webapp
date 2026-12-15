@@ -1122,13 +1122,12 @@ dialog.sheet .btn.danger { background: var(--red); color: #fff; border-color: va
 .naming .tagin { margin-top: 0; }
 .tagsay { margin: 6px 2px 0; font-size: 13px; font-weight: 600; color: var(--muted); min-height: 18px; overflow-wrap: anywhere; }
 .tagsay.yes { color: #1a9f53; } .tagsay.no { color: var(--red); }
-.similar h3 { margin: 12px 0 2px; font-size: 14px; }
-.similar .hint { margin: 0 0 6px; }
-.simb { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 8px; border-radius: 10px; cursor: default; }
-.simb:hover, .simb:focus-visible { background: var(--hover); }
-.simb b { font: 600 14px/1.3 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40vw; }
-.simb span, .simb small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.simb small { color: var(--muted); }
+/* under the hashtag of a post being named: what its writer's AI suggests for it, and the other hashtag one press away (15 December 2026) */
+.tagai .hint { margin: 6px 0 4px; }
+.tagby { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.tagby > i, .tagby > .ic { color: var(--muted); font-size: 12px; }
+.tagby .tagwhy { color: var(--muted); }
+.tagby .linkish { white-space: nowrap; }
 .glnew { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--blue); }
 .glance .acts.gls + .glnew { margin-top: 10px; }
 .write .row { flex-wrap: wrap; row-gap: 8px; }
@@ -4994,3 +4993,16 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .about .cxn { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 700; flex: none; }
 .about .cxs { margin: 6px 0 4px; }
 .about .cxb { display: inline-block; margin-left: 4px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+/* AI Features on AI Settings (apps/3895805.js; 15 December 2026): a tick, the feature, who does it, and what it is */
+.aifs { display: grid; gap: 14px; margin-top: 6px; }
+.aif { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 280px); gap: 4px 14px; align-items: center; }
+.aifon { display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
+.aifon input { width: 18px; height: 18px; flex: none; accent-color: var(--ink); }
+.aifon span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.aifon b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aifby { width: 100%; min-width: 0; }
+.aifby:disabled { opacity: .5; }
+.aifsay { grid-column: 1 / -1; margin: 0 0 0 28px; font-size: 14px; line-height: 1.4; }
+.aifon1 { margin-top: 10px; }
+@media (max-width: 640px) { .aif { grid-template-columns: minmax(0, 1fr); } .aifby { margin-left: 28px; width: calc(100% - 28px); } }

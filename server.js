@@ -3346,24 +3346,20 @@ const api = {
     }
     return { users: [...top, ...rest].slice(0, mine ? 12 : 40).map(({ at: place, ...x }) => lean(x)), pinned: top.length, signed: !!me };
   },
-  // Before a new post is published: a hashtag that says what the post is for, free to take, and the posts already on the
-  // ledger that may say the same thing, so the writer can look before adding another. The hashtag is made from the title
-  // with simple rules and no AI (pub.titleTag; Shervin, 10 December: no tokens are spent naming a post); the posts that
-  // may say the same are found by the words the whole post keeps coming back to, by hashtag, title and text.
+  // Before a new post is published: a hashtag that says what the post is for, free to take. It is made from the title with
+  // simple rules and no AI (pub.titleTag; Shervin, 10 December: no tokens are spent naming a post). Until 15 December 2026
+  // the posts already on the ledger that may say the same were looked up here too, by the words the post keeps coming back
+  // to; Shervin, that day, 11:18 am: "we no longer want to search for similar posts, as I don't find that functionality
+  // useful. Instead, we just need to go ahead and finalize the hashtag." A smarter hashtag is the member's own AI's to
+  // suggest, where their AI feature @PostHashtagSuggestion is on (ai.js, tagDraft): the page asks for it beside this.
   async naming(site, body, me) {
     const text = pub.clean(String(body.text || '')).slice(0, 20000);
-    if (!text.trim()) return { hashtag: '', words: [], similar: [] };
+    if (!text.trim()) return { hashtag: '' };
     const parsed = await pub.parse(q, text);
-    // a post with a limit on it is named at random when it is written, so its name says nothing about it, and nothing is
-    // looked up from its words
-    if (pub.isLimited(parsed)) return { hashtag: '', limited: true, words: [], similar: [] };
-    const { words, base } = pub.intentTag(text, parsed.title);
-    const hashtag = await pub.freeTag(q, base), found = new Map();
-    const take = rows => { for (const p of rows) if (!found.has(p.hashtag) && found.size < 6) found.set(p.hashtag, { hashtag: p.hashtag, title: p.title || '#' + p.hashtag, by: p.author.handle }); };
-    // all the words first, then fewer, so the closest posts come before the loosely related ones
-    for (let nWords = Math.min(words.length, 3); nWords >= 1 && found.size < 6; nWords--)
-      for (let i = 0; i + nWords <= words.length && found.size < 6; i++) take((await api.search(site, '#' + words.slice(i, i + nWords).join(' '), me, false)).posts);
-    return { hashtag, base, exact: hashtag.toLowerCase() !== base.toLowerCase() ? base : '', words, similar: [...found.values()] };
+    // a post with a limit on it is named at random when it is written, so its name says nothing about it
+    if (pub.isLimited(parsed)) return { hashtag: '', limited: true };
+    const { base } = pub.intentTag(text, parsed.title), hashtag = await pub.freeTag(q, base);
+    return { hashtag, base, exact: hashtag.toLowerCase() !== base.toLowerCase() ? base : '' };
   },
   // The name server, asked: is this name taken? A handle names one user and a hashtag one post. Answers for both sides at
   // once (or one, when asked): the exact name if it is held, how many names contain what was typed, and the nearest of them.
@@ -5671,6 +5667,9 @@ async function start() {
     // Drive (apps/5990204.js; Shervin, 12 December): the app, the hidden link that remembers a post opened as a sheet, a document or a presentation, and those three apps placed under it, written once as @Shervin
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./apps/5990204').SPEC, log: line => console.log('[drive] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[drive] Drive: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; drive.reread(); } }, e => console.error('[drive] Drive was not written: ' + e.message));
+    // AI Features (apps/3895805.js; Shervin, 15 December 2026, 11:18 am): the list AI Settings shows, its features (each also a hidden type of link from a member to who does it for them) and what a feature turned off points to, written once as @Shervin
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./apps/3895805').SPEC, log: line => console.log('[aifeatures] ' + line) })
+      .then(made => { if (made.users || made.links) { console.log('[aifeatures] AI Features: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[aifeatures] AI Features were not written: ' + e.message));
     // My Data (apps/7663199.js; Shervin, 13 December, 4:29 pm): the app, the list of imports and the list of the imports whose file is kept, written once as @Shervin
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./apps/7663199').SPEC, log: line => console.log('[mydata] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[mydata] My Data: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; myData.reread(); } }, e => console.error('[mydata] My Data was not written: ' + e.message));
@@ -6573,6 +6572,20 @@ http.createServer(async (req, res) => {
             console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
           }
         }
+        if (url === '/api/ai/hashtag') {      // a hashtag the member's own AI suggests for the post about to be published, where their AI feature for it is on (ai.js, tagDraft)
+          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
+          try { return json(res, 200, await ai.tagDraft(site, me, body)); }
+          catch (e) { console.error('[ai] a hashtag for a draft: ' + quiet(e)); return json(res, 200, { ok: true, none: 'answer' }); }      // the post is named from its title all the same
+        }
+        if (url === '/api/ai/feature') {      // AI Settings: a member's choice for one AI feature: who does it for them, or nobody (apps/3895805.js)
+          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
+          try { const done = await ai.setFeature(site, me, body); beat.at = 0; if (done.chains) console.log('[ai] member ' + me.id + ' chose who does @' + done.feature + ' for them'); return json(res, 200, done); }
+          catch (e) {
+            if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message });
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
+          }
+        }
         if (url === '/api/ai/limit') {      // AI Settings: a member's limit on one AI app or one model, set, changed or taken off (@AIAppBudget, @AIModelBudget)
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { const done = await ai.setLimit(site, me, body); beat.at = 0; if (done.chains) console.log('[ai] member ' + me.id + ' set their limit on @' + done.to + ' to ' + (done.value ? 'US$' + done.value : 'none')); return json(res, 200, done); }
@@ -6645,9 +6658,12 @@ http.createServer(async (req, res) => {
             console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
           }
         }
-        if (url === '/api/naming') {                                                  // a hashtag for the post about to be published, and the posts that may say the same
+        if (url === '/api/naming') {                                                  // a hashtag for the post about to be published, made from its title
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          return json(res, 200, { ok: true, ...(await api.naming(site, body, me)) });
+          const named = await api.naming(site, body, me);
+          // `by`: the AI app of theirs that will suggest a hashtag next, where their AI feature for it is on (the page asks /api/ai/hashtag)
+          const by = named.hashtag && !named.limited ? await ai.tagger(me).catch(() => null) : null;
+          return json(res, 200, { ok: true, ...named, ...(by ? { by } : {}) });
         }
         if (url === '/api/shown') {                                                   // suggestions of who to follow were listed to a member: written as List User
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });

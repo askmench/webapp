@@ -12,7 +12,8 @@
 //   a message                            a post limited with ;@ to a chat they are in, by someone else (the newest per chat)
 //   a mention                            any other post that references them, by someone else (not a message of a
 //                                        conversation a connection carries: that is read in Messages, and an AI assistant's
-//                                        answer there names the member whose key it was asked with, every time)
+//                                        answer there names the member whose key it was asked with, every time; and not
+//                                        the note their own AI kept of an AI feature it did for them: aiNotes)
 //   a reply                              a public reply, community note or private reply to one of their posts
 //   a follow                             a Follow link to them
 // When the member opens @Notifications, a View User link to it is written (hidden, from them): what came after the newest
@@ -33,6 +34,16 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     return r && r.id ? N(r.id) : 0;
   }
 
+  // The users under @AIFeatures (apps/3895805.js). A post that references one is the note a member's own AI kept of
+  // something it did for them by itself (a hashtag it suggested, a draft it read): it names them as who asked, as every
+  // answer does, and is no mention to be told of. Read at most once a minute.
+  let notes = { at: 0, ids: [] };
+  async function aiNotes() {
+    if (Date.now() - notes.at < 60000) return notes.ids;
+    const list = await born.idOf(q, 'AIFeatures').catch(() => 0);
+    notes = { at: Date.now(), ids: list ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [list, INCLUDE])).map(r => N(r.user_out)) : [] };
+    return notes.ids;
+  }
   // every notification as a row: the chain that made it, its kind, who, and the post it is about
   async function rows(me, since = 0, most = MOST) {
     const todo = await born.idOf(q, 'todo'), said = await born.idOf(q, 'PMSMessageAt'), m = await messageSql(me);
@@ -49,7 +60,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
         WHERE l.user_in = $1 AND l.type = ANY(${P(1)}::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL AND l.creator <> $1 AND (p.creator <> $1 OR ${isTask('l.post_in')}) AND l.id > ${P(5)}
           AND ((${isOpen(P(2))}) OR ${GRANTED('p', '$1')})
-          AND (${P(8)}::bigint IS NULL OR NOT EXISTS (SELECT 1 FROM mench.links cm WHERE cm.post_in = l.post_in AND cm.user_in = ${P(8)} AND cm.user_out IS NULL AND cm.post_out IS NULL)) ORDER BY l.post_in, l.id),
+          AND (${P(8)}::bigint IS NULL OR NOT EXISTS (SELECT 1 FROM mench.links cm WHERE cm.post_in = l.post_in AND cm.user_in = ${P(8)} AND cm.user_out IS NULL AND cm.post_out IS NULL))
+          AND NOT EXISTS (SELECT 1 FROM mench.links af WHERE af.post_in = l.post_in AND af.user_in = ANY(${P(17)}::bigint[]) AND af.user_out IS NULL AND af.post_out IS NULL) ORDER BY l.post_in, l.id),
       answered AS (SELECT l.id, l.post_in AS post, r.creator AS by, l.post_out AS mine FROM mench.links l JOIN mench.posts o ON o.id = l.post_out AND o.creator = $1 JOIN mench.posts r ON r.id = l.post_in
         WHERE l.type = ANY(${P(3)}::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL AND r.creator <> $1 AND l.id > ${P(5)}
           AND ((${isOpen(P(2)).replace(/\bp\./g, 'r.')}) OR ${GRANTED('r', '$1')})
@@ -77,7 +89,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         UNION ALL SELECT f.id, 'follow', f.by, NULL, NULL, NULL, NULL, NULL FROM followed f
         UNION ALL SELECT max(v.id), 'available', (array_agg(v.by ORDER BY v.id DESC))[1], (array_agg(v.post ORDER BY v.id DESC))[1], NULL, NULL, v.ws, count(*) FROM avail v GROUP BY v.ws      -- one line a workspace: its newest, and how many wait there
       ) x ORDER BY x.id DESC LIMIT ${P(7)}`;
-    return q(sql, [...m.args, MARKS, LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, root && root.id ? root.id : null, ASSIGN, fresh || EVER, await members(), states, done, shelf || null, NEXT]);
+    return q(sql, [...m.args, MARKS, LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, root && root.id ? root.id : null, ASSIGN, fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiNotes()]);
   }
 
   async function list(site, me) {

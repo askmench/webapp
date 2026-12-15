@@ -41,7 +41,7 @@ So:
 | 3895523 | **About** `@about`<br>an app of the App Store | `3895523.js` the About page as plain text (what /about.md and /llms.txt answer), and the parts of About written once for the page and the plain text alike<br>`3895523.page.js` its part of the page |
 | 7660434 | **Agreements** `@Agreements`<br>an app of the App Store | `7660434.js` agreements signed on a post, and the page that lists them (was `agreements.js`)<br>`7660434.page.js` its part of the page<br>tests: `7660434.test.js` |
 | 5992479 | **AI Chats** `@AIChats`<br>a hidden app | `5992479.page.js` its part of the page |
-| 3895805 | **AI Settings** `@AISettings`, born `@AIUsage`<br>an app of the App Store | `3895805.page.js` its part of the page |
+| 3895805 | **AI Settings** `@AISettings`, born `@AIUsage`<br>an app of the App Store | `3895805.js` its AI Features: the list on the ledger, who does each for a member, their choices, how a suggested hashtag is read<br>`3895805.test.js` its tests<br>`3895805.page.js` its part of the page |
 | 3467947 | **All Agents** `@AllAgents`, born `@AllAIAgents`<br>a hidden app | `3467947.js` the page of every AI agent the ledger lists (was `agents.js`)<br>`3467947.page.js` its part of the page<br>tests: `3467947.test.js` |
 | 3895802 | **All Models** `@AllModels`<br>an app of the App Store | `3895802.js` the index of AI models: prices, dates, shortcuts (was `models.js`)<br>`3895802.page.js` its part of the page<br>`3895802.page.table.js` the table of models |
 | 19997 | **Amazon Web Services** `@AWS`<br>a DevOps app of Connectors | `19997.js` how Amazon Web Services is asked (was `aws.js`)<br>tests: `19997.test.js` |

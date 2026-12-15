@@ -191,10 +191,31 @@
           + B.told.map(k => '<span class="utk"><a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + coverIcon(k.cover, 'list-ul') + '<span>' + esc(k.name) + '</span><b>' + n(k.count) + '</b></a>'
             + '<button type="button" class="btn small line" data-briefnew="' + esc(k.handle) + '" aria-label="' + Hx('SayWriteOne8u41', "Write one: {}", esc(k.name)) + '">' + icon('plus') + '</button></span>').join('') + '</p>' : '';
       const autoHint = B && B.auto ? '<p class="hint">' + Hx('SayReferenceInAPostAndTheRulesAboveChooseWhichO680m', "Reference {}@{}{} in a post and the rules above choose which of your connected models answers. Choosing spends no tokens, and the answer says which model was chosen and why.", '<a class="at" href="/@' + esc(B.auto.handle) + '" data-glance="@' + esc(B.auto.handle) + '">', esc(B.auto.handle), '</a>') + '</p>' : '';
+      /* AI Features (apps/3895805.js; Shervin, 15 December 2026, 11:18 am: "In the AI settings, we should have a new section
+         called AI Features ... a list of features that, by default, are maybe checked, and then the user gets to turn them off
+         ... They get to choose which AI model they want to do that if they have multiple connected, or they can just have
+         this feature disabled"). The list, each feature and what it says are the ledger's (@AIFeatures and the users under
+         it). A tick is the feature on; beside it, who does it: the member's default, an AI app they connected, or one of its
+         models. Apply Changes saves what was changed with the rest. With no AI app connected nothing can be ticked. */
+      const F = B && B.features && B.features.list && (B.features.features || []).length ? B.features : null;
+      const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+      const featBy = x => '<select class="field aifby" data-aifby="' + esc(x.handle) + '" data-was="' + esc(x.to) + '" aria-label="' + Hx('SayWhoDoesIt3wd8', "Who does it: {}", esc(x.name)) + '"' + (x.on ? '' : ' disabled') + '>'
+          + '<option value=""' + (x.to ? '' : ' selected') + '>' + (x.byDefault ? Hx('SayYourDefaultAI1pzw', "Your default AI: {}", esc(x.byDefault.name)) : Hx('SayChosenForEachPost', "Chosen for each post")) + '</option>'
+          + F.choices.map(c => '<optgroup label="' + esc(c.app.name) + '"><option value="' + esc(c.app.handle) + '"' + (same(x.to, c.app.handle) ? ' selected' : '') + '>' + Hx('SayWhicheverModelItAnswersWith3zvd', "{}, whichever model it answers with", esc(c.app.name)) + '</option>'
+            + c.versions.map(v => '<option value="' + esc(v.handle) + '"' + (same(x.to, v.handle) ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('') + '</optgroup>').join('') + '</select>';
+      const featRow = x => '<div class="aif"><label class="aifon"><input type="checkbox" data-aifeat="' + esc(x.handle) + '" data-was="' + (x.on ? '1' : '') + '"' + (x.on ? ' checked' : '') + (F.connected ? '' : ' disabled') + '>'
+          + '<span data-glance="@' + esc(x.handle) + '">' + coverIcon(x.cover, 'wand-magic-sparkles') + '<b>' + esc(x.name) + '</b></span></label>'
+          + (F.connected ? featBy(x) : '') + (x.about ? '<p class="aifsay dim">' + esc(x.about) + '</p>' : '') + '</div>';
+      const featPart = !F ? '' : '<section class="uhar aiset aifeat" id="aifeatures"><h2 class="sec"><span data-glance="@' + esc(F.list.handle) + '">' + coverIcon(F.list.cover, 'wand-magic-sparkles') + ' ' + esc(F.list.name) + '</span></h2>'
+          + (F.list.about ? '<p class="aisay dim">' + esc(F.list.about) + '</p>' : '')
+          + (F.connected ? '' : '<p class="hint">' + Hx('SayNoneOfTheseIsOnYetConnectAnAIAppWithYourOwnK3yw1', "None of these is on yet: connect an AI app with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
+          + '<div class="aifs">' + F.features.map(featRow).join('') + '</div></section>';
       if (PH) { aisetUser = ed.user; ready = aisetReady; }
-      const harness = !PH ? summary : '<form class="aisets" data-aiset="' + esc(ed.user.id) + '" novalidate>'
-          + part(PH, 'gauge-high', budgetBars) + (PG ? part(PG, 'shield') : '')
-          + '<div class="aisave"><span class="aisaid dim" role="status" aria-live="polite"></span><button class="btn" type="submit" disabled>' + pic('ApplyChanges', 'check') + '<span>' + esc(W('ApplyChanges')) + '</span></button></div></form>'
+      else if (featPart && ME) { aisetUser = { id: ME.id, handle: ME.handle }; ready = aisetReady; }      // where the profiles cannot be read, the AI features are still the member's to set
+      const saveBar = '<div class="aisave"><span class="aisaid dim" role="status" aria-live="polite"></span><button class="btn" type="submit" disabled>' + pic('ApplyChanges', 'check') + '<span>' + esc(W('ApplyChanges')) + '</span></button></div>';
+      const harness = !PH ? summary + (featPart && ME ? '<form class="aisets" data-aiset="' + esc(ME.id) + '" novalidate>' + featPart + saveBar + '</form>' : '') : '<form class="aisets" data-aiset="' + esc(ed.user.id) + '" novalidate>'
+          + part(PH, 'gauge-high', budgetBars) + featPart + (PG ? part(PG, 'shield') : '')
+          + saveBar + '</form>'
         + (told || autoHint ? '<section class="uhar">' + told + autoHint + '</section>' : '');
       // a cost is kept in the currency it was priced in: one line for each currency, never added together
       const t = r.total, money = x => (r.currencies.length ? r.currencies : [{ cost: '', currency: { name: '', cover: '' } }]).filter(c => !c.cost || x.cost[c.cost] !== undefined || r.currencies.length === 1)

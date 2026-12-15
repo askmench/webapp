@@ -77,6 +77,9 @@
       if (f.key) f.key.value = '';                           // the key is not kept on the page a moment longer than it takes to send
       if (!r.ok) { msg.textContent = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); go.disabled = false; go.textContent = was; return; }
       aiDone(d, app, r.model, key ? '' : 'Saved.', r.open);
+      // their first AI app: the AI features are on from here, done by it, and theirs to turn off or hand to another model (Shervin, 15 December 2026)
+      if ((r.features || []).length) { const at = d.querySelector('[data-aidone]'); if (at) at.insertAdjacentHTML('afterend', '<p class="say aifon1">' + icon('wand-magic-sparkles') + ' '
+        + Hx('SayNowDoesTheseForYouTurnAnyOfThemOffOrChooseWh7wxn', "{} now does these for you: {}. Turn any of them off, or choose who does each, in {}.", '<b>@' + esc(app) + '</b>', r.features.map(x => '<b>' + esc(x.name) + '</b>').join(', '), '<a href="' + urlOf('usage') + '#aifeatures">' + esc(W(APP_VIEWS.usage)) + '</a>') + '</p>'); }
     } catch (err) { msg.textContent = Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); go.disabled = false; go.textContent = was; }
   });
   document.addEventListener('click', async e => {

@@ -601,6 +601,21 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   class Refuse extends Say {}
   // what an AI is told beyond the post it answers: its member's instructions, skills, memory and knowledge, each a post (brief.js)
   const brief = require('./brief')({ q, pub, idsOf, LIMITS, openBody, admins, log });
+  // AI Features (apps/3895805.js; Shervin, 15 December 2026): what a member's connected AI does for them by itself, each a
+  // user under @AIFeatures and a hidden type of link from the member to whoever does it for them, or to @AIFeatureOff
+  const featuresOf = require('./apps/3895805');
+  const features = featuresOf({ q, idsOf, write: work => write(work), add: (...a) => add(...a), apps: () => apps(), connections: me => connections(q, me), versions: app => versions(app), VOID, Say, Refuse });
+  // the line that limits a post to one member (;@Handle, as a private post is written), or '' on a ledger that has no such
+  // type of link: what an AI made of a member's draft is never kept where others could read it
+  const forAlone = async me => { const mark = (await marks()).mark(27984); return mark ? mark + me.handle : ''; };
+  // who does a feature for a member, with the key and the model it is asked with: { app, h: { key, model, conn }, how } or null.
+  // A version they chose that their key can no longer use is done by its app, with the model it answers with today.
+  async function featureDoer(me, born) {
+    const d = await features.doerOf(me, born); if (!d) return null;
+    const h = await held(q, me, d.app.id); if (!h) return null;
+    const can = d.model ? await offered(me, d.app, h.key) : null;
+    return { app: d.app, h: { key: h.key, model: d.model && (!can || has(can, d.model)) ? d.model : await latest(me, d.app, h), conn: h.conn }, how: d.how };
+  }
   // Guardrails (guard.js; Shervin, 10 December): what a member set in their @AIGuardrails profile, and the masks of one
   // answer. Read before anything is sent for them. Where it cannot be read nothing is sent: a rule is not skipped.
   const guard = guardRules({ q, idsOf, PLACED, log });
@@ -950,6 +965,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     offers.set(me.id + ':' + app.id + ':' + key, { at: Date.now(), key, models: got.models });
     const top = (await versions(app)).find(v => has(got.models, v.model));                 // what the app alone answers with: its latest version this key can use
     const model = got.models.includes(String(body.model || '')) ? String(body.model) : app.service.open ? (had && got.models.includes(had.model) ? had.model : got.first) : top ? top.model : got.first;
+    const firstEver = !had && !(await connections(q, me)).length;      // their first AI app: the AI features are on from here (apps/3895805.js), and they are told which
     const made = await write(async run => {
       if (!had) return makeConnection(run, site, me.id, a, app, name, key, model);
       // a new key for the same connection: the old key's link is voided, nothing is edited
@@ -960,7 +976,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     });
     last.delete(me.id + ':' + app.id); usedMemo.delete(me.id);
     log('[ai] member ' + me.id + (had ? ' gave @' + made.handle + ' a new key' : ' connected @' + app.handle + ' as @' + made.handle + ' (user ' + made.id + ')') + ' (' + model + ')');
-    return { ok: true, app: app.handle, connected: true, connection: made.handle, model, open: app.service.open || undefined, models: got.models.filter(m => !GENERIC(m)).slice(0, 60) };
+    return { ok: true, app: app.handle, connected: true, connection: made.handle, model, open: app.service.open || undefined, models: got.models.filter(m => !GENERIC(m)).slice(0, 60),
+      features: firstEver ? await features.onFor(me).catch(() => []) : undefined };
   }
   // The models the member's key can use, for choosing another.
   async function models(me, name) {
@@ -2583,6 +2600,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       profile: await named(at[harness.PROFILE.handle.toLowerCase()]), auto: await named(at[harness.BORN.auto]),
       fields: { day: f.dayCap ? { handle: f.dayCap.handle } : null, week: f.weekCap ? { handle: f.weekCap.handle } : null, month: f.monthCap ? { handle: f.monthCap.handle } : null },
       answer: set.answer, loopEvery: set.loopEvery, rules,
+      features: await features.shown(me).catch(e => { log('[ai] the AI features of member ' + me.id + ' could not be read: ' + String(e && e.message || e).slice(0, 160)); return null; }),      // AI Features (apps/3895805.js)
       told: await brief.counts(me).catch(() => []) };      // what their AIs are told beyond a post: how many posts of each kind they wrote (brief.js)
   }
   // each version's score, as All Models adds it up (apps/3895802.js): asked for at most every ten minutes
@@ -3274,16 +3292,18 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // reads it too and nobody pays for the same one twice; it names the member who asked and ends with what it took.
   // `refs`: handles the post references (what it is: @ConversationSummary, @Translation, a language). No @handle or
   // #hashtag the model writes becomes a link. { text, hashtag, by: { handle, name } }
-  async function aside(site, me, { title, system, text, refs = [], limits = [], language = 'en', app: want = '', reshape = null }) {
+  // (`model`: the version to ask, where the caller has one, else the one the app answers with; `may`: the count this use is
+  // taken from, where it is not one of the member's questions of the hour; `title` may be made from what came back)
+  async function aside(site, me, { title, system, text, refs = [], limits = [], language = 'en', app: want = '', model: wanted = '', may = null, reshape = null }) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const connected = await mine(me);
     if (!connected.length) throw new Say(Sx('SayConnectAnAIAppWithYourOwnKeyFirstItIsMadeWit0ra6', "Connect an AI app with your own key first: it is made with it"));
     const app = connected.find(a => a.handle.toLowerCase() === String(want || '').replace(/^@/, '').toLowerCase()) || connected[0];
     const h = await held(q, me, app.id);
     if (!h) throw new Say(Sx('SayConnectWithYourOwnKeyFirst1k31', "Connect @{} with your own key first", app.handle));
-    if (!within(asked, me.id, 60)) throw new Say(Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later"));
+    if (!(may ? may() : within(asked, me.id, 60))) throw new Say(manySays());
     { const set = await harnessOf(me), b = await budgetOf(me, await fields(), set); if (b.state === 'spent' && set.over === 'stop') throw new Say(await spentSays(b)); }
-    const model = await latest(me, app, h), m = await marks();
+    const model = wanted || await latest(me, app, h);
     const g = await guardOf(me), barred = g.set.never.length ? guardRules.holds(text, g.set.never) : '';
     if (barred) throw new Say(harness.neverSays(app.service.who, barred, g.field('never')));
     let got = null; try { got = await app.service.ask(h.key, model, system, [{ text: g.mask.out(String(text).slice(0, 60000)) }]); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
@@ -3293,11 +3313,18 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (!said) throw new Say(Sx('SaySentBackAnEmptyAnswer6ylp', "{} sent back an empty answer", app.service.who));
     // what is kept may be the answer put in shape (a translation's messages, one after another): `reshape` says it, or that nothing usable came
     if (reshape) { said = String(reshape(said) || '').trim(); if (!said) throw new Say(Sx('SaySentBackAnAnswerThatCouldNotBeRead9zxf', "{} sent back an answer that could not be read", app.service.who)); }
-    const f = await fields(), by = await modelUser(site, app, model, h.key), price = await priceOf(f, by.id);
-    const took = got.used ? tally(f, { used: got.used, price }, []) : [];
+    const done = await kept(site, me, { app, h, model, got, title: typeof title === 'function' ? title(said) : title, body: said, refs, limits, language });
+    return { text: said, hashtag: done.hashtag, id: done.id, by: done.by };
+  }
+  // What one use of an AI made and took, kept as a post by the version that did it: its title, its words, what it is
+  // (`refs`), who asked, the lines that limit it, and what it took on lines of their own, so it is counted as any answer
+  // is. { hashtag, id, by: { handle, name } }
+  async function kept(site, me, { app, h, model, got, title, body, refs = [], limits = [], language = 'en' }) {
+    const m = await marks(), f = await fields(), by = await modelUser(site, app, model, h.key), price = await priceOf(f, by.id);
+    const took = got && got.used ? tally(f, { used: got.used, price }, []) : [];
     const none = { marks: new Set(), settings: new Set(), posts: new Set() };
-    const head = (await protocol(String(title || '').replace(/\n/g, ' ').slice(0, 140), none, { left: 0 })), body = await protocol(said.slice(0, 18000), none, { left: 0 });
-    const full = [head, body, ...refs.map(r => m.mark(AI_LINKS[0]) + String(r).replace(/^@/, '')), peopleLines(me, h, true, m), ...limits, ...took].filter(x => x && String(x).trim()).join('\n');
+    const head = (await protocol(String(title || '').replace(/\n/g, ' ').slice(0, 140), none, { left: 0 })), words = await protocol(String(body || '').slice(0, 18000), none, { left: 0 });
+    const full = [head, words, ...refs.map(r => m.mark(AI_LINKS[0]) + String(r).replace(/^@/, '')), peopleLines(me, h, true, m), ...limits, ...took].filter(x => x && String(x).trim()).join('\n');
     const tagBase = pub.intentTag(head, head).base;
     let done = null;
     for (let turn = 0; !done; turn++) {
@@ -3306,7 +3333,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     }
     paid.delete(me.id);
     log('[ai] @' + by.handle + ' made #' + done.hashtag + ' (' + refs.join(', ') + '), asked by member ' + me.id);
-    return { text: said, hashtag: done.hashtag, id: N(done.id), by: { handle: by.handle, name: by.name || by.handle } };
+    return { hashtag: done.hashtag, id: N(done.id), by: { handle: by.handle, name: by.name || by.handle } };
   }
 
   // One answer in a conversation a messaging connection carries on (apps/3541686.messaging.js; Shervin, 9 December: an AI assistant
@@ -3372,6 +3399,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (words.trim().length < 12) return none('short');
     const connected = await mine(me);
     if (!connected.length) return none('app');
+    // the member's AI feature @PostReferenceSuggestion (apps/3895805.js): turned off, no draft of theirs is read; where
+    // they chose who does it, that app or version reads, and otherwise whoever is chosen for each post, as before
+    if (await features.isOff(me, featuresOf.BORN.refs).catch(() => false)) return none('off');
+    const pickedFor = await featureDoer(me, featuresOf.BORN.refs).catch(() => null);
     const parsed = await pub.parse(q, words);
     if (pub.isLimited(parsed)) return none('limited');
     const g = await guardOf(me);
@@ -3386,9 +3417,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // who reads
     const order = handles.map(h => connected.find(a => a.handle.toLowerCase() === h)).filter(Boolean);
     const cands = await candidates(me, f).catch(() => []), best = cands.filter(c => c.score !== null && c.score !== undefined).sort((a, b) => N(b.score) - N(a.score))[0];
-    const app = order[0] || (set.lead ? connected.find(a => a.id === set.lead) : null) || (best ? best.the : null) || connected[0];
+    const chosen = pickedFor && pickedFor.how === 'chosen' ? pickedFor : null;
+    const app = chosen ? chosen.app : order[0] || (set.lead ? connected.find(a => a.id === set.lead) : null) || (best ? best.the : null) || connected[0];
     const h = await held(q, me, app.id); if (!h) return none('app');
-    const model = best && best.the.id === app.id && !order[0] && !(set.lead && app.id === set.lead) ? best.h.model : await latest(me, app, h);
+    const model = chosen ? chosen.h.model : best && best.the.id === app.id && !order[0] && !(set.lead && app.id === set.lead) ? best.h.model : await latest(me, app, h);
     const shown = await seeable(app.service, h.key, files, 6);
     const question = 'The post, as it is written so far:\n\n' + g.mask.out(pub.named(words, await pub.lookup(q, [words], []))) + (shown.said.length ? '\n\nWhat it shows:\n' + shown.said.join('\n') : '');
     let got = null; try { got = await app.service.ask(h.key, model, READ_RULE, [{ text: question }, ...shown.parts]); } catch (e) { got = null; }
@@ -3412,12 +3444,55 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     });
     if (lastRead.size > 3000) lastRead.clear();
     lastRead.set(me.id, { at: Date.now(), by, site: site.id, things: out });
+    // what the reading took is kept as a post by the version that read, which only its member opens: counted in their
+    // budgets as any answer is (until 15 December 2026 it was said in the log alone)
+    try {
+      const fid = (await idsOf(q, [featuresOf.BORN.refs]))[featuresOf.BORN.refs], [fu] = fid ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [fid]) : [], alone = await forAlone(me);
+      if (fu && alone) await kept(site, me, { app, h, model, got, title: out.length ? Sx('SayNamedInADraft5oyv', "Named in a draft: {}", out.slice(0, 4).map(t => t.name).join(', ')) : Sx('SayNothingToReferenceWasNamedInADraft', "Nothing to reference was named in a draft"),
+        body: out.map(t => t.name + (t.found ? ' (' + t.found.handle + ')' : '')).join('\n'), refs: [fu.handle], limits: [alone] });
+    } catch (e) { log('[ai] what reading a draft of member ' + me.id + ' took was not kept: ' + String(e && e.message || e).slice(0, 160)); }
     log('[ai] @' + by.handle + ' read a draft of member ' + me.id + ': ' + out.length + ' things named, ' + out.filter(t => t.found).length + ' on the ledger' + (files.length ? ', ' + files.length + ' files shown' : '') + (got.used ? '; ' + got.used.input + ' tokens in, ' + got.used.output + ' out' : ''));
     // `set`: the draft references @AIRanking, so every thing it names is one to rank, and each is ticked. The reference says
     // so, as it does once the post is published: the model that reads is not asked what the post is for (13 December)
     const rankApp = (await apps()).find(a => a.rank);
     return { ok: true, by: { handle: by.handle, name: await titleOf(app, model), app: app.handle }, set: !!rankApp && refs.some(u => N(u.id) === rankApp.id) && out.length > 1, things: out, posts: posts.map(x => ({ hashtag: x.hashtag, title: String(x.title || '').slice(0, 120) })),
       used: got.used ? { input: got.used.input, output: got.used.output } : null };
+  }
+  /* A hashtag suggested for a post before it is published (apps/3895805.js; Shervin, 15 December 2026, 11:18 am: "use one
+     of their AI connections to process the post and extract its core intent. Based on that intent, it then identifies and
+     suggests a hashtag that's more relevant"). Asked at the first press of Publish, where the member's AI feature
+     @PostHashtagSuggestion is on: of the app or the version they chose for it, or the AI app they connected first, with
+     their own key. Its words alone are sent, masked as their guardrails say. Never for a limited post (it is named at
+     random), a draft that holds a word its writer never sends, once their budget is spent, and more than 60 an hour.
+     What was suggested is kept as a post by the version that suggested it, which only its member opens, with what it
+     took: it counts in their budgets as any answer does. The hashtag handed back is free to take.
+     { ok, hashtag, intent, by: { handle, name }, kept } or { ok: true, none: why } */
+  const draftsNamed = new Map();
+  // which AI app would suggest a hashtag for this member's draft, read from the ledger alone: { name } or null where nobody would
+  async function tagger(me) { if (!me || !me.id || me.viaKey || me.viaLoop) return null; const d = await features.doerOf(me, featuresOf.BORN.hashtag); return d ? { name: d.app.name } : null; }
+  async function tagDraft(site, me, { text }) {
+    const none = why => ({ ok: true, none: why });
+    if (!me || !me.id || me.viaKey || me.viaLoop) return none('member');
+    const words = pub.clean(String(text || '')).slice(0, 20000);
+    if (words.trim().length < 12) return none('short');
+    if (pub.isLimited(await pub.parse(q, words))) return none('limited');
+    const d = await featureDoer(me, featuresOf.BORN.hashtag);
+    if (!d) return none('off');
+    const fid = (await idsOf(q, [featuresOf.BORN.hashtag]))[featuresOf.BORN.hashtag], [fu] = fid ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [fid]) : [];
+    const alone = await forAlone(me);
+    if (!fu || !alone) return none('off');
+    let found = null, made = null;
+    try {
+      made = await aside(site, me, { app: d.app.handle, model: d.h.model, may: () => within(draftsNamed, me.id, 60), system: featuresOf.TAG_RULE,
+        text: 'The post, as it is written so far:\n\n' + pub.named(words, await pub.lookup(q, [words], [])).slice(0, 12000), refs: [fu.handle], limits: [alone],
+        reshape: raw => { found = featuresOf.suggestionOf(raw); return found ? found.intent || found.hashtag : ''; },
+        title: () => Sx('SayHashtagSuggestedForADraft9434', "Hashtag suggested for a draft: {}", found.hashtag) });
+    } catch (e) {
+      if (!(e instanceof Say)) throw e;
+      log('[ai] no hashtag was suggested for a draft of member ' + me.id + ' by @' + d.app.handle + ' (' + d.h.model + '): ' + String(e.message).slice(0, 160));
+      return none('answer');
+    }
+    return { ok: true, hashtag: await pub.freeTag(q, found.hashtag), intent: found.intent, by: { handle: made.by.handle, name: await titleOf(d.app, d.h.model).catch(() => made.by.name) }, kept: made.hashtag };
   }
   // What the writer chose of the last reading: each is a user to reference. One on the ledger already is handed back as
   // it is; one that is not is made, by the model that read the draft, under @RankedThings, found again by its name where
@@ -3472,7 +3547,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; commandsAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { underWay: () => underWay.size, cutShort, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { tagDraft, tagger, setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)
