@@ -95,9 +95,10 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins
   async function sync(site, me, { days = 14, dry = false, loop = '' } = {}) {
     if (!me) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
     const today = todayIn(now()), end = addDays(today, Math.max(1, Math.min(31, N(days) || 14)));
+    const nowAt = today + ' ' + new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(now()));
     const data = await portfolio.checkouts(me, { from: today, to: end, wait: 90000 });
     if (!data) throw new pub.Say(Sx('SayYourReservationsAreStillBeingReadTryAgainInA5ht4', "Your reservations are still being read. Try again in a minute"));
-    const report = { ok: true, dry: !!dry, from: today, to: end, listings: data.listings.length, checkouts: 0, created: [], retimed: [], cancelled: [], kept: 0, closed: 0, skipped: [], notes: [] };
+    const report = { ok: true, dry: !!dry, from: today, to: end, listings: data.listings.length, checkouts: 0, created: [], retimed: [], cancelled: [], kept: 0, closed: 0, already: [], past: 0, skipped: [], notes: [] };
     if (!data.listings.length) { report.notes.push('no listing has a Cleaning Task Template'); return report; }
     const handles = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[...(await idsOf(q, ['todo', 'DueDate', 'StartAfter']).then(x => Object.values(x)).catch(() => []))].map(N).filter(Boolean)])).map(u => [u.handle.toLowerCase(), u.handle]));
     const dueH = handles.get('duedate') || 'DueDate', startH = handles.get('startafter') || 'StartAfter';
@@ -122,6 +123,8 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins
     const chosen = plan(data.bookings).filter(x => x.b.out >= today && (x.b.out <= end || byBooking.has(x.b.id))).sort((a, b) => a.b.out.localeCompare(b.b.out));
     report.checkouts = chosen.filter(x => x.need && x.b.out <= end).length;
     const tell = async (tag, words) => { if (dry) return; try { await tasks.comment(site, me, { task: tag, text: words }); } catch (e) { report.notes.push('#' + tag + ': its people were not told (' + String(e.message || e).slice(0, 80) + ')'); } };
+    // one cleaning a room a day: two checkouts of one listing on one day (a double booking) make one task
+    const dayTask = new Map(chosen.filter(x => x.need && byBooking.has(x.b.id)).map(x => [x.b.listing + ' ' + x.b.out, byBooking.get(x.b.id)]));
     for (const x of chosen) {
       const l = listingOf.get(x.b.listing), had = byBooking.get(x.b.id), g = l.group ? groups.get(l.group.toLowerCase()) : null, t = templates.get(l.template.toLowerCase());
       const one = had ? await tasks.one(site, me, had).catch(() => null) : null, task = one && one.hashtag && !one.locked ? one : null;
@@ -146,7 +149,12 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins
         report.retimed.push({ hashtag: task.hashtag, listing: l.title, day: x.b.out, start: x.start.slice(11), why: moved ? 'moved' : x.late ? Sx('SayLateCheckout3xi6', "late checkout") : Sx('SayUsualTime4q8j', "usual time") });
         continue;
       }
-      // a new task: a copy of the template
+      // a new task: a copy of the template. None for a cleaning whose time has passed (a checkout earlier today), and none
+      // where a task for this room on this day is already in its task group, made by hand or imported (from Monday.com, 8
+      // December): that one is left as it is, and named in the report
+      if (x.due <= nowAt) { report.past++; continue; }
+      if (dayTask.has(x.b.listing + ' ' + x.b.out)) { report.already.push({ hashtag: dayTask.get(x.b.listing + ' ' + x.b.out), listing: l.title, day: x.b.out }); continue; }
+      if (g) { const there = await madeBefore(g, l, x.b.out); if (there) { report.already.push({ hashtag: there, listing: l.title, day: x.b.out }); continue; } }
       if (!t) { report.skipped.push({ listing: l.title, day: x.b.out, why: Sx('SayItsTemplateIsNotAPostYouCanRead6hr0', "its template {} is not a post you can read", l.template) }); continue; }
       if (!g) { report.skipped.push({ listing: l.title, day: x.b.out, why: l.group ? Sx('SayItsTaskGroupIsNotOnMench292w', "its task group {} is not on Mench", l.group) : Sx('SayItHasNoCleaningTaskGroup4ps2', "it has no Cleaning Task Group") }); continue; }
       const lines = copyLines(t.text, dueH, startH), words = [], refs = [];
@@ -155,15 +163,30 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins
         ...(l.checkin ? ['', 'Check-in instructions:', plain(l.checkin)] : []), ...(l.cleaner ? ['', 'Cleaner instructions:', plain(l.cleaner)] : []),
         '', ...refs, '@' + startH + ' ' + x.start, '@' + dueH + ' ' + x.due, '@' + g.handle, ...g.cleaners.map(p => ADMIN_MARK + p.handle), '@' + l.handle, '@' + x.b.handle, ...(loop ? ['+#' + loop] : [])]
         .join('\n').replace(/\n{3,}/g, '\n\n');
-      if (dry) { report.created.push({ hashtag: '', listing: l.title, day: x.b.out, start: x.start.slice(11), to: g.cleaners.map(p => p.handle) }); continue; }
+      if (dry) { report.created.push({ hashtag: '', listing: l.title, day: x.b.out, start: x.start.slice(11), to: g.cleaners.map(p => p.handle) }); dayTask.set(x.b.listing + ' ' + x.b.out, ''); continue; }
       try {
         const made = await tasks.create(site, me, { text, private: true, importing: true });
+        dayTask.set(x.b.listing + ' ' + x.b.out, made.hashtag);
         report.created.push({ hashtag: made.hashtag, listing: l.title, day: x.b.out, start: x.start.slice(11), to: g.cleaners.map(p => p.handle) });
       } catch (e) { report.skipped.push({ listing: l.title, day: x.b.out, why: String(e.message || e).slice(0, 120) }); }
     }
     for (const g of named) if (!g.cleaners.length) report.notes.push('@' + g.handle + ' has no cleaner placed under it apart from its managers: its tasks were given to nobody');
     log('[checkout] member ' + me.id + (dry ? ' looked at' : ' synced') + ' the checkout cleanings from ' + today + ' to ' + end + ': ' + report.created.length + ' created, ' + report.retimed.length + ' retimed, ' + report.cancelled.length + ' cancelled, ' + report.kept + ' as they were' + (report.skipped.length ? ', ' + report.skipped.length + ' skipped' : '') + (loop ? ', for #' + loop : ''));
     return report;
+  }
+  // a task already in the group for this room on this day: a task (@todo) of the group (any reference to it, ;@ included)
+  // due that day whose words name the listing's title, as "🚨 1hrs CLEAN VASUIT R201-5658ELZ" does
+  async function madeBefore(g, l, day) {
+    if (!l.title) return '';
+    const k = await idsOf(q, ['todo', 'DueDate']).catch(() => ({}));
+    if (!N(k.todo) || !N(k.duedate)) return '';
+    const [r] = await q(`SELECT p.hashtag FROM mench.posts p
+      WHERE p.body IS NOT NULL AND strpos(lower(p.body), lower($4)) > 0
+        AND EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = p.id AND t.user_in = $1 AND t.user_out IS NULL AND t.post_out IS NULL)
+        AND EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = p.id AND w.user_in = $2 AND w.user_out IS NULL AND w.post_out IS NULL)
+        AND EXISTS (SELECT 1 FROM mench.links d WHERE d.post_in = p.id AND d.user_in = $3 AND d.user_out IS NULL AND d.post_out IS NULL AND left(trim(d.value), 10) = $5)
+      ORDER BY p.id DESC LIMIT 1`, [N(k.todo), g.id, N(k.duedate), l.title, day]);
+    return r ? r.hashtag : '';
   }
   // a task Cancelled as the member the sync runs for (its creator), as Tasks writes a state: the one before taken back
   async function cancel(site, me, task) {
@@ -180,12 +203,14 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins
   }
   // what a run says, in a line for the loop's view
   const said = r => (r.dry ? 'would have: ' : '') + r.created.length + ' created, ' + r.retimed.length + ' retimed, ' + r.cancelled.length + ' cancelled, ' + r.kept + ' already right, of ' + r.checkouts + (r.checkouts === 1 ? ' checkout' : ' checkouts') + ' from ' + r.from + ' to ' + r.to + ' at ' + r.listings + (r.listings === 1 ? ' listing' : ' listings') + ' with a template'
+    + (r.already.length ? '; ' + r.already.length + ' already had a task in their group' : '') + (r.past ? '; ' + r.past + ' already past' : '')
     + (r.skipped.length ? '; ' + r.skipped.length + ' skipped (' + [...new Set(r.skipped.map(s => s.why))].slice(0, 2).join('; ') + ')' : '');
   // what an agent the loop also asks is told of the run, before it is asked: what Mench did, task by task, with no guest's name
   const toldOf = r => 'Before you were asked, Mench synced the checkout cleaning tasks of this loop itself (@CheckoutCleaningSync), as its writer: ' + said(r) + '.'
     + (r.created.length ? '\nCreated: ' + r.created.map(x => (x.hashtag ? '#' + x.hashtag + ' ' : '') + x.listing + ' on ' + x.day + ' from ' + x.start + (x.to.length ? ', given to ' + x.to.map(h => '@' + h).join(', ') : '')).join('; ') : '')
     + (r.retimed.length ? '\nRetimed: ' + r.retimed.map(x => '#' + x.hashtag + ' ' + x.listing + ' on ' + x.day + ' from ' + x.start + ' (' + x.why + ')').join('; ') : '')
     + (r.cancelled.length ? '\nCancelled: ' + r.cancelled.map(x => '#' + x.hashtag + ' ' + x.listing + ' on ' + x.day + ' (' + x.why + ')').join('; ') : '')
+    + (r.already.length ? '\nAlready a task in the group (left as it is): ' + r.already.map(x => '#' + x.hashtag + ' ' + x.listing + ' on ' + x.day).join('; ') : '')
     + (r.skipped.length ? '\nSkipped: ' + r.skipped.map(x => x.listing + ' on ' + x.day + ': ' + x.why).join('; ') : '')
     + '\nThese are done: do not write them again. Say what needs a person, if anything does.';
   return { sync, said, toldOf };
