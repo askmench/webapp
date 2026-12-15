@@ -9,6 +9,8 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | Path | What it is |
 |---|---|
 | `db/schema.sql` | The ledger (`mench.chains`) and its three caches (`mench.users`, `mench.posts`, `mench.links`). One write path, `mench.append()`, and the same with the app a chain was written through, `mench.append_via()`. The caches can be rebuilt from the ledger at any time. |
+| `db/merge.js` | Sets `mench.project` (the one that reads a merge) at every start, once the ledger is known to hold no chain of that shape from before. |
+| `db/merge.test.sql` | A scenario of a merge on a scratch database: what the caches say after it, a later unfollow counted off the right user, and a rebuild that comes back identical. |
 | `db/schema.test.sql` | A scenario that writes a small conversation, edits and voids, takes content down, checks that a written chain cannot be changed or deleted, and rebuilds the caches. |
 | `db/migrate_legacy.sql` | Replays the 2017-2026 ledger of the old platform into the new one, computing every hash from scratch. |
 | `db/unseal.js` | Until 10 December 2026 private values were encrypted on the ledger. This opens every one that is still encrypted and writes it back as it reads, then deletes the member keys. The server runs it at its start; once production has said "nothing on the ledger is encrypted" it can be deleted. |
@@ -61,6 +63,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `oauth.js` | Signing an AI agent in to a site: OAuth 2.1 as the Model Context Protocol asks for it, with nothing kept between requests. |
 | `mcp.js` | `/mcp`: the endpoints of the API as tools inside an agent, in both forms of the Model Context Protocol. |
 | `a2a.js` | `/a2a` and `/.well-known/agent-card.json`: this site as an agent other agents call, by the Agent2Agent (A2A) protocol, version 1.0, in its JSON-RPC binding. A message is a post written as the key's member, its task is that post, and where the task stands is read from the ledger each time it is asked. |
+| `merge.js` | Merge: one user into another, from a user's dropdown: the plan, the links taken back first, the merge chain, and where a merged user's id and handle lead. |
 | `linkvalues.js` | Mass Edit Links: on a user's page, the value on each line of the posts that reference it, changed in one window and saved as an edit of each post. |
 | `publish.js` | Writing a post on the real ledger: reads what a member typed, turns every name into an id, and appends one post chain and one link chain per reference. What each prefix means is read from the ledger's own type tree. |
 | `server.js` | The web server, with no framework: one process answers for many domains, serves the app, signs members in, publishes posts and reads the ledger's caches. |
@@ -1274,6 +1277,19 @@ For members who hold the superpower of Ideation (Shervin, 13 December 2026, 11:0
 - **What is kept**: the session made is the other member's own, as signing in makes it. Each takeover is told to the server's log (`[loginas] member A (@a) signed in as member B (@b)`); nothing is written on the ledger.
 
 `GET /api/loginas?q=` the members one may sign in as; `POST /api/loginas { user, confirmed: true }` the takeover, which sets the session cookie.
+
+### Merge
+
+From a user's dropdown, for administrators (Shervin, 14 December 2026, 6:27 pm: "merge it into another user. Then, when I type in that other user's profile, it confirms, and then it goes ahead and merges all the links and details, so they both become a new single user"). `merge.js`, `db/merge.js`.
+
+- **Where**: "Merge" in the dropdown of another user's page (born `@MergeUsers`, under the user dropdown). The window shows the user, then a box to type the user to keep, with suggestions as it is typed. Picking one (or Enter) shows both side by side, what moves, what is taken back, a warning when the user merged away signs in with its own email or phone, and which name, handle, picture and description the merged user keeps (only where the two differ; the kept user's by default, the other's where the kept one has none). "Merge into @…" writes it and opens the merged user. Enter never merges.
+- **On the ledger**: one chain, a link of type `@MergedInto` from the user merged away to the user kept, written by the administrator, that voids the first user's own version. `mench.project` reads that shape: the first user ends; every user, post and link it wrote reads as the kept user's; every link that named it names the kept user; the kept user's counts are made again. The chains keep what they said, and `mench.rebuild()` comes to the same caches by reading the merge in its place. A chain naming the merged user cannot be written after it (it is no user).
+- **Before the merge, in the same transaction**: a link between the two is taken back (it would link the kept user to itself), and a link that, once it names the kept user, is the same as one the kept user has (type, writer, ends, value) is taken back as many times as the kept user has it. Views are moments and are never taken back. **After it**: the kept user's new version with the details chosen.
+- **What leads there**: an old handle of the merged user (`formerly`), and its id in a post's words (`publish.lookup`), lead to the kept user, followed through several merges.
+- **Never merged away**: the administrator doing it, a member who holds the superpower of Ideation, a user the ledger's chains use as a type, a site or an app, a user born with a handle the site's code names, a user with more than 50,000 links. Nothing is merged into another member who holds the superpower. A merge cannot be undone.
+- **The write path**: `db/merge.js` sets `mench.project` from `db/schema.sql` at every start, beside the start. The first time, it asks the ledger whether a chain of the merge's shape is already there (written before it meant a merge); if one is, nothing is set and merging stays off.
+
+`GET /api/manage/merge?from=<handle>&into=<handle>` the plan; `POST /api/manage/merge/<handle> { into, keep: { name, handle, cover, bio }, confirmed: true }` the merge.
 
 ### Mass Edit Links
 

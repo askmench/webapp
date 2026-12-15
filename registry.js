@@ -786,6 +786,12 @@ WANT.push({ handle: 'LoginAs', name: 'Login As', cover: 'far fa-user-secret', by
 WANT.push({ handle: 'CopyHandle', name: 'Copy handle', cover: 'far fa-at', by: 'Shervin', bio: 'Puts the handle of this user, with its @, on your clipboard, to paste anywhere.', under: [12887, 14956] },
   { handle: 'CopyHashtag', name: 'Copy hashtag', cover: 'far fa-hashtag', by: 'Shervin', bio: 'Puts the hashtag of this post, with its #, on your clipboard, to paste anywhere.', under: [11047, 14955, 28787] });
 WANT.push({ handle: 'DuplicateCopy', name: 'Duplicate', cover: 'far fa-copy', by: 'Shervin', bio: 'Opens a copy of a user or a post in a window, to change before it is saved as a new one.', under: [12887, 11047] });
+// Merge (Shervin, 14 December 2026, 6:27 pm): an entry of a user's dropdown (12887), on its page, for administrators; and
+// the type of the chain a merge writes (merge.js, mench.project)
+WANT.push({ handle: 'MergeUsers', name: 'Merge', cover: 'far fa-code-merge', by: 'Shervin',
+  bio: 'Merges this user into another one you type in: every link, post and user it has moves to that user, which keeps the details you choose, and this one ends. Its handle leads there from then on. For administrators.', under: [12887] });
+WANT.push({ handle: 'MergedInto', name: 'Merged Into', cover: 'far fa-code-merge', by: 'Shervin',
+  bio: 'The type of a merge: a link from a user to the user it was merged into, which voids the first one. From then on everything the first user wrote reads as written by the second, and every link that named it names the second.' });
 // Mass Edit Links (Shervin, 14 December 2026, 4:20 pm): an entry of a user's dropdown (12887), on its page, for whoever may
 // change the user and a post that references it (linkvalues.js; the server asks again)
 WANT.push({ handle: 'MassEditLinks', name: 'Mass Edit Links', cover: 'far fa-pen-to-square', by: 'Shervin',

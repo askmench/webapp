@@ -20,6 +20,7 @@
 --   user_in only, value '@...' ..... a user (new, or a new version)
 --   post_in only, value '#...' ..... a post (new, or a new version)
 --   two or more slots .............. a link
+--   user_in and user_out only, voids the user_in's own version .... that user merged into the other (see mench.project)
 --
 -- Everything is written through mench.append(), or mench.append_via() which also names the app a chain
 -- was written through. The caches can be dropped and rebuilt from the ledger at any time with mench.rebuild().
@@ -181,17 +182,40 @@ END $$;
 CREATE FUNCTION mench.project(c mench.chains) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
   t     mench.chains;                                   -- the chain this one voids, if any
+  l     mench.links;                                    -- the link it took away, as the cache held it
   slots int := num_nonnulls(c.user_in, c.user_out, c.post_in, c.post_out);
   live  boolean := coalesce(current_setting('mench.bulk', true), '') <> 'on';
   lines text[];
+  merged boolean := false;
 BEGIN
   IF c.voids IS NOT NULL THEN
     SELECT * INTO STRICT t FROM mench.chains WHERE id = c.voids;
     IF num_nonnulls(t.user_in, t.user_out, t.post_in, t.post_out) >= 2 THEN
-      DELETE FROM mench.links WHERE id = t.id;
-      IF FOUND AND live THEN PERFORM mench.count_link(t, -1); END IF;
+      DELETE FROM mench.links WHERE id = t.id RETURNING * INTO l;
+      -- counted off the node it names in the cache, which a merge may have changed since the chain was written
+      IF FOUND AND live THEN
+        t.type := l.type; t.user_in := l.user_in; t.user_out := l.user_out; t.post_in := l.post_in; t.post_out := l.post_out;
+        PERFORM mench.count_link(t, -1);
+      END IF;
     ELSIF slots = 0 AND t.user_in IS NOT NULL THEN DELETE FROM mench.users WHERE id = t.user_in AND version = t.id;
     ELSIF slots = 0 AND t.post_in IS NOT NULL THEN DELETE FROM mench.posts WHERE id = t.post_in AND version = t.id;
+    -- A user merged into another (Shervin, 14 December 2026): a link from the user to another user, and nothing else, that
+    -- voids the user's own version. The user ends there, and the other one is what it was: every user, post and link it
+    -- wrote reads as written by the other, and every link that named it names the other. The chains keep what they said;
+    -- the caches say who it is now, and mench.rebuild() comes to the same by reading this chain in its place.
+    ELSIF slots = 2 AND c.post_in IS NULL AND c.post_out IS NULL AND c.user_in = t.user_in AND c.user_out <> c.user_in
+          AND num_nonnulls(t.user_in, t.user_out, t.post_in, t.post_out) = 1 AND t.user_in IS NOT NULL THEN
+      merged := true;
+      DELETE FROM mench.users WHERE id = c.user_in;
+      UPDATE mench.users SET creator = c.user_out WHERE creator = c.user_in;
+      UPDATE mench.posts SET creator = c.user_out WHERE creator = c.user_in;
+      UPDATE mench.links SET creator = c.user_out WHERE creator = c.user_in;
+      UPDATE mench.links SET user_in = c.user_out WHERE user_in = c.user_in;
+      UPDATE mench.links SET user_out = c.user_out WHERE user_out = c.user_in;
+      IF live THEN                                        -- what was counted on the user is counted on the other now
+        UPDATE mench.users SET stats = coalesce((SELECT jsonb_object_agg(x.type::text, x.n) FROM (SELECT type, count(*) AS n FROM mench.links
+          WHERE user_in = c.user_out AND post_in IS NULL AND post_out IS NULL GROUP BY 1) x), '{}') WHERE id = c.user_out;
+      END IF;
     END IF;
   END IF;
 
@@ -204,7 +228,7 @@ BEGIN
     INSERT INTO mench.posts (id, version, creator, hashtag, body)
     VALUES (c.post_in, c.id, c.creator, substr(split_part(c.value, E'\n', 1), 2), nullif(substr(c.value, strpos(c.value, E'\n') + 1), c.value))
     ON CONFLICT (id) DO UPDATE SET version = excluded.version, hashtag = excluded.hashtag, body = excluded.body;
-  ELSIF slots >= 2 THEN
+  ELSIF slots >= 2 AND NOT merged THEN                   -- a merge is a record on the ledger, not a link of the caches
     INSERT INTO mench.links (id, type, creator, user_in, user_out, post_in, post_out, num, value)
     VALUES (c.id, c.type, c.creator, c.user_in, c.user_out, c.post_in, c.post_out, c.num, c.value);
     IF live THEN PERFORM mench.count_link(c, 1); END IF;

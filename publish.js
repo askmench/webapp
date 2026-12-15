@@ -6,6 +6,7 @@
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const Mench = require('./engine/mench.js');
+const { mergedInto } = require('./merge');
 const lang = require('./lang.js');
 const born = require('./born');
 
@@ -24,8 +25,19 @@ async function lookup(q, texts, userIds = []) {
   const [ps, us] = await Promise.all([
     pids.size ? q('SELECT id, hashtag FROM mench.posts WHERE id = ANY($1)', [[...pids]]) : [],
     uids.size ? q('SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)', [[...uids]]) : []]);
-  return { pn: new Map(ps.map(x => [Number(x.id), x.hashtag])), un: new Map(us.map(x => [Number(x.id), x])) };
+  const un = new Map(us.map(x => [Number(x.id), x]));
+  // a user merged into another (merge.js): its id in a post's words names the user it is now
+  const gone = [...uids].filter(id => !un.has(id) && !(stillGone.get(id) > Date.now()));
+  if (gone.length) {
+    const into = await mergedInto(q, gone).catch(() => new Map());
+    for (const id of gone) if (!into.has(id)) stillGone.set(id, Date.now() + 300000);
+    if (stillGone.size > 20000) stillGone.clear();
+    const now = into.size ? await q('SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)', [[...new Set(into.values())]]) : [];
+    for (const [id, to] of into) { const u = now.find(x => Number(x.id) === to); if (u) un.set(id, u); }
+  }
+  return { pn: new Map(ps.map(x => [Number(x.id), x.hashtag])), un };
 }
+const stillGone = new Map();                                // ids no user has, and none was merged into another: asked again after five minutes
 const named = (text, { pn, un }, seen) => String(text || '').replace(REF, (all, lead, prefix, sign, id) => {
   const name = sign === '#' ? pn.get(Number(id)) : (un.get(Number(id)) || {}).handle;
   if (name && seen) seen.add(sign + name);                  // which names in a text are real references

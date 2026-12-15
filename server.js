@@ -4175,8 +4175,9 @@ async function formerly(sign, name) {
   const [c] = await q(`SELECT c.id, c.user_in, c.post_in FROM mench.chains c WHERE c.type ${sign === '@' ? '= 12274' : '= 12273'} AND c.type IN (12273, 12274)
     AND lower(left(split_part(c.value, E'\\n', 1), 130)) = $1`, [key]).then(rows => rows.sort((x, y) => Number(y.id) - Number(x.id)), () => []);      // no ORDER BY and LIMIT here: with them the planner walks every user chain backward instead of reading the index of names
   if (!c) return null;
-  const id = sign === '@' ? (c.user_in || c.id) : (c.post_in || c.id);
-  const [now] = sign === '@' ? await q(`SELECT handle AS name FROM mench.users WHERE id = $1`, [id]) : await q(`SELECT hashtag AS name FROM mench.posts WHERE id = $1`, [id]);
+  let id = sign === '@' ? (c.user_in || c.id) : (c.post_in || c.id);
+  let [now] = sign === '@' ? await q(`SELECT handle AS name FROM mench.users WHERE id = $1`, [id]) : await q(`SELECT hashtag AS name FROM mench.posts WHERE id = $1`, [id]);
+  if (!now && sign === '@') { const into = (await merging.mergedInto([id]).catch(() => new Map())).get(Number(id)); if (into) { id = into; [now] = await q(`SELECT handle AS name FROM mench.users WHERE id = $1`, [id]); } }      // a user merged into another: its old names lead to that one
   return now && now.name.toLowerCase() !== key.slice(1) ? now.name : null;
 }
 async function prepareLedger() {
@@ -5082,6 +5083,13 @@ const tasks = require('./tasks')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, pr
 // it one in the posts that reference it, changed in one window and saved as an edit of each post, by whoever may change both
 const linkValues = require('./linkvalues')({ pool, q, pub, Refuse: manage.Refuse, GRANT, TITLE_PLAIN: pub.TITLE_PLAIN, named, lookup, read: (rows, me) => readFor(rows, me),
   source: (...a) => api.source(...a), owns: (me, u) => tasks.ownsWorkspace(me, u), adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
+// Merge two users (merge.js; Shervin, 14 December 2026, 6:27 pm): from a user's dropdown, into another user that is typed in
+// and confirmed. One chain on the ledger, which mench.project reads once db/merge.js has set it (mergeState)
+const mergeState = { ready: false, late: false };
+const merging = require('./merge')({ pool, q, pub, Refuse: manage.Refuse, born, USER: 12274, VOID: pub.VOID,
+  isAdmin: async id => ADMINS.has(Number(id)) || await holds(Number(id), 'SuperpowerOfIdeation').catch(() => true),
+  extraNames: () => registry.ICONS.map(([name]) => registry.iconHandle(name)), hasApp: () => applayer.isReady(), ready: () => mergeState.ready,
+  log: line => console.log('[merge] ' + line) });
 // Listings, People, Reservations and Channels (Shervin, 9 December, 9:35 and 10:28 pm): what a member's PMS connections brought in, opened for them
 // A member's own left menu on a site (mymenu.js). What can be put in one: the entries the ledger lists under @LeftMenu
 // that are pages of their own, then every app of @apps the member can open at an address of its own. An entry had by
@@ -5302,6 +5310,20 @@ async function appColumn() {
     applayer.ready(false); appLate.was = true;
     console.error('[start] the app column could not be added (' + String(e && e.message).slice(0, 160) + '): the ledger is as it was, and is asked again in a minute');
     const t = setTimeout(() => { appColumn().catch(() => {}); }, 60000); if (t.unref) t.unref();
+  }
+}
+// Merging users (db/merge.js; Shervin, 14 December 2026): mench.project as db/schema.sql has it, set at every start. A ledger
+// that cannot be had now is asked again in a minute, and until then nothing is merged; one that holds chains of the merge's
+// shape from before is left as it is, and merging stays off.
+const { installMerge } = require('./db/merge');
+async function mergeColumn() {
+  try {
+    const r = await applayer.as(0, () => installMerge(pool, line => console.log('[start] ' + line)));
+    mergeState.ready = !!r.set;
+  } catch (e) {
+    mergeState.ready = false;
+    console.error('[start] the merging write path could not be set (' + String(e && e.message).slice(0, 160) + '): nothing is merged, and the ledger is asked again in a minute');
+    const t = setTimeout(() => { mergeColumn().catch(() => {}); }, 60000); if (t.unref) t.unref();
   }
 }
 // Sign-in opens only once the site key is ready and every value on the ledger reads as it was written, so a half-prepared
@@ -5569,6 +5591,7 @@ async function start() {
     console.log('[start] ledger: ' + last.chains + ' chains, latest ' + last.id);
     await applayer.as(0, () => dropHash(pool, line => console.log('[start] ' + line)));      // once: no chain carries a hash (Shervin, 10 December). Not done: the start is tried again in a minute
     await appColumn();                                                 // every chain says the app it was written through (Shervin, 12 December): its column, once, and the write path
+    mergeColumn().catch(() => {});                                     // users can be merged (Shervin, 14 December): the write path that reads a merge, set beside the start (its first check reads the ledger's voids)
     await q(ledgerView()).catch(e => console.error('[start] the mench.ledger view was not created: ' + e.message));
     await keys();
     console.log('[keys] the site key is ready');
@@ -6957,11 +6980,13 @@ http.createServer(async (req, res) => {
               : what === 'link' && !id ? await manage.addLink(site, me, body)
               : what === 'link' && verb === 'remove' ? await manage.unlink(site, me, id)
               : what === 'linkvalues' && id && !verb ? await linkValues.save(site, me, decodeURIComponent(id), body)      // Mass Edit Links: each post edited once, as the member
+              : what === 'merge' && id && !verb ? await merging.merge(site, me, decodeURIComponent(id), body)      // Merge: one user into another, confirmed
               : undefined;
             if (done === undefined) return json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") });
             beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
             if (what === 'user' && id && !verb && body && body.cover !== undefined) modelIcons().catch(() => {});      // an AI app's new icon is its models' too (it writes only where one differs)
-            if (what !== 'linkvalues') console.log('[manage] member ' + me.id + ' ' + (what === 'bulk' ? 'bulk on ' + (Array.isArray(body.ids) ? body.ids.length : 0) + ' ' + String(body.on).replace(/[^a-z]/g, '') + ': ' + done.done + ' changed, ' + done.skipped.length + ' left,'
+            if (what === 'merge') { profileCounts.clear(); pub.forget(); }
+            if (what !== 'linkvalues' && what !== 'merge') console.log('[manage] member ' + me.id + ' ' + (what === 'bulk' ? 'bulk on ' + (Array.isArray(body.ids) ? body.ids.length : 0) + ' ' + String(body.on).replace(/[^a-z]/g, '') + ': ' + done.done + ' changed, ' + done.skipped.length + ' left,'
               : (verb || (what === 'link' ? 'linked' : 'saved')) + ' ' + what + ' ' + (id || done.link || '')) + ' in ' + done.chains + ' chains');
             return json(res, 200, done);
           } catch (e) {
@@ -6992,7 +7017,8 @@ http.createServer(async (req, res) => {
         try {
           const got = rest[0] === 'user' && rest[1] ? await manage.userEditor(me, rest[1], arg('link'), site)
             : rest[0] === 'removal' && (arg('user') || arg('post')) ? await manage.removalOf(me, arg('user') ? 'user' : 'post', arg('user') || arg('post'))
-            : rest[0] === 'linkvalues' && rest[1] ? await linkValues.list(site, me, decodeURIComponent(rest[1]), arg('before')) : undefined;      // Mass Edit Links: the posts that reference a user, and the value of each line
+            : rest[0] === 'linkvalues' && rest[1] ? await linkValues.list(site, me, decodeURIComponent(rest[1]), arg('before'))
+            : rest[0] === 'merge' && arg('from') ? await merging.preview(site, me, arg('from'), arg('into')) : undefined;      // Merge: both users, and what a merge of one into the other would do      // Mass Edit Links: the posts that reference a user, and the value of each line
           return got === undefined ? json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") }) : got === null ? json(res, 404, { error: Sx('SayNotFound', "Not found") }) : json(res, 200, got);
         } catch (e) {
           if (e instanceof manage.Refuse) return json(res, 403, { error: e.message });

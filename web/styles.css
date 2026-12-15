@@ -577,6 +577,31 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .46); }
 .adder .err { grid-column: 1 / -1; }
 @media (max-width: 520px) { .adder { grid-template-columns: minmax(0, 1fr); } .adder .btn { justify-self: end; } }
 
+/* Merge: one user into another (Shervin, 14 December 2026, 6:27 pm) */
+.mgcard { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mgwho { display: flex; flex-direction: column; min-width: 0; }
+.mgwho b, .mgwho span { overflow-wrap: anywhere; }
+.mgsug { display: grid; gap: 2px; }
+.mgsug:empty { display: none; }
+.mgpick { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+.mgpick:hover, .mgpick:focus-visible { background: var(--soft); }
+.mgpick > span { min-width: 0; overflow-wrap: anywhere; }
+.mgpair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; }
+.mgto { color: var(--muted); font-size: 20px; }
+.mgno { margin: 0; color: var(--red); font-weight: 500; }
+.mgwarn { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--soft); border-left: 3px solid var(--red); }
+.mgkeep { border: 1px solid var(--line); border-radius: 14px; padding: 8px 14px 12px; margin: 0; display: grid; gap: 8px; min-width: 0; }
+.mgkeep legend { padding: 0 6px; font-weight: 600; font-size: 14px; }
+.mgrow { display: grid; grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; }
+.mgf { font-size: 13px; color: var(--muted); }
+.mgopt { display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
+.mgopt span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .mgpair { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .mgto { transform: rotate(90deg); justify-self: start; margin-left: 10px; }
+  .mgrow { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+
 /* Mass Edit Links: a user's value on each line of the posts that reference it (Shervin, 14 December 2026, 4:20 pm) */
 .lvhead { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .lvhead b { overflow-wrap: anywhere; }
