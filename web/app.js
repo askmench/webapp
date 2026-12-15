@@ -2725,7 +2725,7 @@
     e.preventDefault(); loopOpenUp(card, !card.classList.contains('open'));
   });
   // a loop is edited as any post of its writer's: in the composer, and the list is drawn again when it is saved
-  document.addEventListener('click', e => { const b = e.target.closest('[data-loopedit]'); if (!b) return; e.preventDefault(); loopWide.add(b.dataset.loopedit.toLowerCase()); composer({ edit: b.dataset.loopedit }); });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-loopedit]'); if (!b) return; e.preventDefault(); if (!b.closest('.lpm')) loopWide.add(b.dataset.loopedit.toLowerCase()); composer({ edit: b.dataset.loopedit }); });
   // How often a loop runs, said shortly and in the reader's own clock: "Daily 5:00 pm", "Hourly :34", "Mondays 5:01 pm",
   // "Every 15 min". The ledger keeps the schedule in UTC; the day and the hour here are moved to where the reader is, so a
   // loop of Monday 00:01 UTC reads "Sundays 5:01 pm" in Vancouver. Any other schedule is its five fields.
@@ -7337,14 +7337,17 @@
         // Two lines (Shervin, 14 December 2026, 2:18 am): the whole title across the row; under it, in gray, the agent the loop
         // references, when it last ran (an arrow back) and when it runs next (an arrow on). How often it runs is in the opened loop.
         const lastAt = last ? ago(last.at) || Tx('SayNow3bn6', "now") : Tx('SayNotYet2nm1', "not yet");
+        // its writer edits it, as any post of theirs; an administrator may too. On the gray line too, after when it runs next:
+        // Edit opens the post in the writing window (Shervin, 15 December 2026, 8:08 am)
+        const edit = !l.limited && (l.mine || ME.admin);
         const line = '<div class="lpl lp2"><span class="lpdot ' + st + '" role="img" title="' + esc(dotSaid) + '" aria-label="' + esc(dotSaid) + '"></span>'
             + '<a class="lpt" href="/' + tag + '">' + (l.limited ? icon('lock') + '<span>#' + tag + '</span>' : '<span>' + esc(l.title || '#' + l.hashtag) + '</span>') + '</a>'
             + '<span class="pmsb"><button type="button" class="pmsib pmstg" data-loopwide="' + tag + '" aria-expanded="' + open + '" title="' + esc(Tx('SayDetails', "Details")) + '" aria-label="' + esc(Tx('SayDetails', "Details")) + '">' + icon('chevron-down') + '</button></span>'
             + '<span class="lpm">' + agent
               + '<span class="lpwhen" tabindex="0" title="' + esc(lastSaid) + '" aria-label="' + esc(lastSaid) + '">' + icon('arrow-left') + '<span>' + esc(lastAt) + '</span></span>'
               + next.replace('<span class="lpnext', '<span class="lpnext lpgo').replace(/^(<span[^>]*>)/, '$1' + icon('arrow-right'))
+              + (edit ? '<button type="button" class="lpedit" data-loopedit="' + tag + '" title="' + esc(Tx('SayEditLoop', "Edit loop")) + '">' + pic('IdeaEditor', 'feather') + '<span>' + Hx('SayEdit', "Edit") + '</span></button>' : '')
               + (l.mine ? '' : '<span class="lps">@' + esc(l.author.handle) + '</span>') + '</span></div>';
-        const edit = !l.limited && (l.mine || ME.admin);       // its writer edits it, as any post of theirs; an administrator may too
         const details = '<div class="lpd"' + (open ? '' : ' hidden') + '>'
           + '<p class="lwhen"><code>' + esc(l.cron) + '</code>' + (l.ok ? (l.says ? '<span>' + esc(l.says) + '</span>' : '') + (l.ok ? '<span class="dim">' + esc(loopOften(l)) + '</span>' : '')
               + (l.paused ? '<span class="lpaused">' + icon('pause') + '<span>' + Hx('SayPausedByItDoesNotRunUntilItIsResumed65uz', "Paused {} by {}: it does not run until it is resumed", esc(loopWhen(l.paused.at)), '<a href="/@' + esc(l.paused.by) + '">@' + esc(l.paused.by) + '</a>') + '</span></span>'

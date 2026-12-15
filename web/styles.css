@@ -4511,6 +4511,12 @@ dialog.chdlg { white-space: normal; }
 .loops .loop .lp2 .lpwhen > svg, .loops .loop .lp2 .lpwhen > i, .loops .loop .lp2 .lpnext > svg, .loops .loop .lp2 .lpnext > i { width: 11px; height: 11px; font-size: 11px; flex: none; }
 .loops .loop .lp2 .lpnext.paused { color: var(--ink); }
 .loops .loop .lp2 .lps { flex: none; min-width: 0; }
+/* Edit on the gray line, after when it runs next (Shervin, 15 December 2026, 8:08 am): as gray as the times beside it, darker
+   when pointed at; it opens the loop's post in the writing window. */
+.loops .loop .lp2 .lpedit { display: inline-flex; align-items: center; gap: 5px; margin: -3px -7px; padding: 3px 7px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-size: 13px; line-height: inherit; cursor: pointer; }
+.loops .loop .lp2 .lpedit > svg, .loops .loop .lp2 .lpedit > i, .loops .loop .lp2 .lpedit > img { width: 11px; height: 11px; font-size: 11px; flex: none; object-fit: cover; }
+.loops .loop .lp2 .lpedit:hover { background: var(--hover); color: var(--ink); }
+.loops .loop .lp2 .lpedit:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 @media (max-width: 560px) {
   .loops .loop .lpl.lp2 { padding-left: 10px; column-gap: 9px; }
   .loops .loop .lp2 .lpag { display: inline-flex; }
