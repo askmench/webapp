@@ -1314,6 +1314,11 @@ From a user's dropdown, for administrators (Shervin, 14 December 2026, 6:27 pm: 
 - **Never merged away**: the administrator doing it, a member who holds the superpower of Ideation, a user the ledger's chains use as a type, a site or an app, a user born with a handle the site's code names, a user with more than 50,000 links. Nothing is merged into another member who holds the superpower. A merge cannot be undone.
 - **The write path**: `db/merge.js` sets `mench.project` from `db/schema.sql` at every start, beside the start. The first time, it asks the ledger whether a chain of the merge's shape is already there (written before it meant a merge); if one is, nothing is set and merging stays off.
 
+- **The users that share an email or a phone number** (15 December 2026: "make sure they're unified and unique"): on Duplicate Users (`/sourceduplicates`), the second table has a tick box on every group, all ticked, and **Merge the ticked groups**. It asks first, then merges each ticked group into the user with the most links (the one named first), twenty groups a call, saying how far it has got. Each user is merged as Merge does it, in a transaction of its own; one that may not be merged is named with why, and the rest of its group goes on. The groups are read afresh from the ledger at each call. The kept user keeps its own details, and takes the other's where it has none.
+- **One of each**: after a merge, an email or phone number the kept user now holds twice (written by different people, or typed differently) is kept once, the first written. Any merge does this, not only a group's.
+
+`POST /api/manage/mergegroups/run { keeps: [the id of the user each group keeps], confirmed: true }` merges up to twenty groups.
+
 `GET /api/manage/merge?from=<handle>&into=<handle>` the plan; `POST /api/manage/merge/<handle> { into, keep: { name, handle, cover, bio }, confirmed: true }` the merge.
 
 ### Mass Edit Links

@@ -602,6 +602,14 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .46); }
   .mgrow { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 
+/* Merging the users that share an email or a phone number, group by group (15 December 2026) */
+.mgbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 16px 12px; }
+.mgbar .btn { display: inline-flex; align-items: center; gap: 6px; }
+.mgbar .btn svg, .mgbar .btn i { width: 14px; height: 14px; font-size: 14px; }
+.mgprog { flex-basis: 100%; margin: 0; font-weight: 500; }
+.mgtickc { width: 34px; text-align: center; }
+.mgtickc input { width: 16px; height: 16px; cursor: pointer; }
+
 /* Mass Edit Links: a user's value on each line of the posts that reference it (Shervin, 14 December 2026, 4:20 pm) */
 .lvhead { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .lvhead b { overflow-wrap: anywhere; }

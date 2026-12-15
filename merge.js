@@ -20,8 +20,10 @@
 const fs = require('fs'), path = require('path');
 const Sx = require('./say');
 const N = Number;
+const { KEY } = require('./unique');
 
 const MOST = 50000;                                          // the most links of the user merged away moved at once
+const GROUPS_AT_ONCE = 20;                                   // groups of users that share an email or phone, merged by one call
 const EMAIL = 3288, PHONE = 4783;                            // the fields a member signs in with (unique.js)
 
 // "A chain that merged one user into another", in SQL: a link from the user to another user and nothing else, voiding
@@ -90,7 +92,8 @@ function codeNames(dir = __dirname) {
   return (CODE = set);
 }
 
-module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () => false, extraNames = () => [], hasApp = () => false, ready = () => false, log = () => {} }) => {
+module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () => false, extraNames = () => [], hasApp = () => false, ready = () => false,
+  overlaps = async () => ({ groups: [] }), uniqueFields = async () => new Set(), log = () => {} }) => {
   const { Say } = pub;
   const typeId = async () => N(await born.idOf(q, 'MergedInto').catch(() => 0)) || 0;
   const valueOf = u => '@' + u.handle + '\n' + (u.cover || '') + '\n' + (u.name || '') + (u.bio ? '\n' + u.bio : '');
@@ -149,14 +152,19 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
   async function merge(site, me, from, body) {
     if (!me || !me.admin || me.viaKey || me.viaLoop) throw new Refuse(Sx('SayOnlyAnAdministratorCanDoThat', "Only an administrator can do that"));
     if (!body || body.confirmed !== true) throw new Say(Sx('SayConfirmTheMergeFirst', "Confirm the merge first"));
+    return one(site, me, from, body.into, body.keep || {});
+  }
+  // One merge, in a transaction of its own. `keep` says, for each of name, handle, picture and description, whether the
+  // kept user takes the other one's ('from'); left out, it keeps its own, and takes the other's where it has none.
+  async function one(site, me, from, into, keep = {}) {
     const type = await typeId();
     if (!type) throw new Say(Sx('SayMergingIsNotReadyOnThisLedgerYetTryAgainInAM1hef', "Merging is not ready on this ledger yet. Try again in a minute"));
-    const kinds = await events(), keep = body.keep || {};
+    const kinds = await events(), unique = [...await uniqueFields().catch(() => new Set())].map(N);
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
     try {
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(64167)');
-      const a = await findUser(run, from), b = await findUser(run, body.into);
+      const a = await findUser(run, from), b = await findUser(run, into);
       const aLinks = a ? await run(LINKS, [N(a.id)]) : [];
       const why = await refusal(run, me, a, b, aLinks.length);
       if (why) throw new Say(why);
@@ -170,15 +178,24 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
       chains++;
       const [gone] = await run(`SELECT 1 FROM mench.users WHERE id = $1`, [N(a.id)]);
       if (gone) throw new Error('the ledger did not take the merge: its write path is not the merging one');
+      // one of each value no two users may share (Shervin, 15 December 2026: "make sure they're unified and unique"): an email
+      // or phone number both had, now held twice by the kept user, is kept once, the first written
+      let same = 0;
+      if (unique.length) {
+        const twice = await run(`SELECT id FROM (SELECT l.id, row_number() OVER (PARTITION BY l.user_in, ${KEY('l.user_in', 'l.value')} ORDER BY l.id) AS k FROM mench.links l
+          WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.post_in IS NULL AND l.post_out IS NULL AND l.value IS NOT NULL AND left(l.value, 4) <> 'enc:') x WHERE k > 1`, [N(b.id), unique]);
+        for (const t of twice) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(t.id)]);
+        same = twice.length; chains += same;
+      }
       // the details the kept user has from now on
-      const pick = f => (keep[f] === 'from' ? a : b)[f] || '', next = { handle: pick('handle') || b.handle, name: pick('name'), cover: pick('cover'), bio: pick('bio') };
+      const pick = f => (keep[f] === 'from' ? a : keep[f] === 'into' ? b : (b[f] ? b : a))[f] || '', next = { handle: pick('handle') || b.handle, name: pick('name'), cover: pick('cover'), bio: pick('bio') };
       if (next.handle !== b.handle || next.name !== (b.name || '') || next.cover !== (b.cover || '') || next.bio !== (b.bio || '')) {
         await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [site.id, me.id, USER, N(b.id), N(b.version), valueOf(next)]);
         chains++;
       }
       await client.query('COMMIT');
-      const out = { ok: true, into: next.handle, moved: aLinks.length - p.voids.length, between: p.between.length, twice: p.twice.length, posts: N(posts), made: N(made), chains };
-      log('member ' + me.id + ' merged @' + a.handle + ' (' + a.id + ') into @' + next.handle + ' (' + b.id + '): ' + out.moved + ' links moved, ' + p.voids.length + ' taken back, ' + out.posts + ' posts, ' + out.made + ' users it made');
+      const out = { ok: true, into: next.handle, moved: aLinks.length - p.voids.length, between: p.between.length, twice: p.twice.length + same, posts: N(posts), made: N(made), chains };
+      log('member ' + me.id + ' merged @' + a.handle + ' (' + a.id + ') into @' + next.handle + ' (' + b.id + '): ' + out.moved + ' links moved, ' + (p.voids.length + same) + ' taken back, ' + out.posts + ' posts, ' + out.made + ' users it made');
       return out;
     } catch (e) {
       await client.query('ROLLBACK').catch(() => {});
@@ -187,6 +204,31 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
     } finally { client.release(); }
   }
 
-  return { preview, merge, mergedInto: ids => mergedInto(q, ids), MOST };
+  // The users that share an email or a phone number, merged group by group (Shervin, 13 December 2026: "so I can approve
+  // their merger into their most prominent user that has the most links"; 15 December: "make sure they're unified and
+  // unique"). `keeps` are the groups an administrator ticked, each named by the user it keeps; the groups are read afresh
+  // from the ledger (unique.js), so what is merged is what the ledger holds now. Each user is merged into the one with the
+  // most links as Merge does it, in a transaction of its own; one that may not be merged is named with why, and the rest
+  // of its group goes on. GROUPS_AT_ONCE groups a call: the page sends the rest in turn.
+  async function mergeGroups(site, me, body) {
+    if (!me || !me.admin || me.viaKey || me.viaLoop) throw new Refuse(Sx('SayOnlyAnAdministratorCanDoThat', "Only an administrator can do that"));
+    if (!body || body.confirmed !== true) throw new Say(Sx('SayConfirmTheMergeFirst', "Confirm the merge first"));
+    const want = new Set((Array.isArray(body.keeps) ? body.keeps : []).map(N).filter(Number.isSafeInteger));
+    if (!want.size) throw new Say(Sx('SayNothingWasChanged', "Nothing was changed"));
+    const groups = (await overlaps()).groups.filter(g => want.has(N(g.users[0].id))).slice(0, GROUPS_AT_ONCE);
+    const out = { ok: true, groups: [], merged: 0, refused: 0 };
+    for (const g of groups) {
+      const kept = g.users[0], row = { kept: kept.handle, merged: [], refused: [] };
+      for (const u of g.users.slice(1)) {
+        try { await one(site, me, u.handle, kept.handle, {}); row.merged.push(u.handle); out.merged++; }
+        catch (e) { if (!(e instanceof Say)) throw e; row.refused.push({ handle: u.handle, why: e.message }); out.refused++; }
+      }
+      out.groups.push(row);
+    }
+    out.missing = [...want].filter(id => !groups.some(g => N(g.users[0].id) === id)).length;      // ticked, and no longer a group (merged, or changed since)
+    return out;
+  }
+
+  return { preview, merge, mergeGroups, mergedInto: ids => mergedInto(q, ids), MOST, GROUPS_AT_ONCE };
 };
-Object.assign(module.exports, { plan, mergedInto, codeNames, SHAPE, MOST });
+Object.assign(module.exports, { plan, mergedInto, codeNames, SHAPE, MOST, GROUPS_AT_ONCE });

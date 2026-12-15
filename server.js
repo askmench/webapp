@@ -3468,7 +3468,9 @@ const api = {
       note: o.groups.length ? Sx('SayGroupsUsersNoTwoUsersMayShareAValueUnderInEa6ivv', "{} groups, {} users. No two users may share a value under {}. In each group the user with the most links is named first: the others would be merged into it. Nothing is merged until an administrator approves it. The numbers are each user's links, then the posts they wrote.", o.groups.length.toLocaleString(), o.groups.reduce((n, g) => n + g.users.length, 0).toLocaleString(), o.fields.map(f => f.name).join(', '))
         : Sx('SayNoTwoUsersShareAValueUnder97vy', "No two users share a value under {}.", o.fields.map(f => f.name).join(', ') || '@UniquePerUser'),
       cols: [Sx('SayWouldBeKept', "Would be kept"), Sx('SayWouldBeMergedIntoIt', "Would be merged into it"), Sx('SayTheyShare', "They share"), Sx('SayLinksAndPosts', "Links and posts")],
-      rows: o.groups.slice(0, 500).map(g => [at(g.users[0]), g.users.slice(1, 40).map(at), g.share.join(', '), g.users.slice(0, 40).map(count).join(' · ')]) };
+      rows: o.groups.slice(0, 500).map(g => [at(g.users[0]), g.users.slice(1, 40).map(at), g.share.join(', '), g.users.slice(0, 40).map(count).join(' · ')]),
+      // ticked and merged from the page (15 December 2026): each row named by the user it keeps
+      merge: true, keys: o.groups.slice(0, 500).map(g => g.users[0].id), users: o.groups.slice(0, 500).map(g => g.users.length) };
     return { ...data, sections: [section] };
   },
   // Direct and group messages. A message is a post limited with ;@ (Includes Any) to the members of its chat, its author
@@ -4976,6 +4978,7 @@ const mergeState = { ready: false, late: false };
 const merging = require('./merge')({ pool, q, pub, Refuse: manage.Refuse, born, USER: 12274, VOID: pub.VOID,
   isAdmin: async id => ADMINS.has(Number(id)) || await holds(Number(id), 'SuperpowerOfIdeation').catch(() => true),
   extraNames: () => registry.ICONS.map(([name]) => registry.iconHandle(name)), hasApp: () => applayer.isReady(), ready: () => mergeState.ready,
+  overlaps: () => uniq.overlaps(), uniqueFields: () => uniq.fields(),
   log: line => console.log('[merge] ' + line) });
 // Listings, People, Reservations and Channels (Shervin, 9 December, 9:35 and 10:28 pm): what a member's PMS connections brought in, opened for them
 // A member's own left menu on a site (mymenu.js). What can be put in one: the entries the ledger lists under @LeftMenu
@@ -5614,7 +5617,8 @@ async function start() {
     // context management: its five stages and their features, as him (Shervin, 15 December, 10:02 am)
     await contextMap.ensure({ domain: HOME.id, creator: HOME.id }).then(m => { if (m && (m.users || m.links)) { lists.clear(); beat.at = 0; console.log('[context] ' + m.users + ' users and ' + m.links + ' links written'); } }).catch(e => console.error('[context] not set up: ' + e.message));
     await widgetsApp.ensure({ domain: HOME.id, creator: HOME.id }).then(m => { if (m && (m.users || m.links)) { lists.clear(); beat.at = 0; console.log('[widgets] ' + m.users + ' users and ' + m.links + ' links written'); } }).catch(e => console.error('[widgets] not set up: ' + e.message));
-    await uniq.ensure({ domain: HOME.id, creator: HOME.id }).then(async () => { const o = await uniq.overlaps(); console.log('[unique] ' + o.fields.length + ' fields are unique per user; ' + o.groups.length + ' groups of users share a value today (' + o.groups.reduce((n, g) => n + g.users.length, 0) + ' users): nothing is merged until it is approved'); })
+    await uniq.ensure({ domain: HOME.id, creator: HOME.id }).then(async () => { const o = await uniq.overlaps(); console.log('[unique] ' + o.fields.length + ' fields are unique per user; ' + o.groups.length + ' groups of users share a value today (' + o.groups.reduce((n, g) => n + g.users.length, 0) + ' users): nothing is merged until it is approved'
+      + (o.groups.length ? '; groups of 2: ' + o.groups.filter(g => g.users.length === 2).length + ', of 3: ' + o.groups.filter(g => g.users.length === 3).length + ', of 4 or more: ' + o.groups.filter(g => g.users.length >= 4).length + ' (the largest ' + o.groups[0].users.length + '); sharing an email: ' + o.groups.filter(g => g.share.some(x => /mail/i.test(x))).length + ', a phone: ' + o.groups.filter(g => g.share.some(x => /phone/i.test(x))).length : '')); })
       .catch(e => console.error('[unique] not set up: ' + e.message));
     // Drive (apps/5990204.js; Shervin, 12 December): the app, the hidden link that remembers a post opened as a sheet, a document or a presentation, and those three apps placed under it, written once as @Shervin
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./apps/5990204').SPEC, log: line => console.log('[drive] ' + line) })
@@ -6924,12 +6928,13 @@ http.createServer(async (req, res) => {
               : what === 'link' && verb === 'remove' ? await manage.unlink(site, me, id)
               : what === 'linkvalues' && id && !verb ? await linkValues.save(site, me, decodeURIComponent(id), body)      // Mass Edit Links: each post edited once, as the member
               : what === 'merge' && id && !verb ? await merging.merge(site, me, decodeURIComponent(id), body)      // Merge: one user into another, confirmed
+              : what === 'mergegroups' && id === 'run' && !verb ? await merging.mergeGroups(site, me, body)      // the users that share an email or phone, group by group into the one with the most links
               : undefined;
             if (done === undefined) return json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") });
             beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
             if (what === 'user' && id && !verb && body && body.cover !== undefined) modelIcons().catch(() => {});      // an AI app's new icon is its models' too (it writes only where one differs)
-            if (what === 'merge') { profileCounts.clear(); pub.forget(); }
-            if (what !== 'linkvalues' && what !== 'merge') console.log('[manage] member ' + me.id + ' ' + (what === 'bulk' ? 'bulk on ' + (Array.isArray(body.ids) ? body.ids.length : 0) + ' ' + String(body.on).replace(/[^a-z]/g, '') + ': ' + done.done + ' changed, ' + done.skipped.length + ' left,'
+            if (what === 'merge' || what === 'mergegroups') { profileCounts.clear(); pub.forget(); report.memo.clear(); }
+            if (what !== 'linkvalues' && what !== 'merge' && what !== 'mergegroups') console.log('[manage] member ' + me.id + ' ' + (what === 'bulk' ? 'bulk on ' + (Array.isArray(body.ids) ? body.ids.length : 0) + ' ' + String(body.on).replace(/[^a-z]/g, '') + ': ' + done.done + ' changed, ' + done.skipped.length + ' left,'
               : (verb || (what === 'link' ? 'linked' : 'saved')) + ' ' + what + ' ' + (id || done.link || '')) + ' in ' + done.chains + ' chains');
             return json(res, 200, done);
           } catch (e) {
