@@ -1066,10 +1066,13 @@ async function genieCommission() {
   const h = { rate: handles.get(Number(rate)), typical: handles.get(Number(typical)), billing: handles.get(Number(billing)) }, texts = commissionTexts(r, t, h);
   const me = { id: Number(sh), admin: ADMINS.has(Number(sh)) }, at = { ...HOME, id: Number(site), handle: handles.get(Number(site)) };
   // the posts he wrote that say the commission: kept in step with the rates
-  const said = (body, handle) => { const m = new RegExp('^@' + handle + '[ \\t]+(.+)$', 'mi').exec(String(body || '')); return m ? genieBillingRates.percentOf(m[1]) : null; };
+  // (A post's words are kept with the id of what they reference, "@3914552 2.5%", never its handle. Until 15 December
+  // this looked for the handle, never found a rate, and wrote both posts again at every start and every hour.)
+  const ref = (id, handle) => '@(?:' + Number(id) + '|' + handle + ')(?![A-Za-z0-9])';
+  const said = (body, id, handle) => { const m = new RegExp('^' + ref(id, handle) + '[ \\t]+(.+)$', 'mi').exec(String(body || '')); return m ? genieBillingRates.percentOf(m[1]) : null; };
   const had = await q(`SELECT DISTINCT p.id, p.hashtag, p.body FROM mench.links m JOIN mench.posts p ON p.id = m.post_in WHERE m.type = $1 AND m.user_in = $2 AND p.creator = $3 ORDER BY p.id`, [T.mention, rate, sh]);
   for (const p of had) {
-    const explains = new RegExp('@' + h.billing + '\\b', 'i').test(p.body), stale = said(p.body, h.rate) !== r || (!explains && said(p.body, h.typical) !== t);
+    const explains = new RegExp(ref(billing, h.billing), 'i').test(p.body), stale = said(p.body, rate, h.rate) !== r || (!explains && said(p.body, typical, h.typical) !== t);
     if (!stale) continue;
     await pub.publish(pool, q, { site: at, me, text: explains ? texts.explain : texts.compare, edit: Number(p.id), language: 'en' });
     beat.at = 0; console.log('[genie] #' + p.hashtag + ' written again with the rates on the ledger: ' + r + '% and ' + t + '%');
