@@ -7,8 +7,13 @@ the working notes behind each decision.
 
 ## What Mench is
 
-An open-source social network and protocol (AGPL-3.0), live at https://mench.com. One Node.js process answers for many
-domains; each domain is a user on the ledger.
+An open-source social network and protocol (AGPL-3.0), live at https://mench.com. **Its About page,
+https://mench.com/about, is the full account**: what Mench is, the ideas it is built on, how the protocol works and how
+to use it, with every name and number read live from the ledger. A program or an AI model reads the same page as plain
+text at https://mench.com/about.md, and a short index of where to read more at https://mench.com/llms.txt. Read it
+before the code; what follows here is only what someone changing the code needs on top of it.
+
+One Node.js process answers for many domains; each domain is a user on the ledger.
 
 **The ledger is everything.** One append-only table, `mench.chains`, holds every user, post and link ever written.
 Nothing in it is updated or deleted: a change is a new chain that names the chain it replaces (`voids`). Three tables are
@@ -176,6 +181,15 @@ in `APP_STATE` (`server.js`). Then give the app its own files from the first day
 
 Until the id is known the files may carry a working name at the root; rename them before the work is called done.
 
+### Changing About
+
+About is the page every person and every bot is sent to (`/about`, `/about.md`, `/llms.txt`), so it is kept up to date
+with the code: a change that adds or ends something a member can do says so there, in the same commit. It is the About
+app's own two files. `apps/3895523.js` writes the Markdown, and holds `guide()`: the parts written once and said by
+both the page and the Markdown (how to use Mench, the ideas, apps, connectors, who may do what, addresses, the code).
+`apps/3895523.page.js` draws the page. Lists and numbers are read from the ledger when the page is asked for, never
+typed in: a new app shows by itself. "Where things stand" is `WORKS` and `SOON` in `server.js`.
+
 ### Changing the page
 
 Find the part: `node pageparts.js <a name in the code>`. Edit it. A part is a run of whole statements inside one
@@ -244,3 +258,5 @@ live database.
 - **Never spend AI tokens on the site's own account.**
 - **Never rewrite the history of `main`** (no force push).
 - **Never publish text in the owner's name that he has not read.**
+- **Never write a Markdown file that does not point to https://mench.com/about.** It is where what Mench is gets said
+  in full, and `layout.test.js` holds every `.md` to it.

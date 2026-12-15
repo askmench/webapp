@@ -1,6 +1,8 @@
 # docs/
 
-What is written here is for whoever works on the code next.
+What is written here is for whoever works on the code next. What Mench is, the ideas it is built on and how to use it
+are said in full on its About page, https://mench.com/about (as plain text: https://mench.com/about.md); these files
+are what lies behind it.
 
 | File | What it is |
 |---|---|

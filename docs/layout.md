@@ -1,7 +1,7 @@
 # How the code is laid out
 
 Since 15 December 2026. `AGENTS.md` has the table of what is where; this page says how it got that way, what was
-checked, and what is left to take apart.
+checked, and what is left to take apart. What Mench itself is, is said on its About page: https://mench.com/about.
 
 ## What was asked
 

@@ -73,6 +73,17 @@ test('every shared module is named in AGENTS.md', () => {
   assert.deepStrictEqual(unnamed, [], 'a module at the root is shared by several apps, or is nobody\'s: say in one line of AGENTS.md what it is. One app\'s own file goes to apps/ under that app\'s id instead: ' + unnamed.join(', '));
 });
 
+// Shervin, 15 December 2026, 11:57 am: "don't just reference mench.com, but rather reference mench.com/about where we give
+// a further full insight on that about page to all the bots ... update all the MD files across the codebase to
+// reference the About URL."
+test('every Markdown file points to the About page', () => {
+  const docs = [];
+  (function walk(dir) { for (const f of ls(dir)) { if (!dir && /^(node_modules|\.git|coverage)$/.test(f)) continue; const p = dir ? dir + '/' + f : f; if (fs.statSync(path.join(ROOT, p)).isDirectory()) walk(p); else if (/\.md$/.test(f)) docs.push(p); } })('');
+  const without = docs.filter(f => !read(f).includes('https://mench.com/about'));
+  assert.ok(docs.length >= 8, 'the Markdown files were not found');
+  assert.deepStrictEqual(without, [], 'say near the top where what Mench is gets said in full, https://mench.com/about: ' + without.join(', '));
+});
+
 test('npm test runs every test file, wherever it lies', () => {
   assert.strictEqual(JSON.parse(read('package.json')).scripts.test, 'node tools/test.js');
   const run = require('./tools/test.js').tests();

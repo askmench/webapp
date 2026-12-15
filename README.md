@@ -1,6 +1,8 @@
 # Mench
 
-Mench is an open-source social network built on one idea: every `#hashtag` is one post and every `@handle` is one source. A post can reference other posts, so its author decides what a reader discovers next. Everything that happens, a post, a follow, a view, is one link in a single append-only, hash-chained ledger that anyone can verify.
+Mench is an open-source social network built on one idea: every `#hashtag` is one post and every `@handle` is one user. A post can reference other posts, so its author decides what a reader discovers next. Everything that happens, a post, a follow, a view, is one link in a single append-only ledger.
+
+**What Mench is, in full: https://mench.com/about.** That page says what Mench is, the ideas it is built on, how the protocol works and how to use it, with every name and number read live from the ledger. A program or an AI model reads the same page as plain text at https://mench.com/about.md, and a short index of where to read more at https://mench.com/llms.txt. This file is the reference for the code: what every file is, and how each feature sits on the ledger.
 
 This repository is the new version of the platform. It replaces the PHP code base at [askmench/ideachain](https://github.com/askmench/ideachain).
 
@@ -81,6 +83,16 @@ This repository is the new version of the platform. It replaces the PHP code bas
 
 Tests: `npm test` runs the engine's tests (including a hash vector written by `mench.append()`), the tests of the site key and of opening what was encrypted until 10 December, and the tests of who an email is from. `apps/43017.test.js` checks the pacing, the paging and the token against a stand-in for Guesty, with a clock that only moves when the code sleeps; `apps/3900164.test.js` checks that a preview keeps names and counts only; `apps/3900164.pmsimport.test.js` checks the model, how Guesty's answers are brought into it, and that every listing and booking is read once. `sources.test.js` reads every source and fails when one name is given to two functions in one scope: JavaScript lets the later one take the place of the earlier without a word, and several hands write these files at once.
 
+## About: Mench explained, for people and for programs
+
+`/about` is the app `@about`: one page that says what Mench is, the ideas it is built on, how the protocol works and how to use it. Every other document points to it (Shervin, 15 December 2026, 11:57 am: "don't just reference mench.com, but rather reference mench.com/about where we give a further full insight on that about page to all the bots"), and it is kept up to date with the code: a change that adds or ends something a member can do says so there.
+
+- **Three addresses.** `/about` is the page, `/about.md` the same as Markdown for a reader that runs no page (an AI, a crawler, a terminal), and `/llms.txt` a short index of where to read more.
+- **Read live.** Every name, mark and number on it is read from the ledger when it is asked for (`api.about` in `server.js`): the types of link with their counts, the AI apps and their versions, the stages of context, the apps a site opens to everyone with what each one's own user says, the groups of connectors, how many texts the site writes.
+- **Written once where it can be.** The parts added on 15 December (How to use Mench, The ideas it is built on, Apps, Connectors, Who may do what, Addresses a program can ask, The code) are written once, in `guide()` of `apps/3895523.js`, and said by both the page (`apps/3895523.page.js`) and the Markdown. A user they name is found by the handle it was born with and said by the handle it has today. The older parts are written in each of the two files.
+- **What it says of privacy is what the code does** (brought up to date on 15 December). A limited post opens to its author, to the people its limits name and to the site's administrators; a member's email and phone are shown to the member, to whoever made that user and to an administrator; keys, credentials and drafts to nobody. Until then the page still said what held while limited posts were encrypted (7 to 10 December): that not even an administrator could open one, and that every chain carried a hash.
+- **Where things stand** is the two lists `WORKS` and `SOON` in `server.js`.
+
 ## Run it
 
 ```bash
@@ -151,6 +163,8 @@ A new post, a reply and a change to a post are written in a window that opens ov
 - **S** (or `/`) goes to the search box from anywhere a letter is not being typed.
 
 ## Reading the ledger
+
+**A number in place of a name** (Shervin, 15 December 2026, 11:46 am). A user opens at `/@` and its handle or its id, a post at `/` and its hashtag or its id: `/@43017` leads on to `/@Guesty`, and the page replaces the address with the name the ledger gives today. A handle and a hashtag always hold a letter, so a number is never one. `/profile/<id>` and `/post/<id>` lead the same way, and so do `GET /api/user/<id>` and `GET /api/post/<id>`, which answer `{ moved: <the name> }` as they do for a name a user or a post had before. A post its reader may not open is not named: it shows as limited under its number (`api.user` and `api.post` in `server.js`).
 
 `mench.chains` is the ledger. Its `id` is the identity of whatever the chain created (user 1 is chain 1), so ids are never renumbered and have gaps. The view `mench.ledger` adds what a reader expects to see: `position`, counting every chain from 1. No chain carries a hash (Shervin, 10 December 2026: the ledger is not published, so nothing has to be proved to anyone). What keeps it is the database itself: a guard refuses to change or delete a chain once it is written, and one function, `mench.append()`, writes every chain, one at a time.
 

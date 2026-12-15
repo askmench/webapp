@@ -4,7 +4,8 @@ A second app beside Mench, for the admins of Talk To Genie. It reads the same le
 to Genie's sites: the people placed under them, the posts they pin or that were written on them, and every chain written
 there. It writes nothing: its database connections are read-only.
 
-It lives in this folder until it has a repository of its own.
+It lives in this folder until it has a repository of its own. What Mench itself is, is said in full on its About page:
+https://mench.com/about (as plain text: https://mench.com/about.md).
 
 ## Signing in
 

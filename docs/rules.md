@@ -2,7 +2,8 @@
 
 Set by Shervin, the owner, over the relaunch of December 2026, in the order he set them. Each is the reason for a good
 deal of the code, and most were set after something was built the other way. Where his own words are kept they are in
-quotation marks. `AGENTS.md` has the short list; the working notes behind each are named in `docs/README.md`.
+quotation marks. `AGENTS.md` has the short list; the working notes behind each are named in `docs/README.md`. What these rules add up to
+for someone who uses Mench is said on its About page, https://mench.com/about, under "The ideas it is built on".
 
 ## The ledger is the source of truth
 
@@ -25,6 +26,11 @@ quotation marks. `AGENTS.md` has the short list; the working notes behind each a
   sees the same (`ledgerorder.js`).
 - **Names follow a rename** (14 December). A reference is kept by id; where a handle or a hashtag is written out in a
   text, the text is brought up to date when the name changes (`refnames.js`).
+- **A user and a post open by their number as well as by their name** (15 December): `/@43017` leads on to the handle
+  the user has today, `/7687579` to the post's hashtag. An address written with the number never breaks.
+- **About says all of it, and is kept up to date** (15 December): "don't just reference mench.com, but rather
+  reference mench.com/about where we give a further full insight on that about page to all the bots." Every Markdown
+  file of the repository points to it.
 
 ## Who wrote what
 

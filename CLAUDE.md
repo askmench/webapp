@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 Read `AGENTS.md` before anything else. It is the orientation for this repository: what Mench is, the rules, where
-things are, how to test, how to push, and what never to do.
+things are, how to test, how to push, and what never to do. What Mench is, in full, is its About page:
+https://mench.com/about (as plain text for a program: https://mench.com/about.md).
 
 @AGENTS.md
 

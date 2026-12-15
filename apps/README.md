@@ -5,6 +5,9 @@ corresponding to that file's app ... By having an ID, you don't worry about the 
 a human, I can always know which file on the server is mapping to which app on Mench, because it's the ID. If the file did
 not match an app with a specific ID, then you're just going to have it as a standard filename."
 
+What Mench is, and how its apps fit the protocol, is said in full on its About page: https://mench.com/about (as plain
+text: https://mench.com/about.md).
+
 So:
 
 - **A file here belongs to exactly one app**, and its name begins with the id of that app's user on mench.com. An app is a
@@ -35,7 +38,7 @@ So:
 | Id | App | Files |
 |---|---|---|
 | 5707369 | **A2A Agent** `@A2AAgent`<br>an AI tool app of Connectors | `5707369.js` how an A2A agent is asked (was `a2aagent.js`)<br>`5707369.a2aout.js` a post sent to a connected A2A agent, and its answer published (was `a2aout.js`)<br>tests: `5707369.test.js`, `5707369.a2aout.test.js` |
-| 3895523 | **About** `@about`<br>an app of the App Store | `3895523.js` the About page as plain text: what /about.md and /llms.txt answer (taken out of `server.js`)<br>`3895523.page.js` its part of the page |
+| 3895523 | **About** `@about`<br>an app of the App Store | `3895523.js` the About page as plain text (what /about.md and /llms.txt answer), and the parts of About written once for the page and the plain text alike<br>`3895523.page.js` its part of the page |
 | 7660434 | **Agreements** `@Agreements`<br>an app of the App Store | `7660434.js` agreements signed on a post, and the page that lists them (was `agreements.js`)<br>`7660434.page.js` its part of the page<br>tests: `7660434.test.js` |
 | 5992479 | **AI Chats** `@AIChats`<br>a hidden app | `5992479.page.js` its part of the page |
 | 3895805 | **AI Settings** `@AISettings`, born `@AIUsage`<br>an app of the App Store | `3895805.page.js` its part of the page |

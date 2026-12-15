@@ -2267,12 +2267,14 @@ const profileCounts = new Map();                            // a profile's post 
 let statsMemo = { key: '', at: 0, data: null, busy: null }, aboutMemo = { key: '', at: 0, data: null };
 let statsLoose = '';                                      // the link types no kind lists, as the log last said them
 let countsMemo = { key: '', data: null };                    // the totals on the ledger page, counted again only when the pulse has moved
-// Where this version stands, as the About page says it: what works, and what the earlier platform did that is still to be
-// connected here. Kept in this one place; move a line from the second list to the first when its piece ships.
-const WORKS = [() => Sx('SayTasksPostsThatReferenceTodoByWhenTheyAreDueW8km9', "tasks: posts that reference @todo, by when they are due, with steps to check off"), () => Sx('SayDirectAndGroupMessagesReadByTheirChatAlone4fpm', "direct and group messages, read by their chat alone"), () => Sx('SayReadingPostsAndWholeSequences2yi7', "reading posts and whole sequences"), () => Sx('SayWalkingASequenceWithYourStepsAndAnswersKept6cj4', "walking a sequence with your steps and answers kept"), () => Sx('SaySearchByWordsExactWordsAndTheLedgersRestrict0oa1', "search by words, exact words and the ledger's restrictors"), () => Sx('SayWritingAndEditingPosts7j7x', "writing and editing posts"), () => Sx('SayPhotosAndVideosInPosts9mzq', "photos and videos in posts"),
+// Where this version stands, as the About page says it: what works, and what is being built. Kept in this one place;
+// move a line from the second list to the first when its piece ships. (Brought up to date on 15 December 2026: the three
+// that were still to come had shipped, and nothing built since 7 December was listed.)
+const WORKS = [() => Sx('SayTasksPostsThatReferenceTodoByWhenTheyAreDueW8km9', "tasks: posts that reference @todo, by when they are due, with steps to check off"), () => Sx('SayDirectAndGroupMessages41pd', "direct and group messages"), () => Sx('SayReadingPostsAndWholeSequences2yi7', "reading posts and whole sequences"), () => Sx('SayWalkingASequenceWithYourStepsAndAnswersKept6cj4', "walking a sequence with your steps and answers kept"), () => Sx('SaySearchByWordsExactWordsAndTheLedgersRestrict0oa1', "search by words, exact words and the ledger's restrictors"), () => Sx('SayWritingAndEditingPosts7j7x', "writing and editing posts"), () => Sx('SayPhotosAndVideosInPosts9mzq', "photos and videos in posts"),
   () => Sx('SayRepliesLikesSavesAndFollows2d46', "replies, likes, saves and follows"), () => Sx('SayAIAppsThatAnswerWithYourOwnKeyVersionByVersi1440', "AI apps that answer with your own key, version by version, with their tokens and cost"), () => Sx('SayALanguageReferencedOnEveryPostThatIsNotInEng49e3', "a language referenced on every post that is not in English"), () => Sx('SayReportsToModerators1cub', "reports to moderators"),
-  () => Sx('SaySignInAndNewAccountsByACode62qa', "sign-in and new accounts by a code"), () => Sx('SayTheLedgerInNumbersAndChainByChainLive87c6', "the ledger in numbers and chain by chain, live"), () => Sx('SaySheetsForAuthors8yv5', "sheets for authors"), () => Sx('SayManySitesOnOneLedger2ard', "many sites on one ledger"), () => Sx('SayAnAPIWithKeysAMemberMakesToReadAndWriteTheLe4fpm', "an API with keys a member makes, to read and write the ledger from code")];
-const SOON = [() => Sx('SayOpeningALimitedPostToTheMembersOfItsGroup3i7q', "opening a limited post to the members of its group"), () => Sx('SayTranslationsOfAPostEachAPostOfItsOwn6wya', "translations of a post, each a post of its own"), () => Sx('SayNotifications3ry6', "notifications")];
+  () => Sx('SaySignInAndNewAccountsByACode62qa', "sign-in and new accounts by a code"), () => Sx('SayTheLedgerInNumbersLiveAndChainByChainForAdmi1h13', "the ledger in numbers, live, and chain by chain for administrators"), () => Sx('SaySheetsForAuthors8yv5', "sheets for authors"), () => Sx('SayManySitesOnOneLedger2ard', "many sites on one ledger"), () => Sx('SayAnAPIWithKeysAMemberMakesToReadAndWriteTheLe4fpm', "an API with keys a member makes, to read and write the ledger from code"),
+  () => Sx('SayNotificationsOfWhatConcernsYou2s7z', "notifications of what concerns you"), () => Sx('SayTranslationsOfAPostEachAPostOfItsOwn6wya', "translations of a post, each a post of its own"), () => Sx('SayPostsLimitedToTheMembersOfAGroup27ln', "posts limited to the members of a group"), () => Sx('SayUsersAndPostsOpenedByTheirNumberAsWellAsByTh0i6m', "users and posts opened by their number as well as by their name"), () => Sx('SayLoopsPostsThatRunAgainByThemselvesEachRunOnT93zv', "loops: posts that run again by themselves, each run on the record"), () => Sx('SayContextYourAIsAreToldKeptAsPostsInstructions1tc9', "context your AIs are told, kept as posts: instructions, skills, memory and documents"), () => Sx('SayAIAgentsThatWorkWithAMembersKeyAtMcpAndAgent26v7', "AI agents that work with a member's key at /mcp, and agents that call this site at /a2a"), () => Sx('SayProjectsWithTheirPeoplePayrollAndACalendarOf3p69', "projects with their people, payroll and a calendar of every date"), () => Sx('SayAgreementsSignedOnAPostFormsAndADriveOfYourF0o5k', "agreements signed on a post, forms, and a drive of your files"), () => Sx('SayConversationsBroughtInFromOtherAIServicesAnd1e6n', "conversations brought in from other AI services, and yours written out"), () => Sx('SayConnectorsToBookingSystemsMailboxesPhoneNumb0jc6', "connectors to booking systems, mailboxes, phone numbers, payments and code"), () => Sx('SayTestCasesCheckedEveryFifteenMinutes8695', "test cases checked every fifteen minutes"), () => Sx('SayAMenchOfYourOwnFromOneFile96om', "a Mench of your own from one file")];
+const SOON = [() => Sx('SayTheContextFeaturesMarkedAsBeingBuiltOnThisPa7ouz', "the context features marked as being built on this page"), () => Sx('SayConnectorsThatWereAskedForAndAreNotBuiltYet20un', "connectors that were asked for and are not built yet")];
 // The users that hold Mench's logic together, as the About page introduces them: by the handles they were born with, so a
 // renamed one is still found. [group, the handles] — what each one does is said on the page (the page's code, KEY_SAYS).
 const KEY_USERS = [
@@ -3173,7 +3175,7 @@ const api = {
     let example = null;
     try {
       const lead = (await homeFeed(site)).posts.find(p => p.counts.next > 0 && !p.limited);
-      if (lead) example = { hashtag: lead.hashtag, title: lead.title, posts: Number((await q(REACH, [lead.id, T.next]))[0].n) };
+      if (lead) example = { id: Number(lead.id), hashtag: lead.hashtag, title: lead.title, posts: Number((await q(REACH, [lead.id, T.next]))[0].n) };
     } catch (e) { console.error('[about] ' + e.message); }
     const data = { chains: s.chains, users: s.users, posts: s.posts, links: s.links, voided: s.voided, last: s.last,
       tail: tail.reverse().map(r => ({ id: String(r.id), time: r.time })),
@@ -3203,6 +3205,21 @@ const api = {
     } catch (e) { console.error('[about] ' + e.message); }
     // context management: the stages and their features, as the ledger lists them, and which are still being built
     try { data.context = await contextMap.read(); } catch (e) { console.error('[about] ' + e.message); }
+    // What the parts of About that are written once say (apps/3895523.js, guide; Shervin, 15 December 2026, 11:57 am):
+    // the apps this site opens to everyone, each in its own user's words; the groups of connectors with how many apps each
+    // holds; how many texts the site writes; and the users those parts name, found by the handles they were born with, so
+    // the page says the handle and the name each has today.
+    try {
+      data.appList = apps.map(x => ({ id: x.id, handle: x.handle, name: x.name, about: x.about, href: x.href, cover: x.cover }));
+      const BORN_NAMED = ['apps', 'Words', 'todo', 'Loops', 'EmailAnswer', 'SuperpowerOfIdeation', 'MyData', 'PMSImporter', 'ConnectorGroups'];
+      const ids = await born.idsOf(q, BORN_NAMED), byId = new Map((await q(`SELECT id, handle, name FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(ids)])).map(u => [Number(u.id), u]));
+      data.named = Object.fromEntries(Object.entries(ids).filter(([, id]) => byId.has(Number(id))).map(([was, id]) => [was, { handle: byId.get(Number(id)).handle, name: byId.get(Number(id)).name || byId.get(Number(id)).handle }]));
+      data.connectorGroups = !ids.connectorgroups ? [] : (await q(`SELECT g.handle, g.name, (SELECT count(*) FROM mench.links x WHERE x.user_in = g.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS apps
+        FROM mench.links l JOIN mench.users g ON g.id = l.user_out WHERE l.user_in = $1 AND l.type = ${pub.INCLUDE} AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [ids.connectorgroups]))
+        .map(g => ({ handle: g.handle, name: g.name || g.handle, apps: Number(g.apps) })).filter(g => g.apps > 0);
+      data.words = SAYS.want ? { texts: SAYS.want.words.length, lists: SAYS.want.lists.length } : null;
+      data.guide = aboutPage.guide(data, site);
+    } catch (e) { console.error('[about] ' + e.message); }
     aboutMemo = { key, at: Date.now(), data };
     return data;
   },
@@ -3495,8 +3512,9 @@ const api = {
   // Direct and group messages. A message is a post limited with ;@ (Includes Any) to the members of its chat, its author
   // among them, and to nobody else: no other limit on it. A chat is every such post that names the same members, in the
   // order they were written. The ;@ lines are the post's own, written on the ledger like any reference; the page does not
-  // show them inside a message. Like every post with a limit, a message is kept to its readers: only its author and the members it
-  // names read its words, and its hashtag is made at random. An AI that a member of the chat asked keeps the chat's limits,
+  // show them inside a message. Like every post with a limit, a message is kept to its readers: only its author, the members it
+  // names and the site's administrators read its words (administrators since 10 December 2026, when nothing on the ledger
+  // was encrypted any more), and its hashtag is made at random. An AI that a member of the chat asked keeps the chat's limits,
   // so its answer is in the chat too.
   async messageSql(me) {
     const versions = await aiVersionIds();
