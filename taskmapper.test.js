@@ -26,7 +26,7 @@ const TASKS = [
   T(4, [4, 101, 900], { due: '2026-12-20 16:00', firstDue: '2026-12-20 16:00' }),
   T(6, [6, 101, 900], { due: '2026-12-19 16:00', firstDue: '2026-12-19 16:00', state: 'Cancelled', closed: true, stateAt: '2026-12-15T06:00:00Z', stateBy: { handle: 'Shervin', name: 'Shervin' } }),
   T(8, [8, 101, 900], { due: '2026-12-23 16:00', firstDue: '2026-12-21 16:00' }),
-  T(9, [900], { due: '2026-12-21 17:00', text: 'CLEAN VASUIT R201 now' }),
+  T(9, [900], { due: '2026-12-21 17:00', title: '🚨 1hrs CLEAN VASUIT R201', text: ';@Ali\n@DueDate 2026-12-21 17:00' }),      // the room named in its title, as the tasks brought in from Monday.com name it
   T(10, [10, 101, 900], { due: '2026-12-24 16:00', firstDue: '2026-12-24 16:00', state: 'Cancelled', closed: true, stateAt: '2026-12-15T06:00:00Z' }),
   T(13, [900], { due: '2026-12-21 17:00', text: 'another room' })];      // in the group that day, naming another room: no match
 

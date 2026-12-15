@@ -11,7 +11,7 @@
                      from today (Vancouver) through the days asked for: 14 by default, as far as the checkout sync makes tasks
      its task        a task (@todo) that references the reservation, as every task the checkout sync makes does (checkout.js);
                      where there is none, a task due that day that references the listing, or that is in the listing's
-                     Cleaning Task Group and names the listing in its words, as one made by hand or imported does (the same
+                     Cleaning Task Group and names the listing in its title or words, as one made by hand or imported does (the same
                      task the sync leaves as it is). Only tasks the member may read are named; one they may not is said to be
                      there, and nothing more of it
      how it stands   one of the states below, worked out from the reservation, the listing's cleaning fields and the task
@@ -77,7 +77,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
       const l = listings.get(b.listing), mine = (ofBooking.get(b.id) || []).slice().sort((x, y) => y.id - x.id);
       // a task made by hand or imported for that room that day, where none references the reservation
       const byHand = mine.length ? [] : got.tasks.filter(t => !linked.has(t.id) && dayOf(t.due) === b.out && !t.closed
-        && (t.refs.includes(b.listing) || (l.gid && t.refs.includes(l.gid) && l.title && low(t.text).includes(low(l.title)))));
+        && (t.refs.includes(b.listing) || (l.gid && t.refs.includes(l.gid) && l.title && low(t.title + '\n' + t.text).includes(low(l.title)))));
       const all = mine.length ? mine : byHand, open = all.filter(t => !t.closed), ext = extended(b);
       let state;
       if (ext) state = open.length ? 'extendedopen' : 'extended';
