@@ -400,7 +400,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
   });
 
   await test('the page is given the ledger\'s names for the app and its two buttons, and has a view for it', async () => {
-    const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), app = fs.readFileSync(path.join(__dirname, '..', 'web', 'app.js'), 'utf8');
+    const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), app = require('../pageparts').code();
     for (const h of [health.APP.handle, health.AGAIN.handle, health.COPY.handle]) assert.ok(new RegExp('\\b' + h + ': 0\\b').test(server.slice(server.indexOf('const WORDS = '), server.indexOf('const WORDS = ') + 3000)), h + ' is not among the names the pages borrow');
     assert.ok(/testcases: 'TestCases'/.test(app) && /async testcases\(\) \{/.test(app) && /const PAGES = \[[^\]]*'testcases'/.test(app), 'the page does not draw it');
   });

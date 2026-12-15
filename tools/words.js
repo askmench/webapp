@@ -1,7 +1,7 @@
 // Wraps every text the page writes itself in a call that names its user on the ledger (see ../words.js).
 //
 //   node tools/words.js              what would change: how many texts are still written bare, and where
-//   node tools/words.js --write      wrap them in place (web/app.js, and the server's sources)
+//   node tools/words.js --write      wrap them in place (the page's parts, and the server's sources)
 //   node tools/words.js --fix        only put right the handles of calls whose text was edited by hand (needs no parser)
 //   node tools/words.js --list       the texts it would wrap, one a line
 //   node tools/words.js --loose      what the server writes that reads like words for a person and is not wrapped, to look over
@@ -12,8 +12,9 @@
 // what stands between two tags, or in an attribute a reader meets (aria-label, title, placeholder, alt), is shown. A
 // value joined into such a stretch becomes a {} in the text and an argument of the call. A sentence that runs across
 // <b>, <i>, <code>, a link or a span stays one text. A string that is not HTML is wrapped when it is handed to something
-// that shows it. Run twice, it changes nothing the second time. On a merge conflict in web/app.js keep your own line
-// and run this again.
+// that shows it. Run twice, it changes nothing the second time. On a merge conflict in a part of the page keep your
+// own line and run this again. The page is read whole, as the one program its parts make when joined (pageparts.js), and
+// what is found is said and written part by part.
 //
 // The server's sources are read another way, since most of their strings are not for a reader (SQL, keys, lines of the
 // log): a text is wrapped, in Sx(), only where it is handed to something that answers a person. That is a refusal
@@ -22,7 +23,7 @@
 // as Sx('', "…"), and --fix gives it its handle.
 'use strict';
 const fs = require('fs'), path = require('path');
-const words = require('../words.js');
+const words = require('../words.js'), pageparts = require('../pageparts.js');
 
 const SHOWN_ATTR = new Set(['aria-label', 'title', 'placeholder', 'alt']);
 const INLINE = new Set(['b', 'i', 'em', 'strong', 'code', 'a', 'span', 'small', 'u', 'kbd', 'mark', 'sup', 'sub', 'abbr', 'cite', 'q', 's']);
@@ -343,7 +344,7 @@ function plan(src, acorn, opt = {}) {
 }
 
 // The source with every edit made. Edits nest (a text inside a value of another text), never overlap otherwise.
-function apply(src, edits) {
+function apply(src, edits, stretch) {                                              // (stretch: only this [from, to) of the source, as one part of the page is)
   const list = edits.slice().sort((a, b) => a.R0 - b.R0 || b.R1 - a.R1);
   for (let i = 1, end = 0, stack = []; i <= list.length; i++) {                 // refuse anything that only half overlaps
     const prev = list[i - 1]; while (stack.length && stack[stack.length - 1].R1 <= prev.R0) stack.pop();
@@ -360,7 +361,7 @@ function apply(src, edits) {
     return out + src.slice(pos, b);
   };
   const lower = a => { let lo = 0, hi = list.length; while (lo < hi) { const m = (lo + hi) >> 1; if (list[m].R0 < a) lo = m + 1; else hi = m; } return lo; };
-  return render(0, src.length);
+  return stretch ? render(stretch[0], stretch[1]) : render(0, src.length);
 }
 
 function findAcorn() {
@@ -379,10 +380,13 @@ module.exports = { plan, apply, wrap, findAcorn, looks, reads };
 
 if (require.main === module) {
   const root = path.join(__dirname, '..'), arg = process.argv[2] || '', only = process.argv[3] || '';
-  const sources = words.sources(root).filter(x => !only || x.file === only), lineOf = (src, at) => src.slice(0, at).split('\n').length;
+  const files = words.sources(root).filter(x => !only || x.file === only), lineOf = (src, at) => src.slice(0, at).split('\n').length;
+  const page = files.some(x => !x.server) ? pageparts.parts(root) : [];                // one part named, and the whole page is read: a part alone is no program
+  const sources = [...(page.length ? [{ file: 'the page', src: pageparts.code(root), server: false }] : []), ...files.filter(x => x.server)];
+  const at$ = (file, src, at) => { const line = lineOf(src, at), w = file === 'the page' ? pageparts.where(line, root) : null; return w ? [w.file, w.line] : [file, line]; };
   if (arg === '--fix') {
     let put = 0;
-    for (const { file, src } of sources) { const out = words.fix(src); if (out !== src) { fs.writeFileSync(path.join(root, file), out); put++; } }
+    for (const { file, src } of files) { const out = words.fix(src); if (out !== src) { fs.writeFileSync(path.join(root, file), out); put++; } }
     console.log(put ? 'handles put right in ' + put + ' files' : 'every handle matches its text'); process.exit(0);
   }
   const acorn = findAcorn();
@@ -390,14 +394,18 @@ if (require.main === module) {
   let bare = 0;
   for (const { file, src, server } of sources) {
     const { code, edits, report } = wrap(src, acorn, { server });
-    if (arg === '--list') { for (const e of edits) console.log([file, lineOf(src, e.at), e.kind, e.fn, e.sink, e.text].join('\t')); continue; }
-    if (arg === '--loose') { for (const [at, sink, said] of report.loose) console.log([file, lineOf(src, at), sink, said.replace(/\s+/g, ' ').slice(0, 160)].join('\t')); continue; }
+    if (arg === '--list') { for (const e of edits) console.log([...at$(file, src, e.at), e.kind, e.fn, e.sink, e.text].join('\t')); continue; }
+    if (arg === '--loose') { for (const [at, sink, said] of report.loose) console.log([...at$(file, src, at), sink, said.replace(/\s+/g, ' ').slice(0, 160)].join('\t')); continue; }
     bare += edits.length;
     if (edits.length || !server) console.log(file + ': ' + edits.length + ' texts written bare' + (server ? '' : ': ' + report.html + ' between tags, ' + report.attr + ' in attributes, ' + report.plain + ' handed to something that shows them') + '; ' + new Set(edits.map(e => e.text)).size + ' different');
-    for (const [at, why, said] of report.skipped) console.log('  left as it is, line ' + lineOf(src, at) + ': ' + why + ' — ' + String(said).slice(0, 80));
-    for (const [at, said] of report.early) console.log('  ' + file + ' line ' + lineOf(src, at) + ' is read once, when the file is loaded, and would never follow the ledger: ' + String(said).slice(0, 80));
+    for (const [at, why, said] of report.skipped) console.log('  left as it is, ' + at$(file, src, at).join(' line ') + ': ' + why + ' — ' + String(said).slice(0, 80));
+    for (const [at, said] of report.early) console.log('  ' + at$(file, src, at).join(' line ') + ' is read once, when the file is loaded, and would never follow the ledger: ' + String(said).slice(0, 80));
     if (server && words.calls(code).length && !/require\('\.\.?\/say'\)/.test(code)) console.log('  ' + file + ' calls Sx and does not require say.js yet');
-    if (arg === '--write') { if (code !== src) fs.writeFileSync(path.join(root, file), code); if (code !== src) console.log('  wrapped, ' + words.calls(code).length + ' calls now'); }
+    if (arg === '--write' && code !== src) {
+      if (file === 'the page') { for (const p of page) { const out = words.fix(apply(src, edits, [p.at, p.at + p.src.length])); if (out !== p.src) fs.writeFileSync(path.join(root, p.file), out); } }
+      else fs.writeFileSync(path.join(root, file), code);
+      console.log('  wrapped, ' + words.calls(code).length + ' calls now');
+    }
   }
   if (arg === '--list' || arg === '--loose' || arg === '--write') process.exit(0);
   process.exit(bare ? 1 : 0);

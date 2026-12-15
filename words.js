@@ -48,19 +48,23 @@ const fix = src => src.replace(CALL, (all, fn, handle, text) => { let t; try { t
 
 // The part of a source a position is in, as the source itself names its parts: the last heading comment above it
 // ("/* ---------- tasks: the app @tasks ----------"), and inside the page's table of screens the screen's own name.
-function parts(src) {
+// The page is written in several files that are joined in order (pageparts.js): `from` is the heading the files before
+// this one ended under, which holds here until this one writes a heading of its own.
+const headOf = line => { const h = /^\s*\/\* -{10} (.+?)(?: -{10}.*)?$/.exec(line); return h ? h[1].replace(/\s*[:(].*$/, '').replace(/\s+-+$/, '').trim() : null; };
+const lastHead = src => { let out = ''; for (const line of src.split('\n')) { const h = headOf(line); if (h !== null) out = h; } return out; };
+function parts(src, from = '') {
   const heads = [], views = [];
   let pos = 0, inViews = false;
   for (const line of src.split('\n')) {
-    const h = /^\s*\/\* -{10} (.+?)(?: -{10}.*)?$/.exec(line);
-    if (h) { heads.push([pos, h[1].replace(/\s*[:(].*$/, '').replace(/\s+-+$/, '').trim()]); inViews = false; }
+    const h = headOf(line);
+    if (h !== null) { heads.push([pos, h]); inViews = false; }
     if (/^  const views = \{/.test(line)) inViews = true; else if (inViews && /^  \};/.test(line)) { inViews = false; views.push([pos, '']); }
     const v = inViews && /^    (?:async )?([A-Za-z]+)\(/.exec(line);
     if (v) views.push([pos, v[1]]);
     pos += line.length + 1;
   }
   const last = (list, at) => { let out = ''; for (const [p, name] of list) { if (p > at) break; out = name; } return out; };
-  return at => { const view = last(views, at); return view ? 'the page ' + view : last(heads, at) || 'the page'; };
+  return at => { const view = last(views, at); return view ? 'the page ' + view : last(heads, at) || from || 'the page'; };
 }
 
 // What the ledger is asked to hold for these sources: @Words, a list under it for each part of the site, and under each
@@ -69,16 +73,19 @@ function parts(src) {
 const ROOT = { handle: 'Words', name: 'Words', cover: 'far fa-quote-left', by: 'Shervin', under: ['Interface'],
   bio: 'Every text the site writes in its own words: labels, headings, sentences and messages. Each is a user, listed under the part of the site it is written in. Rename one here and the site says the new words; {} in a name is where a value goes.' };
 const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
-// The sources the site writes its own texts in: the page first, then every source of the server: server.js, the shared
-// ones by name, then each app's own (apps/, named by the id of the app's user). Each is { file, src, server }. Tests,
-// what an app sends to the browser (.page.js, .browser.js) and this file's own kind (the two that define the calls) are
-// not among them.
+// The sources the site writes its own texts in: the page first, part by part in the order the parts are joined
+// (pageparts.js), then every source of the server: server.js, the shared ones by name, then each app's own (apps/, named
+// by the id of the app's user). Each is { file, src, server }, and a part of the page says the heading it goes on under
+// (head). Tests, the script an app sends to a browser by itself (.browser.js) and this file's own kind (the two that
+// define the calls) are not among them.
 const APP_SOURCE = /^\d+(\.(?!(?:test|page|browser)\.js$)[a-z0-9]+)?\.js$/;
 function sources(root) {
   const fs = require('fs'), path = require('path'), read = file => fs.readFileSync(path.join(root, file), 'utf8');
   const shared = fs.readdirSync(root).filter(f => /^[a-z0-9]+\.js$/.test(f) && !/^(words|say)\.js$/.test(f)).sort((a, b) => (b === 'server.js') - (a === 'server.js') || (a < b ? -1 : 1));
   const apps = fs.existsSync(path.join(root, 'apps')) ? fs.readdirSync(path.join(root, 'apps')).filter(f => APP_SOURCE.test(f)).sort().map(f => 'apps/' + f) : [];
-  return [{ file: 'web/app.js', src: read('web/app.js'), server: false }, ...[...shared, ...apps].map(file => ({ file, src: read(file), server: true }))];
+  let head = '';
+  const page = require('./pageparts').files(root).map(file => { const src = read(file), part = { file, src, server: false, head }; head = lastHead(src) || head; return part; });
+  return [...page, ...[...shared, ...apps].map(file => ({ file, src: read(file), server: true }))];
 }
 // The part of the site a source of the server answers for. Its texts are listed under "what the server answers", those
 // of a file with a subject of its own under that subject. A file of apps/ is named here as it is there: the id of its
@@ -89,8 +96,8 @@ const SERVER_ABOUT = { publish: 'writing a post', manage: 'managing', '3897375':
 const serverPart = file => { const about = SERVER_ABOUT[String(file).replace(/^.*\//, '').replace(/\.js$/, '')]; return 'what the server answers' + (about ? ' about ' + about : ''); };
 function want(sources) {
   const lists = new Map(), words = new Map();
-  for (const { file, src } of sources) {
-    const partOf = parts(src), server = !/(^|\/)web\//.test(file);
+  for (const { file, src, server: said, head } of sources) {
+    const partOf = parts(src, head), server = said === undefined ? !/(^|\/)web\//.test(file) : said;      // (a source handed in with no word on it is the page's when it lies in web/)
     for (const c of calls(src)) {
       if (!c.handle || c.handle !== handleOf(c.text) || words.has(c.handle.toLowerCase())) continue;
       const part = server ? serverPart(file) : partOf(c.at), key = part.toLowerCase();
@@ -111,4 +118,4 @@ function saidNow(word, user) {
   return now && now !== born ? now : null;
 }
 
-module.exports = { NAME_MAX, oneLine, handleOf, calls, wrong, fix, parts, sources, serverPart, want, saidNow, ROOT };
+module.exports = { NAME_MAX, oneLine, handleOf, calls, wrong, fix, parts, lastHead, sources, serverPart, want, saidNow, ROOT };

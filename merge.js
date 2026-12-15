@@ -84,8 +84,8 @@ function codeNames(dir = __dirname) {
   const files = fs.readdirSync(dir).filter(f => /^[a-z0-9]+\.js$/.test(f)).map(f => path.join(dir, f));
   const apps = path.join(dir, 'apps');                         // each app's own files, named by the id of its user
   if (fs.existsSync(apps)) files.push(...fs.readdirSync(apps).filter(f => /\.js$/.test(f) && !/\.test\.js$/.test(f)).map(f => path.join(apps, f)));
-  const web = path.join(dir, 'web', 'app.js');
-  if (fs.existsSync(web)) files.push(web);
+  const page = path.join(dir, 'page');                         // the page's shared parts (an app's own lie in apps/ with its other files)
+  if (fs.existsSync(page)) files.push(...fs.readdirSync(page).filter(f => /\.js$/.test(f) && !/\.test\.js$/.test(f)).map(f => path.join(page, f)));
   for (const f of files) for (const m of fs.readFileSync(f, 'utf8').matchAll(/['"`]@?([A-Za-z][A-Za-z0-9]{2,54})['"`]/g)) set.add(m[1].toLowerCase());
   return (CODE = set);
 }

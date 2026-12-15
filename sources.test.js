@@ -41,12 +41,15 @@ else {
   });
 
   test('every source is among those read', () => {
-    for (const file of ['server.js', 'apps/3900164.js', 'engine/mench.js', 'web/app.js', 'tools/words.js']) assert.ok(SOURCES.includes(file), file + ' is not read');
+    for (const file of ['server.js', 'apps/3900164.js', 'engine/mench.js', 'page/start.js', 'apps/3897375.page.js', 'tools/words.js']) assert.ok(SOURCES.includes(file), file + ' is not read');
   });
 
   test('no source gives one name to two functions in one scope', () => {
     const found = [];
     for (const file of SOURCES) for (const [name, first, second] of twice(acorn, fs.readFileSync(path.join(__dirname, file), 'utf8'))) found.push(file + ': ' + name + ' at lines ' + first + ' and ' + second);
+    // the page's parts are one scope once joined (pageparts.js): a name given in two of them is given twice
+    const page = require('./pageparts'), at = line => { const w = page.where(line); return w ? w.file + ':' + w.line : 'line ' + line; };
+    for (const [name, first, second] of twice(acorn, page.code())) found.push('the page: ' + name + ' at ' + at(first) + ' and ' + at(second));
     assert.deepStrictEqual(found, [], 'the later function takes the place of the earlier: give one of them another name. ' + found.join('; '));
   });
 }

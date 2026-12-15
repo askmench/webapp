@@ -138,8 +138,8 @@ const ledger = (pulse = { v: 'a' }) => { const asked = { catalog: 0, under: 0 };
   });
 
   await test('the page writes the same rules the server does', async () => {
-    const app = fs.readFileSync(path.join(__dirname, 'web', 'app.js'), 'utf8'), m = /const designRules = (d => \{[\s\S]*?\n {6}\+ [^\n]*\}; ?)\n/.exec(app) || /const designRules = (d => \{[\s\S]*?: ''\); \};)/.exec(app);
-    assert.ok(m, 'designRules is in web/app.js');
+    const app = require('./pageparts').code(), m = /const designRules = (d => \{[\s\S]*?\n {6}\+ [^\n]*\}; ?)\n/.exec(app) || /const designRules = (d => \{[\s\S]*?: ''\); \};)/.exec(app);
+    assert.ok(m, 'designRules is in the page');
     const page = eval('(' + m[1].replace(/;\s*$/, '') + ')');
     const { fonts } = ledger(), a = await fonts.pieces(500), b = await fonts.pieces(600);
     for (const d of [resolve(b, a), resolve(a, null), resolve(null, b), { head: null, body: null, size: { scale: 0.9 } }, { head: null, body: null, size: { scale: 1 } }, { head: null, body: null, size: null }]) assert.strictEqual(page(d), rules(d));

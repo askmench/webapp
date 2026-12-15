@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const { ICONS } = require('../registry.js');
-const src = fs.readFileSync(path.join(__dirname, '..', 'web', 'app.js'), 'utf8'), known = new Set(ICONS.map(i => i[0]));
+const src = require('../pageparts').code(), known = new Set(ICONS.map(i => i[0]));
 global.window = {}; require('../web/icons.js');
 const named = new Set();
 for (const m of src.matchAll(/\b(?:icon|pic|coverIcon)\((?:[^()]|\([^()]*\))*?'([a-z][a-z-]*)'\)/g)) named.add(m[1].replace(/-on$/, ''));

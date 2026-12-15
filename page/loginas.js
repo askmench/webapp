@@ -1,0 +1,31 @@
+  /* Login As (Shervin, 13 December 2026, 11:08 pm): a member who holds the superpower of Ideation signs out of their own
+     account and in as another member, to try the site as they see it and act on their behalf. From the dropdown of a
+     member's profile, or from this app's page, which finds the members one may sign in as. Confirmed first; then the page
+     opens again, signed in as them. To come back: sign out, and sign in as yourself. */
+  async function loginAsAsk(handle) {
+    if (!handle) return;
+    if (!(await sure(Tx('SayLogInAs3bcj', "Log in as @{}?", handle), W('LoginAs') || Tx('SayLoginAs0wl1', "Login As"), Tx('SayYouWillBeSignedOutOfYourOwnAccountAndSignedI24nf', "You will be signed out of your own account and signed in as @{}. Everything you do from then on is done as them. To come back, sign out and sign in as yourself.", handle)))) return;
+    const r = await post('/api/loginas', { user: handle, confirmed: true }).catch(() => null);
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    location.href = '/';                                     // the whole page again, as them
+  }
+  const laRow = u => '<li class="larow"><a class="lawho" href="/@' + esc(u.handle) + '">' + coverIcon(u.cover, 'user') + '<span><b>' + esc(u.name || '@' + u.handle) + '</b><small class="dim">@' + esc(u.handle) + '</small></span></a>'
+    + '<button type="button" class="btn small line" data-loginas="' + esc(u.handle) + '">' + pic('LoginAs', 'user-secret') + '<span>' + esc(W('LoginAs') || Tx('SayLoginAs0wl1', "Login As")) + '</span></button></li>';
+  const laList = r => r.rows.length ? '<ul class="lalist">' + r.rows.map(laRow).join('') + '</ul>' + (r.found > r.rows.length ? '<p class="dim small">' + Hx('SayMoreFitSearchToNarrowThemDown9lz2', "{} more fit. Search to narrow them down.", n(r.found - r.rows.length)) + '</p>' : '')
+    : '<div class="empty"><b>' + Hx('SayNobodyFitsThatSearch', "Nobody fits that search") + '</b></div>';
+  let laTurn = 0, laWait = 0;
+  views.loginas = async () => {
+    document.title = W('LoginAs') + ' | ' + SITE.name;
+    if (!ME) return signInFirst();
+    const r = await get('/api/loginas');
+    if (!r || !r.ok) return appHead('LoginAs') + empty(Tx('SayLoginAsIsNotOpenToYou1z3w', "Login As is not open to you"), (r && r.error) || '');
+    return appHead('LoginAs', '<b class="hnum">' + n(r.total) + '</b>') + '<div class="la"><p class="sample">' + Hx('SaySignOutOfYourOwnAccountAndInAsAnotherMemberT9swv', "Sign out of your own account and in as another member, to try the site as they see it and act on their behalf. You are asked first. To come back, sign out and sign in as yourself. Members who hold the superpower of Ideation are not listed.") + '</p>'
+      + '<div class="tfind">' + icon('search') + '<input type="search" class="field" id="laq" placeholder="' + Hx('SaySearchMembersByNameOrHandle', "Search members by name or handle") + '" aria-label="' + Hx('SaySearchMembersByNameOrHandle', "Search members by name or handle") + '" autocomplete="off"></div>'
+      + '<div id="laout">' + laList(r) + '</div></div>';
+  };
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'laq') return;
+    const mine = ++laTurn, v = e.target.value; clearTimeout(laWait);
+    laWait = setTimeout(async () => { const r = await get('/api/loginas?q=' + encodeURIComponent(v)).catch(() => null); if (mine !== laTurn || !r || !r.ok || !$('laout')) return; $('laout').innerHTML = laList(r); }, 160);
+  });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-loginas]'); if (b) loginAsAsk(b.dataset.loginas); });

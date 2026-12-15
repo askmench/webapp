@@ -1,0 +1,90 @@
+  /* ---------- staying current ----------
+     Every five seconds an open page asks the server for the ledger's pulse. When the pulse has moved, the page reads its
+     content again, and if the server now answers differently it shows the new reading in place. The reader keeps their
+     place. Nothing is touched while someone is typing, pressing or selecting, and a list the reader lengthened with
+     "Show more" is not pulled from under them: they are offered the latest instead. The site's own name and pictures and
+     the signed-in member's name are read again the same way. */
+  const QUIET = new Set(['login', 'explore', 'stats', 'about', 'backgroundview', 'ledger', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'taskmapper', 'customfields']);      // the last four are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time    // pages someone types on, and the three that already keep themselves current
+  let pulseSeen = '', stale = false, syncing = false, pressed = false, siteSeen = JSON.stringify(window.MENCH_SITE || null);
+  document.addEventListener('pointerdown', () => { pressed = true; }, true);
+  for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);
+  function swap(html) {
+    const main = $('main'), y = window.scrollY, on = document.activeElement, focus = on && main.contains(on) ? on.getAttribute('href') : null;
+    let key = '', top = 0;
+    if (y > 0) for (const el of main.querySelectorAll('[data-go]')) { const r = el.getBoundingClientRect(); if (r.bottom > 60) { key = el.dataset.go; top = r.top; break; } }
+    main.innerHTML = html; loopBar(appPage, turn);
+    if (key) { const now = [...main.querySelectorAll('[data-go]')].find(el => el.dataset.go === key); if (now) window.scrollBy(0, now.getBoundingClientRect().top - top); }   // the row being read stays where it was
+    if (focus) { const a = [...main.querySelectorAll('a[href]')].find(x => x.getAttribute('href') === focus); if (a) a.focus({ preventScroll: true }); }
+  }
+  function offer() {
+    if (document.querySelector('[data-fresh]')) return;
+    const b = document.createElement('button');
+    b.className = 'fresh'; b.type = 'button'; b.setAttribute('data-fresh', ''); b.textContent = Tx('SayThisPageHasChangedShowTheLatest9j2j', "This page has changed. Show the latest");
+    $('main').prepend(b);
+  }
+  document.addEventListener('click', e => { if (e.target.closest('[data-fresh]')) { window.scrollTo(0, 0); render(); } });
+  async function sync() {
+    if (document.hidden || syncing) return;
+    syncing = true;
+    try {
+      const p = await ask('/api/pulse');
+      if (!p) return;
+      if (!pulseSeen) { pulseSeen = p.v; return; }
+      if (p.v !== pulseSeen) { pulseSeen = p.v; stale = true; bell(); }
+      if (!stale || pressed || window.getSelection().toString() || (fx.box && fx.box.open)) return;     // nothing new, or someone is busy, or the page is out of sight under a walk: the next beat tries again
+      const [name, arg] = route(), mine = turn;
+      const [site, me, legend] = await Promise.all([ask('/site.json'), ask('/api/me'), ask('/api/legend')]);
+      if (mine !== turn) return;
+      let frame = false, renamed = false;
+      if (legend && JSON.stringify(legend) !== JSON.stringify(LEDGER)) { LEDGER = legend; frame = renamed = true; }      // something the page names was renamed on the ledger
+      if (site && JSON.stringify(site) !== siteSeen) {         // the site was renamed, or its logo or background changed
+        siteSeen = JSON.stringify(site);
+        const was = SITE.background;
+        Object.assign(SITE, site);
+        if (SITE.background !== was) $('backdrop').innerHTML = '';
+        frame = true;
+      }
+      if (me && JSON.stringify(me.user || null) !== JSON.stringify(ME)) { ME = me.user || null; frame = true; }      // signed out elsewhere, or renamed
+      if (frame) { chrome(name); backdrop(name === 'home'); }
+      if (QUIET.has(name)) { stale = false; if (renamed && name !== 'explore') render(); else if (frame) document.title = SITE.name; return; }
+      // a box someone is typing in (the one that adds to a list) and an open dropdown are not pulled from under them: the next beat tries again
+      if (shown || tk.menu || tk.pop || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && ($('main').contains(document.activeElement) || ($('tdlg') && $('tdlg').contains(document.activeElement))))) return;
+      const kept = ready, said = heard = [];
+      ready = null;
+      let html, after;
+      try { html = await (views[name] || views.home)(arg); } finally { after = ready; ready = kept; if (heard === said) heard = null; }
+      if (mine !== turn) return;                               // the reader moved on meanwhile, and that page was read fresh
+      stale = false;
+      if (said.join('\n') === read && !frame) return;          // the server answers as before: leave the page alone
+      if (pressed || window.getSelection().toString()) { stale = true; return; }
+      if (grown && window.scrollY > 400) return offer();        // deep in a list that has grown: offer the latest; at its top, simply show it
+      if (!(name === 'messages' && msgPatch())) swap(html);
+      read = said.join('\n'); grown = false;
+      if (after) after();
+      watchMore();
+    } catch (e) { /* the next beat tries again */ } finally { syncing = false; }
+  }
+  setInterval(sync, 5000);
+  window.addEventListener('pageshow', async e => {
+    if (!e.persisted) return;
+    const me = await ask('/api/me');
+    if (me && JSON.stringify(me.user || null) !== JSON.stringify(ME)) { ME = me.user || null; render(); }
+  });
+  function go(href, keep) { if (sel.on && !keep) selStop(); history.pushState(null, '', href); if (!keep) window.scrollTo(0, 0); render(); }   // keep: stay where you are, for tabs lower on a page
+  document.addEventListener('click', e => {
+    if (e.target.closest('.dd, .ddmenu, dialog, [data-adder], [data-act], [data-zoom], .reply')) return;      // a dropdown, a dialog, a button, a box to type in: not a press on what lies under them
+    const a = e.target.closest('a');
+    if (a) {
+      const href = a.getAttribute('href') || '';
+      // the back arrow: one page back while the page before is the site's own (gone to inside the site, or loaded from one of
+      // its pages); on the first page of a visit, where its address says (home, or the app it belongs to)
+      if (a.hasAttribute('data-back') && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault();
+        if (depthNow() > 0 || (history.length > 1 && document.referrer.startsWith(location.origin + '/'))) return history.back();
+        return go(href.startsWith('/') ? href : '/'); }
+      if (href === urlOf('logout')) return;                         // the server answers this one itself: it removes the session and sends the reader home
+      if (href.startsWith('/') && !a.target && !e.metaKey && !e.ctrlKey) { e.preventDefault(); go(href, a.hasAttribute('data-keep')); }
+      return;
+    }
+    const post = e.target.closest('[data-go]');
+    if (post && !window.getSelection().toString()) { if (post.dataset.start && !e.target.closest('video, button')) return focusOpen(post.dataset.start); go(post.dataset.go); }      // a home page's post that starts a walk opens the walk
+  });

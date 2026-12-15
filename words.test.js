@@ -5,7 +5,7 @@ const words = require('./words');
 
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
-const page = fs.readFileSync(path.join(__dirname, 'web', 'app.js'), 'utf8');
+const page = require('./pageparts').code();
 
 test('a text has one handle, made from the text alone', () => {
   assert.strictEqual(words.handleOf('Send'), 'SaySend');
@@ -32,7 +32,7 @@ test('the calls in a source are found, checked and put right', () => {
 
 test('every text of the page names the user its text makes', () => {
   const bad = words.wrong(page);
-  assert.strictEqual(bad.length, 0, bad.length + ' texts in web/app.js were edited by hand, or written with no handle yet: run `node tools/words.js --fix`. The first: ' + (bad[0] ? JSON.stringify(bad[0].text.slice(0, 80)) : ''));
+  assert.strictEqual(bad.length, 0, bad.length + ' texts of the page were edited by hand, or written with no handle yet: run `node tools/words.js --fix`. The first: ' + (bad[0] ? JSON.stringify(bad[0].text.slice(0, 80)) : ''));
   assert.ok(words.calls(page).length > 1000, 'the page writes its texts through Tx, Hx and Mx');
 });
 
@@ -101,11 +101,11 @@ test('no text of the page is written bare', () => {
   const tool = require('./tools/words.js'), acorn = tool.findAcorn();
   if (!acorn) return console.log('words: the page was not read for bare texts (no parser here)');
   const { edits } = tool.wrap(page, acorn);
-  assert.strictEqual(edits.length, 0, edits.length + ' texts in web/app.js are written bare: run `node tools/words.js --write`. The first: ' + (edits[0] ? JSON.stringify(edits[0].text.slice(0, 80)) + ' on line ' + page.slice(0, edits[0].at).split('\n').length : ''));
+  assert.strictEqual(edits.length, 0, edits.length + ' texts of the page are written bare: run `node tools/words.js --write`. The first: ' + (edits[0] ? JSON.stringify(edits[0].text.slice(0, 80)) + ' on line ' + page.slice(0, edits[0].at).split('\n').length + ' of the joined code (node pageparts.js <line> says which part that is)' : ''));
 });
 
 // ---- what the server says in its own words (say.js)
-const Sx = require('./say'), sources = words.sources(__dirname), server = sources.filter(s => !/(^|\/)web\//.test(s.file));
+const Sx = require('./say'), sources = words.sources(__dirname), server = sources.filter(s => s.server);
 test('the server says a text as the source has it, until the ledger renames it', () => {
   Sx.told({});
   assert.strictEqual(Sx('SayA', 'Saved {} of {}', 3, 0), 'Saved 3 of 0');

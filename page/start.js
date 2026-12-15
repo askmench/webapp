@@ -1,0 +1,86 @@
+/* Mench web app: reads and writes the ledger through the server's API.
+   Addresses, as the ledger's own @URLStructure lays them down:
+              /            the home of the site you are on (@Home)
+              /@handle     one user; ?tab= picks an entry of the ledger's user menu by its handle, as in ?tab=Followers
+              /hashtag     one post; opening it enters discovery mode, where its author's sequence decides what comes next
+              /apphandle   an app: a user the ledger lists under @apps, at the address its handle spells, as in /stats,
+                           /search, /history, /about. An app that reads one post is followed by its hashtag (/sheet/hashtag,
+                           /doc/hashtag), and /history/123 is one chain, shown whole. An app's address takes precedence
+                           over a hashtag of the same name.
+   No page has an address of its own making: APP_VIEWS says which user of the ledger each page of this code stands for,
+   and the address is that user's handle, read from the ledger each time.
+   Every page is an app (Shervin, 12 December 2026), the three above too: the home page is @Home, a user's page is
+   @Profile and a post's page is @Post, and so are the windows that write a post or a user (@NewIdea, @IdeaEditor,
+   @NewSource, @SourceEditor). The page tells the server which app is in front with everything it asks (appNow), so each
+   chain written says the app it came through, and every arrival at a page or a window is written as a view of its app. */
+  'use strict';
+  const SITE = window.MENCH_SITE || { name: 'Mench', handle: 'MENCH' };
+  let ME = null;                                           // the signed-in member, or null
+  /* The back arrow at the top of a page (Shervin, 14 December 2026, 5:19 pm): "It should basically do the same as the
+     browser's back." Every entry this page writes in the tab's history says how many of the site's own pages lie behind
+     it (mDepth), whoever writes it, so the arrow knows whether going back stays on the site. It used to ask how the visit
+     began (document.referrer), which never changes inside the site: after a visit that began from a bookmark, a typed
+     address or another site, the arrow led home from every page instead of back. */
+  const DEPTH = 'mDepth', depthNow = () => { const s = history.state; return s && typeof s === 'object' ? Number(s[DEPTH]) || 0 : 0; };
+  { const push = history.pushState.bind(history), swap = history.replaceState.bind(history), keep = st => st && typeof st === 'object' ? st : {};
+    history.pushState = (st, t, u) => push({ ...keep(st), [DEPTH]: depthNow() + 1 }, t, u);      // one page further in
+    history.replaceState = (st, t, u) => swap({ ...keep(st), [DEPTH]: depthNow() }, t, u);       // the same page, under another address
+    if (!(history.state && typeof history.state === 'object' && DEPTH in history.state)) swap({ ...keep(history.state), [DEPTH]: 0 }, '', location.href); }      // the first page of this load (a reload keeps what it had)
+  // What things are called. A part of this page that stands for a user on the ledger (an app, a menu entry, a button)
+  // shows that user's own name and cover. They arrive with the page and are read again whenever the ledger changes.
+  let LEDGER = window.MENCH_WORDS || { words: {} };
+  const word = handle => (LEDGER.words || {})[String(handle).toLowerCase()] || null;
+  const W = handle => (word(handle) || {}).name || handle;   // the name the ledger gives it; its handle when the ledger does not have it
+  // A menu made of the users of one list on the ledger stands in the order of that list's followers (LEDGER.under, read on
+  // the server with ledgerorder.js), never in an order of this code's own: re-sorting the followers of the list re-sorts the
+  // menu (Shervin, 13 December 2026, 6:30 pm). What the list does not hold comes after what it holds, as this code has it.
+  const inOrder = (list, items, keyOf = x => x) => { const at = new Map(((LEDGER.under || {})[String(list).toLowerCase()] || []).map((k, i) => [k, i]));
+    return items.map((x, i) => [x, at.has(String(keyOf(x)).toLowerCase()) ? at.get(String(keyOf(x)).toLowerCase()) : 1e6 + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]); };
+  // What the page says in its own words. Every such text is also a user on the ledger, born with the text as its name
+  // and listed under @Words (words.js; the server writes the users it finds in this file at its start). The page shows
+  // the name the ledger gives that user today, so renaming it there renames it here. {} is where a value goes. The calls
+  // are written by a tool: write the text plainly and run `node tools/words.js --write`. On a merge conflict in this
+  // file, keep your own line and run it again.
+  //   Tx: a place that takes plain text.   Hx: inside HTML, escaped.   Mx: inside HTML, escaped, with <b>, <i>, <code>… kept.
+  // They are plain functions on purpose: a text written before the ledger's words are read still gets its own.
+  const SAID = new Map();                                    // what has been shown: the handle of a text's user → what it says now
+  function saidAs(handle, text) { let now; try { now = LEDGER.said && LEDGER.said[handle]; } catch (e) { now = ((window.MENCH_WORDS || {}).said || {})[handle]; } const name = typeof now === 'string' && now ? now : text; try { SAID.set(handle, name); } catch (e) { /* before the page has begun */ } return name; }
+  function Tx(handle, text) { const a = arguments, name = saidAs(handle, text); let i = 2; return name.indexOf('{}') < 0 ? name : name.replace(/\{\}/g, () => i < a.length ? '' + a[i++] : ''); }
+  function saidSafe(s) { return s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'); }
+  function Hx(handle, text) { const a = arguments, parts = saidAs(handle, text).split('{}'); let out = saidSafe(parts[0]); for (let k = 1; k < parts.length; k++) out += (k + 1 < a.length ? '' + a[k + 1] : '') + saidSafe(parts[k]); return out; }
+  function Mx(handle, text) { const a = arguments, parts = saidAs(handle, text).split('{}'), safe = s => saidSafe(s).replace(/&#60;(\/?)(b|i|em|strong|code|u|kbd|small|mark|sup|sub)&#62;/g, '<$1$2>'); let out = safe(parts[0]); for (let k = 1; k < parts.length; k++) out += (k + 1 < a.length ? '' + a[k + 1] : '') + safe(parts[k]); return out; }
+  const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
+  // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
+  // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
+  const APP_VIEWS = { loginas: 'LoginAs', agreements: 'Agreements', drive: 'Drive', forms: 'Forms', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', userdupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', multicalendar: 'MultiCalendar', payroll: 'Payroll', licenses: 'Licenses', taskmapper: 'TaskMapper', customfields: 'CustomFields', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats', mydata: 'MyData' };
+  const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
+  const PAGES = ['loginas', 'mydata', 'aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'userdupes', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'payroll', 'taskmapper', 'customfields'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /* The app in front (Shervin, 12 December 2026: "anything that must be displayed on Mench must be loaded on an app").
+     A page is an app: the three whose address is not their app's handle are named here, the rest in APP_VIEWS, each by the
+     handle its user was born with. A window that writes a post or a user is an app too, and while one is open it is the
+     one in front (its dialog says which: data-app). The server is told with every request (x-mench-app), and writes it on
+     each chain the request leads to. It is a note of where a thing was done, and never opens anything. */
+  const PAGE_APPS = { home: 'home', user: 'Profile', post: 'Post' };      // (an app is found by its handle whatever the case: @Home)
+  const ON_A_POST = new Set(['forms', 'presentation', 'sheet', 'doc']);      // the pages that open on a post, after their app's address (/sheet/hashtag)
+  let appPage = '';                                         // the app of the page on screen, set as each page starts to load
+  const appOf = view => PAGE_APPS[view] || APP_VIEWS[view] || '';
+  const appNow = () => { const open = document.querySelectorAll('dialog[open][data-app]'); for (let i = open.length - 1; i >= 0; i--) if (open[i].dataset.app) return open[i].dataset.app; return appPage; };
+  const asked = extra => { const h = { ...extra }, app = appNow(); if (app) h['x-mench-app'] = app; return h; };
+  const post = async (path, body) => (await fetch(path, { method: 'POST', headers: asked({ 'content-type': 'application/json' }), body: JSON.stringify(body || {}) })).json();
+  // An app was loaded: a page arrived at, or a window opened. Written as the member's view of it, each time (View App); what
+  // it opened on (a post, a user) is a view of that too, once a visit. A visitor's loads are not written: a view has a viewer.
+  const appLoaded = (app, on) => { if (ME && app) post('/api/seen', { ...(on || {}), app, load: true }).catch(() => {}); };
+  let heard = null;                                        // while a view is being read: what the server answered, so two readings can be compared
+  const get = async path => {
+    const r = await fetch(path, { headers: asked({ accept: 'application/json' }) });
+    if (r.status === 404) { if (heard) heard.push(path + ' 404'); return null; }
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The server did not answer');
+    const text = await r.text();
+    if (heard) heard.push(path + ' ' + text);
+    return JSON.parse(text);
+  };
+  const ask = async path => { try { const r = await fetch(path, { headers: asked({ accept: 'application/json' }) }); return r.ok ? await r.json() : null; } catch (e) { return null; } };   // a plain question that is never part of a view's reading
+  const n = x => Number(x || 0).toLocaleString();
+

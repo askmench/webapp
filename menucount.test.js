@@ -5,7 +5,7 @@ const menucount = require('./menucount');
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 (async () => {
-  const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), page = fs.readFileSync(path.join(__dirname, 'web', 'app.js'), 'utf8');
+  const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), page = require('./pageparts').code();
   await test('every page of its own says what its number in the left menu is, or that it has none (an app added to the menu has its count worked out)', async () => {
     const from = server.indexOf('const APP_STATE = '), state = server.slice(from, server.indexOf('\n};', from) + 3);
     const pages = [...state.matchAll(/([a-z0-9]+): \['live', 'self'/g)].map(m => m[1]), lines = Object.keys(menucount.KINDS);

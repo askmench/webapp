@@ -1,0 +1,117 @@
+  /* Mass Edit Links (Shervin, 14 December 2026, 4:20 pm): on a user's page, every post that references it that the member may
+     change, with the value written after it on each line that starts with it, in one window. Save writes each post that
+     changed once, as the member, through the Post Editor's rules (linkvalues.js). A post left as it was stays here with why. */
+  const lvRow = (p, handle) => '<li class="lvp" data-lvtag="' + esc(p.hashtag) + '" data-lvfind="' + esc(((p.title || '') + ' #' + p.hashtag).toLowerCase()) + '">'
+    + '<div class="lvt"><a href="/' + esc(p.hashtag) + '" target="_blank" rel="noopener">' + esc(p.title || '#' + p.hashtag) + '</a><span class="dim">#' + esc(p.hashtag) + '</span>' + (p.limited ? icon('lock') : '') + '</div>'
+    + p.lines.map(l => '<label class="lvl"><span class="lvm">' + esc(l.mark + handle) + '</span><input class="field" maxlength="4000" autocomplete="off" spellcheck="false" data-lvk="' + l.k + '" data-was="' + esc(l.value) + '" value="' + esc(l.value) + '"'
+      + (l.names ? ' disabled title="' + esc(Tx('SayItsLineNamesAnotherUserOrPostAfterItChangeIt3q8b', "Its line names another user or post after it: change it in the Post Editor")) + '"' : '') + ' aria-label="' + esc(Tx('SayTheValueOfIn6jmb', "The value of @{} in #{}", handle, p.hashtag)) + '"></label>').join('')
+    + (p.inline ? '<p class="dim small lvi">' + Hx('SayAlsoNamedInsideItsWordsAReferenceThereCarrie2v19', "Also named inside its words ({}): a reference there carries no value", n(p.inline)) + '</p>' : '')
+    + (!p.lines.length && !p.inline ? '<p class="dim small lvi">' + Hx('SayItsTextAndItsLinksDifferOpenItInThePostEdito42ce', "Its text and its links differ. Open it in the Post Editor") + '</p>' : '') + '</li>';
+  const lvCount = form => {
+    const all = [...form.querySelectorAll('[data-lvk]:not(:disabled)')], changed = all.filter(i => i.value.trim() !== i.dataset.was);
+    all.forEach(i => i.classList.toggle('chg', i.value.trim() !== i.dataset.was));
+    const posts = new Set(changed.map(i => i.closest('[data-lvtag]').dataset.lvtag)), out = form.querySelector('.lvn');
+    if (out) out.textContent = !changed.length ? '' : changed.length === 1 ? Tx('Say1ValueChanged96cu', "1 value changed") : Tx('SayValuesChangedInPosts5pdc', "{} values changed, in {} posts", n(changed.length), n(posts.size));
+    return changed;
+  };
+  async function linkValuesOpen(handle, entry) {
+    const title = entry.name || W('MassEditLinks') || Tx('SayMassEditLinks227u', "Mass Edit Links"), cover = coverIcon(entry.cover, LACKS.linkValues);
+    let d = dialog(title, cover, '<p class="say dim">' + Hx('SayReadingThePostsThatReference5q8j', "Reading the posts that reference @{}…", esc(handle)) + '</p>' + dlgEnd(''), {});
+    d.classList.add('wide');
+    d.addEventListener('close', () => d.classList.remove('wide'), { once: true });      // the next window opens at its own width
+    let r = null, why = '';
+    try { r = await get('/api/manage/linkvalues/' + encodeURIComponent(handle)); } catch (e) { why = e.message; }
+    if (!d.open) return;
+    if (!r || !r.ok) { const say = d.querySelector('.say'); if (say) say.textContent = why || Tx('SayNoLongerExists75oh', "@{} no longer exists", handle); return; }
+    const u = r.user, rows = r.posts, values = rows.reduce((a, p) => a + p.lines.length, 0), others = r.total !== undefined ? r.total - rows.length : 0;
+    d = dialog(title, cover,
+      '<div class="lvhead">' + avatar({ handle: u.handle, name: u.name, cover: u.cover }) + '<div><b>' + esc(u.name || u.handle) + '</b><div class="dim">@' + esc(u.handle) + '</div></div></div>'
+      + '<p class="say dim">' + (rows.length ? Hx('SayTheValueWrittenAfterOnEachLineThatStartsWith074h', "The value written after @{} on each line that starts with it, in the {} posts that reference it that you may change. Change any of them and save: each post that changed is edited once, as you.", esc(u.handle), n(rows.length) + (r.more ? '+' : ''))
+        : Hx('SayNoPostThatReferencesIsYoursToChange8c85', "No post that references @{} is yours to change.", esc(u.handle)))
+        + (others > 0 && !r.more ? ' ' + Hx('SayMoreReferenceItThatYouMayNotChangeOrOpen9axc', "{} more reference it that you may not change, or open.", n(others)) : '') + '</p>'
+      + (values > 1 ? '<div class="lvall"><input class="field" id="lvall" maxlength="4000" autocomplete="off" placeholder="' + esc(Tx('SayOneValueForAllOfThem', "One value for all of them")) + '" aria-label="' + esc(Tx('SayOneValueForAllOfThem', "One value for all of them")) + '"><button type="button" class="btn small line" data-lvall>' + Hx('SayApplyToEveryValueShown', "Apply to every value shown") + '</button></div>' : '')
+      + (rows.length > 6 ? '<input class="field lvfind" id="lvfind" type="search" autocomplete="off" placeholder="' + esc(Tx('SayFindAPost', "Find a post")) + '" aria-label="' + esc(Tx('SayFindAPost', "Find a post")) + '">' : '')
+      + '<ul class="lvs">' + rows.map(p => lvRow(p, u.handle)).join('') + '</ul>'
+      + (r.more ? '<div class="more"><button type="button" class="btn line" data-lvmore="' + esc(r.more) + '">' + esc(W('SeeMore')) + '</button></div>' : '')
+      + '<p class="lvn dim" aria-live="polite"></p>'
+      + dlgEnd(rows.length ? Tx('SaySaveValues', "Save values") : '', false, rows.length ? pic('ApplyChanges', 'check') : ''),
+      { save: 'linkvalues', user: u.handle });
+    return d;
+  }
+  document.addEventListener('input', e => {
+    const form = e.target.closest && e.target.closest('#dlg form[data-save="linkvalues"]');
+    if (!form) return;
+    if (e.target.matches('[data-lvk]')) return lvCount(form);
+    if (e.target.id === 'lvfind') { const v = e.target.value.trim().toLowerCase(); form.querySelectorAll('[data-lvfind]').forEach(li => { li.hidden = !!v && !li.dataset.lvfind.includes(v); }); }
+  });
+  document.addEventListener('click', async e => {
+    const form = e.target.closest && e.target.closest('#dlg form[data-save="linkvalues"]');
+    if (!form) return;
+    const all = e.target.closest('[data-lvall]'), more = e.target.closest('[data-lvmore]');
+    if (all) {                                                // the one value into every field shown (the find narrows them); nothing is saved yet
+      const v = ($('lvall') || {}).value || '';
+      form.querySelectorAll('.lvp:not([hidden]) [data-lvk]:not(:disabled)').forEach(i => { i.value = v; });
+      $('dlg').dataset.dirty = '1';
+      return lvCount(form);
+    }
+    if (more) {
+      more.disabled = true;
+      let r = null; try { r = await get('/api/manage/linkvalues/' + encodeURIComponent(form.dataset.user) + '?before=' + encodeURIComponent(more.dataset.lvmore)); } catch (err) { r = null; }
+      if (!r || !r.ok) { more.disabled = false; return sayIn(form, Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
+      form.querySelector('.lvs').insertAdjacentHTML('beforeend', r.posts.map(p => lvRow(p, form.dataset.user)).join(''));
+      if (r.more) { more.dataset.lvmore = r.more; more.disabled = false; } else more.closest('.more').remove();
+      const find = $('lvfind'); if (find && find.value) find.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  // Saving: the changed values, each with what it was when the window opened. What was saved is taken as the new start; a
+  // post left as it was says why under it, with its values still changed, to try again or put back.
+  async function linkValuesSave(form, btn) {
+    const changed = lvCount(form);
+    if (!changed.length) { btn.disabled = false; return sayIn(form, Tx('SayNothingWasChanged', "Nothing was changed")); }
+    form.querySelectorAll('.lvwhy').forEach(p => p.remove());
+    const changes = changed.map(i => ({ post: i.closest('[data-lvtag]').dataset.lvtag, k: Number(i.dataset.lvk), was: i.dataset.was, value: i.value }));
+    const r = await post('/api/manage/linkvalues/' + encodeURIComponent(form.dataset.user), { changes });
+    if (!r || !r.ok) { btn.disabled = false; return sayIn(form, (r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
+    const left = new Map((r.skipped || []).map(x => [String(x.post).toLowerCase(), x.why]));
+    const said = r.values === 1 ? Tx('SaySaved1Value8i9p', "Saved 1 value") : Tx('SaySavedValuesInPosts2db3', "Saved {} values in {} posts", n(r.values), n(r.done));
+    if (!left.size) { $('dlg').close(); toast(r.values ? said : Tx('SayNothingWasChanged', "Nothing was changed")); return render(); }
+    changed.forEach(i => { const li = i.closest('[data-lvtag]'); if (!left.has(li.dataset.lvtag.toLowerCase())) { i.value = i.value.trim(); i.dataset.was = i.value; } });
+    form.querySelectorAll('[data-lvtag]').forEach(li => { const why = left.get(li.dataset.lvtag.toLowerCase()); if (why) li.insertAdjacentHTML('beforeend', '<p class="small lvwhy" role="note">' + esc(why) + '</p>'); });
+    lvCount(form);
+    btn.disabled = false;
+    $('dlg').dataset.dirty = '1';
+    sayIn(form, (r.values ? said + '. ' : '') + (left.size === 1 ? Tx('SayOnePostWasLeftAsItWasWhyIsUnderIt4v7l', "One post was left as it was: why is under it") : Tx('SayPostsWereLeftAsTheyWereWhyIsUnderEach0lzb', "{} posts were left as they were: why is under each", n(left.size))));
+    const first = form.querySelector('.lvwhy'); if (first) first.scrollIntoView({ block: 'center' });
+  }
+  // The whole tree of a post in one view: every post it leads to, nested as the author ordered them. A post reached from two
+  // places sits under the first and is named again where it is reached once more. A press on a post opens it.
+  async function treeMap(entry, tag) {
+    const d = dialog(entry.name, coverIcon(entry.cover, LACKS.treeMap), '<p class="say dim">' + Hx('SayReadingTheTree0b5u', "Reading the tree…") + '</p>' + dlgEnd(''), {});
+    d.classList.add('wide');
+    const t = await get('/api/tree/' + encodeURIComponent(tag));
+    if (!d.open) return;
+    if (!t) { d.querySelector('.say').textContent = Tx('SayNoLongerExists83fo', "#{} no longer exists.", tag); return; }
+    const kids = new Map(), deepest = Math.max(0, ...t.posts.map(p => p.depth));
+    for (const p of t.posts) { const k = p.parent || ''; if (!kids.has(k)) kids.set(k, []); kids.get(k).push(p); }
+    const node = p => {
+      const under = kids.get(p.hashtag) || [], again = (p.next || []).filter(h => !under.some(u => u.hashtag === h));
+      const ch = p.choose, st = p.steps, cs = p.choices;
+      const row = '<span class="tn' + (ch ? ' choose' : '') + '"><a href="/' + esc(p.hashtag) + '" data-tree-go>' + (p.closed ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</a>'
+        + (ch ? '<span class="tchoose" title="' + esc(ch.kind === 'multi' ? Tx('SayTheReaderTakesAnyOrAllOfWhatFollows', "The reader takes any or all of what follows") : Tx('SayTheReaderTakesOneOfWhatFollows', "The reader takes one of what follows")) + '">' + coverIcon(ch.cover, 'code-branch') + ' ' + esc(ch.name || ch.handle) + '</span>' : '')
+        + '<span class="dim">#' + esc(p.hashtag) + (p.limited && !p.closed ? ' ' + Hx('SayLimited02lo', "· Limited") : '')
+        + (under.length && st ? ' · ' + span(st[0], st[1]) + (st[1] === 1 ? ' ' + Hx('SayIdea6ole', "idea") : ' ' + Hx('SayIdeas3rh0', "ideas")) + (cs && cs[1] ? ', ' + span(cs[0], cs[1]) + (cs[1] === 1 ? ' ' + Hx('SayChoice4ead', "choice") : ' ' + Hx('SayChoices7624', "choices")) : '') : '') + '</span></span>';
+      const rest = again.map(h => '<li class="again"><a href="/' + esc(h) + '" data-tree-go>' + icon('redo') + ' #' + esc(h) + '</a><span class="dim"> ' + Hx('SayAlsoReachedFromHere26lg', "also reached from here") + '</span></li>').join('');
+      return '<li>' + (under.length || rest ? '<details open><summary>' + row + '</summary><ul>' + under.map(node).join('') + rest + '</ul></details>' : '<span class="leaf">' + row + '</span>') + '</li>';
+    };
+    const root = (kids.get('') || [])[0];
+    d.querySelector('form').innerHTML = '<h2>' + coverIcon(entry.cover, LACKS.treeMap) + '<span>' + esc(entry.name) + '</span></h2>'
+      + '<p class="say">' + Hx('SayDeepStartingAt28xb', "{}, {} deep, starting at {}.", '' + n(t.count) + (t.count === 1 ? ' ' + Hx('SayPost90sz', "post") : ' ' + Hx('SayPosts0hxy', "posts")), '' + (deepest + 1) + (deepest ? ' ' + Hx('SayLevels8jb1', "levels") : ' ' + Hx('SayLevel5bp8', "level")), '<b>#' + esc(t.root) + '</b>')
+      + (t.steps ? ' ' + Hx('SayAReaderGoesThrough8ah2', "A reader goes through {}.", '' + (t.steps[0] === t.steps[1] ? n(t.steps[0]) : Hx('SayAtLeastAndAtMost8von', "at least {} and at most {}", (n(t.steps[0])), (n(t.steps[1])))) + (t.steps[1] === 1 ? ' ' + Hx('SayPost90sz', "post") : ' ' + Hx('SayPosts0hxy', "posts")) + (t.choices && t.choices[1] ? ' ' + Hx('SayAndMakesAtThePostsMarkedWithWhatTheyChooseBy2pob', "and makes {}, at the posts marked with what they choose by", '' + (t.choices[0] === t.choices[1] ? n(t.choices[0]) : Hx('SayTo22du', "{} to {}", (n(t.choices[0])), (n(t.choices[1])))) + (t.choices[1] === 1 ? ' ' + Hx('SayChoice4ead', "choice") : ' ' + Hx('SayChoices7624', "choices"))) : '')) : '') + (t.more ? ' ' + Hx('SayOnlyTheFirstAreShown13ki', "Only the first {} are shown.", n(t.count)) : '') + '</p>'
+      + '<p class="treebtns"><button type="button" class="btn line small" data-tree-all="1">' + Hx('SayOpenAll', "Open all") + '</button><button type="button" class="btn line small" data-tree-all="0">' + Hx('SayCloseAll', "Close all") + '</button></p>'
+      + '<ul class="tree" role="tree">' + (root ? node(root) : '') + '</ul>' + dlgEnd('');
+  }
+  document.addEventListener('click', e => {
+    const all = e.target.closest('[data-tree-all]'), to = e.target.closest('[data-tree-go]');
+    if (all) { e.preventDefault(); document.querySelectorAll('#dlg .tree details').forEach(x => { x.open = all.dataset.treeAll === '1'; }); }
+    if (to) { e.preventDefault(); e.stopPropagation(); const d = $('dlg'); if (d) d.close(); go(to.getAttribute('href')); }
+  }, true);

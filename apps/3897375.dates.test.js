@@ -4,7 +4,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path');
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
-const page = fs.readFileSync(path.join(__dirname, '..', 'web', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, '..', 'web', 'styles.css'), 'utf8');
+const page = require('../pageparts').code(), css = fs.readFileSync(path.join(__dirname, '..', 'web', 'styles.css'), 'utf8');
 test('an empty due date is the calendar with a star, a button that opens the calendar', () => {
   assert.ok(/const blank = what === 'due' \? \(icon\('calendar-star'\)/.test(page), 'the empty due date is not the calendar with a star');
   assert.ok(/\.trow:not\(\.fin\):not\(\.off\) > \.tinfo > span\.td > \.tcell\.f-due\.none \{ display: inline-flex; opacity: 1;/.test(css), 'the button is hidden until hovered');

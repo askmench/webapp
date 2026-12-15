@@ -2,7 +2,7 @@
 // The function is cut out of the page's code and run with stand-ins for the two helpers it uses. Run: node page/ago.test.js
 'use strict';
 const assert = require('assert');
-const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'app.js'), 'utf8'), i = src.indexOf('  const agoWords = t => {'), j = src.indexOf('  function cnxWhen(how, t) {', i);
+const src = require('../pageparts').code(), i = src.indexOf('  const agoWords = t => {'), j = src.indexOf('  function cnxWhen(how, t) {', i);
 assert(i > 0 && j > i, 'agoWords is in app.js, before cnxWhen');
 const Tx = (id, text, ...a) => { let k = 0; return text.replace(/\{\}/g, () => a[k++] ?? ''); }, n = v => Number(v).toLocaleString('en-US');
 const agoWords = new Function('Tx', 'n', src.slice(i, j) + '; return agoWords;')(Tx, n), at = secs => agoWords(Date.now() - secs * 1000);

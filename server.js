@@ -8,6 +8,7 @@ const applayer = require('./applayer');                      // the app layer: w
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
 const WEB = path.join(__dirname, 'web');
+const pageparts = require('./pageparts');                   // the page's code: its parts (page/, apps/<id>.page.js), joined in the order page/order.json lists them
 const FILES = { '/engine/mench.js': path.join(__dirname, 'engine', 'mench.js'), '/mydata.js': path.join(__dirname, 'apps', '7663199.browser.js') };   // (the script My Data reads a member's files with, in their browser)
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon' };
@@ -7283,9 +7284,11 @@ http.createServer(async (req, res) => {
     if (!FILES[url] && !file.startsWith(WEB + path.sep) && file !== WEB) { res.writeHead(403); return res.end(); }
     // the page carries the ledger's words with it, so its menu is named from the first moment
     const words = !asset && pool && state.ledger ? await legend().catch(e => { console.error('[legend] ' + e.message); return null; }) : null;
+    const joined = url === '/app.js';                                              // the page's code is no file: it is its parts, joined (pageparts.js)
+    const readIt = joined ? (f, done) => { let code = null, bad = null; try { code = Buffer.from(pageparts.code(), 'utf8'); } catch (x) { bad = x; console.error('[page] ' + x.message); } done(bad, code); } : fs.readFile;
     fs.stat(file, (err, stat) => {
-      if (err || stat.isDirectory()) file = path.join(WEB, 'index.html');          // every other path is the app: /hashtag, /@handle, /login
-      fs.readFile(file, async (e, data) => {
+      if (!joined && (err || stat.isDirectory())) file = path.join(WEB, 'index.html');          // every other path is the app: /hashtag, /@handle, /login
+      readIt(file, async (e, data) => {
         if (e) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end(Sx('SayNotFound', "Not found")); }
         const type = MIME[path.extname(file)] || 'application/octet-stream', html = type.startsWith('text/html'), wordy = /^(text\/|application\/(json|javascript)|image\/svg)/.test(type);
         const head = { 'content-type': type, 'cache-control': html ? 'no-cache' : u.searchParams.get('v') === BUILD ? 'public, max-age=31536000, immutable' : 'public, max-age=300', vary: 'Accept-Encoding', ...(html ? { 'x-powered-by': PLATFORM } : {}),
