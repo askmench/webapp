@@ -4,7 +4,7 @@
 // document an agent keeps at its own address is handed in, and the endpoints of the API are stood in for.
 'use strict';
 const assert = require('assert'), crypto = require('crypto');
-const oauth = require('./oauth'), mcp = require('./mcp'), api = require('./apiv1');
+const oauth = require('./oauth'), mcp = require('./mcp'), api = require('./apps/3901682');
 
 let passed = 0, waiting = Promise.resolve();
 const test = (name, fn) => { waiting = waiting.then(async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e && e.stack || e)); process.exitCode = 1; } }); };

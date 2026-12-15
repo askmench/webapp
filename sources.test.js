@@ -2,7 +2,7 @@
 //
 // Several hands write these files at once. A name given to two functions in one scope is no error to JavaScript: the
 // later one silently takes the place of the earlier, and whatever called the earlier now calls the other. On 9 December
-// pms.js held two functions called changesOf, and the list of the price changes an administrator approved was answered
+// apps/3900164.js held two functions called changesOf, and the list of the price changes an administrator approved was answered
 // by the one that lists the changes still waiting: it showed nothing, and no test said so.
 //
 // The check needs a parser (acorn, a development package). Without one it is skipped, and says so.
@@ -13,9 +13,9 @@ const fs = require('fs'), path = require('path');
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
-// Every source: the server's files, the engine's, the page's and the tools', tests among them.
+// Every source: the server's files, each app's own (apps/), the engine's, the page's and the tools', tests among them.
 const inDir = dir => fs.existsSync(path.join(__dirname, dir)) ? fs.readdirSync(path.join(__dirname, dir)).filter(f => /\.js$/.test(f)).sort().map(f => (dir === '.' ? '' : dir + '/') + f) : [];
-const SOURCES = ['.', 'engine', 'web', 'tools'].flatMap(inDir);
+const SOURCES = ['.', 'apps', 'engine', 'web', 'page', 'tools'].flatMap(inDir);
 
 // The names given to two functions in one scope of a source: [[name, line of the first, line of the second]].
 // A scope is the body of the file, of a function or of a block; a function inside another has a scope of its own.
@@ -41,7 +41,7 @@ else {
   });
 
   test('every source is among those read', () => {
-    for (const file of ['server.js', 'pms.js', 'engine/mench.js', 'web/app.js', 'tools/words.js']) assert.ok(SOURCES.includes(file), file + ' is not read');
+    for (const file of ['server.js', 'apps/3900164.js', 'engine/mench.js', 'web/app.js', 'tools/words.js']) assert.ok(SOURCES.includes(file), file + ' is not read');
   });
 
   test('no source gives one name to two functions in one scope', () => {

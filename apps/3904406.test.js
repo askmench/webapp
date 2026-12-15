@@ -1,0 +1,136 @@
+// node apps/3904406.test.js: what a run of a loop came to, as the value of its view, and how a view is read back
+'use strict';
+const assert = require('assert'), test = require('node:test');
+const loops = require('./3904406');
+const told = more => ({ state: 'done', made: 0, changed: 0, gone: 0, posts: 0, chains: 0, failed: 0, bad: [], ...more });
+
+test('a run that looked and found nothing is a blank view', () => {
+  const sync = loops.outcome({ synced: [{ handle: 'GuestyCanada', started: true, told: told() }, { handle: 'GuestyUSA', started: true, told: told() }] });
+  assert.deepStrictEqual([sync.state, sync.value], ['none', null]);
+  const scout = loops.outcome({ scouted: { found: [], trouble: [] } });
+  assert.deepStrictEqual([scout.state, scout.value], ['none', null]);
+  assert.strictEqual(loops.read(null).state, 'none');
+  assert.strictEqual(loops.read('  ').state, 'none');
+});
+
+test('a run that added or changed something says what, and reads back as found', () => {
+  const o = loops.outcome({ synced: [{ handle: 'GuestyCanada', started: true, told: told({ made: 3, changed: 1, posts: 2 }) }, { handle: 'GuestyUSA', started: true, told: told() }] });
+  assert.strictEqual(o.state, 'found');
+  assert.strictEqual(o.value, '@GuestyCanada: 3 new, 1 changed, 2 messages');
+  assert.strictEqual(loops.read(o.value).state, 'found');
+  const asked = loops.outcome({ asked: ['Claude', 'ChatGPT'] });
+  assert.deepStrictEqual([asked.state, asked.value], ['found', 'asked @Claude @ChatGPT']);
+  const scout = loops.outcome({ scouted: { found: ['added @GPT63Astra (gpt-6.3-astra)'], trouble: [] } });
+  assert.deepStrictEqual([scout.state, scout.value], ['found', 'added @GPT63Astra (gpt-6.3-astra)']);
+  const sent = loops.outcome({ synced: [{ handle: 'GuestyUSA', started: true, sent: 1, told: told() }] });
+  assert.strictEqual(sent.value, '@GuestyUSA: 1 change sent');
+  assert.strictEqual(loops.outcome({ synced: [{ handle: 'GuestyUSA', started: true, told: told({ chains: 14 }) }] }).value, '@GuestyUSA: 14 chains written');
+});
+
+test('what a source no longer lists is counted on every run and written by none: it is not a change', () => {
+  const o = loops.outcome({ synced: [{ handle: 'StubAll', started: true, told: told({ gone: 8481 }) }] });
+  assert.deepStrictEqual([o.state, o.value], ['none', null]);
+});
+
+test('a run that could not do its work says why, and is never read as nothing new', () => {
+  const nobody = loops.outcome({});
+  assert.strictEqual(nobody.state, 'trouble');
+  assert.ok(nobody.value.startsWith('Not done: nobody was asked: no AI app'), nobody.value);
+  assert.deepStrictEqual([loops.read(nobody.value).state, loops.read(nobody.value).said.slice(0, 16)], ['trouble', 'nobody was asked']);
+  assert.ok(/one of its writer's own rules/.test(loops.outcome({ stopped: true }).value));
+  const why = loops.outcome({ why: 'it could not be run' });
+  assert.deepStrictEqual([why.state, why.value], ['trouble', 'Not done: it could not be run']);
+  const held = loops.outcome({ synced: [{ handle: 'GuestyCanada', started: false, said: '@GuestyCanada was not updated: it has no company yet' }] });
+  assert.deepStrictEqual([held.state, held.value], ['trouble', 'Not done: @GuestyCanada was not updated: it has no company yet']);
+  const failed = loops.outcome({ synced: [{ handle: 'GuestyCanada', started: true, told: told({ state: 'failed', error: 'The import stopped on an error' }) }] });
+  assert.deepStrictEqual([failed.state, failed.value], ['trouble', 'Not done: @GuestyCanada failed (The import stopped on an error)']);
+  const lost = loops.outcome({ synced: [{ handle: 'GuestyCanada', started: true, lost: true }] });
+  assert.deepStrictEqual([lost.state, lost.value], ['trouble', 'Not done: @GuestyCanada did not say how its update ended']);
+});
+
+test('a run that added something and also met trouble says both, and counts as found', () => {
+  const o = loops.outcome({ asked: ['Claude'], synced: [{ handle: 'GuestyCanada', started: true, told: told({ made: 2, failed: 1, bad: ['Reservations'] }) }] });
+  assert.strictEqual(o.state, 'found');
+  assert.strictEqual(o.value, 'asked @Claude; @GuestyCanada: 2 new. Not done: @GuestyCanada was updated in part, 1 not written, not finished: Reservations');
+  assert.strictEqual(loops.read(o.value).state, 'found');
+});
+
+test('a run that takes time is under way until every connection has said how it ended', () => {
+  const run = { synced: [{ handle: 'GuestyCanada', started: true }, { handle: 'GuestyUSA', started: true }] };
+  const first = loops.outcome(run);
+  assert.deepStrictEqual([first.state, first.value], ['open', 'Under way: updating @GuestyCanada @GuestyUSA']);
+  assert.deepStrictEqual([loops.read(first.value).state, loops.read(first.value).said], ['open', 'updating @GuestyCanada @GuestyUSA']);
+  run.synced[0].told = told({ changed: 4 });
+  assert.strictEqual(loops.outcome(run).value, 'Under way: @GuestyCanada: 4 changed; updating @GuestyUSA');
+  run.synced[1].told = told();
+  assert.deepStrictEqual([loops.outcome(run).state, loops.outcome(run).value], ['found', '@GuestyCanada: 4 changed']);
+});
+
+test('a value is never longer than a view should carry', () => {
+  const o = loops.outcome({ scouted: { found: ['added ' + 'x'.repeat(4000)], trouble: [] } });
+  assert.ok(o.value.length <= 1500 && o.value.endsWith('…'));
+});
+
+test('runs written before 11 December are read by their words', () => {
+  const r = v => loops.read(v);
+  assert.deepStrictEqual([r('no new model at @ChatGPT @Grok').state, r('no new model at @ChatGPT @Grok').hand], ['none', false]);
+  assert.strictEqual(r('no new model at @ChatGPT; index: 6 facts written (Artificial Analysis 40 met, Arena 31 met)').state, 'found');
+  assert.strictEqual(r('no new model at @ChatGPT; index: 0 facts written (Artificial Analysis 40 met, Arena 31 met)').state, 'none');
+  assert.deepStrictEqual([r('run by hand: added @GPT63Astra (gpt-6.3-astra) at @ChatGPT').state, r('run by hand: added @GPT63Astra (gpt-6.3-astra) at @ChatGPT').hand, r('run by hand: added @GPT63Astra').said], ['found', true, 'added @GPT63Astra']);
+  assert.strictEqual(r('nobody was asked: no AI app this post references is connected').state, 'trouble');
+  assert.strictEqual(r('updating @GuestyCanada; updating @GuestyUSA').state, 'none');
+  assert.strictEqual(r('@GuestyCanada updated: 0 new, 0 changed, 4 chains, 61 requests').state, 'none');
+  assert.strictEqual(r('@GuestyCanada updated: 2 new, 0 changed, 9 chains, 61 requests').state, 'found');
+  assert.strictEqual(r('@GuestyCanada failed: 0 new, 0 changed, 0 chains, 3 requests').state, 'trouble');
+  assert.strictEqual(r('@GuestyCanada was not updated: it is being brought in right now; updating @GuestyUSA').state, 'trouble');
+  assert.strictEqual(r('asked @Claude').state, 'found');
+});
+
+test('a run says it has begun, and what became of one that was cut off (12 December, 4:47 pm)', () => {
+  assert.deepStrictEqual([loops.read(loops.STARTED).state, loops.read(loops.STARTED).said], ['open', 'started'], 'a run that has begun reads as under way');
+  assert.deepStrictEqual([loops.read(loops.cutOff()).state, loops.isCut(loops.cutOff())], ['trouble', true]);
+  assert.ok(/^cut off: the server stopped while it was running \(a deploy or a restart\)\. It is run again$/.test(loops.read(loops.cutOff()).said));
+  // left after being cut off too often: how that minute ended, so it does not begin with what marks a run still owed
+  assert.deepStrictEqual([loops.read(loops.leftCut(3)).state, loops.isCut(loops.leftCut(3))], ['trouble', false]);
+  assert.ok(/left after being cut off 3 times/.test(loops.read(loops.leftCut(3)).said));
+  assert.ok(!loops.isCut('Not done: it could not be run') && !loops.isCut(null) && !loops.isCut(loops.STARTED));
+  assert.deepStrictEqual(loops.tally([loops.STARTED, loops.cutOff(), loops.leftCut(3)]), { found: 0, trouble: 2, open: 1, none: 0 });
+});
+
+test('a run cut off after its first view is closed with what it had done, and what was not seen', () => {
+  assert.strictEqual(loops.cutLate('Under way: asked @Claude; updating @GuestyCanada @GuestyUSA'),
+    'asked @Claude. Not done: @GuestyCanada @GuestyUSA: the server stopped while they were being updated (a deploy or a restart), so how that ended was not seen here. The update is taken up again by itself');
+  assert.strictEqual(loops.cutLate('Under way: updating @GuestyCanada'), 'Not done: @GuestyCanada: the server stopped while it was being updated (a deploy or a restart), so how that ended was not seen here. The update is taken up again by itself');
+  // an email that had gone out: said by the run at once, and never sent a second time
+  const sent = loops.soFar({ asked: ['Claude'], did: ['emailed 7 members of @SuperpowerOfIdeation: We are updating our rules'] });
+  assert.strictEqual(sent, 'Under way: asked @Claude; emailed 7 members of @SuperpowerOfIdeation: We are updating our rules');
+  assert.strictEqual(loops.cutLate(sent), 'asked @Claude; emailed 7 members of @SuperpowerOfIdeation: We are updating our rules. Not done: the server stopped before this run had ended (a deploy or a restart). What it had done is not done a second time');
+  for (const v of [loops.cutLate(sent), loops.cutLate('Under way: updating @X')]) assert.ok(!loops.isCut(v) && !loops.isStarted(v) && loops.read(v).state !== 'open', 'it is how that minute ended');
+  assert.strictEqual(loops.read(loops.cutLate(sent)).state, 'found'); assert.strictEqual(loops.read(loops.cutLate('Under way: updating @X')).state, 'trouble');
+  assert.deepStrictEqual([loops.isStarted(loops.STARTED), loops.isStarted(sent), loops.isStarted(null)], [true, false, false]);
+});
+
+test('a tally of the views that say anything', () => {
+  assert.deepStrictEqual(loops.tally(['asked @Claude', 'Not done: it could not be run', 'Under way: updating @X', '@X: 1 new', 'no new model at @ChatGPT']), { found: 2, trouble: 1, open: 1, none: 1 });
+});
+
+test('a loop\'s answer is emailed where its post references @EmailAnswer; no word of a loop written since asks for it', () => {
+  const mailer = 5000;                                       // the number of @EmailAnswer on the ledger
+  assert.strictEqual(loops.emails({ referenced: true, post: 6000, mailer, words: '' }), true, 'the reference asks');
+  assert.strictEqual(loops.emails({ referenced: true, post: 4000, mailer, words: 'tell me the numbers' }), true, 'in an older loop too');
+  assert.strictEqual(loops.emails({ referenced: false, post: 6000, mailer, words: 'Email me a report every Monday' }), false, 'a loop written after the command: its words ask for nothing');
+  assert.strictEqual(loops.emails({ referenced: false, post: 5001, mailer, words: 'email' }), false);
+});
+test('a loop written before @EmailAnswer was is read as it was written: by the word email among its writer\'s own words', () => {
+  const mailer = 5000;
+  for (const words of ['Email me a report', 'send an e-mail to the team', 'what was emailed last week', 'Emails for everyone'])
+    assert.strictEqual(loops.emails({ referenced: false, post: 4000, mailer, words }), true, words);
+  for (const words of ['Tell me the numbers', 'the mailbox is full', 'emailer', ''])
+    assert.strictEqual(loops.emails({ referenced: false, post: 4000, mailer, words }), false, words);
+  assert.strictEqual(loops.emails({ referenced: false, post: '4000', mailer: '5000', words: 'email me' }), true, 'numbers as the ledger hands them');
+  // a ledger with no @EmailAnswer yet, or a loop with no number: nothing is read, nothing is sent
+  assert.strictEqual(loops.emails({ referenced: false, post: 4000, mailer: 0, words: 'email me' }), false);
+  assert.strictEqual(loops.emails({ referenced: false, post: 0, mailer, words: 'email me' }), false);
+  assert.strictEqual(loops.emails(), false);
+  assert.deepStrictEqual([loops.olderThan(4999, 5000), loops.olderThan(5000, 5000), loops.olderThan(5001, 5000)], [true, false, false]);
+});

@@ -123,7 +123,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     const held = await run(`SELECT l.id, l.user_in AS field, l.value, l.creator FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = ANY($3) AND ${LIVE('l')} ORDER BY l.id`,
       [id, ready.filter(f => f.kind !== 'choice').map(f => f.id), PLACED]);
     // a user an import keeps (a listing, a booking, a guest): its values are what its connection wrote, shown to a reader
-    // who may read that connection and to nobody else. Its profile is read here and changed in the PMS (pms.js profileOf)
+    // who may read that connection and to nobody else. Its profile is read here and changed in the PMS (apps/3900164.js profileOf)
     const fromPms = open ? await open(me, id, held.filter(h => h.value !== null && h.value !== '').map(h => ({ id: h.id, field: N(h.field), creator: N(h.creator), value: h.value }))).catch(e => { console.error('[profiles] what a connection keeps was not opened: ' + String(e && e.message).slice(0, 200)); return null; }) : null;
     const opened = (fromPms && fromPms.values) || new Map(), shut = (fromPms && fromPms.hidden) || new Set();
     for (const f of ready) if (f.kind !== 'choice') {
@@ -140,7 +140,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     const list = [...profiles.values()].filter(p => p.fields.length);
     if (fromPms && fromPms.kept) {
       // What an import keeps is changed through its PMS: a field the connection can write there is open to the member who made
-      // the connection, and a change of it is sent to the PMS when the editor is saved (pms.js record). Every other field is
+      // the connection, and a change of it is sent to the PMS when the editor is saved (apps/3900164.js record). Every other field is
       // read here: a change made only here would be written over by the next update.
       const k = fromPms.kept, writes = new Set((k.writes || []).map(N)), pend = k.pending || new Map(), short = v => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t ? (t.length > 90 ? t.slice(0, 90) + '…' : t) : 'nothing'; };
       for (const f of ready) {

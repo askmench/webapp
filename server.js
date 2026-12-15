@@ -8,7 +8,7 @@ const applayer = require('./applayer');                      // the app layer: w
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
 const WEB = path.join(__dirname, 'web');
-const FILES = { '/engine/mench.js': path.join(__dirname, 'engine', 'mench.js') };
+const FILES = { '/engine/mench.js': path.join(__dirname, 'engine', 'mench.js'), '/mydata.js': path.join(__dirname, 'apps', '7663199.browser.js') };   // (the script My Data reads a member's files with, in their browser)
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon' };
 
@@ -52,15 +52,15 @@ const registry = require('./registry');
 const born = require('./born');                              // a user the code knows by name is found by the handle it was born with: every handle can change
 const wording = require('./words');                           // the texts the site writes in its own words, each a user on the ledger
 const Sx = require('./say');                                  // ...and the server's own among them: what it answers, as the ledger has it today
-const apiv1 = require('./apiv1');                           // the API: one table of endpoints, read by the gateway, the API app's page, /api.md and /openapi.json
+const apiv1 = require('./apps/3901682');                           // the API: one table of endpoints, read by the gateway, the API app's page, /api.md and /openapi.json
 const oauth = require('./oauth');                           // signing an AI agent in to this site: OAuth 2.1, as the Model Context Protocol asks for it
 const mcp = require('./mcp');                               // /mcp: the same endpoints as tools inside an agent
 const a2aOf = require('./a2a');                             // /a2a and its Agent Card: this site as an agent other agents call (Shervin, 10 December)
 const leftmenu = require('./leftmenu');                    // the left menu: the users the ledger places under @LeftMenu, in its order
 const fontsOf = require('./fonts');                          // the header font, the body font and the size of the text, as the ledger says
 const ranges = require('./ranges');                          // "over what time": the choices the ledger lists under @TimeRange, and the stretch a page asks for
-const agentsOf = require('./agents');                       // All AI Agents: its users, the posts that say how to connect each agent, and what its page shows
-const pass = require('./pass');
+const agentsOf = require('./apps/3467947');                       // All AI Agents: its users, the posts that say how to connect each agent, and what its page shows
+const pass = require('./apps/3895572');
 // Hosts a pass may be made out to, besides "app." in front of a site's own domain: on the ledger (Shervin, 12 December
 // 2026; until then the setting PASS_HOSTS). Each is the value of a link that places a site under @PassHosts, as a site's
 // domains are the value of its link under @Domains; several are separated by commas. Only a link an administrator wrote counts.
@@ -89,7 +89,7 @@ const signer = async () => passKey || (passKey = pass.keyFrom((await keys()).roo
 // checkAdmin below).
 const ADMINS = new Set();
 // An administrator signed in on the site, or acting through an API key that was made as Administrator. A key made for less
-// carries none of its member's administrator rights, whatever it asks for (apiv1.js).
+// carries none of its member's administrator rights, whatever it asks for (apps/3901682.js).
 const isAdmin = me => !!me && ADMINS.has(Number(me.id)) && !(me.viaKey && me.scope !== 'admin');
 
 // Type ids are users on the ledger. These are the ones the read side needs to know by name.
@@ -270,7 +270,7 @@ async function aiList() {
 //   "Rename Start to Start Form and rename event to Event RSVP."
 //   "Text Upload ... can be achieved by selecting both File Upload and Text Answer together ... we can completely remove
 //    and delete Text Upload." It is taken off the list of forms; a post that still references it asks for a file and for
-//    words, as those two together do (discover.js).
+//    words, as those two together do (apps/44328.js).
 //   "View per start should not be a form type, but rather it should be a setting that gets applied to every single form
 //    type ... such as required." It is taken off the list of forms, placed under the settings of forms, and under every
 //    form the ledger lists, so the composer suggests it with each. A form listed later gets it at the next start; one it
@@ -536,12 +536,12 @@ async function draftSave(site, me, body) {
 // and for each whose time has come it does what publishing the post did: the AI apps the post references answer it
 // afresh, shown the whole tree it starts, on the writer's own keys.
 //
-// Every run is a view (Shervin, 11 December, 5:00 pm; loops.js): a link of the hidden type @LoopRun, one of the @Views,
+// Every run is a view (Shervin, 11 December, 5:00 pm; apps/3904406.js): a link of the hidden type @LoopRun, one of the @Views,
 // at the post, with the minute as its number. Who wrote it is who started that run: the Loops app when its time came,
 // the member who ran it by hand. A run that found nothing to add or change is a blank view; one that added or changed
 // something carries what, as its value; one that could not do its work says why ("Not done: …"). A loop its member
 // paused (a link of the hidden type @LoopPaused at the post, voided to resume) is passed over when its time comes.
-const cron = require('./cron'), loops = require('./loops');
+const cron = require('./apps/3904406.cron'), loops = require('./apps/3904406');
 const LOOP_MOST = 30, LOOP_WAIT = 3 * 3600 * 1000;
 const LOOP_HELP = 'is followed by when to run, as five cron fields in UTC: minute, hour, day of month, month, day of week. "@Loops 0 9 * * *" runs every day at 9:00, "@Loops */15 * * * *" every 15 minutes';
 const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
@@ -570,12 +570,12 @@ async function loopPaused(posts) {
     WHERE l.type = $1 AND l.post_out = ANY($2::bigint[]) AND l.post_in IS NULL AND l.user_out IS NULL ORDER BY l.id`, [type, posts])) out.set(Number(r.post_out), { link: Number(r.id), by: r.handle, at: r.time });
   return out;
 }
-// ---- the credentials vault (Shervin, 11 December 6:37 pm, 12 December 3:48 pm): vault.js ----
+// ---- the credentials vault (Shervin, 11 December 6:37 pm, 12 December 3:48 pm): apps/5840354.js ----
 // A member's own credentials, each a link of the hidden type @VaultEntry from the member to themselves with a locked
 // value. Open to a member who holds the superpower of Ideation, signed in on the site: never through an API key, an
 // agent or a loop, and no AI is shown one. The list gives every field but the password and the notes; those two are
 // opened one credential at a time, sixty an hour at the most.
-const vault = require('./vault'), VAULT_MOST = 5000, VAULT_AT_ONCE = 500, vaultOpened = new Map();
+const vault = require('./apps/5840354'), VAULT_MOST = 5000, VAULT_AT_ONCE = 500, vaultOpened = new Map();
 async function vaultFor(me) {
   if (!me || me.viaKey || me.viaLoop) throw new pub.Say(Sx('SaySignInOnTheSiteToOpenYourVault', "Sign in on the site to open your vault"));
   if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayTheVaultIsForMembersWhoHoldTheSuperpowerOfId0raw', "The vault is for members who hold the superpower of Ideation"));
@@ -720,9 +720,9 @@ async function aiChats(me, { before = '', n = 10 } = {}) {
   for (const s of sets) for (const id of s.ids) if (!appOf.has(Number(id))) appOf.set(Number(id), s.app);
   const all = [...appOf.keys()];
   if (!all.length) return { ok: true, total: 0, rows: [], more: null };
-  // the guides to connecting an agent (agents.js) reference the agent too, and are written in their writer's name: they reference @PartialAccess or @FullAccess, and are no chat
+  // the guides to connecting an agent (apps/3467947.js) reference the agent too, and are written in their writer's name: they reference @PartialAccess or @FullAccess, and are no chat
   const guides = Object.values(await born.idsOf(q, ['PartialAccess', 'FullAccess']).catch(() => ({}))).map(Number).filter(Boolean);
-  // a conversation brought in from another service (mydata.js) is one of them: a post of theirs that carries an import's mark. It references no agent, and its answers are the posts it leads to
+  // a conversation brought in from another service (apps/7663199.js) is one of them: a post of theirs that carries an import's mark. It references no agent, and its answers are the posts it leads to
   const imports = await myData.importIds(me).catch(() => []), mine = imports.length ? imports : [0];
   const START = `p.creator = $1 AND p.body IS NOT NULL AND (${myData.BROUGHT('p', '$4')} OR (EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL)
     AND NOT EXISTS (SELECT 1 FROM mench.links r JOIN mench.posts o ON o.id = r.post_out WHERE r.post_in = p.id AND r.type = ANY($3::bigint[]) AND r.user_in IS NULL AND o.creator = ANY($2::bigint[]))
@@ -778,7 +778,7 @@ async function loopBrief(me, loop) {
   // December 2026, 4:27 pm, the word "email" among the post's own words said so, a test of this code that sent mail to
   // its members: "Every time you have done this assignment of a logic to a keyword or a phrase without indicating it as
   // a Mench user ... create new users to identify that logic" (Shervin). No word of a loop written since is read for it.
-  // A loop written before @EmailAnswer was could not reference it, and is read as it was written (loops.js, emails):
+  // A loop written before @EmailAnswer was could not reference it, and is read as it was written (apps/3904406.js, emails):
   // without that the loops that emailed stopped the moment the command was made, and #MondayChainReport's first run,
   // that evening at 5:01 pm, sent nothing. Its words are read only where the reference is not there.
   const mailer = (await ai.apps().catch(() => [])).find(a => a.emails);
@@ -899,7 +899,7 @@ async function loopRun(loop, minute, by, { done = null } = {}) {      // done():
     if (brief.email && run.asked.length) { const sent = await loopEmail(site, me, loop, Number(tip.id), { ...brief, wait: byHand ? 60000 : 180000 }).catch(e => { console.error('[loops] the email of #' + loop.hashtag + ' was not sent: ' + quiet(e)); return { undone: ['the email was not sent: it did not work this time'] }; });
       run.did = sent.did || []; run.undone = sent.undone || [];
       // The email has gone out: the run says so at once, in place of its first view. A run cut off from here on is past
-      // the point where making it again would write to everyone twice, so it is closed and not made again (loopclock.js).
+      // the point where making it again would write to everyone twice, so it is closed and not made again (apps/3904406.loopclock.js).
       if (marker && run.did.length) marker = (await write(loops.soFar(run), marker)) || marker; }
     else if (brief.email) run.undone = ['no email was sent: no agent answered'];
   } catch (e) { run.why = Sx('SayItCouldNotBeRun0nh6', "it could not be run"); console.error('[loops] #' + loop.hashtag + ' was not run: ' + quiet(e)); }
@@ -910,7 +910,7 @@ async function loopRun(loop, minute, by, { done = null } = {}) {      // done():
   // a loop that references @NewModels asks each AI app its writer connected which models their key can use, and adds the new ones (Shervin, 9 December)
   if (!run.why) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.post)).includes(nm)) run.scouted = await newModelsRun(site, me, loop); }
     catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); run.scouted = { said: 'new models were not looked for: it did not work this time', added: [], found: [], trouble: ['new models were not looked for: it did not work this time'] }; }
-  // a loop that references @PayrollNextPeriod adds the payroll period that has begun, for each project its writer runs (payroll.js; Shervin, 14 December 2026, 4:37 pm)
+  // a loop that references @PayrollNextPeriod adds the payroll period that has begun, for each project its writer runs (apps/7687070.js; Shervin, 14 December 2026, 4:37 pm)
   if (!run.why) try { const pn = Number(await born.idOf(q, 'PayrollNextPeriod').catch(() => 0)), refs = pn ? await loopRefs(loop.post) : []; if (pn && refs.includes(pn)) run.more = [...(run.more || []), await payroll.loopRun(site, me, loop, refs)]; }
     catch (e) { console.error('[payroll] #' + loop.hashtag + ' did not add a payroll period: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['no payroll period was added: it did not work this time'] }]; }
   // a loop that references @LiveRatings opens the live page of each listing on each channel and records its rating (Shervin, 13 December 2026, 11:34 pm)
@@ -935,7 +935,7 @@ async function loopRun(loop, minute, by, { done = null } = {}) {      // done():
 // added is said on the loop, and emailed to the writer at the address they keep on the ledger. Nothing found, no email.
 async function newModelsRun(site, me, loop) {
   const found = await ai.discover(site, me), added = found.flatMap(r => r.added.map(a => ({ ...a, app: r.app, appName: r.name, who: r.who })));
-  const facts = await models.collect(site, me, { catalogs: found.made }).catch(e => { console.error('[models] the index was not read: ' + quiet(e)); return null; });      // and what is known of every version (models.js)
+  const facts = await models.collect(site, me, { catalogs: found.made }).catch(e => { console.error('[models] the index was not read: ' + quiet(e)); return null; });      // and what is known of every version (apps/3895802.js)
   const asked = found.filter(r => !r.note || r.offered).map(r => '@' + r.app), missed = found.filter(r => r.note && !r.offered);
   const failed = found.flatMap(r => r.failed.map(m => m + ' (@' + r.app + ')')), gone = found.flatMap(r => r.gone.map(g => '@' + g.handle + ' (' + g.model + ')'));
   const said = (added.length ? 'added ' + added.map(a => '@' + a.handle + ' (' + a.model + ')').join(', ') : 'no new model') + (asked.length ? ' at ' + asked.join(' ') : '')
@@ -943,7 +943,7 @@ async function newModelsRun(site, me, loop) {
     + (missed.length ? '; not asked: ' + missed.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '')
     + (facts && !facts.error ? '; index: ' + facts.wrote + ' facts written (Artificial Analysis ' + (facts.aa.error || facts.aa.met + ' met') + ', Arena ' + (facts.arena.error || facts.arena.met + ' met') + ')' : '');
   if (added.length) await newModelsEmail(site, me, loop, found, added).catch(e => console.error('[models] the report for member ' + me.id + ' was not emailed: ' + quiet(e)));
-  // for the loop's view (loops.js): what was added or changed, and what could not be done. An app its member never connected is no trouble of this run, unless none could be asked
+  // for the loop's view (apps/3904406.js): what was added or changed, and what could not be done. An app its member never connected is no trouble of this run, unless none could be asked
   const unasked = missed.filter(r => !r.off), noted = found.filter(r => r.note && r.offered);
   const did = [added.length ? 'added ' + added.map(a => '@' + a.handle + ' (' + a.model + ')').join(', ') : '', gone.length ? 'taken off its list, as it does not write: ' + gone.join(', ') : '',
     facts && !facts.error && facts.wrote ? 'index: ' + facts.wrote + (facts.wrote === 1 ? ' fact' : ' facts') + ' written' : ''].filter(Boolean);
@@ -991,7 +991,7 @@ async function newModelsLoop() {
   const loop = (await loopLinks(Number(sh))).find(l => l.post === Number(done.id));
   if (loop) { const r = await loopRun(loop, Math.floor(Date.now() / 60000), null); console.log('[models] its first run: ' + (r ? r.state : 'not run')); }
 }
-// Live ratings (Shervin, 13 December 2026, 11:34 pm; livepages.js): the live page of every listing Genie is on for, on every
+// Live ratings (Shervin, 13 December 2026, 11:34 pm; apps/3900252.livepages.js): the live page of every listing Genie is on for, on every
 // channel it has a page address for, opened one at a time for each site (two seconds between two pages of one site, the
 // sites side by side), and what each says written as the loop's writer (portfolio.setLive). A listing live on a channel
 // with no page address needs attention in Channels, which says so by itself; the run counts them.
@@ -1186,7 +1186,7 @@ const menuCount = require('./menucount')({
       WHERE l.type = $3 AND l.user_in = $1 AND l.user_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1')})`, [me.id, LIMITS, T.save, isAdmin(me)]))[0].n),
   tasks: async (site, me) => { const r = await tasks.list(site, me); if (!r || !Array.isArray(r.tasks)) return null;
     const away = new Set((r.workspaces || []).filter(w => w.archived).map(w => w.handle.toLowerCase()));
-    return r.tasks.filter(t => t.forMe && !t.archived && !(t.workspace && away.has(t.workspace.handle.toLowerCase())) && !t.done).length; },      // done: a status @CompletedTasks lists (tasks.js)
+    return r.tasks.filter(t => t.forMe && !t.archived && !(t.workspace && away.has(t.workspace.handle.toLowerCase())) && !t.done).length; },      // done: a status @CompletedTasks lists (apps/3897375.js)
   apps: async (site, me) => { const r = await api.apps(site, me); return (r && r.apps ? r.apps : []).filter(a => a.status === 'live' && !a.hidden).length; },
   allaiagents: async (site, me) => { const r = await agents.list(me, ''); return (r && r.agents ? r.agents : []).filter(a => (a.key && a.key.on) || (a.connections && a.connections.length)).length; },
   myprofile: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.posts WHERE creator = $1`, [me.id]))[0].n),
@@ -1235,14 +1235,14 @@ const menuCount = require('./menucount')({
       pending: await inbox.pending(me).catch(() => null) };
   },
 });
-// The fork (fork.js; Shervin, 10 December): one file with the schema and the basic users, for anyone to start a Mench of
+// The fork (apps/5705313.js; Shervin, 10 December): one file with the schema and the basic users, for anyone to start a Mench of
 // their own from. Made from the ledger when first asked for, at most once in six hours; nothing of anyone is in it.
 let forkApp = null;
-const forkOf = () => forkApp || (forkApp = require('./fork')({ q, pool, GUEST, USER: USER_CHAIN, sites: loadSites, email: siteKey.email, phone: siteKey.phone, born, HOME: HOME.id, INCLUDE: pub.INCLUDE, FOLLOW: social.TYPE.follow, ACTIVE, NOTIFY, CONTACTS: [EMAIL, PHONE],
+const forkOf = () => forkApp || (forkApp = require('./apps/5705313')({ q, pool, GUEST, USER: USER_CHAIN, sites: loadSites, email: siteKey.email, phone: siteKey.phone, born, HOME: HOME.id, INCLUDE: pub.INCLUDE, FOLLOW: social.TYPE.follow, ACTIVE, NOTIFY, CONTACTS: [EMAIL, PHONE],
   SECRET: [...SECRET_FIELDS], KINDS: [...Object.values(pub.KIND), 31770], LIMITS, DOMAINS: T.domains, privateFields, hiddenTypes,
   build: process.env.RENDER_GIT_COMMIT ? BUILD.slice(0, 7) : '', log: line => console.log('[fork] ' + line) }));
-// Relaunch (relaunch.js): what the briefing is written from, read when it is asked for and kept five minutes
-const relaunch = require('./relaunch');
+// Relaunch (apps/5701822.js): what the briefing is written from, read when it is asked for and kept five minutes
+const relaunch = require('./apps/5701822');
 const relaunchMemo = { at: 0, key: '', md: '' };
 async function relaunchText(where) {
   if (relaunchMemo.md && relaunchMemo.key === where && Date.now() - relaunchMemo.at < 300000) return relaunchMemo.md;
@@ -1290,7 +1290,7 @@ async function modelsFirst() {
   const [u] = await q(`SELECT id, handle FROM mench.users WHERE id = $1`, [sh]); if (!u) return;
   await models.collect(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(u.id), handle: u.handle, admin: ADMINS.has(Number(u.id)) });
 }
-// The release days looked up by hand (models.js, RELEASED), for the versions that still have none: at each start, as Shervin
+// The release days looked up by hand (apps/3895802.js, RELEASED), for the versions that still have none: at each start, as Shervin
 async function modelsReleased() {
   const sh = await born.idOf(q, 'Shervin').catch(() => 0); if (!sh) return;
   // one model, one user (ai.js, oneUserEach): a model a route once made a second user for is followed by the route instead
@@ -1298,7 +1298,7 @@ async function modelsReleased() {
   // shortcuts (gemini-pro-latest) are not models: taken off every app's lists (ai.js, unmapGeneric; Shervin, 13 December, 11:56 pm)
   if ((await ai.unmapGeneric(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(sh) }).catch(e => { console.error('[ai] the shortcuts were not taken off the lists of models: ' + quiet(e)); return []; })).length) { lists.clear(); beat.at = 0; }
   if (await models.seedReleased(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(sh) })) { lists.clear(); beat.at = 0; }
-  // the prices and free periods looked up by hand (models.js, PRICES and PROMOS; Shervin, 13 December, 11:57 pm)
+  // the prices and free periods looked up by hand (apps/3895802.js, PRICES and PROMOS; Shervin, 13 December, 11:57 pm)
   if (await models.seedPrices(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(sh) }).catch(e => { console.error('[models] the prices looked up by hand were not written: ' + quiet(e)); return 0; })) { lists.clear(); beat.at = 0; }
   await modelIcons();
 }
@@ -1345,9 +1345,9 @@ async function newModelsRepair() {
   if (await ai.strayReplies(site, me).catch(e => { console.error('[ai] the replies of ideas were not taken back: ' + quiet(e)); return 0; })) beat.at = 0;
 }
 // Loops run once, a run that was missed is made up, and a run that was cut off is known and run again (Shervin, 12 December
-// 2026). Which loops are owed a run, and the making of each once, is loopclock.js: here is how it reads and writes the
+// 2026). Which loops are owed a run, and the making of each once, is apps/3904406.loopclock.js: here is how it reads and writes the
 // ledger, and the run itself (loopRun).
-const loopClockOf = require('./loopclock'), LOOP_OPEN = LOOP_WAIT / 60000 + 10, loopKey = loopClockOf.keyOf;
+const loopClockOf = require('./apps/3904406.loopclock'), LOOP_OPEN = LOOP_WAIT / 60000 + 10, loopKey = loopClockOf.keyOf;
 // the newest view of each of these loops that says how a run stands or ended: { post → { id, num, value } }
 async function loopLast(posts) {
   const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)), out = new Map(); if (!type || !posts.length) return out;
@@ -1386,7 +1386,7 @@ process.on('SIGTERM', () => {
   const under = () => loopClock.runs().filter(r => r.began);
   console.log('[stop] asked to stop' + (under().length ? ': ' + under().map(r => '#' + r.hashtag).join(', ') + (under().length === 1 ? ' is' : ' are') + ' given twenty seconds to end' : ', with no loop running'));
   try { jobs.stop(); } catch (e) { /* not set up yet */ }
-  // the calls a PMS made that still wait to be read are kept on the ledger for the server that follows (pms.js, keepCalls): five seconds at the most
+  // the calls a PMS made that still wait to be read are kept on the ledger for the server that follows (apps/3900164.js, keepCalls): five seconds at the most
   let kept = false;
   Promise.resolve().then(() => pms.keepCalls()).catch(e => console.error('[stop] the calls that waited were not kept: ' + quiet(e))).finally(() => { kept = true; });
   const wait = setInterval(() => {
@@ -1416,7 +1416,7 @@ async function batchesDue() {
   } finally { batchState.busy = false; }
   return n ? (n === 1 ? '1 batch came back and was answered' : n + ' batches came back and were answered') : '';
 }
-// A2A agents (a2aout.js; Shervin, 10 December): a task an agent is still working at is a hidden link at the post that
+// A2A agents (apps/5707369.a2aout.js; Shervin, 10 December): a task an agent is still working at is a hidden link at the post that
 // asked. Once a minute every such link is looked at: the agent is asked where its task stands (no tokens), and when it
 // has ended its answer is written. So a task that takes an hour, or outlives a deploy, is still answered.
 const agentState = { busy: false };
@@ -1448,7 +1448,7 @@ async function loopsNaming(me) {
   }
   return out;
 }
-// The views of a loop, newest first: each says when, who started that run, and what it came to (loops.js).
+// The views of a loop, newest first: each says when, who started that run, and what it came to (apps/3904406.js).
 // only: 'found' (it added or changed something), 'trouble' (it could not do its work), 'none' (it found nothing), or all of them
 const LOOP_PAGE = 30;
 // a view read back. One still "under way" long after a run could last was cut short (the server restarted under it): it is read as not done
@@ -2656,7 +2656,7 @@ const api = {
           FROM mench.links l WHERE l.post_in = ANY($1) AND l.user_in = ANY($2) AND l.type = ANY($3) ORDER BY l.id`, [postCols, members, went])) {
         if (!admin && !ownPost(N(r.post_in)) && N(r.top_by) !== me.id) continue;
         const row = cells.get(N(r.user_in)), key = 'p' + r.post_in, cell = row[key] && row[key] !== 1 ? row[key] : {};
-        const v0 = String(r.value || '').trim(), many = answersOf.unpack(v0), sg = !many && v0.includes('\n') ? agreements.parse(v0) : null, v = many ? answersOf.plain(v0) : sg && sg.drawn ? sg.name : v0;      // (several answers kept together read as their parts; a signature as its name)      // a drawn signature (agreements.js) is its name here: the drawing is shown in Agreements
+        const v0 = String(r.value || '').trim(), many = answersOf.unpack(v0), sg = !many && v0.includes('\n') ? agreements.parse(v0) : null, v = many ? answersOf.plain(v0) : sg && sg.drawn ? sg.name : v0;      // (several answers kept together read as their parts; a signature as its name)      // a drawn signature (apps/7660434.js) is its name here: the drawing is shown in Agreements
         if (v) cell.t = v.slice(0, 500);                                                 // a written answer: the latest one stands
         if (N(r.type) === T.choose && r.post_out && N(r.post_out) !== post) { (cell.c = cell.c || []).includes(N(r.post_out)) || cell.c.push(N(r.post_out)); optionIds.add(N(r.post_out)); }
         row[key] = cell.t || cell.c ? cell : 1;
@@ -2814,8 +2814,8 @@ const api = {
     const tongues = translators.length ? [...(await pub.languages(q)).byId.values()].map(x => ({ handle: x.handle, name: x.name, code: x.code })).sort((a, b) => a.name.localeCompare(b.name)) : undefined;
     // a pack (brief.js): what it bundles, as this reader may read it, so it can be copied in one press
     const flow = await ai.flowOf(me, p.id).catch(() => null) || undefined;      // a workflow (ai.js): how many steps, and for its writer its latest runs
-    const agreementAt = await agreements.at(me, p).catch(() => null) || undefined;      // a post that asks for a signature: whether this reader signed, and for who manages it how many did (agreements.js)
-    const driveAt = await drive.at(me, p).catch(() => null) || undefined;      // the shortcuts under a post: the sheet, the document and the presentation it has been opened as (drive.js)
+    const agreementAt = await agreements.at(me, p).catch(() => null) || undefined;      // a post that asks for a signature: whether this reader signed, and for who manages it how many did (apps/7660434.js)
+    const driveAt = await drive.at(me, p).catch(() => null) || undefined;      // the shortcuts under a post: the sheet, the document and the presentation it has been opened as (apps/5990204.js)
     const ranking = await ai.rankingFor(me, p.id).catch(() => null) || undefined;      // a ranking (rank.js): the things, each order given, and the average place of each, read from the ledger
     const pk = await ai.brief.pack(me, p.hashtag).catch(() => null), pack = pk ? { mine: pk.mine, saved: pk.saved, items: pk.items.map(x => ({ hashtag: x.hashtag, title: x.title, name: x.name, by: x.by, own: x.own, copy: x.copy })) } : undefined;
     // who follows this hashtag, and whether this reader does (Shervin, 8 December: follow a #topic as a person)
@@ -4217,7 +4217,7 @@ async function prepareLedger() {
 }
 
 /* ---------- messages: email through Amazon SES, texts through Twilio ---------- */
-// Each goes through the connection the site uses (siteuses.js; Shervin, 12 December 2026): an AWS connection for email, a
+// Each goes through the connection the site uses (apps/3900164.siteuses.js; Shervin, 12 December 2026): an AWS connection for email, a
 // Twilio connection for texts, made in Connectors by an administrator and followed by the site. A site that follows none
 // uses the home site's. No setting of the server is read for either (Shervin, 13 December 2026: the AWS_* and TWILIO_*
 // settings, kept one day as a way back in, are not read at all): where no connection serves a site, or one fails,
@@ -4353,7 +4353,7 @@ pub.limitWith({ limits: LIMITS });
 // A link's value is shown by every list of links, except these: a member's email and phone (by their field), what a
 // member keeps on their Follow of an app (its key), and the value of any field placed under @PrivateValues on the ledger
 // (a credential, a key, a draft, a passkey: every field whose values were encrypted until 10 December), and every field
-// and kind of the model a connection writes what it brings in by (pmsmodel.js). The code that needs such a value reads it
+// and kind of the model a connection writes what it brings in by (apps/3900164.pmsmodel.js). The code that needs such a value reads it
 // where it is; no list, page or download shows it.
 const SECRET_FIELDS = new Set([EMAIL, PHONE, 30860, 30859, 44355, 44354]);      // the contacts, and four fields that once held service secrets
 const privateValues = { fields: new Set(), imported: new Set(), listed: new Set(), kinds: new Map(), at: -1, id: 0 };      // listed: what is placed under @PrivateValues itself (credentials, keys, passkeys, drafts): never searched by anyone
@@ -4716,12 +4716,12 @@ const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contac
 const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => tasks.ownsWorkspace(me, u), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise });      // like, save, follow, subscribe, mute, block, report
-// PMS Importer: a member's connections to the property management systems they use (pms.js), and the one it speaks to so far (guesty.js)
+// PMS Importer: a member's connections to the property management systems they use (apps/3900164.js), and the one it speaks to so far (apps/43017.js)
 const standIn = name => process.env.RENDER ? undefined : process.env[name] || undefined;      // a test points Guesty's addresses at a stand-in; on Render they are never anything but Guesty's own
 // A request for a connector that is not built yet, told to who decides and to who asked (Shervin, 12 December 2026, 4:28
 // pm: "you need to send me an instant email to the admin, which is me ... so that I can approve that connection for you
 // to develop it. The notification/communication step is critical ... it also gets emailed to me because I need to decide
-// on it"). The task that carries the two choices is their notification (notify.js: a task given to a member); this is the
+// on it"). The task that carries the two choices is their notification (apps/3898351.js: a task given to a member); this is the
 // email, sent as the task is written, to every administrator who keeps an address. It goes out whatever an
 // administrator's own notification level is: a decision is waited for, and this is how they hear of it. No key or
 // other answer is in it, only the names of the questions that were answered.
@@ -4766,36 +4766,36 @@ const connectorTell = {
       try { await sendEmail(address, subject, lines.join('\n'), site); } catch (e) { console.error('[pms] member ' + a.id + ' was not emailed the decision on @' + d.app.handle + ': ' + quiet(e)); }
     }
   } };
-const pms = require('./pms')({ pool, q, pub, sitekey: siteKey, keys, freeHandle, admins: ADMINS, isMember: async id => (await q(`SELECT 1 FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [pub.INCLUDE, await members(), Number(id)])).length > 0, task: (site, me, body, form) => tasks.create(site, me, body, form), tell: connectorTell, log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, domains: T.domains, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
+const pms = require('./apps/3900164')({ pool, q, pub, sitekey: siteKey, keys, freeHandle, admins: ADMINS, isMember: async id => (await q(`SELECT 1 FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [pub.INCLUDE, await members(), Number(id)])).length > 0, task: (site, me, body, form) => tasks.create(site, me, body, form), tell: connectorTell, log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, domains: T.domains, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
   // a site by its user's id, as the ledger names it, with the address it answers at: PMS Importer says which site a connection belongs to
   siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: String(s.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'))[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: 'mench.com' } : null; },
-  adapters: [require('./guesty')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
-    // a pricing tool: it is read onto the listings a PMS brought in, and makes none of its own (pricelabs.js; Shervin, 9 December)
-    // a mailbox of a company's own Google Workspace: read as threads, a post an email (gmail.js; Shervin, 9 December)
-    require('./gmail')({ base: standIn('PMS_BASE_GMAIL'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }),
-    require('./pricelabs')({ base: standIn('PMS_BASE_PRICELABS'), gap: standIn('PMS_GAP_PRICELABS') === undefined ? undefined : Number(standIn('PMS_GAP_PRICELABS')) }),
-    // messaging apps: the numbers of a phone account and what is said through them, and a business's number on WhatsApp (twilio.js, whatsapp.js; Shervin, 9 December)
-    require('./twilio')({ base: standIn('PMS_BASE_TWILIO') }), require('./whatsapp')({ base: standIn('PMS_BASE_WHATSAPP') }),
-    // DevOps apps and coding apps: the services of a hosting account and the repositories of a code account, which an AI app a member asks reads and proposes changes through (render.js, github.js; Shervin, 9 December, 11:03 pm)
-    // a payment account: what Genie Billing charges its clients through (stripe.js, geniebilling.js; Shervin, 11 December, 7:02 pm)
-    require('./stripe')({ base: standIn('PMS_BASE_STRIPE') }),
-    // the accounts a site's own email, files and payments go through (aws.js, paypal.js; Shervin, 12 December 2026: they were settings of the server)
-    require('./aws')({ endpoint: standIn('PMS_BASE_AWS') ? () => standIn('PMS_BASE_AWS') : undefined }), require('./paypal')({ base: standIn('PMS_BASE_PAYPAL') }),
-    require('./render')({ base: standIn('PMS_BASE_RENDER') }), require('./github')({ base: standIn('PMS_BASE_GITHUB'), tokenUrl: standIn('PMS_TOKEN_GITHUB'), authUrl: standIn('PMS_AUTH_GITHUB') }),
-    // AI tool apps: any MCP server a member connects by its address. Its tools are what an AI app a member asks calls through the connection (mcpserver.js; Shervin, 10 December)
-    require('./mcpserver')({ standIn: standIn('PMS_BASE_MCP') || '', log: m => console.log(m) }),
-    // and any A2A agent a member connects by its address: a post that names the connection is sent to it, and its answer is a post (a2aagent.js, a2aout.js; Shervin, 10 December)
-    require('./a2aagent')({ standIn: standIn('PMS_BASE_A2A') || '', log: m => console.log(m) })] });
-// The connection a site uses (siteuses.js; Shervin, 12 December 2026): a site's own texts, email and files go through a
+  adapters: [require('./apps/43017')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
+    // a pricing tool: it is read onto the listings a PMS brought in, and makes none of its own (apps/3904545.js; Shervin, 9 December)
+    // a mailbox of a company's own Google Workspace: read as threads, a post an email (apps/3904529.js; Shervin, 9 December)
+    require('./apps/3904529')({ base: standIn('PMS_BASE_GMAIL'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }),
+    require('./apps/3904545')({ base: standIn('PMS_BASE_PRICELABS'), gap: standIn('PMS_GAP_PRICELABS') === undefined ? undefined : Number(standIn('PMS_GAP_PRICELABS')) }),
+    // messaging apps: the numbers of a phone account and what is said through them, and a business's number on WhatsApp (apps/42935.js, apps/20382.js; Shervin, 9 December)
+    require('./apps/42935')({ base: standIn('PMS_BASE_TWILIO') }), require('./apps/20382')({ base: standIn('PMS_BASE_WHATSAPP') }),
+    // DevOps apps and coding apps: the services of a hosting account and the repositories of a code account, which an AI app a member asks reads and proposes changes through (apps/5700030.js, apps/3303.js; Shervin, 9 December, 11:03 pm)
+    // a payment account: what Genie Billing charges its clients through (apps/20326.js, apps/5733853.js; Shervin, 11 December, 7:02 pm)
+    require('./apps/20326')({ base: standIn('PMS_BASE_STRIPE') }),
+    // the accounts a site's own email, files and payments go through (apps/19997.js, apps/6290.js; Shervin, 12 December 2026: they were settings of the server)
+    require('./apps/19997')({ endpoint: standIn('PMS_BASE_AWS') ? () => standIn('PMS_BASE_AWS') : undefined }), require('./apps/6290')({ base: standIn('PMS_BASE_PAYPAL') }),
+    require('./apps/5700030')({ base: standIn('PMS_BASE_RENDER') }), require('./apps/3303')({ base: standIn('PMS_BASE_GITHUB'), tokenUrl: standIn('PMS_TOKEN_GITHUB'), authUrl: standIn('PMS_AUTH_GITHUB') }),
+    // AI tool apps: any MCP server a member connects by its address. Its tools are what an AI app a member asks calls through the connection (apps/5707023.js; Shervin, 10 December)
+    require('./apps/5707023')({ standIn: standIn('PMS_BASE_MCP') || '', log: m => console.log(m) }),
+    // and any A2A agent a member connects by its address: a post that names the connection is sent to it, and its answer is a post (apps/5707369.js, apps/5707369.a2aout.js; Shervin, 10 December)
+    require('./apps/5707369')({ standIn: standIn('PMS_BASE_A2A') || '', log: m => console.log(m) })] });
+// The connection a site uses (apps/3900164.siteuses.js; Shervin, 12 December 2026): a site's own texts, email and files go through a
 // connection an administrator made in Connectors, which the site follows on the ledger. See the senders (sendEmail,
 // sendText) and the file store (readFileStore).
-const uses = require('./siteuses')({ q, pool, pms, admins: ADMINS, home: HOME.id, version: () => pulse(), moved: () => { beat.at = 0; }, log: m => console.log(m) });
+const uses = require('./apps/3900164.siteuses')({ q, pool, pms, admins: ADMINS, home: HOME.id, version: () => pulse(), moved: () => { beat.at = 0; }, log: m => console.log(m) });
 // Assigning a connection to the home project is how Shervin says the whole platform uses it (12 December 2026, 2:47 and
 // 2:57 pm: "anything that's assigned to MENCH ... applicable to the entire website"). So when an administrator assigns a
-// Twilio, Amazon Web Services or PayPal connection to @MENCH (pms.js tells), the home site is set to use it by the rule
+// Twilio, Amazon Web Services or PayPal connection to @MENCH (apps/3900164.js tells), the home site is set to use it by the rule
 // above; taken out of @MENCH, that is taken back. One the home site already uses is left as it is, with the number its
 // texts go out from. Assigning to any other project changes nothing here.
-// Invoices from a walk (invoices.js; Shervin, 12 December 2026, 3:52 and 4:28 pm). The PayPal account a site's invoices go
+// Invoices from a walk (apps/43758.js; Shervin, 12 December 2026, 3:52 and 4:28 pm). The PayPal account a site's invoices go
 // out through: a PayPal connection an administrator made and assigned to the site's own project ("any project that's
 // assigned to that connection can use" it), the newest of them; failing that, the one the site uses by the rule above,
 // which is the home site's where the site follows none.
@@ -4829,7 +4829,7 @@ async function paypalRefused(site, text) {
   if (!names.some(h => new RegExp('(^|[^A-Za-z0-9_@])@' + h + '(?![A-Za-z0-9_])', 'i').test(String(text || '')))) return '';
   return Sx('SayThePayPalFormsNeedAPayPalConnectionOfThisDom7xu4', "The PayPal forms need a PayPal connection of this domain's own. Connect PayPal and assign it to {} on the Projects page first", site.host || site.name || '');
 }
-const invoices = require('./invoices')({ q, pool, admins: ADMINS, connFor: paypalFor, clientFor: id => pms.clientFor(id), emailOf: id => contactOf(Number(id), EMAIL), log: m => console.log(m) });
+const invoices = require('./apps/43758')({ q, pool, admins: ADMINS, connFor: paypalFor, clientFor: id => pms.clientFor(id), emailOf: id => contactOf(Number(id), EMAIL), log: m => console.log(m) });
 pms.onHome(async (me, conn, on) => {
   const app = conn && conn.pms && conn.pms.adapter ? conn.pms.adapter.born : '';
   if (!Object.values(uses.USES).includes(app)) return;
@@ -4873,18 +4873,18 @@ const acts = require('./acts')({ q, pms, pub, log: m => console.log(m) });
 // This site as an agent other agents call, by the A2A protocol: a message is a post written as the member whose key came with it, and its task is that post (a2a.js; Shervin, 10 December).
 const a2a = a2aOf({ q, pub, idsOf: born.idsOf, log: m => console.log(m) });
 // The inbox (Shervin, 9 December): every conversation a connection brought in, read in Messages, pending until a person says it is done.
-const inbox = require('./inbox')({ q, pool, pub, engine: pms.engine, pms, genie: me => portfolio.genieLive(me), idsOf: born.idsOf, team: (me, wait) => portfolio.teamUsers(me, wait), aside: (...a) => ai.aside(...a), admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });      // Messages lists only what is about a property Genie is on for
+const inbox = require('./apps/3541686')({ q, pool, pub, engine: pms.engine, pms, genie: me => portfolio.genieLive(me), idsOf: born.idsOf, team: (me, wait) => portfolio.teamUsers(me, wait), aside: (...a) => ai.aside(...a), admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });      // Messages lists only what is about a property Genie is on for
 // a conversation is done when a person says so: no post gains a reference to that tag through an API key
 pub.guardWith(async user => { const id = await born.idOf(q, 'PMSConversationDone').catch(() => 0); return !!id && Number(user) === Number(id); });
-// Test Cases (health.js; Shervin, 9 December): everything that has to hold for the site and its chain to work, checked each
-// time the app is opened. health.js holds the cases; here is what each needs to know of this server. A case that asks for
+// Test Cases (apps/3904955.js; Shervin, 9 December): everything that has to hold for the site and its chain to work, checked each
+// time the app is opened. apps/3904955.js holds the cases; here is what each needs to know of this server. A case that asks for
 // a page asks this same server, as a visitor would, with a word of its own so that it is not counted against any address's limit.
 const STARTED = Date.now(), healthPass = new Set(), askedOutside = new Map();
 const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && healthPass.delete(String(req.headers['x-mench-health']));
 // What each page asks the server for once it is open, by the handle its app was born with. It is asked for as the
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
-// (Who to Follow notes what it showed). A page with no line here fails health.test.js: a new app says what it reads.
+// (Who to Follow notes what it showed). A page with no line here fails apps/3904955.test.js: a new app says what it reads.
 const PAGE_DATA = { payroll: '/api/payroll', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/workspaces', geniebilling: '/api/geniebilling', fork: '/api/fork', relaunch: '/api/relaunch', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', taskmapper: '/api/taskmapper', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
   whotofollow: null, namesearch: '/api/names?q=mench&kind=users', login: null, logout: null, stats: '/api/stats', apps: '/api/apps', about: '/api/about', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/chains', sourceduplicates: null,
@@ -4939,7 +4939,7 @@ async function testCases(me, fresh) {
 }
 // a service outside is asked at most once in five minutes, however often the app is opened
 const outside = async (what, ask) => { const had = askedOutside.get(what); if (had && Date.now() - had.at < 300000) return had.said; const said = await ask(); askedOutside.set(what, { at: Date.now(), said }); return said; };
-const health = require('./health')({
+const health = require('./apps/3904955')({
   now: Date.now, started: STARTED, q, get state() { return state; }, keys: () => keys().catch(() => null), get: healthGet,
   // where the site key is read from: the setting, a keyring table a ledger still holds, or made for this run alone
   keyKept: async () => (await q(`SELECT to_regclass('mench.keyring') IS NOT NULL AS there`))[0].there ? 'table' : process.env.MENCH_SITE_KEY ? 'setting' : 'run', limits: LIMITS,
@@ -4995,7 +4995,7 @@ const health = require('./health')({
   loops: () => loopClock.looked(),
   // when the server finished its start, and when it took up the imports a restart cut short (0: not yet)
   whole: () => state.whole || 0, resumed: () => state.resumed || 0,
-  // every background job as it stands, each under the name the ledger gives it (jobs.js). A job another part keeps (the
+  // every background job as it stands, each under the name the ledger gives it (apps/6172865.js). A job another part keeps (the
   // connections, kept by Connectors) is left out: whether its clock looks, and whether an import stands stopped, are cases of their own
   jobs: async () => { const [list, paused, users] = await Promise.all([jobs.list(), jobsPaused().catch(() => new Map()), jobUsers().catch(() => ({}))]);
     return list.filter(j => !j.kept).map(j => { const p = j.can.pause ? paused.get(j.key) : null, u = users[j.key.toLowerCase()];
@@ -5028,13 +5028,13 @@ const ai = require('./ai')({ pool, q, pub, LIMITS, OPEN, acts, pms, freeHandle, 
     return ids.filter(id => files.has(id)).map(id => files.get(id));
   },
   context: (site, me, text, postId) => aiContext(site, me, text, postId),
-  // each version's score, as All Models adds it up from what the ledger holds (models.js): what @Auto's rules read
+  // each version's score, as All Models adds it up from what the ledger holds (apps/3895802.js): what @Auto's rules read
   scores: async () => new Map((await models.index(null)).models.filter(x => x.score !== null && x.h).map(x => [String(x.h).toLowerCase(), x.score])),
   settings: async () => { const ids = new Set(await quietIds()), loop = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (loop) ids.add(loop); return ids; },      // (and @Loops: a loop is made by its member, never by an answer's own words, 12 December)
   openBody: (row, me) => bodyFor(row, me) });      // a member's own connection to an AI app, and its answers
 // Messaging apps (Shervin, 9 December): what is sent through a connected number, the calls its service makes to Mench, which
 // numbers are answered here, and the AI assistant of a WhatsApp number, asked with its member's own key.
-const messaging = require('./messaging')({ q, pool, pub, sitekey: siteKey, keys, findMember: (field, text) => memberBy(q, field, text), pms, inbox, ai, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; }, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', wait: Number(standIn('MSG_WAIT_MS')) || undefined, pace: Number(standIn('MSG_PACE')) || undefined });
+const messaging = require('./apps/3541686.messaging')({ q, pool, pub, sitekey: siteKey, keys, findMember: (field, text) => memberBy(q, field, text), pms, inbox, ai, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; }, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', wait: Number(standIn('MSG_WAIT_MS')) || undefined, pace: Number(standIn('MSG_PACE')) || undefined });
 for (const id of [...Object.values(social.TYPE), 10939]) HELD.add(id);     // the types those presses write are users the site reads by id, so they stay
 const looked = new Map();                                  // searches and suggestions: 240 a minute from one address
 function mayLook(ip, now = Date.now()) {
@@ -5073,10 +5073,10 @@ function mayUpload(id, now = Date.now()) {
 // the file's name is its hash, so its address is the same, and the user with that cover is found instead of written.
 const FILE_KIND = { photo: 4260, video: 4258, audio: 4259 };   // @Image, @Video and @Audio (a voice note)
 const kindOfFile = k => Number(k) === FILE_KIND.video ? 'video' : Number(k) === FILE_KIND.audio ? 'audio' : 'photo';
-// Agreements (agreements.js; Shervin, 12 December, 4:13 pm): the form that asks for a signature, and the signatures a post collected, for who wrote it or administers it
-const agreements = require('./agreements')({ pool, q, pub, LIMITS, OPEN, GRANTED, TITLE, isAdmin: me => isAdmin(me), manages: async (me, p) => !!(await tasks.adminOf(me, p).catch(() => false)), walkOf: (site, tag, who) => api.discover(site, tag, who), drive: () => drive, log: m => console.log(m) });
-// My Data (mydata.js; Shervin, 13 December, 4:29 pm): what a member brings in from other AI services, written as posts only they open, and its file kept sealed
-const myData = require('./mydata')({ pool, q, pub, keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), versions: a => ai.versions(a), get brief() { return ai.brief; } },
+// Agreements (apps/7660434.js; Shervin, 12 December, 4:13 pm): the form that asks for a signature, and the signatures a post collected, for who wrote it or administers it
+const agreements = require('./apps/7660434')({ pool, q, pub, LIMITS, OPEN, GRANTED, TITLE, isAdmin: me => isAdmin(me), manages: async (me, p) => !!(await tasks.adminOf(me, p).catch(() => false)), walkOf: (site, tag, who) => api.discover(site, tag, who), drive: () => drive, log: m => console.log(m) });
+// My Data (apps/7663199.js; Shervin, 13 December, 4:29 pm): what a member brings in from other AI services, written as posts only they open, and its file kept sealed
+const myData = require('./apps/7663199')({ pool, q, pub, keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), versions: a => ai.versions(a), get brief() { return ai.brief; } },
   admin: me => isAdmin(me), fresh: me => isFresh(me), moved: () => { beat.at = 0; }, log: m => console.log(m) });
 const dataKept = new Map();                                // the files of imports a member sent to be kept: five a day
 function mayKeepData(id, kept = false, now = Date.now()) {      // kept: one was kept just now, and is counted
@@ -5084,11 +5084,11 @@ function mayKeepData(id, kept = false, now = Date.now()) {      // kept: one was
   if (kept) { if (dataKept.size > 5000) dataKept.clear(); dataKept.set(id, [...log, now]); return true; }
   return log.length < 5;
 }
-// Drive (drive.js; Shervin, 12 December, 4:08 pm): a member's files and the sheets, documents and presentations they opened of a post
-const drive = require('./drive')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_KIND, TITLE, credentials: async me => (await vaultList(me)).total, data: (me, before, n) => myData.files(me, before, n), created: (me, before, n, only) => createdBy(me, before, n, { only, noFiles: true }), START: T.startUser, isAdmin: me => isAdmin(me), maySheet: async (me, p) => Number(p.creator) === me.id || isAdmin(me) || !!(await tasks.adminOf(me, p).catch(() => false)), log: m => console.log(m) });
+// Drive (apps/5990204.js; Shervin, 12 December, 4:08 pm): a member's files and the sheets, documents and presentations they opened of a post
+const drive = require('./apps/5990204')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_KIND, TITLE, credentials: async me => (await vaultList(me)).total, data: (me, before, n) => myData.files(me, before, n), created: (me, before, n, only) => createdBy(me, before, n, { only, noFiles: true }), START: T.startUser, isAdmin: me => isAdmin(me), maySheet: async (me, p) => Number(p.creator) === me.id || isAdmin(me) || !!(await tasks.adminOf(me, p).catch(() => false)), log: m => console.log(m) });
 const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.user_out = u.id AND k.type = ${pub.INCLUDE} AND k.post_in IS NULL AND k.post_out IS NULL)`;
-const discover = require('./discover')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart'), sign: () => agreements.formId(), signature: body => agreements.compose(body) });      // walking a tree: start, next, skip, choose; once, or once per start
-// the task manager: tasks are posts that reference @todo, their states links of the four types under @TaskStatus (tasks.js)
+const discover = require('./apps/44328')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart'), sign: () => agreements.formId(), signature: body => agreements.compose(body) });      // walking a tree: start, next, skip, choose; once, or once per start
+// the task manager: tasks are posts that reference @todo, their states links of the four types under @TaskStatus (apps/3897375.js)
 // AI Usage over a stretch of time (Shervin, 9 December): a member's own numbers, added up over the range the page asks
 // for by their own clock. The choices are the ledger's (@TimeRange, ranges.js), and the page is answered with them, so
 // it writes none of them itself. Asked with nothing, as the window of an AI app asks: everything, without the choices.
@@ -5104,9 +5104,9 @@ async function usageOf(me, asked) {
       split: await ai.split(me, { from, to }).catch(() => ({ billed: [], askers: [] })) };
   } catch (e) { return { ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") }; }
 }
-const calendar = require('./calendar')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born });      // every date that bears on a member
-const notify = require('./notify')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageUsers: (...a) => api.messageUsers(...a), members: () => members(), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // what others did that concerns a member
-const tasks = require('./tasks')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
+const calendar = require('./apps/44349')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born });      // every date that bears on a member
+const notify = require('./apps/3898351')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageUsers: (...a) => api.messageUsers(...a), members: () => members(), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // what others did that concerns a member
+const tasks = require('./apps/3897375')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
   idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE, NOTIFY, members,
   superOf: me => (me && me.id && !me.viaKey ? holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false),      // a super admin: who holds the superpower of Ideation
   ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // (ruleFrom: a local check alone; on Render it is never set)
@@ -5171,7 +5171,7 @@ const widgetRows = {
   mytasksdue: async (site, me) => { const r = await tasks.list(site, me); const list = (r && r.tasks) || [];
     return list.filter(t => t.due && !/done|complete|archiv|cancel/i.test(String(t.state || ''))).sort((a, b) => String(a.due).localeCompare(String(b.due))).slice(0, 8)
       .map(t => ({ href: '/' + t.hashtag, title: t.title || '#' + t.hashtag, sub: String(t.due).slice(0, 10) })); },
-  // the member's upcoming events as the Calendar has them (calendar.js): every date not over yet on a post that bears on
+  // the member's upcoming events as the Calendar has them (apps/44349.js): every date not over yet on a post that bears on
   // them in the next four months (the most a calendar reads at once), the soonest first. A post that says its @EventDate is one of them
   upcomingevents: async (site, me) => { const today = new Date().toISOString().slice(0, 10), to = new Date(Date.now() + 118 * 86400000).toISOString().slice(0, 10);
     const r = await calendar.range(site, me, today, to, 'upcoming', today);
@@ -5193,7 +5193,7 @@ async function widgetsFor(site, me) {
     out.push({ key, handle: w.handle, name: w.name, cover: w.cover, on: w.on, href: href || undefined, rows: w.on && read ? await read(site, me, href).catch(e => { console.error('[widgets] ' + key + ': ' + e.message); return []; }) : undefined }); }
   return { ok: true, widgets: out };
 }
-const livepages = require('./livepages');
+const livepages = require('./apps/3900252.livepages');
 const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pms.Refuse, tasks, licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), log: m => console.log(m) });
 // The cleaning fields of every listing Genie is on for, to whoever may run the checkout cleaning sync
 async function checkoutSetup(me) {
@@ -5230,24 +5230,24 @@ async function projectsList(me, find) {
   r.list = r.list.map(({ id, ...w }) => (id && counts ? { ...w, team: counts.get(Number(id)) || 0 } : w));
   return r;
 }
-// Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved (taskmapper.js; Shervin, 15 December 2026, 7:39 am)
-const taskMapper = require('./taskmapper')({ q, portfolio, tasks });
-// Payroll (payroll.js; Shervin, 14 December 2026, 4:37 and 4:44 pm): a project's payroll, period by period, from its people's tasks
-const payroll = require('./payroll')({ q, pool, pub, pms, portfolio, idsOf: born.idsOf, OPEN, LIMITS, GRANTED, present, admins: ADMINS, log: m => console.log(m) });
+// Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved (apps/7691979.js; Shervin, 15 December 2026, 7:39 am)
+const taskMapper = require('./apps/7691979')({ q, portfolio, tasks });
+// Payroll (apps/7687070.js; Shervin, 14 December 2026, 4:37 and 4:44 pm): a project's payroll, period by period, from its people's tasks
+const payroll = require('./apps/7687070')({ q, pool, pub, pms, portfolio, idsOf: born.idsOf, OPEN, LIMITS, GRANTED, present, admins: ADMINS, log: m => console.log(m) });
 // What the connections brought in is kept in the server's memory, and every start empties it (portfolio.js, warm; Shervin,
 // 13 December 2026, 4:26 pm: "when I click on the listings app, it takes so long to load"). It is read again for the
 // administrators shortly after a start, so the first click on Listings, People or Reservations finds it there.
 if (pool) { const t = setTimeout(() => { for (const id of ADMINS) portfolio.warm({ id, admin: true }).catch(e => console.error('[portfolio] not read ahead for member ' + id + ': ' + quiet(e))); }, 25000); if (t.unref) t.unref(); }
-// bookings made at a PMS from the Reservations app: a new one, one like another, an owner's stay (reserve.js; Shervin, 12 December 2026, 3:55 pm)
-const reserve = require('./reserve')({ pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pms.Refuse, log: m => console.log(m) });
+// bookings made at a PMS from the Reservations app: a new one, one like another, an owner's stay (apps/3900264.reserve.js; Shervin, 12 December 2026, 3:55 pm)
+const reserve = require('./apps/3900264.reserve')({ pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pms.Refuse, log: m => console.log(m) });
 pms.onChange(id => portfolio.forget(id));      // a workspace switched, a connection shared or taken back: what each member reads is read again
-// Ratings read for what lies behind them (ratingsread.js): on the member's own key, as a run they start
-const ratingsRead = require('./ratingsread')({ pool, q, pub, ai, portfolio, log: m => console.log(m), moved: () => { beat.at = 0; } });
+// Ratings read for what lies behind them (apps/3900252.ratingsread.js): on the member's own key, as a run they start
+const ratingsRead = require('./apps/3900252.ratingsread')({ pool, q, pub, ai, portfolio, log: m => console.log(m), moved: () => { beat.at = 0; } });
 // Every rating that comes in is read (Shervin, 13 December 2026, 11:16 pm: "process every inbound rating or review and see
 // what's the underlying pattern"): every 30 minutes, for each member who has read their ratings before, the ones not read
 // yet are read, as a press on "Read them" would, on the member's own AI key (their budgets and rests hold). A member who
 // has never read theirs is left to press it once: that is what says their key may be spent on it.
-let carried = null;                                          // the carrying over at the start (ratingsread.js, carry), once it has run
+let carried = null;                                          // the carrying over at the start (apps/3900252.ratingsread.js, carry), once it has run
 async function readNewRatings() {
   if (!carried) return; await carried;
   const K = await born.idsOf(q, ['RatingReason']); if (!K.ratingreason) return;
@@ -5265,11 +5265,11 @@ async function readNewRatings() {
   }
 }
 if (pool) { const t = setTimeout(function again() { readNewRatings().catch(e => console.error('[ratings] ' + e.message)).finally(() => { const n = setTimeout(again, 30 * 60000); if (n.unref) n.unref(); }); }, 4 * 60000); if (t.unref) t.unref(); }
-// Genie Billing (geniebilling.js; Shervin, 11 December, 7:02 pm): what each company owes for its Genie listings, its cards at Stripe, its invoices
-const genieBillingRates = require('./billing');                 // how a rate written on the ledger ("2.5%") is read
-const genieBilling = require('./geniebilling')({ pool, q, pub, pms, portfolio, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });
+// Genie Billing (apps/5733853.js; Shervin, 11 December, 7:02 pm): what each company owes for its Genie listings, its cards at Stripe, its invoices
+const genieBillingRates = require('./apps/5733853.billing');                 // how a rate written on the ledger ("2.5%") is read
+const genieBilling = require('./apps/5733853')({ pool, q, pub, pms, portfolio, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });
 // All Models, the index of every model (Shervin, 9 December, 11:09 pm): what is known of each version, read daily from Artificial Analysis and Arena
-const models = require('./models')({ q, pool, ai, Say: pub.Say, Refuse: pms.Refuse, log: m => console.log(m) });
+const models = require('./apps/3895802')({ q, pool, ai, Say: pub.Say, Refuse: pms.Refuse, log: m => console.log(m) });
 const sizeSaid = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 async function fileUser(site, me, kept) {
   const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
@@ -5470,12 +5470,12 @@ async function trimImportedNames() {
   }
   if (n) { beat.at = 0; console.log('[monday] ' + n + ' imported workspaces renamed without the emoji of their picture, as @Shervin'); }
 }
-/* ---------- background jobs (jobs.js; Shervin, 12 December 2026, 4:47 pm) ---------- */
+/* ---------- background jobs (apps/6172865.js; Shervin, 12 December 2026, 4:47 pm) ---------- */
 // "Enable logs for background jobs and perhaps create another app called Background View that allows visibility into
 // background jobs for centralized monitoring and management." What the server does by itself is kept in one place: each
 // job a user on the ledger, each turn counted and said in the log, the turns worth going back to written on the ledger
 // as views of the job, and all of it shown and managed in Background View (/backgroundview, administrators).
-const jobsOf = require('./jobs');
+const jobsOf = require('./apps/6172865');
 const jobMemo = { users: null, usersAt: 0, paused: null, pausedAt: 0 };
 // the app, its list, its buttons, its two types and its jobs as the ledger names them today, by the handles they were born with (in lower case)
 async function jobUsers() {
@@ -5669,7 +5669,7 @@ async function start() {
     await q(`CREATE INDEX IF NOT EXISTS links_contact ON mench.links (user_in, value) WHERE user_in IN (${EMAIL}, ${PHONE}) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`)      // a member found by an email or a phone number
       .catch(e => console.error('[start] the index of contacts was not created: ' + e.message));
     await readAdmins('at the start').catch(e => console.error('[admins] not read at the start, tried again in a minute: ' + e.message));      // who is an administrator: the ledger says (see ADMINS)
-    jobs.start(['JobAdministrators']);                         // and read again every minute, from now: a background job (jobs.js)
+    jobs.start(['JobAdministrators']);                         // and read again every minute, from now: a background job (apps/6172865.js)
     state.ready = true; state.trouble = '';
     console.log('[start] sign-in is open');
     // The projects that stand from the start (standProjects): before anything asks who belongs where, since belonging to
@@ -5689,7 +5689,7 @@ async function start() {
     })().catch(e => console.error('[names] ' + e.message));
     await prepareSearch();
     await prepareLedger();
-    // the reasons and suggested tasks of the reviews the import wrote anew on 12 December, carried to the new posts (ratingsread.js, carry)
+    // the reasons and suggested tasks of the reviews the import wrote anew on 12 December, carried to the new posts (apps/3900252.ratingsread.js, carry)
     // (ratings are not read on their own before it has run: what it carries over is read already)
     carried = new Promise(done => setTimeout(async () => { try { const E = await pms.engine.ids(), K = await born.idsOf(q, ['RatingReason', 'RatingTask']); const out = await ratingsRead.carry({ kind: Number(E.kind.get('GuestReviews')), reason: Number(K.ratingreason), marker: Number(K.ratingtask) }); if (out.reasons || out.tasks) beat.at = 0; }
       catch (e) { console.error('[ratings] the reasons of the reviews written anew were not carried over: ' + e.message); } done(); }, 20000));
@@ -5704,8 +5704,8 @@ async function start() {
         e => console.error('[registry] nothing was written: ' + e.message));
     // every text the site writes in its own words (words.js): a user for each, written once like the rest
     await seedWords().catch(e => console.error('[words] nothing was written: ' + e.message));
-    // what a PMS import writes into (pmsmodel.js): its profiles, fields and options, written once like the rest
-    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./pmsmodel').ledger(), log: line => console.log('[registry] ' + line) })
+    // what a PMS import writes into (apps/3900164.pmsmodel.js): its profiles, fields and options, written once like the rest
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./apps/3900164.pmsmodel').ledger(), log: line => console.log('[registry] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[registry] the PMS model: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[registry] the PMS model was not written: ' + e.message));
     // the menus apps draw from users the ledger holds, placed under each app's user in the order they start in (menus.js; Shervin, 13 December, 7:33 pm)
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./menus').spec(), log: line => console.log('[menus] ' + line) })
@@ -5713,10 +5713,10 @@ async function start() {
     // what each PMS asks for when it is connected: the fields they share, and each PMS's own questions (registry.js)
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: registry.pmsAsks(), log: line => console.log('[registry] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[registry] what the PMSs ask: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[registry] what the PMSs ask was not written: ' + e.message));
-    // Connectors beyond PMSs (connectors.js; Shervin, 9 December): the groups of apps, the email apps and the hospitality finance apps, written once as @Shervin.
+    // Connectors beyond PMSs (apps/3900164.connectors.js; Shervin, 9 December): the groups of apps, the email apps and the hospitality finance apps, written once as @Shervin.
     // A user the ledger holds already under an app's handle (@Gmail, @Quickbooks) is placed under its group as it is, and described if it says nothing of itself
     await (async () => {
-      const connectors = require('./connectors'), held = async handle => ((await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1) ORDER BY id LIMIT 1`, [handle]))[0] || {}).id || 0;
+      const connectors = require('./apps/3900164.connectors'), held = async handle => ((await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1) ORDER BY id LIMIT 1`, [handle]))[0] || {}).id || 0;
       // (a user found under a handle of the catalogue counts as this code's own where an administrator or the site wrote it; a guest or a member who happens to wear the handle is not the app)
       const ours = async id => { const [c] = await q(`SELECT creator FROM mench.users WHERE id = $1`, [id]); return !!c && (Number(c.creator) === HOME.id || ADMINS.has(Number(c.creator))); };
       const made = await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: await connectors.spec(held, ours, line => console.log('[connectors] ' + line)), log: line => console.log('[connectors] ' + line) });
@@ -5731,10 +5731,10 @@ async function start() {
     // each member; and once more a few minutes later, for what the server this one replaced wrote meanwhile
     await ai.moveKeys().catch(e => console.error('[ai] the keys on follows were not made connections: ' + e.message));
     { const t = setTimeout(() => ai.moveKeys().catch(e => console.error('[ai] the keys on follows were not made connections: ' + e.message)), 150000); if (t.unref) t.unref(); }
-    // Test Cases (health.js; Shervin, 9 December): the app, its groups and its cases, written once as @Shervin. Before the left menu is looked at, which lists every app that is a page
-    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./health').spec(), log: line => console.log('[tests] ' + line) })
+    // Test Cases (apps/3904955.js; Shervin, 9 December): the app, its groups and its cases, written once as @Shervin. Before the left menu is looked at, which lists every app that is a page
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./apps/3904955').spec(), log: line => console.log('[tests] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[tests] the test cases: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[tests] the test cases were not written: ' + e.message));
-    // Background View (jobs.js; Shervin, 12 December, 4:47 pm): the app, the list of its jobs, the two hidden types of link and its buttons, written once as @Shervin
+    // Background View (apps/6172865.js; Shervin, 12 December, 4:47 pm): the app, the list of its jobs, the two hidden types of link and its buttons, written once as @Shervin
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: jobsOf.spec(), log: line => console.log('[jobs] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[jobs] Background View: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; jobMemo.users = null; } }, e => console.error('[jobs] Background View was not written: ' + e.message));
     // The harness (harness.js; Shervin, 10 December): @Auto, the profile @AIHarness with its fields and their options, written once as @Shervin
@@ -5748,8 +5748,8 @@ async function start() {
     // as him. Made once: one he places among the apps again later stays there (registry.move).
     await registry.move(pool, { domain: HOME.id, creator: HOME.id, moves: [['AIApps', require('./harness').COMMANDS.handle, require('./harness').COMMANDS_FIRST, 'Shervin']], log: line => console.log('[harness] ' + line) })
       .then(moved => { if (moved.length) { beat.at = 0; ai.reread(); } }, e => console.error('[harness] the AI commands were not moved: ' + e.message));
-    // Agreements (agreements.js; Shervin, 12 December): the app, and the form @AgreementSign listed with the other forms, written once as @Shervin
-    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./agreements').SPEC, log: line => console.log('[agreements] ' + line) })
+    // Agreements (apps/7660434.js; Shervin, 12 December): the app, and the form @AgreementSign listed with the other forms, written once as @Shervin
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./apps/7660434').SPEC, log: line => console.log('[agreements] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[agreements] Agreements: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; agreements.reread(); } }, e => console.error('[agreements] Agreements was not written: ' + e.message));
     await formTypesSetRight().catch(e => console.error('[forms] the form types were not set right: ' + e.message));
     // Unique per User (Shervin, 13 December, 1:57 pm): the user, followed by @EmailAddress and @Phone, written as him; then
@@ -5760,11 +5760,11 @@ async function start() {
     await widgetsApp.ensure({ domain: HOME.id, creator: HOME.id }).then(m => { if (m && (m.users || m.links)) { lists.clear(); beat.at = 0; console.log('[widgets] ' + m.users + ' users and ' + m.links + ' links written'); } }).catch(e => console.error('[widgets] not set up: ' + e.message));
     await uniq.ensure({ domain: HOME.id, creator: HOME.id }).then(async () => { const o = await uniq.overlaps(); console.log('[unique] ' + o.fields.length + ' fields are unique per user; ' + o.groups.length + ' groups of users share a value today (' + o.groups.reduce((n, g) => n + g.users.length, 0) + ' users): nothing is merged until it is approved'); })
       .catch(e => console.error('[unique] not set up: ' + e.message));
-    // Drive (drive.js; Shervin, 12 December): the app, the hidden link that remembers a post opened as a sheet, a document or a presentation, and those three apps placed under it, written once as @Shervin
-    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./drive').SPEC, log: line => console.log('[drive] ' + line) })
+    // Drive (apps/5990204.js; Shervin, 12 December): the app, the hidden link that remembers a post opened as a sheet, a document or a presentation, and those three apps placed under it, written once as @Shervin
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./apps/5990204').SPEC, log: line => console.log('[drive] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[drive] Drive: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; drive.reread(); } }, e => console.error('[drive] Drive was not written: ' + e.message));
-    // My Data (mydata.js; Shervin, 13 December, 4:29 pm): the app, the list of imports and the list of the imports whose file is kept, written once as @Shervin
-    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./mydata').SPEC, log: line => console.log('[mydata] ' + line) })
+    // My Data (apps/7663199.js; Shervin, 13 December, 4:29 pm): the app, the list of imports and the list of the imports whose file is kept, written once as @Shervin
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./apps/7663199').SPEC, log: line => console.log('[mydata] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[mydata] My Data: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; myData.reread(); } }, e => console.error('[mydata] My Data was not written: ' + e.message));
     // the app the old ledger called Present, which had no page until now: named as Shervin names it, and said what it is. Only where it is still as it was: a name or a description given by hand since stays
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, names: [['presentation', 'Present', 'Presentation']], log: line => console.log('[drive] ' + line) }).catch(e => console.error('[drive] the presentation was not renamed: ' + e.message));
@@ -5810,7 +5810,7 @@ async function start() {
       }
       if (made) { beat.at = 0; menuMemo.clear(); }
     })().catch(e => console.error('[menu] a site\'s own menu was not written: ' + e.message));
-    await registry.retire(pool, { domain: HOME.id, creator: HOME.id, gone: [...registry.RETIRE, ...require('./health').RETIRE], log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a removal was not written: ' + e.message));
+    await registry.retire(pool, { domain: HOME.id, creator: HOME.id, gone: [...registry.RETIRE, ...require('./apps/3904955').RETIRE], log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a removal was not written: ' + e.message));
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       // AI Usage becoming AI Settings (Shervin, 15 December 2026) brings it back among the apps: it was hidden on 13 December
       // as a widget of the left menu, and it is now where every AI setting is made, to be found on the App Store and added to
@@ -5830,7 +5830,7 @@ async function start() {
     await registry.rehandle(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).then(made => { if (made.length) { beat.at = 0; menuMemo.clear(); } }).catch(e => console.error('[registry] a handle was not given: ' + e.message));
     await registry.describe(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a description was not written: ' + e.message));
     // descriptions the code wrote and has since changed (a review's ratings are from 1 to 10 now): brought up to date where nobody changed them on the ledger
-    await registry.reword(pool, { domain: HOME.id, creator: HOME.id, said: [...registry.REWORD, ...require('./pmsmodel').REWORD, ...require('./connectors').REWORD, ...fontsOf.REWORD, ...require('./health').REWORD, ...require('./harness').REWORD], log: line => console.log('[registry] ' + line.slice(0, 300)) })
+    await registry.reword(pool, { domain: HOME.id, creator: HOME.id, said: [...registry.REWORD, ...require('./apps/3900164.pmsmodel').REWORD, ...require('./apps/3900164.connectors').REWORD, ...fontsOf.REWORD, ...require('./apps/3904955').REWORD, ...require('./harness').REWORD], log: line => console.log('[registry] ' + line.slice(0, 300)) })
       .then(made => { if (made.length) beat.at = 0; }, e => console.error('[registry] a description was not brought up to date: ' + e.message));
     await registry.arrange(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not put in order: ' + e.message));
     await registry.place(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
@@ -5843,7 +5843,7 @@ async function start() {
     await registry.link(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const [k, from, to] of made) console.log('[registry] ' + k + ' from @' + from + ' to @' + to); }, e => console.error('[registry] no links were written: ' + e.message));
     await registry.unlist(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not cleared: ' + e.message));
-    // All AI Agents (agents.js): where each agent sends a member back to, and the posts that say how to connect each one, written once as @Shervin
+    // All AI Agents (apps/3467947.js): where each agent sends a member back to, and the posts that say how to connect each one, written once as @Shervin
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: agentsOf.MODEL, log: line => console.log('[registry] ' + line) })
       .then(made => { if (made.links) { console.log('[agents] where ' + made.links + ' agents return was written'); beat.at = 0; } }, e => console.error('[agents] where agents return was not written: ' + e.message));
     await agents.settle(HOME).then(done => { if (done) { console.log('[agents] the app asks for nothing when it opens: ' + done.voided + ' older links voided' + (done.said ? ', and it says what its page is' : '')); beat.at = 0; } }, e => console.error('[agents] the app was not settled: ' + e.message));
@@ -5901,7 +5901,7 @@ async function start() {
     social.TYPE.reaction = (await born.idOf(q, 'MessageReaction').catch(() => 0)) || 0;
     // first the calls the server before this one kept (a minute at the most), then the runs a restart cut short: a run under way holds calls back
     asApp('PMSImporter', () => pms.takeCalls()).catch(e => console.error('[pms] the calls kept by the server before were not taken up: ' + e.message)).then(() => asApp('PMSImporter', () => pms.resume())).catch(e => console.error('[pms] imports were not taken up again: ' + e.message)).finally(() => { state.resumed = Date.now(); });
-    // What the server does by itself from here on is its background jobs (jobs.js, and the list above start()): loops when
+    // What the server does by itself from here on is its background jobs (apps/6172865.js, and the list above start()): loops when
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.
     jobs.start();
@@ -6099,7 +6099,7 @@ function inner(req, me, method, path, body) {
   });
 }
 // The names the ledger gives everything the API shows: its endpoints, scopes, use cases and words, each found by the
-// handle it was born with. Until the ledger holds one, it is called what apiv1.js would have it born as.
+// handle it was born with. Until the ledger holds one, it is called what apps/3901682.js would have it born as.
 const apiNamed = { key: null, map: new Map() };
 async function apiNames() {
   const key = await pulse();
@@ -6171,7 +6171,7 @@ async function gateway(req, res, u, site) {
 }
 
 /* ---------- agents: signing one in (oauth.js), and /mcp, where it finds Mench among its tools (mcp.js) ---------- */
-// The All AI Agents app (agents.js): what its page shows, and the posts that say how to connect each agent.
+// The All AI Agents app (apps/3467947.js): what its page shows, and the posts that say how to connect each agent.
 const agents = agentsOf({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention: T.mention, admins: () => [...ADMINS], keyList, pulse, log: line => console.log('[agents] ' + line),
   scopes: async () => { const n = await apiNames(); return apiv1.SCOPES.filter(x => x[0] !== 'admin').map(([key, h]) => ({ key, handle: n(h).handle, name: n(h).name, about: n(h).about })); } });
 const box = async () => oauth.boxer((await keys()).session);                    // the boxed values of a sign-in (oauth.js) are made from the site's own key
@@ -6366,7 +6366,7 @@ http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': (md ? 'text/markdown' : 'application/json') + '; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM });
       return res.end(text);
     }
-    if (url === '/fork.sql' && pool && state.ledger) {                             // the basic Mench, to start one of your own from (fork.js): open to everyone
+    if (url === '/fork.sql' && pool && state.ledger) {                             // the basic Mench, to start one of your own from (apps/5705313.js): open to everyone
       try {
         const f = await forkOf().get();
         res.writeHead(200, { 'content-type': 'application/sql; charset=utf-8', 'content-disposition': 'attachment; filename="' + f.about.file + '"', 'cache-control': 'public, max-age=600', 'x-powered-by': PLATFORM });
@@ -6406,7 +6406,7 @@ http.createServer(async (req, res) => {
       const [f] = await q(`SELECT u.id, u.creator FROM mench.users u WHERE u.cover LIKE '%/' || $1 AND ${IS_FILE} LIMIT 1`, [name]);
       const may = f && (Number(f.creator) === me.id || (await q(`SELECT 1 FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL
         AND (p.creator = $2 OR ${GRANTED('p', '$2')} OR ${OPEN.replace('$L', '$3')}) LIMIT 1`, [f.id, me.id, LIMITS])).length > 0);
-      const kept = !may && /\.(zip|json)$/.test(name) && await myData.fileMay(me, name);      // the file of an import (mydata.js): its member's alone
+      const kept = !may && /\.(zip|json)$/.test(name) && await myData.fileMay(me, name);      // the file of an import (apps/7663199.js): its member's alone
       if (!may && !kept) return no(404, Sx('SayNotFound', "Not found"));
       await keys();
       const got = await media.openSealedFile(name, req.headers.range, b => siteKey.fileKey(keyring, b)).catch(() => null);
@@ -6428,7 +6428,7 @@ http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': at.type, 'content-length': size, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
       return req.method === 'HEAD' ? res.end() : fs.createReadStream(at.file).pipe(res);
     }
-    // A pass for an app that runs beside Mench (pass.js): the public half of the key, and the way through for a signed-in member.
+    // A pass for an app that runs beside Mench (apps/3895572.js): the public half of the key, and the way through for a signed-in member.
     const passAt = await pathOf('pass');
     if (url === passAt + '/key') {
       const key = pool ? await signer().catch(() => null) : null;
@@ -6617,7 +6617,7 @@ http.createServer(async (req, res) => {
             console.error('[msg] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
           }
         }
-        if (url === '/api/pms/serve') {      // an administrator sets the site they are on to use a connection for its own texts, email and files, or takes that back (siteuses.js)
+        if (url === '/api/pms/serve') {      // an administrator sets the site they are on to use a connection for its own texts, email and files, or takes that back (apps/3900164.siteuses.js)
           if (!me || me.viaKey) return json(res, me ? 403 : 401, { ok: false, error: me ? Sx('SayWhichConnectionASiteUsesIsSetByAPersonSigned08eq', "Which connection a site uses is set by a person signed in on the site, never through a key") : Sx('SaySignInFirst', "Sign in first") });
           try {
             const done = await uses.set(site, me, { connection: body.connection, on: body.on !== false, from: body.from });
@@ -6760,7 +6760,7 @@ http.createServer(async (req, res) => {
           // `load` (Shervin, 12 December): the page or the window arrived, which is a view of its app every time (View App).
           // What it opened on is a view by the rule of a visit, as before; each chain says the app in hand, the one it was seen in.
           const done = body.user || body.post || !body.load ? await social.seen(site, me, body) : { ok: true, chains: 0 };
-          // a post opened as a sheet, a document or a presentation is kept in the member's Drive, and shows that shortcut under it from then on (drive.js).
+          // a post opened as a sheet, a document or a presentation is kept in the member's Drive, and shows that shortcut under it from then on (apps/5990204.js).
           // Written through that app, and on its own: a view that cannot be written never keeps it from being remembered.
           if (body.load && body.post && drive.OPENS.includes(String(body.app || '').toLowerCase())) { const via = await appDir.find(body.app).catch(() => 0);
             done.chains += (await applayer.as(via || applayer.now(), () => drive.opened(site, me, body.post, String(body.app).toLowerCase())).catch(e => { console.error('[drive] a shortcut was not written: ' + quiet(e)); return { chains: 0 }; })).chains; }
@@ -6799,7 +6799,7 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
-        if (url === '/api/calendar/settings') {                                         // Calendar: a member's choice for one of its settings (calendar.js; Shervin, 14 December 2026, 4:55 pm)
+        if (url === '/api/calendar/settings') {                                         // Calendar: a member's choice for one of its settings (apps/44349.js; Shervin, 14 December 2026, 4:55 pm)
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
           if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
           try { return json(res, 200, await calendar.choose(site, me, body)); }
@@ -6816,7 +6816,7 @@ http.createServer(async (req, res) => {
             return json(res, 200, await checkout.sync(site, me, { dry: body.dry === true, loop: tag, days: body.days }));
           } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
         }
-        if (url === '/api/payroll') {                                                   // Payroll: its settings, a person's rate and rent, a period added, an expense or an adjustment (payroll.js; Shervin, 14 December 2026, 4:37 pm)
+        if (url === '/api/payroll') {                                                   // Payroll: its settings, a person's rate and rent, a period added, an expense or an adjustment (apps/7687070.js; Shervin, 14 December 2026, 4:37 pm)
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
           if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
           try { const done = await payroll.act(site, me, body); beat.at = 0; payroll.forget(me); menuCount.forget(me); return json(res, 200, done); }
@@ -6829,7 +6829,7 @@ http.createServer(async (req, res) => {
         if (url === '/api/workspaces') {                                                 // Workspaces: switch, make one, ask to join, let in, share a connection or take it back
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
           if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          // a team user added to a project or taken out of it is Payroll's (payroll.js), as the team is who a payroll pays
+          // a team user added to a project or taken out of it is Payroll's (apps/7687070.js), as the team is who a payroll pays
           try { return json(res, 200, body.do === 'team' ? await payroll.act(site, me, { do: 'team', project: body.workspace, person: body.person, on: body.on, confirmed: body.confirmed }) : await pms.workspaceDo(site, me, body)); }
           catch (e) {
             if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
@@ -6901,7 +6901,7 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
-        if (url === '/api/background/run' || url === '/api/background/pause') {      // a background job run once now, paused or set going again, by an administrator (jobs.js)
+        if (url === '/api/background/run' || url === '/api/background/pause') {      // a background job run once now, paused or set going again, by an administrator (apps/6172865.js)
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { return json(res, 200, await backgroundDo(site, me, body, url.endsWith('/run') ? 'run' : 'pause')); }
           catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
@@ -6943,7 +6943,7 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
-        if (url === '/api/fork/make') {                                              // a fork inside this database, under a postfix (fork.js): an administrator's, signed in on the site
+        if (url === '/api/fork/make') {                                              // a fork inside this database, under a postfix (apps/5705313.js): an administrator's, signed in on the site
           if (!me || me.viaKey || me.viaLoop) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           if (!isAdmin(me)) return json(res, 403, { ok: false, error: Sx('SayAForkInsideThisDatabaseIsMadeByAnAdministrat1h0e', "A fork inside this database is made by an administrator") });
           const made = await forkOf().inside({ postfix: body.postfix, domain: body.domain, handle: body.handle, name: body.name, email: body.email, phone: body.phone });
@@ -7002,7 +7002,7 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
-        if (url === '/api/reservations/new') {                                       // a booking made at the PMS: what would be made, and with `confirm` it is made (reserve.js)
+        if (url === '/api/reservations/new') {                                       // a booking made at the PMS: what would be made, and with `confirm` it is made (apps/3900264.reserve.js)
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { return json(res, 200, await reserve.make(site, me, body)); }
           catch (e) {
@@ -7020,9 +7020,9 @@ http.createServer(async (req, res) => {
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try {
             const done = await discover.step(site, me, body); beat.at = 0;
-            // an agreement this member signed, gone through to its end with this step, is whole from now: kept in their Drive and marked complete in Agreements (agreements.js)
+            // an agreement this member signed, gone through to its end with this step, is whole from now: kept in their Drive and marked complete in Agreements (apps/7660434.js)
             if (await agreements.settle(site, me).catch(e => { console.error('[agreements] an agreement was not settled for member ' + me.id + ': ' + quiet(e)); return 0; })) done.agreement = true;
-            // a part of the tree that makes a PayPal invoice, finished with this step: the invoice is made and sent (invoices.js).
+            // a part of the tree that makes a PayPal invoice, finished with this step: the invoice is made and sent (apps/43758.js).
             // What PayPal refuses is said to the member and never undoes the step, which is on the ledger already.
             const inv = await asApp('PayPalInvoice', () => invoices.after(site, me, body)).catch(e => { console.error('[invoice] not sent for member ' + me.id + ': ' + quiet(e)); return { held: Sx('SayYourInvoiceCouldNotBeSentJustNowYourAnswersA73cy', "Your invoice could not be sent just now: {}. Your answers are kept; go through this step again in a little while", String(e && e.message || e).slice(0, 200)) }; });
             if (inv) done.invoice = inv;
@@ -7168,7 +7168,7 @@ http.createServer(async (req, res) => {
           throw e;
         }
       }
-      if (name === 'taskmapper') {                                                    // Task Mapper: the checkouts of the Genie listings and their cleaning tasks (taskmapper.js; Shervin, 15 December 2026, 7:39 am)
+      if (name === 'taskmapper') {                                                    // Task Mapper: the checkouts of the Genie listings and their cleaning tasks (apps/7691979.js; Shervin, 15 December 2026, 7:39 am)
         if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
         try { return json(res, 200, await taskMapper.page(site, me, { days: arg('days') })); }
         catch (e) {

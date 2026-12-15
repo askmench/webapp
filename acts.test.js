@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert');
 const acts = require('./acts');
-const { PmsError } = require('./guesty');
+const { PmsError } = require('./apps/43017');
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
@@ -13,7 +13,7 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
 // A pretend ledger and connection code: member 1 made connection 50 (@Host, read and write) and connection 51 (@Code, read);
 // member 2 made connection 60. Post 900 names all three, and thing 70, which connection 50 keeps.
 // Connection 52 (@Tools, member 1's) is to an app that reads its actions from its service for each connection, as an
-// MCP server's tools are (mcpserver.js): post 902 names it, and post 903 names thing 71, a tool it keeps.
+// MCP server's tools are (apps/5707023.js): post 902 names it, and post 903 names thing 71, a tool it keeps.
 function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, down = false } = {}) {
   const ran = [], notes = [], logs = [], asked = []; let link = 1000;
   const TOOLS = [{ key: 'peek', name: 'peek', kind: 'PMSTools', takes: { 'at?': 'what to look at' }, tells: 'Look, and change nothing.', run: async (client, given) => { ran.push(['peek', given]); return { answered: 'saw ' + (given.at || 'it') }; } },
@@ -29,7 +29,7 @@ function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, do
     52: { id: 52, handle: 'Tools', creator: 1, site: 2738, adapter: tools } };
   const q = async (sql, args) => {
     if (/FROM mench\.links l WHERE l\.post_in = \$1/.test(sql)) return args[0] === 900 ? [{ id: 50 }, { id: 51 }, { id: 60 }, { id: 70 }, { id: 999 }] : args[0] === 901 ? [{ id: 70 }] : args[0] === 902 ? [{ id: 52 }] : args[0] === 903 ? [{ id: 71 }] : args[0] === 904 ? [{ id: 71 }, { id: 52 }] : [];
-    // a thing is under the connection that brought it in, by a link that connection wrote itself (pmsimport.js); or under one its member placed it under
+    // a thing is under the connection that brought it in, by a link that connection wrote itself (apps/3900164.pmsimport.js); or under one its member placed it under
     if (/l\.user_out = \$1 AND l\.type = \$2 AND \(l\.creator = l\.user_in OR l\.creator = \$3\)/.test(sql)) return args[0] === 70 ? [{ id: 12 }, { id: 50 }] : args[0] === 71 ? [{ id: 52 }] : [];
     if (/FROM mench\.users WHERE id = \$1/.test(sql)) return [{ id: args[0], handle: args[0] === 4000 ? 'AIActions' : args[0] === 3000 ? 'ModelX' : 'U' + args[0], name: 'Name ' + args[0] }];
     throw new Error('not asked for here: ' + sql.slice(0, 80));

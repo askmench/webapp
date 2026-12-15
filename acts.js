@@ -1,11 +1,11 @@
 // AI actions (Shervin, 9 December 2026, 11:03 pm): an AI app a member asks in a post acts through the apps that member
-// connected. render.js and github.js know how each service is asked and what may be done there; pms.js keeps the
+// connected. apps/5700030.js and apps/3303.js know how each service is asked and what may be done there; apps/3900164.js keeps the
 // connection; ai.js asks the model; this file is everything in between, and has no table of its own.
 //
 //   who            the member who made the connection, and nobody else: a post acts through a connection only when
 //                  its writer is that member. The post names the connection (or something it keeps) and an AI app the
 //                  member has given their own key. Mench pays for no AI: every question of every round is the member's
-//   what it may    what the member said the connection may do with that kind of thing, as for every connection (pms.js):
+//   what it may    what the member said the connection may do with that kind of thing, as for every connection (apps/3900164.js):
 //                  at none nothing is offered, at read the model reads, at read and write it may also propose a change
 //   reading        is done at once. The model answers with the actions it wants in place of its answer; each is
 //                  carried out, what it found is put before the model, and it is asked again: a few rounds at most,
@@ -18,18 +18,18 @@
 //                  site: never through an API key, an agent or a schedule. Approved, it is carried out with the
 //                  connection's credentials, and the note is replaced by what came of it: carried out, or not
 //                  taken by the service, with what it said. A proposal is carried out once, and only while the service
-//                  still holds what it was shown against (github.js)
-//   secrets        nothing here opens a credential: pms.js hands this file a way to ask. A service's secret values (an
-//                  environment variable's) never reach this file at all (render.js)
-//   an app's own   actions are written in its file (render.js, github.js). An MCP server's are its tools, which differ
+//                  still holds what it was shown against (apps/3303.js)
+//   secrets        nothing here opens a credential: apps/3900164.js hands this file a way to ask. A service's secret values (an
+//                  environment variable's) never reach this file at all (apps/5700030.js)
+//   an app's own   actions are written in its file (apps/5700030.js, apps/3303.js). An MCP server's are its tools, which differ
 //                  from one connection to the next: its app reads them from the server when a post asks (`actsFor`,
-//                  mcpserver.js). A post that names tools a connection keeps is offered those tools and no others
+//                  apps/5707023.js). A post that names tools a connection keeps is offered those tools and no others
 //   what a model is told   stays in the code, not on the ledger: a reworded instruction changes what a model does. So what
 //                  an action found is handed to it under `problem` and `mind`, names the words tool does not take for
 //                  something said to a person (tools/words.js)
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
-const { PmsError } = require('./guesty');
+const { PmsError } = require('./apps/43017');
 
 const LIST = 'pmsactions', INCLUDE = 4230, N = Number;
 const STATE = { waiting: 1, done: 2, refused: 3, declined: 4 };
@@ -68,7 +68,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     const out = new Map();
     for (const { id } of refs) {
       let r = await pms.reach(N(id)).catch(() => null), thing = 0;
-      if (!r) {      // not a connection: something one keeps. An import places what it brings in under its connection, in the connection's own name (pmsimport.js); a member may place something under a connection of theirs too
+      if (!r) {      // not a connection: something one keeps. An import places what it brings in under its connection, in the connection's own name (apps/3900164.pmsimport.js); a member may place something under a connection of theirs too
         const over = await q(`SELECT DISTINCT l.user_in AS id FROM mench.links l WHERE l.user_out = $1 AND l.type = $2 AND (l.creator = l.user_in OR l.creator = $3) AND l.user_in <> l.user_out AND ${LIVE('l')} LIMIT 12`, [N(id), INCLUDE, N(me.id)]);
         for (const o of over) { r = await pms.reach(N(o.id)).catch(() => null); if (r) { thing = N(id); break; } }
       }

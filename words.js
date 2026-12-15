@@ -69,18 +69,23 @@ function parts(src) {
 const ROOT = { handle: 'Words', name: 'Words', cover: 'far fa-quote-left', by: 'Shervin', under: ['Interface'],
   bio: 'Every text the site writes in its own words: labels, headings, sentences and messages. Each is a user, listed under the part of the site it is written in. Rename one here and the site says the new words; {} in a name is where a value goes.' };
 const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
-// The sources the site writes its own texts in: the page first, then every source of the server, by name. Each is
-// { file, src, server }. Tests and this file's own kind (the two that define the calls) are not among them.
+// The sources the site writes its own texts in: the page first, then every source of the server: server.js, the shared
+// ones by name, then each app's own (apps/, named by the id of the app's user). Each is { file, src, server }. Tests,
+// what an app sends to the browser (.page.js, .browser.js) and this file's own kind (the two that define the calls) are
+// not among them.
+const APP_SOURCE = /^\d+(\.(?!(?:test|page|browser)\.js$)[a-z0-9]+)?\.js$/;
 function sources(root) {
   const fs = require('fs'), path = require('path'), read = file => fs.readFileSync(path.join(root, file), 'utf8');
-  const server = fs.readdirSync(root).filter(f => /^[a-z0-9]+\.js$/.test(f) && !/^(words|say)\.js$/.test(f)).sort((a, b) => (b === 'server.js') - (a === 'server.js') || (a < b ? -1 : 1));
-  return [{ file: 'web/app.js', src: read('web/app.js'), server: false }, ...server.map(file => ({ file, src: read(file), server: true }))];
+  const shared = fs.readdirSync(root).filter(f => /^[a-z0-9]+\.js$/.test(f) && !/^(words|say)\.js$/.test(f)).sort((a, b) => (b === 'server.js') - (a === 'server.js') || (a < b ? -1 : 1));
+  const apps = fs.existsSync(path.join(root, 'apps')) ? fs.readdirSync(path.join(root, 'apps')).filter(f => APP_SOURCE.test(f)).sort().map(f => 'apps/' + f) : [];
+  return [{ file: 'web/app.js', src: read('web/app.js'), server: false }, ...[...shared, ...apps].map(file => ({ file, src: read(file), server: true }))];
 }
 // The part of the site a source of the server answers for. Its texts are listed under "what the server answers", those
-// of a file with a subject of its own under that subject.
-const SERVER_ABOUT = { publish: 'writing a post', manage: 'managing', tasks: 'tasks', social: 'likes, saves and follows', ai: 'AI apps', discover: 'focus', media: 'photos and videos', profiles: 'profiles',
-  pms: 'connectors', pmsimport: 'connectors', guesty: 'connectors', pricelabs: 'connectors', pmsmodel: 'connectors', connectors: 'connectors', apiv1: 'the API', mcp: 'AI agents', oauth: 'AI agents', agents: 'AI agents',
-  notify: 'notifications', calendar: 'the calendar', health: 'test cases', cron: 'loops', fonts: 'fonts and sizes', ranges: 'ranges of time', mail: 'email', leftmenu: 'the left menu', relaunch: 'the relaunch' };
+// of a file with a subject of its own under that subject. A file of apps/ is named here as it is there: the id of its
+// app, and the part of the app it is when it is not the app's own module.
+const SERVER_ABOUT = { publish: 'writing a post', manage: 'managing', '3897375': 'tasks', social: 'likes, saves and follows', ai: 'AI apps', '44328': 'focus', media: 'photos and videos', profiles: 'profiles',
+  '3900164': 'connectors', '3900164.pmsimport': 'connectors', '43017': 'connectors', '3904545': 'connectors', '3900164.pmsmodel': 'connectors', '3900164.connectors': 'connectors', '3901682': 'the API', mcp: 'AI agents', oauth: 'AI agents', '3467947': 'AI agents',
+  '3898351': 'notifications', '44349': 'the calendar', '3904955': 'test cases', '3904406.cron': 'loops', fonts: 'fonts and sizes', ranges: 'ranges of time', mail: 'email', leftmenu: 'the left menu', '5701822': 'the relaunch' };
 const serverPart = file => { const about = SERVER_ABOUT[String(file).replace(/^.*\//, '').replace(/\.js$/, '')]; return 'what the server answers' + (about ? ' about ' + about : ''); };
 function want(sources) {
   const lists = new Map(), words = new Map();

@@ -941,7 +941,7 @@
      A task is a post that references @todo. This page lists the member's tasks (the ones they wrote, the ones that name
      them, and the ones in their workspaces) by when they are due, with the workspaces to filter by on the left. A task
      opens in a window: its words, its steps (the posts it leads to) to check off, its comments and its history. Its state
-     and every check are links on the ledger, written by whoever set them (tasks.js). */
+     and every check are links on the ledger, written by whoever set them (apps/3897375.js). */
   const T_STATES = ['Pending', 'Working', 'Finished', 'Cancelled'];
   // TODO's groups, in this order (Shervin, 8 December): what is overdue, today, tomorrow, the rest of this week to Sunday,
   // next week (Monday to Sunday), anything later, and what has no due date
@@ -1325,7 +1325,7 @@
   // A step that asks something (photos, a choice, words), answered right in the checklist (Shervin, 14 December 2026, 3:15 pm:
   // the cleaner's guest review first, "photos are a must"). What the step asks comes with it from the server (s.ask); what
   // is chosen, written and sent waits here, by task and step, until it is sent, so the window can be drawn again meanwhile.
-  // Sent, it is one comment on the task, and the step is checked (tasks.js, answer).
+  // Sent, it is one comment on the task, and the step is checked (apps/3897375.js, answer).
   const TANS = new Map();
   const tansKey = s => String(s.in || '') + ':' + String(s.hashtag).toLowerCase();
   const tansOf = key => { if (!TANS.has(key)) TANS.set(key, { files: [], picks: [], details: {}, value: '', busy: 0 }); return TANS.get(key); };
@@ -1409,7 +1409,7 @@
       return false;
     }
     if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); await taskAfter(); return false; }
-    // what is above a step follows it (tasks.js): an area once its items are done, the task once its areas are
+    // what is above a step follows it (apps/3897375.js): an area once its items are done, the task once its areas are
     const named = h => { const c = tk.cur, s = c && (c.hashtag.toLowerCase() === h.toLowerCase() ? c : (c.steps || []).find(x => x.hashtag.toLowerCase() === h.toLowerCase())); return s && s.title ? s.title : '#' + h; };
     if (r.closed) toast(r.closed.length === 1 ? Tx('SayIsFinishedAsWellEverythingUnderItIsDone1a09', "{} is finished as well: everything under it is done", named(r.closed[0])) : Tx('SayFinishedAsWellSinceEverythingUnderThemIsDone8arr', "Finished as well, since everything under them is done: {}", r.closed.map(named).join(', ')));
     else if (r.opened) toast(r.opened.length === 1 ? Tx('SayIsOpenAgain78cv', "{} is open again", named(r.opened[0])) : Tx('SayOpenAgain92x3', "Open again: {}", r.opened.map(named).join(', ')));
@@ -5886,7 +5886,7 @@
      that is already here: one post fills the screen, a swipe up (or ↓, or the button) goes on, a swipe down goes back.
      A post that asks something is answered where it stands. The way through follows the answers: a choice leads to what
      was picked, and what the other posts lead to waits its turn, in the author's order. A member's steps and answers are
-     written to the ledger as they go (see discover.js); at the end the reader is back on the page they started from.
+     written to the ledger as they go (see apps/44328.js); at the end the reader is back on the page they started from.
      It is a way of reading, not a page: it has no address of its own. */
   const fx = { box: null, data: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, wheelAt: 0, y0: null, bill: null };
   const fxCur = () => fx.path[fx.path.length - 1];
@@ -5941,7 +5941,7 @@
   /* A signature (Shervin, 12 December 2026, 4:13 pm): a post that references @AgreementSign asks whoever walks through it to
      sign. The full name is written and shown as a signature, or the signature is drawn by hand in the box; either way the
      terms of signing are agreed to first. What is kept is the name and, for a drawn one, the strokes of the pen on a sheet
-     of 600 by 200 (agreements.js): no picture is made of it. */
+     of 600 by 200 (apps/7660434.js): no picture is made of it. */
   const SIG = { w: 600, h: 200, most: 4400, strokes: [], pen: null };
   const SIG_OK = /^(?:M\d{1,3} \d{1,3}(?:L\d{1,3} \d{1,3})*){1,200}$/;
   const sigParse = v => { const t = String(v || ''), at = t.indexOf('\n'), rest = at < 0 ? '' : t.slice(at + 1).trim(); return { name: (at < 0 ? t : t.slice(0, at)).trim(), drawn: SIG_OK.test(rest) ? rest : '' }; };
@@ -6423,11 +6423,11 @@
   });
   const rcLine = x => '<li class="' + x.kind + '"><a href="' + (x.kind === 'user' ? '/@' + esc(x.handle) : '/' + esc(x.hashtag)) + '">' + (x.kind === 'user' ? avatar(x) + '<span>' + esc(x.name) + '</span>' : '<span>' + esc(x.line) + '</span>') + '<time class="dim">' + (x.at ? ago(x.at) : '') + '</time></a></li>';
   /* Drive (Shervin, 12 December 2026, 4:08 pm): a member's files and the sheets, documents and presentations they opened of
-     a post, read from the ledger (drive.js). A post opened with one of those apps shows that shortcut under it from then
+     a post, read from the ledger (apps/5990204.js). A post opened with one of those apps shows that shortcut under it from then
      on, for everyone who can open the post; a signed-in member is also offered the ones not opened yet, more quietly, and
      opening one is what writes it. The apps are named and drawn by their own users on the ledger. */
   /* Agreements (Shervin, 12 December 2026, 4:13 pm): the posts of the member that ask for a signature, with every signature
-     collected on each, and what the member signed themselves, read from the ledger (agreements.js). A post that asks for a
+     collected on each, and what the member signed themselves, read from the ledger (apps/7660434.js). A post that asks for a
      signature says so under its words: signed or not for its reader, and how many signed for who manages it. */
   const agrWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
   const agrBar = p => { const a = p.agreement; if (!a) return '';
@@ -7188,7 +7188,7 @@
     },
     /* The API (Shervin, 8 December): a member's own keys, and every endpoint the API answers at. Every word here is the name
        or the description of a user on the ledger: the endpoints, what a key may do, the use cases and the page's own
-       sentences (apiv1.js says what each is born as). {} in a sentence is where a value goes. */
+       sentences (apps/3901682.js says what each is born as). {} in a sentence is where a value goes. */
     async api() {
       document.title = W('API') + ' | ' + SITE.name;
       const [d, mine] = await Promise.all([get('/api/apidocs'), ME ? get('/api/keys') : null]);
@@ -8736,7 +8736,7 @@
     }
   });
 
-  /* Genie Billing (Shervin, 11 December, 7:02 pm; geniebilling.js). For the company chosen: last month, this month and
+  /* Genie Billing (Shervin, 11 December, 7:02 pm; apps/5733853.js). For the company chosen: last month, this month and
      next, each as what Genie charges and on what income; the rate; each property with its share of this month; the cards
      it is charged to, kept at Stripe, the default first and the backups after it; and its invoices, a row each with what
      came of it. Adding a card opens Stripe's own page: no card number is ever typed on Mench. */
@@ -8831,7 +8831,7 @@
     toast(on ? Tx('SayAutomaticChargingIsOn', "Automatic charging is on") : Tx('SayAutomaticChargingIsOff', "Automatic charging is off")); render();
   });
 
-  /* Payroll (Shervin, 14 December 2026, 4:37 and 4:44 pm; payroll.js): each project's payroll, period by period. It opens on the
+  /* Payroll (Shervin, 14 December 2026, 4:37 and 4:44 pm; apps/7687070.js): each project's payroll, period by period. It opens on the
      current period by the project's settings; each period is added by hand, or by a loop that references @PayrollNextPeriod.
      Three tabs: the payroll itself, its team members (their rate and rent), and the tasks it is made of, totalled by person
      or by task group. */
@@ -8974,14 +8974,14 @@
     toast(body.do === 'settings' ? Tx('SaySaved', "Saved") : Tx('SayAdded', "Added")); render();
   });
 
-  /* Projects (Shervin, 11 December, 6:57 pm; pms.js; born @Workspaces). The projects a member belongs to, their personal one
+  /* Projects (Shervin, 11 December, 6:57 pm; apps/3900164.js; born @Workspaces). The projects a member belongs to, their personal one
      first: making one, asking to join one, letting in who asked, and which projects each of their connections belongs to.
      14 December 2026, 1:37 am: no project is "in use" any more ("Remove that functionality entirely, and instead just have a
      list of projects that I can add and choose from ... list all the projects in a tight, neat way"). A connection is given
      its projects when it is made, and here after; everyone in a project reads what its connections bring in. */
   const ws = { find: '', open: '' };
   const wsOthers = new Map();      // by project: the team users it could take (the one Add box looks a name up among them)
-  // One project's settings and people (pms.js project, payroll.js projectView). Who runs it changes them; everyone in it sees them.
+  // One project's settings and people (apps/3900164.js project, apps/7687070.js projectView). Who runs it changes them; everyone in it sees them.
   function wsPanel(p) {
     if (!p) return '<div class="wspanel"><p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p></div>';
     if (!p.ok) return '<div class="wspanel"><p class="bad">' + esc(p.error || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")) + '</p></div>';
@@ -9295,7 +9295,7 @@
   document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-lc]')) { e.preventDefault(); lcOpen(e.target.dataset.lc); } });
   document.addEventListener('input', e => { if (e.target.id !== 'lcq') return; lc.q = e.target.value.trim(); lcRedraw(); });
 
-  /* Task Mapper (Shervin, 15 December 2026, 7:39 am; taskmapper.js): "map all the tasks of the checkout cleaning jobs of all
+  /* Task Mapper (Shervin, 15 December 2026, 7:39 am; apps/7691979.js): "map all the tasks of the checkout cleaning jobs of all
      the reservations that have been imported by PMS connections that have Genie activated". At the top, every checkout of
      the listings Genie is on for, the soonest first, beside its cleaning task: the reservation opens in its window, and the
      task in the task's, each a press away, with when the task was made on Mench, its state and its people, and how the
@@ -9825,7 +9825,7 @@
   });
 
   /* All Models, the index (Shervin, 9 December, 11:09 pm): every model on Mench in one table, ranked by total score,
-     open to everyone. What is known of each is read from the ledger (models.js); Artificial Analysis and Arena are named
+     open to everyone. What is known of each is read from the ledger (apps/3895802.js); Artificial Analysis and Arena are named
      as the sources. An administrator connects the Artificial Analysis key here, and can have the sources read again. */
   const am = { sort: 'score', dir: -1, maker: '', data: null };
   // Artificial Analysis's three (Shervin, 14 December 2026, 12:07 am): "the intelligence score, the time per task score, the
@@ -9848,13 +9848,13 @@
   };
   const amSecs = v => v === null || v === undefined ? '–' : v >= 100 ? Math.round(v) + ' s' : (Math.round(v * 10) / 10) + ' s';
   const amCost = v => v === null || v === undefined ? '–' : '$' + (v >= 1 ? Math.round(v * 100) / 100 : v >= 0.01 ? Math.round(v * 1000) / 1000 : Math.round(v * 10000) / 10000);
-  /* Relaunch: the briefing for whoever joins the work, as the server wrote it (relaunch.js) */
+  /* Relaunch: the briefing for whoever joins the work, as the server wrote it (apps/5701822.js) */
   views.relaunch = async () => {
     document.title = W('Relaunch') + ' | ' + SITE.name;
     const r = await get('/api/relaunch');
     return appHead('Relaunch', '<a class="btn line small" href="' + esc(r.text) + '">' + icon('file-lines') + '<span>' + Hx('SayPlainText', "Plain text") + '</span></a>') + '<div class="relaunch">' + r.html + '</div>';
   };
-  // The fork (fork.js; Shervin, 10 December): a Mench of your own, from the open code and one file with the basic users
+  // The fork (apps/5705313.js; Shervin, 10 December): a Mench of your own, from the open code and one file with the basic users
   let forkLast = null;      // the fork just made, kept so the page still says it when it draws itself again
   const forkDone = r => '<div class="forkdone"><b>' + Hx('SayTheForkIsMade3qvz', "The fork {} is made", esc(r.postfix)) + '</b>'
       + '<ul><li>' + Hx('SayTables065b', "Tables: {}", '<code>' + esc(r.tables.join(', ')) + '</code>') + '</li>'
@@ -10115,7 +10115,7 @@
      into MENCH ... It would look at my current connections and see which agents I've already connected ... step-by-step
      instructions in each, and once I do that, I can easily upload the files there."
      The services stand in a list, the ones the member has connected first. Each opens on its own steps, then takes the
-     file. The file is read here, in the member's own browser (mydata.js): what is in it is said before anything is
+     file. The file is read here, in the member's own browser (apps/7663199.browser.js): what is in it is said before anything is
      written, and what is on the ledger already is passed over. Then it is sent a few conversations at a time, and the
      file itself is kept, sealed, in the member's Drive. Everything the page shows is drawn from `md`, since the page
      is drawn again each time the ledger moves, and it moves with every piece that is written. */
@@ -10638,7 +10638,7 @@
       + (k.perm === 'none' ? Hx('SayNotSynced', "Not synced") : pmsPace(k, c.calls && c.calls.on))
       + (k.n ? ' · ' + (k.opens ? '<button type="button" class="u" data-pmsbrowse="' + esc(c.handle) + '" data-kind="' + esc(k.handle) + '">' + Hx('SayOnTheLedger88kz', "{} on the ledger", n(k.n)) + '</button>' : Hx('SayOnTheLedger88kz', "{} on the ledger", n(k.n))) : '') + '</small></span>'
       + pmsPermPick(k, k.perm, 'data-pmsperm="' + esc(k.handle) + '"') + '</div>').join('') + '</div>';
-  // What a site itself sends goes through a connection it follows (Shervin, 12 December 2026; siteuses.js). An
+  // What a site itself sends goes through a connection it follows (Shervin, 12 December 2026; apps/3900164.siteuses.js). An
   // administrator sees, on a connection of Twilio, Amazon Web Services or PayPal that an administrator made, whether the
   // site they are on uses it, and says so there. Taking it back is asked once more.
   const pmsUseSays = (what, site) => what === 'texts' ? [Hx('SaySendsItsOwnTextsThroughThisConnectionSignInC2hwq', "{} sends its own texts through this connection: sign-in codes and notices.", site), Hx('SayCanSendItsOwnTextsThroughThisConnectionSignI1vrt', "{} can send its own texts through this connection: sign-in codes and notices.", site)]
@@ -12065,7 +12065,7 @@
   }
   if (autoEye) new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) autoWatch(n); }).observe(document.documentElement, { childList: true, subtree: true });
   // Someone new, once the code has shown the address is theirs: the rest of the profile, then the account.
-  // Signed in. A reader who was sent here on the way to an app beside this site (its address asks for a pass, see pass.js on
+  // Signed in. A reader who was sent here on the way to an app beside this site (its address asks for a pass, see apps/3895572.js on
   // the server) goes on to it; everyone else lands on their profile. Only this site's own pass address is followed.
   // A page of this site is followed too: the one a reader opened before being asked to sign in. Only an address on this
   // site, never the sign-in or sign-out page itself.
@@ -12214,7 +12214,7 @@
       const r = await post('/api/posts', { text: fullText(words), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(options ? { options, multi: !!draft.poll.multi } : {}) });
       if (!r.ok) { msg.textContent = r.error || Tx('SayThatWasNotPublished', "That was not published"); btn.disabled = false; return; }
       const saved = !!draft.edit, replied = draft.reply, was = draft.tag || '', win = $('wr'); draft = BLANK();
-      // an agent the post names that was not sent it (a2aout.js), and why: its connection may only be read, say
+      // an agent the post names that was not sent it (apps/5707369.a2aout.js), and why: its connection may only be read, say
       const notAsked = x => (x.held || []).slice(0, 3).map(h => Tx('SayWasNotAsked712c', ". @{} was not asked: {}", String(h.handle || ''), String(h.why || ''))).join('');
       if (win && win.open) { win.close();
         if (saved && was && decodeURIComponent(location.pathname.slice(1)).toLowerCase() === was.toLowerCase() && was.toLowerCase() !== r.hashtag.toLowerCase()) history.replaceState(null, '', '/' + r.hashtag + location.search);      // the page underneath is this post, under the hashtag it had

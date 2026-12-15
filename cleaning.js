@@ -7,7 +7,7 @@
 //   their items    one to-do for each thing to do in that area, the way it is done and what done looks like
 // The task references its areas and each area its items (#hashtags on lines of their own), so the task's window lists
 // all three levels, by whoever the task is given to, each check a chain with its own time. The cleaner checks off the
-// items alone: an area is checked off by itself once its items are, and the task once its areas are (tasks.js).
+// items alone: an area is checked off by itself once its items are, and the task once its areas are (apps/3897375.js).
 //
 // Every area and item references @todo and @ViewPerStart (Shervin, 10 December): each is a to-do, done again from every
 // start. A new cleaning is the task duplicated (its extended menu, Duplicate): only the task is a new post, which keeps the

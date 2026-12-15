@@ -11,7 +11,7 @@
 //                  finds that record again; and the mark by which a member is found from an email or an API key
 //     files        the key of a file of a limited post: the file store is a public bucket, so such a file is kept there
 //                  encrypted and handed only to a reader who may open the post (media.js)
-//     vault        the key of the credentials a member keeps (vault.js, 12 December 2026): each is locked before it is
+//     vault        the key of the credentials a member keeps (apps/5840354.js, 12 December 2026): each is locked before it is
 //                  written, so a copy of the database without this key opens none of them
 //
 // Where it is kept (Shervin, 12 December 2026). Until then it was row 0 of the table mench.keyring, and that table was
@@ -79,7 +79,7 @@ async function open(q, { given, mayMake = async () => true, temporary = false, l
 
 /* ---------- the fingerprint ---------- */
 // 63 bits of a keyed hash of a field and a text, kept in a link's num: the same text under the same field always gives the
-// same number. It is how a record an import brought in is found again (pmsimport.js), and how a member is found from the
+// same number. It is how a record an import brought in is found again (apps/3900164.pmsimport.js), and how a member is found from the
 // mark of an API key. It says "the same value" and nothing else; the value itself is on the ledger as it reads.
 const blind = (keys, field, text) => (crypto.createHmac('sha256', keys.index).update(field + ':' + text).digest().readBigUInt64BE(0) & 0x7fffffffffffffffn).toString();
 

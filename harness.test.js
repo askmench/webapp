@@ -1,7 +1,7 @@
 // The harness (harness.js): what it asks the ledger to hold, and what an answer says of a choice made for its member
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const harness = require('./harness'), route = require('./route');
+const harness = require('./harness'), route = require('./apps/5705432');
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 const DECIMAL = 4319, SINGLE = 33331, MULTI_CHOICE = 33332, PROFILES = 42145, FORM = 42179;

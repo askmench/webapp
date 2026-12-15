@@ -136,7 +136,7 @@ test('every text of the server names the user its text makes, and is read when i
     calls += found.length;
     assert.strictEqual(bad.length, 0, bad.length + ' texts in ' + file + ' were edited by hand, or written with no handle yet: run `node tools/words.js --fix`. The first: ' + (bad[0] ? JSON.stringify(bad[0].text.slice(0, 80)) : ''));
     assert.ok(found.every(c => c.fn === 'Sx'), file + ' writes its texts through Sx alone');
-    assert.ok(!found.length || /^const Sx = require\('\.\/say'\);/m.test(src), file + ' calls Sx and does not require ./say');
+    assert.ok(!found.length || /^const Sx = require\('\.\.?\/say'\);/m.test(src), file + ' calls Sx and does not require say.js');
     for (const c of found) assert.ok(!/[\r\n]/.test(c.text), 'a text of ' + file + ' runs over several lines, and would lose them once renamed: ' + JSON.stringify(c.text.slice(0, 60)));
   }
   assert.ok(calls > 800, 'the server writes its texts through Sx: ' + calls);
@@ -148,9 +148,9 @@ test('the texts of the server are listed under what the server answers, by subje
   assert.strictEqual(new Set(handles).size, handles.length, 'no handle twice, across the page and the server');
   for (const l of want.lists) assert.ok(/^[A-Za-z0-9]{1,55}$/.test(l.handle), l.handle + ' is a handle the ledger takes');
   assert.ok(lists.has('WordsWhatTheServerAnswers') && lists.has('WordsWhatTheServerAnswersAboutTasks') && lists.has('WordsWhatTheServerAnswersAboutConnectors') && lists.has('WordsWhatTheServerAnswersAboutTestCases'));
-  assert.strictEqual(words.serverPart('pricelabs.js'), words.serverPart('guesty.js'), 'the sources of one app are one list');
+  assert.strictEqual(words.serverPart('apps/3904545.js'), words.serverPart('apps/43017.js'), 'the sources of one app are one list');
   // a text the page and the server both write is one user, listed where it is written first
-  const both = words.want([{ file: 'web/app.js', src: `Tx('SaySignInFirst', "Sign in first")` }, { file: 'tasks.js', src: `Sx('SaySignInFirst', "Sign in first")` }]);
+  const both = words.want([{ file: 'web/app.js', src: `Tx('SaySignInFirst', "Sign in first")` }, { file: 'apps/3897375.js', src: `Sx('SaySignInFirst', "Sign in first")` }]);
   assert.strictEqual(both.words.length, 1); assert.ok(!/Server/.test(both.words[0].under[0][0]));
 });
 

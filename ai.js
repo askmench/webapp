@@ -23,7 +23,7 @@
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const { BORN, idsOf } = require('./born');                      // users this file knows by name are found by the handles they were born with
-const route = require('./route'), harness = require('./harness'), outbound = require('./outbound'), guardRules = require('./guard'), ranking = require('./rank'), replying = require('./replies');      // the harness (Shervin, 10 December): @Auto's rules, and the users a member's choices are kept under
+const route = require('./apps/5705432'), harness = require('./harness'), outbound = require('./outbound'), guardRules = require('./guard'), ranking = require('./rank'), replying = require('./replies');      // the harness (Shervin, 10 December): @Auto's rules, and the users a member's choices are kept under
 
 const ASKED = 'asked, with their own key';                  // what the line that names the asker says, on every post of an answer
 // Shared keys (Shervin, 10 December). When the key of a connection shared with a workspace paid, the asker's line says
@@ -1551,7 +1551,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
 
   /* ---------- a team (Shervin, 10 December): @AITeam ----------
      A post that references @AITeam and leads to other posts is worked on by a team. Each post it leads to is a part,
-     answered in a reply by the model the rules choose for that part (route.js, by the member's own choice of routing and
+     answered in a reply by the model the rules choose for that part (apps/5705432.js, by the member's own choice of routing and
      their budget for one answer): a light part goes to a low cost model, a heavy one to a strong one. Then the post
      itself is answered with every part's answer in view: by the AI app the post names beside @AITeam, or the model the
      rules choose. Nothing is asked of a model to split the work or to choose who does what: the parts are the posts the
@@ -1709,9 +1709,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return { steps: Math.min(N(is.steps), TEAM_MOST), mine, runs };
   }
 
-  // A2A agents (a2aout.js; Shervin, 10 December): a post that names an agent its writer connected is sent to that agent,
+  // A2A agents (apps/5707369.a2aout.js; Shervin, 10 December): a post that names an agent its writer connected is sent to that agent,
   // and what the agent answers is a post like any answer. No AI app is asked for it, and no token is spent.
-  const agentsOut = pms ? require('./a2aout')({ q, pool, pub, pms, idsOf, log, write: work => write(work), add: (...a) => add(...a), protocol: (...a) => protocol(...a), keepOf: (...a) => keepOf(...a), marks: () => marks(),
+  const agentsOut = pms ? require('./apps/5707369.a2aout')({ q, pool, pub, pms, idsOf, log, write: work => write(work), add: (...a) => add(...a), protocol: (...a) => protocol(...a), keepOf: (...a) => keepOf(...a), marks: () => marks(),
     guardOf: (...a) => guardOf(...a), spacesFor: (...a) => spacesFor(...a), failedAt: (...a) => failedAt(...a), mayAsk: me => within(asked, me.id, 60), openBody }) : null;
   /* ---------- a ranking (Shervin, 11 December): @AIRanking ----------
      "Because all these different models are trying to rank the same eight products, one of them would first go and
@@ -1999,7 +1999,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // @AITeam: the posts this one leads to are its parts (teamRun). In a post that leads nowhere it is one model, chosen as @Auto chooses.
     const boxApp = all.find(a => a.sandbox && refs.includes(a.id));      // @CodeSandbox: the answer may run code in its maker's own sandbox
     const teamApp = all.find(a => a.team && refs.includes(a.id)), parts = teamApp ? await teamParts(me, p) : [];
-    // @Auto: one model answers, chosen by fixed rules (route.js). The sandbox referenced alone, with no AI app, team, workflow
+    // @Auto: one model answers, chosen by fixed rules (apps/5705432.js). The sandbox referenced alone, with no AI app, team, workflow
     // or picture beside it, is the same: one model that can run code, chosen as @Auto chooses.
     const auto = all.find(a => a.auto && refs.includes(a.id)) || (teamApp && !parts.length && !ready.length ? teamApp : undefined)
       || (boxApp && !ready.length && !makers.length && !teamApp && !(flowApp && (refs.includes(flowApp.id) || above)) ? boxApp : undefined);
@@ -2357,7 +2357,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       out.failed.push({ app: app ? app.handle : '', appName: app ? app.name : '', model, version: v ? v.handle : '', name: v ? v.name : model, n }); }
     return out;
   }
-  // Every member's picks, by the version that wrote the answer: for the index of every model (models.js). Read at most once a minute.
+  // Every member's picks, by the version that wrote the answer: for the index of every model (apps/3895802.js). Read at most once a minute.
   let pickedAll = { at: 0, by: new Map() };
   async function picksAll() {
     if (Date.now() - pickedAll.at < 60000) return pickedAll.by;
@@ -2395,7 +2395,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     });
   }
 
-  /* ---------- the harness (harness.js, route.js; Shervin, 10 December) ----------
+  /* ---------- the harness (harness.js, apps/5705432.js; Shervin, 10 December) ----------
      Which model answers, what answers may cost, and who answers when an app cannot: each a choice its member makes under
      @AIHarness, read here from the links that place them under its options and fields, and each thing decided for them
      said on the answer it was decided for. Nothing below asks an AI anything. */
@@ -2551,7 +2551,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       answer: set.answer, loopEvery: set.loopEvery, rules,
       told: await brief.counts(me).catch(() => []) };      // what their AIs are told beyond a post: how many posts of each kind they wrote (brief.js)
   }
-  // each version's score, as All Models adds it up (models.js): asked for at most every ten minutes
+  // each version's score, as All Models adds it up (apps/3895802.js): asked for at most every ten minutes
   let rated = { at: 0, by: new Map() };
   async function ratings() {
     if (!scores || Date.now() - rated.at < 600000) return rated.by;
@@ -2633,7 +2633,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return { w, need: route.needs(asks, { videos, admin: !!me.admin }), est: route.estimate(w.weight, chars + (N(extra) || 0), files.length), tree: tree ? tree.posts : 0 };
   }
   // What these posts ask of the model that answers them: the AI commands they reference (harness.js ASKS), each by what
-  // route.js is told of it. { deep, quick, web, draws, films, names: { deep: 'Deep Thinking', ... } }. A part of a team
+  // apps/5705432.js is told of it. { deep, quick, web, draws, films, names: { deep: 'Deep Thinking', ... } }. A part of a team
   // and a step of a workflow are asked what their own post references and what the post above them does.
   async function askedBy(...posts) {
     const out = { names: {} }, ids = [...new Set(posts.map(x => N(x)).filter(Boolean))], cmds = ids.length ? (await apps()).filter(a => a.asks) : [];
@@ -3245,7 +3245,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return { text: said, hashtag: done.hashtag, id: N(done.id), by: { handle: by.handle, name: by.name || by.handle } };
   }
 
-  // One answer in a conversation a messaging connection carries on (messaging.js; Shervin, 9 December: an AI assistant
+  // One answer in a conversation a messaging connection carries on (apps/3541686.messaging.js; Shervin, 9 December: an AI assistant
   // answers a WhatsApp number). Asked of the AI app its member chose, with that member's own key: Mench pays for none.
   // Nothing is published here: the answer is handed back with the model's own user and the lines that say who asked and
   // what it took, and whoever sends it writes it as a post of the thread it answers. `app` is the app's handle.

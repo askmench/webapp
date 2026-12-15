@@ -18,7 +18,7 @@ const KINDS = { jpg: ['photo', 'image/jpeg'], png: ['photo', 'image/png'], gif: 
 // A recording arrives in the same containers as a video, so the sender says that it is a voice note; it is then kept and
 // served as sound.
 const VOICE = { webm: 'weba', mp4: 'm4a', mov: 'm4a' };
-// The file of an import (mydata.js; Shervin, 13 December 2026): what another AI service exported for its member, a .zip
+// The file of an import (apps/7663199.js; Shervin, 13 December 2026): what another AI service exported for its member, a .zip
 // or a .json. Taken only where the sender says that is what it is (takeData), kept only sealed, and never shown in a
 // post: nothing that takes a photo or a video takes one of these.
 const DATA = { zip: ['data', 'application/zip'], json: ['data', 'application/json'] };
@@ -228,7 +228,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     return store(await receive(req, voice), base, sealing);
   }
   // The file of an import, sent as the body of a request: kept sealed or not at all, and named by a fingerprint that says
-  // nothing about it. Only the server opens it, for the member whose import it is (mydata.js, fileMay).
+  // nothing about it. Only the server opens it, for the member whose import it is (apps/7663199.js, fileMay).
   async function takeData(req, base, sealing) {
     if (!isOn()) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
     if (!sealing) throw new Refuse(Sx('SayTheFileCouldNotBeKeptTryAgain61r9', "The file could not be kept. Try again"), 500);

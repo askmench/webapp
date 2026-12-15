@@ -69,7 +69,7 @@ const req = (body, headers = {}) => Object.assign(Readable.from([body]), { heade
   ok('a connection that names no bucket keeps no files', led.on === false);
   const both = require('./media.js')({ env: { AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test' }, store: () => conn });
   ok('and a key in the settings does not stand in where no connection keeps files', both.on === false && await both.where(name) === null);
-  // The file of an import (mydata.js; Shervin, 13 December 2026): a .zip or a .json another AI service exported. Taken only
+  // The file of an import (apps/7663199.js; Shervin, 13 December 2026): a .zip or a .json another AI service exported. Taken only
   // where it is sent as one, kept sealed or not at all, and never by what takes a photo or a video.
   {
   const sealing = { name: sha => crypto.createHash('sha256').update('name:' + sha).digest('hex'), key: name => crypto.createHash('sha256').update('key:' + name).digest() };

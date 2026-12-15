@@ -15,7 +15,7 @@
 // the same post in every template that has it (Shervin: reuse users and posts whenever possible), so editing it changes
 // it everywhere. Every step is a to-do done again from every start (@todo, @ViewPerStart): a new cleaning is the template
 // duplicated, and each check and answer is kept in that cleaning. What a step asks (photos, a choice, words) is answered in
-// the task's checklist and kept as a comment on the task (tasks.js, answer); the photos a step asks for at least are said
+// the task's checklist and kept as a comment on the task (apps/3897375.js, answer); the photos a step asks for at least are said
 // by @MinFileCount and a number on its line.
 //
 // Another property type is one more entry in UNITS (written as a CAD and a USD template); another shared step, one more
@@ -24,7 +24,7 @@
 'use strict';
 
 const TODO = ['todo', 'ViewPerStart'];
-// users known by id (the forms a step references: discover.js lists them)
+// users known by id (the forms a step references: apps/44328.js lists them)
 const IDS = { FileUpload: 7637, Required: 28239, SingleChoice: 6684, MultipleChoice: 7231, LongText: 6683 };
 
 // @MinFileCount: how many photos or videos a step that asks for files needs at least, a field of @FileUpload's settings

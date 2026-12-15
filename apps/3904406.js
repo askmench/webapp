@@ -1,0 +1,125 @@
+// App 3904406 on mench.com: Loops (@Loops), as it was named on 15 December 2026. Until then this file was loops.js.
+// Loop views (Shervin, 11 December 2026, 5:00 pm): "Every time a loop runs, a view needs to be generated, with the creator
+// of that view being whoever initiated the loop. It could be an app, a user, or a human, but the point is: for every
+// unique run of the loop, a view is generated. That view might have some metadata, or it might be just blank, meaning
+// that the loop was just checked but nothing was added. If the view is not blank, it has a value, meaning that something
+// was added. The value would hold the summary of what happened, so that we can go back in all the views and exactly see
+// the views that found something or changed something within that loop."
+//
+// A view is a link of the type @LoopRun, one of the @Views, at the loop's post. Who wrote it is who started that run:
+// the Loops app when its time came, the member who ran it by hand. Its number is the minute it ran in. Its value:
+//
+//   nothing           the run looked and found nothing to add or change
+//   words             what it added or changed
+//   "Not done: …"     the run could not do its work, and why: a run that failed is never read as "nothing new"
+//   "Under way: …"    a run while it goes: "started" from the moment it begins, then what it has done so far while a
+//                     connection is being updated. When it ends, the view is replaced by one of the three above (a new
+//                     link that voids this one), so a run is one view
+//   "Not done: cut off…"  a run whose server stopped while it ran: written in place of its unfinished view, and the run
+//                     is made again (so that minute has this view and the view of the run that was made again)
+//
+// This file is the words and the reading of them, with nothing of the server in it: server.js runs the loops.
+'use strict';
+
+const NOT_DONE = 'Not done: ', UNDER_WAY = 'Under way: ', BY_HAND = 'run by hand: ';
+// A run that begins when its time came says so at once (Shervin, 12 December, 4:47 pm: a loop cut off by a deploy is
+// known and run again): its view is "Under way: started" until its end replaces it. One that never ends, with nobody
+// running it, was cut off. What is written in its place begins with CUT: it says a run was cut off and is made again, not
+// how a run ended, so the minute is still owed its run. After being cut off too often the minute is left, said otherwise.
+// Only a run still at its first view is made again: see cutLate for one that was cut off later.
+const STARTED = UNDER_WAY + 'started', CUT = NOT_DONE + 'cut off';
+const cutOff = () => CUT + ': the server stopped while it was running (a deploy or a restart). It is run again';
+const leftCut = n => NOT_DONE + 'left after being cut off ' + n + ' times: the server stopped each time it ran. It runs again at its next time';
+const isCut = value => String(value == null ? '' : value).startsWith(CUT);
+const isStarted = value => String(value == null ? '' : value).trim() === STARTED;      // still at its first view: nothing it does was seen to be done
+const N = v => Number(v) || 0, many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
+
+// What one run came to. run: { asked: [handles of the AI apps that were asked],
+//   synced: [{ handle, started, said, sent, told: { state, made, changed, posts, chains, failed, bad: [kinds], error }, lost }],
+//   scouted: { found: [words], trouble: [words] }, why: what kept the whole run from happening, stopped: a rule of its writer's kept it from every AI }
+// → { value: null or the words, state: 'none' | 'found' | 'trouble' | 'open', found: [...], trouble: [...] }
+function outcome(run) {
+  const asked = run.asked || [], synced = run.synced || [], scouted = run.scouted || null, found = [], trouble = [], open = [];
+  if (asked.length) found.push('asked ' + asked.map(h => '@' + h).join(' '));
+  if (run.why) trouble.push(String(run.why));
+  for (const s of synced) {
+    const sent = N(s.sent) ? many(N(s.sent), 'change', 'changes') + ' sent' : '';
+    if (!s.started) { if (sent) found.push('@' + s.handle + ': ' + sent); trouble.push(s.said || '@' + s.handle + ' was not updated'); continue; }
+    if (!s.told) {
+      if (sent) found.push('@' + s.handle + ': ' + sent);
+      if (s.lost) trouble.push('@' + s.handle + ' did not say how its update ended'); else open.push('@' + s.handle);
+      continue;
+    }
+    const t = s.told, bad = (t.bad || []).slice(0, 6);
+    // what it wrote: records that are new or changed, messages brought in, changes sent out. What the source no longer lists ("gone") is
+    // counted on every run and written by none, so it is no change; chains written with none of these counted are said as chains
+    const bits = [N(t.made) ? N(t.made) + ' new' : '', N(t.changed) ? N(t.changed) + ' changed' : '', N(t.posts) ? many(N(t.posts), 'message', 'messages') : '', sent].filter(Boolean);
+    if (!bits.length && N(t.chains)) bits.push(many(N(t.chains), 'chain', 'chains') + ' written');
+    if (bits.length) found.push('@' + s.handle + ': ' + bits.join(', '));
+    if (t.state !== 'done' || N(t.failed) || bad.length) trouble.push('@' + s.handle + ' ' + (t.state === 'done' ? 'was updated in part' : t.state === 'stopped' ? 'was stopped' : 'failed')
+      + (N(t.failed) ? ', ' + N(t.failed) + ' not written' : '') + (bad.length ? ', not finished: ' + bad.join(', ') : '') + (t.error ? ' (' + String(t.error).slice(0, 160) + ')' : ''));
+  }
+  if (scouted) { found.push(...(scouted.found || [])); trouble.push(...(scouted.trouble || [])); }
+  for (const m of run.more || []) { found.push(...(m.found || [])); trouble.push(...(m.trouble || [])); }      // what a run did beyond its answers and connections (live ratings: server.js liveRatingsRun)
+  // what the run itself sent or changed beyond its answers (an email to the post's audience), and what it could not: each is said, so a view that did something is told from one that did nothing
+  found.push(...(run.did || [])); trouble.push(...(run.undone || []));
+  if (!asked.length && !synced.length && !scouted && !(run.more || []).length && !run.why && !(run.did || []).length) trouble.push(run.stopped ? 'nobody was asked: one of its writer\'s own rules keeps this post from every AI'
+    : 'nobody was asked: no AI app this post references is connected with its writer\'s key, and it names no connection of its writer');
+  const cut = s => s.length > 1500 ? s.slice(0, 1499) + '…' : s;
+  if (open.length) return { state: 'open', found, trouble, value: cut(UNDER_WAY + [...found, 'updating ' + open.join(' ')].join('; ')) };
+  if (!found.length && !trouble.length) return { state: 'none', found, trouble, value: null };
+  if (!found.length) return { state: 'trouble', found, trouble, value: cut(NOT_DONE + trouble.join('; ')) };
+  return { state: 'found', found, trouble, value: cut(found.join('; ') + (trouble.length ? '. ' + NOT_DONE + trouble.join('; ') : '')) };
+}
+
+// A view as it is read back: what it says and which of the four it is. Runs written before 11 December said everything
+// in words, whatever came of it ("no new model at …", "@X updated: 0 new, 0 changed, …"); they are read by those words.
+function read(value) {
+  const all = String(value == null ? '' : value).trim(), hand = all.startsWith(BY_HAND), said = hand ? all.slice(BY_HAND.length).trim() : all;
+  const as = (state, more) => ({ state, said, hand, ...more });
+  if (!said) return as('none');
+  if (said.startsWith(NOT_DONE)) return as('trouble', { said: said.slice(NOT_DONE.length) });
+  if (said.startsWith(UNDER_WAY)) return as('open', { said: said.slice(UNDER_WAY.length) });
+  if (/^nobody was asked/.test(said) || /^new models were not looked for/.test(said)) return as('trouble');
+  if (/^@\S+ was not updated: /.test(said)) return as('trouble', { old: true });                     // a connection that could not be started, with whatever else that run began
+  if (/^(updating @\S+(; )?)+$/.test(said)) return as('none', { old: true });                      // the start of an update, whose end was a line of its own
+  const m = /^@\S+ (updated|stopped|failed): (\d+) new, (\d+) changed(?:, (\d+) gone)?/.exec(said);
+  if (m) return as(m[1] !== 'done' && m[1] !== 'updated' ? 'trouble' : N(m[2]) + N(m[3]) + N(m[4]) ? 'found' : 'none', { old: true });
+  if (/^no new model/.test(said)) return as(/taken off its list|index: [1-9]\d* facts written/.test(said) ? 'found' : 'none', { old: true });
+  return as('found');
+}
+
+// How many of a loop's views found or changed something, and how many could not do their work, among the values of its
+// views that say anything (a blank view is counted by the database)
+function tally(values) {
+  const out = { found: 0, trouble: 0, open: 0, none: 0 };
+  for (const v of values) out[read(v).state]++;
+  return out;
+}
+
+// A run cut off after its first view. It had said what it had done so far: "Under way: asked @Claude; updating @GuestyCanada"
+// (its connections were still being updated when the server stopped), or "Under way: asked @Claude; emailed 7 members: …"
+// (the email had gone out and the run had not ended). It is not made again: the AI apps would answer twice and the email
+// would go out twice. An update that was cut short is taken up again by Connectors itself. What is written in place of the
+// unfinished view keeps what the run had done, and says what was not seen or not done.
+function cutLate(value) {
+  // (the connections still being updated are the last thing an unfinished view names: "…; updating @A @B", see outcome)
+  const parts = read(value).said.split('; '), up = /^updating (@\S+(?: @\S+)*)$/.exec(parts[parts.length - 1] || ''), did = (up ? parts.slice(0, -1) : parts).join('; ').trim(), who = up ? up[1] : '';
+  const lost = who ? who + ': the server stopped while ' + (who.includes(' ') ? 'they were' : 'it was') + ' being updated (a deploy or a restart), so how that ended was not seen here. The update is taken up again by itself'
+    : 'the server stopped before this run had ended (a deploy or a restart). What it had done is not done a second time';
+  const out = (did ? did + '. ' : '') + NOT_DONE + lost;
+  return out.length > 1500 ? out.slice(0, 1499) + '…' : out;
+}
+// what a run that goes on says it has done so far: its view until its end replaces it (see cutLate)
+const soFar = run => UNDER_WAY + [...((run.asked || []).length ? ['asked ' + run.asked.map(h => '@' + h).join(' ')] : []), ...(run.did || [])].join('; ');
+
+// Whether a loop's answer is emailed. Since 13 December 2026 the AI command @EmailAnswer asks for it (`referenced`: the
+// loop's post references it), and no word of a post does. A loop written before that user was could not reference it:
+// its post is older than the user (`post` < `mailer`, both numbers of the one ledger). Such a loop is read as it was
+// written, by the word "email" among its writer's own words (`words`), as every loop was until then, so that what a
+// member had already set up goes on as they set it up. A loop written since is asked by its reference alone.
+const EMAIL_WORD = /\be-?mail(s|ed|ing)?\b/i;
+const olderThan = (post, mailer) => N(post) > 0 && N(mailer) > 0 && N(post) < N(mailer);
+const emails = ({ referenced = false, post = 0, mailer = 0, words = '' } = {}) => !!referenced || (olderThan(post, mailer) && EMAIL_WORD.test(String(words || '')));
+
+module.exports = { NOT_DONE, UNDER_WAY, BY_HAND, STARTED, CUT, cutOff, leftCut, cutLate, soFar, isCut, isStarted, outcome, read, tally, emails, olderThan };

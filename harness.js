@@ -6,7 +6,7 @@
 // @Shervin (registry.model), found again by the handle it was born with, and his to rename, reorder or take away:
 //
 //   @Auto                   a user under @AIApps. A post that references it is answered by one model, chosen by fixed
-//                           rules among the AI apps its writer connected (route.js). Choosing spends no tokens
+//                           rules among the AI apps its writer connected (apps/5705432.js). Choosing spends no tokens
 //   @AIHarness              a profile, as every dynamic profile is (profiles.js): what a member is asked about how their
 //                           AI apps work for them. Its fields, each answered in the editor that draws every profile:
 //     @AIRouting            one choice: @RouteBalanced, @RouteLowestCost, @RouteBestQuality. The member is placed under one
@@ -223,7 +223,7 @@ const COMMANDS_FIRST = ['AIRanking', 'AITeam', 'AIWorkflow', 'CodeSandbox', 'Bat
 // Six more (Shervin, 13 December 2026, 4:11 pm): "Every time you have done this assignment of a logic to a keyword or a
 // phrase without indicating it as a Mench user ... create new users to identify that logic, to synchronize the backend
 // code and logic with the frontend chain through Mench users". Each stands where a test on the words of a post stood
-// until that day. The tests are gone (route.js, server.js loopBrief): the reference asks, and nothing else does.
+// until that day. The tests are gone (apps/5705432.js, server.js loopBrief): the reference asks, and nothing else does.
 //   @DeepThinking, @QuickAnswer            how heavy @Auto takes a post to be. Words such as analyze or translate decided it
 //   @WebSearch, @MakePicture, @MakeVideo   what the model @Auto chooses must be able to do. Words such as latest or draw decided it
 //   @EmailAnswer                           a loop's answer is emailed. The word email in the loop's own words decided it
@@ -326,8 +326,8 @@ function spec() {
   users.push({ ...FLOW, under: [[COMMANDS.handle, COMMANDS_FIRST.indexOf('AIWorkflow') + 1]] }, { ...FLOW_RUN });
   // Mench as an agent other agents call (a2a.js): the hidden link each message another agent sent leaves at the post it became
   users.push({ ...require('./a2a').TASK });
-  // and the other way (a2aout.js): the hidden link a message this site sent an agent leaves, at the post that asked and then at the answer
-  users.push({ ...require('./a2aout').RECORD });
+  // and the other way (apps/5707369.a2aout.js): the hidden link a message this site sent an agent leaves, at the post that asked and then at the answer
+  users.push({ ...require('./apps/5707369.a2aout').RECORD });
   // a ranking: one more user under @AIApps, and the list the things an AI makes for one are placed under
   users.push({ ...RANKING, under: [[COMMANDS.handle, COMMANDS_FIRST.indexOf('AIRanking') + 1]] }, { ...RANKED });
   // a team: one more user under @AIApps, beside @Auto and @Batch
@@ -346,7 +346,7 @@ function spec() {
 const BORN = { auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', picks: 'routemypicks', seconds: 'answerseconds', rounds: 'actionrounds', failed: 'failedanswer', bestAnswer: 'bestanswer', fallback: 'aifallback', fallbackOff: 'fallbackoff',
   day: 'aibudgetdaily', week: 'aibudgetweekly', month: 'aibudgetmonthly', alerts: 'aispendalerts', alertHalf: 'alertathalf', alert80: 'alertat80', alertSpent: 'alertatspent', appBudget: 'aiappbudget', modelBudget: 'aimodelbudget', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun',
   answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', delay5: 'delay5seconds', delay10: 'delay10seconds', delay30: 'delay30seconds', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun', sandbox: 'codesandbox', runs: 'coderuns', rank: 'airanking', things: 'rankedthings', lead: 'aiorchestrator', commands: 'aicommands', emails: 'emailanswer' };
-// what a post asks of the model that answers it, by the command it references: the handle a command was born with → what route.js is told
+// what a post asks of the model that answers it, by the command it references: the handle a command was born with → what apps/5705432.js is told
 const ASKS = Object.fromEntries(COMMANDS_MORE.filter(c => c.asks).map(c => [c.handle.toLowerCase(), c.asks]));
 
 /* ---------- what an answer says of a choice made for its member: each the value of a mention on its lead ---------- */

@@ -396,7 +396,7 @@ if (require.main === module) {
     if (edits.length || !server) console.log(file + ': ' + edits.length + ' texts written bare' + (server ? '' : ': ' + report.html + ' between tags, ' + report.attr + ' in attributes, ' + report.plain + ' handed to something that shows them') + '; ' + new Set(edits.map(e => e.text)).size + ' different');
     for (const [at, why, said] of report.skipped) console.log('  left as it is, line ' + lineOf(src, at) + ': ' + why + ' — ' + String(said).slice(0, 80));
     for (const [at, said] of report.early) console.log('  ' + file + ' line ' + lineOf(src, at) + ' is read once, when the file is loaded, and would never follow the ledger: ' + String(said).slice(0, 80));
-    if (server && words.calls(code).length && !/require\('\.\/say'\)/.test(code)) console.log('  ' + file + ' calls Sx and does not require ./say yet');
+    if (server && words.calls(code).length && !/require\('\.\.?\/say'\)/.test(code)) console.log('  ' + file + ' calls Sx and does not require say.js yet');
     if (arg === '--write') { if (code !== src) fs.writeFileSync(path.join(root, file), code); if (code !== src) console.log('  wrapped, ' + words.calls(code).length + ' calls now'); }
   }
   if (arg === '--list' || arg === '--loose' || arg === '--write') process.exit(0);

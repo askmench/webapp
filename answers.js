@@ -8,7 +8,7 @@
 // post."
 //
 // A post that asks for one written thing keeps its answer as it always did: the words themselves. A post that asks for
-// more than one keeps them together in the value of the member's link at the post (the link the walk writes, discover.js):
+// more than one keeps them together in the value of the member's link at the post (the link the walk writes, apps/44328.js):
 // one object, a part for each form, by what the form asks for:
 //
 //     ⁣{"text":"We arrive late","url":"https://example.com/booking","number":"3"}

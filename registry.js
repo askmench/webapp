@@ -417,7 +417,7 @@ WANT.push(
   { handle: 'ResumeLoop', name: 'Resume', cover: 'far fa-play', by: 'Shervin',
     bio: 'Sets a paused loop going again on its times.',
     under: [['Loops', 4]] });
-// Workspaces (Shervin, 11 December, 6:57 pm; pms.js): what was called a company is a workspace. Every member has their own,
+// Workspaces (Shervin, 11 December, 6:57 pm; apps/3900164.js): what was called a company is a workspace. Every member has their own,
 // personal workspace, the one they are in until they choose another; a connection is made for a workspace, and can be shared
 // with more than one, or taken back to its maker's own. The one a member is in decides what Listings, Reservations, Ratings,
 // Channels and Genie Billing show them. A workspace is a user placed under @Workspaces (or one a connection already imports
@@ -487,7 +487,7 @@ WANT.push(
     ['LicensePhone', 'Licensee Phone', 'far fa-phone', 'The license holder\'s phone for a listing\'s license: the value of a link from the listing to its license holder.'],
     ['LicenseSeen', 'License Seen Live', 'far fa-eye', 'What a loop that references @LiveRatings found of a listing\'s license numbers on its live page on a channel: a link from the listing to the channel, the numbers it looked for as its value and, as its number, 1 where the local one was there and 2 where the other was (3: both). Written again only when it changed.']
   ].map(([handle, name, cover, bio], i) => ({ handle, name, cover, by: 'Shervin', bio, under: [['Licenses', i + 1], 'Follows', 'HiddenTransaction'] })));
-// Task Mapper (Shervin, 15 December 2026, 7:39 am; taskmapper.js): "map all the tasks of the checkout cleaning jobs of all
+// Task Mapper (Shervin, 15 December 2026, 7:39 am; apps/7691979.js): "map all the tasks of the checkout cleaning jobs of all
 // the reservations that have been imported by PMS connections that have Genie activated ... the active checkouts ... at the
 // top of the page with their corresponding tasks ... At the bottom ... the corresponding tasks that have been created and
 // cancelled ... In this view, we would audit ... and make sure everything is as expected." It reads, and writes nothing.
@@ -508,7 +508,7 @@ WANT.push(
 // their custom calendar (such as which day of the week to start their calendar, etc.)." The views are users under
 // @CalendarViews and the settings users under @CalendarSettings, each with its choices under it, all under the app and
 // drawn in the order of their followers with their own names. A member's choice is a link from the choice to them, written
-// by them; with none, the first choice stands (calendar.js).
+// by them; with none, the first choice stands (apps/44349.js).
 WANT.push(
   { handle: 'CalendarViews', name: 'View', cover: 'far fa-table-cells', by: 'Shervin', bio: 'How Calendar lays out its days: a month, a week or one day.', under: [['calendar', 1]] },
   { handle: 'CalendarMonthView', name: 'Month', cover: 'far fa-calendar', by: 'Shervin', bio: 'A month at a time, each day a square with its events.', under: [['CalendarViews', 1]] },
@@ -529,7 +529,7 @@ WANT.push(
 // functionality ... a snooze option ... a flag option for every conversation to be set as priority ... a separate option to
 // be starred ... generate conversation summary ... show translation ... read functionality ... assign a conversation to a
 // specific team user that's activated on Genie". The menus are users under @Messages, drawn in their followers' order
-// with their own names; what a person marks is a link of a hidden type on the conversation's first post (inbox.js).
+// with their own names; what a person marks is a link of a hidden type on the conversation's first post (apps/3541686.js).
 WANT.push(
   { handle: 'MessagesSnoozed', name: 'Snoozed', cover: 'far fa-alarm-snooze', by: 'Shervin', bio: 'Conversations snoozed: done until the time they come back, then pending again, and unread.', under: [['MessagesStatus', 4]] },
   { handle: 'MessagesConversationMenu', name: 'Conversation menu', cover: 'far fa-bars', by: 'Shervin', bio: 'What can be done to a conversation, over it as it opens.', under: [['Messages', 5]] },
@@ -565,13 +565,13 @@ WANT.push(
 WANT.push({ handle: 'CheckoutCleaningSync', name: 'Checkout Cleaning Sync', cover: 'far fa-broom', by: 'Shervin',
   bio: 'Reference @CheckoutCleaningSync in a loop: each run, Mench reads the reservations checking out in the next 14 days at every listing whose PMS custom field Cleaning Task Template names a template, and keeps one cleaning task for each: a copy of the template, from 11:00 (or the guest\'s later checkout) to 16:00, private to the Cleaning Task Group and given to its cleaners, with the listing\'s Instructions Checkin and Instructions Cleaner. A cancelled or extended stay cancels its task, and a moved or late checkout moves it; the people it is given to are told why. No AI is asked for it.',
   under: [['Loops', 6]] });
-// Payroll (Shervin, 14 December 2026, 4:37 and 4:44 pm; payroll.js): "a new payroll app where the manager gets to set the
+// Payroll (Shervin, 14 December 2026, 4:37 and 4:44 pm; apps/7687070.js): "a new payroll app where the manager gets to set the
 // frequency of payroll ... Based on that payroll frequency, all the tasks would translate into payroll ... The Canadian
 // project would have their payroll, and the US project would have their payroll." A project's payroll settings are links
 // from the project of hidden types, written by whoever runs it; a period is a post that references @Payroll and the
 // project with its days; an expense or an adjustment is a reply to it. A project's default currency and language are
 // links from it under @ProjectCurrency and @ProjectLanguage; a team user added to its team by hand, or taken out, a link
-// under @ProjectTeamUser (pms.js, payroll.js).
+// under @ProjectTeamUser (apps/3900164.js, apps/7687070.js).
 WANT.push(
   { handle: 'Payroll', name: 'Payroll', cover: 'far fa-money-check-dollar', by: 'Shervin',
     bio: 'Each project\'s payroll, period by period: the tasks its people finished, at their fixed payout, the time they logged on the others at their hourly rate, the expenses and adjustments added, less their rent. Set how often it is paid and when, the rate and the rent of each person, and add each period, by hand or with a loop that references @PayrollNextPeriod. For who runs the project.',
@@ -600,7 +600,7 @@ WANT.push(
     ['ProjectCurrency', 'Project Currency', 'far fa-coins', 'A project\'s default currency: a link from the project to a currency under @Currency. The newest stands.'],
     ['ProjectLanguage', 'Project Language', 'far fa-language', 'A project\'s default language: a link from the project to a language. The newest stands.']
   ].map(([handle, name, cover, bio], i) => ({ handle, name, cover, by: 'Shervin', bio, under: [['Payroll', i + 7], 'Follows', 'HiddenTransaction'] })));
-// Genie Billing (Shervin, 11 December, 7:02 pm; billing.js, geniebilling.js, stripe.js): what each company owes for the
+// Genie Billing (Shervin, 11 December, 7:02 pm; apps/5733853.billing.js, apps/5733853.js, apps/20326.js): what each company owes for the
 // listings Genie works on, its cards kept at Stripe, its invoices and what was paid. The two rates are the numbers of their
 // links under @GenieBilling, in hundredths of a percent (150 is 1.5%): change the number and the rate follows.
 WANT.push(
@@ -645,7 +645,7 @@ WANT.push(
     bio: 'What a traditional property manager usually charges, as a share of a property\'s revenue: what Genie\'s commission is compared with. The value of its link under Talk To Genie.',
     under: [['TalkToGenieAI', null, '15%']] });
 
-// Ratings read for what lies behind them (Shervin, 11 December, 6:09 pm; ratings.js, ratingsread.js). The patterns a rating
+// Ratings read for what lies behind them (Shervin, 11 December, 6:09 pm; apps/3900252.ratings.js, apps/3900252.ratingsread.js). The patterns a rating
 // is mapped to are users the ledger lists under @RatingPatterns: place another there and it is offered like these. A task
 // suggested from a rating is a post that references @RatingTask, answers the rating, and names its pattern; a reason is
 // a link of the hidden type @RatingReason from the rating to its pattern, whose words are a private value.
@@ -654,7 +654,7 @@ WANT.push(
   { handle: 'RatingPatterns', name: 'Rating Patterns', cover: 'far fa-shapes', by: 'Shervin',
     bio: 'What lies behind a guest rating, as the patterns operators can act on: cleanliness, check-in, noise and the rest. Each is a user listed here; Ratings maps every rating it reads to them, so what costs points shows as a pattern and not one review at a time.',
     under: [['Channels', 1]] },
-  ...require('./ratings').PATTERNS.map((p, i) => ({ handle: p.handle, name: p.name, cover: PATTERN_COVERS[p.key] || '⭐', by: 'Shervin', bio: p.about, under: [['RatingPatterns', i + 1]] })),
+  ...require('./apps/3900252.ratings').PATTERNS.map((p, i) => ({ handle: p.handle, name: p.name, cover: PATTERN_COVERS[p.key] || '⭐', by: 'Shervin', bio: p.about, under: [['RatingPatterns', i + 1]] })),
   { handle: 'RatingTask', name: 'Suggested Task', cover: 'far fa-lightbulb', by: 'Shervin',
     bio: 'A task suggested from a guest rating: what to do so the next stay is a 10. A post that references this answers the rating it came from and names its pattern, its property, its reservation and its guest. It is only a suggestion until someone makes it a task.',
     under: [['Channels', 2]] },
@@ -737,15 +737,15 @@ WANT.push(
   { handle: 'ChannelAccepts', name: 'Channel Takes Only', cover: 'far fa-filter', by: 'Shervin',
     bio: 'The room types a channel takes: a link from the channel to each room type it accepts. A listing whose room type is none of them is not applicable on that channel by itself, and its cell in the Channels grid shows N/A, unless a member says it is applicable. Vrbo takes only entire homes, so a private room is N/A there.',
     under: [['ListingChannels', 4], 'Follows'] },
-  // Shervin, 10 December, 1:05 am: one public page to share with an AI that joins the work (relaunch.js)
+  // Shervin, 10 December, 1:05 am: one public page to share with an AI that joins the work (apps/5701822.js)
   { handle: 'Relaunch', name: 'Relaunch', cover: 'far fa-rocket-launch', by: 'Shervin',
     bio: 'A briefing for whoever joins the work, an AI or a person: what Mench is, the rules it is built by, how to read and write it, how private values are kept, what the connectors are and what is still open. Open to everyone, with nothing private in it. As plain text at /relaunch.md.',
     under: ['apps', 'InputsNothing'] },
-  // Shervin, 10 December, 1:05 pm and 4:20 pm: the fork, a basic Mench anyone can start their own from (fork.js)
+  // Shervin, 10 December, 1:05 pm and 4:20 pm: the fork, a basic Mench anyone can start their own from (apps/5705313.js)
   { handle: 'fork', name: 'Fork', cover: 'far fa-code-fork', by: 'Shervin',
     bio: 'Start a Mench of your own, on your own database and your own copy of the code: the open code on GitHub, and one file with the basic users every Mench needs, with their ids and names as they are here. No member, no post and no private value comes with it. Open to everyone.',
     under: ['apps', 'InputsNothing'] },
-  // Shervin, 9 December, 11:09 pm: @AllModels is the index of every model as well (models.js): what is known of each
+  // Shervin, 9 December, 11:09 pm: @AllModels is the index of every model as well (apps/3895802.js): what is known of each
   // version is a link to it from the user that names the measure, as its prices are; and the two sources it reads
   { handle: 'ArtificialAnalysis', name: 'Artificial Analysis', cover: 'far fa-chart-scatter', by: 'Shervin',
     bio: 'Independent benchmarks of AI models: the Intelligence Index, cost per task, latency and speed in the All Models index come from Artificial Analysis (artificialanalysis.ai), read every day with the free API key an administrator connected.',
@@ -818,8 +818,8 @@ WANT.push({ handle: 'MergedInto', name: 'Merged Into', cover: 'far fa-code-merge
 // change the user and a post that references it (linkvalues.js; the server asks again)
 WANT.push({ handle: 'MassEditLinks', name: 'Mass Edit Links', cover: 'far fa-pen-to-square', by: 'Shervin',
   bio: 'Every post that references this user, with the value written after it on its line: change them in one window and save them all. Each post is edited as you, and only the posts you may change are listed.', under: [12887] });
-// The API app, its lists, and every name on its page (Shervin, 8 December): what apiv1.js asks the ledger to hold.
-WANT.push(...require('./apiv1').SEED);
+// The API app, its lists, and every name on its page (Shervin, 8 December): what apps/3901682.js asks the ledger to hold.
+WANT.push(...require('./apps/3901682').SEED);
 WANT.push({ handle: 'Interface', name: 'Interface', cover: 'far fa-icons', by: 'Shervin',
   bio: 'What the site shows that is not a post or a user of its own: every icon it draws is a user listed here. Change a cover here and the icon changes on every page.', under: ['Legend'] },
   ...ICONS.map(([name, called], i) => ({ handle: iconHandle(name), name: called, cover: 'far fa-' + name, by: 'Shervin', bio: 'An icon of the site: its cover is the picture drawn.', under: [['Interface', i + 1]] })));
@@ -831,7 +831,7 @@ WANT.push({ handle: 'Interface', name: 'Interface', cover: 'far fa-icons', by: '
 //   @PMSConnections   every connection a member made: a connection is a user, and what it imports is written as that user
 //   @PMSCredentials   the fields a PMS asks for. A PMS lists the ones it needs (under itself), and what is typed is kept as a private value
 //   @PMSObjects       the kinds of things a PMS holds, in the order a preview reads them
-// A PMS this code can speak to is found by the handle it was born with (guesty.js for @Guesty).
+// A PMS this code can speak to is found by the handle it was born with (apps/43017.js for @Guesty).
 const PMS_LIST = [                                           // [handle, name, cover, what it is]
   ['Hostaway', 'Hostaway', '🏡', 'Vacation rental software and channel manager for professional short-term rental managers.'],
   ['Hospitable', 'Hospitable', '🏡', 'Short-term rental software for hosts and property managers: guest messaging, calendars and channels in one place.'],
@@ -897,7 +897,7 @@ const PMS_KINDS = [                                          // what a PMS holds
   ['PMSRepositories', 'Repositories', '📦', 'The repositories a code account can reach. Read brings them in and lets an AI app you ask read their code, branches, commits and pull requests. Read and write also lets it propose a commit, a branch or a pull request, made once you approve it.'],
   // AI tool apps (Shervin, 10 December): the tools of an MCP server a member connected
   ['PMSTools', 'Tools', '🧰', 'The tools a connected MCP server offers. Read brings them in and lets an AI app you ask call a tool its server says only reads. Read and write also lets it propose a call to any other tool, made once you approve it.'],
-  // the skills of an A2A agent a member connected (a2aagent.js; Shervin, 10 December)
+  // the skills of an A2A agent a member connected (apps/5707369.js; Shervin, 10 December)
   ['PMSAgentSkills', 'Agent Skills', '🧩', 'The skills a connected A2A agent says it has. Read brings them in. Read and write also lets you ask the agent: a post you write that names the connection is sent to it, and its answer is published under the post.'],
   // a listing's license, as its own setting of a connection (Shervin, 14 December 2026, 2:29 am): a part of each listing, read by itself
   // the fields an operator added to bookings, beside those on listings (Shervin, 14 December 2026): each its own setting of a connection
@@ -1001,8 +1001,8 @@ WANT.push(
     bio: 'The token a PMS gives a connection for a limited time. It is kept on the connection as a private value and used until it ends.', under: [['PMSCredentials', 3]] },
   ...PMS_LIST.map(([handle, name, cover, bio], i) => ({ handle, name, cover, bio, by: 'Shervin', under: [['PMSApps', i + 2]] })),
   ...PMS_KINDS.map(([handle, name, cover, bio], i) => ({ handle, name, cover, bio, by: 'Shervin', under: [['PMSObjects', i + 1]] })));
-// All AI Agents (Shervin, 8 December): the two ways an agent is connected, and where agents send a member back to (agents.js)
-WANT.push(...require('./agents').SEED);
+// All AI Agents (Shervin, 8 December): the two ways an agent is connected, and where agents send a member back to (apps/3467947.js)
+WANT.push(...require('./apps/3467947').SEED);
 WANT.push(...require('./mymenu').SEED);      // a member's own left menu on a site (Shervin, 11 December, 12:32 pm)
 // A user the ledger held already with nothing said about it, given its description once: only while it still has none, so
 // what anyone writes there afterwards stands. [handle, the description, who asked]
@@ -1054,7 +1054,7 @@ const PRIVATE = [...PMS_FIELDS.map(f => f[0]), 'ClientID', 'ClientSecret', 'AWSR
 // Shervin, 13 December 2026, 7:00 pm: no check in Tasks; a task is done by its status, and "the two statuses that would mark
 // a task as done are finished or cancelled ... map the done to those two statuses and use that user as your logical user to
 // track status, progress, and completion". Both are placed under @CompletedTasks (DONE), written as him: what DONE lists is
-// what done means (tasks.js, notify.js, the page). Cancelled first, so the newer, Finished, stands first among its followers.
+// what done means (apps/3897375.js, apps/3898351.js, the page). Cancelled first, so the newer, Finished, stands first among its followers.
 const DONE_STATES = [['CompletedTasks', 'Cancelled', 'Shervin'], ['CompletedTasks', 'Finished', 'Shervin']];
 const PLACE = [...KINDED, ...PRIVATE, ...DONE_STATES, ...['Listings', 'Reservations', 'Channels'].flatMap(h => [['apps', h, 'Shervin'], ['InputsNothing', h, 'Shervin'], ['RequireMemberApps', h, 'Shervin']]),      // apps over what PMS connections brought in (Shervin, 9 December, 9:35 pm)
   // Every view is an app (Shervin, 12 December, 12:10 pm). The four windows that write a post or a user were users already
@@ -1077,7 +1077,7 @@ const PLACE = [...KINDED, ...PRIVATE, ...DONE_STATES, ...['Listings', 'Reservati
   ['apps', 'IdeaEditor', 'Shervin'], ['apps', 'SourceEditor', 'Shervin'],
   ['chaintype', 'AppViewed', 'Shervin'], ['Follows', 'AppViewed', 'Shervin'], ['HiddenTransaction', 'AppViewed', 'Shervin'],
   ['apps', 'AllModels', 'Shervin'], ['InputsNothing', 'AllModels', 'Shervin'],      // the index of every model: a page of its own, open to everyone (9 December, 11:09 pm)
-  ['DynamicInputField', 'Appearance', 'Shervin'], ['RequireMemberApps', 'calendar', 'Shervin'], ['InputsNothing', 'calendar', 'Shervin'], ['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['FeaturedApps', 'tasks', 'Shervin'], ['RequireMemberApps', 'Messages', 'Shervin'], ...require('./agents').PLACE];      // and All AI Agents: a page of its own that asks for nothing, for members
+  ['DynamicInputField', 'Appearance', 'Shervin'], ['RequireMemberApps', 'calendar', 'Shervin'], ['InputsNothing', 'calendar', 'Shervin'], ['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['FeaturedApps', 'tasks', 'Shervin'], ['RequireMemberApps', 'Messages', 'Shervin'], ...require('./apps/3467947').PLACE];      // and All AI Agents: a page of its own that asks for nothing, for members
 
 // The first line of every version of every user that was ever written: "@handle". A handle found here has been held by
 // someone, whatever became of it since, so it is not made again.
@@ -1201,7 +1201,7 @@ async function place(pool, { domain, creator, pairs = PLACE, log = () => {} }) {
 // [the user the link is to, the user it is from, the type's born handle, who asked]. Shervin, 7 December: Superhost
 // Management's site leaves Saved, Feed and Apps out of its menu, by blocking them as its own user.
 // Shervin, 8 December: Talk To Genie's site keeps PMS Importer in its menu, by following it as its own user. What is
-// brought in through PMS Importer there is placed under @TalkToGenieAI (pms.js).
+// brought in through PMS Importer there is placed under @TalkToGenieAI (apps/3900164.js).
 const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'SuperhostManagement', 'Block', 'Shervin'], ['apps', 'SuperhostManagement', 'Block', 'Shervin'], ['PMSImporter', 'TalkToGenieAI', 'Follow', 'Shervin'],
   // the four apps in the left menu: on Talk to Genie, as Connectors is, and of Shervin's own wherever he is (9 December, 9:35 pm)
   ...['Listings', 'People', 'Reservations', 'Channels'].flatMap(h => [[h, 'TalkToGenieAI', 'Follow', 'Shervin'], [h, 'Shervin', 'Follow', 'Shervin']]),
@@ -1717,7 +1717,7 @@ async function move(pool, { domain, creator, moves = [], log = () => {} }) {
   return made;
 }
 
-// The users of a whole model at once (pmsmodel.js: every profile, field and option a PMS import writes into): { users:
+// The users of a whole model at once (apps/3900164.pmsmodel.js: every profile, field and option a PMS import writes into): { users:
 // [{ handle, name, cover, bio, under: [[parent, place]] }], place: [[parent, child, place, the link's value]] }, a parent or child being a
 // handle as it was born, or an id. Each is written once, as `by`: a handle the ledger ever held is not written again, and
 // a placement the ledger ever held, even one unlinked since, is not made again. Everything is looked up before the

@@ -6,7 +6,7 @@
 // the member; Mench is one more thing it can reach.
 //
 // There is one table of what can be done here, and it is not in this file: every tool is an endpoint of the API
-// (apiv1.js), carried out the same way as a request to /api/v1, as the member the key belongs to. A tool's title and
+// (apps/3901682.js), carried out the same way as a request to /api/v1, as the member the key belongs to. A tool's title and
 // description are the name and the description the ledger gives that endpoint's user, so renaming one there renames the
 // tool. This file says only what each tool is called, and speaks the protocol.
 //
@@ -16,7 +16,7 @@
 // and no session is ever given out.
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
-const apiv1 = require('./apiv1');
+const apiv1 = require('./apps/3901682');
 
 const MODERN = ['2026-07-28'], LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'], SUPPORTED = [...MODERN, ...LEGACY];
 const META = { version: 'io.modelcontextprotocol/protocolVersion', client: 'io.modelcontextprotocol/clientInfo', caps: 'io.modelcontextprotocol/clientCapabilities', server: 'io.modelcontextprotocol/serverInfo' };

@@ -27,9 +27,9 @@
 const Sx = require('./say');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const born = require('./born');
-const M = require('./pmsmodel');
-const RT = require('./ratings');
-const BILL = require('./billing');                          // what a stay earns, for Genie Billing                             // the windows, the score filter and the patterns of Ratings
+const M = require('./apps/3900164.pmsmodel');
+const RT = require('./apps/3900252.ratings');
+const BILL = require('./apps/5733853.billing');                          // what a stay earns, for Genie Billing                             // the windows, the score filter and the patterns of Ratings
 const N = x => Number(x) || 0;
 const INCLUDE = 4230, VOID = 44395;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
@@ -43,7 +43,7 @@ const yes = v => v === undefined || v === '' ? null : /^(yes|true|1)$/i.test(Str
 const words = s => low(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').split(/\s+/).filter(Boolean);
 
 const PEOPLE = ['Guests', 'TeamUsers', 'HomeOwners', 'Vendors', 'PhoneBook'];
-// what each app reads of each kind, by the keys the model gives its fields and choices (pmsmodel.js)
+// what each app reads of each kind, by the keys the model gives its fields and choices (apps/3900164.pmsmodel.js)
 const SECTIONS = {
   listings: { kinds: ['Listings'], choices: ['ListingTags', 'ListingType', 'Channels', 'PropertyType', 'RoomType'],      // (the room type: whether a channel that takes only some of them takes the listing, 13 December 2026)
     fields: ['Nickname', 'Title', 'Picture', 'Address', 'City', 'State', 'Country', 'Bedrooms', 'Bathrooms', 'Accommodates', 'Active', 'Listed', 'BasePrice', 'Currency', 'AirbnbLink', 'BookingLink', 'VrboLink', 'CreatedAt', 'ChannelStatus',
@@ -412,7 +412,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       connections: r.conns.filter(c => cols.some(f => f.as.some(a => a.conn === c.handle))).map(c => ({ handle: c.handle, name: c.name })) };      // the connections that brought custom fields in, not every one the member has
   }
   /* Task Mapper (Shervin, 15 December 2026, 7:39 am: "map all the tasks of the checkout cleaning jobs of all the reservations
-     that have been imported by PMS connections that have Genie activated"; taskmapper.js): every listing Genie is on for,
+     that have been imported by PMS connections that have Genie activated"; apps/7691979.js): every listing Genie is on for,
      with its cleaning fields, and every reservation of those listings, whatever its status or days, each under the listing
      it shows under elsewhere (a room of a multi-unit before the multi-unit). null while the store is still being read. */
   async function checkoutBook(me, wait = 8000) {
@@ -759,14 +759,14 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
        properties   each active property (a single unit or a multi-unit, whose units' ratings count for it): its ratings,
                     their average, and the average on each channel
      A rating is a guest review these connections brought in that carries one: a post in its guest's name, limited to its
-     connection (pmsimport.js), which names its listing, its booking site, its rating and when it was given with links. */
+     connection (apps/3900164.pmsimport.js), which names its listing, its booking site, its rating and when it was given with links. */
   const AVG = (sum, n) => n ? Math.round(sum / n * 100) / 100 : null;
   const ROLLING = 100;
   // what the guest wrote: the post without its first line, the lines that name things, and the line that says who wrote it when
   const wordsOf = body => { const lines = String(body || '').split('\n'), at = lines.findIndex((l, i) => i > 0 && /^\[.*\]$/.test(l.trim()));
     const rest = (at >= 0 ? lines.slice(at + 1) : lines.slice(1).filter(l => !/^[;:.,_]?@\S/.test(l.trim()))).join('\n').trim();
     return /^\d+(\.\d+)? out of 10$/.test(rest) || rest === '(no words)' ? '' : rest.replace(/\n{3,}/g, '\n\n').slice(0, RT.MOST.words); };
-  // the category scores a site gave beside the rating (pmsmodel.js), by the name each is read under
+  // the category scores a site gave beside the rating (apps/3900164.pmsmodel.js), by the name each is read under
   const SUBS = ['Cleanliness', 'Accuracy', 'CheckIn', 'Communication', 'Location', 'Value', 'Comfort', 'Facilities', 'Staff'];
   // What Ratings keeps on the ledger besides the ratings (registry.js): the patterns, each a user under @RatingPatterns; the
   // marker of a suggested task; the hidden types of a reason and of a suggestion set aside; and what makes a post a task
@@ -969,7 +969,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
           ratings: t.all.length, rating: mean(t.all), last: iso(t.last), per: Object.fromEntries([...t.per].map(([c, list]) => [c, { n: list.length, rating: mean(list) }])) }; })
       .sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || (b.last || '').localeCompare(a.last || '') || a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' })) };
   }
-  // For the reader (ratingsread.js): this member's ratings that are not read yet, the latest first, each with what is
+  // For the reader (apps/3900252.ratingsread.js): this member's ratings that are not read yet, the latest first, each with what is
   // asked about it and what a task suggested from it names; and the patterns they are mapped to
   async function ratingsToRead(me, most = 5000) {
     const { r, st } = await begin(me);
@@ -985,7 +985,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     }
     return { items, total: rows.length, K };
   }
-  // For Genie Billing (geniebilling.js; Shervin, 11 December, 7:02 pm): every property this member reads whose listing
+  // For Genie Billing (apps/5733853.js; Shervin, 11 December, 7:02 pm): every property this member reads whose listing
   // Genie was ever on for, with each stretch it was on (a link from @GenieActivated, until a chain voided it), the company
   // of the connection that keeps it, and whether a PMS keeps it or only a booking site connected straight; and the stays
   // booked at each, before taxes. A unit of a multi-unit Genie was on for earns for the multi-unit.
@@ -1340,7 +1340,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
      a connection given Read or Read and write for it): its local and its provincial or federal number, when it expires, who
      holds it (by the name the PMS gives, found among the team users and home owners), and the holder's email and phone.
      "The only way you want to allow the user to set the license is if you can sync it back to the PMS": a license is changed
-     here only through a connection given Read and write whose PMS takes the change (pms.js licensing); everywhere else it
+     here only through a connection given Read and write whose PMS takes the change (apps/3900164.js licensing); everywhere else it
      is read only, and changed at the PMS, then synchronized. Against the three channels that show a listing's registration:
      where it is on each, how it stands there, and what the live page showed of the numbers (LicenseSeen, from the loop). */
   const LIC_CHANNELS = [['airbnb', 'Airbnb'], ['vrbo', 'Vrbo'], ['bookingcom', 'Booking.com']];      // by the site's name with its marks taken out
@@ -1365,7 +1365,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     }
     return { L, seen };
   }
-  // What the PMS holds of a listing's licensing (guesty.js licenseOf): on the property, or where it holds none, on the first
+  // What the PMS holds of a listing's licensing (apps/43017.js licenseOf): on the property, or where it holds none, on the first
   // of its units that does. null where it holds nothing.
   const LIC_PMS = ['LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration'];
   const licPms = (o, us) => { const x = [o, ...us].find(u => LIC_PMS.some(k => u.f[k])); if (!x) return null; const f = x.f;
@@ -1388,7 +1388,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     return d && d < today ? 'expired' : d && d <= soon ? 'soon' : 'ok';
   };
   // where each listing's license comes from: the first connection that brought it in and reads licenses, else the first that
-  // brought it in (its licenses not read). Map(listing id → connection) and the connections, as pms.js licensing gives them.
+  // brought it in (its licenses not read). Map(listing id → connection) and the connections, as apps/3900164.js licensing gives them.
   async function licSources(me, props) {
     const conns = licensing ? await licensing.conns(me).catch(() => []) : [], out = new Map();
     for (const o of props) { const keep = [...o.keepers], c = conns.find(x => keep.includes(x.id) && x.perm !== 'none') || conns.find(x => keep.includes(x.id)); if (c) out.set(o.id, c); }
@@ -1651,7 +1651,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   }
 
   // for the health page and the log: how much is kept, never what
-  /* ---------- what making a booking needs (reserve.js; Shervin, 12 December 2026, 3:55 pm) ---------- */
+  /* ---------- what making a booking needs (apps/3900264.reserve.js; Shervin, 12 December 2026, 3:55 pm) ---------- */
   // Of what a member's connections brought in, in the project they are in: every listing with the connections that keep it
   // and the owners it names; one booking opened, to make another like it; one person; and the bookings the ledger holds on
   // a listing over some nights. { none } with nothing to read, { loading } while it is still being read after `wait`.
@@ -1679,7 +1679,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     };
   }
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
-  // what was read of who reads which connections, forgotten when a workspace changes (pms.js tells)
+  // what was read of who reads which connections, forgotten when a workspace changes (apps/3900164.js tells)
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;

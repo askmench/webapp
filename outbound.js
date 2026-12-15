@@ -9,7 +9,7 @@
 //                 answers differently a moment later changes nothing. No redirect is followed
 // What comes back is read as JSON, up to a size; anything else is a status and nothing more.
 //
-// An MCP server a member connected (mcpserver.js; Shervin, 10 December) is asked the same way, and may answer with a
+// An MCP server a member connected (apps/5707023.js; Shervin, 10 December) is asked the same way, and may answer with a
 // stream of events in place of one JSON object. So a caller may ask for `raw`: the response's headers and its text come
 // back too, and a stream is read event by event until the message the caller is waiting for (`until`) has arrived.
 'use strict';
