@@ -46,7 +46,7 @@
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], source, read, ruleFrom = 0, IS_FILE = null }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], superOf = async () => false, source, read, ruleFrom = 0, IS_FILE = null }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const N = Number;
@@ -341,8 +341,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // when the people it was given to cannot: that is the one way out of a task nobody can move.
   // A task a connection brought in (its creator is not a member) is kept where it came from: its words, its dates and its
   // workspace are not changed here, since the next import would write them again. It is taken, handed on and moved.
-  const rightsOf = (s, me) => { const boss = !!me.admin && !s.priv;
-    return { state: s.forMe, set: !s.kept && (s.forMe || s.mine || boss), edit: !s.kept && (s.mine || s.admin || boss), give: s.forMe || boss || (!s.who.length && (s.mine || s.circle)), pick: !s.who.length && (s.circle || boss), shelve: s.forMe || s.mine || boss }; };
+  // A super admin (a holder of the superpower of Ideation) changes who any task they read is given to, a private one included,
+  // choosing among the people of its task group (Shervin, 15 December 2026, 9:54 am: "As a super admin in the Tasks app, I
+  // @Shervin should be able to edit any and all users assigned to any tasks within the users that are within that task
+  // group"). Where that is the only reason they may (group), whoever they add must be one of the group's people.
+  const rightsOf = (s, me, sup = false) => { const boss = !!me.admin && !s.priv, own = s.forMe || boss || (!s.who.length && (s.mine || s.circle));
+    return { state: s.forMe, set: !s.kept && (s.forMe || s.mine || boss), edit: !s.kept && (s.mine || s.admin || boss), give: own || !!sup, group: !own && !!sup, pick: !s.who.length && (s.circle || boss), shelve: s.forMe || s.mine || boss }; };
   // How one member stands with one task, read inside whatever is being written
   async function standing(run, me, post, k) {
     const refs = await run(`SELECT l.type, l.user_in FROM mench.links l WHERE l.post_in = $1 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2::bigint[])`, [post.id, [...new Set([...ASSIGN, ...LIMITS])]]);
@@ -354,12 +358,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         AND (w.creator = $4 OR EXISTS (SELECT 1 FROM mench.links m WHERE m.type = ANY($5::bigint[]) AND m.user_in = w.id AND m.user_out = $4 AND m.post_in IS NULL AND m.post_out IS NULL)) LIMIT 1`, [ids, INCLUDE, k.workspace, me.id, [INCLUDE, FOLLOW]]) : [];
     const { who, admins } = givenTo(named, post.id, folk, k), mine = N(post.creator) === me.id;
     const s = { who, forMe: who.includes(me.id), admin: admins.includes(me.id), mine, circle: mine || ids.includes(me.id) || !!near, priv: refs.some(r => LIMITS.includes(N(r.type))), kept: !folk.has(N(post.creator)) };
-    return { ...s, may: rightsOf(s, me) };
+    return { ...s, may: rightsOf(s, me, await superOf(me)) };
   }
 
   // What a list of tasks shows: each as a card, with its due date, workspace, people, state and steps done
   async function describe(rows, me, k, spaces) {
     if (!rows.length) return [];
+    const sup = await superOf(me);
     const ids = rows.map(r => r.id), cards = new Map((await present(rows)).map(c => [String(c.id), c]));
     const refs = await q(`SELECT l.post_in, l.type, l.user_in, l.value FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.LEADS('l')}`, [ids]);
     const spent = await stretchesOf(q, k, ids);
@@ -389,7 +394,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       // its steps: how many are done (a status DONE lists), of all of them
       const stepStates = stp.list.map(s => stepState(states, r.id, s, stp.tasks.has(s))), counted = stepStates.length, done = stepStates.filter(isClosed).length;
       const priv = own.some(x => LIMITS.includes(N(x.type))), near = named.some(x => { const w = spaces.get(N(x.user_in)); return !!w && (w.mine || w.member || w.follows); });
-      const stand = { who, forMe: who.includes(me.id), admin: admins.includes(me.id), mine: creator === me.id, circle: creator === me.id || named.some(x => N(x.user_in) === me.id) || near, priv, kept: !people.has(creator) }, can = rightsOf(stand, me);
+      const stand = { who, forMe: who.includes(me.id), admin: admins.includes(me.id), mine: creator === me.id, circle: creator === me.id || named.some(x => N(x.user_in) === me.id) || near, priv, kept: !people.has(creator) }, can = rightsOf(stand, me, sup);
       // the time spent on it: what is closed, in seconds, and who is on the clock now, since when
       const mineHere = spent.filter(x => String(x.task) === String(r.id)), live = mineHere.filter(x => !x.end);
       const tracked = mineHere.length ? { spent: mineHere.reduce((sum, x) => sum + secondsOf(x.start, x.end), 0),
@@ -399,7 +404,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         people: who.map(id => users.get(id)).filter(Boolean), private: priv || undefined, tracked,
         steps: counted ? [done, counted] : undefined, hidden: stp.shut.size || undefined, mine: creator === me.id, forMe: stand.forMe || undefined, unassigned: !who.length || undefined,
         // on: sets its state (given to the reader); set: changes its dates, workspace and steps; edit: changes the post; give: changes who it is given to; pick: may assign it to themselves; shelve: puts it away
-        on: can.state, set: can.set, edit: can.edit, give: can.give || undefined, pick: can.pick || undefined, shelve: can.shelve || undefined });
+        on: can.state, set: can.set, edit: can.edit, give: can.give || undefined, giveGroup: can.group || undefined, pick: can.pick || undefined, shelve: can.shelve || undefined });
     }
     return out;
   }
@@ -586,7 +591,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       if (opts.length) form = { multi: marks.includes(7231) && !marks.includes(6684), options: opts.map(o => ({ hashtag: o.hashtag, title: String(o.body || '').split('\n')[0].trim() || o.hashtag, picked: picked.has(String(o.id)) || undefined,
         by: byAll.filter(b => String(b.post_out) === String(o.id)).map(b => b.handle) })) };
     }
-    return { ...t, isTask, form, text: card.text, known: card.known, files: card.files, may: { state: t.on, set: t.set, edit: t.edit, give: !!t.give, pick: !!t.pick, time: t.on && !!k.time }, entries, stepsTime,
+    // a super admin who changes who it is given to as one: the people of its task group, to choose among
+    const groupPeople = t.giveGroup && t.workspace ? await q(`SELECT u.handle, coalesce(u.name, u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.users w JOIN mench.users u
+        ON u.id = w.creator OR u.id IN (SELECT m.user_out FROM mench.links m WHERE m.type = $2 AND m.user_in = w.id AND m.post_in IS NULL AND m.post_out IS NULL)
+      WHERE lower(w.handle) = lower($1) ORDER BY u.id`, [t.workspace.handle, INCLUDE]).catch(() => []) : undefined;
+    return { ...t, groupPeople, isTask, form, text: card.text, known: card.known, files: card.files, may: { state: t.on, set: t.set, edit: t.edit, give: !!t.give, giveGroup: !!t.giveGroup, pick: !!t.pick, time: t.on && !!k.time }, entries, stepsTime,
       stateBy: own ? who.get(own.by) : undefined, stateAt: own ? own.at : undefined, parents: parents.length ? parents : undefined,
       progress: t.steps, steps: stepsList, terms: termsIn(terms, card.text), comments, history: await historyOf(row, me, k, stepsList, comments, [...subIds]) };
   }
@@ -1177,6 +1186,19 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const self = !stand.who.length && asked.length === 1 && asked[0] === mine && stand.may.pick;
       if (!stand.may.give && !self) throw stand.who.length ? await notYours(run, stand, Sx('SayChangeWhoItIsGivenTo0f2s', "change who it is given to"))
         : new Refuse(Sx('SayOnlyThePeopleOfItsProjectTakeThisTask', "Only the people of its project take this task"));
+      // a super admin who may only as one: whoever they add is one of the people of its task group (placed under it, or its maker)
+      const added = asked.filter(h => !nowH.includes(h));
+      if (stand.may.group && added.length) {
+        const groups = await run(`SELECT DISTINCT w.id, w.handle, w.creator FROM mench.links l JOIN mench.users w ON w.id = l.user_in
+          WHERE l.post_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL
+            AND EXISTS (SELECT 1 FROM mench.links g WHERE g.type = $2 AND g.user_in = $3 AND g.user_out = w.id AND g.post_in IS NULL AND g.post_out IS NULL)`, [post.id, INCLUDE, k.workspace]);
+        if (groups.length) {
+          const inIt = new Set((await run(`SELECT lower(u.handle) AS h FROM mench.users u WHERE u.id = ANY($3::bigint[])
+            OR u.id IN (SELECT m.user_out FROM mench.links m WHERE m.type = $1 AND m.user_in = ANY($2::bigint[]) AND m.post_in IS NULL AND m.post_out IS NULL)`, [INCLUDE, groups.map(g => g.id), groups.map(g => g.creator)])).map(r => r.h));
+          const out = added.find(h => !inIt.has(h));
+          if (out) { const [u] = await run(`SELECT handle FROM mench.users WHERE lower(handle) = $1`, [out]); throw new Say(Sx('SayIsNotOneOfThePeopleOfItsTaskGroup2v4g', "@{} is not one of the people of its task group, @{}", u ? u.handle : out, groups[0].handle)); }
+        }
+      }
       const found = asked.length ? await run(`SELECT u.id, u.handle FROM mench.users u WHERE lower(u.handle) = ANY($1) AND ${MEMBER}`, [asked]) : [];
       const missing = asked.filter(h => !found.some(f => f.handle.toLowerCase() === h));
       if (missing.length) throw new Say(Sx('SayIsNotAMemberOfMench7ho8', "@{} is not a member of Mench", (missing[0])));

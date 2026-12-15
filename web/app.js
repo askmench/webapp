@@ -1589,11 +1589,16 @@
       return;
     }
     if (p.what === 'people') {
-      if (!p.drawn) { p.drawn = true; p.el.innerHTML = '<input class="field" type="search" data-tpq data-tfocus placeholder="' + Hx('SaySearchEveryoneOn1urg', "Search everyone on {}", esc(SITE.name)) + '" aria-label="' + Hx('SaySearchForAMemberToPutOnThisTask', "Search for a member to put on this task") + '" autocomplete="off"><div data-tpbody></div>'; }
-      const has = new Set(t.people.map(u => u.handle.toLowerCase())), typed = p.el.querySelector('[data-tpq]').value.trim();
+      // a super admin who may change it only as one (Shervin, 15 December 2026, 9:54 am) chooses among the people of its task
+      // group: they are offered, and no search for anyone else
+      const inGroup = !!(t.giveGroup && t.workspace);
+      if (!p.drawn) { p.drawn = true; p.el.innerHTML = (inGroup ? '<p class="hint">' + Hx('SayAsASuperAdminYouChooseAmongThePeopleOf39uu', "As a super admin, you choose among the people of {}.", esc(t.workspace.name)) + '</p>'
+        : '<input class="field" type="search" data-tpq data-tfocus placeholder="' + Hx('SaySearchEveryoneOn1urg', "Search everyone on {}", esc(SITE.name)) + '" aria-label="' + Hx('SaySearchForAMemberToPutOnThisTask', "Search for a member to put on this task") + '" autocomplete="off">') + '<div data-tpbody></div>'; }
+      const q1 = p.el.querySelector('[data-tpq]'), has = new Set(t.people.map(u => u.handle.toLowerCase())), typed = q1 ? q1.value.trim() : '';
+      const near = t.workspace ? (t.groupPeople || (wsBy(t.workspace.handle) || {}).members || []) : [];
       // offered: the reader first, when it is not theirs yet, then the people of its workspace, or whoever was searched for
-      const self = ME && !has.has(ME.handle.toLowerCase()) && !p.found ? [{ handle: ME.handle, name: ME.name || ME.handle, cover: ME.cover || '' }] : [];
-      const near = t.workspace ? ((wsBy(t.workspace.handle) || {}).members || []) : [], offered = [...self, ...(p.found || near).filter(u => !has.has(u.handle.toLowerCase()) && !self.some(s => s.handle.toLowerCase() === u.handle.toLowerCase()))].slice(0, p.found ? 8 : 200);
+      const self = ME && !has.has(ME.handle.toLowerCase()) && !p.found && (!inGroup || near.some(u => u.handle.toLowerCase() === ME.handle.toLowerCase())) ? [{ handle: ME.handle, name: ME.name || ME.handle, cover: ME.cover || '' }] : [];
+      const offered = [...self, ...(p.found || near).filter(u => !has.has(u.handle.toLowerCase()) && !self.some(s => s.handle.toLowerCase() === u.handle.toLowerCase()))].slice(0, p.found ? 8 : 200);
       p.el.querySelector('[data-tpbody]').innerHTML = (t.people.length ? '<p class="tpoph">' + Hx('SayGivenTo', "Given to") + '</p><ul class="tpl">' + t.people.map(u => '<li><span class="tpw">' + tpPerson(u) + '</span>'
           + '<button type="button" class="ins" data-tprm="' + esc(u.handle) + '" aria-label="' + Hx('SayTakeOffThisTask4lzv', "Take @{} off this task", esc(u.handle)) + '" title="' + Hx('SayTakeOffThisTask', "Take off this task") + '">' + x + '</button></li>').join('') + '</ul>'
           : '')
@@ -1635,7 +1640,7 @@
     if ((rm || add) && t && !p.busy) {
       const now = t.people.map(u => u.handle), q = p.el.querySelector('[data-tpq]');
       const ok = await taskEdit({ task: p.tag, people: rm ? now.filter(h => h.toLowerCase() !== rm.dataset.tprm.toLowerCase()) : [...now, add.dataset.tpadd] }, true);
-      if (ok && add && tk.pop === p && q) { q.value = ''; p.found = null; taskPopDraw(); q.focus(); }
+      if (ok && add && tk.pop === p) { if (q) q.value = ''; p.found = null; taskPopDraw(); if (q) q.focus(); }
       return;
     }
     const nav = e.target.closest('[data-tcal]');
