@@ -487,6 +487,28 @@ WANT.push(
     ['LicensePhone', 'Licensee Phone', 'far fa-phone', 'The license holder\'s phone for a listing\'s license: the value of a link from the listing to its license holder.'],
     ['LicenseSeen', 'License Seen Live', 'far fa-eye', 'What a loop that references @LiveRatings found of a listing\'s license numbers on its live page on a channel: a link from the listing to the channel, the numbers it looked for as its value and, as its number, 1 where the local one was there and 2 where the other was (3: both). Written again only when it changed.']
   ].map(([handle, name, cover, bio], i) => ({ handle, name, cover, by: 'Shervin', bio, under: [['Licenses', i + 1], 'Follows', 'HiddenTransaction'] })));
+// Calendar (Shervin, 14 December 2026, 4:55 pm): "give the different views: daily, weekly, or monthly view. And allow each
+// user to click on the customized calendar settings to get a range of 5 to 8 standard settings that they get to choose on
+// their custom calendar (such as which day of the week to start their calendar, etc.)." The views are users under
+// @CalendarViews and the settings users under @CalendarSettings, each with its choices under it, all under the app and
+// drawn in the order of their followers with their own names. A member's choice is a link from the choice to them, written
+// by them; with none, the first choice stands (calendar.js).
+WANT.push(
+  { handle: 'CalendarViews', name: 'View', cover: 'far fa-table-cells', by: 'Shervin', bio: 'How Calendar lays out its days: a month, a week or one day.', under: [['calendar', 1]] },
+  { handle: 'CalendarMonthView', name: 'Month', cover: 'far fa-calendar', by: 'Shervin', bio: 'A month at a time, each day a square with its events.', under: [['CalendarViews', 1]] },
+  { handle: 'CalendarWeekView', name: 'Week', cover: 'far fa-calendar-week', by: 'Shervin', bio: 'A week at a time, its days side by side, hour by hour.', under: [['CalendarViews', 2]] },
+  { handle: 'CalendarDayView', name: 'Day', cover: 'far fa-calendar-day', by: 'Shervin', bio: 'One day, hour by hour, with every event of it.', under: [['CalendarViews', 3]] },
+  { handle: 'CalendarSettings', name: 'Calendar settings', cover: 'far fa-sliders', by: 'Shervin', bio: 'How your calendar looks to you: the day its weeks start on, the view it opens on, how times are written and more. Yours alone.', under: [['calendar', 2]] },
+  ...[['CalendarWeekStarts', 'Week starts on', 'far fa-calendar-week', 'The day each week of your calendar starts on.', [['CalendarWeekStartsSunday', 'Sunday'], ['CalendarWeekStartsMonday', 'Monday'], ['CalendarWeekStartsSaturday', 'Saturday']]],
+    ['CalendarOpensOn', 'Opens on', 'far fa-table-cells', 'The view your calendar opens on.', [['CalendarOpensMonth', 'Month'], ['CalendarOpensWeek', 'Week'], ['CalendarOpensDay', 'Day']]],
+    ['CalendarTimeFormat', 'Time format', 'far fa-clock', 'How the times of your events are written.', [['CalendarTime12Hour', '12-hour (1:30 pm)'], ['CalendarTime24Hour', '24-hour (13:30)']]],
+    ['CalendarWeekends', 'Weekends', 'far fa-umbrella-beach', 'Whether Saturdays and Sundays have a column in the month and week views.', [['CalendarWeekendsShown', 'Shown'], ['CalendarWeekendsHidden', 'Hidden']]],
+    ['CalendarDayStartsAt', 'Day starts at', 'far fa-sunrise', 'The first hour the week and day views show. An event earlier than it is shown in that first hour.', [['CalendarDayFromMidnight', 'Midnight'], ['CalendarDayFrom6', '6 am'], ['CalendarDayFrom7', '7 am', true], ['CalendarDayFrom8', '8 am'], ['CalendarDayFrom9', '9 am']]],
+    ['CalendarPastEvents', 'Events left aside', 'far fa-eye-low-vision', 'What happens to the events Upcoming or Past leaves aside: shown in light gray, or left out.', [['CalendarPastGray', 'Shown in light gray'], ['CalendarPastHidden', 'Left out']]],
+    ['CalendarWrittenPosts', 'Posts you wrote', 'far fa-feather', 'Whether the days show how many posts you wrote on them.', [['CalendarWrittenShown', 'Shown'], ['CalendarWrittenHidden', 'Hidden']]],
+    ['CalendarWeekNumbers', 'Week numbers', 'far fa-hashtag', 'Whether each week of the month view says its number in the year.', [['CalendarWeekNumbersHidden', 'Hidden'], ['CalendarWeekNumbersShown', 'Shown']]]
+  ].flatMap(([handle, name, cover, bio, choices], i) => [{ handle, name, cover, by: 'Shervin', bio, under: [['CalendarSettings', i + 1]] },
+    ...choices.map(([h, n, standard], j) => ({ handle: h, name: n, cover: cover, by: 'Shervin', bio: name + ': ' + n + '.' + ((standard || (j === 0 && !choices.some(c => c[2]))) ? ' Chosen where nothing is.' : ''), under: [[handle, j + 1]] }))]));
 // Payroll (Shervin, 14 December 2026, 4:37 and 4:44 pm; payroll.js): "a new payroll app where the manager gets to set the
 // frequency of payroll ... Based on that payroll frequency, all the tasks would translate into payroll ... The Canadian
 // project would have their payroll, and the US project would have their payroll." A project's payroll settings are links

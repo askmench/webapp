@@ -1817,9 +1817,9 @@ body.folded .railtools button { padding: 12px; }
 @media (max-width: 1100px) { .cal { grid-template-columns: minmax(0, 1fr); } .cmonth { border-right: 0; } .cagenda { position: static; border-top: 1px solid var(--line); } }
 @media (max-width: 690px) {
   .cday { min-height: 54px; padding: 2px; align-items: center; }
-  .cchip, .cmore { display: none; }
+  .cday .cchip, .cday .cmore { display: none; }
   .cday:has(.cchip)::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
-  .cposted { display: none; }
+  .cday .cposted { display: none; }
   .chead { text-align: center; padding: 6px 0; }
 }
 
@@ -4659,3 +4659,52 @@ dialog.chdlg { white-space: normal; }
 .prgrp .pftable table td:nth-child(2) { white-space: normal; }
 @media (max-width: 640px) { .prtot b { font-size: 18px; } .prsheet th[scope="row"] small { margin-left: 0; } }
 .prpick.prps { display: flex; margin: 0; padding-top: 10px; }
+
+/* Calendar: month, week and day, what the choice leaves aside in light gray, and the member's settings (14 December 2026) */
+.cgrid { grid-template-columns: var(--wk, 0px) repeat(var(--cols, 7), minmax(0, 1fr)); }
+.cgrid:not([style*="--wk"]) { grid-template-columns: repeat(var(--cols, 7), minmax(0, 1fr)); }
+.cday:nth-child(7n + 7) { border-right: 1px solid var(--line); }
+.cday.last { border-right: 0; }
+.cwn { display: flex; align-items: flex-start; justify-content: center; padding-top: 8px; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); background: var(--soft); }
+.chead.cwn { padding: 6px 0; }
+.cbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 16px 10px; }
+.cbar .ctitle { padding: 0; margin: 0; flex: 1 1 auto; }
+.cviews { display: inline-flex; gap: 6px; }
+.gone, a.gone, .cchip.gone, .cline.gone { opacity: .42; }
+.cchip.gone { filter: grayscale(1); }
+.cagenda li.gone { opacity: .45; }
+.cday.gone .cnum { color: var(--muted); }
+.cmore { display: block; }
+.cmore:hover { color: var(--ink); }
+.ctgrid { display: grid; grid-template-columns: 64px repeat(var(--cols, 7), minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.ctgrid.cdayv { grid-template-columns: 64px minmax(0, 1fr); }
+.ctcorner, .cthead { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line); }
+.cthead { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-left: 1px solid var(--line); }
+.cthead small { color: var(--muted); font-size: 12px; }
+.cthead b { font-size: 18px; min-width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 50%; }
+.cthead:hover b { background: var(--hover); }
+.cthead.today b { background: var(--blue); color: #fff; }
+.cthour { padding: 4px 8px 0 4px; font-size: 11.5px; color: var(--muted); text-align: right; border-bottom: 1px solid var(--line); }
+.ctcell { min-height: 44px; padding: 3px; display: flex; flex-direction: column; gap: 2px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
+.ctcell.callday { min-height: 34px; background: var(--soft); }
+.ctcell.now { box-shadow: inset 0 2px 0 var(--blue); }
+.cline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 5px 8px; border-radius: 8px; background: color-mix(in srgb, var(--blue) 12%, transparent); font-size: 14px; }
+.cline.task { background: color-mix(in srgb, var(--green) 14%, transparent); }
+.cline b { font-size: 12.5px; font-weight: 600; }
+.cline span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cline small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.cnav .btn svg, .cnav .btn i { width: 13px; height: 13px; font-size: 13px; }
+.csets { margin: 10px 16px 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.csets h2 { margin: 0 0 10px; font-size: 15px; }
+.csetgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 16px; }
+.csetgrid label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.csetgrid select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; }
+.csets .hint { margin: 10px 0 0; }
+@media (max-width: 700px) {
+  .cday:has(.cchip.gone):not(:has(.cchip:not(.gone)))::after { background: var(--muted); opacity: .5; }
+  .cwn { padding-top: 4px; font-size: 10px; }
+  .ctgrid { grid-template-columns: 40px repeat(var(--cols, 7), minmax(0, 1fr)); }
+  .cthead { padding: 4px 0; } .cthead b { font-size: 15px; min-width: 26px; height: 26px; } .cthour { padding: 3px 4px 0 0; font-size: 10px; }
+  .ctgrid:not(.cdayv) .cchip { font-size: 0; height: 6px; padding: 0; border-radius: 3px; } .ctgrid:not(.cdayv) .cposted { display: none; }
+  .cline { grid-template-columns: auto minmax(0, 1fr); } .cline small { display: none; }
+}

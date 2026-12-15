@@ -7234,43 +7234,115 @@
     if (!ME) return signInFirst();
     document.title = W('calendar') + ' | ' + SITE.name;
     const sp = new URLSearchParams(location.search), today = ymd(new Date());
-    const m = /^(\d{4})-(\d{2})$/.exec(sp.get('m') || '') || /^(\d{4})-(\d{2})/.exec(today), year = Number(m[1]), month = Number(m[2]) - 1;
-    const first = new Date(year, month, 1), start = new Date(year, month, 1 - first.getDay()), end = new Date(start); end.setDate(start.getDate() + 41);
-    // Upcoming, past or all (Shervin, 13 December, 2:34 pm). It opens on the upcoming events, those still running included:
-    // the number on that choice is the number beside Calendar in the left menu, and what is over is not drawn at all.
-    const show = ['past', 'all'].includes(sp.get('show')) ? sp.get('show') : 'upcoming', keep = show === 'upcoming' ? '' : '&show=' + show;
-    const r = await get('/api/calendar?from=' + ymd(start) + '&to=' + ymd(end) + '&show=' + show + '&today=' + today);
+    // Upcoming, past or all (Shervin, 13 December, 2:34 pm), and since 14 December, 4:54 pm, every event is drawn whichever
+    // is chosen: what the choice leaves aside is light gray (or left out, as the member's settings say). The number on each
+    // choice is how many events it holds; Upcoming's is the number beside Calendar in the left menu.
+    const show = ['past', 'all'].includes(sp.get('show')) ? sp.get('show') : 'upcoming';
+    // the member's settings come with the events; the first time, the view they open on is asked for first
+    const set = cal.set || { weekStart: 0, opens: 'month', hour12: true, weekends: true, dayFrom: 7, past: 'gray', written: true, weekNumbers: false, chosen: {} };
+    const view = ['month', 'week', 'day'].includes(sp.get('v')) ? sp.get('v') : set.opens;
+    const dayAt = s => new Date(s + 'T12:00:00'), shift = (s, k) => { const d = dayAt(s); d.setDate(d.getDate() + k); return ymd(d); };
+    let focus = /^\d{4}-\d{2}-\d{2}$/.test(sp.get('d') || '') ? sp.get('d') : /^\d{4}-\d{2}$/.test(sp.get('m') || '') ? (sp.get('m') === today.slice(0, 7) ? today : sp.get('m') + '-01') : today;
+    const weekOf = s => { const d = dayAt(s), back = (d.getDay() - set.weekStart + 7) % 7; return shift(s, -back); };
+    const f = dayAt(focus), first = new Date(f.getFullYear(), f.getMonth(), 1);
+    const from = view === 'month' ? weekOf(ymd(first)) : view === 'week' ? weekOf(focus) : focus;
+    const count = view === 'month' ? 42 : view === 'week' ? 7 : 1, to = shift(from, count - 1);
+    const r = await get('/api/calendar?from=' + from + '&to=' + to + '&show=' + show + '&today=' + today + '&mark=1');
     if (!r || !r.items) return appHead('calendar') + empty(Tx('SayTheCalendarCouldNotBeRead', "The calendar could not be read"), (r && r.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
+    if (r.settings && JSON.stringify(r.settings) !== JSON.stringify(set)) { cal.set = r.settings; return views.calendar(); }      // drawn again by the member's own settings
+    // what the choice leaves aside: gray, or left out
+    const aside = x => show === 'all' ? false : show === 'upcoming' ? !!x.over : !x.over;
+    const items = r.items.filter(x => (x.kind !== 'posted' || set.written) && !(set.past === 'hidden' && aside(x)));
     const byDay = new Map(), put = (d, x) => { if (!byDay.has(d)) byDay.set(d, { dates: [], posted: [] }); byDay.get(d)[x.kind === 'date' ? 'dates' : 'posted'].push(x); };
-    for (const x of r.items) put(x.kind === 'date' ? x.date : ymd(new Date(x.at)), x);
-    for (const v of byDay.values()) v.dates.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
-    const pick = /^\d{4}-\d{2}-\d{2}$/.test(sp.get('d') || '') ? sp.get('d') : (today.slice(0, 7) === year + '-' + pad(month + 1) ? today : ymd(first));
-    const monthHref = (y, mo) => { const d = new Date(y, mo, 1); return urlOf('calendar') + '?m=' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + keep; };
-    const label = new Date(year, month, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    for (const x of items) put(x.kind === 'date' ? x.date : ymd(new Date(x.at)), x);
+    for (const v of byDay.values()) v.dates.sort((a, b) => (a.time || '').localeCompare(b.time || '') || (a.over - b.over));
+    const pick = view === 'month' ? (/^\d{4}-\d{2}-\d{2}$/.test(sp.get('d') || '') ? sp.get('d') : focus) : focus;
+    const at = (o = {}) => { const a = new URLSearchParams(); const v = o.v || view, d = o.d || focus, s = o.show === undefined ? show : o.show;
+      if (v !== set.opens || o.v) a.set('v', v); a.set('d', d); if (s !== 'upcoming') a.set('show', s); return urlOf('calendar') + '?' + a; };
+    const clock = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return set.hour12 ? ((h % 12) || 12) + (m ? ':' + pad(m) : '') + (h < 12 ? ' am' : ' pm') : pad(h) + ':' + pad(m); };
+    const hourName = h => set.hour12 ? ((h % 12) || 12) + (h < 12 ? ' am' : ' pm') : pad(h) + ':00';
     const hrefOf = p => p.task ? urlOf('tasks') + '?task=' + encodeURIComponent(p.hashtag) : '/' + p.hashtag;
     const named = p => p.closed ? '#' + esc(p.hashtag) : esc(p.title || '#' + p.hashtag);
-    const chip = x => '<a class="cchip' + (x.post.task ? ' task' : '') + '" href="' + esc(hrefOf(x.post)) + '" title="' + esc(x.field.name + ': ' + (x.post.title || '#' + x.post.hashtag)) + '">' + (x.time ? '<b>' + esc(x.time) + '</b>' : '') + named(x.post) + '</a>';
-    const days = [];
-    for (let i = 0; i < 42; i++) {
-      const d = new Date(start); d.setDate(start.getDate() + i);
-      const key = ymd(d), v = byDay.get(key) || { dates: [], posted: [] }, out = d.getMonth() !== month;
-      days.push('<div class="cday' + (out ? ' out' : '') + (key === today ? ' today' : '') + (key === pick ? ' on' : '') + '" role="gridcell">'
-        + '<a class="cnum" href="' + esc(urlOf('calendar') + '?m=' + year + '-' + pad(month + 1) + '&d=' + key + keep) + '" aria-label="' + esc(d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })) + (v.dates.length ? ', ' + v.dates.length + ' dated' : '') + '">' + d.getDate() + '</a>'
-        + v.dates.slice(0, 3).map(chip).join('') + (v.dates.length > 3 ? '<span class="cmore">' + (v.dates.length - 3) + ' more</span>' : '')
-        + (v.posted.length ? '<span class="cposted" title="' + v.posted.length + ' posts written">' + v.posted.length + ' written</span>' : '') + '</div>');
+    const dim = x => aside(x) ? ' gone' : '';
+    const chip = (x, timed) => '<a class="cchip' + (x.post.task ? ' task' : '') + dim(x) + '" href="' + esc(hrefOf(x.post)) + '" title="' + esc(x.field.name + ': ' + (x.post.title || '#' + x.post.hashtag) + (aside(x) ? ' (' + (x.over ? Tx('SayOver7lys', "over") : Tx('SayStillToCome4inn', "still to come")) + ')' : '')) + '">' + (x.time && !timed ? '<b>' + esc(clock(x.time)) + '</b>' : '') + named(x.post) + '</a>';
+    const weekend = d => d.getDay() === 0 || d.getDay() === 6;
+    const isoWeek = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const k = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - k); const y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y) / 86400000 + 1) / 7); };
+    const days = Array.from({ length: count }, (_, i) => dayAt(shift(from, i))).filter(d => set.weekends || view === 'day' || !weekend(d));
+    const cols = view === 'day' ? 1 : set.weekends ? 7 : 5;
+    let title, body;
+    if (view === 'month') {
+      title = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+      const cells = [], wk = set.weekNumbers;
+      days.forEach((d, i) => {
+        const key = ymd(d), v = byDay.get(key) || { dates: [], posted: [] }, out = d.getMonth() !== first.getMonth();
+        if (wk && i % cols === 0) cells.push('<div class="cwn" aria-hidden="true">' + isoWeek(d) + '</div>');
+        const gone = v.dates.length && v.dates.every(aside);
+        cells.push('<div class="cday' + (out ? ' out' : '') + (key === today ? ' today' : '') + (key === pick ? ' on' : '') + (gone ? ' gone' : '') + ((i % cols) === cols - 1 ? ' last' : '') + '" role="gridcell">'
+          + '<a class="cnum" data-keep href="' + esc(at({ v: 'month', d: key })) + '" aria-label="' + esc(d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })) + (v.dates.length ? ', ' + v.dates.length + ' dated' : '') + '">' + d.getDate() + '</a>'
+          + v.dates.slice(0, 3).map(x => chip(x)).join('') + (v.dates.length > 3 ? '<a class="cmore" data-keep href="' + esc(at({ v: 'day', d: key })) + '">' + Hx('SayMore4ihj', "{} more", v.dates.length - 3) + '</a>' : '')
+          + (v.posted.length ? '<span class="cposted' + dim({ over: true }) + '" title="' + Hx('SayPostsWritten38gv', "{} posts written", v.posted.length) + '">' + Hx('SayWritten2opw', "{} written", v.posted.length) + '</span>' : '') + '</div>');
+      });
+      const heads = (wk ? '<div class="chead cwn" role="columnheader">' + Hx('SayWk', "Wk") + '</div>' : '') + days.slice(0, cols).map(d => '<div class="chead" role="columnheader">' + esc(d.toLocaleDateString(undefined, { weekday: 'short' })) + '</div>').join('');
+      const sel = byDay.get(pick) || { dates: [], posted: [] };
+      body = '<div class="cal"><div class="cmonth"><div class="cgrid" role="grid" aria-label="' + esc(title) + '" style="--cols:' + cols + (wk ? ';--wk:28px' : '') + '">' + heads + cells.join('') + '</div></div>' + calAgenda(pick, sel) + '</div>';
+    } else {
+      const d0 = days[0], dN = days[days.length - 1];
+      title = view === 'day' ? d0.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+        : d0.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d0.getFullYear() === dN.getFullYear() ? {} : { year: 'numeric' }) }) + ' – '
+          + (d0.getMonth() === dN.getMonth() ? dN.getDate() + ', ' + dN.getFullYear() : dN.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }));
+      const start = set.dayFrom, hours = Array.from({ length: 24 - start }, (_, i) => start + i), hourOf = x => Math.max(start, Number((x.time || '0').slice(0, 2)) || 0);
+      const head = '<div class="ctcorner"></div>' + days.map(d => { const key = ymd(d); return '<a class="cthead' + (key === today ? ' today' : '') + '" data-keep href="' + esc(at({ v: 'day', d: key })) + '"><small>' + esc(d.toLocaleDateString(undefined, { weekday: 'short' })) + '</small><b>' + d.getDate() + '</b></a>'; }).join('');
+      const allDay = '<div class="cthour">' + Hx('SayAllDay', "All day") + '</div>' + days.map(d => { const v = byDay.get(ymd(d)) || { dates: [], posted: [] };
+        return '<div class="ctcell callday">' + v.dates.filter(x => !x.time).map(x => chip(x)).join('') + (v.posted.length ? '<span class="cposted' + dim({ over: true }) + '">' + Hx('SayWritten2opw', "{} written", v.posted.length) + '</span>' : '') + '</div>'; }).join('');
+      const rows = hours.map(h => '<div class="cthour">' + esc(hourName(h)) + '</div>' + days.map(d => { const v = byDay.get(ymd(d)) || { dates: [] }, here = v.dates.filter(x => x.time && hourOf(x) === h);
+        return '<div class="ctcell' + (ymd(d) === today && new Date().getHours() === h ? ' now' : '') + '">' + here.map(x => view === 'day' ? calLine(x) : chip(x)).join('') + '</div>'; }).join('')).join('');
+      body = '<div class="ctgrid' + (view === 'day' ? ' cdayv' : '') + '" role="grid" aria-label="' + esc(title) + '" style="--cols:' + days.length + '">' + head + allDay + rows + '</div>';
     }
-    const heads = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return '<div class="chead" role="columnheader">' + esc(d.toLocaleDateString(undefined, { weekday: 'short' })) + '</div>'; }).join('');
-    const sel = byDay.get(pick) || { dates: [], posted: [] }, pickDate = new Date(pick + 'T12:00:00');
-    const agenda = '<section class="cagenda" aria-live="polite"><h2>' + esc(pickDate.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + '</h2>'
-      + (sel.dates.length || sel.posted.length ? '<ul>' + sel.dates.map(x => '<li><span class="ctime">' + esc(x.time || Tx('SayAllDay', "All day")) + '</span><a href="' + esc(hrefOf(x.post)) + '">' + (x.post.task ? icon('list-check') : icon('hashtag')) + '<span><b>' + named(x.post) + '</b><small>' + esc(x.field.name) + '</small></span></a></li>').join('')
-          + sel.posted.map(x => '<li class="wrote"><span class="ctime">' + esc(new Date(x.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })) + '</span><a href="/' + esc(x.post.hashtag) + '">' + icon('feather') + '<span><b>' + named(x.post) + '</b><small>' + Hx('SayYouWroteIt', "You wrote it") + '</small></span></a></li>').join('') + '</ul>'
-        : '<p class="dim">' + (show === 'upcoming' && pick < today ? Hx('SayThisDayIsOverItsEventsAreUnderPast62hc', "This day is over: its events are under Past.") : Hx('SayNothingOnThisDay7r0e', "Nothing on this day.")) + '</p>') + '</section>';
-    const c = r.counts || { upcoming: 0, past: 0, all: 0 }, at = '?m=' + year + '-' + pad(month + 1) + (sp.get('d') ? '&d=' + sp.get('d') : '');
-    const choice = (k, label) => '<a href="' + esc(urlOf('calendar') + at + (k === 'upcoming' ? '' : '&show=' + k)) + '"' + (show === k ? ' aria-current="page"' : '') + '><span>' + label + '<i>' + n(c[k]) + '</i></span></a>';
+    function calLine(x) {
+      return '<a class="cline' + (x.post.task ? ' task' : '') + dim(x) + '" href="' + esc(hrefOf(x.post)) + '"><b>' + esc(clock(x.time)) + '</b><span>' + named(x.post) + '</span><small>' + esc(x.field.name) + '</small></a>';
+    }
+    function calAgenda(day, sel) {
+      const d = dayAt(day);
+      return '<section class="cagenda" aria-live="polite"><h2><a data-keep href="' + esc(at({ v: 'day', d: day })) + '">' + esc(d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + '</a></h2>'
+        + (sel.dates.length || sel.posted.length ? '<ul>' + sel.dates.map(x => '<li class="' + dim(x).trim() + '"><span class="ctime">' + esc(clock(x.time) || Tx('SayAllDay', "All day")) + '</span><a href="' + esc(hrefOf(x.post)) + '">' + (x.post.task ? icon('list-check') : icon('hashtag')) + '<span><b>' + named(x.post) + '</b><small>' + esc(x.field.name) + '</small></span></a></li>').join('')
+            + sel.posted.map(x => '<li class="wrote' + dim({ over: true }) + '"><span class="ctime">' + esc(clock(new Date(x.at).toTimeString().slice(0, 5))) + '</span><a href="/' + esc(x.post.hashtag) + '">' + icon('feather') + '<span><b>' + named(x.post) + '</b><small>' + Hx('SayYouWroteIt', "You wrote it") + '</small></span></a></li>').join('') + '</ul>'
+          : '<p class="dim">' + Hx('SayNothingOnThisDay7r0e', "Nothing on this day.") + '</p>') + '</section>';
+    }
+    const step = view === 'month' ? (k => { const d = new Date(first); d.setMonth(d.getMonth() + k); return ymd(d); }) : view === 'week' ? (k => shift(focus, 7 * k)) : (k => shift(focus, k));
+    const c = r.counts || { upcoming: 0, past: 0, all: 0 };
+    const choice = (k, label) => '<a data-keep href="' + esc(at({ show: k })) + '"' + (show === k ? ' aria-current="page"' : '') + '><span>' + label + '<i>' + n(c[k]) + '</i></span></a>';
     const shows = '<nav class="tabs cshow" aria-label="' + Hx('SayWhichEvents', "Which events") + '">' + choice('upcoming', Hx('SayUpcoming', "Upcoming")) + choice('past', Hx('SayPast', "Past")) + choice('all', Hx('SayAll', "All")) + '</nav>';
-    return appHead('calendar', '<span class="cnav"><a class="btn line small" href="' + esc(monthHref(year, month - 1)) + '" aria-label="The month before">' + icon('chevron-left') + '</a><a class="btn line small" href="' + esc(urlOf('calendar') + (keep ? '?' + keep.slice(1) : '')) + '">Today</a><a class="btn line small" href="' + esc(monthHref(year, month + 1)) + '" aria-label="The month after">' + icon('chevron-right') + '</a></span>')
-      + shows + '<div class="cal"><div class="cmonth"><h2 class="ctitle">' + esc(label) + '</h2><div class="cgrid" role="grid" aria-label="' + esc(label) + '">' + heads + days.join('') + '</div></div>' + agenda + '</div>';
+    // Month, Week, Day: the users under @CalendarViews, in their followers' order, by their own names
+    const VIEWS = [['month', 'CalendarMonthView'], ['week', 'CalendarWeekView'], ['day', 'CalendarDayView']];
+    const views_ = '<span class="cviews" role="group" aria-label="' + esc(W('CalendarViews')) + '">' + inOrder('CalendarViews', VIEWS, x => x[1]).map(([v, h]) => '<a data-keep class="pfchip' + (view === v ? ' on' : '') + '" href="' + esc(at({ v, d: focus })) + '"' + (view === v ? ' aria-current="page"' : '') + '>' + esc(W(h)) + '</a>').join('') + '</span>';
+    const nav = '<span class="cnav"><a class="btn line small" data-keep href="' + esc(at({ d: step(-1) })) + '" aria-label="' + Hx('SayEarlier', "Earlier") + '">' + icon('chevron-left') + '</a><a class="btn line small" data-keep href="' + esc(at({ d: today })) + '">' + Hx('SayToday', "Today") + '</a><a class="btn line small" data-keep href="' + esc(at({ d: step(1) })) + '" aria-label="' + Hx('SayLater', "Later") + '">' + icon('chevron-right') + '</a>'
+      + '<button type="button" class="btn line small" data-calset aria-expanded="' + !!cal.open + '" aria-label="' + esc(W('CalendarSettings')) + '" title="' + esc(W('CalendarSettings')) + '">' + icon('gear') + '</button></span>';
+    return appHead('calendar', nav) + shows + (cal.open ? calSettings() : '') + '<div class="cbar"><h2 class="ctitle">' + esc(title) + '</h2>' + views_ + '</div>' + body;
   };
+  // the member's calendar settings: each setting under @CalendarSettings, its choices under it, in their followers' order
+  const cal = { set: null, open: false };
+  const CAL_SETTINGS = [['CalendarWeekStarts', ['CalendarWeekStartsSunday', 'CalendarWeekStartsMonday', 'CalendarWeekStartsSaturday']], ['CalendarOpensOn', ['CalendarOpensMonth', 'CalendarOpensWeek', 'CalendarOpensDay']],
+    ['CalendarTimeFormat', ['CalendarTime12Hour', 'CalendarTime24Hour']], ['CalendarWeekends', ['CalendarWeekendsShown', 'CalendarWeekendsHidden']], ['CalendarDayStartsAt', ['CalendarDayFromMidnight', 'CalendarDayFrom6', 'CalendarDayFrom7', 'CalendarDayFrom8', 'CalendarDayFrom9']],
+    ['CalendarPastEvents', ['CalendarPastGray', 'CalendarPastHidden']], ['CalendarWrittenPosts', ['CalendarWrittenShown', 'CalendarWrittenHidden']], ['CalendarWeekNumbers', ['CalendarWeekNumbersHidden', 'CalendarWeekNumbersShown']]];
+  function calSettings() {
+    const chosen = (cal.set && cal.set.chosen) || {};
+    return '<section class="csets" aria-label="' + esc(W('CalendarSettings')) + '"><h2>' + esc(W('CalendarSettings')) + '</h2><div class="csetgrid">'
+      + inOrder('CalendarSettings', CAL_SETTINGS, x => x[0]).map(([h, cs]) => '<label><span>' + esc(W(h)) + '</span><select data-calsetting="' + h + '">'
+        + inOrder(h, cs).map(c => '<option value="' + c + '"' + (chosen[h] === c ? ' selected' : '') + '>' + esc(W(c)) + '</option>').join('') + '</select></label>').join('')
+      + '</div><p class="hint">' + Hx('SayTheseAreYoursAloneEachIsSavedAsSoonAsYouChoo9f7b', "These are yours alone. Each is saved as soon as you choose it.") + '</p></section>';
+  }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-calset]'); if (!b) return; e.preventDefault(); cal.open = !cal.open; render(); });
+  document.addEventListener('change', async e => {
+    const s = e.target.closest && e.target.closest('[data-calsetting]'); if (!s) return;
+    s.disabled = true;
+    const r = await post('/api/calendar/settings', { setting: s.dataset.calsetting, choice: s.value }).catch(() => null);
+    s.disabled = false;
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    cal.set = r.settings; toast(Tx('SaySaved', "Saved"));
+    // the view it opens on is the view now, unless one was asked for
+    if (s.dataset.calsetting === 'CalendarOpensOn') { const a = new URLSearchParams(location.search); a.delete('v'); history.replaceState(null, '', location.pathname + (a.toString() ? '?' + a : '')); }
+    render();
+  });
   /* ---------- Listings, People, Reservations and Channels (Shervin, 9 December, 9:35 and 10:28 pm) ----------
      What a member's PMS connections brought in, opened for them by the server (portfolio.js). Listings come whole and
      are filtered here, so a filter answers at once and a mass change takes exactly what it shows; people and bookings
@@ -8381,7 +8453,7 @@
     const rows = r.sheet.length ? '<div class="pftable prsheet"><table><thead><tr><th scope="col">' + Hx('SayPerson', "Person") + '</th><th scope="col" class="num">' + Hx('SayTasks', "Tasks") + '</th><th scope="col" class="num">' + Hx('SayHours', "Hours") + '</th><th scope="col" class="num">' + Hx('SayExpensesAndAdjustments', "Expenses and adjustments") + '</th><th scope="col" class="num">' + Hx('SayRent', "Rent") + '</th><th scope="col" class="num">' + Hx('SayToPay', "To pay") + '</th></tr></thead><tbody>'
       + r.sheet.map(s => { const who = people.get(s.handle) || { name: s.handle };
         return '<tr class="prrow" data-prperson="' + esc(s.handle) + '"><th scope="row"><button type="button" class="prwho" aria-expanded="false">' + icon('chevron-right') + '<span>' + esc(who.name) + '</span></button><small class="dim">' + (who.kind === 'team' ? Hx('SayTeamUser', "Team user") : who.role === 'admin' || who.role === 'maker' ? Hx('SayAdministrator', "Administrator") : Hx('SayMember', "Member")) + '</small></th>'
-          + '<td class="num">' + n(s.tasks.filter(t => !t.custom).length) + '</td><td class="num">' + (s.hours ? s.hours : '<span class="dim">–</span>') + (s.unpriced ? ' <small class="bad" title="' + Hx('SayHoursWithNoHourlyRateSetOneInTeamMembers3zxq', "Hours with no hourly rate: set one in Team members") + '">' + icon('circle-exclamation') + '</small>' : '') + '</td>'
+          + '<td class="num">' + n(s.tasks.filter(t => !t.custom).length) + '</td><td class="num">' + (s.hours ? s.hours : '<span class="dim">–</span>') + (s.unpriced ? ' <small class="bad" title="' + Hx('SayHoursWithNoHourlyRateSetOneInTeamMembers3zxq', "Hours with no hourly rate: set one in Team members") + '">' + icon('circle-info') + '</small>' : '') + '</td>'
           + '<td class="num">' + prMoney(extra(s)) + '</td><td class="num">' + (s.rent ? '−' + esc(gbMoney(s.rent, r.currency && r.currency.code)) : '<span class="dim">–</span>') + '</td><td class="num"><b>' + prMoney(s.net) + '</b></td></tr>'
           + '<tr class="prmore" hidden><td colspan="6">' + lines(s) + '</td></tr>'; }).join('') + '</tbody></table></div>'
       : '<p class="pad dim">' + Hx('SayNoOneIsInThisProjectYetAddItsPeopleIn3ep4', "No one is in this project yet. Add its people in {}.", '<a class="at" href="' + urlOf('workspaces') + '">' + esc(W('Workspaces')) + '</a>') + '</p>';
@@ -8391,7 +8463,7 @@
       + '<input name="amount" required inputmode="decimal" placeholder="' + Hx('SayAmountIn894i', "Amount in {}", esc((r.currency && r.currency.code) || '')) + '" aria-label="' + Hx('SayAmount', "Amount") + '"><input name="note" maxlength="120" placeholder="' + Hx('SayWhatItIsFor', "What it is for") + '" aria-label="' + Hx('SayWhatItIsFor', "What it is for") + '"><button class="btn small">' + Hx('SayAdd', "Add") + '</button>'
       + '<p class="hint">' + Hx('SayAnAdjustmentCanBeNegativeToTakeAnAmountOff1h7i', "An adjustment can be negative, to take an amount off.") + '</p></form>' : '';
     const freq = PR_FREQ(), weeks = set.freq === 'weekly' || set.freq === 'biweekly';
-    const settings = '<details class="prsettings"' + (set.saved ? '' : ' open') + '><summary>' + icon('sliders') + Hx('SayPayrollSettings', "Payroll settings") + (set.saved ? ' <small class="dim">' + esc(freq[set.freq]) + '</small>' : '') + '</summary>'
+    const settings = '<details class="prsettings"' + (set.saved ? '' : ' open') + '><summary>' + icon('gear') + Hx('SayPayrollSettings', "Payroll settings") + (set.saved ? ' <small class="dim">' + esc(freq[set.freq]) + '</small>' : '') + '</summary>'
       + '<form data-prsettings autocomplete="off"><label><span>' + Hx('SayHowOften', "How often") + '</span><select name="freq">' + Object.entries(freq).map(([k, v]) => '<option value="' + k + '"' + (set.freq === k ? ' selected' : '') + '>' + esc(v) + '</option>').join('') + '</select></label>'
       + '<label data-prfor="semimonthly"' + (set.freq === 'semimonthly' ? '' : ' hidden') + '><span>' + Hx('SayThe1stTo15thIsPaidOnThe1v63', "The 1st to 15th is paid on the") + '</span><input name="pay0" type="number" min="16" max="31" value="' + esc(set.freq === 'semimonthly' ? set.pay[0] : 22) + '"></label>'
       + '<label data-prfor="semimonthly"' + (set.freq === 'semimonthly' ? '' : ' hidden') + '><span>' + Hx('SayThe16thToTheEndIsPaidOnTheNextMonths7pai', "The 16th to the end is paid on the next month's") + '</span><input name="pay1" type="number" min="1" max="28" value="' + esc(set.freq === 'semimonthly' ? set.pay[1] : 7) + '"></label>'
@@ -8497,7 +8569,7 @@
     const how = t => t.how === 'added' ? Hx('SayAddedByHand5tqz', "added by hand") : Hx('SayFrom372w', "from {}", esc(t.via.map(v => '@' + v).join(', ')));
     const team = '<div class="wsgrp"><h3>' + Hx('SayTeam', "Team") + ' <small class="dim">' + n(p.team.length) + '</small></h3>'
       + (p.reading ? '<p class="dim">' + Hx('SayReadingYourTeamFromYourConnections37aq', "Reading your team from your connections…") + '</p>' : '')
-      + (p.team.length ? '<ul class="wspeople">' + p.team.map(t => '<li><span class="wsic">' + icon('user-helmet-safety') + '</span><a href="/@' + esc(t.handle) + '">' + esc(t.name) + '</a>' + (t.job ? '<small class="dim">' + esc(t.job) + '</small>' : '') + '<span class="wsgrow"></span><small class="dim">' + how(t) + '</small>'
+      + (p.team.length ? '<ul class="wspeople">' + p.team.map(t => '<li><span class="wsic">' + icon('user') + '</span><a href="/@' + esc(t.handle) + '">' + esc(t.name) + '</a>' + (t.job ? '<small class="dim">' + esc(t.job) + '</small>' : '') + '<span class="wsgrow"></span><small class="dim">' + how(t) + '</small>'
         + (can ? '<button type="button" class="btn small line" data-wsteam="' + esc(t.handle) + '" data-on="false" data-ws="' + h + '" data-name="' + esc(t.name) + '" data-wname="' + esc(p.project.name) + '">' + Hx('SayTakeOut', "Take out") + '</button>' : '') + '</li>').join('') + '</ul>'
         : !p.reading ? '<p class="dim">' + Hx('SayNoTeamUserYetTeamUsersComeInWithTheConnectio3cny', "No team user yet. Team users come in with the connections shared with this project, once Genie is on for them in People.") + '</p>' : '')
       + (can && p.others.length ? '<label class="wsset"><span>' + Hx('SayAddATeamUser', "Add a team user") + '</span><select data-wsteamadd="' + h + '"><option value="">' + Hx('SayChoose6573', "Choose…") + '</option>' + p.others.map(t => '<option value="' + esc(t.handle) + '">' + esc(t.name) + (t.via.length ? ' (' + esc(t.via.map(v => '@' + v).join(', ')) + ')' : '') + '</option>').join('') + '</select></label>' : '')
