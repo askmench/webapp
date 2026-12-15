@@ -46,4 +46,11 @@ t('managers: under every group of more than one person; a group of one does not 
   assert.deepStrictEqual([...managersOf([])], []);
 });
 
+const { titleIn, fillTitle, TITLE } = require('./checkout');
+t('a title as the loop says, filled in', () => {
+  assert.strictEqual(titleIn('Keep them in step.\nTask title: "{guest_name} Checkout Clean {property_nickname}"\n@Loops 28 */6 * * *'), '{guest_name} Checkout Clean {property_nickname}');
+  assert.strictEqual(titleIn('no line for it'), TITLE);
+  assert.strictEqual(fillTitle(TITLE, { guest: 'Ada Lovelace', nickname: 'VASUIT R201-5658ELZ' }), 'Ada Lovelace Checkout Clean VASUIT R201-5658ELZ');
+  assert.strictEqual(fillTitle('{guest_first_name} · {checkout_date} · {nope}', { guest: 'Ada Lovelace', day: '2026-12-22' }), 'Ada · Tue, Dec 22 · {nope}');
+});
 console.log(passed + ' passed');

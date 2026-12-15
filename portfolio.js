@@ -341,7 +341,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const listings = [];
     const parents = new Set(); for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) parents.add(p.id); }
     for (const o of st.objs.values()) { if (o.kind !== 'Listings') continue; const v = cleanOf(st, values, o); if (!v.template) continue;
-      listings.push({ id: o.id, handle: o.handle, title: titleOf(o) || o.handle, template: v.template, group: v.group, checkin: v.checkin, cleaner: v.cleaner, from: v.from, multi: parents.has(o.id) }); }
+      listings.push({ id: o.id, handle: o.handle, title: titleOf(o) || o.handle, nickname: o.f.Nickname || '', template: v.template, group: v.group, checkin: v.checkin, cleaner: v.cleaner, from: v.from, multi: parents.has(o.id) }); }
     const on = new Set(listings.map(l => l.id)), first = (() => { const d = new Date(from + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
     const bookings = [];
     for (const o of st.objs.values()) {
@@ -349,8 +349,8 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       const listing = o.rel.find(id => on.has(id) && !parents.has(id)) || o.rel.find(id => on.has(id)); if (!listing) continue;      // a room of a multi-unit before the multi-unit
       const a = day(o.f.CheckInDate), z = day(o.f.CheckOutDate);
       if (!z || z < first || (a && a > to)) continue;
-      const guest = o.rel.find(id => { const x = st.objs.get(id); return !x || x.kind === 'Guests'; }) || 0;
-      bookings.push({ id: o.id, handle: o.handle, listing, guest: N(guest), in: a, out: z, status: low((o.o.ReservationStatus || [])[0] || ''), code: o.f.ConfirmationCode || '' });
+      const guest = o.rel.find(id => { const x = st.objs.get(id); return !x || x.kind === 'Guests'; }) || 0, gu = guest ? st.objs.get(guest) : null;
+      bookings.push({ id: o.id, handle: o.handle, listing, guest: N(guest), guestName: o.f.GuestName || (gu && gu.f.FullName) || '', in: a, out: z, status: low((o.o.ReservationStatus || [])[0] || ''), code: o.f.ConfirmationCode || '' });
     }
     // the time each guest said they will leave: a field the store does not keep, read for these bookings alone
     const planned = N(E.field.get('PlannedDeparture'));

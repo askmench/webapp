@@ -44,6 +44,16 @@ const plusMinutes = (hm, k) => { const [h, m] = hm.split(':').map(N), t = Math.m
 // words a PMS field holds, written into a task so that none of them becomes a reference: a sign before a name keeps a zero-width space after it
 const plain = v => String(v || '').replace(/\r/g, '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​').trim();
 const dayName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+// A cleaning task's title (Shervin, 15 December 2026, 10:00 am: "{guest_name} Checkout Clean {property_nickname}" ... "add this
+// note to the loop that creates them"). The loop that runs the sync says it on a line of its words, Task title: "…"; without
+// one, this. Each {name} is filled in; one it does not know is left as written.
+const TITLE = '{guest_name} Checkout Clean {property_nickname}';
+const titleIn = words => { const m = String(words || '').match(/^\s*(?:task\s+)?title\s*:\s*(.+?)\s*$/im); return m ? m[1].replace(/^["“'‘]+|["”'’]+$/g, '').trim() || TITLE : TITLE; };
+const fillTitle = (format, x) => String(format || TITLE).replace(/\{\s*([a-z_]+)\s*\}/gi, (all, k) => {
+  const v = { guest_name: x.guest, guest_first_name: String(x.guest || '').split(/\s+/)[0], property_nickname: x.nickname, property_title: x.title, listing_nickname: x.nickname,
+    checkout_date: x.day ? dayName(x.day) : '', confirmation_code: x.code }[k.toLowerCase()];
+  return v === undefined ? all : String(v || '');
+}).replace(/\s+/g, ' ').trim();
 // When a cleaning starts and is due: 11:00, or the guest's later leaving time; 16:00, or an hour after a start that late
 function times(b) {
   const leaves = clock(b.leaves), start = leaves && leaves > START ? leaves : START, due = start >= DUE ? plusMinutes(start, 60) : DUE;
@@ -108,7 +118,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins
     const nowAt = today + ' ' + new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(now()));
     const data = await portfolio.checkouts(me, { from: today, to: end, wait: 90000 });
     if (!data) throw new pub.Say(Sx('SayYourReservationsAreStillBeingReadTryAgainInA5ht4', "Your reservations are still being read. Try again in a minute"));
-    const report = { ok: true, dry: !!dry, from: today, to: end, listings: data.listings.length, checkouts: 0, created: [], retimed: [], cancelled: [], kept: 0, closed: 0, already: [], past: 0, skipped: [], notes: [] };
+    const report = { ok: true, dry: !!dry, from: today, to: end, listings: data.listings.length, checkouts: 0, created: [], retimed: [], retitled: [], cancelled: [], kept: 0, closed: 0, already: [], past: 0, skipped: [], notes: [] };
     if (!data.listings.length) { report.notes.push('no listing has a Cleaning Task Template'); return report; }
     const handles = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[...(await idsOf(q, ['todo', 'DueDate', 'StartAfter']).then(x => Object.values(x)).catch(() => []))].map(N).filter(Boolean)])).map(u => [u.handle.toLowerCase(), u.handle]));
     const dueH = handles.get('duedate') || 'DueDate', startH = handles.get('startafter') || 'StartAfter';
@@ -134,6 +144,10 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins
     // a reservation whose checkout moved past the window keeps its task in step with it
     const chosen = plan(data.bookings).filter(x => x.b.out >= today && (x.b.out <= end || byBooking.has(x.b.id))).sort((a, b) => a.b.out.localeCompare(b.b.out));
     report.checkouts = chosen.filter(x => x.need && x.b.out <= end).length;
+    const [lp] = loop ? await q(`SELECT body FROM mench.posts WHERE lower(hashtag) = lower($1) AND body IS NOT NULL ORDER BY id DESC LIMIT 1`, [String(loop).replace(/^#/, '')]).catch(() => []) : [];
+    const format = titleIn(lp && lp.body);
+    report.title = format;
+    const titleOf = (x, l) => plain(fillTitle(format, { guest: x.b.guestName || 'Guest', nickname: l.nickname || l.title, title: l.title, day: x.b.out, code: x.b.code }));
     const tell = async (tag, words) => { if (dry) return; try { await tasks.comment(site, me, { task: tag, text: words }); } catch (e) { report.notes.push('#' + tag + ': its people were not told (' + String(e.message || e).slice(0, 80) + ')'); } };
     // one cleaning a room a day: two checkouts of one listing on one day (a double booking) make one task
     const dayTask = new Map(chosen.filter(x => x.need && byBooking.has(x.b.id)).map(x => [x.b.listing + ' ' + x.b.out, byBooking.get(x.b.id)]));
@@ -152,6 +166,12 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins
       }
       if (task) {
         if (!open) { report.closed++; continue; }
+        // its title as the loop says (a task this sync made before the format, or before a guest's name came in, is named again)
+        const want = titleOf(x, l);
+        if (String(task.title || '').trim() !== want) {
+          try { if (!dry) await tasks.edit(site, me, { task: task.hashtag, title: want }); report.retitled.push({ hashtag: task.hashtag, listing: l.title, day: x.b.out }); }
+          catch (e) { report.notes.push('#' + task.hashtag + ': its title was not changed (' + String(e.message || e).slice(0, 80) + ')'); }
+        }
         const was = { start: String(task.start || ''), due: String(task.due || '') };
         if (was.start === x.start && was.due === x.due) { report.kept++; continue; }
         if (!dry) await tasks.edit(site, me, { task: task.hashtag, start: x.start, due: x.due });
@@ -171,7 +191,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins
       if (!g) { report.skipped.push({ listing: l.title, day: x.b.out, why: l.group ? Sx('SayItsTaskGroupIsNotOnMench292w', "its task group {} is not on Mench", l.group) : Sx('SayItHasNoCleaningTaskGroup4ps2', "it has no Cleaning Task Group") }); continue; }
       const lines = copyLines(t.text, dueH, startH), words = [], refs = [];
       for (const ln of lines.slice(t.text.split('\n')[0].trim() === t.title.trim() ? 1 : 0)) (REF_LINE.test(ln) ? refs : words).push(ln);
-      const text = ['Checkout cleaning · ' + l.title + ' · ' + dayName(x.b.out), ...words,
+      const text = [titleOf(x, l), ...words,
         ...(l.checkin ? ['', 'Check-in instructions:', plain(l.checkin)] : []), ...(l.cleaner ? ['', 'Cleaner instructions:', plain(l.cleaner)] : []),
         '', ...refs, '@' + startH + ' ' + x.start, '@' + dueH + ' ' + x.due, '@' + g.handle, ...g.cleaners.map(p => ADMIN_MARK + p.handle), '@' + l.handle, '@' + x.b.handle, ...(loop ? ['+#' + loop] : [])]
         .join('\n').replace(/\n{3,}/g, '\n\n');
@@ -214,12 +234,13 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
   // what a run says, in a line for the loop's view
-  const said = r => (r.dry ? 'would have: ' : '') + r.created.length + ' created, ' + r.retimed.length + ' retimed, ' + r.cancelled.length + ' cancelled, ' + r.kept + ' already right, of ' + r.checkouts + (r.checkouts === 1 ? ' checkout' : ' checkouts') + ' from ' + r.from + ' to ' + r.to + ' at ' + r.listings + (r.listings === 1 ? ' listing' : ' listings') + ' with a template'
+  const said = r => (r.dry ? 'would have: ' : '') + r.created.length + ' created, ' + r.retimed.length + ' retimed, ' + (r.retitled && r.retitled.length ? r.retitled.length + ' named again, ' : '') + r.cancelled.length + ' cancelled, ' + r.kept + ' already right, of ' + r.checkouts + (r.checkouts === 1 ? ' checkout' : ' checkouts') + ' from ' + r.from + ' to ' + r.to + ' at ' + r.listings + (r.listings === 1 ? ' listing' : ' listings') + ' with a template'
     + (r.already.length ? '; ' + r.already.length + ' already had a task in their group' : '') + (r.past ? '; ' + r.past + ' already past' : '')
     + (r.skipped.length ? '; ' + r.skipped.length + ' skipped (' + [...new Set(r.skipped.map(s => s.why))].slice(0, 2).join('; ') + ')' : '');
   // what an agent the loop also asks is told of the run, before it is asked: what Mench did, task by task, with no guest's name
   const toldOf = r => 'Before you were asked, Mench synced the checkout cleaning tasks of this loop itself (@CheckoutCleaningSync), as its writer: ' + said(r) + '.'
     + (r.created.length ? '\nCreated: ' + r.created.map(x => (x.hashtag ? '#' + x.hashtag + ' ' : '') + x.listing + ' on ' + x.day + ' from ' + x.start + (x.to.length ? ', given to ' + x.to.map(h => '@' + h).join(', ') : '')).join('; ') : '')
+    + (r.retitled && r.retitled.length ? '\nNamed again, as ' + r.title + ': ' + r.retitled.map(x => '#' + x.hashtag).join(', ') : '')
     + (r.retimed.length ? '\nRetimed: ' + r.retimed.map(x => '#' + x.hashtag + ' ' + x.listing + ' on ' + x.day + ' from ' + x.start + ' (' + x.why + ')').join('; ') : '')
     + (r.cancelled.length ? '\nCancelled: ' + r.cancelled.map(x => '#' + x.hashtag + ' ' + x.listing + ' on ' + x.day + ' (' + x.why + ')').join('; ') : '')
     + (r.already.length ? '\nAlready a task in the group (left as it is): ' + r.already.map(x => '#' + x.hashtag + ' ' + x.listing + ' on ' + x.day).join('; ') : '')
@@ -227,4 +248,4 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins
     + '\nThese are done: do not write them again. Say what needs a person, if anything does.';
   return { sync, said, toldOf };
 };
-Object.assign(module.exports, { plan, times, clock, todayIn, addDays, managersOf, DAYS, NOT_BOOKED, ZONE, DUE });
+Object.assign(module.exports, { plan, times, clock, todayIn, addDays, managersOf, titleIn, fillTitle, TITLE, DAYS, NOT_BOOKED, ZONE, DUE });

@@ -1110,8 +1110,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!allowed('set', me.id, 900)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const k = await ready(), post = await taskFor(me, k, body.task);
     let chains = 0;
-    if (['start', 'due', 'workspace', 'addStep'].some(f => body[f] !== undefined)) {
+    if (['start', 'due', 'workspace', 'addStep', 'title'].some(f => body[f] !== undefined)) {
       const stand = await standing(q, me, post, k);
+      if (body.title !== undefined && !stand.may.edit) throw new Refuse(Sx('SayOnlyItsCreatorAndItsAdminsChangeItsTitle', "Only its creator and its admins change its title"));
       if (stand.kept) throw new Say(Sx('SayThisTaskIsKeptByTheConnectionThatBroughtItIn8712', "This task is kept by the connection that brought it in: its dates, its project and its steps are changed where it came from"));
       if (!stand.may.set) throw stand.who.length ? new Refuse(Sx('SayOnlyThePeopleThisTaskIsGivenToAndItsCreatorC2c6t', "Only the people this task is given to, and its creator, change it")) : await notYours(q, stand, Sx('SayChangeIt63cy', "change it"));
       const src = await read(site, post.hashtag, me);
@@ -1141,6 +1142,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         if (w && !named(lines.join('\n'), want)) lines.push(mark + w.handle);
         // a private task stays private when the workspace that limited it goes: to its author, until it is opened to others again
         if (stand.priv && !lines.some(l => { const r = refOf(l); return !!r && SEAL_MARKS.includes(r.mark) && !r.rest; })) { const [au] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [post.creator]); if (au) lines.push(';@' + au.handle); }
+      }
+      // its title: the first line of its words (the checkout cleaning sync writes them as the loop that runs it says)
+      if (body.title !== undefined) {
+        const title = String(body.title || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+        if (!title) throw new Say(Sx('SayATaskNeedsATitle', "A task needs a title"));
+        if (lines.length && lines[0].trim() && !refOf(lines[0])) lines[0] = title; else lines.unshift(title);
       }
       if (body.addStep !== undefined) {
         const [st] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.addStep), LIMITS, me.id]);
