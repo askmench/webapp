@@ -9295,7 +9295,7 @@
     if (r && r.loading) return pfLoading('CustomFields', 'customfields', r);
     if (!r || r.none) return pfNone('CustomFields');
     if (!r.ok) return appHead('CustomFields') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), esc(r.error || ''));
-    cf.data = r;
+    cf.data = r; ready = cfFit;
     return appHead('CustomFields') + '<div class="pf cfg">' + cfBar(r) + '<div id="cfout">' + cfGrid(r) + '</div></div>';
   };
   const cfLine = v => String(v || '').split('\n').map(x => x.trim()).filter(Boolean);
@@ -9325,7 +9325,19 @@
         + cols.map(i => cell(x, i)).join('') + '</tr>').join('') + '</tbody></table></div>'
       : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No listing fits.")));
   }
-  const cfRedraw = () => { const out = $('cfout'); if (out && cf.data) { const box = out.querySelector('.cfbox'), at = box ? [box.scrollLeft, box.scrollTop] : null; out.innerHTML = cfGrid(cf.data); const nb = out.querySelector('.cfbox'); if (nb && at) { nb.scrollLeft = at[0]; nb.scrollTop = at[1]; } } };
+  const cfRedraw = () => { const out = $('cfout'); if (out && cf.data) { const box = out.querySelector('.cfbox'), at = box ? box.scrollLeft : 0; out.innerHTML = cfGrid(cf.data); cfFit(); const nb = out.querySelector('.cfbox'); if (nb) nb.scrollLeft = at; } };
+  // One scroll, the page's (Shervin, 15 December 2026, 8:43 am: "Can it just be one scroll on the main browser ... a table
+  // that's 100% height"): the table is as tall as its lines, and its head stays in sight under the page's own title bar as
+  // the page scrolls. Only a table wider than the page (the empty fields shown, or a phone) scrolls sideways in its box,
+  // and there its head scrolls away with the page.
+  function cfFit() {
+    const box = document.querySelector('.pf.cfg .cfbox'); if (!box) return;
+    const h = document.querySelector('#main .head'), t = box.querySelector('table');
+    box.style.setProperty('--cftop', (h ? (parseFloat(getComputedStyle(h).top) || 0) + h.offsetHeight : 0) + 'px');
+    box.classList.remove('cfwide');
+    box.classList.toggle('cfwide', !!t && t.offsetWidth > box.clientWidth + 1);
+  }
+  window.addEventListener('resize', () => { if (document.querySelector('.pf.cfg')) cfFit(); });
   // the value a blob holds, shown beside it where the pointer rests (or the keyboard is): the field, the listing, the value,
   // and when it was written; its column's head is lit, since the names stand on their side
   function cfTip(td) {
