@@ -8912,7 +8912,7 @@
   }
   document.addEventListener('click', async e => {
     if (!e.target.closest) return;
-    const open = e.target.closest('[data-wsopen]'); if (open) { e.preventDefault(); ws.open = ws.open === open.dataset.wsopen ? '' : open.dataset.wsopen; return render(); }
+    const open = e.target.closest('[data-wsopen]'); if (open && !e.target.closest('a, button[data-wsletin], button[data-wsdecline]')) { e.preventDefault(); ws.open = ws.open === open.dataset.wsopen ? '' : open.dataset.wsopen; return render(); }
     const rm = e.target.closest('[data-wsremove]'), out = e.target.closest('[data-wsteam]'), btn = rm || out; if (!btn) return;
     e.preventDefault();
     // taking someone out is asked once more
@@ -8949,18 +8949,29 @@
     if (ws.open && !r.list.some(w => w.handle === ws.open && !w.personal)) ws.open = '';
     const opened = ws.open ? await get('/api/workspaces/project?project=' + encodeURIComponent(ws.open)).catch(() => null) : null;
     const who = u => '<a href="/@' + esc(u.handle) + '">' + esc(u.name) + '</a>';
-    // one line each: its picture, its name, who and how many connections; its people under it, and who asks to join
+    // One line a project (Shervin, 15 December 2026, 8:12 am: "each project listed on only one line ... simply do an expand and
+    // minimize, where you naturally expand into the settings"): its picture, its name, how many members and connections, who
+    // asks to join, and a chevron on the right. Opened, it shows its people, its settings and team, and who asks to join.
     const row = w => {
       const meta = [w.personal ? Tx('SayJustYou271x', "just you") : w.members === 1 ? Tx('Say1Member437x', "1 member") : Tx('SayMembers2ptg', "{} members", n(w.members)),
         w.connections === 1 ? Tx('Say1Connection6h2b', "1 connection") : Tx('SayConnections8lre', "{} connections", n(w.connections))];
-      return '<li class="wsr">' + (w.personal ? '<span class="wsic">' + icon('user') + '</span>' : '<span class="wsic">' + coverIcon(w.cover, 'building') + '</span>')
-        + '<div class="wsm"><span class="wst"><b>' + esc(w.name) + '</b>' + (w.personal ? '' : '<small class="dim">@' + esc(w.handle) + '</small>') + '<small class="dim">' + esc(meta.join(' · ')) + '</small></span>'
-        + (w.people && w.people.length > 1 && !w.personal ? '<small class="wsp dim">' + w.people.slice(0, 12).map(who).join(', ') + (w.members > 12 ? ' ' + Hx('SayAndMore9k2r', "and {} more", n(w.members - 12)) : '') + '</small>' : '')
+      const on = !w.personal && ws.open === w.handle, asks = (w.asking || []).length;
+      const what = w.runs ? Tx('SaySettingsAndPeople', "Settings and people") : Tx('SayPeople', "People");
+      const line = '<div class="wsl1"' + (w.personal ? '' : ' data-wsopen="' + esc(w.handle) + '"') + '>'
+        + (w.personal ? '<span class="wsic">' + icon('user') + '</span>' : '<span class="wsic">' + coverIcon(w.cover, 'building') + '</span>')
+        + '<span class="wst"><b>' + esc(w.name) + '</b>' + (w.personal ? '' : '<small class="dim wsh">@' + esc(w.handle) + '</small>') + '<small class="dim">' + esc(meta.join(' · ')) + '</small></span>'
+        + (w.everywhere ? '<span class="wsglobe" title="' + esc(Tx('SayThisOneStandsForTheWholePlatform', "This one stands for the whole platform")) + '">' + icon('globe') + '</span>' : '')
+        + (asks ? '<span class="wsasks">' + (asks === 1 ? Hx('Say1AsksToJoin5xvo', "1 asks to join") : Hx('SayAskToJoin7lqy', "{} ask to join", n(asks))) + '</span>' : '')
+        + (w.personal ? '<span class="wsct" aria-hidden="true"></span>' : '<button type="button" class="pmsib wsct" aria-expanded="' + on + '" title="' + esc(what) + '" aria-label="' + esc(what + ': ' + w.name) + '">' + icon(on ? 'chevron-up' : 'chevron-down') + '</button>')
+        + '</div>';
+      const body = !on ? '' : '<div class="wsbody">'
+        + (w.people && w.people.length > 1 ? '<small class="wsp dim">' + w.people.slice(0, 12).map(who).join(', ') + (w.members > 12 ? ' ' + Hx('SayAndMore9k2r', "and {} more", n(w.members - 12)) : '') + '</small>' : '')
         + (w.everywhere ? '<small class="wsp wsall">' + icon('globe') + ' ' + Hx('SayThisOneStandsForTheWholePlatformATwilioAmazo8tuz', "This one stands for the whole platform. A Twilio, Amazon Web Services or PayPal connection an administrator assigns to it is used by every site, for its texts, its email and files, and its payments.") + '</small>' : '')
-        + (w.personal ? '' : '<button type="button" class="btn small line wsopen" data-wsopen="' + esc(w.handle) + '" aria-expanded="' + (ws.open === w.handle) + '">' + icon(ws.open === w.handle ? 'chevron-up' : 'sliders') + '<span>' + (w.runs ? Hx('SaySettingsAndPeople', "Settings and people") : Hx('SayPeople', "People")) + '</span></button>')
-        + (ws.open === w.handle ? wsPanel(opened) : '')
-        + (w.asking && w.asking.length ? '<ul class="wsask">' + w.asking.map(u => '<li>' + Hx('SayAskedToJoin4yt9', "{} asked to join", who(u)) + ' <button type="button" class="btn small" data-wsletin="' + esc(w.handle) + '" data-member="' + esc(u.handle) + '">' + Hx('SayLetIn', "Let in") + '</button> <button type="button" class="btn small line" data-wsdecline="' + esc(w.handle) + '" data-member="' + esc(u.handle) + '" data-name="' + esc(u.name) + '">' + Hx('SayDecline', "Decline") + '</button></li>').join('') + '</ul>' : '')
-        + '</div></li>';
+        + wsPanel(opened)
+        + (w.asking && w.asking.length ? '<ul class="wsask">' + w.asking.map(u => '<li>' + Hx('SayAskedToJoin4yt9', "{} asked to join", who(u)) + ' <button type="button" class="btn small" data-wsletin="' + esc(w.handle) + '" data-member="' + esc(u.handle) + '">' + Hx('SayLetIn', "Let in") + '</button> <button type="button" class="btn small line" data-wsdecline="' + esc(w.handle) + '" data-member="' + esc(u.handle) + '" data-name="' + esc(u.name) + '">' + Hx('SayDecline', "Decline") + '</button></li>').join('') + '</ul>' : '')      // who asks to join, let in or declined here
+        + '</div>';
+      return '<li class="wsr' + (on ? ' open' : '') + '">' + line + body
+        + '</li>';
     };
     const yours = '<h2 class="sec">' + Hx('SayYourProjects', "Your projects") + '</h2><ul class="wsl">' + r.list.map(row).join('') + '</ul>'
       + '<p class="hint pad">' + Hx('SayAConnectionBelongsToTheProjectsItIsSharedWit42sk', "A connection belongs to the projects it is shared with, chosen when it is made or below. Everyone in a project reads what its connections bring in. Your personal project holds the connections you shared with no one.") + '</p>';

@@ -4495,6 +4495,29 @@ dialog.chdlg { white-space: normal; }
 .wsp.wsall { color: var(--ink); }
 .wsp.wsall svg { width: 12px; height: 12px; vertical-align: -1px; }
 .wsm .wsask { margin: 4px 0 0; padding: 0; list-style: none; }
+/* One line a project (Shervin, 15 December 2026, 8:12 am): its picture, its name, its handle and counts in gray, a chip when
+   someone asks to join, and a chevron on the right that opens its people, settings and team under it. The line never wraps:
+   what does not fit ends in an ellipsis, and a phone leaves out the handle. */
+.wsl .wsr { display: block; padding: 0; }
+.wsl1 { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 6px 0; cursor: pointer; }
+.wsl1 .wst { flex: 1; min-width: 0; display: block; min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wsl1 .wst > * { margin-right: 10px; }
+.wsl1 .wst > :last-child { margin-right: 0; }
+.wsl1 .wsglobe { flex: none; display: inline-grid; place-items: center; color: var(--muted); }
+.wsl1 .wsglobe svg, .wsl1 .wsglobe i { width: 14px; height: 14px; font-size: 14px; }
+.wsl1 .wsasks { flex: none; padding: 2px 9px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.wsl1 .wsct { flex: none; }
+.wsl1 span.wsct { width: 32px; }
+.wsl1:hover .wsct { background: var(--hover); color: var(--ink); }
+.wsr.open > .wsl1 b { font-weight: 700; }
+.wsbody { padding: 0 0 12px 44px; }
+.wsbody > .wsp { margin: 0 0 6px; }
+.wsbody .wspanel { margin-top: 4px; }
+.wsbody .wsask { margin: 8px 0 0; }
+@media (max-width: 560px) {
+  .wsl1 .wsh { display: none; }
+  .wsbody { padding-left: 0; }
+}
 
 /* Loops, one loop on two lines (Shervin, 14 December 2026, 2:18 am): the whole title across the row, its dot before it and
    its chevron after; under it, in gray, the agent it references, ← when it last ran, → when it runs next. (Background View
