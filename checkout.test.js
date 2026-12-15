@@ -1,0 +1,39 @@
+// Checkout cleaning sync: which checkouts need a cleaning, and when it starts and is due (checkout.js)
+const assert = require('assert');
+const { plan, times, clock, addDays } = require('./checkout');
+let passed = 0;
+const t = (name, f) => { f(); passed++; console.log('ok - ' + name); };
+
+const b = (id, o) => ({ id, listing: 1, guest: 10, in: '2026-12-10', out: '2026-12-15', status: 'confirmed', leaves: '', ...o });
+
+t('a confirmed checkout needs a cleaning from 11:00 to 16:00', () => {
+  const [x] = plan([b(1)]);
+  assert.strictEqual(x.need, true); assert.strictEqual(x.start, '2026-12-15 11:00'); assert.strictEqual(x.due, '2026-12-15 16:00'); assert.strictEqual(x.late, '');
+});
+t('a cancelled, declined, expired or inquiry reservation needs none', () => {
+  for (const s of ['canceled', 'Cancelled', 'declined', 'expired', 'inquiry']) { const [x] = plan([b(1, { status: s })]); assert.strictEqual(x.need, false); assert.strictEqual(x.why, 'cancelled'); }
+});
+t('the same guest checking in again at the same listing that day is an extension', () => {
+  const xs = plan([b(1), b(2, { in: '2026-12-15', out: '2026-12-20' })]);
+  assert.strictEqual(xs[0].need, false); assert.strictEqual(xs[0].why, 'extended'); assert.strictEqual(xs[1].need, true);
+});
+t('another guest that day, another listing, or a cancelled next stay is no extension', () => {
+  assert.strictEqual(plan([b(1), b(2, { guest: 11, in: '2026-12-15', out: '2026-12-20' })])[0].need, true);
+  assert.strictEqual(plan([b(1), b(2, { listing: 2, in: '2026-12-15', out: '2026-12-20' })])[0].need, true);
+  assert.strictEqual(plan([b(1), b(2, { in: '2026-12-15', out: '2026-12-20', status: 'canceled' })])[0].need, true);
+});
+t('a late checkout moves the start; the end stays at 16:00', () => {
+  const x = times(b(1, { leaves: '1:30 pm' }));
+  assert.strictEqual(x.start, '2026-12-15 13:30'); assert.strictEqual(x.due, '2026-12-15 16:00'); assert.strictEqual(x.late, '13:30');
+});
+t('an earlier leaving time keeps 11:00', () => { assert.strictEqual(times(b(1, { leaves: '09:00' })).start, '2026-12-15 11:00'); });
+t('a start at or after 16:00 is due an hour later', () => {
+  const x = times(b(1, { leaves: '17:00' })); assert.strictEqual(x.start, '2026-12-15 17:00'); assert.strictEqual(x.due, '2026-12-15 18:00');
+});
+t('times of day as a PMS writes them', () => {
+  assert.strictEqual(clock('13:00'), '13:00'); assert.strictEqual(clock('1 PM'), '13:00'); assert.strictEqual(clock('12:15 a.m.'), '00:15');
+  assert.strictEqual(clock('noon'), ''); assert.strictEqual(clock('25:00'), '');
+});
+t('days are added across a month', () => { assert.strictEqual(addDays('2026-12-25', 14), '2027-01-08'); });
+
+console.log(passed + ' passed');

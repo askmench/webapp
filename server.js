@@ -888,6 +888,12 @@ async function loopRun(loop, minute, by, { done = null } = {}) {      // done():
     // writer holds the superpower of Ideation, since an agent may read no more than the member it answers for.
     const brief = await loopBrief(me, loop).catch(e => { console.error('[loops] #' + loop.hashtag + ' was not briefed: ' + quiet(e)); return { told: '', rows: null, email: false }; });
     const [tip] = await q(`SELECT max(id) AS id FROM mench.chains`);
+    // a loop that references @CheckoutCleaningSync: Mench creates, retimes and cancels its writer's checkout cleaning tasks
+    // itself (checkout.js), before any agent it names is asked, and tells that agent what it did (Shervin, 14 December 2026,
+    // 10:42 pm: "read that task and pass on the data, create and synchronize all the tasks for the next 2 weeks")
+    try { const cs = Number(await born.idOf(q, 'CheckoutCleaningSync').catch(() => 0));
+      if (cs && (await loopRefs(loop.post)).includes(cs)) { if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for members who hold the superpower of Ideation")); const rep = await checkout.sync(site, me, { loop: loop.hashtag }); run.more = [...(run.more || []), { found: [checkout.said(rep)], trouble: rep.notes.slice(0, 3) }]; brief.told = [brief.told, checkout.toldOf(rep)].filter(Boolean).join('\n\n'); } }
+    catch (e) { console.error('[checkout] #' + loop.hashtag + ' did not sync the checkout cleanings: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['the checkout cleaning tasks were not synced: ' + (e instanceof pub.Say ? e.message : 'it did not work this time')] }]; }
     run.asked = await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag }, { id: loop.post, hashtag: loop.hashtag });      // loopTag: whatever its agents write answers the loop (ai.js, loopBack) run.stopped = !!run.asked.stopped;
     // a loop that asks for an email sends what its agent answered to the members its post is limited to, where its writer has authority over each of them
     if (brief.email && run.asked.length) { const sent = await loopEmail(site, me, loop, Number(tip.id), { ...brief, wait: byHand ? 60000 : 180000 }).catch(e => { console.error('[loops] the email of #' + loop.hashtag + ' was not sent: ' + quiet(e)); return { undone: ['the email was not sent: it did not work this time'] }; });
@@ -5162,6 +5168,8 @@ async function widgetsFor(site, me) {
 }
 const livepages = require('./livepages');
 const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pms.Refuse, tasks, licensing: pms.licensing, log: m => console.log(m) });
+// Checkout cleaning tasks kept in step with the reservations (checkout.js; Shervin, 14 December 2026, 10:42 pm), by a loop that references @CheckoutCleaningSync, or by hand
+const checkout = require('./checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, admins: ADMINS, members, log: m => console.log(m) });
 // Payroll (payroll.js; Shervin, 14 December 2026, 4:37 and 4:44 pm): a project's payroll, period by period, from its people's tasks
 const payroll = require('./payroll')({ q, pool, pub, pms, portfolio, idsOf: born.idsOf, OPEN, LIMITS, GRANTED, present, admins: ADMINS, log: m => console.log(m) });
 // What the connections brought in is kept in the server's memory, and every start empties it (portfolio.js, warm; Shervin,
@@ -6716,6 +6724,17 @@ http.createServer(async (req, res) => {
           if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
           try { return json(res, 200, await calendar.choose(site, me, body)); }
           catch (e) { return json(res, 400, { ok: false, error: e.message }); }
+        }
+        if (url === '/api/tasks/checkoutsync') {                                       // the checkout cleaning tasks synced now, by hand, as the member (checkout.js); `loop`: one of theirs that the tasks answer; `dry`: what it would do
+          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
+          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
+          // by the writer's authority (Shervin, 12 December, 1:46 pm: "everything needs to be restricted to the SuperpowerOfIdeation unless stated otherwise")
+          if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) return json(res, 403, { ok: false, error: Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for members who hold the superpower of Ideation") });
+          try {
+            const tag = String(body.loop || '').replace(/^#/, '');
+            if (tag && !(await q(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) AND creator = $2`, [tag, me.id])).length) return json(res, 403, { ok: false, error: Sx('SayOnlyALoopOfYourOwn', "Only a loop of your own") });
+            return json(res, 200, await checkout.sync(site, me, { dry: body.dry === true, loop: tag, days: body.days }));
+          } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
         }
         if (url === '/api/payroll') {                                                   // Payroll: its settings, a person's rate and rent, a period added, an expense or an adjustment (payroll.js; Shervin, 14 December 2026, 4:37 pm)
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });

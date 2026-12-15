@@ -1,0 +1,193 @@
+/* Checkout cleaning tasks, kept in step with the reservations (Shervin, 14 December 2026, 10:42 pm: "run that loop
+   yourself, read that task and pass on the data, create and synchronize all the tasks for the next 2 weeks"). What his
+   loop #SyncCheckoutCleaningTasksRelated asks, done by Mench itself, with no AI asked: an agent a loop asks is given the
+   loop's words and nothing the connections brought in, so it never saw a reservation.
+
+   Every run, as the member it runs for (a loop's writer, or the member who presses it):
+     the listings   those whose PMS custom field Cleaning Task Template names a template (a #hashtag): no template, no task.
+                    Cleaning Task Group names the task group (a @user) the task goes into; Instructions Checkin and
+                    Instructions Cleaner are written into the task, under the template's own words
+     the checkouts  each reservation of those listings that checks out from today through the 14 days after
+     a task         one for each checkout that needs a cleaning: a copy of the template (its words, its steps, its payout
+                    and minutes), starting at 11:00 on the checkout day, or when the guest said they will leave if that is
+                    later (a late checkout), and due at 16:00 (check-in). It is private to the task group (;@ the group),
+                    given (_@) to the group's cleaners, references the listing and the reservation (so the next run finds
+                    it), and answers the loop that made it
+     the cleaners   the members placed under the task group who are not its managers: a manager is the group's maker,
+                    an administrator of the site, or someone placed under every task group these listings name (Shervin,
+                    10:52 pm: only the cleaners, since a fixed payout is shared among everyone a task is given to)
+     no cleaning    a reservation cancelled (or declined, expired, an inquiry), or extended: the same guest checks in again
+                    at the same listing on the day they check out. Its task, while still open, is Cancelled, and the
+                    people it is given to are told why in a comment on it
+     moved          a checkout moved to another day, or a late checkout asked for: the task's start (and day) follows,
+                    and its people are told in a comment
+   A task the run did not make (written by hand, imported) is left as it is. A finished or cancelled task is not reopened.
+   `dry`: what would be done, nothing written. */
+const Sx = require('./say');
+const N = Number;
+const MENTION = 31835, INCLUDE = 4230, VOID = 44395, ADMIN_MARK = '_@';
+const REF_LINE = /^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+(\s+\S.*)?$/;      // a line that only references (with a value after it, as @FixedPayoutCAD 40)
+const NOT_BOOKED = new Set(['inquiry', 'canceled', 'cancelled', 'declined', 'expired', 'closed']);
+const ZONE = 'America/Vancouver', START = '11:00', DUE = '16:00';
+const todayIn = (ms, zone = ZONE) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+const addDays = (d, k) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
+// a time of day as the PMS says it ("13:00", "1:00 PM", "1 pm"), as HH:MM, or ''
+function clock(v) {
+  const m = /^\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*$/i.exec(String(v || ''));
+  if (!m) return '';
+  let h = N(m[1]); const min = N(m[2] || 0), ap = (m[3] || '').toLowerCase().replace(/\./g, '');
+  if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0;
+  return h > 23 || min > 59 ? '' : String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0');
+}
+const plusMinutes = (hm, k) => { const [h, m] = hm.split(':').map(N), t = Math.min(23 * 60 + 59, h * 60 + m + k); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+// words a PMS field holds, written into a task so that none of them becomes a reference: a sign before a name keeps a zero-width space after it
+const plain = v => String(v || '').replace(/\r/g, '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​').trim();
+const dayName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+// When a cleaning starts and is due: 11:00, or the guest's later leaving time; 16:00, or an hour after a start that late
+function times(b) {
+  const leaves = clock(b.leaves), start = leaves && leaves > START ? leaves : START, due = start >= DUE ? plusMinutes(start, 60) : DUE;
+  return { start: b.out + ' ' + start, due: b.out + ' ' + due, late: start !== START ? start : '' };
+}
+// Which checkouts need a cleaning, and why the others do not (exported for the tests)
+function plan(bookings) {
+  const out = [];
+  for (const b of bookings) {
+    const booked = !NOT_BOOKED.has(String(b.status || '').toLowerCase());
+    const next = booked && b.guest ? bookings.find(c => c.id !== b.id && c.listing === b.listing && c.guest === b.guest && c.in === b.out && !NOT_BOOKED.has(String(c.status || '').toLowerCase())) : null;
+    out.push({ b, need: booked && !next, why: !booked ? 'cancelled' : next ? 'extended' : '', ...times(b) });
+  }
+  return out;
+}
+
+module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, admins = new Set(), members = async () => [], log = () => {}, now = Date.now }) => {
+  // a member of the site: placed under @Members (the list `members()` names)
+  async function membersAmong(ids) {
+    if (!ids.length) return new Set();
+    return new Set((await q(`SELECT DISTINCT user_out FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, await members(), ids])).map(r => N(r.user_out)));
+  }
+  // a task group by the value of the field (@CleanAtousa, or CleanAtousa), its maker, and the members placed under it
+  async function groupOf(value) {
+    const h = String(value || '').trim().replace(/^[;:_]?@/, '').split(/\s/)[0];
+    if (!/^[A-Za-z0-9_]{1,60}$/.test(h)) return null;
+    const [u] = await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, creator FROM mench.users WHERE lower(handle) = lower($1)`, [h]);
+    if (!u) return null;
+    const placed = (await q(`SELECT m.user_out AS id, u.handle FROM mench.links m JOIN mench.users u ON u.id = m.user_out WHERE m.type = $1 AND m.user_in = $2 AND m.post_in IS NULL AND m.post_out IS NULL ORDER BY m.id`, [INCLUDE, N(u.id)]))
+      .map(r => ({ id: N(r.id), handle: r.handle }));
+    const real = await membersAmong(placed.map(p => p.id));
+    return { id: N(u.id), handle: u.handle, name: u.name, creator: N(u.creator), people: placed.filter(p => real.has(p.id)) };
+  }
+  // a template, by the value of the field (#CADCleanHomestayPrivateBath): its title and words, as the member reads it
+  async function templateOf(me, value) {
+    const h = String(value || '').trim().replace(/^#/, '').split(/\s/)[0];
+    if (!/^[A-Za-z0-9]{1,55}$/.test(h)) return null;
+    const rows = await q(`SELECT ${CARD} FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL`, [h]);
+    if (!rows.length) return null;
+    const [c] = await present(rows);
+    return c && !c.closed ? { hashtag: c.hashtag || h, title: c.title || '', text: String(c.text || '') } : null;
+  }
+  // The lines a copy keeps of its template: its words and steps, its payout and minutes, @todo; not who it is given to,
+  // not its limits, not its days
+  function copyLines(text, dueH, startH) {
+    const drop = new RegExp('^\\s*(?:[;:]@|_@|@(?:' + [dueH, startH].filter(Boolean).join('|') + ')\\b)', 'i');
+    return text.split('\n').filter(l => !drop.test(l));
+  }
+
+  async function sync(site, me, { days = 14, dry = false, loop = '' } = {}) {
+    if (!me) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
+    const today = todayIn(now()), end = addDays(today, Math.max(1, Math.min(31, N(days) || 14)));
+    const data = await portfolio.checkouts(me, { from: today, to: end, wait: 90000 });
+    if (!data) throw new pub.Say(Sx('SayYourReservationsAreStillBeingReadTryAgainInA5ht4', "Your reservations are still being read. Try again in a minute"));
+    const report = { ok: true, dry: !!dry, from: today, to: end, listings: data.listings.length, checkouts: 0, created: [], retimed: [], cancelled: [], kept: 0, closed: 0, skipped: [], notes: [] };
+    if (!data.listings.length) { report.notes.push('no listing has a Cleaning Task Template'); return report; }
+    const handles = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[...(await idsOf(q, ['todo', 'DueDate', 'StartAfter']).then(x => Object.values(x)).catch(() => []))].map(N).filter(Boolean)])).map(u => [u.handle.toLowerCase(), u.handle]));
+    const dueH = handles.get('duedate') || 'DueDate', startH = handles.get('startafter') || 'StartAfter';
+    // the groups, each read once, and their cleaners: the managers left out (see the top of this file)
+    const groups = new Map();
+    for (const l of data.listings) if (l.group && !groups.has(l.group.toLowerCase())) groups.set(l.group.toLowerCase(), await groupOf(l.group));
+    const named = [...groups.values()].filter(Boolean);
+    const everywhere = named.length > 1 ? new Set(named[0].people.map(p => p.id).filter(id => named.every(g => g.people.some(p => p.id === id)))) : new Set();
+    for (const g of named) g.cleaners = g.people.filter(p => p.id !== g.creator && !admins.has(p.id) && !everywhere.has(p.id));
+    const templates = new Map();
+    for (const l of data.listings) if (!templates.has(l.template.toLowerCase())) templates.set(l.template.toLowerCase(), await templateOf(me, l.template));
+    // the tasks this run's member made for these reservations before: each references its reservation
+    const byBooking = new Map();
+    if (data.bookings.length) {
+      const k = await idsOf(q, ['todo']).catch(() => ({}));
+      for (const r of await q(`SELECT DISTINCT ON (r.user_in) r.user_in AS booking, p.hashtag FROM mench.posts p JOIN mench.links r ON r.post_in = p.id AND r.type = $3 AND r.user_in = ANY($1::bigint[]) AND r.user_out IS NULL AND r.post_out IS NULL
+          WHERE p.creator = $2 AND p.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = p.id AND t.user_in = $4 AND t.user_out IS NULL AND t.post_out IS NULL) ORDER BY r.user_in, p.id DESC`,
+        [data.bookings.map(b => b.id), me.id, MENTION, N(k.todo) || 0])) byBooking.set(N(r.booking), r.hashtag);
+    }
+    const listingOf = new Map(data.listings.map(l => [l.id, l]));
+    // a reservation whose checkout moved past the window keeps its task in step with it
+    const chosen = plan(data.bookings).filter(x => x.b.out >= today && (x.b.out <= end || byBooking.has(x.b.id))).sort((a, b) => a.b.out.localeCompare(b.b.out));
+    report.checkouts = chosen.filter(x => x.need && x.b.out <= end).length;
+    const tell = async (tag, words) => { if (dry) return; try { await tasks.comment(site, me, { task: tag, text: words }); } catch (e) { report.notes.push('#' + tag + ': its people were not told (' + String(e.message || e).slice(0, 80) + ')'); } };
+    for (const x of chosen) {
+      const l = listingOf.get(x.b.listing), had = byBooking.get(x.b.id), g = l.group ? groups.get(l.group.toLowerCase()) : null, t = templates.get(l.template.toLowerCase());
+      const one = had ? await tasks.one(site, me, had).catch(() => null) : null, task = one && one.hashtag && !one.locked ? one : null;
+      const state = task ? task.state || 'Pending' : '', open = task && !['Finished', 'Cancelled'].includes(state);
+      if (!x.need) {
+        if (!task) continue;
+        if (!open) { report.closed++; continue; }
+        const why = x.why === 'extended' ? Sx('SayTheGuestExtendedTheirStayTheyCheckInAgainOnS7vzd', "the guest extended their stay: they check in again on {}, so there is no checkout to clean", dayName(x.b.out)) : Sx('SayItsReservationWasCancelled5g30', "its reservation was cancelled");
+        if (!dry) await cancel(site, me, task);
+        await tell(task.hashtag, 'Cancelled: ' + why + '. No cleaning is needed at ' + l.title + ' on ' + dayName(x.b.out) + '.');
+        report.cancelled.push({ hashtag: task.hashtag, listing: l.title, day: x.b.out, why: x.why });
+        continue;
+      }
+      if (task) {
+        if (!open) { report.closed++; continue; }
+        const was = { start: String(task.start || ''), due: String(task.due || '') };
+        if (was.start === x.start && was.due === x.due) { report.kept++; continue; }
+        if (!dry) await tasks.edit(site, me, { task: task.hashtag, start: x.start, due: x.due });
+        const moved = was.start.slice(0, 10) && was.start.slice(0, 10) !== x.b.out;
+        await tell(task.hashtag, moved ? 'The checkout moved to ' + dayName(x.b.out) + ': this cleaning is now from ' + x.start.slice(11) + ' to ' + x.due.slice(11) + ' that day.'
+          : x.late ? 'Late checkout: the guest leaves at ' + x.late + ', so this cleaning starts then (it is still due by ' + x.due.slice(11) + ').' : 'The guest leaves at the usual time again: this cleaning starts at ' + x.start.slice(11) + '.');
+        report.retimed.push({ hashtag: task.hashtag, listing: l.title, day: x.b.out, start: x.start.slice(11), why: moved ? 'moved' : x.late ? Sx('SayLateCheckout3xi6', "late checkout") : Sx('SayUsualTime4q8j', "usual time") });
+        continue;
+      }
+      // a new task: a copy of the template
+      if (!t) { report.skipped.push({ listing: l.title, day: x.b.out, why: Sx('SayItsTemplateIsNotAPostYouCanRead6hr0', "its template {} is not a post you can read", l.template) }); continue; }
+      if (!g) { report.skipped.push({ listing: l.title, day: x.b.out, why: l.group ? Sx('SayItsTaskGroupIsNotOnMench292w', "its task group {} is not on Mench", l.group) : Sx('SayItHasNoCleaningTaskGroup4ps2', "it has no Cleaning Task Group") }); continue; }
+      const lines = copyLines(t.text, dueH, startH), words = [], refs = [];
+      for (const ln of lines.slice(t.text.split('\n')[0].trim() === t.title.trim() ? 1 : 0)) (REF_LINE.test(ln) ? refs : words).push(ln);
+      const text = ['Checkout cleaning · ' + l.title + ' · ' + dayName(x.b.out), ...words,
+        ...(l.checkin ? ['', 'Check-in instructions:', plain(l.checkin)] : []), ...(l.cleaner ? ['', 'Cleaner instructions:', plain(l.cleaner)] : []),
+        '', ...refs, '@' + startH + ' ' + x.start, '@' + dueH + ' ' + x.due, '@' + g.handle, ...g.cleaners.map(p => ADMIN_MARK + p.handle), '@' + l.handle, '@' + x.b.handle, ...(loop ? ['+#' + loop] : [])]
+        .join('\n').replace(/\n{3,}/g, '\n\n');
+      if (dry) { report.created.push({ hashtag: '', listing: l.title, day: x.b.out, start: x.start.slice(11), to: g.cleaners.map(p => p.handle) }); continue; }
+      try {
+        const made = await tasks.create(site, me, { text, private: true, importing: true });
+        report.created.push({ hashtag: made.hashtag, listing: l.title, day: x.b.out, start: x.start.slice(11), to: g.cleaners.map(p => p.handle) });
+      } catch (e) { report.skipped.push({ listing: l.title, day: x.b.out, why: String(e.message || e).slice(0, 120) }); }
+    }
+    for (const g of named) if (!g.cleaners.length) report.notes.push('@' + g.handle + ' has no cleaner placed under it apart from its managers: its tasks were given to nobody');
+    log('[checkout] member ' + me.id + (dry ? ' looked at' : ' synced') + ' the checkout cleanings from ' + today + ' to ' + end + ': ' + report.created.length + ' created, ' + report.retimed.length + ' retimed, ' + report.cancelled.length + ' cancelled, ' + report.kept + ' as they were' + (report.skipped.length ? ', ' + report.skipped.length + ' skipped' : '') + (loop ? ', for #' + loop : ''));
+    return report;
+  }
+  // a task Cancelled as the member the sync runs for (its creator), as Tasks writes a state: the one before taken back
+  async function cancel(site, me, task) {
+    const k = await idsOf(q, ['Cancelled', 'Pending', 'Working', 'Finished']), ids = ['pending', 'working', 'finished', 'cancelled'].map(h => N(k[h])).filter(Boolean);
+    const [p] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [task.hashtag]);
+    if (!p || !N(k.cancelled)) return;
+    const client = await pool.connect(), run = async (t, a) => (await client.query(t, a)).rows;
+    try {
+      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+      for (const h of await run(`SELECT id FROM mench.links WHERE post_in = $1 AND post_out = $1 AND type = ANY($2::bigint[]) AND user_out IS NULL ORDER BY id`, [N(p.id), ids])) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(h.id)]);
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $5)`, [site.id, me.id, N(k.cancelled), me.id, N(p.id)]);
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  // what a run says, in a line for the loop's view
+  const said = r => (r.dry ? 'would have: ' : '') + r.created.length + ' created, ' + r.retimed.length + ' retimed, ' + r.cancelled.length + ' cancelled, ' + r.kept + ' already right, of ' + r.checkouts + (r.checkouts === 1 ? ' checkout' : ' checkouts') + ' from ' + r.from + ' to ' + r.to + ' at ' + r.listings + (r.listings === 1 ? ' listing' : ' listings') + ' with a template'
+    + (r.skipped.length ? '; ' + r.skipped.length + ' skipped (' + [...new Set(r.skipped.map(s => s.why))].slice(0, 2).join('; ') + ')' : '');
+  // what an agent the loop also asks is told of the run, before it is asked: what Mench did, task by task, with no guest's name
+  const toldOf = r => 'Before you were asked, Mench synced the checkout cleaning tasks of this loop itself (@CheckoutCleaningSync), as its writer: ' + said(r) + '.'
+    + (r.created.length ? '\nCreated: ' + r.created.map(x => (x.hashtag ? '#' + x.hashtag + ' ' : '') + x.listing + ' on ' + x.day + ' from ' + x.start + (x.to.length ? ', given to ' + x.to.map(h => '@' + h).join(', ') : '')).join('; ') : '')
+    + (r.retimed.length ? '\nRetimed: ' + r.retimed.map(x => '#' + x.hashtag + ' ' + x.listing + ' on ' + x.day + ' from ' + x.start + ' (' + x.why + ')').join('; ') : '')
+    + (r.cancelled.length ? '\nCancelled: ' + r.cancelled.map(x => '#' + x.hashtag + ' ' + x.listing + ' on ' + x.day + ' (' + x.why + ')').join('; ') : '')
+    + (r.skipped.length ? '\nSkipped: ' + r.skipped.map(x => x.listing + ' on ' + x.day + ': ' + x.why).join('; ') : '')
+    + '\nThese are done: do not write them again. Say what needs a person, if anything does.';
+  return { sync, said, toldOf };
+};
+Object.assign(module.exports, { plan, times, clock, todayIn, addDays });

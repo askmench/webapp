@@ -292,6 +292,49 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     liveKept.set(st, { at: Date.now(), ids });
     return ids;
   }
+  /* What a checkout cleaning needs, read from what a member's connections brought in (Shervin, 14 December 2026, 10:42 pm:
+     "run that loop yourself, read that task and pass on the data, create and synchronize all the tasks for the next 2
+     weeks"; checkout.js): every listing whose PMS custom field Cleaning Task Template holds a value, with that value, its
+     Cleaning Task Group and its Instructions Checkin and Instructions Cleaner; and the reservations of those listings that
+     touch the days asked for (from the day before `from`, so an extension across `from` is seen, to `to`), cancelled ones
+     included, each with its guest, its days, its status and the time the guest said they will leave. Values read are those
+     the connections that keep the listing wrote. null while the store is still being read. */
+  const CLEAN_FIELDS = { template: 'CustomFieldCleaningTaskTemplate', group: 'CustomFieldCleaningTaskGroup', checkin: 'CustomFieldInstructionsCheckin', cleaner: 'CustomFieldInstructionsCleaner' };
+  async function checkouts(me, { from, to, wait = 60000 } = {}) {
+    const { st } = await begin(me);
+    if (!st) return { listings: [], bookings: [] };
+    if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null;
+    const E = await engine.ids(), ids = await born.idsOf(q, Object.values(CLEAN_FIELDS)).catch(() => ({})), fid = h => N(ids[h.toLowerCase()]) || 0;
+    const byField = new Map(Object.entries(CLEAN_FIELDS).map(([k, h]) => [fid(h), k]).filter(x => x[0]));
+    const values = new Map();
+    if (byField.size) for (const l of await q(`SELECT l.user_in, l.user_out, l.value FROM mench.links l WHERE l.type = $1 AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.value IS NOT NULL AND ${LIVE('l')} ORDER BY l.id DESC`, [INCLUDE, [...byField.keys()], st.keepers])) {
+      const o = st.objs.get(N(l.user_out)); if (!o || o.kind !== 'Listings') continue;
+      const v = values.get(o.id) || {}, k = byField.get(N(l.user_in));
+      if (v[k] === undefined) v[k] = String(l.value).trim();
+      values.set(o.id, v);
+    }
+    const listings = [];
+    for (const [id, v] of values) { if (!v.template) continue; const o = st.objs.get(id); listings.push({ id, handle: o.handle, title: titleOf(o) || o.handle, template: v.template, group: v.group || '', checkin: v.checkin || '', cleaner: v.cleaner || '' }); }
+    const on = new Set(listings.map(l => l.id)), first = (() => { const d = new Date(from + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
+    const bookings = [];
+    for (const o of st.objs.values()) {
+      if (o.kind !== 'Reservations') continue;
+      const listing = o.rel.find(id => on.has(id)); if (!listing) continue;
+      const a = day(o.f.CheckInDate), z = day(o.f.CheckOutDate);
+      if (!z || z < first || (a && a > to)) continue;
+      const guest = o.rel.find(id => { const x = st.objs.get(id); return !x || x.kind === 'Guests'; }) || 0;
+      bookings.push({ id: o.id, handle: o.handle, listing, guest: N(guest), in: a, out: z, status: low((o.o.ReservationStatus || [])[0] || ''), code: o.f.ConfirmationCode || '' });
+    }
+    // the time each guest said they will leave: a field the store does not keep, read for these bookings alone
+    const planned = N(E.field.get('PlannedDeparture'));
+    if (planned && bookings.length) {
+      const at = new Map();
+      for (const l of await q(`SELECT l.user_out, l.value FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.user_out = ANY($3::bigint[]) AND l.creator = ANY($4::bigint[]) AND ${LIVE('l')} ORDER BY l.id DESC`, [INCLUDE, planned, bookings.map(b => b.id), st.keepers]))
+        if (!at.has(N(l.user_out))) at.set(N(l.user_out), String(l.value || '').trim());
+      for (const b of bookings) b.leaves = at.get(b.id) || '';
+    }
+    return { listings, bookings, isBooked };
+  }
   // The team users a member's connections brought in, each with whether Genie is on for them, the connections that keep
   // them and the projects those connections are shared with: who a project's team is, by default (Shervin, 14 December
   // 2026, 4:37 pm: "The user should be assigned to the projects of the account that they're being synced towards, and if
@@ -1537,6 +1580,6 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, genieLive, teamUsers, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;

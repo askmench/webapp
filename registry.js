@@ -543,6 +543,12 @@ WANT.push(
   // A member's primary language, on their profile: the languages are its choices (placed under it once: server.js)
   { handle: 'PrimaryLanguage', name: 'Primary language', cover: 'far fa-language', by: 'Shervin',
     bio: 'The language you read best. Messages offers to translate a conversation into it, and writes its summaries in it.', under: ['UniversalDynamicInputs', 'DynamicInputField', 33331] });
+// Checkout cleaning tasks (Shervin, 14 December 2026, 10:42 pm; checkout.js): a loop that references @CheckoutCleaningSync
+// has Mench create, retime and cancel its writer's checkout cleaning tasks itself, from the reservations and the PMS custom
+// fields, before any AI it names is asked (and that AI is told what was done).
+WANT.push({ handle: 'CheckoutCleaningSync', name: 'Checkout Cleaning Sync', cover: 'far fa-broom', by: 'Shervin',
+  bio: 'Reference @CheckoutCleaningSync in a loop: each run, Mench reads the reservations checking out in the next 14 days at every listing whose PMS custom field Cleaning Task Template names a template, and keeps one cleaning task for each: a copy of the template, from 11:00 (or the guest\'s later checkout) to 16:00, private to the Cleaning Task Group and given to its cleaners, with the listing\'s Instructions Checkin and Instructions Cleaner. A cancelled or extended stay cancels its task, and a moved or late checkout moves it; the people it is given to are told why. No AI is asked for it.',
+  under: [['Loops', 6]] });
 // Payroll (Shervin, 14 December 2026, 4:37 and 4:44 pm; payroll.js): "a new payroll app where the manager gets to set the
 // frequency of payroll ... Based on that payroll frequency, all the tasks would translate into payroll ... The Canadian
 // project would have their payroll, and the US project would have their payroll." A project's payroll settings are links
