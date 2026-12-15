@@ -4,7 +4,7 @@
    This file reads the files other AI services hand their members, and writes files those services take in. It runs in
    the member's own browser: a file is opened where it lies, one conversation at a time, so an export of hundreds of
    megabytes is never held whole in memory and never sent whole to the server. The same code runs in Node for its tests
-   (apps/7663199.browser.test.js). No word a reader sees is written here: the page says everything (web/app.js, the My Data view).
+   (apps/7663199.browser.test.js). No word a reader sees is written here: the page says everything (the page's code, the My Data view).
 
    What it reads, each by its own shape and never by its file name alone:
      ChatGPT   conversations.json, or conversations-000.json and on: each conversation a tree of messages (`mapping`),

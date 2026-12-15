@@ -1,0 +1,83 @@
+// The layout of the repository holds (Shervin, 15 December 2026): "only create files on the server that are named after
+// the ID of the user that is corresponding to that file's app ... If the file did not match an app with a specific ID,
+// then you're just going to have it as a standard filename." Run: node layout.test.js
+//
+//   apps/     a file that is one app's own, named by the id of the app's user on mench.com (apps/README.md)
+//   page/     the parts of the page every app shares; page/order.json lists every part, these and each app's own
+//   the root  the server's shared modules, each under a name of its own and named in AGENTS.md
+//
+// What is checked here is what would otherwise go wrong quietly: a file nobody can place, a part of the page that is
+// never joined, a require() that names a file that moved, a test that is never run.
+'use strict';
+const assert = require('assert');
+const fs = require('fs'), path = require('path');
+const ROOT = __dirname, read = f => fs.readFileSync(path.join(ROOT, f), 'utf8'), has = f => fs.existsSync(path.join(ROOT, f));
+const ls = dir => has(dir) ? fs.readdirSync(path.join(ROOT, dir)).sort() : [];
+
+let passed = 0;
+const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
+
+// A file of apps/: <id>.js, <id>.<part>.js, <id>.page.js, <id>.page.<part>.js, <id>.browser.js, and the tests of each.
+const APP_FILE = /^(\d+)(\.page)?(\.[a-z0-9]+)?(\.test)?\.js$/;
+const isTest = f => /\.test\.js$/.test(f), isPagePart = f => /^\d+\.page(\.[a-z0-9]+)?\.js$/.test(f) && !isTest(f);
+const apps = ls('apps').filter(f => f !== 'README.md');
+
+test('every file of apps/ is named by the id of its app', () => {
+  const odd = apps.filter(f => !APP_FILE.test(f));
+  assert.deepStrictEqual(odd, [], 'a file of apps/ begins with the id of its app\'s user, then says which part of the app it is (apps/README.md): ' + odd.join(', '));
+});
+
+test('every file of apps/ is in the index, and the index names no file that is not there', () => {
+  const index = read('apps/README.md'), named = new Set([...index.matchAll(/`(\d+(?:\.[a-z0-9]+)*\.js)`/g)].map(m => m[1]));
+  const missing = apps.filter(f => !named.has(f)), gone = [...named].filter(f => !apps.includes(f));
+  assert.deepStrictEqual(missing, [], 'say in apps/README.md which app each of these is, and what the file is: ' + missing.join(', '));
+  assert.deepStrictEqual(gone, [], 'apps/README.md names files that are not in apps/: ' + gone.join(', '));
+  for (const id of new Set(apps.map(f => f.split('.')[0]))) assert.ok(new RegExp('^\\| ' + id + ' \\|', 'm').test(index), 'the app ' + id + ' has no line in the table of apps/README.md');
+});
+
+test('the page is its parts: each listed once, each there, none left out', () => {
+  assert.ok(!has('web/app.js'), 'web/app.js is no longer a file: the page is written in page/ and apps/<id>.page.js, and joined by pageparts.js. Put what you changed into the part it belongs to (node pageparts.js <a name> finds it) and remove web/app.js.');
+  const order = JSON.parse(read('page/order.json'));
+  assert.strictEqual(new Set(order).size, order.length, 'page/order.json lists a part twice');
+  for (const f of order) { assert.ok(has(f), 'page/order.json lists ' + f + ', which is not there'); assert.ok(read(f).endsWith('\n'), f + ' does not end with a new line: the next part would begin on its last line'); }
+  const there = [...ls('page').filter(f => /\.js$/.test(f) && !isTest(f)).map(f => 'page/' + f), ...apps.filter(isPagePart).map(f => 'apps/' + f)];
+  const unlisted = there.filter(f => !order.includes(f)), stray = order.filter(f => !there.includes(f));
+  assert.deepStrictEqual(unlisted, [], 'a part of the page that page/order.json does not list is never sent to a browser: ' + unlisted.join(', '));
+  assert.deepStrictEqual(stray, [], 'page/order.json lists files that are not parts of the page: ' + stray.join(', '));
+});
+
+test('the parts make one program', () => {
+  let acorn; try { acorn = require('acorn'); } catch (e) { return console.log('layout: the joined page was not parsed (no parser here: npm install brings acorn)'); }
+  const page = require('./pageparts'), code = page.code();
+  try { acorn.parse(code, { ecmaVersion: 'latest' }); }
+  catch (e) { const w = e.loc ? page.where(e.loc.line) : null; throw new Error('the joined page is not a program: ' + e.message + (w ? ' (' + w.file + ', line ' + w.line + ')' : '')); }
+  for (const f of page.files()) { try { acorn.parse(page.read(f), { ecmaVersion: 'latest', allowReturnOutsideFunction: true }); } catch (e) { throw new Error(f + ' does not begin and end between two statements: ' + e.message); } }
+  assert.strictEqual(page.where(1), null); assert.deepStrictEqual(page.where(2), { file: page.files()[0], line: 1 });
+});
+
+// Every source of the server and its tools, tests among them: what Node itself loads.
+const sources = [];
+(function walk(dir) { for (const f of ls(dir)) { if (!dir && /^(node_modules|\.git|genie|coverage|web)$/.test(f)) continue; const p = dir ? dir + '/' + f : f; if (fs.statSync(path.join(ROOT, p)).isDirectory()) walk(p); else if (/\.js$/.test(f)) sources.push(p); } })('');
+
+test('every require() names a file that is there', () => {
+  const lost = [];
+  for (const f of sources) for (const m of read(f).matchAll(/\brequire\(\s*(['"])(\.{1,2}\/[^'"]+)\1\s*\)/g)) {
+    const at = path.join(path.dirname(path.join(ROOT, f)), m[2]);
+    if (![at, at + '.js', at + '.json', path.join(at, 'index.js')].some(p => fs.existsSync(p) && fs.statSync(p).isFile())) lost.push(f + ' requires ' + m[2]);
+  }
+  assert.deepStrictEqual(lost, [], 'a file that moved is required by its old name (apps/README.md says where each went): ' + lost.join('; '));
+});
+
+test('every shared module is named in AGENTS.md', () => {
+  const guide = read('AGENTS.md'), shared = ls('').filter(f => /^[a-z0-9]+\.js$/.test(f)), unnamed = shared.filter(f => !guide.includes('`' + f + '`'));
+  assert.deepStrictEqual(unnamed, [], 'a module at the root is shared by several apps, or is nobody\'s: say in one line of AGENTS.md what it is. One app\'s own file goes to apps/ under that app\'s id instead: ' + unnamed.join(', '));
+});
+
+test('npm test runs every test file, wherever it lies', () => {
+  assert.strictEqual(JSON.parse(read('package.json')).scripts.test, 'node tools/test.js');
+  const run = require('./tools/test.js').tests();
+  for (const f of ['layout.test.js', 'engine/mench.test.js', 'apps/3897375.dates.test.js', 'page/icons.test.js', 'db/unseal.test.js']) assert.ok(run.includes(f), f + ' is not among the tests that are run');
+  assert.ok(!run.some(f => f.startsWith('genie/') || f.includes('node_modules')), 'Genie\'s own app and what is installed are not this package\'s tests');
+});
+
+console.log(process.exitCode ? 'layout: some tests failed' : 'layout: ' + passed + ' tests passed');

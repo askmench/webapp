@@ -2246,7 +2246,7 @@ const INPUTS = { 42922: '', 42905: 'user', 42911: 'post', 44329: 'post post', 44
 // Where an app that takes a post or a user opens, once it has been given one. {Followers} and {Followings} are the
 // entries of a profile's menu, by the handles the ledger gives them.
 const APP_OPEN = { forms: '/forms/{post}', presentation: '/presentation/{post}', doc: '/doc/{post}', json: '/json/{post}', sheet: '/sheet/{post}', tree: '/{post}', treemap: 'map:{post}', up: '/@{user}?tab={Followings}', community: '/@{user}?tab={Followers}',
-  // every view is an app (Shervin, 12 December): a post's page and a user's page open on what they are given, and the windows that write a post or a user open as windows (new: and edit:, see appEnter in web/app.js)
+  // every view is an app (Shervin, 12 December): a post's page and a user's page open on what they are given, and the windows that write a post or a user open as windows (new: and edit:, see appEnter in the page's code)
   post: '/{post}', profile: '/@{user}', newidea: 'new:post', newsource: 'new:user', ideaeditor: 'edit:{post}', sourceeditor: 'edit:@{user}',
   // two pages of their own that open on a post they are given: a task in its window over Tasks, a loop opened in Loops
   tasks: '/tasks?task={post}', loops: '/loops?loop={post}' };
@@ -2345,7 +2345,7 @@ const WORKS = [() => Sx('SayTasksPostsThatReferenceTodoByWhenTheyAreDueW8km9', "
   () => Sx('SaySignInAndNewAccountsByACode62qa', "sign-in and new accounts by a code"), () => Sx('SayTheLedgerInNumbersAndChainByChainLive87c6', "the ledger in numbers and chain by chain, live"), () => Sx('SaySheetsForAuthors8yv5', "sheets for authors"), () => Sx('SayManySitesOnOneLedger2ard', "many sites on one ledger"), () => Sx('SayAnAPIWithKeysAMemberMakesToReadAndWriteTheLe4fpm', "an API with keys a member makes, to read and write the ledger from code")];
 const SOON = [() => Sx('SayOpeningALimitedPostToTheMembersOfItsGroup3i7q', "opening a limited post to the members of its group"), () => Sx('SayTranslationsOfAPostEachAPostOfItsOwn6wya', "translations of a post, each a post of its own"), () => Sx('SayNotifications3ry6', "notifications")];
 // The users that hold Mench's logic together, as the About page introduces them: by the handles they were born with, so a
-// renamed one is still found. [group, the handles] — what each one does is said on the page (web/app.js, KEY_SAYS).
+// renamed one is still found. [group, the handles] — what each one does is said on the page (the page's code, KEY_SAYS).
 const KEY_USERS = [
   ['ledger', ['ideachains', 'stats', 'nodes', 'links', 'chainvoid', 'chainusertype', 'users', 'posts', 'usertype', 'hiddentransaction']],
   ['ai', ['aiapps', 'aicommands', 'allaiagents', 'allmodels', 'allphotoagents', 'allvideoagents', 'aiusage', 'inputtokens', 'outputtokens', 'imagesmade', 'videoseconds', 'aicostusd', 'aicostcad', 'inputprice', 'outputprice', 'imageprice', 'videoprice', 'paymentcurrency', 'translation']],
@@ -7226,7 +7226,7 @@ http.createServer(async (req, res) => {
         if (e) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end(Sx('SayNotFound', "Not found")); }
         const type = MIME[path.extname(file)] || 'application/octet-stream', html = type.startsWith('text/html'), wordy = /^(text\/|application\/(json|javascript)|image\/svg)/.test(type);
         const head = { 'content-type': type, 'cache-control': html ? 'no-cache' : u.searchParams.get('v') === BUILD ? 'public, max-age=31536000, immutable' : 'public, max-age=300', vary: 'Accept-Encoding', ...(html ? { 'x-powered-by': PLATFORM } : {}),
-          // where a member answers an agent that asks to connect, the page is never drawn inside another page (the page itself refuses as well: web/app.js, agentAsk)
+          // where a member answers an agent that asks to connect, the page is never drawn inside another page (the page itself refuses as well: the page's code, agentAsk)
           ...(html && u.searchParams.has('connect') ? { 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' } : {}) };
         if (file === SHEET) data = sheetOf(data, stat);                              // the stylesheet as it is sent: every size of text it sets follows the size a reader chose
         if (!html && wordy) {                                                         // the same bytes for everyone: compressed once, at the best quality, and kept

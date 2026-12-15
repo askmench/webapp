@@ -214,7 +214,7 @@ const RANKED = { handle: 'RankedThings', name: 'Ranked Things', cover: 'far fa-l
 // create a new reference list under the AI agents of the new post ... This allows the user to see these special AI
 // references ... such as this ranking user that would essentially do special AI things for them." A list placed under
 // @AIApps. The users under it are what a post references, beside the AI apps it asks, to change how they answer it. The
-// writing window lists them under the AI apps (server.js aiList, web/app.js). The five it starts with were users under
+// writing window lists them under the AI apps (server.js aiList, the page's code). The five it starts with were users under
 // @AIApps, among the apps that answer: they are placed here, and leave that list (registry.move, when the server starts).
 const COMMANDS = { handle: 'AICommands', name: 'AI Commands', cover: 'far fa-sparkles',
   bio: 'What a post references beside its AI apps to change how they answer it. Each command is a user: reference one in a post and the AI apps you asked answer that way, for that post alone. No word of a post does this: only these references do.' };

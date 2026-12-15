@@ -1,0 +1,18 @@
+# CLAUDE.md
+
+Read `AGENTS.md` before anything else. It is the orientation for this repository: what Mench is, the rules, where
+things are, how to test, how to push, and what never to do.
+
+@AGENTS.md
+
+Then, as the work needs them: `apps/README.md` (which app each id is), `docs/rules.md` (the rules in full),
+`README.md` (every feature, and how it sits on the ledger).
+
+Three things that are easy to get wrong:
+
+- **`main` is production, and others push to it all day.** Fetch and rebase right before pushing; run `npm test` after
+  the rebase.
+- **`web/app.js` no longer exists.** The page is written in parts (`page/`, `apps/<id>.page.js`) that the server joins.
+  `node pageparts.js <a name>` finds the part.
+- **An app's own files are named by the app's id** (`apps/43017.js` is Guesty). A file with a name of its own at the
+  root serves several apps or none.

@@ -1,0 +1,102 @@
+# apps/: each app's own files, named by the app's id
+
+Asked for by Shervin on 15 December 2026: "only create files on the server that are named after the ID of the user that is
+corresponding to that file's app ... By having an ID, you don't worry about the username or user handle changing ... for me as
+a human, I can always know which file on the server is mapping to which app on Mench, because it's the ID. If the file did
+not match an app with a specific ID, then you're just going to have it as a standard filename."
+
+So:
+
+- **A file here belongs to exactly one app**, and its name begins with the id of that app's user on mench.com. An app is a
+  user the ledger lists in the App Store (under `@apps`, hidden ones included), a connector app of Connectors (Guesty,
+  Stripe, an MCP server), or an AI app.
+- **A file that serves several apps, or none, is not here.** It keeps a name of its own at the root (`server.js`,
+  `portfolio.js`, `publish.js`) or in `page/`. `AGENTS.md` says what each of those is.
+- **The id never changes.** An app's name and handle can be changed on the ledger at any time; the names in the table
+  below are what mench.com called each app on 15 December 2026, and "born" is the handle the code finds it by (`born.js`).
+- **These are mench.com's ids.** A fork keeps the id of every user that existed when it was made (`apps/5705313.js`), so
+  the names hold there too. An app written after a fork was made gets another id on that fork.
+
+## How a file is named
+
+| Name | What it is |
+|---|---|
+| `<id>.js` | the app's own module on the server |
+| `<id>.<part>.js` | a further module of the same app; the word says which part |
+| `<id>.page.js` | the app's part of the page, joined into `/app.js` in the order `page/order.json` lists (`pageparts.js`) |
+| `<id>.page.<part>.js` | a further part of the app's page |
+| `<id>.browser.js` | a script the browser asks for by itself |
+| `….test.js` | the tests of the file of the same name; `npm test` runs them all (`tools/test.js`) |
+
+`layout.test.js` holds every file here to these names, and to a line in the table below.
+
+## The apps with files here
+
+| Id | App | Files |
+|---|---|---|
+| 5707369 | **A2A Agent** `@A2AAgent`<br>an AI tool app of Connectors | `5707369.js` how an A2A agent is asked (was `a2aagent.js`)<br>`5707369.a2aout.js` a post sent to a connected A2A agent, and its answer published (was `a2aout.js`)<br>tests: `5707369.test.js`, `5707369.a2aout.test.js` |
+| 3895523 | **About** `@about`<br>an app of the App Store | `3895523.js` the About page as plain text: what /about.md and /llms.txt answer (taken out of `server.js`)<br>`3895523.page.js` its part of the page |
+| 7660434 | **Agreements** `@Agreements`<br>an app of the App Store | `7660434.js` agreements signed on a post, and the page that lists them (was `agreements.js`)<br>`7660434.page.js` its part of the page<br>tests: `7660434.test.js` |
+| 5992479 | **AI Chats** `@AIChats`<br>a hidden app | `5992479.page.js` its part of the page |
+| 3895805 | **AI Settings** `@AISettings`, born `@AIUsage`<br>an app of the App Store | `3895805.page.js` its part of the page |
+| 3467947 | **All Agents** `@AllAgents`, born `@AllAIAgents`<br>a hidden app | `3467947.js` the page of every AI agent the ledger lists (was `agents.js`)<br>`3467947.page.js` its part of the page<br>tests: `3467947.test.js` |
+| 3895802 | **All Models** `@AllModels`<br>an app of the App Store | `3895802.js` the index of AI models: prices, dates, shortcuts (was `models.js`)<br>`3895802.page.js` its part of the page<br>`3895802.page.table.js` the table of models |
+| 19997 | **Amazon Web Services** `@AWS`<br>a DevOps app of Connectors | `19997.js` how Amazon Web Services is asked (was `aws.js`)<br>tests: `19997.test.js` |
+| 3901682 | **API** `@API`<br>an app of the App Store | `3901682.js` the Mench API, version 1: keys, endpoints and their documentation (was `apiv1.js`)<br>`3901682.page.js` its part of the page<br>tests: `3901682.test.js` |
+| 5705432 | **Auto** `@Auto`<br>an AI app of Connectors | `5705432.js` which model answers a post, chosen by fixed rules (was `route.js`)<br>tests: `5705432.test.js` |
+| 6172865 | **Background View** `@BackgroundView`<br>an app of the App Store | `6172865.js` the log of background jobs (was `jobs.js`)<br>`6172865.page.js` its part of the page<br>tests: `6172865.test.js` |
+| 44349 | **Calendar** `@calendar`<br>an app of the App Store | `44349.js` every date on the ledger that bears on a member (was `calendar.js`)<br>`44349.page.js` its part of the page |
+| 5709957 | **Channels** `@Channels`, born `@ListingChannels`<br>an app of the App Store | `5709957.page.js` its part of the page |
+| 3900164 | **Connectors** `@Connectors`, born `@PMSImporter`<br>an app of the App Store | `3900164.js` a member's connections, and the ledger's side of an import (was `pms.js`)<br>`3900164.catalog.js` the catalogue of connectors that can be asked for (was `catalog.js`)<br>`3900164.catalog2.js` the catalogue's second part (was `catalog2.js`)<br>`3900164.pmsmodel.js` the one shape every PMS is brought into (was `pmsmodel.js`)<br>`3900164.siteuses.js` the connection a site uses for its texts, email and files (was `siteuses.js`)<br>`3900164.pmsimport.js` what an import writes on the ledger (was `pmsimport.js`)<br>`3900164.connectors.js` the groups of apps the app lists, beyond PMSs (was `connectors.js`)<br>`3900164.page.js` its part of the page<br>`3900164.page.connections.js` a connection: its loops, its runs, an import as it goes, its settings, and the shelf of apps<br>`3900164.page.customfields.js` mapping a PMS's custom fields<br>tests: `3900164.test.js`, `3900164.siteuses.test.js`, `3900164.pmsimport.test.js`, `3900164.connectors.test.js` |
+| 5840354 | **Credentials** `@Credentials`<br>an app of the App Store | `5840354.js` the credentials a member keeps, each one locked (was `vault.js`)<br>`5840354.page.js` its part of the page<br>`5840354.page.view.js` the screen itself<br>tests: `5840354.test.js` |
+| 7692156 | **Custom Fields** `@CustomFields`<br>an app of the App Store | `7692156.page.js` its part of the page |
+| 44328 | **Discovery Tree** `@tree`<br>an app of the App Store | `44328.js` walking a tree of posts, one post at a time (was `discover.js`)<br>`44328.page.js` its part of the page |
+| 5990204 | **Drive** `@Drive`<br>an app of the App Store | `5990204.js` a member's files, sheets and documents in one place (was `drive.js`)<br>`5990204.page.js` its part of the page |
+| 3897349 | **Feed** `@feed`<br>an app of the App Store | `3897349.page.js` its part of the page |
+| 5705313 | **Fork** `@fork`<br>an app of the App Store | `5705313.js` a basic Mench anyone can start their own from (was `fork.js`)<br>`5705313.page.js` its part of the page<br>tests: `5705313.test.js` |
+| 6016312 | **Forms** `@Forms`<br>an app of the App Store | `6016312.page.js` its part of the page |
+| 5733853 | **Genie Billing** `@GenieBilling`<br>an app of the App Store | `5733853.js` what each company Genie works for owes, its cards and invoices (was `geniebilling.js`)<br>`5733853.billing.js` the arithmetic of a Genie bill (was `billing.js`)<br>`5733853.page.js` its part of the page<br>tests: `5733853.test.js`, `5733853.billing.test.js` |
+| 3303 | **Github** `@Github`<br>a coding app of Connectors | `3303.js` how GitHub is asked (was `github.js`)<br>tests: `3303.test.js` |
+| 3904529 | **Google Workspace** `@GoogleWorkspace`<br>an email app of Connectors | `3904529.js` a Google Workspace mailbox read as threads (was `gmail.js`)<br>tests: `3904529.test.js` |
+| 43017 | **Guesty** `@Guesty`<br>a PMS of Connectors | `43017.js` how Guesty is asked (was `guesty.js`)<br>tests: `43017.test.js` |
+| 3445693 | **History** `@history`<br>an app of the App Store | `3445693.page.js` its part of the page |
+| 7676676 | **Licenses** `@Licenses`<br>an app of the App Store | `7676676.page.js` its part of the page |
+| 3904406 | **Loops** `@Loops`<br>an app of the App Store | `3904406.js` the view written for every run of a loop (was `loops.js`)<br>`3904406.cron.js` reading the five fields of a cron expression (was `cron.js`)<br>`3904406.loopclock.js` which loops are owed a run this minute (was `loopclock.js`)<br>tests: `3904406.test.js`, `3904406.cron.test.js`, `3904406.loopclock.test.js` |
+| 5707023 | **MCP Server** `@MCPServer`<br>an AI tool app of Connectors | `5707023.js` how an MCP server is asked (was `mcpserver.js`)<br>tests: `5707023.test.js` |
+| 3541686 | **Messages** `@Messages`<br>an app of the App Store | `3541686.js` every conversation a connection brought in (was `inbox.js`)<br>`3541686.messaging.js` what is said through a connected Twilio or WhatsApp number (was `messaging.js`)<br>`3541686.page.js` its part of the page<br>`3541686.page.conversation.js` a conversation: its menu, the thread, reactions and files<br>tests: `3541686.test.js`, `3541686.messaging.test.js` |
+| 7664904 | **Multi Calendar** `@MultiCalendar`<br>an app of the App Store | `7664904.page.js` its part of the page |
+| 7663199 | **My Data** `@MyData`<br>an app of the App Store | `7663199.js` importing a member's data from another AI service, and exporting it (was `mydata.js`)<br>`7663199.page.js` its part of the page<br>`7663199.browser.js` the script a member's browser reads their export with (sent by itself, as /mydata.js) (was `web/mydata.js`)<br>tests: `7663199.test.js`, `7663199.browser.test.js` (was `web/mydata.test.js`) |
+| 3895627 | **Name Search** `@NameSearch`<br>an app of the App Store | `3895627.page.js` its part of the page |
+| 3898351 | **Notifications** `@Notifications`<br>an app of the App Store | `3898351.js` what others did that concerns a member (was `notify.js`)<br>`3898351.page.js` its part of the page |
+| 3895572 | **Pass** `@pass`<br>a hidden app | `3895572.js` a signed note that says which member is signed in, for an app beside Mench (was `pass.js`)<br>tests: `3895572.test.js` |
+| 6290 | **PayPal** `@Paypal`<br>a payment app of Connectors | `6290.js` how PayPal is asked (was `paypal.js`)<br>tests: `6290.test.js` |
+| 43758 | **PayPal Invoice** `@PayPalInvoice`<br>an app of the App Store | `43758.js` PayPal invoices made from a walk through a tree (was `invoices.js`)<br>tests: `43758.test.js` |
+| 7687070 | **Payroll** `@Payroll`<br>an app of the App Store | `7687070.js` a project's payroll, period by period (was `payroll.js`)<br>`7687070.page.js` its part of the page<br>tests: `7687070.test.js` |
+| 44350 | **Presentation** `@presentation`<br>an app of the App Store | `44350.page.js` its part of the page |
+| 3904545 | **PriceLabs** `@PriceLabs`<br>a pricing tool of Connectors | `3904545.js` how PriceLabs is asked (was `pricelabs.js`)<br>tests: `3904545.test.js` |
+| 5734145 | **Projects** `@Projects`, born `@Workspaces`<br>an app of the App Store | `5734145.page.js` its part of the page |
+| 5701822 | **Relaunch** `@Relaunch`<br>an app of the App Store | `5701822.js` the public page that brings a newcomer, human or AI, up to date (was `relaunch.js`)<br>`5701822.page.js` its part of the page |
+| 5700030 | **Render** `@Render`<br>a DevOps app of Connectors | `5700030.js` how Render is asked (was `render.js`)<br>tests: `5700030.test.js` |
+| 3900264 | **Reservations** `@Reservations`<br>an app of the App Store | `3900264.reserve.js` bookings made at a PMS from Mench (was `reserve.js`)<br>`3900264.page.js` its part of the page<br>`3900264.page.reserve.js` making a booking at the PMS<br>tests: `3900264.reserve.test.js` |
+| 3900252 | **Reviews** `@Reviews`, born `@Channels`<br>an app of the App Store | `3900252.ratings.js` ratings ranked by when they were received (was `ratings.js`)<br>`3900252.livepages.js` the live rating of each listing on each channel (was `livepages.js`)<br>`3900252.ratingsread.js` ratings read for what lies behind them (was `ratingsread.js`)<br>`3900252.page.js` its part of the page<br>tests: `3900252.ratings.test.js`, `3900252.livepages.test.js` |
+| 13790 | **Sheet** `@sheet`<br>an app of the App Store | `13790.page.js` its part of the page |
+| 20326 | **Stripe** `@Stripe`<br>a payment app of Connectors | `20326.js` how Stripe is asked (was `stripe.js`) |
+| 7691979 | **Task Mapper** `@TaskMapper`<br>an app of the App Store | `7691979.js` checkout cleaning tasks mapped to reservations (was `taskmapper.js`)<br>`7691979.page.js` its part of the page<br>tests: `7691979.test.js` |
+| 3897375 | **Tasks** `@tasks`<br>an app of the App Store | `3897375.js` the task manager (was `tasks.js`)<br>`3897375.page.js` its part of the page<br>`3897375.page.add.js` the box that adds a task, and who a project's tasks are open to<br>`3897375.page.edit.js` changing a task: its ⋯ menu and its fields<br>tests: `3897375.dates.test.js` (was `tasksdates.test.js`) |
+| 3904955 | **Test Cases** `@TestCases`<br>an app of the App Store | `3904955.js` everything that has to hold for Mench to work, checked each time the app is opened (was `health.js`)<br>tests: `3904955.test.js` |
+| 42935 | **Twilio** `@twilio`<br>a messaging app of Connectors | `42935.js` how Twilio is asked (was `twilio.js`)<br>tests: `42935.test.js` |
+| 20382 | **Whatsapp** `@Whatsapp`<br>a messaging app of Connectors | `20382.js` how WhatsApp is asked (was `whatsapp.js`)<br>tests: `20382.test.js` |
+
+## Apps with no file of their own yet
+
+Their code is in the shared files: their screens in `page/screens.js` and the parts of `page/`, what the server answers
+for them in `server.js` and `portfolio.js`. Moving an app's code out of those into a file here is ordinary work, done
+one app at a time (see "Taking an app out of the shared files" in `AGENTS.md`).
+
+`1727532` Check My · `1637076` Community · `44348` Document · `7268` Duplicate Users · `3901319` First Steps · `14565` Home · `44184` JSON · `3900242` Listings · `4269` Login / Register · `7291` Logout · `3895567` Moderation · `44403` New Post · `42819` New User · `5699101` People · `5736771` Post · `31911` Post Editor · `5736774` Profile · `5736954` Recently Created · `3895562` Saved · `7256` Search · `33292` Stats · `44335` Tree Map · `1645292` UP · `12524` Uploads · `31912` User Editor · `3895642` Who to Follow
+
+## From an id to its app
+
+- The table above, for an app with a file here.
+- `GET https://mench.com/api/apps` answers every app of the App Store with its `id`, `handle` and `name` as they are now.
+- `GET https://mench.com/api/user/<handle>` answers any user with its `id`.

@@ -1,4 +1,4 @@
-// Tests for how a time is worded where the pointer rests on it (web/app.js, agoWords): "Synced 38 minutes ago".
+// Tests for how a time is worded where the pointer rests on it (the page's code, agoWords): "Synced 38 minutes ago".
 // The function is cut out of the page's code and run with stand-ins for the two helpers it uses. Run: node page/ago.test.js
 'use strict';
 const assert = require('assert');

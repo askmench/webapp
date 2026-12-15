@@ -117,7 +117,7 @@ function scaled(css) {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // The three pieces a page wears, each the member's where there is one and the site's otherwise.
 const resolve = (site, member) => ({ head: (member && member.head) || (site && site.head) || null, body: (member && member.body) || (site && site.body) || null, size: (member && member.size) || (site && site.size) || null });
-// The rules a design comes to. The same text is written by the page when a choice changes (web/app.js, designOwn).
+// The rules a design comes to. The same text is written by the page when a choice changes (the page's code, designOwn).
 function rules(d) {
   if (!d) return '';
   const root = (d.head ? '--head:' + d.head.css + ';' : '') + (d.body ? '--font:' + d.body.css + ', system-ui, -apple-system, "Segoe UI", sans-serif;' : '') + (d.size && d.size.scale !== 1 ? '--fs:' + d.size.scale + ';' : '');

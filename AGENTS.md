@@ -1,0 +1,243 @@
+# Working on Mench: start here
+
+For whoever opens this repository to work on it, an AI agent or a person, with no memory of what came before. It is the
+short orientation: what Mench is, the rules, where things are, how to test and push, and what never to do. `README.md`
+is the full reference (every feature, and how each sits on the ledger). `docs/` holds the rules in full and the list of
+the working notes behind each decision.
+
+## What Mench is
+
+An open-source social network and protocol (AGPL-3.0), live at https://mench.com. One Node.js process answers for many
+domains; each domain is a user on the ledger.
+
+**The ledger is everything.** One append-only table, `mench.chains`, holds every user, post and link ever written.
+Nothing in it is updated or deleted: a change is a new chain that names the chain it replaces (`voids`). Three tables are
+caches of it (`mench.users`, `mench.posts`, `mench.links`), kept by the database. There is one way to write,
+`mench.append()`, defined in `db/schema.sql`. A user is an entity (`@handle`), a post is an intent (`#hashtag`), and what
+happens between them is a link of a type that is itself a user.
+
+**Everything on screen is on the ledger.** A label, a menu entry, an icon, a list, a setting, an app: each is a user,
+read live with its own name, picture and description. A list is the users placed under another user, in the order of
+`num` on the links that place them. The site invents no names.
+
+**A handle can change; an id never does.** The code finds a user by its id, or by the handle it was born with
+(`born.js`), never by the handle it wears today.
+
+## The stack
+
+- Node.js 20 or newer (production runs Node 26). The built-in `http` server: no framework.
+- PostgreSQL through `pg`: plain SQL, no ORM.
+- The page is plain JavaScript: no framework, no bundler, no build step. It is written in parts that the server joins
+  (`pageparts.js`).
+- Five dependencies (`pg`, three of the AWS SDK, `tinyld`), and two for development only (`acorn`, `@types/node`).
+
+This is deliberate. Do not add a framework, a bundler, a transpiler or a dependency unless the owner asks for it.
+
+## Where things are
+
+| Path | What is there |
+|---|---|
+| `server.js` | The web server: sites, sign-in, the API's own table (`api`), the request handler, what runs at a start, the background jobs. Still very large; see "Taking an app out of the shared files". |
+| `apps/` | **Each app's own files, named by the id of the app's user on mench.com.** `apps/43017.js` is Guesty. `apps/README.md` is the index: every id, its app, and what each file is. |
+| `page/` | The page's code that every app shares, in parts. `page/order.json` lists every part in the order they are joined: these, and each app's own (`apps/<id>.page.js`). |
+| `pageparts.js` | Joins the parts into `/app.js` as a browser asks for it. `node pageparts.js <line>` says which part a line of `/app.js` is in; `node pageparts.js <name>` finds a name. |
+| `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
+| `engine/mench.js` | The protocol engine, with no dependencies: the grammar of `#` and `@` references, publishing, the gates. |
+| `db/` | The schema (`schema.sql`) and the scripts that bring an older ledger up to it. |
+| `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. |
+| `docs/` | The rules, and the index of working notes. |
+| `genie/` | A separate small service with its own `package.json`. Not part of `npm test`. |
+| `types.d.ts`, `jsconfig.json` | The shapes of the ledger for type notes, and what `npm run types` checks. |
+| `*.test.js` | A test lies beside the file it tests. `npm test` runs every one. |
+
+### The shared modules at the root
+
+A file is at the root, under a name of its own, when it serves several apps or none. (`layout.test.js` fails when a file
+here is not named below: add its line, or move it to `apps/` under its app's id.)
+
+**The ledger and the site**
+
+- `server.js` the web server (above).
+- `publish.js` writing a post: what a member typed becomes one post chain and one link chain per reference.
+- `manage.js` changing the ledger by hand: editing and removing users and posts, and the links between users.
+- `registry.js` the users the platform writes for itself, once, when the ledger has never held them.
+- `born.js` finding a user by the handle it was born with.
+- `refnames.js` names that follow a rename: every text that names a user or a post by its handle or hashtag.
+- `ledgerorder.js` the one order of a list on the ledger, in SQL and in JavaScript.
+- `merge.js` Merge, from a user's dropdown: one user into another.
+- `linkvalues.js` Mass Edit Links, from a user's dropdown: the value on each post that references a user.
+- `unique.js` Unique per User: an email or a phone number belongs to one user.
+- `profiles.js` dynamic profiles: the fields the ledger asks of a user, read from the ledger's own lists.
+- `social.js` what a member does with one press: like, save, follow, subscribe, mute, block, report.
+- `media.js` photos and videos: checked, stripped, named by their SHA-256, kept in a bucket.
+- `mail.js` who an email is from.
+- `sitekey.js` the site key (`MENCH_SITE_KEY`): sessions, sign-in codes, fingerprints.
+- `applayer.js` the app layer: which app the work now running belongs to, stamped on every chain it writes.
+- `claims.js` what one server is doing that no other may do meanwhile.
+- `shape.js` how long a tree of posts is to walk.
+- `lang.js` which language a text is written in, worked out offline.
+- `answers.js` the answers to a post that asks several things at once.
+- `contextmap.js` context management as one list on the ledger, read by the About page.
+
+**The words of the site**
+
+- `words.js` what the site says in its own words, as users on the ledger: which texts, in which lists.
+- `say.js` the server's side of it: `Sx()`.
+
+**Menus and looks**
+
+- `leftmenu.js` the left menu: the users the ledger places under `@LeftMenu`.
+- `mymenu.js` a member's own left menu on a site.
+- `widgets.js` the widgets of the left menu, and the window that edits the menu.
+- `menucount.js` the number beside each entry of the left menu.
+- `menus.js` every other menu, as the ledger lists it.
+- `fonts.js` the header font, the body font and the size of the text.
+- `ranges.js` the ranges of time a page adds its numbers up over.
+
+**AI**
+
+- `ai.js` AI apps: a member's own key, and the reply an AI app writes when a post references it.
+- `harness.js` the harness as the ledger holds it: routing, budgets, fallbacks.
+- `brief.js` what an AI is told beyond the post it answers: instructions, skills, memory, knowledge.
+- `guard.js` guardrails: what is masked before a model sees a post, and what an answer is held back for.
+- `rank.js` a ranking: several models rank the same things.
+- `replies.js` who answers a reply to a post an AI wrote.
+- `acts.js` AI actions: an AI app acts through the apps its member connected.
+- `outbound.js` a request to an address somebody typed: https and a public host only.
+- `oauth.js` signing an AI agent in (OAuth 2.1, as the Model Context Protocol asks).
+- `mcp.js` `/mcp`: the API as tools inside an agent.
+- `a2a.js` `/a2a`: this site as an agent other agents call.
+
+**Hospitality (what the PMS connections brought in)**
+
+- `portfolio.js` Listings, People, Reservations, Reviews, Channels and their calendars: one file for several apps.
+- `checkout.js` checkout cleaning tasks, kept in step with the reservations.
+- `cleaning.js` the studio cleaning template: a task tree a cleaner walks.
+- `cleantemplates.js` cleaning task templates by property type.
+- `domainform.js` the form that connects a member's own domain.
+
+**The page**
+
+- `pageparts.js` the page's parts, joined (above).
+
+## The rules every change follows
+
+In full, with dates and his words: `docs/rules.md`. The ones that are broken most easily:
+
+1. **Nothing on screen is made from thin air.** A new label, list, menu entry or icon is a user on the ledger first.
+   The users are written by the code once (`registry.js`), then read live.
+2. **Every text the site writes is a user.** It is read through `Tx()`, `Hx()`, `Mx()` (the page), `Sx()` (the server)
+   or `W()` (a user's own name). See "Saying something to a reader".
+3. **No new table and no new column.** A thing is a user or a post; a setting is a field of a dynamic profile; a new
+   kind of event is a new type of link.
+4. **No word a member writes decides what the code does.** A user the post references does (`@EmailAnswer`, not the
+   word "email").
+5. **What the owner asks to be done on the ledger is written as him.** `@Shervin` is the creator of those chains. A
+   change an AI makes is written with the AI, its model and the exact version.
+6. **Mench pays for no AI.** Members bring their own keys. Nothing spends a token to decide something a fixed rule can
+   decide, and every use of an AI is written on the ledger with what it took.
+7. **Who sees and who does is said by following and blocking**, and administrators are the active humans who hold the
+   superpower of Ideation. Nothing is said by a setting on the server.
+8. **Taking something back is confirmed in a second step.** A window closes by its X only.
+9. **When a rule moves from a word in the code to a user on the ledger, what the ledger already holds is found first**
+   and goes on working.
+
+## How to
+
+### Saying something to a reader
+
+On the page, write the text plainly where it is shown, then run `node tools/words.js --write`: it reads the page with
+a parser and wraps each text in a call that names its user. `Tx(handle, text, ...values)` is a text, `Hx` the same made
+safe for HTML, `Mx` one that keeps a few tags of its own (`<b>`, `<i>`, `<code>`). A `{}` in the text is where a value
+goes. On the server, write `Sx('', "The text {}", value)` where a person will read it, then run
+`node tools/words.js --fix`, which gives the call its handle. At the next start the server writes a user for every new
+text (`[words]` in the log). `node tools/words.js` alone says what is still bare, and ends with an error when anything is.
+
+A text is read when it is needed, never once when a file is loaded: a text kept in a table from the start would not
+follow the ledger when its user is renamed.
+
+### Adding a user the code needs
+
+Declare it where its feature is (a `SPEC` the module exports, or `WANT` in `registry.js`) and let the registry write
+it at a start (`registry.seed`, `registry.model`). The registry only writes what the ledger never held, as the owner
+when he asked for it (`by: 'Shervin'`). Find it afterwards with `born.idOf(q, 'TheHandleItWasBornWith')`.
+
+### Adding a screen (an app)
+
+Three things: a user under `@apps` (the registry writes it), its entry in `APP_VIEWS` (`page/start.js`), and its state
+in `APP_STATE` (`server.js`). Then give the app its own files from the first day:
+
+1. Start the server once so the registry writes the user, and read its id (`GET /api/apps` on mench.com after the
+   deploy; on a development copy the id differs, so use mench.com's).
+2. The server's side goes in `apps/<id>.js`, as a function that is handed what it needs
+   (`module.exports = ({ pool, q, pub }) => ({ … })`) and is required once in `server.js`.
+3. The page's side goes in `apps/<id>.page.js`, added to `page/order.json` where it belongs in the order.
+4. Its tests go in `apps/<id>.test.js`. Add the app's line to `apps/README.md`.
+
+Until the id is known the files may carry a working name at the root; rename them before the work is called done.
+
+### Changing the page
+
+Find the part: `node pageparts.js <a name in the code>`. Edit it. A part is a run of whole statements inside one
+function that all parts share, so every part reads every other part's names, a `const` exists only for the lines under
+it in the joined order, and each line keeps the two spaces it begins with. A browser's error names a line of `/app.js`:
+`node pageparts.js <line>` says which part that is. A new part is listed in `page/order.json`.
+
+`web/app.js` no longer exists (15 December 2026). If a branch of yours changed it, put the change into the part that
+now holds those lines and delete the file; `layout.test.js` fails while it is there.
+
+### Taking an app out of the shared files
+
+`server.js` and `page/screens.js` still hold much that belongs to single apps. Moving it is ordinary work, one app at
+a time, with no change in what the site does:
+
+- **On the page**, a run of statements that only one app uses moves to `apps/<id>.page.js` by cutting the file at
+  statement boundaries and listing the new part in `page/order.json` at the same place in the order. The joined
+  program must stay the same, statement for statement. A screen written inside the table `views` in `page/screens.js`
+  becomes `views.<name> = …` in the app's part.
+- **On the server**, a group of functions moves to `apps/<id>.js` as a function handed what it reads from `server.js`
+  (see `apps/3895523.js`, the first one moved). `docs/layout.md` lists the sections of `server.js` by how much each
+  needs from the rest, cheapest first.
+
+Check with `npm test`, then start the server on a development copy and compare what it answers before and after.
+
+### Type notes
+
+There is no TypeScript to build. A file that begins with `// @ts-check` is checked by `npm run types` from its JSDoc
+notes (`@param`, `@returns`) and the shapes in `types.d.ts` (`Mench.User`, `Mench.Chain`, `Mench.Query`). To bring a
+file in: add the line, run `npm run types`, and note what it asks for. A line the checker is wrong about is marked
+`// @ts-expect-error` with the reason.
+
+## Test before you push
+
+```bash
+npm install
+npm test                 # every *.test.js in the repository, about 15 seconds, no database needed
+node tools/words.js      # no text is written bare
+npm run types            # the files that begin with // @ts-check
+```
+
+To look at the site, give it a PostgreSQL database of your own with the `mench` schema (`db/schema.sql`, or a fork made
+by the Fork app) and start it with `MENCH_DEV=1 DATABASE_URL=… npm start`. Never point a development server at the
+live database.
+
+## Pushing
+
+- **`main` is production.** A push to `main` is built and deployed at once, and the site restarts.
+- **Several people and agents push to `main` every day.** Fetch and rebase on `origin/main` right before pushing, and
+  run the tests again after the rebase.
+- Say in the commit what changed for someone who uses the site, and who asked for it and when. A commit an AI wrote
+  names the model in a `Co-Authored-By` line.
+- After the deploy, read the start of the server's log for errors, and open what you changed.
+
+## Never
+
+- **Never commit a secret**: a key, a token, a password, a database address. This repository is public. The server has
+  two settings, `DATABASE_URL` and `MENCH_SITE_KEY`, and both live only with the host. Every other credential is a
+  connection a member made, kept on the ledger as a private value.
+- **Never write to the ledger except through `mench.append()`**, and never `UPDATE` or `DELETE` a chain.
+- **Never change or delete the site key.** It signs every session and opens every private value.
+- **Never print a private value** (a credential, a sign-in code, a member's email or phone) in a log, a test or a commit.
+- **Never spend AI tokens on the site's own account.**
+- **Never rewrite the history of `main`** (no force push).
+- **Never publish text in the owner's name that he has not read.**

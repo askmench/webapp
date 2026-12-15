@@ -1247,7 +1247,7 @@ async function link(pool, { domain, creator, links = LINK, log = () => {} }) {
 //   under, whose page is Ratings now and whose handle he changed to Ratings, so the address /channels can be the new app's.
 const REHANDLE = [['ListingChannels', 'Channels', 'Shervin'],
   ['Workspaces', 'Projects', 'Shervin'],      // Shervin, 12 December, 3:41 pm: the app is Projects, at /projects (a post that held the name is moved aside first: server.js)
-  ['AIUsage', 'AISettings', 'Shervin']];      // Shervin, 15 December 2026: AI Usage is AI Settings, at /aisettings (/aiusage still leads there: web/app.js)
+  ['AIUsage', 'AISettings', 'Shervin']];      // Shervin, 15 December 2026: AI Usage is AI Settings, at /aisettings (/aiusage still leads there: the page's code)
 async function rehandle(pool, { domain, creator, moves = REHANDLE, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
   for (const [was, now, by] of moves) {
