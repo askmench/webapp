@@ -613,6 +613,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   const tries = new Map();                                   // keys tried an hour for one member: a wrong key is not guessed at
   const picking = new Map();                                 // answers picked as the best, or let go, an hour for one member
   const within = (map, id, most) => { const now = Date.now(), log = (map.get(id) || []).filter(t => now - t < 3600000); if (log.length >= most) return false; if (map.size > 5000) map.clear(); map.set(id, [...log, now]); return true; };
+  // A post is one question, however many models it is asked of (Shervin, 15 December 2026, 11:54 am: "even though I
+  // reference all model versions in the post #GoThroughAttachedOptionsCountertop2 I still do not see all models responding,
+  // and I only got all model versions of ChatGPT replying to me, but not the rest"). The limit is 60 questions an hour for
+  // one member, and it was counted once for every model asked: a post that named every version (44) took 44 of the 60,
+  // the next one had 7 left, and a ranking asked the first 7 in the ledger's order and passed over the other 37 without
+  // a word. Now everything one post sets off (each model, each part of a team, each step of a workflow, each order of a
+  // ranking) asks through one turn, counted once. What it costs is held by the member's budgets, as it always was.
+  const turnOf = me => harness.turn(() => within(asked, me.id, 60));
+  const manySays = () => Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later");
 
   // The AI apps the ledger gives an address: app id → the address under @AIEndpoint, or '' where the app is placed under
   // @AIEndpointOwn and each member gives their own. Read at most once a minute.
@@ -1471,6 +1480,21 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // What the post shows, made into what this AI can take: photos as bytes (made smaller where they are too large, and
   // where ffmpeg is here), or by their address; a video as it is for a service that watches video, and otherwise as
   // frames of it. Whatever cannot be shown is said in words, so the AI knows it is there.
+  // A file is read once for every model that is shown it at the same moment, and made smaller once: a post asked of every
+  // version of every app used to fetch its photo once for each of them (44 times, 15 December 2026). What was read is
+  // kept a minute, unless it is large (a video), which is let go as soon as those waiting for it have it.
+  const fileMemo = new Map();                                // 'read:<address>:<most>' or 'small:<address>' → { at, got }
+  const fileOnce = (key, work) => {
+    const now = Date.now();
+    for (const [k, v] of fileMemo) if (now - v.at > 60000) fileMemo.delete(k);
+    let v = fileMemo.get(key);
+    if (!v) {
+      v = { at: now, got: Promise.resolve().then(work) }; fileMemo.set(key, v);
+      const mine = v;
+      mine.got.then(r => { const size = Buffer.isBuffer(r) ? r.length : r && r.bytes ? r.bytes.length : 0; if (!r || size > 32 * MB) { if (fileMemo.get(key) === mine) fileMemo.delete(key); } }, () => { if (fileMemo.get(key) === mine) fileMemo.delete(key); });
+    }
+    return v.got;
+  };
   async function seeable(svc, key, files, most = 12) {
     const parts = [], said = [];
     let spent = 0;
@@ -1481,16 +1505,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     };
     for (const f of files.slice(0, most)) {
       if (f.kind === 'photo') {
-        const got = await media.read(f.url, 25 * MB);
+        const got = await fileOnce('read:' + f.url + ':' + 25 * MB, () => media.read(f.url, 25 * MB));
         if (got && got.bytes && photo(f, got, got.bytes, got.type)) continue;
-        if (got && got.bytes) { const small = await media.shrink(got.bytes, got.ext); if (small && photo(f, got, small, 'image/jpeg')) continue; }
+        if (got && got.bytes) { const small = await fileOnce('small:' + f.url, () => media.shrink(got.bytes, got.ext)); if (small && photo(f, got, small, 'image/jpeg')) continue; }
         if (svc.url && /^https:\/\//.test(f.url) && (!svc.formats || /\.(jpe?g|png)(\?|$)/i.test(f.url))) { parts.push({ image: true, url: f.url }); said.push('@' + f.handle + ': a photo, attached by its address'); continue; }
         said.push('@' + f.handle + ': a photo that could not be shown to you');
         continue;
       }
       if (f.kind === 'audio') { said.push('@' + f.handle + ': a voice note, which you cannot hear'); continue; }
       // a video
-      const got = await media.read(f.url, 100 * MB);
+      const got = await fileOnce('read:' + f.url + ':' + 100 * MB, () => media.read(f.url, 100 * MB));
       if (!got || !got.bytes) { said.push('@' + f.handle + ': a video ' + (got && got.big ? 'too large to show you' : 'that could not be read')); continue; }
       if (svc.video) {
         if (room(got.bytes.length)) { spent += got.bytes.length; parts.push({ video: true, type: got.type, b64: got.bytes.toString('base64') }); said.push('@' + f.handle + ': a video, attached'); continue; }
@@ -1568,7 +1592,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     for (const r of rows) { const body = await openBody({ id: r.id, body: r.body, creator: r.creator }, me); if (body !== null && body !== undefined) out.push({ id: N(r.id), hashtag: r.hashtag, body: String(body), creator: N(r.creator) }); }
     return out;
   }
-  async function teamRun(site, me, p, { m, keep, set, f, parts, leads, teamApp, spaces = [], shared = null, code = false }) {
+  async function teamRun(site, me, p, { m, keep, set, f, parts, leads, teamApp, spaces = [], shared = null, code = false, may = turnOf(me) }) {
     const g = await guardOf(me, spaces), began = Date.now(), total = parts.length, box = () => (code ? { code: true } : {});
     // what one post weighs and is taken to cost, as wake works it out for the post that was published
     const shapeFor = async (post, kept) => {
@@ -1585,7 +1609,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const rootName = '#' + p.hashtag;
     await Promise.all(parts.map(async (part, i) => {
       const kept = await keepOf(part.id, m); if (kept === null) return;
-      if (!within(asked, me.id, 60)) return;
+      if (!may()) return;
       const { tree, s, r } = await pick(part, kept, new Set());
       if (!r || !r.pick) { if (r && r.capped) await failedAt(site, me, part.id, teamApp.id, '', harness.BORN.answerCap); return; }
       if (await sharedStop(r.pick.h, f)) { await failedAt(site, me, part.id, r.pick.the.id, r.pick.h.model, harness.BORN.spent); return; }
@@ -1610,12 +1634,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       + '\n\nNow answer the post itself, drawing the parts together. Reference a part\'s answer by its #hashtag where you rely on it.';
     const team = harness.teamLeadSays(done.length, total, [...new Set(done.map(d => d.name))].join(', ')), view = { teamSaid: said, teamIds: done.map(d => d.id), team };
     // 3. the post itself: by the apps it names beside @AITeam, or the model the rules choose for it
-    if (leads.length) { for (const r of leads) { if (!within(asked, me.id, 60) || await sharedStop(r.h, f)) continue; await answer(site, me, p, r.app, r.h, { m, keep, via: { ...view, fallback: set.fallback && leads.length === 1, policy: set.policy, ...box(r.app) } }).catch(e => log('[ai] the lead of the team for #' + p.hashtag + ' did not answer: ' + String(e && e.message || e).slice(0, 160))); } }
+    if (leads.length) { for (const r of leads) { if (!may() || await sharedStop(r.h, f)) continue; await answer(site, me, p, r.app, r.h, { m, keep, via: { ...view, fallback: set.fallback && leads.length === 1, policy: set.policy, ...box(r.app) } }).catch(e => log('[ai] the lead of the team for #' + p.hashtag + ' did not answer: ' + String(e && e.message || e).slice(0, 160))); } }
     else {
       const { tree, s, r } = await pick(p, keep, new Set());
       if (!r || !r.pick) { last.set(me.id + ':' + teamApp.id, { ok: false, at: Date.now(), error: r && r.capped ? harness.capNoneSays(r.capped.cap, r.capped.least, (await titles([harness.BORN.answerCap]))[harness.BORN.answerCap] || '') : harness.noneSays(teamApp.handle), ...(r && r.capped ? { guard: true } : {}) }); return; }
       const label = (await titles([POLICY[r.policy]]))[POLICY[r.policy]];
-      if (within(asked, me.id, 60) && !(await sharedStop(r.pick.h, f))) await answer(site, me, p, r.pick.the, r.pick.h, { m, keep, tree, via: { ...view, auto: harness.autoSays(r, s.w, r.pick.name, s.tree, label), fallback: set.fallback, policy: r.policy, ...box(r.pick.the) } });
+      if (may() && !(await sharedStop(r.pick.h, f))) await answer(site, me, p, r.pick.the, r.pick.h, { m, keep, tree, via: { ...view, auto: harness.autoSays(r, s.w, r.pick.name, s.tree, label), fallback: set.fallback, policy: r.policy, ...box(r.pick.the) } });
     }
     log('[ai] the team for #' + p.hashtag + ' answered ' + done.length + ' of ' + total + ' parts and the post itself, for member ' + me.id);
   }
@@ -1650,7 +1674,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   const flowing = new Set();                                 // the runs under way: one post sets off one run at a time
   // whether a post references @CodeSandbox (a workflow that does: every run of it may run code, whatever set it off)
   const namesBox = async postId => { const id = (await idsOf(q, [harness.BORN.sandbox]))[harness.BORN.sandbox]; return !!id && (await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [postId, id])).length > 0; };
-  async function flowRun(site, me, w, input, { m, set, f, steps, flowApp, spaces = [], shared = null, code = false }) {
+  async function flowRun(site, me, w, input, { m, set, f, steps, flowApp, spaces = [], shared = null, code = false, may = turnOf(me) }) {
     const key = me.id + ':' + input.id; if (flowing.has(key)) return; flowing.add(key);
     const box = () => (code ? { code: true } : {});
     const minute = Math.floor(Date.now() / 60000), total = steps.length, own = input.id === w.id, done = [];
@@ -1660,7 +1684,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       if (keep === null) { why = Sx('SayThisPostCarriesALimitAnAnswerCouldNotKeepSoN85ri', "This post carries a limit an answer could not keep, so nothing was asked"); return; }
       const names = await pub.lookup(q, [w.body, ...steps.map(x => x.body)], []), wTitle = (pub.named(String(w.body || ''), names).split('\n').find(l => l.trim()) || '').slice(0, 140);
       for (const [i, step] of steps.entries()) {
-        if (!within(asked, me.id, 60)) { why = Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later"); break; }
+        if (!may()) { why = manySays(); break; }
         const words = pub.named(String(step.body || ''), names).trim(), title = (words.split('\n').find(l => l.trim()) || '').slice(0, 140), began = Date.now();
         // what this step is told: the workflow, its own words, and what the steps before it came to
         const also = 'This post set off a run of the workflow #' + w.hashtag + ' ("' + wTitle + '") of @' + me.handle + ': ' + total + ' steps, done in order, each a post the workflow leads to.\n'
@@ -1850,10 +1874,18 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const r = firstNamed || chosen || byScore[0];
     return { r, why: firstNamed ? 'named' : chosen ? 'chosen' : 'best', next: byScore.filter(x => x !== r) };
   }
-  async function rankRun(site, me, p, { m, keep, set, f, ready, firstNamed, tree, together, shared }) {
+  async function rankRun(site, me, p, { m, keep, set, f, ready, firstNamed, tree, together, shared, turn = turnOf(me) }) {
     const lead = await rankLead(me, f, ready, firstNamed, set, shared);
     const field = lead.why === 'chosen' ? (await titles([harness.BORN.lead]))[harness.BORN.lead] || '' : '';
-    const may = async r => within(asked, me.id, 60) && !(await sharedStop(r.h, f));
+    // whether one of those asked may be: the post's turn in the hour (one for the whole ranking), and a shared key's own
+    // budgets. A model that is not asked is said so, once, where its member looks: nobody is passed over without a word
+    const told = new Set();
+    const may = async r => {
+      if (!turn()) { if (!told.has(r)) { told.add(r); last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: manySays() }); } return false; }
+      const no = await sharedStop(r.h, f); if (!no) return true;
+      if (!told.has(r)) { told.add(r); last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: no, budget: true }); await failedAt(site, me, p.id, r.app.id, r.h.model, harness.BORN.spent); }
+      return false;
+    };
     const ask = (r, via, t = tree) => answer(site, me, p, r.app, r.h, { m, keep, tree: t, via: { ...(r.via || {}), ...via, fallback: false, policy: r.policy || set.policy, together } })
       .catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayTheAnswerCouldNotBeWritten', "The answer could not be written") }); log('[ai] a ranking of #' + p.hashtag + ': @' + r.app.handle + ' did not answer: ' + String(e && e.message || e).slice(0, 200)); return null; });
     // 1. the list: one model reads the post and names the things, each a user. Where the one that goes first does not
@@ -2033,6 +2065,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       log('[ai] nothing was asked for #' + p.hashtag + ': member ' + me.id + ' has spent their AI budget for ' + (b.which === 'day' ? '24 hours' : b.which === 'week' ? '7 days' : '30 days'));
       return [];
     }
+    const may = turnOf(me);                                  // this post's turn among its writer's questions of the hour: one, whatever it sets off
     let tree = null;
     const shape = async () => {
       tree = await treeOf(me, p, keep.length > 0);
@@ -2047,17 +2080,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // a workflow: the post itself is one (it references @AIWorkflow and leads to its steps), or it replies to one of its writer's
     { const isFlow = flowApp && refs.includes(flowApp.id), w = isFlow ? p : above, steps = w ? await teamParts(me, w) : [];
       if (w && steps.length && b.state !== 'spent') {
-        if (!within(asked, me.id, 60)) { last.set(me.id + ':' + flowApp.id, { ok: false, at: Date.now(), error: Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later") }); return []; }
+        if (!may()) { last.set(me.id + ':' + flowApp.id, { ok: false, at: Date.now(), error: manySays() }); return []; }
         last.set(me.id + ':' + flowApp.id, { ok: true, at: Date.now(), post: p.hashtag });
         const wSpaces = w === p ? spaces : await spacesFor(me, w.id), wShared = w === p ? shared : (me.viaKey || me.viaLoop ? new Map() : await sharedFor(me, wSpaces));
-        flowRun(site, me, w, p, { m, set, f, steps, flowApp, spaces: wSpaces, shared: wShared, code: !!boxApp || await namesBox(w.id) }).catch(e => log('[ai] the workflow #' + w.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)));
+        flowRun(site, me, w, p, { m, set, f, steps, flowApp, spaces: wSpaces, shared: wShared, code: !!boxApp || await namesBox(w.id), may }).catch(e => log('[ai] the workflow #' + w.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)));
         const out = [flowApp.handle]; out.batched = []; return out;
       } }
     if (flowApp && refs.includes(flowApp.id) && !ready.length && !auto && !(teamApp && parts.length)) { last.set(me.id + ':' + flowApp.id, { ok: false, at: Date.now(), error: harness.flowNoneSays(flowApp.handle) }); return []; }      // a workflow with no steps does nothing, and says why
     if (teamApp && parts.length && b.state !== 'spent') {    // a team: its parts are answered, then the post itself with them in view. Whoever published does not wait
-      if (!within(asked, me.id, 60)) { last.set(me.id + ':' + teamApp.id, { ok: false, at: Date.now(), error: Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later") }); return []; }
+      if (!may()) { last.set(me.id + ':' + teamApp.id, { ok: false, at: Date.now(), error: manySays() }); return []; }
       last.set(me.id + ':' + teamApp.id, { ok: true, at: Date.now(), post: p.hashtag });
-      teamRun(site, me, p, { m, keep, set, f, parts, leads: ready.slice(0, 2), teamApp, spaces, shared, code: !!boxApp }).catch(e => { last.set(me.id + ':' + teamApp.id, { ok: false, at: Date.now(), error: Sx('SayTheAnswerCouldNotBeWritten', "The answer could not be written") }); log('[ai] the team for #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
+      teamRun(site, me, p, { m, keep, set, f, parts, leads: ready.slice(0, 2), teamApp, spaces, shared, code: !!boxApp, may }).catch(e => { last.set(me.id + ':' + teamApp.id, { ok: false, at: Date.now(), error: Sx('SayTheAnswerCouldNotBeWritten', "The answer could not be written") }); log('[ai] the team for #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
       const out = [teamApp.handle]; out.batched = []; return out;
     }
     if (b.state === 'spent') {                               // spent, and they chose to go on with the lowest cost model: it answers alone, and no picture or video is made
@@ -2097,25 +2130,26 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (boxApp) for (const r of ready) r.via = { ...(r.via || {}), code: true };
     const together = new Set(ready.map(r => r.app.id));          // the apps this post is asked of: none of them stands in for another
     if (ranked) {
-      if (!within(asked, me.id, 60)) last.set(me.id + ':' + rankApp.id, { ok: false, at: Date.now(), error: Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later") });
+      if (!may()) { for (const x of [{ app: rankApp }, ...ready]) last.set(me.id + ':' + x.app.id, { ok: false, at: Date.now(), error: manySays() }); log('[ai] nothing was asked for #' + p.hashtag + ': member ' + me.id + ' has asked 60 questions within the hour'); }
       else {
         // the AI app or the model the post names itself, first in its own order: it goes first
         const order = await q(`SELECT user_in, min(num) AS at FROM mench.links WHERE post_in = $1 AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL GROUP BY 1 ORDER BY 2 NULLS LAST, 1`, [p.id, [...new Set([...ready.map(r => r.app.id), ...named.map(v => N(v.id))])]]);
         let firstNamed = null;
         for (const o of order) { const id = N(o.user_in), v = named.find(x => N(x.id) === id); firstNamed = (v ? ready.find(r => r.app.id === N(v.app) && r.h.model === String(v.name)) : ready.find(r => r.app.id === id)) || null; if (firstNamed) break; }
         last.set(me.id + ':' + rankApp.id, { ok: true, at: Date.now(), post: p.hashtag });
-        rankRun(site, me, p, { m, keep, set, f, ready, firstNamed, tree, together, shared })
+        rankRun(site, me, p, { m, keep, set, f, ready, firstNamed, tree, together, shared, turn: may })
           .catch(e => { last.set(me.id + ':' + rankApp.id, { ok: false, at: Date.now(), error: Sx('SayTheAnswerCouldNotBeWritten', "The answer could not be written") }); log('[ai] the ranking of #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
       }
     }
+    if (!ranked && (ready.length || makers.length) && !may()) log('[ai] nothing was asked for #' + p.hashtag + ': member ' + me.id + ' has asked 60 questions within the hour');
     for (const r of ranked ? [] : ready) {
-      if (!within(asked, me.id, 60)) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later") }); continue; }
+      if (!may()) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: manySays() }); continue; }
       { const no = await sharedStop(r.h, f); if (no) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: no, budget: true }); await failedAt(site, me, p.id, r.app.id, r.h.model, harness.BORN.spent); continue; } }
       answer(site, me, p, r.app, r.h, { m, keep, tree, via: { ...(r.via || {}), fallback: set.fallback && !!r.direct, policy: r.policy || set.policy, together } }).catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayTheAnswerCouldNotBeWritten', "The answer could not be written") }); log('[ai] answering #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
     }
     for (const r of makers) {
       { const no = await sharedStop(r.h, f); if (no) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: no, budget: true }); continue; } }
-      if (!within(asked, me.id, 60)) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later") }); continue; }
+      if (!may()) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: manySays() }); continue; }
       make(site, me, p, r.app, r.h, r.kind, { m, keep, agent: r.agent, model: r.model || '', reply: !!r.reply }).catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: r.kind === 'video' ? Sx('SayTheVideoCouldNotBeWritten', "The video could not be written") : Sx('SayThePictureCouldNotBeWritten', "The picture could not be written") }); log('[ai] making a ' + r.kind + ' for #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
     }
     const out = [...new Set([...(ranked ? [rankApp.handle] : []), ...[...ready, ...makers].map(r => r.app.handle)])];
@@ -2741,14 +2775,44 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // One answer. `tree`: the tree the post starts, where it was read already. `via`: what the harness decided for this
   // answer (@Auto's reason, a budget that is spent) and may still decide (whether another app answers when this one cannot).
   // What an answer is taken to cost counts against its member's budgets while it is being written.
+  // What on Mench bears on a post (`context`: the users and posts it names, and those a search on its words finds) is the
+  // same for every model that answers it for its member, so it is read once and kept two minutes. A post asked of every
+  // version of every app was searched once for each of them, six searches a time, all at once: on 15 December 2026 that
+  // is how 22 of 44 answers to one post failed. Each answer is handed lists of its own, since it takes out of them what
+  // its member's rules bar.
+  const aroundMemo = new Map();                              // site:member:post:what it says → { at, read }
+  const aroundOf = (site, me, text, postId) => {
+    const key = site.id + ':' + me.id + ':' + N(postId) + ':' + require('crypto').createHash('sha1').update(String(text)).digest('hex'), now = Date.now();
+    const mine = read => read.then(r => ({ ...r, users: (r.users || []).map(u => ({ ...u })), posts: (r.posts || []).map(x => ({ ...x })) }));
+    for (const [k, v] of aroundMemo) if (now - v.at >= 120000) aroundMemo.delete(k);
+    const held = aroundMemo.get(key);
+    if (held) return mine(held.read);
+    const read = Promise.resolve().then(() => context(site, me, text, postId));
+    aroundMemo.set(key, { at: now, read });
+    read.catch(() => { if ((aroundMemo.get(key) || {}).read === read) aroundMemo.delete(key); });      // a reading that failed is not kept: the next answer reads again
+    return mine(read);
+  };
+  // The answers under way: each from the moment it is asked for until it is written or given up. A deploy stops the old
+  // server while some may still be with their makers: the server waits for them (server.js, SIGTERM), and one that is
+  // still not back when it must go is noted at its post (cutShort), so its writer sees which of those asked is missing.
+  const underWay = new Set();
+  const cutShort = async () => {
+    const seen = new Set(), left = [...underWay].filter(a => { const k = a.post.id + ':' + a.app.id + ':' + a.model; if (seen.has(k)) return false; seen.add(k); return true; });
+    await Promise.all(left.map(a => failedAt(a.site, a.me, a.post.id, a.app.id, a.model, 'restart')));
+    return left.length;
+  };
   async function answer(site, me, p, app, h, opts) {
-    const air = { cost: 0, ids: [me.id] };
+    const air = { cost: 0, ids: [me.id] }, mine = { site, me, post: p, app, model: h.model };
+    underWay.add(mine);
     // the member's own wait between a post and its answer (@AIResponseDelay): 5, 10 or 30 seconds, or none. Once for a
     // post: an app that stands in for one that could not answer, and the further parts of a team or a workflow, do not wait again
     const via = (opts && opts.via) || {};
     if (!via.fell && !via.tried && !via.flow && !via.team && !via.teamSaid) { const set = await harnessOf(me).catch(() => null); if (set && set.delay > 0) await new Promise(r => setTimeout(r, Math.min(30, set.delay) * 1000)); }
     try { return await answerNow(site, me, p, app, h, opts, air); }
-    finally { for (const id of air.ids) { if (air.cost) { const left = (flying.get(id) || 0) - air.cost; if (left > 1e-9) flying.set(id, left); else flying.delete(id); } for (const k of [...paid.keys()]) if (k === id || String(k).startsWith(id + ':')) paid.delete(k); } }
+    // an answer that could not be prepared or written (the ledger was busy, say) is noted at its post as one its maker
+    // did not give is, so its writer sees which of those asked is missing; what the member is told otherwise is its own note
+    catch (e) { if (!(e instanceof Say)) await failedAt(site, me, p.id, app.id, h.model, 'error'); throw e; }
+    finally { underWay.delete(mine); for (const id of air.ids) { if (air.cost) { const left = (flying.get(id) || 0) - air.cost; if (left > 1e-9) flying.set(id, left); else flying.delete(id); } for (const k of [...paid.keys()]) if (k === id || String(k).startsWith(id + ':')) paid.delete(k); } }
   }
   async function answerNow(site, me, p, app, h, { m, keep, tree: read = null, via = {} }, air) {
     const limited = keep.length > 0;
@@ -2782,7 +2846,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       } }
     // (the sum-up of a ranking is sent no photo or video: each model read what the post shows for its own order)
     const files = via.rank && via.rank.step === 'sum' ? [] : [...(await filesOf(p.id)).slice(0, 12), ...tree.files], shown = await seeable(app.service, h.key, files, 12 + TREE_FILES);
-    const around = await context(site, me, say(p.body), p.id);
+    const around = await aroundOf(site, me, say(p.body), p.id);
     if (g.set.never.length) { around.users = around.users.filter(u => !never(u.handle + ' ' + u.name + ' ' + (u.about || ''))); around.posts = around.posts.filter(x => !never(x.hashtag + ' ' + x.title)); }      // nor is anything around it that holds one
     // the harness's context (brief.js): the instructions, skills, memory and knowledge of its member that apply to this post, found by fixed rules
     const told = await toldFor(site, me, p, say(p.body), g);
@@ -3408,7 +3472,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; commandsAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { underWay: () => underWay.size, cutShort, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

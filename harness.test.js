@@ -209,4 +209,28 @@ test('six commands stand where a test on the words of a post stood: each a user 
   assert.ok(/The post is light: it references Quick Answer\./.test(harness.autoSays({ ...pick, share: 0.6 }, { weight: 'light', why: 'quick' }, 'Grok 4.7', 0, 'Balanced')), 'the name it was born with where none was handed along');
   assert.ok(!/thought|reword/.test(fs.readFileSync(path.join(__dirname, 'harness.js'), 'utf8').split('\n').filter(l => /weightSays|deep: Sx|acts: Sx|video: Sx|short: Sx/.test(l)).join('\n')), 'no answer says a word weighed its post');
 });
+test('a post is one question of the hour, however many models it is asked of (15 December)', () => {
+  // the count as ai.js keeps it: 60 an hour for one member
+  const log = [], within = most => { if (log.length >= most) return false; log.push(1); return true; };
+  // the hour it went wrong, counted by model as it was: 44 versions, a ranking of 6, then a ranking of 44, which had 7 left
+  const byModel = n => { let asked = 0; for (let i = 0; i < n; i++) if (within(60)) asked++; return asked; };
+  assert.strictEqual(byModel(44), 44);
+  assert.strictEqual(byModel(1 + 1 + 5), 7);
+  assert.strictEqual(byModel(1 + 1), 2);
+  assert.strictEqual(byModel(44), 7, 'which is how 37 of 44 models went unasked');
+  // counted by post: each of the three takes one turn, and every model of each is asked
+  log.length = 0;
+  for (const models of [44, 6, 44]) { const may = harness.turn(() => within(60)); let asked = 0; for (let i = 0; i < models + 2; i++) if (may()) asked++; assert.strictEqual(asked, models + 2); }
+  assert.strictEqual(log.length, 3, 'three questions were counted, not ninety-eight');
+  // and once the hour is full a post is asked of nobody, rather than of some of those it names
+  while (within(60)) { /* the rest of the hour's questions */ }
+  const may = harness.turn(() => within(60));
+  assert.strictEqual(may(), false); assert.strictEqual(may(), false); assert.strictEqual(log.length, 60);
+  // ai.js counts through a turn wherever one post may set off several asks: the count itself is taken in three places only
+  // (the turn, an agent another site runs, a translation, a draft made from a post), never once for each model in a loop
+  const src = fs.readFileSync(path.join(__dirname, 'ai.js'), 'utf8');
+  assert.strictEqual((src.match(/within\(asked, me\.id, 60\)/g) || []).length, 4);
+  assert.ok(/const turnOf = me => harness\.turn\(\(\) => within\(asked, me\.id, 60\)\);/.test(src));
+  assert.ok(/const may = async r => \{\s+if \(!turn\(\)\)/.test(src), 'a ranking asks through the post\'s turn');
+});
 if (!process.exitCode) console.log('harness: ' + passed + ' tests passed');

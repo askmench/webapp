@@ -1388,7 +1388,11 @@ const loopsDue = () => loopClock.due();
 process.on('SIGTERM', () => {
   if (stopping.at) return; stopping.at = Date.now();
   const under = () => loopClock.runs().filter(r => r.began);
-  console.log('[stop] asked to stop' + (under().length ? ': ' + under().map(r => '#' + r.hashtag).join(', ') + (under().length === 1 ? ' is' : ' are') + ' given twenty seconds to end' : ', with no loop running'));
+  // (the AI answers under way are waited for too, twenty-two seconds at the most: ai.js, underWay. One still not back by
+  // then is noted at its post as not answered, so nothing asked goes missing without a word: 15 December 2026)
+  const answers = () => { try { return ai.underWay(); } catch (e) { return 0; } };
+  console.log('[stop] asked to stop' + (under().length ? ': ' + under().map(r => '#' + r.hashtag).join(', ') + (under().length === 1 ? ' is' : ' are') + ' given twenty seconds to end' : ', with no loop running')
+    + (answers() ? '; ' + answers() + ' AI answers under way are given twenty-two seconds to come' : ''));
   try { jobs.stop(); } catch (e) { /* not set up yet */ }
   // the calls a PMS made that still wait to be read are kept on the ledger for the server that follows (apps/3900164.js, keepCalls): five seconds at the most
   let kept = false;
@@ -1397,9 +1401,13 @@ process.on('SIGTERM', () => {
     let left = []; try { left = under(); } catch (e) { /* it goes all the same */ }
     if (!kept && Date.now() - stopping.at < 5000) return;
     if (left.length && Date.now() - stopping.at < 20000) return;
+    if (answers() && Date.now() - stopping.at < 22000) return;
     clearInterval(wait);
     if (left.length) console.log('[stop] stopped with ' + left.map(r => '#' + r.hashtag).join(', ') + ' still running: cut off, and run again by the next server');
-    process.exit(0);
+    if (!answers()) return process.exit(0);
+    Promise.race([ai.cutShort(), new Promise(done => setTimeout(() => done(-1), 4000))])
+      .then(n => console.log('[stop] stopped with AI answers still to come: ' + (n < 0 ? 'not all could be noted in time' : n + ' noted at their posts as not answered')), () => {})
+      .finally(() => process.exit(0));
   }, 200);
 });
 // @Batch (ai.js; Shervin, 10 December): a post that can wait is with its maker's batch service, and a hidden link at the
@@ -3940,6 +3948,7 @@ const searching = { ready: false, fuzzy: false, trgm: '', values: false };   // 
 //     connection; anyone else, for the connections they read in the project they are in, as before;
 //   - a credential, a key, a draft, a vault entry, what a member keeps on their Follow of an app: nobody.
 // The wider reading is for a person signed in on the site: an API key, a loop and an AI app search as a visitor would.
+const valuesBusy = { said: 0, n: 0 };                         // when the log last said a search went without values, and how many did since
 async function valueHits(words, me, raw = '') {
   await privateFields();
   const onSite = !!me && !me.viaKey && !me.viaLoop, admin = onSite && isAdmin(me), mine = onSite ? Number(me.id) : 0;
@@ -3959,7 +3968,17 @@ async function valueHits(words, me, raw = '') {
           OR (l.user_in = ANY($6::bigint[]) AND ($7::boolean OR ($8::bigint > 0 AND (l.user_out = $8 OR EXISTS (SELECT 1 FROM mench.users o WHERE o.id = l.user_out AND o.creator = $8))))))`;
   const args = [Number(social.TYPE.follow), hidden, imported, keepers, never, contacts, admin, mine];
   const SHOWN = `l.user_in, l.user_out, l.post_in, l.post_out, coalesce(l.user_in = ANY($3::bigint[]), false) AS imported, coalesce(l.user_in = ANY($6::bigint[]), false) AS contact`;
-  const client = await (slowPool || pool).connect();      // the ledger's own two connections (see slowPool): reading values never holds up the rest of the site
+  // the ledger's own two connections (see slowPool): reading values never holds up the rest of the site. When both are
+  // taken for longer than a reader waits (eight seconds), the search answers without what values would have found, as it
+  // does when a statement runs out of time. It used to fail whole, and with it whatever had asked: on 15 December 2026 a
+  // post asked of 44 models at once had 22 answers fail here, each one searching for what is around the post.
+  let client = null;
+  try { client = await (slowPool || pool).connect(); }
+  catch (e) {
+    if (Date.now() - valuesBusy.said > 60000) { console.error('[search] values: ' + e.message + ': left out of this search' + (valuesBusy.n ? ', and of ' + valuesBusy.n + ' more since this was last said' : '')); valuesBusy.said = Date.now(); valuesBusy.n = 0; }
+    else valuesBusy.n++;
+    return [];
+  }
   try {
     await client.query('BEGIN');
     await client.query('SET LOCAL statement_timeout = 2500');      // a word in a great many values: the other passes answer without it
