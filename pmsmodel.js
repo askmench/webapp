@@ -444,7 +444,9 @@ const OWN = [
   ['PMSCall', 'Call', 'far fa-phone', 'Call the person of a thread. The phone service rings your own phone first, then theirs, and shows them the number the thread runs through, never yours. The call is written in the thread when it ends.', 33],
   ['PMSNewThread', 'New Text', 'far fa-comment-plus', 'Write to a phone number through a number of a messaging connection. A thread with that number starts, or the one there is goes on.', 34],
   // Shervin, 9 December, 11:03 pm: an AI app acts through a connection. It reads at once; what changes something waits for its member
-  ['PMSActions', 'AI Actions', 'far fa-wand-magic-sparkles', 'What an AI app proposed to change through a connection, at the request of the member who asked it in a post. Each is a link from here to the connection, written by the model that proposed it; its value says what would be done, and where it stands: waiting for its member, carried out, not taken by the service, or declined. Nothing is carried out until the member who asked has read it and approved it, signed in on the site.', 35]
+  ['PMSActions', 'AI Actions', 'far fa-wand-magic-sparkles', 'What an AI app proposed to change through a connection, at the request of the member who asked it in a post. Each is a link from here to the connection, written by the model that proposed it; its value says what would be done, and where it stands: waiting for its member, carried out, not taken by the service, or declined. Nothing is carried out until the member who asked has read it and approved it, signed in on the site.', 35],
+  // Shervin, 15 December 2026, 8:17 am: every change at the moment it happens. A call that waits when the server is asked to stop is kept, not lost
+  ['PMSCallsWaiting', 'Calls Waiting', 'far fa-hourglass-half', 'The calls a PMS made about records the server had not read yet when it was asked to stop: kept on the connection, a private value, and read by the server that takes over.', 36]
 ];
 
 // What a field said it was when the ledger was first given it, and what it says now (Shervin, 9 December: every rating of a

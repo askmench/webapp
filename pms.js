@@ -78,7 +78,7 @@ const N = Number;
 const INCLUDE = 4230, VOID = 44395, USER = 12274, FOLLOW = 3453406;
 const NEXT = 4228, CHOOSE = 7712;                            // what a post leads to, and what a member picked of it: a task that is a form is read by these
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
-const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'Workspaces', 'WorkspaceNow', 'ProjectCurrency', 'ProjectLanguage'];
+const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'Workspaces', 'WorkspaceNow', 'ProjectCurrency', 'ProjectLanguage', 'PMSCallsWaiting'];
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');      // a name a PMS goes by, brought to its letters: how a pricing tool's word for a PMS meets the ledger's
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const PLAIN = /(id|username|domain|scope)$/;                 // a field born with such a handle is typed in the open (an account's number, a sign-in name, an address); every other one as a password. All are kept alike, as private values
@@ -1281,9 +1281,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         const f = byId.get(id), d = defs.get(id), a = api.get(id), l = doc.get(id);
         const pmsNow = sayValue(a ? a.value : undefined), pmsDoc = sayValue(l ? l.value : undefined), mench = f ? String(held.get(N(f.user.id)) || '') : '';
         // Guesty cuts a long text short in a listing's own copy of it: that copy counts for the audit only where the whole text is not given
-        const want = pmsNow !== '' ? pmsNow : pmsDoc;
+        const want = g.api && g.api.error ? pmsDoc : pmsNow, inherited = !(g.api && g.api.error) && pmsNow === '' && pmsDoc !== '';
         return { id, name: (f && f.name) || (a && a.name) || (d && d.name) || '', kind: d ? d.object : '', user: f ? f.user.handle : '', pms: pmsNow, pmsListing: pmsDoc, mench,
-          state: !f ? (want !== '' ? 'not mapped' : 'no value') : want === mench ? (want === '' ? 'empty' : 'same') : want === '' ? 'only on Mench' : mench === '' ? 'missing on Mench' : pmsNow === '' && mench.startsWith(pmsDoc.replace(/(\.\.\.|…)$/, '')) ? 'same' : 'differs' };
+          state: !f ? (want !== '' || pmsDoc !== '' ? 'not mapped' : 'no value') : want === mench ? (want === '' ? (inherited ? 'from its multi-unit' : 'empty') : 'same') : want === '' ? 'only on Mench' : mench === '' ? 'missing on Mench' : pmsNow === '' && mench.startsWith(pmsDoc.replace(/(\.\.\.|…)$/, '')) ? 'same' : 'differs' };
       }).sort((x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: 'base' }));
       let wrote = null;
       if (fix && rows.some(r => ['missing on Mench', 'differs', 'only on Mench'].includes(r.state) || (r.state === 'not mapped' && r.kind === 'listing'))) {
@@ -2230,7 +2230,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return { ok: true, connection: conn.handle, live: true };
   }
   // A call from a PMS: the HTTP status to answer with. A call signed right is answered at once; what it names is read and written afterwards.
-  const hookSeen = new Map(), hookLine = new Map(), hookStat = new Map();
+  const hookSeen = new Map(), hookLine = new Map(), hookStat = new Map(), hookStop = { at: 0 };
   async function hook(token, headers, raw) {
     const at = await ids();
     if (!at.pmswebhook || !/^[0-9a-f]{48}$/.test(String(token))) return 404;
@@ -2243,6 +2243,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const id = hk.signed(j.secret, headers, raw);
     if (!id) { log('[pms] a call to connection ' + conn.id + ' was not signed by @' + conn.pms.handle + ': refused'); return 401; }
     const stat = hookStat.get(conn.id) || { calls: 0, last: 0, read: 0, event: '' }; hookStat.set(conn.id, stat);
+    if (hookStop.at) return 503;                               // this server was asked to stop: the PMS sends the call again in a few seconds, to the one that follows
     if (hookSeen.has(id)) return 200;                          // the same call, sent again
     if (hookSeen.size > 20000) hookSeen.clear();
     hookSeen.set(id, now());
@@ -2262,8 +2263,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       while (line.items.size) {
         const r = runs.get(connId);
         if ((r && r.state === 'running') || changing.has(connId) || sending.has(connId)) { await sleep(10000); continue; }      // what a run under way has passed is read when it ends
+        if (hookStop.at) return;                               // asked to stop: what waits is kept for the server that follows (keepCalls)
         const [key, item] = line.items.entries().next().value; line.items.delete(key);
+        line.now = item;
         try { await readOne(connId, item); } catch (e) { log('[pms] a call (' + item.event + ') about one ' + item.born + ' of connection ' + connId + ' was not followed: ' + String(e && e.message).slice(0, 160)); }
+        finally { if (!hookStop.at) line.now = null; }
       }
     } finally { line.busy = false; }
   }
@@ -2278,6 +2282,52 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // since the fields were last read): the fields are read first, one request, so the value has a user to be written from. Until
   // 15 December 2026 such a value was passed over, and the record's fingerprint said it had been written (pmsimport.js, print).
   // An id the PMS does not define for this kind (a booking's field that sits on a listing) is asked about once while the server runs.
+  function again(connId, item, wait) {
+    const line = hookLine.get(connId) || { items: new Map(), busy: false }; hookLine.set(connId, line);
+    const key = item.born + ':' + (item.id || JSON.stringify(item.hint || {})), next = { ...item, tries: (item.tries || 0) + 1 };
+    line.later = line.later || new Map(); line.later.set(key, next);
+    const t = setTimeout(() => { if (hookStop.at || !line.later.delete(key)) return; if (!line.items.has(key)) line.items.set(key, next); if (!line.busy) drain(connId).catch(() => {}); }, wait / quick);
+    if (t.unref) t.unref();
+  }
+  // The calls that wait when the server is asked to stop (every push restarts it): those behind a run under way, the one being
+  // read, and those to be asked for again. Kept on their connection, a private value under @PMSCallsWaiting, written as its
+  // member, and taken up by the server that follows, which takes the link back. Until 15 December 2026 they were lost.
+  async function keepCalls() {
+    hookStop.at = now();
+    const at = await ids();
+    if (!at.pmscallswaiting) return 0;
+    let n = 0;
+    for (const [connId, line] of hookLine) {
+      const items = [...(line.now ? [line.now] : []), ...line.items.values(), ...(line.later ? line.later.values() : [])].slice(0, 400)
+        .map(w => ({ born: w.born, id: w.id || '', hint: w.hint && Object.keys(w.hint).length ? w.hint : undefined, event: w.event || '', tries: w.tries || undefined }));
+      if (!items.length) continue;
+      const conn = await connById(at, connId);
+      if (!conn) continue;
+      await write(run => add(run, { id: conn.site }, conn.creator, INCLUDE, { user_in: at.pmscallswaiting, user_out: conn.id, value: (JSON.stringify(items)) }));
+      n += items.length; line.items.clear(); if (line.later) line.later.clear();
+    }
+    if (n) log('[pms] ' + n + ' calls that were waiting are kept for the server that follows');
+    return n;
+  }
+  async function takeCalls() {
+    const at = await ids();
+    if (!at.pmscallswaiting) return 0;
+    let n = 0;
+    for (const l of await q(`SELECT l.id, l.user_out, l.creator, l.value FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [at.pmscallswaiting, INCLUDE])) {
+      const conn = await connById(at, l.user_out);
+      let items = []; try { items = JSON.parse(l.value); } catch (e) { items = []; }
+      await write(run => add(run, { id: conn ? conn.site : 0 }, N(l.creator), VOID, { voids: N(l.id) }));
+      if (!conn || !Array.isArray(items)) continue;
+      const line = hookLine.get(conn.id) || { items: new Map(), busy: false }; hookLine.set(conn.id, line);
+      for (const w of items) {
+        if (!w || !w.born || line.items.size >= 5000) continue;
+        line.items.set(w.born + ':' + (w.id || JSON.stringify(w.hint || {})), { born: String(w.born), id: String(w.id || ''), hint: w.hint && typeof w.hint === 'object' ? w.hint : {}, event: String(w.event || '').slice(0, 60), tries: N(w.tries) || 0 }); n++;
+      }
+      if (!line.busy) drain(conn.id).catch(e => log('[pms] the calls kept for connection ' + conn.id + ' were not followed: ' + String(e && e.message).slice(0, 160)));
+    }
+    if (n) log('[pms] ' + n + ' calls the server before this one had kept are taken up');
+    return n;
+  }
   const notFields = new Map();
   async function fieldsFirst(at, conn, me, client, ctx, kinds, born, recs) {
     const ck = M.CUSTOM[born], dk = ck && conn.pms.adapter.kinds.find(k => k.born === ck);
@@ -2305,7 +2355,18 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const { kinds } = await lastKinds(at, conn);
     if (!kinds.some(k => k.born === item.born)) return;      // a kind its member left out of the import stays out
     const client = await clientOf({ id: conn.site }, me, at, conn), ctx = await ctxOf(conn, client, kinds);
-    const raw = await read(client, ctx, item.id, item.hint || {});
+    // a call about a booking's money names the booking by its id alone, and the list that carries its money is asked by its code:
+    // the code is the one the ledger holds for it (15 December 2026: every such call had been left to the next update)
+    let hint = item.hint || {};
+    if (item.born === 'Reservations' && item.id && !hint.code && !hint.createdAt) {
+      const obj = await engine.objOf(connId, 'Reservations', item.id), f = obj ? N((await engine.ids()).field.get('ConfirmationCode')) : 0;
+      const code = f ? (await engine.valuesOf(connId, obj, [f])).get(f) : '';
+      if (code) hint = { ...hint, code: String(code) };
+    }
+    const raw = await read(client, ctx, item.id, hint);
+    // what the PMS cannot give yet (a booking made a second ago is not in its lists at once) is asked for again, after 20 seconds
+    // and then after two minutes, before it is left to the next update
+    if (!raw && (item.tries || 0) < 2) return again(connId, item, item.tries ? 120000 : 20000);
     if (!raw) { log('[pms] a call from @' + conn.pms.handle + ' (' + item.event + ') named one ' + item.born + ' of connection ' + connId + ' that could not be read on its own: left to the next update'); return; }
     const rec = kind.shape(raw, ctx); if (!rec) return;
     await fieldsFirst(at, conn, me, client, ctx, kinds, item.born, [rec]);
@@ -2399,7 +2460,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return write(run => record(run, site, me, objId, list, LICENSES));
   }
   const licensing = { conns: licenseConns, pages: licensePages, sync: licenseSync, change: licenseChange };
-  return { customFields, mapCustom, auditCustom, licensing, licenseFields, workspaces, workspaceDo, workspaceCount, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
+  return { customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, licenseFields, workspaces, workspaceDo, workspaceCount, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

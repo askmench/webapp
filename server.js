@@ -1386,8 +1386,12 @@ process.on('SIGTERM', () => {
   const under = () => loopClock.runs().filter(r => r.began);
   console.log('[stop] asked to stop' + (under().length ? ': ' + under().map(r => '#' + r.hashtag).join(', ') + (under().length === 1 ? ' is' : ' are') + ' given twenty seconds to end' : ', with no loop running'));
   try { jobs.stop(); } catch (e) { /* not set up yet */ }
+  // the calls a PMS made that still wait to be read are kept on the ledger for the server that follows (pms.js, keepCalls): five seconds at the most
+  let kept = false;
+  Promise.resolve().then(() => pms.keepCalls()).catch(e => console.error('[stop] the calls that waited were not kept: ' + quiet(e))).finally(() => { kept = true; });
   const wait = setInterval(() => {
     let left = []; try { left = under(); } catch (e) { /* it goes all the same */ }
+    if (!kept && Date.now() - stopping.at < 5000) return;
     if (left.length && Date.now() - stopping.at < 20000) return;
     clearInterval(wait);
     if (left.length) console.log('[stop] stopped with ' + left.map(r => '#' + r.hashtag).join(', ') + ' still running: cut off, and run again by the next server');
@@ -5861,7 +5865,8 @@ async function start() {
     social.extend(Object.fromEntries(await Promise.all(Object.entries({ fewer: 'ShowFewer', repost: 'Reposted' }).map(async ([verb, h]) => [verb, await born.idOf(q, h).catch(() => 0)]))),
       { acceptMessages: await born.idOf(q, 'MessageAccepted').catch(() => 0) });
     social.TYPE.reaction = (await born.idOf(q, 'MessageReaction').catch(() => 0)) || 0;
-    asApp('PMSImporter', () => pms.resume()).catch(e => console.error('[pms] imports were not taken up again: ' + e.message)).finally(() => { state.resumed = Date.now(); });      // an import a restart cut short goes on; not awaited: the site opens meanwhile
+    asApp('PMSImporter', () => pms.resume()).catch(e => console.error('[pms] imports were not taken up again: ' + e.message)).finally(() => { state.resumed = Date.now(); });
+    { const t = setTimeout(() => asApp('PMSImporter', () => pms.takeCalls()).catch(e => console.error('[pms] the calls kept by the server before were not taken up: ' + e.message)), 20000); if (t.unref) t.unref(); }      // after the model is on the ledger and the imports have gone on      // an import a restart cut short goes on; not awaited: the site opens meanwhile
     // What the server does by itself from here on is its background jobs (jobs.js, and the list above start()): loops when
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.

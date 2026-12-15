@@ -435,6 +435,12 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       choices: choices.map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover })).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
     };
   }
+  // The user a connection keeps a record of a kind as, by the id its PMS gave it (the first line of the link that places it under the kind). 0 when it holds none.
+  async function objOf(connId, born, pmsId) {
+    const at = await ids(), kindId = at.kind.get(born);
+    const [r] = kindId ? await q(`SELECT l.user_out FROM mench.links l WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND l.num IS NOT NULL AND ${LIVE('l')} AND split_part(l.value, E'\\n', 1) = $4 ORDER BY l.id DESC LIMIT 1`, [kindId, N(connId), INCLUDE, String(pmsId)]) : [];
+    return r ? N(r.user_out) : 0;
+  }
   // The ids, at the PMS, of the fields of one kind this connection has mapped. Null where the kind is not on the ledger.
   async function customIds(connId, born) {
     const at = await ids(), list = at.kind.get(born);
@@ -1430,7 +1436,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const [r] = await q(`SELECT max(l.num) AS n FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_out IS NOT NULL`, [N(connId), fLast]);
     return N(r && r.n) || 0;
   }
-  return { customMap, customCounts, customIds, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop };
+  return { customMap, customCounts, customIds, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop };
 };
 module.exports.weigh = weigh;
 module.exports.say = say;
