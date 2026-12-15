@@ -487,6 +487,41 @@ WANT.push(
     ['LicensePhone', 'Licensee Phone', 'far fa-phone', 'The license holder\'s phone for a listing\'s license: the value of a link from the listing to its license holder.'],
     ['LicenseSeen', 'License Seen Live', 'far fa-eye', 'What a loop that references @LiveRatings found of a listing\'s license numbers on its live page on a channel: a link from the listing to the channel, the numbers it looked for as its value and, as its number, 1 where the local one was there and 2 where the other was (3: both). Written again only when it changed.']
   ].map(([handle, name, cover, bio], i) => ({ handle, name, cover, by: 'Shervin', bio, under: [['Licenses', i + 1], 'Follows', 'HiddenTransaction'] })));
+// Payroll (Shervin, 14 December 2026, 4:37 and 4:44 pm; payroll.js): "a new payroll app where the manager gets to set the
+// frequency of payroll ... Based on that payroll frequency, all the tasks would translate into payroll ... The Canadian
+// project would have their payroll, and the US project would have their payroll." A project's payroll settings are links
+// from the project of hidden types, written by whoever runs it; a period is a post that references @Payroll and the
+// project with its days; an expense or an adjustment is a reply to it. A project's default currency and language are
+// links from it under @ProjectCurrency and @ProjectLanguage; a team user added to its team by hand, or taken out, a link
+// under @ProjectTeamUser (pms.js, payroll.js).
+WANT.push(
+  { handle: 'Payroll', name: 'Payroll', cover: 'far fa-money-check-dollar', by: 'Shervin',
+    bio: 'Each project\'s payroll, period by period: the tasks its people finished, at their fixed payout, the time they logged on the others at their hourly rate, the expenses and adjustments added, less their rent. Set how often it is paid and when, the rate and the rent of each person, and add each period, by hand or with a loop that references @PayrollNextPeriod. For who runs the project.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  { handle: 'PayrollNextPeriod', name: 'Next Payroll Period', cover: 'far fa-calendar-plus', by: 'Shervin',
+    bio: 'Reference @PayrollNextPeriod in a loop: each run adds the payroll period that has begun for each project its writer runs whose payroll is set (or those its post names), once. What it adds answers the loop.',
+    under: [['Loops', 5]] },
+  ...[['PayrollStart', 'Payroll Starts', 'far fa-calendar-day', 'The first day of a payroll period: a period\'s post references @PayrollStart with the day after it, as in @PayrollStart 2026-12-01.'],
+    ['PayrollEnd', 'Payroll Ends', 'far fa-calendar-check', 'The last day of a payroll period: a period\'s post references @PayrollEnd with the day after it, as in @PayrollEnd 2026-12-15.'],
+    ['PayrollPayDate', 'Payroll Paid On', 'far fa-calendar-star', 'The day a payroll period is paid: a period\'s post references @PayrollPayDate with the day after it, as in @PayrollPayDate 2026-12-22.']
+  ].map(([handle, name, cover, bio], i) => ({ handle, name, cover, by: 'Shervin', bio, under: [['Payroll', i + 1], 'Date'] })),
+  { handle: 'PayrollExpense', name: 'Payroll Expense', cover: 'far fa-receipt', by: 'Shervin',
+    bio: 'An expense paid back in a payroll: a reply to the period\'s post that references @PayrollExpense with the amount after it, in the project\'s currency, and the person it is for.', under: [['Payroll', 4]] },
+  { handle: 'PayrollAdjustment', name: 'Payroll Adjustment', cover: 'far fa-plus-minus', by: 'Shervin',
+    bio: 'An amount added to a person\'s payroll, or taken off it (a negative amount): a reply to the period\'s post that references @PayrollAdjustment with the amount after it, in the project\'s currency, and the person it is for.', under: [['Payroll', 5]] },
+  { handle: 'PayrollFrequency', name: 'Payroll Frequency', cover: 'far fa-repeat', by: 'Shervin',
+    bio: 'How often a project\'s payroll is made: a link from the project to one of the users under this, written by who runs it. The newest stands.', under: [['Payroll', 6], 'Follows', 'HiddenTransaction'] },
+  ...[['PayrollWeekly', 'Every week', 'far fa-calendar-week'], ['PayrollBiweekly', 'Every two weeks', 'far fa-calendars'], ['PayrollSemimonthly', 'Twice a month', 'far fa-calendar-lines'], ['PayrollMonthly', 'Once a month', 'far fa-calendar']]
+    .map(([handle, name, cover], i) => ({ handle, name, cover, by: 'Shervin', bio: 'A project\'s payroll is made ' + name.toLowerCase() + '.', under: [['PayrollFrequency', i + 1]] })),
+  ...[['PayrollPayDays', 'Payroll Pay Days', 'far fa-calendar-day', 'When a project\'s payroll is paid: the value of a link from the project to @Payroll. Twice a month, the day the first half of a month is paid and the day of the next month the second half is (22,7); once a month, the day of the next month; every week or two, the days after a period ends.'],
+    ['PayrollStartsOn', 'Payroll Starts On', 'far fa-calendar-plus', 'A day a payroll period starts on, for a project paid every week or every two weeks: the value of a link from the project to @Payroll, as YYYY-MM-DD.'],
+    ['PayrollNotes', 'Payroll Notes', 'far fa-note-sticky', 'What a project\'s payroll needs said of it: the value of a link from the project to @Payroll.'],
+    ['PayrollHourlyRate', 'Hourly Rate', 'far fa-clock', 'What a person is paid an hour for the time they log on tasks with no fixed payout, in the project\'s currency: the value of a link from the project to them.'],
+    ['PayrollRent', 'Payroll Rent', 'far fa-house-chimney', 'What is taken off a person\'s payroll for their rent every period, in the project\'s currency: the value of a link from the project to them.'],
+    ['ProjectTeamUser', 'Project Team User', 'far fa-user-plus', 'A team user added to a project\'s team by hand (in) or taken out of it (out): a link from the project to them. Without one, a team user is in the team of each project their connection is shared with.'],
+    ['ProjectCurrency', 'Project Currency', 'far fa-coins', 'A project\'s default currency: a link from the project to a currency under @Currency. The newest stands.'],
+    ['ProjectLanguage', 'Project Language', 'far fa-language', 'A project\'s default language: a link from the project to a language. The newest stands.']
+  ].map(([handle, name, cover, bio], i) => ({ handle, name, cover, by: 'Shervin', bio, under: [['Payroll', i + 7], 'Follows', 'HiddenTransaction'] })));
 // Genie Billing (Shervin, 11 December, 7:02 pm; billing.js, geniebilling.js, stripe.js): what each company owes for the
 // listings Genie works on, its cards kept at Stripe, its invoices and what was paid. The two rates are the numbers of their
 // links under @GenieBilling, in hundredths of a percent (150 is 1.5%): change the number and the rate follows.
@@ -1068,6 +1103,8 @@ const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'Su
   ...['Listings', 'People', 'Reservations', 'Channels'].flatMap(h => [[h, 'TalkToGenieAI', 'Follow', 'Shervin'], [h, 'Shervin', 'Follow', 'Shervin']]),
   // Licenses (14 December 2026, 12:30 am: "pin this new licenses app to the left menu of TalkToGenie.ai"), and of Shervin's own
   ['Licenses', 'TalkToGenieAI', 'Follow', 'Shervin'], ['Licenses', 'Shervin', 'Follow', 'Shervin'],
+  // Payroll (14 December 2026, 4:37 pm: "add the payroll app to the left fixed menu so I can have a look at it on the TalkToGenie.ai domain")
+  ['Payroll', 'TalkToGenieAI', 'Follow', 'Shervin'], ['Payroll', 'Shervin', 'Follow', 'Shervin'],
   // Shervin, 13 December 2026, 10:37 pm: "VRBO only accepts entire house listings. If it's a private room in a homestay, that
   // listing does not qualify for VRBO." The channel (born @VRBO, named Vrbo) takes the room type an import named Entire
   // Home/Apt: a link of the type @ChannelAccepts from the channel to it. Where the room type was never imported, nothing is written.

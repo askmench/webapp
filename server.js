@@ -904,6 +904,9 @@ async function loopRun(loop, minute, by, { done = null } = {}) {      // done():
   // a loop that references @NewModels asks each AI app its writer connected which models their key can use, and adds the new ones (Shervin, 9 December)
   if (!run.why) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.post)).includes(nm)) run.scouted = await newModelsRun(site, me, loop); }
     catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); run.scouted = { said: 'new models were not looked for: it did not work this time', added: [], found: [], trouble: ['new models were not looked for: it did not work this time'] }; }
+  // a loop that references @PayrollNextPeriod adds the payroll period that has begun, for each project its writer runs (payroll.js; Shervin, 14 December 2026, 4:37 pm)
+  if (!run.why) try { const pn = Number(await born.idOf(q, 'PayrollNextPeriod').catch(() => 0)), refs = pn ? await loopRefs(loop.post) : []; if (pn && refs.includes(pn)) run.more = [...(run.more || []), await payroll.loopRun(site, me, loop, refs)]; }
+    catch (e) { console.error('[payroll] #' + loop.hashtag + ' did not add a payroll period: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['no payroll period was added: it did not work this time'] }]; }
   // a loop that references @LiveRatings opens the live page of each listing on each channel and records its rating (Shervin, 13 December 2026, 11:34 pm)
   if (!run.why) try { const lr = Number(await born.idOf(q, 'LiveRatings').catch(() => 0)); if (lr && (await loopRefs(loop.post)).includes(lr)) run.more = [...(run.more || []), await liveRatingsRun(site, me)]; }
     catch (e) { console.error('[channels] #' + loop.hashtag + ' did not read the live pages: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['the live pages were not read: it did not work this time'] }]; }
@@ -1026,6 +1029,22 @@ async function liveRatingsLoop() {
   const loop = (await loopLinks(Number(sh))).find(l => l.post === Number(done.id));
   if (loop) { const r = await loopRun(loop, Math.floor(Date.now() / 60000), null); console.log('[channels] its first run: ' + (r ? r.state + ' ' + (r.value || '') : 'not run')); }
 }
+// The payroll loop, written once as Shervin at his word (14 December 2026, 4:37 pm: "Once it's initially working, each payroll
+// period needs to be added manually unless a loop is set up. I also want you to set up a loop to add the next payroll
+// period"). Every day at 8:07 UTC, just after midnight in Vancouver: on the 1st and the 16th it adds the period that has
+// begun for each project he runs whose payroll is set, and on the other days finds it added. His, private to him, and his to
+// change or remove: once the ledger has held a post of his that references @PayrollNextPeriod, this writes none again.
+async function payrollLoop() {
+  const [sh, pn, lp, pr] = await Promise.all(['Shervin', 'PayrollNextPeriod', 'Loops', 'Payroll'].map(h => born.idOf(q, h).catch(() => 0)));
+  if (!sh || !pn || !lp || !pr) return;
+  if ((await q(`SELECT 1 FROM mench.chains WHERE user_in = $1 AND post_in IS NOT NULL AND creator = $2 LIMIT 1`, [pn, sh])).length) return;
+  const handles = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[sh, pn, lp, pr]])).map(u => [Number(u.id), u.handle]));
+  const text = 'Add the next payroll period\n@' + handles.get(Number(lp)) + ' 7 8 * * *\n@' + handles.get(Number(pn)) + '\n@' + handles.get(Number(pr)) + '\n;@' + handles.get(Number(sh))
+    + '\nEvery day, add the payroll period that has begun for each project I run whose payroll is set in Payroll, once. Twice a month, the 1st to the 15th is paid on the 22nd, and the 16th to the end of the month on the 7th of the next month.';
+  const done = await pub.publish(pool, q, { site: HOME, me: { id: Number(sh), admin: ADMINS.has(Number(sh)) }, text, hashtag: await pub.freeTag(q, 'AddNextPayrollPeriod'), language: 'en' });
+  beat.at = 0;
+  console.log('[payroll] the loop #' + done.hashtag + ' was written as @' + handles.get(Number(sh)) + ': every day at 8:07 UTC');
+}
 // Hopper gives no page address for a listing (Shervin, 14 December 2026, 12:53 am: "make an exception for Hopper that does not
 // require a URL"): the channel the imports named hopper is placed under @ChannelsWithoutPages, once, as him. A removal stands.
 async function channelsWithoutPages() {
@@ -1102,6 +1121,7 @@ const menuCount = require('./menucount')({
   aichats: async (site, me) => (await aiChats(me, { n: 1 })).total,      // AI Chats: the conversations the member started with AI agents
   recentlycreated: async (site, me) => (await createdBy(me, 0, 1)).total,      // Recently Created: every user and post the member made
   workspaces: async (site, me) => pms.workspaceCount(me),      // Workspaces: the workspaces they belong to, their own included      // Genie Billing: invoices of their companies still to be paid
+  payroll: async (site, me) => payroll.count(me),                                    // Payroll: the people of the first payroll the member runs (Shervin, 14 December 2026, 4:37 pm)
   multicalendar: async (site, me, { day } = {}) => portfolio.counts(me, 'staying', { day }),      // Multi Calendar: the guests staying now (Shervin, 13 December, 7:23 pm)
   licenses: async (site, me) => portfolio.counts(me, 'licenses'),                 // Licenses: the share of the listings that count with a license (Shervin, 14 December 2026, 12:30 am)
   listingchannels: async (site, me) => portfolio.counts(me, 'exposure'),        // Channels (born @ListingChannels): every channel live on a listing Genie is on for, added up (Shervin, 11 December, 1:06 pm)
@@ -2130,6 +2150,7 @@ const APP_STATE = { loginas: ['live', 'self', () => Sx('SaySignInAsAnotherMember
   geniebilling: ['live', 'self', () => Sx('SayWhatGenieCostsYourProjectLastMonthThisMonthA9c1r', "What Genie costs your project: last month, this month and next, your cards and your invoices")],
   listingchannels: ['live', 'self', () => Sx('SayEveryChannelYourGenieListingsAreLiveOnAndWhe2hhu', "Every channel your Genie listings are live on, and whether each is taking reservations")],
   licenses: ['live', 'self', () => Sx('SayTheLicenseOfEachListingGenieIsOnForWhoHoldsI0li7', "The license of each listing Genie is on for: who holds it, its numbers and when they expire, and whether Airbnb, Vrbo and Booking.com show it")],
+  payroll: ['live', 'self', () => Sx('SayEachProjectsPayrollPeriodByPeriodFromItsPeop1tme', "Each project's payroll, period by period, from its people's tasks, expenses and rent")],
   multicalendar: ['live', 'self', () => Sx('SayEveryPropertyGenieIsOnForOnOneCalendarEachRe91sh', "Every property Genie is on for on one calendar, each reservation from its check-in to its check-out")],
   channels: ['live', 'self', () => Sx('SayTheBookingSitesYourGenieListingsAreOnWithThe7dyk', "The booking sites your Genie listings are on, with their pages and ratings there")],
   // every view is an app (Shervin, 12 December, 12:10 pm): the two pages that had none, and the four windows that write a post or a user
@@ -4594,7 +4615,7 @@ const connectorTell = {
       try { await sendEmail(address, subject, lines.join('\n'), site); } catch (e) { console.error('[pms] member ' + a.id + ' was not emailed the decision on @' + d.app.handle + ': ' + quiet(e)); }
     }
   } };
-const pms = require('./pms')({ pool, q, pub, sitekey: siteKey, keys, freeHandle, admins: ADMINS, task: (site, me, body, form) => tasks.create(site, me, body, form), tell: connectorTell, log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, domains: T.domains, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
+const pms = require('./pms')({ pool, q, pub, sitekey: siteKey, keys, freeHandle, admins: ADMINS, isMember: async id => (await q(`SELECT 1 FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [pub.INCLUDE, await members(), Number(id)])).length > 0, task: (site, me, body, form) => tasks.create(site, me, body, form), tell: connectorTell, log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, domains: T.domains, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
   // a site by its user's id, as the ledger names it, with the address it answers at: PMS Importer says which site a connection belongs to
   siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: String(s.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'))[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: 'mench.com' } : null; },
   adapters: [require('./guesty')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
@@ -4713,7 +4734,7 @@ const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && 
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
 // (Who to Follow notes what it showed). A page with no line here fails health.test.js: a new app says what it reads.
-const PAGE_DATA = { loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/workspaces', geniebilling: '/api/geniebilling', fork: '/api/fork', relaunch: '/api/relaunch', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
+const PAGE_DATA = { payroll: '/api/payroll', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/workspaces', geniebilling: '/api/geniebilling', fork: '/api/fork', relaunch: '/api/relaunch', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
   whotofollow: null, namesearch: '/api/names?q=mench&kind=users', login: null, logout: null, stats: '/api/stats', apps: '/api/apps', about: '/api/about', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/chains', sourceduplicates: null,
   messages: '/api/messages', tasks: '/api/tasks', notifications: '/api/notifications', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
@@ -5002,6 +5023,8 @@ async function widgetsFor(site, me) {
 }
 const livepages = require('./livepages');
 const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pms.Refuse, tasks, licensing: pms.licensing, log: m => console.log(m) });
+// Payroll (payroll.js; Shervin, 14 December 2026, 4:37 and 4:44 pm): a project's payroll, period by period, from its people's tasks
+const payroll = require('./payroll')({ q, pool, pub, pms, portfolio, idsOf: born.idsOf, OPEN, LIMITS, GRANTED, present, admins: ADMINS, log: m => console.log(m) });
 // What the connections brought in is kept in the server's memory, and every start empties it (portfolio.js, warm; Shervin,
 // 13 December 2026, 4:26 pm: "when I click on the listings app, it takes so long to load"). It is read again for the
 // administrators shortly after a start, so the first click on Listings, People or Reservations finds it there.
@@ -5650,7 +5673,8 @@ async function start() {
     jobs.start();
     asApp('ListingChannels', () => channelsWithoutPages()).catch(e => console.error('[channels] Hopper was not placed among the channels without pages: ' + quiet(e)));
     asApp('Loops', () => loopApps()).catch(e => console.error('[loops] the loops were not made to reference their apps: ' + quiet(e)));
-    asApp('Loops', () => liveRatingsLoop()).catch(e => console.error('[channels] the loop that reads the live ratings was not written: ' + quiet(e)));      // once, as Shervin, and run at once (13 December)
+    asApp('Loops', () => liveRatingsLoop()).catch(e => console.error('[channels] the loop that reads the live ratings was not written: ' + quiet(e)));
+    asApp('Loops', () => payrollLoop()).catch(e => console.error('[payroll] the loop that adds the payroll periods was not written: ' + quiet(e)));      // once, as Shervin (14 December 2026, 4:37 pm)      // once, as Shervin, and run at once (13 December)
     asApp('Loops', () => newModelsRepair().then(() => newModelsLoop()).then(() => modelsFirst()).then(() => modelsReleased())).catch(e => console.error('[models] the loop that adds new AI models was not written or set right: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
     asApp('PMSImporter', () => pms.watch()).catch(() => {});                                        // and the connections a member set to update by themselves are looked at every few minutes
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));
@@ -6515,10 +6539,21 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/payroll') {                                                   // Payroll: its settings, a person's rate and rent, a period added, an expense or an adjustment (payroll.js; Shervin, 14 December 2026, 4:37 pm)
+          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
+          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
+          try { const done = await payroll.act(site, me, body); beat.at = 0; payroll.forget(me); menuCount.forget(me); return json(res, 200, done); }
+          catch (e) {
+            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            throw e;
+          }
+        }
         if (url === '/api/workspaces') {                                                 // Workspaces: switch, make one, ask to join, let in, share a connection or take it back
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
           if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { return json(res, 200, await pms.workspaceDo(site, me, body)); }
+          // a team user added to a project or taken out of it is Payroll's (payroll.js), as the team is who a payroll pays
+          try { return json(res, 200, body.do === 'team' ? await payroll.act(site, me, { do: 'team', project: body.workspace, person: body.person, on: body.on, confirmed: body.confirmed }) : await pms.workspaceDo(site, me, body)); }
           catch (e) {
             if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
@@ -6910,7 +6945,8 @@ http.createServer(async (req, res) => {
         : name === 'aichats' ? (!me ? { signin: true } : await aiChats(me, { before: arg('before'), n: arg('n') }))
         : name === 'mydata' ? (!me || me.viaKey ? { signin: true } : await (rest[0] === 'chats' ? myData.chats(me, { before: arg('before'), n: arg('n') }) : rest[0] === 'memory' ? myData.memory(site, me) : rest[0] === 'chat' ? myData.conversation(site, me, arg('post')) : myData.state(site, me)).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))
         : name === 'created' ? (!me ? { signin: true } : await createdBy(me, arg('before'), arg('n')))
-        : name === 'workspaces' ? (!me ? { signin: true } : await pms.workspaces(me, { find: arg('find') }))
+        : name === 'workspaces' ? (!me ? { signin: true } : rest[0] === 'project' ? await payroll.projectView(me, arg('project')) : await pms.workspaces(me, { find: arg('find') }))
+        : name === 'payroll' ? (!me ? { signin: true } : await payroll.page(me, { project: arg('project'), start: arg('start'), end: arg('end') }))
         : name === 'geniebilling' ? (!me ? { signin: true } : await genieBilling.overview(site, me, { company: arg('company') }))
         : name === 'loops' ? (!me ? { signin: true } : rest[0] === 'views' ? await loopViewsOf(me, arg('loop'), arg('only'), arg('before')) : rest[0] === 'of' ? await loopsOfApp(me, arg('app')) : await loopsOf(me))
         : name === 'testcases' ? await testCases(me, arg('fresh') === '1')

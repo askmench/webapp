@@ -292,6 +292,24 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     liveKept.set(st, { at: Date.now(), ids });
     return ids;
   }
+  // The team users a member's connections brought in, each with whether Genie is on for them, the connections that keep
+  // them and the projects those connections are shared with: who a project's team is, by default (Shervin, 14 December
+  // 2026, 4:37 pm: "The user should be assigned to the projects of the account that they're being synced towards, and if
+  // that changes, then the user projects should change"). null while the people are still being read.
+  async function teamUsers(me, wait = 8000) {
+    const { r, st } = await begin(me);
+    if (!st) return [];
+    if (!(await ensure(st, ['people'], wait))) return null;
+    const on = await peopleOn(st), out = [];
+    const connOf = k => r.conns.find(c => N(c.id) === k || (c.kin || []).map(N).includes(k));
+    for (const o of st.objs.values()) {
+      if (o.kind !== 'TeamUsers') continue;
+      const f = o.f, cs = [...o.keepers].map(connOf).filter(Boolean);
+      out.push({ id: o.id, handle: o.handle, name: f.FullName || f.Email || f.Phone || o.handle, email: f.Email || '', phone: f.Phone || '', job: f.JobTitle || '',
+        genie: on.has(o.id), via: [...new Set(cs.map(c => c.handle))], projects: [...new Set(cs.flatMap(c => (c.workspaces || []).map(N)))] });
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  }
   // and whom those are, by name
   async function peopleById(ids) {
     const list = [...new Set(ids.map(N).filter(Boolean))];
@@ -1519,6 +1537,6 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, genieLive, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, genieLive, teamUsers, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;

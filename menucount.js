@@ -38,6 +38,7 @@ const KINDS = {
   geniebilling: 'total',    // Genie Billing: the invoices of their companies still to be paid (Shervin, 11 December, 7:02 pm)
   listingchannels: 'total', // Channels (born @ListingChannels): the share of the channels of the listings that count (Genie on, active and listed in the PMS) that are live as the PMS says, out of 100 (Shervin, 13 December, 7:25 pm)
   licenses: 'total',        // Licenses: the share of the listings that count (Genie on, active and listed in the PMS) with a license, in percent (Shervin, 14 December 2026)
+  payroll: 'total',         // Payroll: the people of the first payroll the member runs whose settings are saved (Shervin, 14 December 2026, 4:37 pm)
   multicalendar: 'total',   // Multi Calendar: the guests staying now in the properties Genie is on for (Shervin, 13 December, 7:23 pm)
   channels: 'total',        // @Ratings (born @Channels): the rolling average, their last 100 ratings received out of 10, to one decimal (Shervin, 11 December); the page shows it as a share of a perfect 10, 8.1 as 81% (13 December)
   loops: 'total',           // their loops
@@ -77,6 +78,7 @@ const MEANS = {
   geniebilling: () => Sx('SayGenieInvoicesOfYourProjectsStillToBePaid', "Genie invoices of your projects still to be paid"),
   listingchannels: () => Sx('SayOfTheChannelsOfYourGenieListingsThatAreActiv2fik', "Of the channels of your Genie listings that are active and listed in the PMS, the share that is live, in percent"),
   licenses: () => Sx('SayOfYourGenieListingsThatAreActiveAndListedInT5ryz', "Of your Genie listings that are active and listed in the PMS, the share with a license, in percent"),
+  payroll: () => Sx('SayPeopleInYourPayroll', "People in your payroll"),
   multicalendar: () => Sx('SayGuestsStayingNowInThePropertiesGenieIsOnFor2pw1', "Guests staying now in the properties Genie is on for"),
   channels: () => Sx('SayAverageOfTheLast100RatingsOfYourGenieListing2788', "Average of the last 100 ratings of your Genie listings, out of 10"),
   loops: () => Sx('SayYourLoopsPostsThatRunOnASchedule5rvo', "Your loops: posts that run on a schedule"),
