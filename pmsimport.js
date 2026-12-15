@@ -435,6 +435,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       choices: choices.map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover })).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
     };
   }
+  // The ids, at the PMS, of the fields of one kind this connection has mapped. Null where the kind is not on the ledger.
+  async function customIds(connId, born) {
+    const at = await ids(), list = at.kind.get(born);
+    return list ? new Set((await marksOf(list, connId)).map(r => markOf(r.value).id).filter(Boolean)) : null;
+  }
   // The counts the line of a connection shows: { born → how many fields this connection has of that kind }
   async function customCounts(connId) {
     const at = await ids(), lists = Object.keys(M.KINDS).filter(b => M.KINDS[b].as === 'field').map(b => [b, at.kind.get(b)]).filter(x => x[1]);
@@ -534,7 +539,14 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   }
   // what a record says in the fields an operator added: the values of a listing's fields on a listing, of a booking's on a booking, each where its kind is read
   const customs = (c, born, rec) => { const k = M.CUSTOM[born]; return !k || c.left.has(k) || !c.at.kind.get(k) ? [] : (rec.custom || []); };
-  const print = (c, born, rec, s) => hash(JSON.stringify([Object.entries(rec.fields || {}).map(([k, v]) => [k, say(v)]).filter(x => x[1] !== '').sort(), customs(c, born, rec).map(x => [String(x.id), say(x.value)]).filter(x => x[1] !== '').sort(), s.opt, s.rel]));
+  // A record's fingerprint: what is written of it, and nothing else. A value in a field the connection has not mapped (one its
+  // operator added at the PMS since the fields were last read, or a booking's field that sits on a listing) is not written, so it
+  // is not counted either. It was, until 15 December 2026: a listing read in that gap kept a fingerprint that held the value
+  // while the ledger did not, every later read found it "the same", and the value never arrived (Shervin, 8:17 am: the Cleaning
+  // Task Template of 688ABOT-2903 and of some thirty other listings, set in Guesty an hour before its new fields were first read).
+  // `cf`: the connection's fields of this kind (customOf), or null where they are not read.
+  const print = (c, born, rec, s, cf = null) => hash(JSON.stringify([Object.entries(rec.fields || {}).map(([k, v]) => [k, say(v)]).filter(x => x[1] !== '').sort(),
+    customs(c, born, rec).filter(x => cf && cf.byId.has(String(x.id))).map(x => [String(x.id), say(x.value)]).filter(x => x[1] !== '').sort(), s.opt, s.rel]));
 
   // The links a record asks for on its object: [{ a: user_in, b: user_out, v: text, n }] before sealing.
   async function wanted(c, born, rec, s, obj) {
@@ -576,8 +588,22 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     for (const target of Object.keys(spec.rel || {})) await identOf(c, target);
     const parted = M.partKeys(born), fieldIds = new Set(M.keysOf(born).filter(k => !parted.has(k)).map(k => c.at.field.get(k)).filter(Boolean));      // what a part of this kind writes (a listing's license) is left to that part
     const size = Math.max(1, batch);
+    const ck = M.CUSTOM[born], cf = ck && !c.left.has(ck) && c.at.kind.get(ck) ? await customOf(c, ck) : null;
+    // the values the ledger holds, by this connection, in the mapped fields of the records of one page: { object → { field user → [text] } }
+    const heldCustom = async recs => {
+      const out = new Map();
+      if (!cf || !cf.byId.size) return out;
+      const objs = [...new Set(recs.filter(rec => rec && !rec.unchanged && (rec.custom || []).some(x => cf.byId.has(String(x.id)) && say(x.value) !== '')).map(rec => held.map.get(blindOf(c, kindId, String(rec.id)))).filter(Boolean).map(h => h.id))];
+      for (const l of objs.length ? await q(`SELECT l.user_in, l.user_out, l.value FROM mench.links l WHERE l.creator = $1 AND l.type = $2 AND l.user_in = ANY($3::bigint[]) AND l.user_out = ANY($4::bigint[]) AND ${LIVE('l')}`, [c.by, INCLUDE, [...new Set(cf.byId.values())], objs]) : []) {
+        const of = out.get(N(l.user_out)) || new Map(); out.set(N(l.user_out), of);
+        of.set(N(l.user_in), [...(of.get(N(l.user_in)) || []), String(l.value ?? '')]);
+      }
+      return out;
+    };
     const page = async (recs, second) => {
-      const todo = [], unplaced = [];
+      const todo = [], unplaced = [], has = await heldCustom(recs);
+      // does the ledger lack a value this record holds in a mapped field? Asked of a record whose fingerprint has not changed
+      const lacking = (rec, obj) => !!cf && customs(c, born, rec).some(x => { const u = cf.byId.get(String(x.id)), text = say(x.value); return !!u && text !== '' && !((has.get(obj) || new Map()).get(u) || []).includes(text); });
       for (const rec of recs) {
         if (!rec || rec.id === undefined || rec.id === null || rec.id === '') { row.failed++; continue; }
         if (rec.unchanged) { const b = blindOf(c, kindId, String(rec.id)); seen.add(b); if (!second) row.same++; const h = held.map.get(b); if (h && lacks(c, h.id)) unplaced.push(h.id); continue; }      // not read again: this same import wrote it before a restart
@@ -586,9 +612,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         // its record stands for an object a PMS connection brought in, or one an earlier connection of its own account wrote on; one that stands for neither is left out, and said
         let met = 0;
         if (theirs && !had) { const m = metIn(c.k, kindId, c.adopt, theirs, rec); met = m ? m.obj : elder.get(blind) || 0; if (!met) { if (!second) { row.left = (row.left || 0) + 1; if (c.unmet.length < 60) c.unmet.push(leftOut(rec)); } continue; } }
-        const s = await settle(c, born, rec), fp = print(c, born, rec, s);
+        const s = await settle(c, born, rec), fp = print(c, born, rec, s, cf);
         if (s.waits && !second) again.push(rec);
-        if (had && had.fp === fp) { if (!second) row.same++; if (lacks(c, had.id)) unplaced.push(had.id); continue; }      // nothing changed: all it may still lack is its place under a holder
+        // nothing changed: all it may still lack is its place under a holder. One whose fingerprint stands while the ledger lacks a
+        // value of a mapped field is written again all the same (see print): what is missing is added, the rest is kept
+        if (had && had.fp === fp && !lacking(rec, had.id)) { if (!second) row.same++; if (lacks(c, had.id)) unplaced.push(had.id); continue; }
         todo.push({ rec, blind, had, s, fp, same: had ? 0 : met || elder.get(blind) || 0 });      // what an earlier connection to this account brought in is taken up
       }
       if (unplaced.length) { const before = c.placed, n = await place(c, unplaced); row.placed = (row.placed || 0) + c.placed - before; row.chains = (row.chains || 0) + n; }
@@ -1402,7 +1430,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const [r] = await q(`SELECT max(l.num) AS n FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_out IS NOT NULL`, [N(connId), fLast]);
     return N(r && r.n) || 0;
   }
-  return { customMap, customCounts, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop };
+  return { customMap, customCounts, customIds, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop };
 };
 module.exports.weigh = weigh;
 module.exports.say = say;

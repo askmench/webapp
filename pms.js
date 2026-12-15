@@ -1286,11 +1286,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
           state: !f ? (want !== '' ? 'not mapped' : 'no value') : want === mench ? (want === '' ? 'empty' : 'same') : want === '' ? 'only on Mench' : mench === '' ? 'missing on Mench' : pmsNow === '' && mench.startsWith(pmsDoc.replace(/(\.\.\.|…)$/, '')) ? 'same' : 'differs' };
       }).sort((x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: 'base' }));
       let wrote = null;
-      if (fix && rows.some(r => ['missing on Mench', 'differs', 'only on Mench'].includes(r.state))) {
+      if (fix && rows.some(r => ['missing on Mench', 'differs', 'only on Mench'].includes(r.state) || (r.state === 'not mapped' && r.kind === 'listing'))) {
         const run = runs.get(conn.id);
         if ((run && run.state === 'running') || changing.has(conn.id)) wrote = { waited: true };
         else { const kind = conn.pms.adapter.kinds.find(k => k.born === 'Listings'), raw = await conn.pms.adapter.one.Listings(client, ctx, pmsId), rec = raw && kind ? kind.shape(raw, ctx) : null;
-          if (rec) { const res = await writeOne(at, conn, { id: conn.creator }, 'Listings', [rec], kinds); wrote = { chains: res.chains, changed: !!(res.changed || res.made) }; log('[pms] member ' + me.id + ' had one listing of connection ' + conn.id + ' read again after an audit: ' + res.chains + ' chains'); } }
+          if (rec) { await fieldsFirst(at, conn, { id: conn.creator }, client, ctx, kinds, 'Listings', [rec]); const res = await writeOne(at, conn, { id: conn.creator }, 'Listings', [rec], kinds); wrote = { chains: res.chains, changed: !!(res.changed || res.made) }; log('[pms] member ' + me.id + ' had one listing of connection ' + conn.id + ' read again after an audit: ' + res.chains + ' chains'); } }
       }
       out.push({ connection: conn.handle, name: conn.name, pms: conn.pms.name, pmsId, nickname: g.nickname, title: g.title, type: g.type, parent: g.parent,
         routes: { values: g.api && g.api.error ? g.api.error : 'ok (' + ((g.api || {}).rows || []).length + ', ' + ((g.api || {}).shape || '') + ')', listing: g.doc && g.doc.error ? g.doc.error : 'ok (' + ((g.doc || {}).rows || []).length + ')', fields: g.defs && g.defs.error ? g.defs.error : 'ok (' + ((g.defs || {}).rows || []).length + ')' },
@@ -2274,6 +2274,29 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (id && line.items.size < 5000) line.items.set(born + ':' + id, { born, id: String(id), hint, event: 'made on Mench' });
     if (!line.busy) drain(key).catch(e => log('[pms] what was made through connection ' + key + ' was not read back: ' + String(e && e.message).slice(0, 160)));
   }
+  // A record read on its own that holds a value in a field its connection has not met (its operator added the field at the PMS
+  // since the fields were last read): the fields are read first, one request, so the value has a user to be written from. Until
+  // 15 December 2026 such a value was passed over, and the record's fingerprint said it had been written (pmsimport.js, print).
+  // An id the PMS does not define for this kind (a booking's field that sits on a listing) is asked about once while the server runs.
+  const notFields = new Map();
+  async function fieldsFirst(at, conn, me, client, ctx, kinds, born, recs) {
+    const ck = M.CUSTOM[born], dk = ck && conn.pms.adapter.kinds.find(k => k.born === ck);
+    if (!dk || !dk.pull || !dk.shape || !kinds.some(k => k.born === ck)) return;
+    const seen = [...new Set(recs.flatMap(r => (r && r.custom) || []).filter(x => x && sayValue(x.value) !== '').map(x => String(x.id)))];
+    if (!seen.length) return;
+    const known = await engine.customIds(conn.id, ck), key = conn.id + ':' + ck, skip = notFields.get(key) || new Set();
+    const news = seen.filter(id => !(known && known.has(id)) && !skip.has(id));
+    if (!news.length) return;
+    const defs = [];
+    for await (const page of dk.pull(client, ctx)) for (const raw of page || []) { const d = dk.shape(raw, ctx); if (d) defs.push(d); }
+    const defined = new Set(defs.map(d => String(d.id)));
+    for (const id of news) if (!defined.has(id)) skip.add(id);
+    if (notFields.size > 500) notFields.clear();
+    notFields.set(key, skip);
+    if (!news.some(id => defined.has(id))) return;
+    const res = await writeOne(at, conn, me, ck, defs, kinds);
+    log('[pms] one ' + born + ' of connection ' + conn.id + ' held a value in a field not read yet: its ' + ck + ' were read first, ' + res.chains + ' chains');
+  }
   async function readOne(connId, item) {
     const at = await ids(), conn = await connById(at, connId);
     if (!conn || !conn.pms || !conn.pms.adapter || !conn.company) return;
@@ -2285,6 +2308,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const raw = await read(client, ctx, item.id, item.hint || {});
     if (!raw) { log('[pms] a call from @' + conn.pms.handle + ' (' + item.event + ') named one ' + item.born + ' of connection ' + connId + ' that could not be read on its own: left to the next update'); return; }
     const rec = kind.shape(raw, ctx); if (!rec) return;
+    await fieldsFirst(at, conn, me, client, ctx, kinds, item.born, [rec]);
     const res = await writeOne(at, conn, me, item.born, [rec], kinds), stat = hookStat.get(connId); if (stat) stat.read++;
     log((item.event === 'made on Mench' ? '[pms] one ' + item.born + ' made on Mench through connection ' + connId + ' was read back from @' + conn.pms.handle : '[pms] a call from @' + conn.pms.handle + ' (' + item.event + ') about one ' + item.born + ' of connection ' + connId) + ': ' + (res.made ? 'new' : res.changed || res.posts ? 'changed' : 'the same') + ', ' + res.chains + ' chains');
   }

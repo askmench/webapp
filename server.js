@@ -6599,12 +6599,13 @@ http.createServer(async (req, res) => {
             console.error('[acts] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
           }
         }
-        if (url === '/api/pms/connect' || url === '/api/pms/preview' || url === '/api/pms/remove' || url === '/api/pms/import' || url === '/api/pms/stop' || url === '/api/pms/update' || url === '/api/pms/schedule' || url === '/api/pms/company' || url === '/api/pms/settings' || url === '/api/pms/live' || url === '/api/pms/signin' || url === '/api/pms/permit' || url === '/api/pms/mapcustom') {      // a member's connection to a PMS: its pair tried and kept, what it holds counted, brought in, the connection removed
+        if (url === '/api/pms/connect' || url === '/api/pms/preview' || url === '/api/pms/remove' || url === '/api/pms/import' || url === '/api/pms/stop' || url === '/api/pms/update' || url === '/api/pms/schedule' || url === '/api/pms/company' || url === '/api/pms/settings' || url === '/api/pms/live' || url === '/api/pms/signin' || url === '/api/pms/permit' || url === '/api/pms/mapcustom' || url === '/api/pms/customaudit') {      // a member's connection to a PMS: its pair tried and kept, what it holds counted, brought in, the connection removed
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { return json(res, 200, url === '/api/pms/connect' ? await pms.connect(site, me, { ...body, origin: cameAt(req) })      // (the address an app's maker sends the member back to is this site's own, never one the page names)
             : url === '/api/pms/signin' ? await pms.signin(site, me, { ...body, origin: cameAt(req) })
             : url === '/api/pms/preview' ? await pms.preview(site, me, body) : url === '/api/pms/import' ? await pms.importNow(site, me, body)
             : url === '/api/pms/stop' ? await pms.stop(site, me, body) : url === '/api/pms/update' ? await pms.update(site, me, body) : url === '/api/pms/schedule' ? await pms.schedule(site, me, body) : url === '/api/pms/company' ? await pms.setCompany(site, me, body)
+            : url === '/api/pms/customaudit' ? await pms.auditCustom(site, me, body.listing, true)      // one listing read again from its PMS where the two differ (15 December 2026)
             : url === '/api/pms/mapcustom' ? await pms.mapCustom(site, me, body)      // a custom field mapped to another user, and its values moved with it (14 December 2026)
             : url === '/api/pms/permit' ? await pms.permit(site, me, body)      // what a connection does with each kind its app holds: none, read, or read and write (Shervin, 9 December)
             : url === '/api/pms/live' ? await pms.live(site, me, body)      // the PMS calls when something changes there: switched on and off by the connection's member
