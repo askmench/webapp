@@ -7250,7 +7250,7 @@
     // choice is how many events it holds; Upcoming's is the number beside Calendar in the left menu.
     const show = ['past', 'all'].includes(sp.get('show')) ? sp.get('show') : 'upcoming';
     // the member's settings come with the events; the first time, the view they open on is asked for first
-    const set = cal.set || { weekStart: 0, opens: 'month', hour12: true, weekends: true, dayFrom: 7, past: 'gray', written: true, weekNumbers: false, chosen: {} };
+    let set = cal.set || { weekStart: 0, opens: 'month', hour12: true, weekends: true, dayFrom: 7, past: 'gray', written: true, weekNumbers: false, chosen: {} };
     const view = ['month', 'week', 'day'].includes(sp.get('v')) ? sp.get('v') : set.opens;
     const dayAt = s => new Date(s + 'T12:00:00'), shift = (s, k) => { const d = dayAt(s); d.setDate(d.getDate() + k); return ymd(d); };
     let focus = /^\d{4}-\d{2}-\d{2}$/.test(sp.get('d') || '') ? sp.get('d') : /^\d{4}-\d{2}$/.test(sp.get('m') || '') ? (sp.get('m') === today.slice(0, 7) ? today : sp.get('m') + '-01') : today;
@@ -7260,7 +7260,8 @@
     const count = view === 'month' ? 42 : view === 'week' ? 7 : 1, to = shift(from, count - 1);
     const r = await get('/api/calendar?from=' + from + '&to=' + to + '&show=' + show + '&today=' + today + '&mark=1');
     if (!r || !r.items) return appHead('calendar') + empty(Tx('SayTheCalendarCouldNotBeRead', "The calendar could not be read"), (r && r.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    if (r.settings && JSON.stringify(r.settings) !== JSON.stringify(set)) { cal.set = r.settings; return views.calendar(); }      // drawn again by the member's own settings
+    // the member's own settings: read again only when they change the days asked for (the day weeks start on, or the view it opens on)
+    if (r.settings && JSON.stringify(r.settings) !== JSON.stringify(set)) { const again = r.settings.weekStart !== set.weekStart || (!sp.get('v') && r.settings.opens !== view); cal.set = set = r.settings; if (again) return views.calendar(); }
     // what the choice leaves aside: gray, or left out
     const aside = x => show === 'all' ? false : show === 'upcoming' ? !!x.over : !x.over;
     const items = r.items.filter(x => (x.kind !== 'posted' || set.written) && !(set.past === 'hidden' && aside(x)));
