@@ -4708,3 +4708,8 @@ dialog.chdlg { white-space: normal; }
   .ctgrid:not(.cdayv) .cchip { font-size: 0; height: 6px; padding: 0; border-radius: 3px; } .ctgrid:not(.cdayv) .cposted { display: none; }
   .cline { grid-template-columns: auto minmax(0, 1fr); } .cline small { display: none; }
 }
+
+/* a list's next part, loaded by itself as its end comes near (14 December 2026): no button, a quiet line */
+button.automore, .automore { display: block; margin: 8px auto 16px; padding: 6px 12px; border: 0; background: none; box-shadow: none; color: var(--muted); font: inherit; font-size: 13px; cursor: default; }
+button.automore:hover { background: none; }
+.more { padding: 6px 16px 20px; }
