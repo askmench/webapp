@@ -136,7 +136,8 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, VOID, S
           // who does it where they chose nobody: their first connection, or whoever is chosen for each post
           byDefault: f.by === 'first' && first ? { handle: first.app.handle, name: first.app.name } : null };
       }),
-      choices: conns.map(c => ({ app: { handle: c.app.handle, name: c.app.name, cover: c.app.cover || '' }, versions: c.versions.map(v => ({ handle: v.handle, name: v.name })) })) };
+      // who can be chosen: each connected app and its versions, the app connected first (their default) first
+      choices: [...conns].sort((a, b) => a.conn - b.conn).map(c => ({ app: { handle: c.app.handle, name: c.app.name, cover: c.app.cover || '' }, versions: c.versions.map(v => ({ handle: v.handle, name: v.name })) })) };
   }
   // A member's choice for one feature: { feature, to } with `to` '' (the default again), 'off', or the handle of an AI app
   // they connected or of one of its versions. The link before it is voided; the default is no link at all.
