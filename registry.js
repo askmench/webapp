@@ -1149,8 +1149,9 @@ const PLACE = [...KINDED, ...PRIVATE, ...DONE_STATES, ...['Listings', 'Reservati
   ['apps', 'NewIdea', 'Shervin'], ['RequireMemberApps', 'NewIdea', 'Shervin'], ['InputsNothing', 'NewIdea', 'Shervin'],
   // Shervin, 13 December 2026, 2:30 pm: "if they are part of the core functionality of the website and they must remain as an
   // app, then just make them a hidden app so they're not shown in the app store". First Steps is where a new member lands,
-  // Post is the page of every post, Tree Map is the tree a post's "See the tree" opens, and Duplicate Users holds the users
-  // that share an email or a phone number, waiting for an administrator (unique.js). (@JSON, @pass, @up and @Media were hidden already.)
+  // Post is the page of every post, Tree Map is the tree a post's "See the tree" opens, and Duplicate Users held the users
+  // that share an email or a phone number, waiting for an administrator (unique.js; they are gone through in Duplicate
+  // Contacts since 16 December, and that table left the page). (@JSON, @pass, @up and @Media were hidden already.)
   ['HiddenApp', 'FirstSteps', 'Shervin'], ['HiddenApp', 'Post', 'Shervin'], ['HiddenApp', 'TreeMap', 'Shervin'], ['HiddenApp', 'SourceDuplicates', 'Shervin'],
   ['HiddenApp', 'logout', 'Shervin'], ['HiddenApp', 'AllAIAgents', 'Shervin'],
   // Login As (Shervin, 13 December 2026, 11:08 pm) is the earlier platform's own user, so the declaration above wrote

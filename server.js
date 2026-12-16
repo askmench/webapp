@@ -3591,25 +3591,7 @@ const api = {
     } else return null;
     report.memo.set(key + ':' + (post || '') + ':' + (words || ''), { key: beat.v, data });
     if (report.memo.size > 300) report.memo.clear();
-    return key === 'sourceduplicates' ? await api.sharedValues(data, me) : data;
-  },
-  // Users that share a value no two users may share (an email, a phone number: the fields that follow @UniquePerUser),
-  // listed for an administrator signed in on the site, before anything is merged (Shervin, 13 December 2026, 1:54 pm:
-  // "just give me a list of those users that overlap in this way, so I can approve their merger into their most
-  // prominent user that has the most links"). Who and how many links each has; the value itself is never shown.
-  async sharedValues(data, me) {
-    if (!isAdmin(me) || !me || me.viaKey || me.viaLoop) return data;
-    const o = await uniq.overlaps().catch(() => null);
-    if (!o) return data;
-    const at = u => ({ t: '@' + u.handle, h: '/@' + u.handle }), count = u => u.name + ': ' + u.links.toLocaleString() + (u.posts ? ' + ' + u.posts.toLocaleString() : '');
-    const section = { title: Sx('SayUsersThatShareAnEmailOrAPhoneNumber', "Users that share an email or a phone number"),
-      note: o.groups.length ? Sx('SayGroupsUsersNoTwoUsersMayShareAValueUnderInEa6ivv', "{} groups, {} users. No two users may share a value under {}. In each group the user with the most links is named first: the others would be merged into it. Nothing is merged until an administrator approves it. The numbers are each user's links, then the posts they wrote.", o.groups.length.toLocaleString(), o.groups.reduce((n, g) => n + g.users.length, 0).toLocaleString(), o.fields.map(f => f.name).join(', '))
-        : Sx('SayNoTwoUsersShareAValueUnder97vy', "No two users share a value under {}.", o.fields.map(f => f.name).join(', ') || '@UniquePerUser'),
-      cols: [Sx('SayWouldBeKept', "Would be kept"), Sx('SayWouldBeMergedIntoIt', "Would be merged into it"), Sx('SayTheyShare', "They share"), Sx('SayLinksAndPosts', "Links and posts")],
-      rows: o.groups.slice(0, 500).map(g => [at(g.users[0]), g.users.slice(1, 40).map(at), g.share.join(', '), g.users.slice(0, 40).map(count).join(' · ')]),
-      // ticked and merged from the page (15 December 2026): each row named by the user it keeps
-      merge: true, keys: o.groups.slice(0, 500).map(g => g.users[0].id), users: o.groups.slice(0, 500).map(g => g.users.length) };
-    return { ...data, sections: [section] };
+    return data;
   },
   // Direct and group messages. A message is a post limited with ;@ (Includes Any) to the members of its chat, its author
   // among them, and to nobody else: no other limit on it. A chat is every such post that names the same members, in the
@@ -5229,7 +5211,7 @@ const mergeState = { ready: false, late: false };
 const merging = require('./merge')({ pool, q, pub, Refuse: manage.Refuse, born, USER: 12274, VOID: pub.VOID,
   isAdmin: async id => ADMINS.has(Number(id)) || await holds(Number(id), 'SuperpowerOfIdeation').catch(() => true),
   extraNames: () => registry.ICONS.map(([name]) => registry.iconHandle(name)), hasApp: () => applayer.isReady(), ready: () => mergeState.ready,
-  overlaps: () => uniq.overlaps(), uniqueFields: () => uniq.fields(),
+  uniqueFields: () => uniq.fields(),
   log: line => console.log('[merge] ' + line) });
 // Duplicate Contacts (apps/7704966.js; Shervin, 16 December 2026, 4:07 am): the users that share an email address or a phone
 // number, ten groups a page; an administrator looks each group over and presses Merge (merge.js, unique.js)
@@ -7349,13 +7331,12 @@ http.createServer(async (req, res) => {
               : what === 'link' && verb === 'remove' ? await manage.unlink(site, me, id)
               : what === 'linkvalues' && id && !verb ? await linkValues.save(site, me, decodeURIComponent(id), body)      // Mass Edit Links: each post edited once, as the member
               : what === 'merge' && id && !verb ? await merging.merge(site, me, decodeURIComponent(id), body)      // Merge: one user into another, confirmed
-              : what === 'mergegroups' && id === 'run' && !verb ? await merging.mergeGroups(site, me, body)      // the users that share an email or phone, group by group into the one with the most links
               : undefined;
             if (done === undefined) return json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") });
             beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
             if (what === 'user' && id && !verb && body && body.cover !== undefined) modelIcons().catch(() => {});      // an AI app's new icon is its models' too (it writes only where one differs)
-            if (what === 'merge' || what === 'mergegroups') { profileCounts.clear(); pub.forget(); report.memo.clear(); }
-            if (what !== 'linkvalues' && what !== 'merge' && what !== 'mergegroups') console.log('[manage] member ' + me.id + ' ' + (what === 'bulk' ? 'bulk on ' + (Array.isArray(body.ids) ? body.ids.length : 0) + ' ' + String(body.on).replace(/[^a-z]/g, '') + ': ' + done.done + ' changed, ' + done.skipped.length + ' left,'
+            if (what === 'merge') { profileCounts.clear(); pub.forget(); report.memo.clear(); }
+            if (what !== 'linkvalues' && what !== 'merge') console.log('[manage] member ' + me.id + ' ' + (what === 'bulk' ? 'bulk on ' + (Array.isArray(body.ids) ? body.ids.length : 0) + ' ' + String(body.on).replace(/[^a-z]/g, '') + ': ' + done.done + ' changed, ' + done.skipped.length + ' left,'
               : (verb || (what === 'link' ? 'linked' : 'saved')) + ' ' + what + ' ' + (id || done.link || '')) + ' in ' + done.chains + ' chains');
             return json(res, 200, done);
           } catch (e) {

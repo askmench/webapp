@@ -126,17 +126,16 @@ async function whole(url) {
     const before = await snap();
     await q('SELECT mench.rebuild()');
     assert.strictEqual(await snap(), before, 'a rebuild comes to the same');
-    // the users that share an email, merged group by group into the one with the most links; the kept user holds the email once
+    // two users that share an email, one merged into the other as an app of the site asks for it (Duplicate Contacts,
+    // apps/7704966.js): the kept user holds the email once; a member who holds the superpower is refused, by name
     const EMAIL = await user('EmailAddress'), dee = await user('dee'), dee2 = await add(3, 1, { v: '@dee2\n\nDee\nthe same Dee' });
     await add(3, EMAIL, { ui: EMAIL, uo: dee, v: 'Dee@Example.com' }); await add(dee2, EMAIL, { ui: EMAIL, uo: dee2, v: ' dee@example.com ' });
     await add(bo, FOLLOW, { ui: dee, uo: bo });
-    const groups = [{ users: [{ id: dee, handle: 'dee' }, { id: dee2, handle: 'dee2' }] }, { users: [{ id: cy, handle: 'cy' }, { id: boss, handle: 'boss' }] }];
-    const mg = make({ pool, q, pub, Refuse, born, USER: 1, VOID, isAdmin: async id => id === boss, ready: () => true, overlaps: async () => ({ groups }), uniqueFields: async () => new Set([EMAIL]) });
-    await assert.rejects(mg.mergeGroups(site, other, { keeps: [dee], confirmed: false }), e => e instanceof Say);
-    const r = await mg.mergeGroups(site, other, { keeps: [dee, cy, 999], confirmed: true });
-    assert.deepStrictEqual([r.merged, r.refused, r.missing], [1, 1, 1]);
-    assert.deepStrictEqual(r.groups.map(g => [g.kept, g.merged, g.refused.map(x => x.handle)]), [['dee', ['dee2'], []], ['cy', [], ['boss']]], 'a superpower holder is named, not merged');
-    assert.match(r.groups[1].refused[0].why, /superpower of Ideation/);
+    const mg = make({ pool, q, pub, Refuse, born, USER: 1, VOID, isAdmin: async id => id === boss, ready: () => true, uniqueFields: async () => new Set([EMAIL]) });
+    await assert.rejects(mg.into(site, { ...other, admin: false }, 'dee2', 'dee'), e => e instanceof Refuse, 'only an administrator');
+    const r = await mg.into(site, other, 'dee2', 'dee');
+    assert.strictEqual(r.into, 'dee');
+    await assert.rejects(mg.into(site, other, 'boss', 'cy'), e => e instanceof Say && /superpower of Ideation/.test(e.message), 'a superpower holder is named, not merged');
     const emails = await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2`, [EMAIL, dee]);
     assert.deepStrictEqual(emails.map(x => x.value), ['Dee@Example.com'], 'one email, the first written');
     assert.strictEqual((await q(`SELECT bio FROM mench.users WHERE id = $1`, [dee]))[0].bio, 'about dee', 'the kept user keeps its own details where it has them');

@@ -12,9 +12,10 @@
 //
 // A value is compared in one form: a phone number by its digits (a North American one with its 1, so 604 555 0123,
 // 1 604 555 0123 and +1 (604) 555-0123 are one number), everything else by its letters with capitals and outer spaces
-// aside. Values that overlap already are listed for an administrator (overlaps), users and counts only, never the value:
-// they are merged only once he has approved it ("Before doing so, just give me a list of those users that overlap in
-// this way, so I can approve their merger into their most prominent user that has the most links").
+// aside. Values that overlap already are found for an administrator (overlaps) and gone through in Duplicate Contacts
+// (apps/7704966.js), where a group is merged only when he presses for it ("Before doing so, just give me a list of
+// those users that overlap in this way, so I can approve their merger into their most prominent user that has the most
+// links"). Until 16 December 2026 the hidden Duplicate Users page listed them as well, with a tick box a group.
 //
 // A user set apart (Shervin, 16 December 2026, 4:07 am, Duplicate Contacts: "I would review this group of 10, and one by
 // one, I would adjust"): one who shares an email or a phone number with somebody else and is a different person, such as

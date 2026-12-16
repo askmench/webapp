@@ -605,16 +605,6 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .46); }
   .mgrow { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 
-/* Merging the users that share an email or a phone number, group by group (15 December 2026) */
-.mgbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 16px 12px; }
-.mgbar .btn { display: inline-flex; align-items: center; gap: 6px; }
-.mgbar .btn svg, .mgbar .btn i { width: 14px; height: 14px; font-size: 14px; }
-.mgprog { flex-basis: 100%; margin: 0; font-weight: 500; }
-.mgbig { flex-basis: 100%; margin: 0; }
-.mgtickc { width: 34px; text-align: center; }
-.mgtickc input { width: 16px; height: 16px; cursor: pointer; }
-
-
 /* Duplicate Contacts (Shervin, 16 December 2026, 4:07 am): the users that share an email address or a phone number, ten
    groups a page. A group is a card: what its users share at its top, then a line a user with who is kept, the user, its
    activity and its own addresses and numbers, and what happens to it. The button that writes it stays at the foot */
@@ -4168,10 +4158,6 @@ dialog.sheet.choose .col { display: grid; gap: 10px; margin-top: 18px; } dialog.
 .fxmany > * { margin: 0; }
 .fxmany .fxall { font-weight: 600; }
 .fxmany .fxsign { margin-top: 0; }
-
-/* a further table of a report, under its own heading */
-.rsec { margin-top: 28px; }
-.rsec > h2 { font-size: 1.05rem; margin: 0 0 6px; padding: 0 var(--pad, 16px); }
 
 /* All Models, tighter (Shervin, 13 December 2026, 1:45 pm): the release as an age badge, and every column as narrow as what it holds */
 .amtable table { width: 100%; }
