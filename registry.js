@@ -598,6 +598,21 @@ WANT.push(
   { handle: 'Unassigned', name: 'Unassigned', cover: 'far fa-circle-question', by: 'Shervin',
     bio: 'The reservations parked on a multi-unit, waiting for a unit. Reference @Unassigned in a loop: each run looks through its writer\'s reservations, reads each one parked on a multi-unit again from its PMS, places it under @Unassigned and asks the administrators of its project to assign it with a task; one given a unit since is taken off and its task finished.',
     under: [['Loops', 5]] },
+  // Skills and Genie AI (Shervin, 16 December 2026, 1:44 am): "For Genie-activated properties, we want to create a new app
+  // called Skills. The idea here is that every skill is basically a post that's referencing a skill ... When we identify a
+  // certain post as a skill, essentially it means it's a foundational truth for the scope of that skill, depending on how
+  // it's been constrained ... We need another app called Genie AI ... a portal, similar to how you see a user interface for
+  // ChatGPT or Claude ... Every time an inbound message comes, we want to scan that to see what the intent is and if we can
+  // match it to one of the skills ... go through the responding process if we have high confidence. If we don't, then we
+  // leave it as pending for a human to review." @Skill is both the app and what a skill references. (@Skills, with an s,
+  // has been a field of the Burner Profile since long before: 350 members keep their own skills under it. The saved
+  // replies a PMS connection brought in reference it, and are read as skills as they were written.)
+  { handle: 'Skill', name: 'Skills', cover: 'far fa-book-sparkles', by: 'Shervin',
+    bio: 'Reference @Skill in a post and the post is a skill: something Genie AI holds true, and how it answers. Its first line is the skill\'s name, the lines up to the first empty line say when it applies, and the rest is what to say or do. A skill that references a property applies to that property alone; one that references none applies to every property of its project that Genie is on for. This app lists every skill you read, and adds one.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  { handle: 'GenieAI', name: 'Genie AI', cover: 'far fa-message-bot', by: 'Shervin',
+    bio: 'The hospitality assistant of the properties Genie is on for. Chat with it about a property or a stay, as a guest would: it answers from your project\'s skills and from what your connections hold about the property and the reservation. It reads each new guest message about those properties, matches it to a skill and drafts the answer; a message it cannot match with confidence stays pending for a person. It answers with your own AI app and key.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'PayrollNextPeriod', name: 'Next Payroll Period', cover: 'far fa-calendar-plus', by: 'Shervin',
     bio: 'Reference @PayrollNextPeriod in a loop: each run adds the payroll period that has begun for each project its writer runs whose payroll is set (or those its post names), once. What it adds answers the loop.',
     under: [['Loops', 5]] },
