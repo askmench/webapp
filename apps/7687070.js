@@ -355,10 +355,10 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
     const all = (await pms.workspaces(me)).list.filter(x => !x.personal), set = new Set((await q(`SELECT DISTINCT user_in FROM mench.links WHERE type = $1 AND post_in IS NULL AND post_out IS NULL`, [k.PayrollFrequency])).map(r => N(r.user_in)));
     const idOf = new Map(all.length ? (await q(`SELECT id, lower(handle) AS h FROM mench.users WHERE lower(handle) = ANY($1)`, [all.map(x => x.handle.toLowerCase())])).map(r => [r.h, N(r.id)]) : []);
     const isIn = w => (w.people || []).some(m => N(m.id) === me.id);
-    // those whose payroll is set, that they are one of the people of or run; none such, those they run (the most connections
-    // first), so the project's own tabs are there to set one
+    // those whose payroll is set, that they are one of the people of or run; none such, those they run (the one whose payroll
+    // would pay the most people first: the largest team, then the most connections), so the project's own tabs are there to set one
     const withPay = all.filter(w => set.has(idOf.get(w.handle.toLowerCase())) && (w.runs || isIn(w))).sort((a, b) => isIn(b) - isIn(a));
-    const mine = withPay.length ? withPay : all.filter(w => w.runs).sort((a, b) => (N(b.connections) || 0) - (N(a.connections) || 0));
+    const mine = withPay.length ? withPay : all.filter(w => w.runs).sort((a, b) => ((N(b.team) || 0) - (N(a.team) || 0)) || ((N(b.connections) || 0) - (N(a.connections) || 0)));
     if (!mine.length) return { ok: true, projects: [], none: true };
     const want = String(query.project || '').replace(/^@/, '').toLowerCase(), pick = mine.find(x => x.handle.toLowerCase() === want) || mine[0];
     const p = await pms.project(me, pick.handle);
