@@ -17,7 +17,7 @@
   const chx = { data: null, q: '', channel: '', state: '', sort: '', tries: 0, tucked: false, pick: new Map(), shown: [] };      // pick: 'handle|channel' → { h, name }; shown: the listings the grid shows
   // why a channel stands as it does: what the PMS says of that connection (Shervin, 13 December 2026, 7:25 pm), and beside a
   // live one, that no reservation came from it for a while (said, not counted against it: the PMS says it is live)
-  const chWhy = c => [c.why === 'inactive' ? Tx('SayInactiveInThePMS6syx', "Inactive in the PMS") : c.why === 'unlisted' ? Tx('SayUnlistedInThePMS32mt', "Unlisted in the PMS") : '',
+  const chWhy = c => [c.why === 'inactive' ? Tx('SayInactiveInThePMS6syx', "Inactive in the PMS") : c.why === 'unlisted' ? Tx('SayUnlistedInThePMS32mt', "Unlisted in the PMS") : c.why === 'ahead' ? (c.ahead === 1 ? Tx('SayCountedLive1ConfirmedReservationIsComingUpOn0g30', "Counted live: 1 confirmed reservation is coming up on it, whatever the PMS says") : Tx('SayCountedLiveConfirmedReservationsAreComingUpO2ow9', "Counted live: {} confirmed reservations are coming up on it, whatever the PMS says", n(c.ahead))) : '',
     c.reset ? Tx('SayLiveRatingBelowTheListingNeedsAResetThere3nhy', "Live rating {}%, below {}%: the listing needs a reset there", c.reset, (chx.data && chx.data.resetBelow) || 75) : '',
     c.why === 'nopage' ? Tx('SayNoPageAddressSoItsLiveRatingCannotBeRead63p4', "No page address, so its live rating cannot be read") : c.why === 'gone' ? Tx('SayItsPageWasNotThereWhenItWasLastOpened0uwv', "Its page was not there when it was last opened ({})", c.gone || '') : '',
     c.pms ? Tx('SayThePMSSays87im', "the PMS says {}", c.pms) : '', c.quiet ? Tx('SayNoReservationInDays0xq4', "No reservation in {} days", c.quiet) : ''].filter(Boolean).join(' · ');
@@ -54,7 +54,7 @@
   // a column counts unless its channel is unticked for the project
   const chCounts = name => chOf(name).on !== false;
   // why a cell is N/A: set by hand, or the channel's rule (the room types it takes, and the listing's)
-  const chNaWhy = (x, name, e) => e.na === 'set' ? Tx('SayNotApplicableSetByHand382l', "Not applicable: set by hand") : Tx('SayNotApplicableTakesOnlyAndThisListingIs025g', "Not applicable: {} takes only {}, and this listing is {}", chName(name), (chOf(name).takes || []).join(', '), x.room || Tx('SayAnotherRoomType9s8a', "another room type"));
+  const chNaWhy = (x, name, e) => e.na === 'set' ? Tx('SayNotApplicableSetByHand382l', "Not applicable: set by hand") : e.na === 'unset' ? Tx('SayNotApplicableItWasNeverSetUpOnWhichThePMSCal3ekn', "Not applicable: it was never set up on {}, which the PMS calls disconnected", chName(name)) : Tx('SayNotApplicableTakesOnlyAndThisListingIs025g', "Not applicable: {} takes only {}, and this listing is {}", chName(name), (chOf(name).takes || []).join(', '), x.room || Tx('SayAnotherRoomType9s8a', "another room type"));
   function chSaid(x, name) {
     const c = x.channels.find(k => k.name === name), e = (x.cell || {})[name] || {};
     // not applicable still says how the listing stands there (Shervin, 13 December 2026, 11:24 pm)

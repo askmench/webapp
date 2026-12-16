@@ -44,6 +44,13 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     notes = { at: Date.now(), ids: list ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [list, INCLUDE])).map(r => N(r.user_out)) : [] };
     return notes.ids;
   }
+  // @PMSRecordPrint: a post that references it was brought in by a connection (an import keeps its print on it)
+  let printed = { at: 0, id: 0 };
+  async function printId() {
+    if (Date.now() - printed.at < 600000) return printed.id;
+    printed = { at: Date.now(), id: await born.idOf(q, 'PMSRecordPrint').catch(() => 0) || 0 };
+    return printed.id;
+  }
   // every notification as a row: the chain that made it, its kind, who, and the post it is about
   async function rows(me, since = 0, most = MOST) {
     const todo = await born.idOf(q, 'todo'), said = await born.idOf(q, 'PMSMessageAt'), m = await messageSql(me);
@@ -65,6 +72,9 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
       answered AS (SELECT l.id, l.post_in AS post, r.creator AS by, l.post_out AS mine FROM mench.links l JOIN mench.posts o ON o.id = l.post_out AND o.creator = $1 JOIN mench.posts r ON r.id = l.post_in
         WHERE l.type = ANY(${P(3)}::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL AND r.creator <> $1 AND l.id > ${P(5)}
           AND ((${isOpen(P(2)).replace(/\bp\./g, 'r.')}) OR ${GRANTED('r', '$1')})
+          -- a post a connection brought in during a loop's run answers that loop (16 December 2026), so it is traced to it; the
+          -- loop's own view says what came in, so it is not told one by one as a reply
+          AND NOT (${P(18)}::bigint > 0 AND EXISTS (SELECT 1 FROM mench.links pf WHERE pf.post_in = r.id AND pf.user_in = ${P(18)}::bigint AND pf.user_out IS NULL AND pf.post_out IS NULL))
           -- one idea of an answer that also answers the post (a loop's, 14 December 2026) is told once, as that answer
           AND NOT EXISTS (SELECT 1 FROM mench.links nx JOIN mench.posts lp ON lp.id = nx.post_in WHERE nx.post_out = l.post_in AND nx.type = ${P(16)} AND nx.user_in IS NULL AND nx.user_out IS NULL AND lp.creator = r.creator
             AND EXISTS (SELECT 1 FROM mench.links lr WHERE lr.post_in = nx.post_in AND lr.post_out = l.post_out AND lr.type = ANY(${P(3)}::bigint[]) AND lr.user_in IS NULL AND lr.user_out IS NULL))),
@@ -89,7 +99,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         UNION ALL SELECT f.id, 'follow', f.by, NULL, NULL, NULL, NULL, NULL FROM followed f
         UNION ALL SELECT max(v.id), 'available', (array_agg(v.by ORDER BY v.id DESC))[1], (array_agg(v.post ORDER BY v.id DESC))[1], NULL, NULL, v.ws, count(*) FROM avail v GROUP BY v.ws      -- one line a workspace: its newest, and how many wait there
       ) x ORDER BY x.id DESC LIMIT ${P(7)}`;
-    return q(sql, [...m.args, MARKS, LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, root && root.id ? root.id : null, ASSIGN, fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiNotes()]);
+    return q(sql, [...m.args, MARKS, LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, root && root.id ? root.id : null, ASSIGN, fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiNotes(), await printId()]);
   }
 
   async function list(site, me) {

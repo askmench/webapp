@@ -84,7 +84,8 @@
     const step = view === 'month' ? (k => { const d = new Date(first); d.setMonth(d.getMonth() + k); return ymd(d); }) : view === 'week' ? (k => shift(focus, 7 * k)) : (k => shift(focus, k));
     const c = r.counts || { upcoming: 0, past: 0, all: 0 };
     const choice = (k, label) => '<a data-keep href="' + esc(at({ show: k })) + '"' + (show === k ? ' aria-current="page"' : '') + '><span>' + label + '<i>' + n(c[k]) + '</i></span></a>';
-    const shows = '<nav class="tabs cshow" aria-label="' + Hx('SayWhichEvents', "Which events") + '">' + choice('upcoming', Hx('SayUpcoming', "Upcoming")) + choice('past', Hx('SayPast', "Past")) + choice('all', Hx('SayAll', "All")) + '</nav>';
+    // Upcoming, Past, All: the users under @CalendarShow, in their followers' order, by their own names (16 December 2026)
+    const shows = '<nav class="tabs cshow" aria-label="' + esc(W('CalendarShow') || Tx('SayWhichEvents', "Which events")) + '">' + inOrder('CalendarShow', [['upcoming', 'CalendarUpcoming', () => Tx('SayUpcoming', "Upcoming")], ['past', 'CalendarPast', () => Tx('SayPast', "Past")], ['all', 'CalendarAll', () => Tx('SayAll', "All")]], x => x[1]).map(([k, h, said]) => choice(k, esc(W(h) || said()))).join('') + '</nav>';
     // Month, Week, Day: the users under @CalendarViews, in their followers' order, by their own names
     const VIEWS = [['month', 'CalendarMonthView'], ['week', 'CalendarWeekView'], ['day', 'CalendarDayView']];
     const views_ = '<span class="cviews" role="group" aria-label="' + esc(W('CalendarViews')) + '">' + inOrder('CalendarViews', VIEWS, x => x[1]).map(([v, h]) => '<a data-keep class="pfchip' + (view === v ? ' on' : '') + '" href="' + esc(at({ v, d: focus })) + '"' + (view === v ? ' aria-current="page"' : '') + '>' + esc(W(h)) + '</a>').join('') + '</span>';

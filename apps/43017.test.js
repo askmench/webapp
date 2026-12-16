@@ -172,11 +172,12 @@ function stub(c, routes) {
       { _id: 'i4', platform: 'bookingCom', bookingCom: { status: { nested: 'no' } } },        // a status that is no word is left out
       { _id: 'i5', platform: 'hopper', hopper: { status: 'INACTIVE' } }, { _id: 'i6', platform: 'airbnb', airbnb: { status: 'COMPLETED' } }] };      // two connections to one site: each word is kept, once
     const f = shape(l).fields;
-    assert.strictEqual(f.ChannelStatus, 'hopper: ACTIVE, INACTIVE\nAirbnb: COMPLETED\nVRBO: pending review');
+    // Airbnb's approval is kept beside its status (16 December 2026): Channels reads the best of the two
+    assert.strictEqual(f.ChannelStatus, 'hopper: ACTIVE, INACTIVE\nAirbnb: COMPLETED, APPROVED\nVRBO: pending review');
     assert.strictEqual(f.Active, true);
     assert.strictEqual(shape({ _id: 'l8', integrations: [] }).fields.ChannelStatus, undefined);      // a listing on no site says nothing
     shape(l);
-    assert.deepStrictEqual(notes.filter(m => /state, as Guesty words it/.test(m)).map(m => m.split(': ').slice(1).join(': ')), ['hopper: ACTIVE', 'Airbnb: COMPLETED', 'VRBO: pending review', 'hopper: INACTIVE']);      // each pair once
+    assert.deepStrictEqual(notes.filter(m => /state, as Guesty words it/.test(m)).map(m => m.split(': ').slice(1).join(': ')), ['hopper: ACTIVE', 'Airbnb: COMPLETED', 'Airbnb: APPROVED', 'VRBO: pending review', 'hopper: INACTIVE']);      // each pair once
   });
 
   await test('both ways: a change is sent as Guesty takes it, a call is told from a forgery, and says what to read again', async () => {

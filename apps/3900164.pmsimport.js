@@ -163,6 +163,22 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (got.ready) idsKept = { at: Date.now(), ids: got };
     return got;
   }
+  // @Loops, found by the handle it was born with: a post that references it is a loop
+  let loopsUser = 0;
+  const loopsId = async () => loopsUser || (loopsUser = N((await idsOf(q, ['Loops'])).loops) || 0);
+  // Brought in by a loop's run (Shervin, 16 December 2026, 12:10 pm, greenlighting "Should posts your Guesty sync loop brings in
+  // reply to the loop?"): a new record's first post answers the loop with a +# line, so it is traced to the loop that brought it,
+  // as every post a loop's agent writes is. Written again later (`post`, the post it was), it keeps the loops it answered, as it
+  // keeps who has a task. Like those lines, they are no part of its print: the PMS's record is the same with them or without them.
+  async function loopLines(run, c, post) {
+    if (!post) return c.loop && c.loop.hashtag ? ['+#' + c.loop.hashtag] : [];
+    const rows = await run(`SELECT DISTINCT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_out
+        WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND p.body IS NOT NULL
+          AND EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = p.id AND x.user_in = $3 AND x.user_out IS NULL AND x.post_out IS NULL)`, [N(post), REPLY, await loopsId()]);
+    return [...new Set((rows.rows || rows).map(r => '+#' + r.hashtag))];
+  }
+  // the lines put in a post's head, before its body: what follows its first blank line
+  const intoHead = (text, lines) => { if (!lines.length) return text; const at = text.indexOf('\n\n'); return at < 0 ? text + '\n' + lines.join('\n') : text.slice(0, at) + '\n' + lines.join('\n') + text.slice(at); };
   async function idsRead() {
     const want = [...[...M.fieldOf.values()].map(f => f.handle), ...[...M.choiceOf.values()].map(c => c.handle), ...Object.keys(M.KINDS), ...M.OWN.map(o => o[0]), 'PMSConnections'];
     const got = await idsOf(q, want), id = h => got[low(h)] || 0;
@@ -971,7 +987,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 // by the connection. When the PMS changes the task and it is written again, those lines are written with it, at
                 // its end where they were, so who has it stays as it was. They are no part of its print.
                 const given = spec.task && had && part.k === 1 ? (await run(`SELECT l.user_in FROM mench.links l WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.creator <> ALL($3::bigint[]) ORDER BY ${ledgerOrder.LEADS('l')}`, [had.post, ADMIN_USER, [c.by, ...c.kin]])).map(r => '_@' + N(r.user_in)) : [];
-                const lineAt = text.indexOf('\n\n'), whole$ = (lineAt < 0 ? text : text.slice(0, lineAt)) + '\n@' + printField + ' ' + print + (lineAt < 0 ? '' : text.slice(lineAt)) + (given.length ? '\n' + [...new Set(given)].join('\n') : '');
+                // the loop whose run brought it in, answered by its first post (loopLines)
+                const loops = part.k !== 1 ? [] : await loopLines(run, c, had && had.post);
+                const lineAt = text.indexOf('\n\n'), whole$ = (lineAt < 0 ? text : text.slice(0, lineAt)) + '\n@' + printField + ' ' + print + (loops.length ? '\n' + loops.join('\n') : '') + (lineAt < 0 ? '' : text.slice(lineAt)) + (given.length ? '\n' + [...new Set(given)].join('\n') : '');
                 const res = await pub.writeOne(run, { site: { id: c.site }, me: { id: c.by, admin: true }, text: whole$, edit: had ? had.post : undefined, language: t.rec.lang || undefined });
                 if (!res.limited) throw new Error('A post from a PMS was not limited to its readers');      // never written in the open: the change is taken back
                 if (part.k === 1) head = res.id;
@@ -1194,6 +1212,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           try {
             if (!o.edit && !o.first && !tail) throw new pub.Say(Sx('SayThePostThatStartsItsThreadWasNotWritten', "The post that starts its thread was not written"));
             const t = o.text ? o : threadText(c, born, rec, s, o.m, o.first ? { first, to: o.m.side === 'out' ? o.m.toIds : [] } : { prev: tail, to: o.m.side === 'out' ? o.m.toIds : [] });
+            if (o.first) t.text = intoHead(t.text, await loopLines(run, c, o.edit));      // the loop whose run brought it in, answered by the thread's first post
             // written the way a member's post is: read, limited, and wired by the site's own publishing; in the name of whoever sent it, the links the connection's own
             const res = await pub.writeOne(run, { site: { id: c.site }, me: { id: c.by, admin: true }, as: o.edit || o.m.by === c.by ? undefined : o.m.by, text: t.text, edit: o.edit || undefined, language: o.first ? rec.lang || 'en' : 'en' });
             if (!res.limited) throw new Error('A post from a PMS was not limited to its readers');      // never written in the open: the change is taken back

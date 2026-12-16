@@ -70,6 +70,11 @@ const has = (offered, model) => offered.some(id => id === model || (id.startsWit
 // "chatgpt-4o-latest", "gemini-flash-latest" point at whatever model their maker puts behind them that day. Mench routes
 // by its own lists, so such a name is never a version of an app here: not read as one, not written as one, not answered as.
 const GENERIC = model => /(^|[-_.:/])latest($|[-_.:])/i.test(String(model || ''));
+// Models their maker shut down, by the day it did (Shervin, 16 December 2026, 12:10 pm, greenlighting "Remove gpt-3.5-turbo
+// from All Models. OpenAI shut it down on 23 October"): taken off every app's lists at a start as shortcuts are, and never
+// added again by the daily look for new models. The user stays where it wrote answers.
+const RETIRED = { 'gpt-3.5-turbo': '2026-10-23' };
+const OFF = model => GENERIC(model) || Object.prototype.hasOwnProperty.call(RETIRED, String(model || '').toLowerCase());
 // the tokens an answer took, as the service counted them: null when it did not say
 // How far an answer may go on the web (Shervin, 10 December): searches and pages read in one request, the words one page may
 // take, and how often a long one may be taken up again. Each search costs the member's key (@WebSearchPrice).
@@ -1196,10 +1201,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   async function unmapGeneric(site, me) {
     const rows = await q(`SELECT lu.id, u.handle, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lu JOIN mench.users v ON v.id = lu.user_in JOIN mench.users u ON u.id = lu.user_out
       WHERE lu.type = $1 AND lu.post_in IS NULL AND lu.post_out IS NULL AND (${BORN('v')} LIKE '%versions' OR ${BORN('v')} LIKE '%imagemodels' OR ${BORN('v')} LIKE '%videomodels')`, [INCLUDE]);
-    const gone = rows.filter(r => GENERIC(r.model) || GENERIC(r.handle.replace(/([a-z])([A-Z])/g, '$1-$2')));
+    const gone = rows.filter(r => OFF(r.model) || GENERIC(r.handle.replace(/([a-z])([A-Z])/g, '$1-$2')));
     if (!gone.length) return [];
     await write(async run => { for (const r of gone) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, r.id]); });
-    log('[ai] shortcuts taken off the lists of models, as member ' + me.id + ': ' + gone.map(r => '@' + r.handle + ' (' + r.model + ')').join(', '));
+    log('[ai] shortcuts and shut-down models taken off the lists of models, as member ' + me.id + ': ' + gone.map(r => '@' + r.handle + ' (' + r.model + ')').join(', '));
     return gone.map(r => r.handle);
   }
   // What a model is called on the ledger: by this app's own list, or by its maker's where this app is a route to it
@@ -1300,7 +1305,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const onLedger = m => known.has(String(m.id).toLowerCase()) || known.has(snapOf(m.id));
     const fresh = offered.filter(m => {
       const id = String(m.id).toLowerCase(), base = snapOf(id), preview = id.replace(/-(preview|exp|experimental)(-.*)?$/, '');
-      if (onLedger(m) || GENERIC(id)) return false;                                     // a shortcut, not a model (13 December, 11:56 pm)
+      if (onLedger(m) || OFF(id)) return false;                                     // a shortcut, not a model (13 December, 11:56 pm)
       if (base !== id && plain.has(base)) return false;                                 // a snapshot of a model offered under its own name
       if (preview !== id && (plain.has(preview) || known.has(preview))) return false;   // a preview of one offered or listed plainly
       return true;

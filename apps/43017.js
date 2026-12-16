@@ -258,12 +258,18 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     for (const ig of list(l.integrations)) {
       if (!ig || typeof ig !== 'object') continue;
       const name = channel(ig.platform), own = typeof ig.platform === 'string' && ig[ig.platform] && typeof ig[ig.platform] === 'object' ? ig[ig.platform] : {};
-      const word = [own.status, ig.status, own.approvalStatus].find(v => typeof v === 'string' && /^[A-Za-z0-9 _.-]{1,40}$/.test(v.trim()));
+      const ok = v => typeof v === 'string' && /^[A-Za-z0-9 _.-]{1,40}$/.test(v.trim());
+      const word = [own.status, ig.status, own.approvalStatus].find(ok);
       if (!name || !word) continue;
-      const w = word.trim(), pair = name + ': ' + w;
-      if (!by.has(name)) by.set(name, []);
-      if (!by.get(name).includes(w)) by.get(name).push(w);
-      if (!statesSeen.has(pair) && statesSeen.size < 60) { statesSeen.add(pair); note('[guesty] a booking site\'s state, as Guesty words it: ' + pair); }
+      // Airbnb's approval as well as its status (Shervin, 16 December 2026, 12:10 pm, saying yes to "use Airbnb's approval status,
+      // since Guesty says not started on a listing that has Airbnb bookings"): both words are kept, and Channels reads the best of them
+      const words = [word.trim(), ...(/airbnb/i.test(String(ig.platform || '')) && ok(own.approvalStatus) && own.approvalStatus.trim() !== word.trim() ? [own.approvalStatus.trim()] : [])];
+      for (const w of words) {
+        const pair = name + ': ' + w;
+        if (!by.has(name)) by.set(name, []);
+        if (!by.get(name).includes(w)) by.get(name).push(w);
+        if (!statesSeen.has(pair) && statesSeen.size < 60) { statesSeen.add(pair); note('[guesty] a booking site\'s state, as Guesty words it: ' + pair); }
+      }
     }
     return [...by].map(([name, words]) => name + ': ' + words.join(', ')).join('\n');
   }

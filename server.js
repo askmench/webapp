@@ -166,7 +166,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { AIBudgetWeekly: 0, AISpendAlerts: 0, AIAppBudget: 0, AIModelBudget: 0, HiddenApp: 0, BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIPacks: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, AIInstructions: 0, AISkills: 0, AIMemory: 0, AIKnowledge: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
+const WORDS = { CalendarShow: 0, CalendarUpcoming: 0, CalendarPast: 0, CalendarAll: 0, LoopViewKinds: 0, LoopViewsAll: 0, LoopViewsSaid: 0, LoopViewsFound: 0, LoopViewsTrouble: 0, LoopViewsNone: 0, TaskDueGroups: 0, TasksOverdue: 0, TasksDueToday: 0, TasksDueTomorrow: 0, TasksDueThisWeek: 0, TasksDueNextWeek: 0, TasksDueLater: 0, TasksNoDueDate: 0, AIBudgetWeekly: 0, AISpendAlerts: 0, AIAppBudget: 0, AIModelBudget: 0, HiddenApp: 0, BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIPacks: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, AIInstructions: 0, AISkills: 0, AIMemory: 0, AIKnowledge: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
   LeftMenuEditor: 0, LeftMenuWidgets: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, CustomFields: 0, Expenses: 0, PayrollExpense: 0, DuplicateContacts: 0, ContextHub: 0, ContextCosts: 0, SupplyOrders: 0, Unassign: 0, Unassigned: 0, MessagesSnoozed: 0, MessagesConversationMenu: 0, MessagesMarkRead: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesMarkDone: 0, MessagesMore: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesSnooze1Hour: 0, MessagesSnooze3Hours: 0, MessagesSnooze6Hours: 0, MessagesSnooze12Hours: 0, MessagesSnooze24Hours: 0, MessagesSnooze48Hours: 0, MessagesSnoozeCustom: 0, MessagesShow: 0, MessagesShowEvery: 0, MessagesShowUnread: 0, MessagesShowPriority: 0, MessagesShowStarred: 0, MessagesShowAssigned: 0, PrimaryLanguage: 0, ConversationSummary: 0, CalendarViews: 0, CalendarMonthView: 0, CalendarWeekView: 0, CalendarDayView: 0, CalendarSettings: 0, CalendarWeekStarts: 0, CalendarWeekStartsSunday: 0, CalendarWeekStartsMonday: 0, CalendarWeekStartsSaturday: 0, CalendarOpensOn: 0, CalendarOpensMonth: 0, CalendarOpensWeek: 0, CalendarOpensDay: 0, CalendarTimeFormat: 0, CalendarTime12Hour: 0, CalendarTime24Hour: 0, CalendarWeekends: 0, CalendarWeekendsShown: 0, CalendarWeekendsHidden: 0, CalendarDayStartsAt: 0, CalendarDayFrom7: 0, CalendarDayFrom6: 0, CalendarDayFrom8: 0, CalendarDayFrom9: 0, CalendarDayFromMidnight: 0, CalendarPastEvents: 0, CalendarPastGray: 0, CalendarPastHidden: 0, CalendarWrittenPosts: 0, CalendarWrittenShown: 0, CalendarWrittenHidden: 0, CalendarWeekNumbers: 0, CalendarWeekNumbersHidden: 0, CalendarWeekNumbersShown: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, Relaunch: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, TimePerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesAll: 0, MessagesDates: 0, MessagesAnyTime: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesLast90Days: 0, MessagesBetweenDates: 0, MessagesGroupBy: 0, MessagesNewestFirst: 0, MessagesByDate: 0, MessagesByProperty: 0, MessagesByConnection: 0, MessagesByKind: 0, MessagesByStatus: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Skill: 0, GenieAI: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
@@ -906,7 +906,7 @@ async function loopRun(loop, minute, by, { done = null } = {}) {      // done():
   } catch (e) { run.why = Sx('SayItCouldNotBeRun0nh6', "it could not be run"); console.error('[loops] #' + loop.hashtag + ' was not run: ' + quiet(e)); }
   // a loop that names connections of its writer (Connectors) updates each. An update takes time: each says how it ended, and the view is settled when the last one has
   const ended = new Map(); let settle = () => {};
-  if (!run.why || run.asked.length) try { run.synced = await pms.loop(site, me, await loopRefs(loop.post), (handle, said, told) => { ended.set(handle, told || { state: 'done' }); return settle(); }); }
+  if (!run.why || run.asked.length) try { run.synced = await pms.loop(site, me, await loopRefs(loop.post), (handle, said, told) => { ended.set(handle, told || { state: 'done' }); return settle(); }, { id: loop.post, hashtag: loop.hashtag }); }
     catch (e) { console.error('[loops] the connections of #' + loop.hashtag + ' were not updated: ' + quiet(e)); }
   // a loop that references @NewModels asks each AI app its writer connected which models their key can use, and adds the new ones (Shervin, 9 December)
   if (!run.why) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.post)).includes(nm)) run.scouted = await newModelsRun(site, me, loop); }
@@ -1353,6 +1353,8 @@ async function modelsReleased() {
   if (await models.seedReleased(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(sh) })) { lists.clear(); beat.at = 0; }
   // the prices and free periods looked up by hand (apps/3895802.js, PRICES and PROMOS; Shervin, 13 December, 11:57 pm)
   if (await models.seedPrices(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(sh) }).catch(e => { console.error('[models] the prices looked up by hand were not written: ' + quiet(e)); return 0; })) { lists.clear(); beat.at = 0; }
+  // prices written wrong, put right once (apps/3895802.js, CORRECTED; Shervin, 16 December 2026, 12:10 pm)
+  if (await models.correctPrices(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(sh) }).catch(e => { console.error('[models] the prices written wrong were not put right: ' + quiet(e)); return 0; })) { lists.clear(); beat.at = 0; }
   await modelIcons();
 }
 // Names that follow a rename (refnames.js; Shervin, 14 December 2026, 1:44 am: "every time a handle or a hashtag is
@@ -3867,6 +3869,9 @@ const api = {
     const raw = String(text || '').trim().slice(0, 240);
     const admin = !!me && isAdmin(me), mine = me ? me.id : 0, nU = full ? 20 : 6, nP = full ? 30 : 6;
     const uDone = !!full && from.u === 'done', pDone = !!full && from.p === 'done';
+    // how long each part took (Shervin, 16 December 2026, 12:10 pm: make search itself faster): a search slower than 1.2 seconds
+    // says in the log where its time went, so the slowest part is the one made faster
+    const clock = { t0: Date.now(), at: Date.now(), parts: [] }, lap = what => { const t = Date.now(); clock.parts.push(what + ' ' + (t - clock.at)); clock.at = t; };
     const uFrom = full && !uDone ? Math.max(0, Math.min(SEARCH_DEEP.u, Math.floor(Number(from.u) || 0))) : 0, pFrom = full && !pDone ? Math.max(0, Math.min(SEARCH_DEEP.p, Math.floor(Number(from.p) || 0))) : 0;
     const deep = uFrom + pFrom > 0 || uDone || pDone, capped = { u: false, p: false };
     let only = raw[0] === '@' ? 'users' : raw[0] === '#' ? 'posts' : '';
@@ -3944,6 +3949,12 @@ const api = {
       if (!noU) out.users = await users(`lower(u.handle) LIKE $1 OR lower(u.name) LIKE $1`, '60', 'posts DESC, u.id', nU, [any]);
       if (!noP) out.posts = await posts(`lower(p.hashtag) LIKE $4 OR lower(${TITLE('p.body')}) LIKE $4`, '60', [any]);
     } else {
+      lap('setup');
+      // the values on links are read while the names are (they need nothing the names find): the two longest parts side by side
+      const vw = [...new Set([...rest.join(' ').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [], ...phrases])].filter(w => w.length >= 3).slice(0, 10);      // a quoted phrase is looked for whole
+      const byValues = searching.values && (vw.length || /^[+\d\s().-]+$/.test(raw));      // words of three letters or more, or a phone number however it is typed
+      const hitsSoon = byValues ? valueHits(vw, me, raw) : null;
+      if (hitsSoon) hitsSoon.catch(() => {});                  // read below; a failure there is its own
       const [ua, ub, uc, pa, pb, pc] = await Promise.all([
         noU || !s ? [] : users(`lower(u.handle) LIKE $4 OR lower(u.handle) LIKE $3 OR lower(u.name) LIKE $3 OR u.id = $5`,
           `CASE WHEN u.id = $5 THEN 110 WHEN lower(u.handle) IN ($1, $2) THEN 100 WHEN lower(u.name) = $1 THEN 95 WHEN lower(u.handle) LIKE $4 THEN 80 ELSE 75 END`, 'tier DESC, posts DESC, length(u.handle), u.id', 12, [s, compact, pre, cpre, id]),
@@ -3952,14 +3963,14 @@ const api = {
         noP || !s ? [] : posts(`lower(p.hashtag) LIKE $5 OR p.id = $6`, `CASE WHEN p.id = $6 THEN 110 WHEN lower(p.hashtag) = $4 THEN 100 ELSE 80 END`, [compact, cpre, id], undefined, 40),
         noP ? [] : posts(`${DOC(P_NAME('p.'))} @@ to_tsquery('simple', $4)`, '60', [tq]),
         noP || !long ? [] : posts(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq])]);
+      lap('names');
       for (const r of pb) if (r.low === s) r.tier = 95; else if (s && String(r.low || '').startsWith(s)) r.tier = 75;      // a title that is, or opens with, what was typed
       out.users = [...ua, ...ub, ...uc]; out.posts = [...pa, ...pb, ...pc];
       // the values on links (valueHits): what was found by a value is shown with it, a little below what was found by its name
-      const vw = [...new Set([...rest.join(' ').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [], ...phrases])].filter(w => w.length >= 3).slice(0, 10);      // a quoted phrase is looked for whole
-      if (searching.values && (vw.length || /^[+\d\s().-]+$/.test(raw))) {      // words of three letters or more, or a phone number however it is typed
+      if (byValues) {
         // every word in one value first; finding nothing so, each word on its own, and what holds every word in its values or its
         // name is kept (a listing called "Listing" whose nickname is SL2, for "listing sl2")
-        let hits = await valueHits(vw, me, raw), spread = null;
+        let hits = await hitsSoon, spread = null; lap('values');
         if (hits.length >= 600) { capped.u = true; capped.p = true; }      // valueHits reads 600 at most
         if (!hits.length && vw.length > 1 && vw.length <= 4 && !/^[+\d\s().-]+$/.test(raw)) { const each = await Promise.all(vw.map(w => valueHits([w], me))); hits = [...each].sort((a, b) => a.length - b.length).flat(); spread = each.map(hs => new Set(hs.map(h => String(h.post_in ?? h.post_out ?? 'u' + h.user_out)))); }
         const holds = (r, key, hay) => !spread || vw.every((w, i) => spread[i].has(key) || hay.includes(w));
@@ -3972,12 +3983,13 @@ const api = {
         const [vu, vp] = await Promise.all([
           noU || !byUser.size ? [] : users(`u.id = ANY($1::bigint[])`, '65', 'posts DESC, u.id', 60, [[...byUser.keys()]], true),
           noP || !byPost.size ? [] : posts(`p.id = ANY($4::bigint[])`, '65', [[...byPost.keys()]], undefined, 60, true)]);
+        lap('valued');
         const fields = [...new Set(hits.map(h => Number(h.user_in)).filter(Boolean))];
         const fname = new Map(fields.length ? (await q(`SELECT id, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [fields])).map(r => [Number(r.id), r.name]) : []);
         const said = h => ({ field: fname.get(Number(h.user_in)) || '', value: String(h.value || '').replace(/\s+/g, ' ').trim().slice(0, 160) });
         for (const r of vu) { const h = byUser.get(String(r.id)); r.tier = rank(h); r.matched = said(h); }
         for (const r of vp) { const h = byPost.get(String(r.id)); r.tier = rank(h); r.matched = said(h); }
-        await importedNames(vu, me);
+        await importedNames(vu, me); lap('imported');
         out.users.push(...vu.filter(r => holds(r, 'u' + r.id, (r.handle + ' ' + (r.name || '') + ' ' + (r.title || '') + ' ' + (r.bio || '')).toLowerCase())));
         out.posts.push(...vp.filter(r => holds(r, String(r.id), (r.hashtag + ' ' + (r.body || '')).toLowerCase())));
       }
@@ -3998,13 +4010,21 @@ const api = {
     const served = full ? servedFor(deep ? String(from.sid || '') : '') : null;
     const rankedU = best(out.users, r => Number(r.posts)).filter(r => !served || !served.u.has(String(r.id))), topU = rankedU.slice(0, nU);
     if (served) for (const r of topU) served.u.add(String(r.id));
+    lap('ranked');
     await importedNames(topU.filter(r => r.opens === undefined), me);      // an imported object found by its name too: its title, and its window
+    lap('named');
     out.users = topU.map(u => ({ id: Number(u.id), handle: u.handle, name: u.title || u.name || '', cover: u.cover || '', bio: String(u.bio || '').split('\n')[0], posts: Number(u.posts), matched: u.matched, opens: u.opens || undefined }));
-    if (full) { const cs = await countsOf(out.users.map(u => u.id), admin); out.users = out.users.map(u => ({ ...u, counts: cs.get(u.id) })); }      // on the search page a user shows its counts, as a post does
+    lap('people');
+    // the people's counts and the posts' cards, side by side
+    const countsSoon = full ? countsOf(out.users.map(u => u.id), admin) : null;
+    if (countsSoon) countsSoon.catch(() => {});
     const rankedP = best(out.posts, views).filter(r => !served || !served.p.has(String(r.id))), chosen = rankedP.slice(0, nP);
     if (served) for (const r of chosen) served.p.add(String(r.id));
     const byValue = new Map(chosen.filter(r => r.matched).map(r => [String(r.id), r.matched]));
+    lap('counts');
     const cards = (await present(chosen, { embeds: full === 'page' })).map(c => byValue.has(String(c.id)) ? { ...c, matched: byValue.get(String(c.id)) } : c);
+    if (full) { const cs = await countsSoon; out.users = out.users.map(u => ({ ...u, counts: cs.get(u.id) })); }      // on the search page a user shows its counts, as a post does
+    lap('cards');
     const lit = [...new Set([...(s.match(/[\p{L}\p{N}]+/gu) || []), ...phrases.flatMap(x => x.match(/[\p{L}\p{N}]+/gu) || [])])];
     const snip = body => { const low = body.toLowerCase(); let at = -1; for (const w of lit) { const i = low.search(new RegExp('(^|[^\\p{L}\\p{N}])' + w, 'u')); if (i >= 0 && (at < 0 || i < at)) at = i; }
       return at < 0 ? '' : (at > 40 ? '…' : '') + body.slice(Math.max(0, at - 40), at + 90).replace(/\s+/g, ' ').trim() + (at + 90 < body.length ? '…' : ''); };
@@ -4030,6 +4050,8 @@ const api = {
         .sort((x, y) => (x.handle.toLowerCase() === appWords.join('') ? 0 : 1) - (y.handle.toLowerCase() === appWords.join('') ? 0 : 1) || x.handle.length - y.handle.length).slice(0, 6)
         .map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: String(u.bio || '').split('\n')[0].slice(0, 200), href: '/' + u.handle.toLowerCase() }));
     }
+    lap('apps');
+    if (Date.now() - clock.t0 > 1200 || process.env.MENCH_SEARCH_TIMES) console.log('[search] ' + (Date.now() - clock.t0) + ' ms' + (full ? ' (page' + (deep ? ', later' : '') + ')' : '') + ': ' + clock.parts.filter(x => !/ [0-9]$| [0-9]{2}$/.test(x)).join(', '));      // only the parts that took 100 ms or more
     return out;
   }
 };
@@ -4497,7 +4519,50 @@ async function loginAs(site, me, body) {
   if (!(await signsIn(id))) throw new pub.Say(Sx('SayIsNotAMemberWhoSignsInSoNobodyCanSignInAsThe7qll', "@{} is not a member who signs in, so nobody can sign in as them", u.handle));
   if (body.confirmed !== true) throw new pub.Say(Sx('SaySigningInAsAnotherMemberIsConfirmedFirst', "Signing in as another member is confirmed first"));
   console.log('[loginas] member ' + me.id + ' (@' + me.handle + ') signed in as member ' + id + ' (@' + u.handle + ') on ' + site.host);
-  return { ok: true, handle: u.handle, cookie: await sessionCookie(id) };
+  await loginAsRecord(site, me.id, id, 'in');
+  return { ok: true, handle: u.handle, cookie: await sessionCookie(id), back: await backCookie(me.id, id) };
+}
+// Back to me, a banner, and a record of each takeover (Shervin, 16 December 2026, 12:10 pm, saying yes to "a banner while
+// you're signed in as someone else, a back to me button, and a record of each takeover on the ledger"):
+//   mench_back      a second cookie set with the other member's session: who took it over, as whom, until when, signed with
+//                   the site key under a word of its own, so it is never a session. While it names the member signed in, the
+//                   page shows a banner, and Back to me signs the first member in again, if they still hold the superpower.
+//                   Signing out ends it too. Twelve hours at most.
+//   @LoginAsTakeover a hidden type of link, from the member who signed in as another to that member, written by them: "in"
+//                   when they signed in as them, "back" when they came back to themselves
+const BACK_HOURS = 12;
+async function backCookie(by, as) {
+  const body = by + '.' + as + '.' + (Date.now() + BACK_HOURS * 3600000);
+  return 'mench_back=' + body + '.' + await sign('loginas-back.' + body) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + BACK_HOURS * 3600;
+}
+const BACK_GONE = 'mench_back=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT';
+async function backOf(req, me) {
+  const m = /(?:^|;\s*)mench_back=(\d+)\.(\d+)\.(\d+)\.([A-Za-z0-9_-]+)/.exec(req.headers.cookie || '');
+  if (!m || !me || Number(m[2]) !== me.id || Number(m[3]) < Date.now()) return null;
+  try {
+    const want = Buffer.from(await sign('loginas-back.' + m[1] + '.' + m[2] + '.' + m[3])), got = Buffer.from(m[4]);
+    if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
+    const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [m[1]]);
+    return u ? { id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '' } : null;
+  } catch (e) { return null; }
+}
+async function loginAsRecord(site, by, as, said) {
+  const type = await born.idOf(q, 'LoginAsTakeover').catch(() => 0);
+  if (!type || !pool) return;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, by, type, by, as, said]);
+    await client.query('COMMIT');
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('[loginas] the takeover was not written on the ledger: ' + quiet(e)); } finally { client.release(); }
+}
+async function loginAsBack(site, req, me) {
+  const back = await backOf(req, me);
+  if (!back) throw new pub.Say(Sx('SayYouDidNotSignInAsThisMemberWithLoginAsOrItWa25ip', "You did not sign in as this member with Login As, or it was more than {} hours ago: sign out, and in as yourself", BACK_HOURS));
+  if (!(await holds(back.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayNoLongerHoldsTheSuperpowerOfIdeationSignOutA0qbh', "@{} no longer holds the superpower of Ideation: sign out, and in as yourself", back.handle));
+  console.log('[loginas] member ' + back.id + ' (@' + back.handle + ') came back from member ' + me.id + ' (@' + me.handle + ') on ' + site.host);
+  await loginAsRecord(site, back.id, me.id, 'back');
+  return { ok: true, handle: back.handle, cookie: await sessionCookie(back.id) };
 }
 async function whoIs(req) {
   const m = /(?:^|;\s*)mench_session=(\d+)\.(\d+)\.([A-Za-z0-9_-]+)/.exec(req.headers.cookie || '');
@@ -6455,7 +6520,7 @@ http.createServer(async (req, res) => {
       // December): typed, from a link on this site or another, or from the app on the Apps page. Nothing here is cached.
       // Logout is an app: the member who leaves through it has loaded it, written before the session goes (12 December).
       if (pool && /mench_session=/.test(req.headers.cookie || '')) await appSeen(site, await whoIs(req).catch(() => null), 'logout');
-      res.writeHead(302, { location: '/', 'cache-control': 'no-store', 'set-cookie': 'mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT' });
+      res.writeHead(302, { location: '/', 'cache-control': 'no-store', 'set-cookie': ['mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT', BACK_GONE] });
       return res.end();
     }
     // A photo or a video kept in a bucket that does not hand its files out: the reader is passed on to it for an hour.
@@ -6590,7 +6655,7 @@ http.createServer(async (req, res) => {
       if (req.method === 'POST') {
         if (!/application\/json/.test(req.headers['content-type'] || '')) return json(res, 415, { error: Sx('SaySendJSON175d', "Send JSON") });
         const body = await readJson(req), from = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-        if (url === '/api/logout') { res.setHeader('set-cookie', 'mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0'); return json(res, 200, { ok: true }); }
+        if (url === '/api/logout') { res.setHeader('set-cookie', ['mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0', BACK_GONE]); return json(res, 200, { ok: true }); }
         if (url === '/api/preview' || url === '/api/posts') {                         // writing: what a text would publish, and publishing it
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInToPost', "Sign in to post") });
           try {
@@ -7087,7 +7152,13 @@ http.createServer(async (req, res) => {
         if (url === '/api/loginas') {                                                // Login As: sign out, and in as another member (Shervin, 13 December, 11:08 pm)
           if (!me || viaKey || me.viaKey || me.viaLoop || req.headers['x-mench-ticket']) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
           if (req.headers['sec-fetch-site'] === 'cross-site' || !/^application\/json/i.test(String(req.headers['content-type'] || ''))) return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { res.setHeader('cache-control', 'no-store'); const r = await loginAs(site, me, body); res.setHeader('set-cookie', r.cookie); return json(res, 200, { ok: true, handle: r.handle }); }
+          try { res.setHeader('cache-control', 'no-store'); const r = await loginAs(site, me, body); res.setHeader('set-cookie', [r.cookie, r.back]); return json(res, 200, { ok: true, handle: r.handle }); }
+          catch (e) { if (e instanceof pub.Say) return json(res, 403, { ok: false, error: e.message }); throw e; }
+        }
+        if (url === '/api/loginas/back') {                                           // Back to me: the member who signed in as this one, signed in again as themselves
+          if (!me || viaKey || me.viaKey || me.viaLoop || req.headers['x-mench-ticket']) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
+          if (req.headers['sec-fetch-site'] === 'cross-site' || !/^application\/json/i.test(String(req.headers['content-type'] || ''))) return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
+          try { res.setHeader('cache-control', 'no-store'); const r = await loginAsBack(site, req, me); res.setHeader('set-cookie', [r.cookie, BACK_GONE]); return json(res, 200, { ok: true, handle: r.handle }); }
           catch (e) { if (e instanceof pub.Say) return json(res, 403, { ok: false, error: e.message }); throw e; }
         }
         if (url === '/api/vault') {                                                  // the member's own credentials: added, changed, removed, or one opened
@@ -7238,7 +7309,7 @@ http.createServer(async (req, res) => {
         if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
         return exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
       }
-      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, aiApps: (await ai.mine(me).catch(() => [])).length, ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})) } : me });
+      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})) } : me });
       if (url === '/api/legend') return json(res, 200, await legend());
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim())) return json(res, 429, { error: Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute") });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);

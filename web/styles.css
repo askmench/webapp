@@ -5409,3 +5409,14 @@ dialog.winwait p { margin: 14px 0 0; }
   .cxr .cxla { display: none; }
   .cxt small { white-space: normal; }
 }
+
+/* Signed in as someone else through Login As (Shervin, 16 December 2026, 12:10 pm): a bar at the top of every page, in the
+   ink of the page turned over, so it is never taken for part of what the member being tried sees; Back to me on its right. */
+.asbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; background: var(--ink); color: var(--bg); font-size: 14px; line-height: 1.35; }
+.asbar-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.asbar-who > span { min-width: 0; overflow-wrap: anywhere; }
+.asbar-who svg, .asbar-who i, .asbar-who img { flex: none; width: 15px; height: 15px; font-size: 15px; }
+.asbar-back { flex: none; padding: 5px 12px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.asbar-back:hover { background: var(--bg); color: var(--ink); }
+.asbar-back:focus-visible { outline: 2px solid var(--bg); outline-offset: 2px; }
+.asbar-back:disabled { opacity: .6; cursor: default; }

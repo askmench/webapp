@@ -37,7 +37,9 @@
     return l.cron;
   };
   const loopWhen = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const LOOP_KINDS = [['', () => Tx('SayAll', "All")], ['said', () => Tx('SaySaidSomething', "Said something")], ['found', () => Tx('SayAddedOrChanged', "Added or changed")], ['trouble', () => Tx('SayNotDone', "Not done")], ['none', () => Tx('SayNothingNew', "Nothing new")]];
+  // the filters of a loop's views: the users under @LoopViewKinds, in their followers' order, by their own names (16 December 2026)
+  const LOOP_KIND_LIST = [['', () => W('LoopViewsAll') || Tx('SayAll', "All"), 'LoopViewsAll'], ['said', () => W('LoopViewsSaid') || Tx('SaySaidSomething', "Said something"), 'LoopViewsSaid'], ['found', () => W('LoopViewsFound') || Tx('SayAddedOrChanged', "Added or changed"), 'LoopViewsFound'], ['trouble', () => W('LoopViewsTrouble') || Tx('SayNotDone', "Not done"), 'LoopViewsTrouble'], ['none', () => W('LoopViewsNone') || Tx('SayNothingNew', "Nothing new"), 'LoopViewsNone']];
+  const LOOP_KINDS = { find: f => LOOP_KIND_LIST.find(f), map: f => inOrder('LoopViewKinds', LOOP_KIND_LIST, x => x[2]).map(f) };
   const loopSays = v => v.state === 'none' ? (v.said ? esc(v.said) : Hx('SayNothingToAddOrChange', "Nothing to add or change")) : v.state === 'trouble' ? '<b class="lvlab">' + Hx('SayNotDone', "Not done") + '</b> ' + esc(v.said) : v.state === 'open' ? '<b class="lvlab">' + Hx('SayUnderWay', "Under way") + '</b> ' + esc(v.said) : esc(v.said);
   const loopView = v => '<li class="lv ' + esc(v.state) + '" data-lv="' + esc(v.id) + '"><span class="lvdot" title="' + esc(LOOP_KINDS.find(k => k[0] === v.state) ? LOOP_KINDS.find(k => k[0] === v.state)[1]() : Tx('SayUnderWay', "Under way")) + '"></span>'
     + '<time datetime="' + esc(v.at) + '">' + esc(loopWhen(v.at)) + '</time>'
@@ -48,7 +50,7 @@
     const num = { '': count.all, said: count.all - count.none, found: count.found, trouble: count.trouble, none: count.none };
     return '<h3 class="lvh">' + pic('Loops', 'redo') + '<span>' + Hx('SayViews', "Views") + '</span><b>' + n(count.all) + '</b>'
         + (count.lastFound ? '<small class="dim">' + Hx('SayLastAddedOrChangedSomething2ian', "Last added or changed something {}", esc(loopWhen(count.lastFound))) + '</small>' : '') + '</h3>'
-      + (count.all ? '<p class="lvf" role="group" aria-label="' + esc(Tx('SayWhichViewsToShow', "Which views to show")) + '">' + LOOP_KINDS.map(k => '<button type="button" data-lvonly="' + k[0] + '" aria-pressed="' + (k[0] === only) + '"' + (k[0] && !num[k[0]] ? ' disabled' : '') + '>' + esc(k[1]()) + '<i>' + n(num[k[0]]) + '</i></button>').join('') + '</p>' : '')
+      + (count.all ? '<p class="lvf" role="group" aria-label="' + esc(W('LoopViewKinds') || Tx('SayWhichViewsToShow', "Which views to show")) + '">' + LOOP_KINDS.map(k => '<button type="button" data-lvonly="' + k[0] + '" aria-pressed="' + (k[0] === only) + '"' + (k[0] && !num[k[0]] ? ' disabled' : '') + '>' + esc(k[1]()) + '<i>' + n(num[k[0]]) + '</i></button>').join('') + '</p>' : '')
       + (list.length ? '<ul class="lvl">' + list.map(loopView).join('') + '</ul>' + (more ? '<p class="lvmore"><button type="button" class="btn small line" data-lvmore>' + Hx('SayShowEarlierViews', "Show earlier views") + '</button></p>' : '')
         : '<p class="dim lnone">' + (count.all ? Hx('SayNoViewOfThisKindYet8i1x', "No view of this kind yet.") : Hx('SayItHasNotRunYet6z5h', "It has not run yet.")) + '</p>');
   };

@@ -1411,7 +1411,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // on the chain, and its runs are the loop's own log). Each connection among `users` that the loop's writer made is
   // updated as the writer, for the kinds of its last import. Gives what is said of each at once: [{ handle, started, said }];
   // `done(handle, said)` is called when a run that started has ended, with what it came to.
-  async function loop(site, me, users, done = null) {
+  async function loop(site, me, users, done = null, from = null) {      // from: the loop post ({ id, hashtag })
     const at = await ids(), out = [];
     if (!me || !at.pmsimporter || !at.pmsconnections || !users.length || !(await allowed(me, at))) return out;
     const all = await pmss(at), mine$ = (await connectionsOf(me, at, all)).filter(c => users.map(N).includes(c.id));
@@ -1433,7 +1433,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         if (done) await done(conn.handle, '@' + conn.handle + ' ' + (told.state === 'done' ? 'updated' : told.state) + ': ' + n('made') + ' new, ' + n('changed') + ' changed' + (n('gone') ? ', ' + n('gone') + ' gone' : '') + (n('failed') ? ', ' + n('failed') + ' not written' : '')
           + ', ' + n('chains') + ' chains, ' + n('requests') + ' requests' + (bad.length ? '. Not finished: ' + bad.slice(0, 6).join(', ') : ''),
           { state: told.state, made: n('made'), changed: n('changed'), gone: n('gone'), posts: n('posts'), failed: n('failed'), chains: n('chains'), bad, error: told.state === 'failed' && ran && ran.error ? String(ran.error) : '' });
-      });
+      }, from);
       out.push({ handle: conn.handle, started: true, sent: N(sentFirst.sent) || 0, waiting: N(sentFirst.waiting) || 0, said: (sentFirst.sent || sentFirst.waiting ? sentFirst.sent + ' changes sent to @' + conn.handle + (sentFirst.waiting ? ', ' + sentFirst.waiting + ' still waiting' : '') + ', ' : '') + 'updating @' + conn.handle });
     }
     return out;
@@ -1604,7 +1604,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // `how`: '' for an import after a preview, 'update' when its member pressed Update, 'schedule' when it started by itself.
   // `before`: the kinds this same import finished before a restart cut it short, each with what it counted: they are not read again.
   const COUNTS = ['read', 'made', 'matched', 'changed', 'same', 'failed', 'gone', 'placed', 'posts', 'chains', 'left'];
-  function begin(site, me, at, conn, kinds, tries, how = '', before = null, after = null) {
+  function begin(site, me, at, conn, kinds, tries, how = '', before = null, after = null, from = null) {      // from: the loop whose run started it ({ id, hashtag }): what it brings in answers that loop
     site = { id: conn.site || site.id };                      // every run of a connection is written on the site it belongs to, whoever starts it and however
     const order = M.ORDER.filter(b => kinds.some(k => k.born === b)), quiet = how === 'schedule' || how === 'loop' || how === 'sync';      // a run a loop or the schedule started leaves no mark, and no report when nothing changed: the loop keeps its own log
     const run = { what: 'import', how, state: 'running', started: new Date(now()).toISOString(), finished: null, by: me.id, connection: conn.handle, requests: 0, limited: 0, chains: 0, error: '', stop: false, again: tries || 0,
@@ -1627,6 +1627,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         { const hs = holdersOf(conn), who = await usersSaid(hs); run.holders = hs.map(h => ({ ...(who.get(h) || { handle: '', name: '', cover: '' }), as: 'connection' })); }
         c = await engine.open({ site, me, conn, company: conn.company, pmsId: conn.pms.id, account: acct ? acct.text.split('\n')[0] : account.id, others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: run, wanted,
           adopt: conn.pms.adapter.adopts ? await sourcesOf(at, all, conn) : null });      // a pricing tool writes on the listings its company's PMS connections brought in, and makes none
+        if (c && from && from.hashtag) c.loop = { id: N(from.id) || 0, hashtag: String(from.hashtag) };      // what a loop's run brings in answers the loop
         // `known` and `held`: what the ledger already holds of a record, so an adapter need not ask the PMS again for what takes a request of its own
         // (a conversation's messages; and, in a run taken up after a restart, a listing's custom fields)
         // `resumed` is for a first import alone: there a listing the ledger holds was written by this same import before the restart, whole.

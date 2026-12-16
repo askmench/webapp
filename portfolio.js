@@ -1386,17 +1386,36 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   }
   // what needs attention on a cell that counts: missing, not live, or a state the PMS does not call live; null when it is live
   const needOn = (o, units, name, plan = null) => { const holder = channelsOf(o, units.get(o.id) || []).get(name); if (!holder) return { kind: 'missing' }; const at = chanOf(holder, name, plan); return at.reset ? { kind: 'reset', reset: at.reset } : at.state === 'live' ? null : { kind: at.state, why: at.why, pms: at.pms, gone: at.gone }; };
+  // Two changes Shervin said yes to (16 December 2026, 12:10 pm):
+  //   (c) a channel with confirmed reservations still ahead counts as live, whatever the PMS's word (Guesty says NOT_STARTED on
+  //       an Airbnb listing that is taking bookings)
+  //   (a) a site Guesty calls DISCONNECTED and nothing else is one never set up (Google, on nearly every listing): not
+  //       applicable, counted nowhere, unless reservations are ahead on it
+  // ahead: property id|channel (lower case) → how many confirmed stays end after today
+  function aheadOf(st, mine, today) {
+    const out = new Map();
+    for (const o of st.objs.values()) {
+      if (o.kind !== 'Reservations') continue;
+      const p = o.rel.map(id => mine.get(id)).find(Boolean), c = (o.o.Channels || [])[0], status = low((o.o.ReservationStatus || [])[0] || ''), end = day(o.f.CheckOutDate);
+      if (!p || !c || !CONFIRMED.has(status) || !(end && end > today)) continue;
+      const k = p.id + '|' + low(c); out.set(k, (out.get(k) || 0) + 1);
+    }
+    return out;
+  }
+  const NEVER_SET = /^disconnected$/i;
+  const asCounted = (at, ahead) => !at || at.state === 'live' ? at : ahead ? { ...at, state: 'live', why: 'ahead', ahead }
+    : at.pms && String(at.pms).split(',').every(w => NEVER_SET.test(w.trim())) ? { ...at, unset: true } : at;
   // The score: of the cells that count on the properties that count, how many are live. A cell counts where its channel
   // is not unticked for the project and it is not N/A; one the property is not connected to is missing, and counts against.
   // { total, of, each: property id → { live, need, missing, cells: name → { counts, na, forced, rule } } }
-  function grade(st, plan, props, units) {
+  function grade(st, plan, props, units, ahead = new Map()) {
     const each = new Map(), names = new Set();
-    const conns = props.filter(counts_).map(o => { const ch = new Map([...channelsOf(o, units.get(o.id) || [])].map(([name, holder]) => [name, chanOf(holder, name, plan)])); for (const n of ch.keys()) names.add(n); return [o, ch]; });
+    const conns = props.filter(counts_).map(o => { const ch = new Map([...channelsOf(o, units.get(o.id) || [])].map(([name, holder]) => [name, asCounted(chanOf(holder, name, plan), ahead.get(o.id + '|' + low(name)) || 0)])); for (const n of ch.keys()) names.add(n); return [o, ch]; });
     let total = 0, of = 0;
     for (const [o, ch] of conns) {
       const cells = {}, missing = []; let live = 0, need = 0;
       for (const n of names) {
-        const c = plan.cellOf(o, n), at = ch.get(n), counts = !c.na && !plan.offNames.has(n);
+        const c0 = plan.cellOf(o, n), at = ch.get(n), c = !c0.na && !c0.forced && at && at.unset ? { ...c0, na: 'unset' } : c0, counts = !c.na && !plan.offNames.has(n);
         cells[n] = { counts, na: c.na || undefined, forced: c.forced || undefined, rule: c.rule || undefined };
         if (!counts) continue;
         of++;
@@ -1413,7 +1432,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     if (!(await ensure(st, ['listings']))) return waiting(st);
     const booked = await ensure(st, ['bookings'], 2500);      // the reservations say which channels bring them; without them yet, the page says so and asks again
     const on = await genieOf(st), { props, units, mine } = propertiesOf(st, on), today = day(opts.day) || vancouverDay();
-    const plan = await planOf(st, r, me, props, units), score = grade(st, plan, props, units);
+    const plan = await planOf(st, r, me, props, units), ahead = booked ? aheadOf(st, mine, today) : new Map(), score = grade(st, plan, props, units, ahead);
     const opened = await chanTasks(me, plan.K, props.map(o => o.id), [...plan.name.keys()]);
     const since = new Date(Date.parse(today + 'T00:00:00Z') - QUIET_DAYS * 86400000).toISOString().slice(0, 10), soon = new Date(Date.parse(today + 'T00:00:00Z') - SOON_DAYS * 86400000).toISOString().slice(0, 10);
     const key = (id, c) => id + '|' + low(c), came = new Map(); let anyBooking = false;
@@ -1438,7 +1457,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     for (const n of score.names) sumOf(n);
     const all_ = props.map(o => {
       const core = counts_(o), us = units.get(o.id) || [], g = score.each.get(o.id), chans = [...channelsOf(o, us)].map(([name, holder]) => {
-        const at = chanOf(holder, name, plan), b = came.get(key(o.id, name)) || { last: '', ahead: 0, n: 0 }, rt = rated.get(key(o.id, name)) || { n: 0, sum: 0 }, cid = plan.byName.get(name), seen = cid ? plan.seen.live.get(holder.id + '|' + cid) : null;
+        const at = asCounted(chanOf(holder, name, plan), ahead.get(o.id + '|' + low(name)) || 0), b = came.get(key(o.id, name)) || { last: '', ahead: 0, n: 0 }, rt = rated.get(key(o.id, name)) || { n: 0, sum: 0 }, cid = plan.byName.get(name), seen = cid ? plan.seen.live.get(holder.id + '|' + cid) : null;
         const made = day(holder.f.CreatedAt);      // a listing made in these days has had no time to be booked
         // quiet: live, and no reservation came from it in QUIET_DAYS days (90), or in SOON_DAYS (30), and none is ahead. Said
         // beside it as the number of days; it is not a state, since the PMS says it is live
@@ -1837,7 +1856,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     // and working as their PMS says, out of 100 (Shervin, 13 December 2026, 7:25 pm; until then every live channel added up)
     // (13 December 2026, 10:37 pm: of the cells that count, as the page reckons it: an N/A one never does, and once a channel is
     // activated, a property that qualifies and is missing from it counts against the score: grade())
-    if (what === 'exposure') { if (!(await ensure(st, ['listings'], 3000))) return null; const { props, units } = propertiesOf(st, await genieOf(st)), g = grade(st, await planOf(st, (await begin(me)).r, me, props, units), props, units);
+    if (what === 'exposure') { if (!(await ensure(st, ['listings'], 3000))) return null; const { props, units, mine } = propertiesOf(st, await genieOf(st)), g = grade(st, await planOf(st, (await begin(me)).r, me, props, units), props, units, aheadOf(st, mine, vancouverDay()));
       return g.of ? Math.round(g.total / g.of * 100) : null; }
     return null;
   }

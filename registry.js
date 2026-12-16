@@ -402,6 +402,9 @@ WANT.push(
   { handle: 'LoopRun', name: 'Loop Run', cover: 'far fa-arrows-rotate', by: 'Shervin',
     bio: 'One run of a loop, as a view of its post. Who wrote it is who started that run: Loops when its time came, or the member who ran it by hand. A blank one looked and found nothing to add or change; otherwise its value says what was added or changed, or why the run was not done. One of the hidden types.',
     under: ['Views', 'HiddenTransaction'] },
+  { handle: 'LoginAsTakeover', name: 'Login As Takeover', cover: 'far fa-user-secret', by: 'Shervin',
+    bio: 'A member who holds the superpower of Ideation signed in as another member with Login As: a link from them to that member, written by them. Its value is "in" when they signed in as that member, and "back" when they came back to themselves. One of the hidden types.',
+    under: ['Follows', 'HiddenTransaction'] },
   { handle: 'LoopPaused', name: 'Loop Paused', cover: 'far fa-pause', by: 'Shervin',
     bio: 'A loop its member paused: a link at the post, written by who paused it. While it stands the loop does not run when its time comes; it is voided to set the loop going again. One of the hidden types.',
     under: ['Views', 'HiddenTransaction'] },
@@ -511,6 +514,27 @@ WANT.push(
 // by them; with none, the first choice stands (apps/44349.js).
 WANT.push(
   { handle: 'CalendarViews', name: 'View', cover: 'far fa-table-cells', by: 'Shervin', bio: 'How Calendar lays out its days: a month, a week or one day.', under: [['calendar', 1]] },
+  // Which events Calendar shows, Loops' filters of a loop's views, and Tasks' groups by due day: menus that were drawn in the
+  // code's own order until 16 December 2026 (Shervin, 12:10 pm, saying yes to "Move the remaining menus onto the ledger ...
+  // starting with Tasks, Calendar and Loops"). Each is a user under its list, drawn in the list's followers' order by its own name.
+  { handle: 'CalendarShow', name: 'Which events', cover: 'far fa-calendar-check', by: 'Shervin', bio: 'Which of its events Calendar shows: those to come, those gone by, or all of them.', under: [['calendar', 3]] },
+  { handle: 'CalendarUpcoming', name: 'Upcoming', cover: 'far fa-forward', by: 'Shervin', bio: 'The events still to come, and today\'s.', under: [['CalendarShow', 1]] },
+  { handle: 'CalendarPast', name: 'Past', cover: 'far fa-backward', by: 'Shervin', bio: 'The events that have gone by.', under: [['CalendarShow', 2]] },
+  { handle: 'CalendarAll', name: 'All', cover: 'far fa-calendar', by: 'Shervin', bio: 'Every event, gone by and to come.', under: [['CalendarShow', 3]] },
+  { handle: 'LoopViewKinds', name: 'Which views to show', cover: 'far fa-filter', by: 'Shervin', bio: 'The filters of a loop\'s views in Loops: what each run of it came to.', under: [['Loops', 8]] },
+  { handle: 'LoopViewsAll', name: 'All', cover: 'far fa-list', by: 'Shervin', bio: 'Every run of the loop.', under: [['LoopViewKinds', 1]] },
+  { handle: 'LoopViewsSaid', name: 'Said something', cover: 'far fa-comment', by: 'Shervin', bio: 'The runs that said something: what they added or changed, or why they were not done.', under: [['LoopViewKinds', 2]] },
+  { handle: 'LoopViewsFound', name: 'Added or changed', cover: 'far fa-circle-plus', by: 'Shervin', bio: 'The runs that added or changed something.', under: [['LoopViewKinds', 3]] },
+  { handle: 'LoopViewsTrouble', name: 'Not done', cover: 'far fa-circle-exclamation', by: 'Shervin', bio: 'The runs that could not do their work, with why.', under: [['LoopViewKinds', 4]] },
+  { handle: 'LoopViewsNone', name: 'Nothing new', cover: 'far fa-circle', by: 'Shervin', bio: 'The runs that looked and found nothing to add or change.', under: [['LoopViewKinds', 5]] },
+  { handle: 'TaskDueGroups', name: 'Due', cover: 'far fa-calendar-days', by: 'Shervin', bio: 'How Tasks groups the tasks it lists, by when each is due.', under: [['tasks', 30]] },
+  { handle: 'TasksOverdue', name: 'Overdue', cover: 'far fa-circle-exclamation', by: 'Shervin', bio: 'Due before today and not done.', under: [['TaskDueGroups', 1]] },
+  { handle: 'TasksDueToday', name: 'Today', cover: 'far fa-sun', by: 'Shervin', bio: 'Due today.', under: [['TaskDueGroups', 2]] },
+  { handle: 'TasksDueTomorrow', name: 'Tomorrow', cover: 'far fa-sunrise', by: 'Shervin', bio: 'Due tomorrow.', under: [['TaskDueGroups', 3]] },
+  { handle: 'TasksDueThisWeek', name: 'This week', cover: 'far fa-calendar-week', by: 'Shervin', bio: 'Due later this week, up to Sunday.', under: [['TaskDueGroups', 4]] },
+  { handle: 'TasksDueNextWeek', name: 'Next week', cover: 'far fa-calendar-plus', by: 'Shervin', bio: 'Due next week, Monday to Sunday.', under: [['TaskDueGroups', 5]] },
+  { handle: 'TasksDueLater', name: 'Later on', cover: 'far fa-calendar', by: 'Shervin', bio: 'Due after next week.', under: [['TaskDueGroups', 6]] },
+  { handle: 'TasksNoDueDate', name: 'No due date', cover: 'far fa-calendar-xmark', by: 'Shervin', bio: 'With no due date.', under: [['TaskDueGroups', 7]] },
   { handle: 'CalendarMonthView', name: 'Month', cover: 'far fa-calendar', by: 'Shervin', bio: 'A month at a time, each day a square with its events.', under: [['CalendarViews', 1]] },
   { handle: 'CalendarWeekView', name: 'Week', cover: 'far fa-calendar-week', by: 'Shervin', bio: 'A week at a time, its days side by side, hour by hour.', under: [['CalendarViews', 2]] },
   { handle: 'CalendarDayView', name: 'Day', cover: 'far fa-calendar-day', by: 'Shervin', bio: 'One day, hour by hour, with every event of it.', under: [['CalendarViews', 3]] },
@@ -543,7 +567,7 @@ WANT.push(
   { handle: 'MessagesSummarize', name: 'Summarize the conversation', cover: 'far fa-list-radio', by: 'Shervin', bio: 'A summary of the conversation, made by your own AI app with your own key, in your primary language: who, about what, what was said and promised, and what is still open.', under: [['MessagesMore', 1]] },
   { handle: 'MessagesTranslate', name: 'Translate', cover: 'far fa-language', by: 'Shervin', bio: 'The messages of the conversation in another language, your primary language first, made by your own AI app with your own key.', under: [['MessagesMore', 2]] },
   { handle: 'MessagesAssignTo', name: 'Assign to', cover: 'far fa-user-tag', by: 'Shervin', bio: 'The team user a conversation is given to, among those Genie is on for that its connection brought in. Offered where there are two or more.', under: [['Messages', 6]] },
-  ...[['MessagesSnooze1Hour', '1 hour', 1], ['MessagesSnooze3Hours', '3 hours', 3], ['MessagesSnooze6Hours', '6 hours', 6], ['MessagesSnooze12Hours', '12 hours', 12], ['MessagesSnooze24Hours', '24 hours', 24], ['MessagesSnooze48Hours', '48 hours', 48], ['MessagesSnoozeCustom', 'Pick a time', 0]]
+  ...[['MessagesSnooze1Hour', '1 hour', 1], ['MessagesSnooze3Hours', '3 hours', 3], ['MessagesSnooze6Hours', '6 hours', 6], ['MessagesSnooze12Hours', '12 hours', 12], ['MessagesSnooze24Hours', '24 hours', 24], ['MessagesSnooze48Hours', '46 hours', 46], ['MessagesSnoozeCustom', 'Pick a time', 0]]
     .map(([handle, name, hours], i) => ({ handle, name, cover: 'far fa-alarm-snooze', by: 'Shervin', bio: hours ? 'Snoozed for ' + name + ': the value of its link under @MessagesSnooze is how many hours.' : 'Snoozed until a day and a time you choose.', under: [['MessagesSnooze', i + 1, hours ? String(hours) : null]] })),
   { handle: 'MessagesShow', name: 'Show', cover: 'far fa-eye', by: 'Shervin', bio: 'Which of the conversations Messages lists: every one, or only those unread, flagged as a priority, starred or assigned.', under: [['Messages', 7]] },
   ...[['MessagesShowEvery', 'Every conversation', 'far fa-layer-group'], ['MessagesShowUnread', 'Unread', 'far fa-envelope'], ['MessagesShowPriority', 'Priority', 'far fa-flag'], ['MessagesShowStarred', 'Starred', 'far fa-star'], ['MessagesShowAssigned', 'Assigned', 'far fa-user-tag']]

@@ -3,7 +3,8 @@
      summary and a translation made by the member's own AI app. Each is a user under @MessagesConversationMenu, drawn in
      its followers' order with its own name. */
   const IN_MENU = [['read', 'MessagesMarkRead'], ['snooze', 'MessagesSnooze'], ['priority', 'MessagesPriority'], ['star', 'MessagesStar'], ['done', 'MessagesMarkDone'], ['more', 'MessagesMore']];
-  const IN_SNOOZE = [['MessagesSnooze1Hour', 1], ['MessagesSnooze3Hours', 3], ['MessagesSnooze6Hours', 6], ['MessagesSnooze12Hours', 12], ['MessagesSnooze24Hours', 24], ['MessagesSnooze48Hours', 48], ['MessagesSnoozeCustom', 0]];
+  // 46 hours, as Shervin asked on 14 December, not 48 (16 December 2026, 12:10 pm); the user keeps the handle it was born with
+  const IN_SNOOZE = [['MessagesSnooze1Hour', 1], ['MessagesSnooze3Hours', 3], ['MessagesSnooze6Hours', 6], ['MessagesSnooze12Hours', 12], ['MessagesSnooze24Hours', 24], ['MessagesSnooze48Hours', 46], ['MessagesSnoozeCustom', 0]];
   const inTr = { key: '', to: null, map: {}, busy: false }, inLangs = { got: null };
   const whenSaid = iso => { const d = new Date(iso), today = new Date(); return d.toLocaleString(undefined, { weekday: d.toDateString() === today.toDateString() ? undefined : 'short', month: Math.abs(d - today) > 6 * 864e5 ? 'short' : undefined, day: Math.abs(d - today) > 6 * 864e5 ? 'numeric' : undefined, hour: 'numeric', minute: '2-digit' }); };
   function inMenu(r) {

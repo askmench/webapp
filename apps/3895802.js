@@ -63,6 +63,11 @@ const INTRO = 'Introductory price through 2026-12-31; $1.50 / $7.50 per 1M token
 const PROMOS = {
   'muse-ember-1.1': 'Free until 2026-12-15 (11:59 pm Pacific) on Meta\'s Model API; then $0.07 / $0.35 per 1M tokens',
   'gemini-3.8-flash': INTRO, 'gemini-3.7-flash': INTRO, 'gemini-3.6-flash': INTRO };
+// Prices that were written wrong, put right once (Shervin, 16 December 2026, 12:10 pm, greenlighting "Correct two GPT prices"):
+// what was written, and the maker's list price that replaces it. OpenAI's pricing page, read on 16 December 2026: GPT-6.1 Terra
+// $1 / $5 and GPT-6 Luna $0.10 / $0.50 at the Standard tier; $0.50 / $2.50 and $0.05 / $0.25 are its Batch and Flex rates.
+// A price is replaced only while it is still the one written wrong: one set by hand since stays.
+const CORRECTED = { 'gpt-6.1-terra': { was: [0.5, 2.5], now: [1, 5] }, 'gpt-6-luna': { was: [0.05, 0.25], now: [0.1, 0.5] } };
 const priceOf = model => PRICES[String(model || '').toLowerCase()] || null, promoOf = model => PROMOS[String(model || '').toLowerCase()] || '';
 // A free period, read from a promotion's words: { until } while it lasts ("Free until 2026-12-15": the day itself counted, in
 // Vancouver), { until: null } for one with no end ("Free: ..."), null when the words say no free period or it is over
@@ -229,6 +234,21 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
     log('[models] prices and promotions looked up by hand, written: ' + want.map(([to, v, value]) => '@' + v.handle + ' ' + (to === at.modelpromo ? '(a promotion)' : (to === at.inputprice ? 'in ' : 'out ') + value)).join(', '));
     return want.length;
   }
+  // CORRECTED, at a start, as the member given (Shervin): each wrong price link voided and the right one written. Returns how many
+  async function correctPrices(site, me) {
+    const { at, versions } = await rows(), fix = [];
+    for (const v of versions) {
+      const c = CORRECTED[String(v.model || '').toLowerCase()]; if (!c) continue;
+      for (const [k, i, to] of [['InputPrice', 0, at.inputprice], ['OutputPrice', 1, at.outputprice]]) {
+        const f = v.facts[k]; if (!to || !f || num(f.value) !== c.was[i]) continue;
+        fix.push({ v, k, to, old: f.id, value: String(c.now[i]) });
+      }
+    }
+    if (!fix.length) return 0;
+    await write(async run => { for (const x of fix) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, x.old]); await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, INCLUDE, x.to, x.v.id, x.value]); } });
+    log('[models] prices put right, as member ' + me.id + ': ' + fix.map(x => '@' + x.v.handle + ' ' + (x.k === 'InputPrice' ? 'in ' : 'out ') + x.value).join(', '));
+    return fix.length;
+  }
   // the day each of these versions came out, as the ledger has it: version id → 'YYYY-MM-DD'
   async function released(ids) {
     const at = await born.idsOf(q, ['ReleasedOn']), out = new Map();
@@ -260,5 +280,5 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
     return { ok: true, models: list, sources: { aa: { at: await when('IntelligenceIndex'), connected: aaOn }, arena: { at: await when('ArenaScore') } }, admin: !!(me && me.admin) || undefined };
   }
 
-  return { connect, collect, index, seedReleased, seedPrices, released, keyOf, FACTS, freeOf };
+  return { connect, collect, index, seedReleased, seedPrices, correctPrices, released, keyOf, FACTS, freeOf, CORRECTED };
 };
