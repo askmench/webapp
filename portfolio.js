@@ -439,7 +439,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const lists = [...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id) && (!want || [...(o.keepers || [])].some(k => want.has(N(k)))));
     for (const o of lists) { const p = parentOf(st, o); if (p) parents.add(p.id); }
     const rows = lists.map(o => { const p = parentOf(st, o);
-      return { h: o.handle, t: titleOf(o) || o.handle, nick: o.f.Nickname || '', title: o.f.Title || '', address: placeOf(o.f),
+      return { id: o.id, pid: p ? p.id : 0, h: o.handle, t: titleOf(o) || o.handle, nick: o.f.Nickname || '', title: o.f.Title || '', address: placeOf(o.f),      // (id, pid: the listing's own user and its multi-unit's, for what is kept by them: a skill's scope, apps/7704290.js)
         parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id) || undefined, ...(booked ? { next: ends.get(o.id) || '' } : {}) }; });
     const cmp = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
     rows.sort((a, b) => cmp(a.parent || a.t, b.parent || b.t) || (a.multi ? -1 : b.multi ? 1 : 0) || cmp(a.t, b.t));

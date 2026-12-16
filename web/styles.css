@@ -5155,3 +5155,37 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .una .unapms { font-size: 12.5px; color: var(--muted); text-decoration: none; }
 .una .unapms:hover { color: var(--ink); }
 @media (max-width: 760px) { .una .unarow { grid-template-columns: 1fr 1fr; } .una .unaend { justify-content: flex-start; } .una .unaend > small { text-align: left; } }
+
+/* Skills (apps/7704290.page.js; Shervin, 16 December 2026, 1:44 am): a bar that finds a skill, a line a skill that opens to
+   what it says, and the form that adds one. Its combobox and its messages are Expenses' own (.ex) */
+.sk .skbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px 16px 6px; }
+.sk .skbar .skfind { flex: 1 1 150px; }
+.sk .skbar select.field { width: auto; max-width: 200px; flex: 0 1 auto; text-overflow: ellipsis; }
+.sk .sksum { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 4px 16px 10px; font-size: 13px; color: var(--muted); }
+.sk .sklist { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.sk .skrow { border-bottom: 1px solid var(--line); padding-left: calc(var(--skd, 0) * 22px); }
+.sk .skhead { display: grid; gap: 3px; width: 100%; padding: 11px 16px; text-align: left; background: none; border: 0; border-radius: 0; color: inherit; font: inherit; cursor: pointer; }
+.sk .skhead:hover, .sk .skrow.open .skhead { background: var(--soft); }
+.sk .skname { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.sk .skname b { font-weight: 650; }
+.sk .skchip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-style: normal; font-weight: 500; white-space: nowrap; color: var(--ink); }
+.sk .skchip.soft { color: var(--muted); }
+.sk .skchip.warn { border-color: #d99a00; color: #a87300; }
+:root[data-theme="dark"] .sk .skchip.warn { color: #ffc21a; }
+.sk .skwhen { color: var(--ink); font-size: 13.5px; line-height: 1.4; }
+.sk .skprev { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk .skfull { padding: 0 16px 14px; background: var(--soft); }
+.sk .skhow { margin: 0 0 8px; padding: 10px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.sk .skmeta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; font-size: 12.5px; color: var(--muted); }
+.sk .skmeta a { color: var(--blue); }
+.sk .skform { display: grid; gap: 14px; max-width: 640px; margin: 4px 16px 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; }
+.sk .skf { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.sk .skf > span, .sk .skf > legend { font-size: 14px; font-weight: 650; padding: 0; }
+.sk .skf > small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.sk .skf textarea { resize: vertical; min-height: 64px; line-height: 1.45; }
+.sk .skopt { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 3px 0; cursor: pointer; }
+.sk .skpicked { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.sk .skpicked:empty { display: none; }
+.sk .skpicked .skchip button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; line-height: 1; padding: 0 0 0 2px; cursor: pointer; }
+.sk .skgo { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.sk .skgo .exsay { margin-right: auto; }

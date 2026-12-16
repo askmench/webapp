@@ -1239,6 +1239,9 @@ const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'Su
   ['TaskMapper', 'TalkToGenieAI', 'Follow', 'Shervin'], ['TaskMapper', 'Shervin', 'Follow', 'Shervin'],
   // Custom Fields (15 December 2026, 8:04 am: "pin this new app to the left menu of TalkToGenie")
   ['CustomFields', 'TalkToGenieAI', 'Follow', 'Shervin'], ['CustomFields', 'Shervin', 'Follow', 'Shervin'],
+  // Skills (16 December 2026, 1:44 am: "For Genie-activated properties, we want to create a new app called Skills"): in Talk To
+  // Genie's menu, as every app over Genie's properties is, and in Shervin's own
+  ['Skill', 'TalkToGenieAI', 'Follow', 'Shervin'], ['Skill', 'Shervin', 'Follow', 'Shervin'],
   // Expenses and Supply Orders (16 December 2026, 12:56 am: "pin both supply orders and the expenses to the Superhost
   // Management left menu"), and of Shervin's own
   ...['Expenses', 'SupplyOrders'].flatMap(h => [[h, 'SuperhostManagement', 'Follow', 'Shervin'], [h, 'Shervin', 'Follow', 'Shervin']]),

@@ -467,6 +467,14 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const mine = conns.filter(c => c.own).map(c => ({ handle: c.handle, name: c.name, cover: c.cover, app: c.app ? c.app.name : '', workspaces: ((c.workspaces || []).length ? c.workspaces : [me.id]).map(id => named.get(id) || { handle: '', name: '' }).filter(x => x.handle) }));
     return { ok: true, list, asked, found, connections: mine, canShare: await allowed(me, at) };
   }
+  // Which of these users are projects: placed under the Workspaces list, or what a connection imports for. Skills asks
+  // (apps/7704290.js): a skill belongs to the projects its post names.
+  async function projectsAmong(list) {
+    const want = [...new Set((list || []).map(N).filter(Boolean))];
+    if (!want.length) return new Set();
+    const at = await ids();
+    return new Set((await q(`SELECT u.id FROM mench.users u WHERE u.id = ANY($3::bigint[]) AND u.id IN ${STANDS}`, [at.workspaces || 0, at.pmscompanyof || 0, want])).map(r => N(r.id)));
+  }
   // how many workspaces a member belongs to, their own included: the number beside Workspaces in the menu
   async function workspaceCount(me) {
     if (!me) return 0;
@@ -2588,7 +2596,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     return out;
   }
-  return { customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
+  return { customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, projectsAmong, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;
