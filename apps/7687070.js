@@ -358,7 +358,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
     // those whose payroll is set, that they are one of the people of or run; none such, those they run (the one whose payroll
     // would pay the most people first: the largest team, then the most connections), so the project's own tabs are there to set one
     const withPay = all.filter(w => set.has(idOf.get(w.handle.toLowerCase())) && (w.runs || isIn(w))).sort((a, b) => isIn(b) - isIn(a));
-    const mine = withPay.length ? withPay : all.filter(w => w.runs).sort((a, b) => ((N(b.team) || 0) - (N(a.team) || 0)) || ((N(b.connections) || 0) - (N(a.connections) || 0)));
+    let mine = withPay;
+    if (!mine.length) {
+      const runs = all.filter(w => w.runs), teams = await teamCounts(me, runs.map(w => idOf.get(w.handle.toLowerCase())).filter(Boolean)).catch(() => null) || new Map();
+      const team = w => teams.get(idOf.get(w.handle.toLowerCase())) || 0;
+      mine = runs.sort((a, b) => (team(b) - team(a)) || ((N(b.connections) || 0) - (N(a.connections) || 0)));
+    }
     if (!mine.length) return { ok: true, projects: [], none: true };
     const want = String(query.project || '').replace(/^@/, '').toLowerCase(), pick = mine.find(x => x.handle.toLowerCase() === want) || mine[0];
     const p = await pms.project(me, pick.handle);
