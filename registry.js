@@ -579,6 +579,9 @@ WANT.push(
   // Expenses (Shervin, 16 December 2026, 12:28 am): "an app that allows our team members to log their expenses ... a dollar
   // input ... select one of the properties that are Genie-activated ... an expense title and an expense receipt. They're both
   // required ... creates a new post that logs the amount and maps the property ... it's going to show up in the payroll"
+  // 16 December 2026, 4:29 am: "Merge the expenses app into the payroll app ... Reimbursement, which should be the new name we
+  // give to expenses". Expenses is a hidden app since (PLACE, @HiddenApp): Payroll's Reimbursements are what it was, and
+  // /expenses opens Payroll with the form open (apps/7687070.page.reimburse.js)
   { handle: 'Expenses', name: 'Expenses', cover: 'far fa-receipt', by: 'Shervin',
     bio: 'Log an expense: the amount, in your project\'s currency, the property it was for among the listings Genie is on for, a title and a photo of the receipt. Each one is a post your project reads, and Payroll pays it back with the period it was written in.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
@@ -645,7 +648,7 @@ WANT.push(
     ['PayrollEnd', 'Payroll Ends', 'far fa-calendar-check', 'The last day of a payroll period: a period\'s post references @PayrollEnd with the day after it, as in @PayrollEnd 2026-12-15.'],
     ['PayrollPayDate', 'Payroll Paid On', 'far fa-calendar-star', 'The day a payroll period is paid: a period\'s post references @PayrollPayDate with the day after it, as in @PayrollPayDate 2026-12-22.']
   ].map(([handle, name, cover, bio], i) => ({ handle, name, cover, by: 'Shervin', bio, under: [['Payroll', i + 1], 'Date'] })),
-  { handle: 'PayrollExpense', name: 'Payroll Expense', cover: 'far fa-receipt', by: 'Shervin',
+  { handle: 'PayrollExpense', name: 'Reimbursement', cover: 'far fa-receipt', by: 'Shervin',      // Payroll Expense until 16 December 2026, 4:29 am (RENAME)
     bio: 'An expense paid back in a payroll: a reply to the period\'s post that references @PayrollExpense with the amount after it, in the project\'s currency, and the person it is for.', under: [['Payroll', 4]] },
   { handle: 'PayrollAdjustment', name: 'Payroll Adjustment', cover: 'far fa-plus-minus', by: 'Shervin',
     bio: 'An amount added to a person\'s payroll, or taken off it (a negative amount): a reply to the period\'s post that references @PayrollAdjustment with the amount after it, in the project\'s currency, and the person it is for.', under: [['Payroll', 5]] },
@@ -1063,7 +1066,8 @@ const DESCRIBE = [['Guesty', 'Property management software and channel manager f
 
 // A name this registry gave and was later asked to change. It is changed only while the user still carries exactly the
 // name written here: once anyone has renamed it on the ledger, the ledger's name stands. [handle, the name given, the new name]
-const RENAME = [['WorkspaceNow', 'Workspace In Use', 'Project In Use'], ['workspace', 'Workspace', 'Project'], ['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow'],
+const RENAME = [['PayrollExpense', 'Payroll Expense', 'Reimbursement', 'Shervin'],      // Shervin, 16 December 2026, 4:29 am: "Reimbursement, which should be the new name we give to expenses"
+  ['WorkspaceNow', 'Workspace In Use', 'Project In Use'], ['workspace', 'Workspace', 'Project'], ['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow'],
   ['AppViewed', 'App Viewed', 'View App'],      // Shervin, 12 December: the third of the views, named as View User and View Post are
   ['FoldMenu', 'Fold the menu', 'Minimize Menu'],      // Shervin, 11 December, 12:32 pm
   ['PMSConnections', 'PMS Connections', 'Connections'],      // Shervin, 10 December: a connection can be to any app, not only a PMS
@@ -1118,7 +1122,8 @@ const PLACE = [...KINDED, ...PRIVATE, ...DONE_STATES, ...['Listings', 'Reservati
   // Post is the page of every post, Tree Map is the tree a post's "See the tree" opens, and Duplicate Users holds the users
   // that share an email or a phone number, waiting for an administrator (unique.js). (@JSON, @pass, @up and @Media were hidden already.)
   ['HiddenApp', 'FirstSteps', 'Shervin'], ['HiddenApp', 'Post', 'Shervin'], ['HiddenApp', 'TreeMap', 'Shervin'], ['HiddenApp', 'SourceDuplicates', 'Shervin'],
-  ['HiddenApp', 'logout', 'Shervin'], ['HiddenApp', 'AllAIAgents', 'Shervin'],      // off the App Store's shelf, and still apps (12 December, 4:43 pm)      // the one report the store listed with no superpower: every report reads the whole ledger (12 December, 3:48 pm)
+  ['HiddenApp', 'logout', 'Shervin'], ['HiddenApp', 'AllAIAgents', 'Shervin'],
+  ['HiddenApp', 'Expenses', 'Shervin'],      // folded into Payroll's Reimbursements (Shervin, 16 December 2026, 4:29 am); /expenses opens them      // off the App Store's shelf, and still apps (12 December, 4:43 pm)      // the one report the store listed with no superpower: every report reads the whole ledger (12 December, 3:48 pm)
   // Shervin, 13 December 2026, 3:54 pm: "All the left menu widgets should be hidden as apps and not shown in the App Store."
   // The five widgets that are apps (the other four, Trending Posts, My Tasks Due, Recently Viewed and Upcoming Events, are
   // users under @LeftMenuWidgets alone and were on no shelf). Each still opens at its address, which is where its widget's
@@ -1269,9 +1274,10 @@ const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'Su
   ['Skill', 'TalkToGenieAI', 'Follow', 'Shervin'], ['Skill', 'Shervin', 'Follow', 'Shervin'],
   // Genie AI (16 December 2026, 1:44 am: "We need another app called Genie AI"): there too
   ['GenieAI', 'TalkToGenieAI', 'Follow', 'Shervin'], ['GenieAI', 'Shervin', 'Follow', 'Shervin'],
-  // Expenses and Supply Orders (16 December 2026, 12:56 am: "pin both supply orders and the expenses to the Superhost
-  // Management left menu"), and of Shervin's own
-  ...['Expenses', 'SupplyOrders'].flatMap(h => [[h, 'SuperhostManagement', 'Follow', 'Shervin'], [h, 'Shervin', 'Follow', 'Shervin']]),
+  // Supply Orders, and Expenses with it (16 December 2026, 12:56 am: "pin both supply orders and the expenses to the Superhost
+  // Management left menu"), and of Shervin's own. Expenses' two pins became Payroll's when it was folded into Payroll
+  // (16 December, 4:29 am: server.js, foldExpenses)
+  ...['SupplyOrders'].flatMap(h => [[h, 'SuperhostManagement', 'Follow', 'Shervin'], [h, 'Shervin', 'Follow', 'Shervin']]),
   // Shervin, 13 December 2026, 10:37 pm: "VRBO only accepts entire house listings. If it's a private room in a homestay, that
   // listing does not qualify for VRBO." The channel (born @VRBO, named Vrbo) takes the room type an import named Entire
   // Home/Apt: a link of the type @ChannelAccepts from the channel to it. Where the room type was never imported, nothing is written.

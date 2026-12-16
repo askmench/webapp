@@ -5250,3 +5250,39 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .ga .gasure input { width: 84px; }
 .ingenie h3 .btn { margin-left: auto; }
 .ingenie p { white-space: pre-wrap; }
+
+/* Payroll's own view (Shervin, 16 December 2026, 4:29 am): the member's payroll history, five payrolls a page, each opening to
+   what made it up, then their reimbursements with the plus that adds one */
+.prme .prbox { padding-bottom: 10px; }
+.prme .prsec { display: flex; align-items: center; gap: 10px; padding: 18px 16px 8px; }
+.prme .prsec h3 { margin: 0; font-size: 16px; font-weight: 700; }
+.prme .prsec small { font-size: 12.5px; }
+.prme .prplus { margin-left: auto; width: 32px; height: 32px; padding: 0; justify-content: center; border-radius: 50%; }
+.prme .prplus .ic { width: 14px; height: 14px; }
+.prhl { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.prh { border-bottom: 1px solid var(--line); }
+.prhrow { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.prhrow:hover { background: var(--soft); }
+.prhrow > .ic { width: 12px; height: 12px; fill: var(--muted); transition: transform .15s; }
+.prhrow[aria-expanded="true"] > .ic { transform: rotate(90deg); }
+.prhwhen { display: grid; gap: 2px; min-width: 0; }
+.prhwhen b { font-size: 14.5px; font-weight: 600; }
+.prhwhen small { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prh.prnow .prhwhen b::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 7px; border-radius: 50%; background: #16a34a; vertical-align: middle; }
+.prhnet { font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.prhmore { padding: 2px 16px 14px 42px; }
+.prparts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.prparts > div { display: grid; align-content: start; gap: 2px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 12px; }
+.prparts > div > small:first-child { color: var(--muted); font-size: 12px; }
+.prparts b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.prparts > div > small.dim { font-size: 12px; }
+.prparts > div:last-child { background: var(--soft); border-color: transparent; }
+.prhmore .prlines li { border-top: 1px solid var(--line); padding: 6px 0; }
+.prhmore .prlines li span.dim { font-size: 12.5px; }
+.prhpost { margin: 8px 0 0; font-size: 12.5px; }
+.prpager { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px 4px; }
+.prpager > span.dim { font-size: 13px; }
+.prme .prrbbox { border-top: 1px solid var(--line); background: var(--soft); }
+.prme .prrbbox .exform { background: var(--bg); margin: 12px 16px; border: 1px solid var(--line); border-radius: 14px; }
+.prme .exgo { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 640px) { .prhmore { padding-left: 16px; } .prhwhen small { white-space: normal; } }

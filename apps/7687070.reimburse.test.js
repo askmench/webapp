@@ -1,8 +1,10 @@
-// Expenses (apps/7703504.js; Shervin, 16 December 2026, 12:28 am): "They would have to write an expense title and an expense
-// receipt. They're both required, and then they submit that. That creates a new post that logs the amount and maps the
-// property ... the currency of that team, which is already set."
+// Payroll's reimbursements (apps/7687070.reimburse.js; until 16 December 2026, 4:29 am the app Expenses). Shervin, 16 December
+// 2026, 12:28 am: "They would have to write an expense title and an expense receipt. They're both required, and then they
+// submit that. That creates a new post that logs the amount and maps the property ... the currency of that team, which is
+// already set." And 4:29 am: "Reimbursement, which should be the new name we give to expenses"
 const assert = require('assert');
-const make = require('./7703504');
+const make = require('./7687070.reimburse');
+const { codeOf, amountOf, breakdown } = require('./7687070');
 const { inert, MOST } = make;
 let passed = 0, waiting = [];
 const t = (name, fn) => waiting.push(Promise.resolve().then(fn).then(() => passed++, e => { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; }));
@@ -31,7 +33,7 @@ function app({ listings = { rows: LISTINGS }, currency = CAD, files = { receipt1
   const seen = {};
   const portfolio = { genieChoices: async (me, conns) => { seen.conns = conns; return listings; } };
   const pub = { Say, INCLUDE: 4230, publish: async (pool, qq, o) => { wrote.push(o); return { hashtag: 'Expense1' }; } };
-  const a = make({ q, pool: {}, pub, pms, portfolio, idsOf: async () => ({ payrollexpense: 31 }), present: async rows => rows.map(r => ({ id: r.id, title: '' })) });
+  const a = make({ q, pool: {}, pub, pms, portfolio, idsOf: async () => ({ payrollexpense: 31 }), present: async rows => rows.map(r => ({ id: r.id, title: '' })), codeOf, amountOf });
   return { a, wrote, asked, seen };
 }
 const good = { project: 'SuperhostManagement', amount: '24.50', listing: 'Listing1', title: 'Paper towels', receipt: 'receipt1' };
@@ -81,18 +83,30 @@ t('a project that is not the member\'s, or has no currency, takes no expense', a
   await refused(app().a.add('site', ME, { ...good, project: 'NoCurrencyYet' }), /currency/);
   await refused(app().a.add('site', ME, { ...good, project: 'AnotherTeam' }), /currency/);
 });
-t('the page: the projects, the one chosen, its listings', async () => {
-  const p = await app().a.page(ME, {});
+t('the form\'s data: the project asked for, its currency, its listings', async () => {
+  const p = await app().a.form(ME, { project: 'SuperhostManagement' });
   assert.strictEqual(p.ok, true);
   assert.strictEqual(p.project, 'SuperhostManagement');
+  assert.strictEqual(p.currency.code, 'CAD');
   assert.deepStrictEqual(p.listings.map(l => l.h), ['Listing1', 'Listing2']);
-  assert.ok(!('conns' in p.projects[0]) && !('id' in p.projects[0]), 'the page is not sent the ids');
-  assert.strictEqual((await app({ listings: null }).a.page(ME, {})).loading, true);
+  assert.ok(!('conns' in p) && !('id' in p), 'the page is not sent the ids');
+  assert.strictEqual((await app({ listings: null }).a.form(ME, { project: 'SuperhostManagement' })).loading, true);
+  assert.strictEqual((await app().a.form(ME, { project: 'NoCurrencyYet' })).none, true, 'a project with no currency takes no reimbursement');
+});
+t('a payroll\'s breakdown: the hours and what they paid, the tasks with a fixed payout, the reimbursements, the adjustments, the rent', () => {
+  const b = breakdown({ hours: 6.5, unpriced: 0, rent: 500, net: { CAD: 120 },
+    tasks: [{ custom: true, cur: 'CAD', amount: 130, hours: 6.5 }, { cur: 'CAD', amount: 80 }, { cur: 'USD', amount: 40 }, { custom: true, cur: '', amount: null, hours: 1 }],
+    expenses: [{ cur: 'CAD', amount: 24.5 }, { cur: 'CAD', amount: 10 }], adjustments: [{ cur: 'CAD', amount: -15 }] });
+  assert.deepStrictEqual(b.hourly, { CAD: 130 });
+  assert.deepStrictEqual(b.fixed, { count: 2, paid: { CAD: 80, USD: 40 } });
+  assert.deepStrictEqual(b.reimbursed, { count: 2, paid: { CAD: 34.5 } });
+  assert.deepStrictEqual(b.adjusted, { count: 1, paid: { CAD: -15 } });
+  assert.strictEqual(b.rent, 500); assert.deepStrictEqual(b.net, { CAD: 120 }); assert.strictEqual(b.hours, 6.5);
 });
 t('signed out, nothing is read or written', async () => {
-  assert.deepStrictEqual(await app().a.page(null), { signin: true });
+  assert.deepStrictEqual(await app().a.form(null), { signin: true });
   await refused(app().a.add('site', null, good), /Sign in/);
   assert.strictEqual(await app().a.count(null), 0);
 });
 
-Promise.all(waiting).then(() => console.log('expenses: ' + passed + ' passed'));
+Promise.all(waiting).then(() => console.log('reimbursements: ' + passed + ' passed'));

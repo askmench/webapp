@@ -1137,6 +1137,31 @@ async function payrollLoop() {
   beat.at = 0;
   console.log('[payroll] the loop #' + done.hashtag + ' was written as @' + handles.get(Number(sh)) + ': every day at 8:07 UTC');
 }
+// Expenses folded into Payroll (Shervin, 16 December 2026, 4:29 am: "Merge the expenses app into the payroll app"): whoever
+// follows @Expenses (a site whose menu pinned it, a member's own menu) follows @Payroll instead, and the follow of @Expenses
+// is voided. Only a follow that is there is moved, so this is done once; written as Shervin.
+async function foldExpenses() {
+  const FOLLOW = 3453406;
+  const [ex, pay, sh] = await Promise.all(['Expenses', 'Payroll', 'Shervin'].map(h => born.idOf(q, h).catch(() => 0)));
+  if (!ex || !pay || !sh) return;
+  const rows = await q(`SELECT id, user_out FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [FOLLOW, ex]);
+  if (!rows.length) return;
+  const has = new Set((await q(`SELECT user_out FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [FOLLOW, pay, rows.map(r => r.user_out)])).map(r => Number(r.user_out)));
+  const client = await pool.connect(), moved = [];
+  try {
+    await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    for (const r of rows) {
+      const who = Number(r.user_out);
+      await client.query(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [HOME.id, Number(sh), pub.VOID, r.id]);
+      if (!has.has(who)) { await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [HOME.id, Number(sh), FOLLOW, Number(pay), who]); has.add(who); }
+      moved.push(who);
+    }
+    await client.query('COMMIT');
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  const names = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [moved])).map(u => [Number(u.id), u.handle]));
+  beat.at = 0;
+  console.log('[payroll] Expenses is folded into Payroll: ' + moved.map(id => '@' + (names.get(id) || id)).join(', ') + ' follow @Payroll in its place, as @Shervin');
+}
 // The Unassign loop, written once as Shervin at his word (16 December 2026, 1:48 am: "Create a new loop that runs every 1 hour.
 // It looks for all the reservations that I have connected and tries to find the reservations on Guesty that are
 // unassigned"). Every hour at :23 it runs the check of apps/7703989.js for his reservations. His, private to him, and his to
@@ -1228,7 +1253,6 @@ const menuCount = require('./menucount')({
   aichats: async (site, me) => (await aiChats(me, { n: 1 })).total,      // AI Chats: the conversations the member started with AI agents
   recentlycreated: async (site, me) => (await createdBy(me, 0, 1)).total,      // Recently Created: every user and post the member made
   workspaces: async (site, me) => pms.workspaceCount(me),      // Workspaces: the workspaces they belong to, their own included      // Genie Billing: invoices of their companies still to be paid
-  expenses: async (site, me) => expenses.count(me),                                  // Expenses: the expenses the member logged (Shervin, 16 December 2026, 12:28 am)
   supplyorders: async (site, me) => supplyOrders.count(me),
   genieai: async (site, me) => Promise.race([genie.count(me), new Promise(r => setTimeout(() => r(null), 3000))]),      // Genie AI: its answers that wait for the member (Shervin, 16 December 2026, 1:44 am). No number rather than a menu that waits, while the properties are still being read after a start
   skill: async (site, me) => skills.count(me),                                        // Skills: the skills in force in the member's projects (Shervin, 16 December 2026, 1:44 am)
@@ -2251,8 +2275,7 @@ const APP_STATE = { loginas: ['live', 'self', () => Sx('SaySignInAsAnotherMember
   genieai: ['live', 'self', () => Sx('SayAskGenieAIAsAGuestWouldAboutAPropertyAndASta71ek', "Ask Genie AI as a guest would, about a property and a stay: it answers from your project's skills. And its answers to guests' messages that wait for you")],
   unassign: ['live', 'self', () => Sx('SayTheReservationsParkedOnAMultiUnitWaitingForO4d9u', "The reservations parked on a multi-unit, waiting for one of its units, each with a task to assign it")],
   supplyorders: ['live', 'self', () => Sx('SayPlaceASupplyOrderForAPropertyGenieIsOnForDel7vx5', "Place a supply order for a property Genie is on for, delivered today or at its next checkout")],
-  expenses: ['live', 'self', () => Sx('SayLogAnExpenseForAPropertyInYourProjectsCurren2oxw', "Log an expense for a property, in your project's currency, with a photo of the receipt: Payroll pays it back")],
-  payroll: ['live', 'self', () => Sx('SayEachProjectsPayrollPeriodByPeriodFromItsPeop1tme', "Each project's payroll, period by period, from its people's tasks, expenses and rent")],
+  payroll: ['live', 'self', () => Sx('SayYourPayrollHistoryFivePayrollsAPageEachWithW5i4y', "Your payroll history, five payrolls a page, each with what it paid you, and your reimbursements, added with a photo of the receipt; whoever runs a project, its payroll period by period")],
   multicalendar: ['live', 'self', () => Sx('SayEveryPropertyGenieIsOnForOnOneCalendarEachRe91sh', "Every property Genie is on for on one calendar, each reservation from its check-in to its check-out")],
   channels: ['live', 'self', () => Sx('SayTheBookingSitesYourGenieListingsAreOnWithThe7dyk', "The booking sites your Genie listings are on, with their pages and ratings there")],
   // every view is an app (Shervin, 12 December, 12:10 pm): the two pages that had none, and the four windows that write a post or a user
@@ -4865,7 +4888,7 @@ const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && 
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
 // (Who to Follow notes what it showed). A page with no line here fails apps/3904955.test.js: a new app says what it reads.
-const PAGE_DATA = { payroll: '/api/payroll', expenses: '/api/expenses', supplyorders: '/api/supplyorders', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/workspaces', geniebilling: '/api/geniebilling', fork: '/api/fork', relaunch: '/api/relaunch', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', taskmapper: '/api/taskmapper', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
+const PAGE_DATA = { payroll: '/api/payroll?view=mine', supplyorders: '/api/supplyorders', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/workspaces', geniebilling: '/api/geniebilling', fork: '/api/fork', relaunch: '/api/relaunch', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', taskmapper: '/api/taskmapper', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
   whotofollow: null, namesearch: '/api/names?q=mench&kind=users', login: null, logout: null, stats: '/api/stats', apps: '/api/apps', about: '/api/about', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/chains', sourceduplicates: null,
   messages: '/api/messages', tasks: '/api/tasks', notifications: '/api/notifications', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
@@ -5239,9 +5262,7 @@ async function projectsList(me, find) {
 // Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved (apps/7691979.js; Shervin, 15 December 2026, 7:39 am)
 const taskMapper = require('./apps/7691979')({ q, portfolio, tasks });
 // Payroll (apps/7687070.js; Shervin, 14 December 2026, 4:37 and 4:44 pm): a project's payroll, period by period, from its people's tasks
-const payroll = require('./apps/7687070')({ q, pool, pub, pms, portfolio, idsOf: born.idsOf, OPEN, LIMITS, GRANTED, present, admins: ADMINS, log: m => console.log(m) });
-// Expenses: a member logs an expense for a property, in their project's currency, with a photo of the receipt; Payroll pays it back (apps/7703504.js; Shervin, 16 December 2026, 12:28 am)
-const expenses = require('./apps/7703504')({ q, pool, pub, pms, portfolio, idsOf: born.idsOf, present, photoKind: FILE_KIND.photo, log: m => console.log(m) });
+const payroll = require('./apps/7687070')({ q, pool, pub, pms, portfolio, idsOf: born.idsOf, OPEN, LIMITS, GRANTED, present, admins: ADMINS, photoKind: FILE_KIND.photo, log: m => console.log(m) });
 // Supply Orders (apps/7703601.js; Shervin, 16 December 2026, 12:56 am): a supply order for a Genie property, from the form #SupplyOrderForm
 const supplyOrders = require('./apps/7703601')({ q, pool, pub, pms, portfolio, born, present, marksOf: ids => discover.marksOf(ids), CARD, log: m => console.log(m) });
 // Unassign (apps/7703989.js; Shervin, 16 December 2026, 1:48 am): the reservations a PMS holds on a multi-unit itself, under
@@ -5940,7 +5961,8 @@ async function start() {
     asApp('Loops', () => liveRatingsLoop()).catch(e => console.error('[channels] the loop that reads the live ratings was not written: ' + quiet(e)));
     primaryLanguages().catch(e => console.error('[inbox] the languages were not placed under @PrimaryLanguage: ' + quiet(e)));      // once, as Shervin (14 December 2026, 5:40 pm)
     asApp('Loops', () => payrollLoop()).catch(e => console.error('[payroll] the loop that adds the payroll periods was not written: ' + quiet(e)));
-    asApp('Loops', () => unassignLoop()).catch(e => console.error('[unassign] the loop that finds unassigned reservations was not written: ' + quiet(e)));      // once, as Shervin (16 December 2026, 1:48 am)      // once, as Shervin (14 December 2026, 4:37 pm)      // once, as Shervin, and run at once (13 December)
+    asApp('Loops', () => unassignLoop()).catch(e => console.error('[unassign] the loop that finds unassigned reservations was not written: ' + quiet(e)));
+    asApp('Payroll', () => foldExpenses()).catch(e => console.error('[payroll] the follows of Expenses were not moved to Payroll: ' + quiet(e)));      // once, as Shervin (16 December 2026, 4:29 am)      // once, as Shervin (16 December 2026, 1:48 am)      // once, as Shervin (14 December 2026, 4:37 pm)      // once, as Shervin, and run at once (13 December)
     asApp('Loops', () => newModelsRepair().then(() => newModelsLoop()).then(() => modelsFirst()).then(() => modelsReleased())).catch(e => console.error('[models] the loop that adds new AI models was not written or set right: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
     asApp('PMSImporter', () => pms.watch()).catch(() => {});                                        // and the connections a member set to update by themselves are looked at every few minutes
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));
@@ -6891,20 +6913,11 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
-        if (url === '/api/expenses') {                                                  // Expenses: one expense, written as the member (apps/7703504.js; Shervin, 16 December 2026, 12:28 am)
-          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
-          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = await expenses.add(site, me, body); beat.at = 0; payroll.forget(me); menuCount.forget(me); return json(res, 200, done); }
-          catch (e) {
-            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
-            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
-            throw e;
-          }
-        }
         if (url === '/api/payroll') {                                                   // Payroll: its settings, a person's rate and rent, a period added, an expense or an adjustment (apps/7687070.js; Shervin, 14 December 2026, 4:37 pm)
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
           if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = await payroll.act(site, me, body); beat.at = 0; payroll.forget(me); menuCount.forget(me); return json(res, 200, done); }
+          // a reimbursement a member adds is theirs to add, whoever runs the project (apps/7687070.reimburse.js; until 16 December 2026, 4:29 am the app Expenses)
+          try { const done = body && body.do === 'reimburse' ? await payroll.reimburse(site, me, body) : await payroll.act(site, me, body); beat.at = 0; payroll.forget(me); menuCount.forget(me); return json(res, 200, done); }
           catch (e) {
             if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
@@ -7337,8 +7350,9 @@ http.createServer(async (req, res) => {
         : name === 'mydata' ? (!me || me.viaKey ? { signin: true } : await (rest[0] === 'chats' ? myData.chats(me, { before: arg('before'), n: arg('n') }) : rest[0] === 'memory' ? myData.memory(site, me) : rest[0] === 'chat' ? myData.conversation(site, me, arg('post')) : myData.state(site, me)).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))
         : name === 'created' ? (!me ? { signin: true } : await createdBy(me, arg('before'), arg('n')))
         : name === 'workspaces' ? (!me ? { signin: true } : rest[0] === 'project' ? await payroll.projectView(me, arg('project')) : await projectsList(me, arg('find')))
-        : name === 'payroll' ? (!me ? { signin: true } : await payroll.page(me, { project: arg('project'), start: arg('start'), end: arg('end') }))
-        : name === 'expenses' ? (!me || me.viaKey ? { signin: true } : await expenses.page(me, { project: arg('project') }))
+        // Payroll opens on the member's own history and reimbursements (view=mine); its form's data (view=form); whoever runs a project, its payroll (Shervin, 16 December 2026, 4:29 am)
+        : name === 'payroll' ? (!me ? { signin: true } : arg('view') === 'mine' ? await payroll.history(me, { project: arg('project'), page: arg('page') })
+          : arg('view') === 'form' ? await payroll.reimburseForm(me, { project: arg('project') }) : await payroll.page(me, { project: arg('project'), start: arg('start'), end: arg('end') }))
         : name === 'supplyorders' ? (!me || me.viaKey ? { signin: true } : await supplyOrders.page(me, { project: arg('project') }))
         : name === 'genieai' ? (!me || me.viaKey ? { signin: true } : await (rest[0] === 'stays' ? genie.stays(me, { listing: arg('listing') }) : rest[0] === 'facts' ? genie.known(me, { listing: arg('listing'), stay: arg('stay') }) : rest[0] === 'tells' ? genie.tells(site, me, { project: arg('project') }) : genie.page(me, { project: arg('project'), chat: arg('chat') })).catch(e => { if (e instanceof pub.Say || e instanceof pms.Refuse) return { ok: false, error: e.message }; throw e; }))
         : name === 'skills' ? (!me || me.viaKey ? { signin: true } : await skills.page(me, { project: arg('project') }).catch(e => { if (e instanceof pub.Say || e instanceof pms.Refuse) return { ok: false, error: e.message }; throw e; }))

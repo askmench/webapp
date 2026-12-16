@@ -17,10 +17,10 @@
        payout (@FixedPayoutCAD or @FixedPayoutUSD), shared equally among the project's people it names;
      a task with no fixed payout ("custom"): the time logged on it in the period (each stretch that ended in it), at the
        person's hourly rate in the project's currency, shared the same way (or, naming none of them, paid to who logged it);
-     an expense or an adjustment written for them in this payroll (a reply to the period's post that references
+     a reimbursement or an adjustment written for them in this payroll (a reply to the period's post that references
        @PayrollExpense or @PayrollAdjustment with its amount, and them);
-     an expense they logged themselves in the period (Expenses, apps/7703504.js: a post of theirs that references the
-       project and @PayrollExpense with its amount);
+     a reimbursement they added themselves in the period (Reimbursements, apps/7687070.reimburse.js: a post of theirs that
+       references the project and @PayrollExpense with its amount; until 16 December 2026 the app Expenses);
      less their rent, every payroll, where one is set for them (@PayrollRent).
 
    On the ledger, all of it written by whoever runs the project, and read only where it was:
@@ -33,8 +33,19 @@
      a person's rate, rent  links from the project to them under @PayrollHourlyRate and @PayrollRent, the amount as the value
      a period               a post, limited to the project, that references @Payroll and the project, with @PayrollStart,
                             @PayrollEnd and @PayrollPayDate and their days: added by hand, or by a loop that references
-                            @PayrollNextPeriod (it then answers the loop in a public reply, as everything a loop writes does) */
+                            @PayrollNextPeriod (it then answers the loop in a public reply, as everything a loop writes does)
+
+   What each member sees (Shervin, 16 December 2026, 4:29 am: "Merge the expenses app into the payroll app by having two
+   sections ... the payroll history. It would basically be the first thing they see ... the last 5 payrolls, and then they
+   can scroll to more ... 5 payrolls per page, they would see the total payroll payout, and then they can click to expand
+   upon that and see the breakdown of that payout: how many hours, how much reimbursement, etc., through all the
+   transactions ... That's their history of payroll that they earn as employees, and it's going to be an app that they use
+   to just view their payroll, log expenses, and get paid back, all in one place."): `history`, every project they are one
+   of the people of whose payroll is set, its payrolls (the periods added) newest first, five a page, each with what it pays
+   them and every line of it; and under it their reimbursements, with the form that adds one. Whoever runs the project has
+   its own payroll, its team members and its tasks beside that, as before. */
 const Sx = require('../say');
+const reimbursements = require('./7687070.reimburse');
 
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, REPLY = 31834;
@@ -96,8 +107,21 @@ const money = v => Math.round(N(v) * 100) / 100;
 const amountOf = v => { const m = /-?\d+(?:[.,]\d+)?/.exec(String(v || '').replace(/,(?=\d{3}\b)/g, '')); return m ? money(m[0].replace(',', '.')) : null; };
 const addTo = (bag, cur, v) => { if (!cur || !v) return; bag[cur] = money((bag[cur] || 0) + v); };
 
-module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, present, admins = new Set(), log = () => {}, now = Date.now }) => {
+// What one payroll pays one person, in parts: the hours of tasks with no fixed payout and what they paid, the tasks with a fixed
+// payout, the reimbursements, the adjustments and the rent, each in the currencies it is in; and what it comes to
+const PER_PAGE = 5;
+function breakdown(s) {
+  const add = (bag, c, v) => { if (!c || !v) return; bag[c] = Math.round(((bag[c] || 0) + v) * 100) / 100; };
+  const out = { hours: s.hours || 0, unpriced: s.unpriced || 0, hourly: {}, fixed: { count: 0, paid: {} }, reimbursed: { count: 0, paid: {} }, adjusted: { count: 0, paid: {} }, rent: s.rent || 0, net: s.net || {} };
+  for (const t of s.tasks || []) { if (t.custom) add(out.hourly, t.cur, t.amount); else { out.fixed.count++; add(out.fixed.paid, t.cur, t.amount); } }
+  for (const x of s.expenses || []) { out.reimbursed.count++; add(out.reimbursed.paid, x.cur, x.amount); }
+  for (const x of s.adjustments || []) { out.adjusted.count++; add(out.adjusted.paid, x.cur, x.amount); }
+  return out;
+}
+
+module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, present, admins = new Set(), photoKind = 4260, log = () => {}, now = Date.now }) => {
   const Say = pub.Say, isOpen = at => OPEN.replace('$L', at);
+  const rb = reimbursements({ q, pool, pub, pms, portfolio, idsOf, present, codeOf, amountOf, photoKind, log });
   let kept = null;
   async function ids() {
     if (kept && now() - kept.at < 600000 && kept.k.payroll) return kept.k;
@@ -252,7 +276,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
       const s = sheet.get(who), line = { hashtag: it.hashtag, note: (itemCards.get(N(it.id)) || {}).title || '', amount: kind === 'expense' ? Math.abs(v) : v, cur, time: it.time };
       s[kind === 'expense' ? 'expenses' : 'adjustments'].push(line); addTo(s.earned, cur, line.amount);
     }
-    // the expenses its people logged themselves (Expenses, apps/7703504.js; Shervin, 16 December 2026, 12:28 am: "Later on,
+    // the reimbursements its people added themselves (apps/7687070.reimburse.js, until 16 December 2026 Expenses; Shervin, 16 December 2026, 12:28 am: "Later on,
     // it's going to show up in the payroll for them to be reimbursed as an expense"): a post one of its members wrote that
     // references the project and @PayrollExpense with its amount, paid back to them in the period it was written in (Vancouver
     // time). One that answers a post is an expense whoever runs the project added to a payroll, counted above.
@@ -320,6 +344,42 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
     return out;
   }
 
+  // GET /api/payroll?view=mine&project=&page=: the member's own payroll history in a project, five payrolls a page, and their
+  // reimbursements there. The projects offered: those they are one of the people of whose payroll is set, and those they run
+  async function history(me, query = {}) {
+    if (!me) return { signin: true };
+    const k = await ids();
+    if (!ready(k)) return { ok: true, preparing: true };
+    const all = await pms.workspaces(me), set = new Set((await q(`SELECT DISTINCT user_in FROM mench.links WHERE type = $1 AND post_in IS NULL AND post_out IS NULL`, [k.PayrollFrequency])).map(r => N(r.user_in)));
+    const read = (await Promise.all(all.list.filter(x => !x.personal).map(w => pms.project(me, w.handle).catch(() => null)))).filter(p => p && p.ok);
+    const isIn = p => p.members.some(m => N(m.id) === me.id);
+    // those whose payroll is set, that they are one of the people of or run; none such, those they run, so the project's own tabs are there to set one
+    const withPay = read.filter(p => set.has(N(p.project.id)) && (p.runs || isIn(p))).sort((a, b) => isIn(b) - isIn(a));
+    const mine = withPay.length ? withPay : read.filter(p => p.runs);
+    if (!mine.length) return { ok: true, projects: [], none: true };
+    const want = String(query.project || '').replace(/^@/, '').toLowerCase(), p = mine.find(x => x.project.handle.toLowerCase() === want) || mine[0];
+    const by = runnersOf(p), saved = await settingsOf(k, p, by), sets = saved.freq ? saved : { ...saved, freq: 'semimonthly', pay: DEFAULT_PAY.semimonthly };
+    const m = p.members.find(x => N(x.id) === me.id), person = m ? { id: me.id, handle: m.handle, name: m.name, cover: m.cover, kind: 'member', role: m.role } : null;
+    const periods = await periodsOf(k, p, by), today = todayIn(now()), pages = Math.max(1, Math.ceil(periods.length / PER_PAGE));
+    const at = Math.min(Math.max(0, Math.floor(N(query.page) || 0)), pages - 1), shown = person && saved.freq ? periods.slice(at * PER_PAGE, at * PER_PAGE + PER_PAGE) : [];
+    const lines = await Promise.all(shown.map(async x => {
+      const c = await compute(me, k, p, by, [person], x, sets), s = c.sheet[0] || { tasks: [], expenses: [], adjustments: [], net: {}, earned: {} };
+      return { start: x.start, end: x.end, pay: x.pay, hashtag: x.hashtag, current: x.start <= today && today <= x.end, paid: !!x.pay && x.pay <= today,
+        net: s.net, rate: s.rate, lines: { tasks: s.tasks, reimbursements: s.expenses, adjustments: s.adjustments, rent: s.rent }, breakdown: breakdown(s) };
+    }));
+    const cur = p.currency ? { handle: p.currency.handle, name: p.currency.name, code: codeOf(p.currency) } : null;
+    const rk = await rb.ids(), currencies = new Set((p.currencies || []).map(c => String(c.handle).toLowerCase()));
+    const rbs = person ? await rb.mine(me, rk, currencies, { project: N(p.project.id), by: [...by], periods: periods.map(x => x.id) }) : [];
+    // the payroll each reimbursement is paid back in: the period of the day it was written, by the project's settings (Vancouver time)
+    for (const x of rbs) { const d = todayIn(Date.parse(x.time)), per = periodOf(sets, d); x.period = { start: per.start, end: per.end }; if (!x.currency && cur) x.currency = cur.code; }
+    return { ok: true, view: 'mine', projects: mine.map(x => ({ handle: x.project.handle, name: x.project.name, cover: x.project.cover, runs: !!x.runs })),
+      project: { handle: p.project.handle, name: p.project.name, cover: p.project.cover }, runs: !!p.runs, currency: cur, settings: { freq: sets.freq, saved: !!saved.freq },
+      person: !!person, history: lines, page: at, pages, total: periods.length, perPage: PER_PAGE, today, reimbursements: rbs, canAdd: !!(person && cur && rk.expense) };
+  }
+  // the reimbursement form's data, and a reimbursement added (Reimbursements, apps/7687070.reimburse.js)
+  const reimburseForm = (me, query) => rb.form(me, query);
+  async function reimburse(site, me, body) { const done = await rb.add(site, me, body); forget(me); return done; }
+
   // what a member who runs a project changes in its payroll:
   //   settings  { project, freq, pay: "22,7", anchor, notes }
   //   person    { project, person, rate, rent }              an hourly rate and a rent for one of its people ('' takes it away)
@@ -384,13 +444,13 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
       if (!per) throw new Say(Sx('SayAddThisPayrollFirst', "Add this payroll first"));
       const { people } = await peopleOf(me, k, p, by), h = String(body.person || '').replace(/^@/, '').toLowerCase(), who = people.find(x => x.handle.toLowerCase() === h);
       if (!who) throw new Say(Sx('SayThatPersonIsNotInThisProject', "That person is not in this project"));
-      const kind = body.kind === 'adjustment' ? 'adjustment' : 'expense', amount = amountOf(body.amount);
+      const kind = body.kind === 'adjustment' ? 'adjustment' : 'expense', amount = amountOf(body.amount);      // 'expense': a reimbursement (its name since 16 December 2026)
       if (amount === null || amount === 0 || Math.abs(amount) > 100000 || (kind === 'expense' && amount < 0)) throw new Say(Sx('SayAnAmountIsANumberSuchAs250usi', "An amount is a number, such as 25"));
-      const note = String(body.note || '').replace(/\s+/g, ' ').trim().slice(0, 120) || (kind === 'expense' ? 'Expense' : 'Adjustment');
+      const note = String(body.note || '').replace(/\s+/g, ' ').trim().slice(0, 120) || (kind === 'expense' ? 'Reimbursement' : 'Adjustment');
       const typeH = (await q(`SELECT handle FROM mench.users WHERE id = $1`, [kind === 'expense' ? k.PayrollExpense : k.PayrollAdjustment]))[0].handle;
-      const text = [(kind === 'expense' ? 'Expense' : 'Adjustment') + ' for ' + who.name + ': ' + note, '@' + typeH + ' ' + amount, '@' + who.handle, '+#' + per.hashtag, ';@' + p.project.handle].join('\n');
+      const text = [(kind === 'expense' ? 'Reimbursement' : 'Adjustment') + ' for ' + who.name + ': ' + note, '@' + typeH + ' ' + amount, '@' + who.handle, '+#' + per.hashtag, ';@' + p.project.handle].join('\n');
       const done = await pub.publish(pool, q, { site, me: { id: me.id, admin: !!me.admin }, text, language: 'en' });
-      log('[payroll] member ' + me.id + ' added ' + (kind === 'expense' ? 'an expense' : 'an adjustment') + ' to payroll #' + per.hashtag);
+      log('[payroll] member ' + me.id + ' added ' + (kind === 'expense' ? 'a reimbursement' : 'an adjustment') + ' to payroll #' + per.hashtag);
       return { ok: true, hashtag: done.hashtag };
     }
     throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this app does"));
@@ -474,6 +534,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
   }
   const forget = me => counted.delete(me.id);
 
-  return { page, act, loopRun, projectView, teamCounts, count, forget, ids, Say };
+  return { page, history, reimburseForm, reimburse, act, loopRun, projectView, teamCounts, count, forget, ids, Say };
 };
-Object.assign(module.exports, { periodOf, nextOf, beforeOf, payDaysOf, dayStarts, todayIn, codeOf, amountOf, FREQS });
+Object.assign(module.exports, { periodOf, nextOf, beforeOf, payDaysOf, dayStarts, todayIn, codeOf, amountOf, FREQS, breakdown, PER_PAGE });

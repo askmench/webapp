@@ -1,26 +1,31 @@
-  /* Expenses (Shervin, 16 December 2026, 12:28 am; apps/7703504.js): a member logs an expense. The amount, in the currency of
-     the project it is for; the property, found by typing its nickname, title or address among the listings Genie is on for;
-     a title; and a photo of the receipt, sent first and kept sealed. All four are needed. Sent, it is a post that Payroll
-     pays back in the period it was written in. Under the form, the member's own expenses, newest first. */
-  const ex = { project: '', listing: null, receipt: null, busy: false, data: null, hot: -1 };
-  views.expenses = async () => {
-    document.title = W('Expenses') + ' | ' + SITE.name;
-    if (!ME) return signInFirst();
-    const r = await get('/api/expenses' + (ex.project ? '?project=' + encodeURIComponent(ex.project) : ''));
-    if (!r || !r.ok) return appHead('Expenses') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), esc((r && r.error) || ''));
-    ex.data = r; ex.project = r.project;
-    if (ex.listing && !r.listings.some(l => l.h === ex.listing.h)) ex.listing = null;
-    if (r.loading) setTimeout(() => { if (route()[0] === 'expenses') render(); }, 4000);
-    if (!r.projects.length) return appHead('Expenses') + empty(Tx('SayNoTeamToLogExpensesForYet', "No team to log expenses for yet"),
-      Tx('SayAnExpenseIsForAProjectYouBelongToWhoseCurren309d', "An expense is for a project you belong to whose currency is set. Ask whoever runs your team to add you to it in Projects and to set its currency.")) + exMine(r);
-    return appHead('Expenses') + '<div class="pf ex">' + exForm(r) + exMine(r) + '</div>';
-  };
-  const exProject = r => r.projects.find(p => p.handle === r.project) || r.projects[0];
+  /* Payroll's reimbursements (apps/7687070.reimburse.js). Until 16 December 2026, 4:29 am, the app Expenses; Shervin then:
+     "Reimbursement, which should be the new name we give to expenses ... Reimbursements has a plus sign where you can add
+     reimbursements." The form the plus opens: the amount, in the project's currency; the property, found by typing its
+     nickname, title or address among the listings Genie is on for; a title; and a photo of the receipt, sent first and kept
+     sealed. All four are needed. Sent, it is a post that Payroll pays back in the period it was written in. */
+  const ex = { project: '', listing: null, receipt: null, busy: false, data: null, hot: -1, open: false };
+  // /expenses, where Expenses was: Payroll, with the form open
+  views.expenses = async () => { document.title = W('Expenses') + ' | ' + SITE.name; ex.open = true; history.replaceState(null, '', urlOf('payroll') + '?add=1'); return views.payroll(); };
+  // the form, inside Payroll's Reimbursements: its data is read when the plus first opens it (the listings take a moment)
+  async function exOpen(project) {
+    const box = $('prrbform'); if (!box) return;
+    ex.open = true; box.hidden = false;
+    if (!ex.data || ex.project !== project || ex.data.loading) {
+      box.innerHTML = '<p class="dim pad">' + Hx('SayReadingYourListings35bt', "Reading your listings…") + '</p>';
+      const r = await get('/api/payroll?view=form&project=' + encodeURIComponent(project)).catch(() => null);
+      if (!r || !r.ok) { box.innerHTML = '<p class="exsay bad pad">' + esc((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")) + '</p>'; return; }
+      if (r.none) { box.innerHTML = '<p class="dim pad">' + Hx('SayAReimbursementIsForAProjectYouBelongToWhoseC7c3d', "A reimbursement is for a project you belong to whose currency is set. Ask whoever runs this one to set its currency in Projects.") + '</p>'; return; }
+      ex.data = r; ex.project = project;
+      if (ex.listing && !r.listings.some(l => l.h === ex.listing.h)) ex.listing = null;
+      if (r.loading) setTimeout(() => { if (ex.open && $('prrbform') && !ex.busy) exOpen(project); }, 4000);
+    }
+    box.innerHTML = exForm(ex.data);
+    const a = $('examt'); if (a && !ex.listing) a.focus();
+  }
+  function exClose() { ex.open = false; const box = $('prrbform'); if (box) { box.hidden = true; box.innerHTML = ''; } }
   function exForm(r) {
-    const p = exProject(r), cur = p.currency;
+    const cur = r.currency;
     return '<form class="exform" id="exform" novalidate>'
-      + (r.projects.length > 1 ? '<label class="exf"><span>' + Hx('SayProject', "Project") + '</span><select class="field" data-exproj>' + r.projects.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === p.handle ? ' selected' : '') + '>' + esc(x.name) + ' · ' + esc(x.currency.code) + '</option>').join('') + '</select></label>'
-        : '<p class="exproj dim">' + Hx('SayForIn7adf', "For {}, in {}", '<b>' + esc(p.name) + '</b>', esc(cur.name)) + '</p>')
       + '<label class="exf"><span>' + Hx('SayAmount', "Amount") + '</span><span class="examt"><b>' + esc(cur.code) + '</b><input class="field" id="examt" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="' + esc(Tx('SayAmountIn894i', "Amount in {}", cur.name)) + '"></span></label>'
       + '<div class="exf"><label for="exq">' + Hx('SayProperty', "Property") + '</label>'
         + '<div class="excombo"' + (ex.listing ? ' hidden' : '') + '>' + icon('search') + '<input class="field" id="exq" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="exlist" autocomplete="off" placeholder="' + esc(r.loading ? Tx('SayYourListingsAreBeingRead4hhx', "Your listings are being read…") : Tx('SayTypeItsNicknameOrAddress', "Type its nickname or address")) + '">'
@@ -29,7 +34,7 @@
       + '<label class="exf"><span>' + Hx('SayTitle', "Title") + '</span><input class="field" id="extitle" maxlength="120" autocomplete="off" placeholder="' + esc(Tx('SayWhatItWasForSuchAsCleaningSupplies3mpl', "What it was for, such as cleaning supplies")) + '"></label>'
       + '<div class="exf"><span>' + Hx('SayReceipt', "Receipt") + '</span><div class="exrc" id="exrc">' + exReceipt() + '</div></div>'
       + '<p class="exsay" id="exsay" role="status" hidden></p>'
-      + '<div class="exgo"><button class="btn" type="submit" id="exgo">' + icon('check') + ' ' + Hx('SayLogThisExpense', "Log this expense") + '</button></div></form>';
+      + '<div class="exgo"><button class="btn" type="submit" id="exgo">' + icon('check') + ' ' + Hx('SayAddThisReimbursement', "Add this reimbursement") + '</button><button class="btn line" type="button" data-exclose>' + Hx('SayCancel', "Cancel") + '</button></div></form>';
   }
   const exChosen = l => '<span><b>' + esc(l.t) + '</b>' + (l.address ? '<small>' + esc(l.address) + '</small>' : '') + '</span><button type="button" class="btn small line" data-exclear>' + Hx('SayChange', "Change") + '</button>';
   const exReceipt = () => ex.receipt
@@ -60,7 +65,7 @@
     const t = $('extitle'); if (t && !t.value) t.focus();
   }
   const exSay = (text, bad) => { const s = $('exsay'); if (!s) return; s.hidden = !text; s.className = 'exsay' + (bad ? ' bad' : ''); s.innerHTML = text; };
-  // the receipt: a photo, made smaller where it is large, sent sealed so it opens only for those who may read the expense
+  // the receipt: a photo, made smaller where it is large, sent sealed so it opens only for those who may read the reimbursement
   async function exSend(file) {
     if (!file) return;
     if (!/^image\//.test(file.type)) return exSay(esc(Tx('SayAReceiptIsAPhotoTakeOneOrChooseAPictureOfIt56b9', "A receipt is a photo: take one, or choose a picture of it")), true);
@@ -76,28 +81,20 @@
   }
   async function exSubmit() {
     if (ex.busy) return;
-    const r = ex.data, p = exProject(r), amt = ($('examt') || {}).value || '', title = (($('extitle') || {}).value || '').trim();
+    const r = ex.data, amt = ($('examt') || {}).value || '', title = (($('extitle') || {}).value || '').trim();
     const v = Number(String(amt).replace(/[^0-9.]/g, ''));
-    const miss = !(v > 0) ? Tx('SayWriteTheAmountSuchAs245097r5', "Write the amount, such as 24.50") : !ex.listing ? Tx('SayChooseThePropertyItWasFor', "Choose the property it was for") : !title ? Tx('SayGiveTheExpenseATitle', "Give the expense a title")
+    const miss = !(v > 0) ? Tx('SayWriteTheAmountSuchAs245097r5', "Write the amount, such as 24.50") : !ex.listing ? Tx('SayChooseThePropertyItWasFor', "Choose the property it was for") : !title ? Tx('SayGiveTheReimbursementATitle', "Give the reimbursement a title")
       : !ex.receipt ? Tx('SayAddAPhotoOfTheReceipt', "Add a photo of the receipt") : !ex.receipt.handle ? Tx('SayWaitForTheReceiptToFinishSending', "Wait for the receipt to finish sending") : '';
     if (miss) return exSay(esc(miss), true);
     ex.busy = true; const go = $('exgo'); if (go) go.disabled = true;
-    const done = await post('/api/expenses', { project: p.handle, amount: amt, listing: ex.listing.h, title, receipt: ex.receipt.handle }).catch(() => null);
+    const done = await post('/api/payroll', { do: 'reimburse', project: r.project, amount: amt, listing: ex.listing.h, title, receipt: ex.receipt.handle }).catch(() => null);
     ex.busy = false; if (go) go.disabled = false;
     if (!done || !done.ok) return exSay(esc((done && done.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")), true);
-    const said = Tx('SayLoggedFor8so9', "Logged {} for {}", gbMoney(done.amount, done.currency), ex.listing.t);
-    ex.listing = null; ex.receipt = null;
+    const said = Tx('SayReimbursementOfAddedFor7nws', "Reimbursement of {} added for {}", gbMoney(done.amount, done.currency), ex.listing.t);
+    ex.listing = null; ex.receipt = null; ex.open = false;
+    if (/[?&]add=1/.test(location.search)) { const a = new URLSearchParams(location.search); a.delete('add'); history.replaceState(null, '', location.pathname + (a.toString() ? '?' + a : '')); }
     toast(said, '/' + done.hashtag, Tx('SayOpenIt', "Open it"));
     render();
-  }
-  // the member's own expenses, newest first
-  function exMine(r) {
-    if (!r.mine || !r.mine.length) return '<p class="pad dim exnone">' + Hx('SayYourExpensesWillBeListedHere731g', "Your expenses will be listed here.") + '</p>';
-    const known = new Map(r.listings.map(l => [l.h.toLowerCase(), l.t]));
-    return '<h3 class="exh">' + Hx('SayYourExpenses', "Your expenses") + ' <small>' + n(r.mine.length) + '</small></h3><ul class="exmine">' + r.mine.map(x => {
-      const place = x.refs.map(u => known.get(u.handle.toLowerCase())).find(Boolean) || '';
-      return '<li><a href="/' + esc(x.hashtag) + '"><span class="ext"><b>' + esc(x.title || '#' + x.hashtag) + '</b><small>' + esc([place, tmStamp(x.time)].filter(Boolean).join(' · ')) + '</small></span>'
-        + '<span class="exa">' + (x.amount !== null ? esc(x.currency ? gbMoney(x.amount, x.currency) : String(x.amount)) : '') + '</span></a></li>'; }).join('') + '</ul>';
   }
   document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#exform') && $('exsay') && !$('exsay').hidden) exSay(''); if (e.target.id === 'exq') { ex.hot = 0; exShow(); } });
   document.addEventListener('keydown', e => {
@@ -108,14 +105,15 @@
     else if (e.key === 'Escape') { const box = $('exlist'); if (box) box.hidden = true; e.target.setAttribute('aria-expanded', 'false'); }
   });
   document.addEventListener('click', e => {
-    if (!e.target.closest || !document.querySelector('.pf.ex')) return;
+    if (!e.target.closest) return;
+    const plus = e.target.closest('[data-prplus]');
+    if (plus) { e.preventDefault(); return ex.open && !$('prrbform').hidden ? exClose() : exOpen(plus.dataset.prplus); }
+    if (!document.querySelector('#exform')) return;
+    if (e.target.closest('[data-exclose]')) { e.preventDefault(); ex.listing = null; ex.receipt = null; return exClose(); }
     const pick = e.target.closest('[data-exl]');
     if (pick) { e.preventDefault(); return exPick(pick.dataset.exl); }
     if (e.target.closest('[data-exclear]')) { ex.listing = null; const c = $('exchosen'), combo = document.querySelector('.excombo'); if (c) c.hidden = true; if (combo) { combo.hidden = false; const q = $('exq'); if (q) { q.value = ''; q.focus(); exShow(); } } return; }
     if (!e.target.closest('.excombo')) { const box = $('exlist'); if (box) box.hidden = true; }
   });
-  document.addEventListener('change', e => {
-    if (e.target.matches && e.target.matches('[data-exfile]')) return exSend(e.target.files && e.target.files[0]);
-    if (e.target.matches && e.target.matches('[data-exproj]')) { ex.project = e.target.value; ex.listing = null; render(); }
-  });
+  document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-exfile]')) return exSend(e.target.files && e.target.files[0]); });
   document.addEventListener('submit', e => { if (e.target.id === 'exform') { e.preventDefault(); exSubmit(); } });
