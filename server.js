@@ -14,7 +14,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
   '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon' };
 
 /* ---------- the database ---------- */
-let pool = null, slowPool = null;
+let pool = null, slowPool = null, answerPool = null;
 if (process.env.DATABASE_URL) {
   const { Pool } = require('pg');
   const url = process.env.DATABASE_URL, ssl = /render\.com/.test(url) ? { rejectUnauthorized: false } : false;
@@ -27,6 +27,14 @@ if (process.env.DATABASE_URL) {
   // through two connections of its own, each stopped by the database after five seconds, so it cannot slow the rest of the site.
   slowPool = new Pool({ connectionString: url, max: 2, ssl, statement_timeout: 5000, connectionTimeoutMillis: 8000 });
   slowPool.on('error', e => console.error('database', e.message));
+  // The posts AI answers write go through three connections of their own (Shervin, 16 December 2026, 12:16 pm: "Answers
+  // take turns"). A post asked of every model version writes a hundred posts and more within a minute, and every one
+  // waits for the ledger's writer lock holding a connection. Through the pages' own eight they left none to read with:
+  // on 16 December, while one loop's 42 answers were written, 24 of 125 addresses did not answer Test Cases within five
+  // seconds. Two are written at a time (ai.js, writing), and each chain still says its app.
+  answerPool = new Pool({ connectionString: url, max: 3, ssl });
+  answerPool.on('error', e => console.error('database', e.message));
+  applayer.track(answerPool);
 }
 const q = async (sql, args = []) => (await pool.query(sql, args)).rows;
 // Claims (claims.js): what this server is doing that no other may do meanwhile (a loop being run, a background job that is
@@ -5106,7 +5114,7 @@ const health = require('./apps/3904955')({
   named: async handles => { const at = await born.idsOf(q, handles), rows = Object.keys(at).length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\n', 1) AS about FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(at)]) : [];
     const byId = new Map(rows.map(r => [Number(r.id), r])); return Object.fromEntries(Object.entries(at).filter(([, id]) => byId.has(id)).map(([h, id]) => { const r = byId.get(id); return [h, { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about }]; })); }
 });
-const ai = require('./ai')({ pool, q, pub, LIMITS, OPEN, acts, pms, freeHandle, admins: () => [...ADMINS], log: m => console.log(m),
+const ai = require('./ai')({ pool, q, pub, LIMITS, OPEN, acts, pms, freeHandle, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool,
   // a spend alert (AI Settings, @AISpendAlerts; Shervin, 15 December 2026): emailed to the member, from the site they asked on
   alert: async (site, me, rows) => {
     const address = await contactOf(me.id, EMAIL).catch(() => '');
@@ -5702,8 +5710,15 @@ const SERVER = String(process.env.RENDER_INSTANCE_ID || '').split('-').pop().rep
 setInterval(() => { try {
   const m = vitals.memory(), l = vitals.since(), a = vitals.answers(10), mb = n => Math.round(n / 1048576);
   console.log('[server] ' + SERVER + ' on code ' + BUILD.slice(0, 7) + ', in the last 10 min: memory ' + mb(m.used) + ' of ' + mb(m.most) + ' MB (' + mb(m.heap) + ' MB held by the code), held up at most ' + l.max + ' ms (' + l.mean + ' ms on average), '
-    + a.total + ' answers of which ' + a.bad + ' errors' + (a.bad ? ' (' + a.last.map(e => e.status + ' at ' + e.path).join(', ') + ')' : '') + (a.early ? ' and ' + a.early + ' "not ready yet" while it started' : '') + (pool ? ', ' + (pool.totalCount - pool.idleCount) + ' of ' + pool.options.max + ' connections in use and ' + pool.waitingCount + ' waited for' : '') + ', ' + claims.mine().length + ' claims held');
+    + a.total + ' answers of which ' + a.bad + ' errors' + (a.bad ? ' (' + a.last.map(e => e.status + ' at ' + e.path).join(', ') + ')' : '') + (a.early ? ' and ' + a.early + ' "not ready yet" while it started' : '') + (pool ? ', ' + (pool.totalCount - pool.idleCount) + ' of ' + pool.options.max + ' connections in use and ' + pool.waitingCount + ' waited for' : '') + ', ' + claims.mine().length + ' claims held' + aiTurnsSay());
 } catch (e) { console.error('[server] ' + quiet(e)); } }, 600000).unref();
+// what the ten-minute line says of AI answers taking turns (ai.js): only when one waited a second or more for its turn, or some are in line now
+function aiTurnsSay() {
+  try { const t = ai.turnsNow(), secs = ms => (Math.round(ms / 100) / 10) + ' s';
+    return t.reading.longest >= 1000 || t.writing.longest >= 1000 || t.reading.waiting || t.writing.waiting
+      ? '; AI answers took turns: the longest wait to read ' + secs(t.reading.longest) + ', to be written ' + secs(t.writing.longest) + (t.reading.waiting || t.writing.waiting ? ' (' + t.reading.waiting + ' wait to read and ' + t.writing.waiting + ' to be written now)' : '') : '';
+  } catch (e) { return ''; }
+}
 // an administrator for work that reads as one and has no member behind it (the test cases checked by the clock)
 async function anAdministrator() {
   const id = Math.min(...ADMINS); if (!Number.isFinite(id)) return null;

@@ -351,6 +351,22 @@ const BORN = { auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost
 // it said then is what every later asking is told. So a post asked of forty-four models, done in ten steps or ranked by
 // every version is counted once, and either all of what it sets off may be asked or none of it.
 const turn = take => { let got = null; return () => (got === null ? (got = !!take()) : got); };
+// Turns (Shervin, 16 December 2026, 12:16 pm: "Answers take turns"). A post asked of every model version has some forty
+// answers read the ledger at one moment and, as they come back, write a hundred posts and more at another. All of it went
+// through the eight connections the pages read through, so for about a minute pages waited (on 16 December Test Cases
+// timed out on 13 and then 24 of 125 addresses while one loop's answers were written). What many answers do to the
+// ledger at once is done by a few at a time, in the order they came. `most` hold a turn; the rest wait in line.
+// take() resolves with what gives the turn back (giving twice counts once); run(work) takes a turn for one piece of work
+// and gives it back however the work ends. Waiting for a model holds no turn: only reading and writing do (ai.js).
+const turns = most => {
+  let busy = 0, longest = 0; const line = [];
+  const next = () => { while (busy < most && line.length) { busy++; line.shift()(); } };
+  const take = () => new Promise(go => { const since = Date.now();
+    line.push(() => { longest = Math.max(longest, Date.now() - since); let given = false; go(() => { if (given) return; given = true; busy--; next(); }); });
+    next(); });
+  const run = async work => { const give = await take(); try { return await work(); } finally { give(); } };
+  return { take, run, most, busy: () => busy, waiting: () => line.length, longest: () => { const ms = longest; longest = 0; return ms; } };      // longest: the longest wait for a turn since it was last asked
+};
 // what a post asks of the model that answers it, by the command it references: the handle a command was born with → what apps/5705432.js is told
 const ASKS = Object.fromEntries(COMMANDS_MORE.filter(c => c.asks).map(c => [c.handle.toLowerCase(), c.asks]));
 
@@ -443,4 +459,4 @@ const alertLine = r => Sx('SayOfInPast73m6', "{}: {} of {} in {}, past {}.", pla
 const alertFoot = (app, at) => Sx('SayYouGetThisEmailBecauseYouChoseAISpendAlertsO54rn', "You get this email because you chose AI Spend Alerts on {}: {}. Choose none there and nothing more is sent.", plainName(app), at);
 const noneSays = handle => Sx('SayConnectAnAIAppWithYourOwnKeyFirstChoosesAmon8tjb', "Connect an AI app with your own key first: @{} chooses among the apps you have connected", handle);
 
-module.exports = { turn, ALERTS, LIMITS, ORDER_WAS, BEFORE, limitSays, alertTitle, alertLine, alertFoot, stretch, REWORD, RANKING, RANKED, COMMANDS, COMMANDS_FIRST, COMMANDS_MORE, ASKS, LEAD, leadOptions, leadHandle, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankFewSays, rankLeftSays, SANDBOX, SANDBOX_APPS, CODE_RUNS, sandboxNoneSays, sandboxBatchSays, FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { turn, turns, ALERTS, LIMITS, ORDER_WAS, BEFORE, limitSays, alertTitle, alertLine, alertFoot, stretch, REWORD, RANKING, RANKED, COMMANDS, COMMANDS_FIRST, COMMANDS_MORE, ASKS, LEAD, leadOptions, leadHandle, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankFewSays, rankLeftSays, SANDBOX, SANDBOX_APPS, CODE_RUNS, sandboxNoneSays, sandboxBatchSays, FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };

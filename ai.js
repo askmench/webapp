@@ -602,7 +602,7 @@ function ownAddress(who) {
   return svc;
 }
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, openBody = async row => row.body, acts = null, pms = null, freeHandle, scores = null, admins = () => [], log = () => {}, alert = null }) => {      // alert(site, me, rows): a spend alert, emailed (server.js)
+module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, openBody = async row => row.body, acts = null, pms = null, freeHandle, scores = null, admins = () => [], log = () => {}, alert = null, writePool = null }) => {      // alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
   const { Say } = pub;
   class Refuse extends Say {}
   // what an AI is told beyond the post it answers: its member's instructions, skills, memory and knowledge, each a post (brief.js)
@@ -2854,6 +2854,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // server while some may still be with their makers: the server waits for them (server.js, SIGTERM), and one that is
   // still not back when it must go is noted at its post (cutShort), so its writer sees which of those asked is missing.
   const underWay = new Set();
+  // Answers take turns (Shervin, 16 December 2026, 12:16 pm; harness.turns). A post asked of every version has some forty
+  // answers at once. Six of them at a time read what they are told (the post's tree, their member's context, the files),
+  // and the posts they write are written two at a time, through connections kept for that (server.js), so the pages keep
+  // theirs. Nothing is held while a model answers: the turn to read is given back before it is asked. An answer in line
+  // is under way like any other, so a server asked to stop waits for it or notes it (cutShort).
+  const READ_AT_ONCE = 6, WRITE_AT_ONCE = 2;
+  const reading = harness.turns(READ_AT_ONCE), writing = harness.turns(WRITE_AT_ONCE);
+  const wpool = writePool || pool, wq = writePool && writePool !== pool ? async (sql, args) => (await writePool.query(sql, args)).rows : q;
+  const turnsNow = () => ({ reading: { busy: reading.busy(), waiting: reading.waiting(), longest: reading.longest() }, writing: { busy: writing.busy(), waiting: writing.waiting(), longest: writing.longest() } });
   const cutShort = async () => {
     const seen = new Set(), left = [...underWay].filter(a => { const k = a.post.id + ':' + a.app.id + ':' + a.model; if (seen.has(k)) return false; seen.add(k); return true; });
     await Promise.all(left.map(a => failedAt(a.site, a.me, a.post.id, a.app.id, a.model, 'restart')));
@@ -2866,11 +2875,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // post: an app that stands in for one that could not answer, and the further parts of a team or a workflow, do not wait again
     const via = (opts && opts.via) || {};
     if (!via.fell && !via.tried && !via.flow && !via.team && !via.teamSaid) { const set = await harnessOf(me).catch(() => null); if (set && set.delay > 0) await new Promise(r => setTimeout(r, Math.min(30, set.delay) * 1000)); }
+    air.read = await reading.take();      // its turn to read what it is told: given back in answerNow before its model is asked, or here where it ends sooner
     try { return await answerNow(site, me, p, app, h, opts, air); }
     // an answer that could not be prepared or written (the ledger was busy, say) is noted at its post as one its maker
     // did not give is, so its writer sees which of those asked is missing; what the member is told otherwise is its own note
     catch (e) { if (!(e instanceof Say)) await failedAt(site, me, p.id, app.id, h.model, 'error'); throw e; }
-    finally { underWay.delete(mine); for (const id of air.ids) { if (air.cost) { const left = (flying.get(id) || 0) - air.cost; if (left > 1e-9) flying.set(id, left); else flying.delete(id); } for (const k of [...paid.keys()]) if (k === id || String(k).startsWith(id + ':')) paid.delete(k); } }
+    finally { air.read(); underWay.delete(mine); for (const id of air.ids) { if (air.cost) { const left = (flying.get(id) || 0) - air.cost; if (left > 1e-9) flying.set(id, left); else flying.delete(id); } for (const k of [...paid.keys()]) if (k === id || String(k).startsWith(id + ':')) paid.delete(k); } }
   }
   /* Thread Memory (threadmemory.js; Shervin chose it on 15 December 2026 and greenlit it on 16 December): what a member keeps
      of one conversation, told to the answers their AI writes in it. Theirs to turn on in AI Settings (an AI feature,
@@ -3085,6 +3095,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       return;
     }
     let got = null, spent = null, rounds = 0;
+    air.read();      // what it is told is read: its turn goes to the next answer in line, and none is held while its maker answers
     const began = Date.now();
     for (;;) {
       // an answer that acts is asked round after round: the rules and the question stay the same and are marked for the
@@ -3191,7 +3202,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       // the one that finds it taken by the time it writes looks again.
       const base = pub.intentTag(head + '\n' + body, head).base;
       for (let turn = 0; ; turn++) {
-        try { return await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: limited ? undefined : await pub.freeTag(q, base), language: plan.language || undefined }); }      // a limited answer is named at random, as a limited post is: a hashtag made from its title would tell what was asked      // its language is referenced when it is not English
+        try { return await writing.run(async () => pub.publish(wpool, wq, { site, me: { id: by.id, admin: false }, text: full, hashtag: limited ? undefined : await pub.freeTag(wq, base), language: plan.language || undefined })); }      // a limited answer is named at random, as a limited post is: a hashtag made from its title would tell what was asked      // its language is referenced when it is not English
         catch (e) { if (!(e instanceof Say) || !e.taken || turn >= 5) throw e; }
       }
     };
@@ -3748,7 +3759,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; commandsAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { tagDraft, tagger, hub, agents, threadList, threadShown, threadSave, defaultOf: me => features.defaultOf(me), setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { tagDraft, tagger, hub, agents, threadList, threadShown, threadSave, defaultOf: me => features.defaultOf(me), setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, turnsNow, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)
