@@ -3277,7 +3277,7 @@ const api = {
     try {
       const bots = await ai.apps(), [home] = await q(`SELECT handle, name FROM mench.users WHERE id = $1`, [ai.AI_APPS]);
       data.ai = { handle: home ? home.handle : '', name: home ? home.name : '', took: await ai.totals(), apps: [] };
-      for (const a of bots) { const vs = a.service ? await ai.versions(a) : []; data.ai.apps.push({ handle: a.handle, name: a.name, answers: !!a.service, all: !!a.all, every: !!a.every, auto: !!a.auto, dflt: !!a.dflt, batch: !!a.batch, team: !!a.team, flow: !!a.flow, sandbox: !!a.sandbox, makes: a.makes || undefined, versions: vs.length, newest: vs[0] ? { handle: vs[0].handle, name: vs[0].name } : null, second: vs[1] ? { handle: vs[1].handle, name: vs[1].name } : null }); }
+      for (const a of bots) { const vs = a.service ? await ai.versions(a) : []; data.ai.apps.push({ handle: a.handle, name: a.name, answers: !!a.service, all: !!a.all, every: !!a.every, auto: !!a.auto, dflt: !!a.dflt, batch: !!a.batch, team: !!a.team, flow: !!a.flow, sandbox: !!a.sandbox, beside: !!a.beside || undefined, rank: !!a.rank || undefined, makes: a.makes || undefined, versions: vs.length, newest: vs[0] ? { handle: vs[0].handle, name: vs[0].name } : null, second: vs[1] ? { handle: vs[1].handle, name: vs[1].name } : null }); }
       const every = s.kinds.flatMap(k => k.types.map(t => ({ ...t, kind: k.key })));
       data.limits = every.filter(t => LIMITS.includes(t.id)).map(t => ({ handle: t.handle, name: t.name, mark: t.mark, about: t.about, count: t.count, on: t.kind === 'ideas' ? 'post' : 'user' }));
       const g = every.find(t => t.id === GRANT); data.grant = g ? { handle: g.handle, name: g.name, mark: g.mark, count: g.count } : null;
