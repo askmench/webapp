@@ -415,6 +415,10 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
      ... search for their property with the nickname and address"): every listing Genie is on for that the member reads, a
      multi-unit before its rooms, each with what it is found by. `conns`, the connections of the project the expense is for
      (ids, their kin included): only the listings one of them keeps; none, all. null while the listings are being read. */
+  // a listing's address once: a PMS whose address already says the city and the province (Guesty's full address) is not
+  // followed by them again
+  const placeOf = f => [f.Address, f.City, f.State].map(x => String(x || '').trim()).filter(Boolean)
+    .reduce((out, x) => out.toLowerCase().includes(x.toLowerCase()) ? out : out ? out + ', ' + x : x, '');
   async function expenseListings(me, conns = null) {
     const { st } = await begin(me);
     if (!st) return { none: true, rows: [] };
@@ -423,7 +427,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const lists = [...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id) && (!want || [...(o.keepers || [])].some(k => want.has(N(k)))));
     for (const o of lists) { const p = parentOf(st, o); if (p) parents.add(p.id); }
     const rows = lists.map(o => { const p = parentOf(st, o);
-      return { h: o.handle, t: titleOf(o) || o.handle, nick: o.f.Nickname || '', title: o.f.Title || '', address: [o.f.Address, o.f.City, o.f.State].map(x => String(x || '').trim()).filter(Boolean).join(', '),
+      return { h: o.handle, t: titleOf(o) || o.handle, nick: o.f.Nickname || '', title: o.f.Title || '', address: placeOf(o.f),
         parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id) || undefined }; });
     const cmp = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
     rows.sort((a, b) => cmp(a.parent || a.t, b.parent || b.t) || (a.multi ? -1 : b.multi ? 1 : 0) || cmp(a.t, b.t));
