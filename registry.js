@@ -1161,6 +1161,12 @@ const PLACE = [...KINDED, ...PRIVATE, ...DONE_STATES, ...['Listings', 'Reservati
   // and still in a user's dropdown and at /loginas for holders of Ideation. Its page lists the members itself, so it
   // asks for nothing before it opens (MOVE below takes it off the list of apps that ask for a user).
   ['apps', 'LoginAs', 'Shervin', '2026-12-13'], ['HiddenApp', 'LoginAs', 'Shervin'], ['InputsNothing', 'LoginAs', 'Shervin'], ['RequireMemberApps', 'LoginAs', 'Shervin'],
+  // The App Store's second round (Shervin, 16 December 2026, 1:30 pm, ticking "hide Profile, Discovery Tree, New Post and
+  // New User"; first suggested to him on 13 December): four pages every site needs and nobody opens from a shelf. A
+  // profile opens at @ and a handle, the tree at a post's own address, and the two windows from their buttons in the
+  // menu. Hidden, each is still an app and what is written in it still says so. (New Post was born @NewIdea, New User
+  // @NewSource, Discovery Tree @tree.)
+  ['HiddenApp', 'Profile', 'Shervin'], ['HiddenApp', 'tree', 'Shervin'], ['HiddenApp', 'NewIdea', 'Shervin'], ['HiddenApp', 'NewSource', 'Shervin'],
   ['HiddenApp', 'Expenses', 'Shervin'],      // folded into Payroll's Reimbursements (Shervin, 16 December 2026, 4:29 am); /expenses opens them      // off the App Store's shelf, and still apps (12 December, 4:43 pm)      // the one report the store listed with no superpower: every report reads the whole ledger (12 December, 3:48 pm)
   // Shervin, 13 December 2026, 3:54 pm: "All the left menu widgets should be hidden as apps and not shown in the App Store."
   // The five widgets that are apps (the other four, Trending Posts, My Tasks Due, Recently Viewed and Upcoming Events, are
