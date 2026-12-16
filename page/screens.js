@@ -97,10 +97,10 @@
       // with the guide under it. An address that carries a search shows the box at once too, and what it finds is filled in
       // when it is read (the same search opened again shows what it found last time meanwhile).
       const idle = searchIdle(text), again = !idle && xkept.text === text;
-      if (!idle) { const mine = ++xs, focus = ready; ready = () => { focus(); exploreHtml(text).then(html => { xkept = { text, html }; const box = $('xq'), res = $('xres'); if (mine === xs && box && res && box.value === text && res.innerHTML !== html) res.innerHTML = html; }).catch(() => {}); }; }
+      if (!idle) { const mine = ++xs, focus = ready; ready = () => { focus(); exploreHtml(text).then(html => { xkept = { text, html }; const box = $('xq'), res = $('xres'); if (mine === xs && box && res && box.value === text && res.innerHTML !== html) xShow(html); }).catch(err => { const box = $('xq'); if (mine === xs && box && box.value === text) xShow('', (err && err.message) || Tx('SayTypeAgainToTryAgain7s92', "Type again to try again.")); }); }; }
       return appHead('Search') + '<form class="note" data-search role="search"><input class="field" id="xq" name="q" type="search" value="' + esc(text) + '" placeholder="' + esc(W('Search')) + '" aria-label="' + esc(W('Search')) + '" autocomplete="off" autocapitalize="off" spellcheck="false">'
         + '<button type="button" class="sgbtn" data-sguide aria-expanded="false" aria-controls="xguide" aria-label="' + Hx('SayHowToSearch', "How to search") + '" title="' + Hx('SayHowToSearch', "How to search") + '">?</button></form>'
-        + '<div id="xguide" hidden></div><div id="xres" aria-live="polite">' + (idle ? searchGuide() : again ? xkept.html : pageRing()) + '</div>';
+        + '<div id="xguide" hidden></div><div id="xstate" class="xstate" role="status" hidden></div><div id="xres" aria-live="polite">' + (idle ? searchGuide() : again ? xkept.html : xWaiting(text)) + '</div>';
     },
     // Name Search: Mench as a name server. One box, three ways to ask (all, users, posts), and the screen in two halves
     // that never change places: users on the left, posts on the right. Whatever is typed lands on one side, the other, or both.

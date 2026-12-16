@@ -36,7 +36,7 @@
      board"). The lists drawn with [data-more] loaded themselves already (watchMore), as Channels and Messages do; every other
      list's button is pressed by itself when the end of its list comes near the screen, and again while it stays near, and it
      reads "Loading more…" in place of a button. Pressed by hand it still works, should the browser not say what is in view. */
-  const AUTO_MORE = '[data-drvmore],[data-agrmore],[data-aimore],[data-recentmore],[data-lvmore],[data-pfpmore],[data-pfrmore],[data-pmsmore],[data-lmemore]';
+  const AUTO_MORE = '[data-drvmore],[data-agrmore],[data-aimore],[data-recentmore],[data-lvmore],[data-pfpmore],[data-pfrmore],[data-pmsmore],[data-lmemore],[data-xmore]';
   const autoNear = b => { const r = b.getBoundingClientRect(); return r.width + r.height > 0 && r.top < window.innerHeight + Math.max(600, window.innerHeight); };
   async function autoPump(b) {
     if (b.dataset.pumping) return; b.dataset.pumping = '1';
@@ -139,10 +139,12 @@
   document.addEventListener('input', e => {
     if (e.target.id === 'xq') {
       const text = e.target.value; clearTimeout(xt);
+      xTyping(text);                                        // at once: the searching block in place of the guide, or the guide again
+      if (searchIdle(text)) { history.replaceState(null, '', urlOf('explore') + (text.trim() ? '?q=' + encodeURIComponent(text.trim()) : '')); return; }
       xt = setTimeout(async () => {
-        const mine = ++xs; history.replaceState(null, '', urlOf('explore') + (text.trim() ? '?q=' + encodeURIComponent(text.trim()) : ''));
-        let html; try { html = await exploreHtml(text); } catch (err) { return; }
-        if (mine === xs && $('xres')) { $('xres').innerHTML = html; if (!searchIdle(text)) xkept = { text: text.trim(), html }; }
+        const mine = ++xs; history.replaceState(null, '', urlOf('explore') + '?q=' + encodeURIComponent(text.trim()));
+        let html; try { html = await exploreHtml(text); } catch (err) { if (mine === xs) xShow('', (err && err.message) || Tx('SayTypeAgainToTryAgain7s92', "Type again to try again.")); return; }
+        if (mine === xs && $('xres')) { xShow(html); xkept = { text: text.trim(), html }; }
       }, 180);
     }
   });

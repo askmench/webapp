@@ -2343,6 +2343,20 @@ async function shapes(roots) {
 }
 const { measure } = require('./shape');
 const REPORT_KINDS = new Set(['sourceduplicates']);      // Duplicate Posts, Icon Search and Tree Lister left the ledger with their pages (Shervin, 13 December 2026)
+// How deep the search page reads, people and posts: a reader who scrolls this far is asked to narrow the search instead
+const SEARCH_DEEP = { u: 400, p: 900 };
+// What each search on the search page has shown so far, by a token its first page hands back: a later page is the best of
+// what it has not shown yet. A page reads more than the one before, so a result can rank higher on it than it did; with this
+// nothing is shown twice and nothing is skipped. Kept 15 minutes, 2,000 searches at most.
+const searchServed = new Map();
+function servedFor(sid) {
+  const now = Date.now();
+  if (sid && searchServed.has(sid) && now - searchServed.get(sid).at < 15 * 60e3) { const x = searchServed.get(sid); x.at = now; return { sid, ...x }; }
+  for (const [k, v] of searchServed) if (now - v.at > 15 * 60e3 || searchServed.size >= 2000) searchServed.delete(k); else break;
+  const made = { at: now, u: new Set(), p: new Set() }, id = crypto.randomBytes(9).toString('hex');
+  searchServed.set(id, made);
+  return { sid: id, ...made };
+}
 const api = {
   async site(site) { return site; },
   async ledger() {
@@ -3816,9 +3830,18 @@ const api = {
   // Viewed ones for posts), under the names the ledger gives them. What belongs to a user: the people under it, and the
   // posts that reference it or were written by it or by the people under it. What belongs to a post: the posts joined to
   // it (it leads to them, or they reply to it or reference it), and, for its author and administrators, the people who viewed it.
-  async search(site, text, me, full) {
-    const raw = String(text || '').trim().slice(0, 240), only = raw[0] === '@' ? 'users' : raw[0] === '#' ? 'posts' : '';
+  // from (the search page only): how many people and posts it shows already, to read the next ones (Shervin, 16 December 2026,
+  // 2:33 am: "auto-loads the results continuously ... until you hit the end of the results"). 'done' leaves that kind out.
+  async search(site, text, me, full, from = {}) {
+    const raw = String(text || '').trim().slice(0, 240);
     const admin = !!me && isAdmin(me), mine = me ? me.id : 0, nU = full ? 20 : 6, nP = full ? 30 : 6;
+    const uDone = !!full && from.u === 'done', pDone = !!full && from.p === 'done';
+    const uFrom = full && !uDone ? Math.max(0, Math.min(SEARCH_DEEP.u, Math.floor(Number(from.u) || 0))) : 0, pFrom = full && !pDone ? Math.max(0, Math.min(SEARCH_DEEP.p, Math.floor(Number(from.p) || 0))) : 0;
+    const deep = uFrom + pFrom > 0 || uDone || pDone, capped = { u: false, p: false };
+    let only = raw[0] === '@' ? 'users' : raw[0] === '#' ? 'posts' : '';
+    if (uDone) only = only === 'users' ? 'none' : 'posts';
+    if (pDone) only = only === 'posts' || only === 'none' ? 'none' : 'users';
+    const noU = only === 'posts' || only === 'none', noP = only === 'users' || only === 'none';
     // what was typed, taken apart
     const rest = [], marks = [], phrases = [], minus = [];
     let left = raw.replace(/^[@#]\s*/, '');
@@ -3871,27 +3894,33 @@ const api = {
     const tq = words.map(w => w + ':*').join(' & '), id = /^\d{1,15}$/.test(s) ? s : null, long = compact.length >= 3;
     const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.posts c WHERE c.creator = u.id) AS posts`;
     const VIEWS = `coalesce((p.stats->>'${T.start}')::bigint, 0) + coalesce((p.stats->>'${T.cont}')::bigint, 0) + coalesce((p.stats->>'${T.seen}')::bigint, 0)`;
-    const users = (where, tier, order, limit, args, loose) => { const n = narrow('u', args.length + 1, loose); return q(`SELECT ${U}, ${tier} AS tier FROM mench.users u WHERE (${where})${n.sql}${quietUsers('u', raw)} ORDER BY ${order} LIMIT ${limit}`, [...args, ...n.args]); };
-    const posts = (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60, loose = false) => { const n = narrow('p', 4 + args.length, loose);
-      return q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, lower(${TITLE('p.body')}) AS low
-      FROM (SELECT p.id, ${tier} AS tier FROM mench.posts p WHERE (${where})${n.sql} ORDER BY ${order} LIMIT ${limit}) x JOIN mench.posts p ON p.id = x.id
-      WHERE (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2')})`, [LIMITS, mine, admin, ...args, ...n.args]); };
+    // Each query is let give its own number on the first page; on a later one, enough to fill that page whole and one more.
+    // One that gave all it was let give may have more (capped): the page says more is there.
+    const users = async (where, tier, order, limit, args, loose) => { const n = narrow('u', args.length + 1, loose), L = deep ? uFrom + nU + 1 : limit;
+      const rows = await q(`SELECT ${U}, ${tier} AS tier FROM mench.users u WHERE (${where})${n.sql}${quietUsers('u', raw)} ORDER BY ${order} LIMIT ${L}`, [...args, ...n.args]);
+      if (rows.length >= L) capped.u = true;
+      return rows; };
+    const posts = async (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60, loose = false) => { const n = narrow('p', 4 + args.length, loose), L = deep ? pFrom + nP + 1 : limit;
+      const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, lower(${TITLE('p.body')}) AS low, (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2')}) AS may
+      FROM (SELECT p.id, ${tier} AS tier FROM mench.posts p WHERE (${where})${n.sql} ORDER BY ${order} LIMIT ${L}) x JOIN mench.posts p ON p.id = x.id`, [LIMITS, mine, admin, ...args, ...n.args]);
+      if (rows.length >= L) capped.p = true;                  // counted before the posts this reader may not open are left out
+      return rows.filter(r => r.may); };
     if (!words.length) {                                      // restrictors alone: everything that belongs, the busiest first
-      if (only !== 'posts') out.users = await users('true', '50', 'posts DESC, u.id', nU + 6, []);
-      if (only !== 'users') out.posts = await posts('true', '50', [], `${VIEWS} DESC, p.id DESC`);
+      if (!noU) out.users = await users('true', '50', 'posts DESC, u.id', nU + 6, []);
+      if (!noP) out.posts = await posts('true', '50', [], `${VIEWS} DESC, p.id DESC`);
     } else if (!searching.ready) {                            // the indexes are not there (yet): plain matching on names
       const any = '%' + pre;
-      if (only !== 'posts') out.users = await users(`lower(u.handle) LIKE $1 OR lower(u.name) LIKE $1`, '60', 'posts DESC, u.id', nU, [any]);
-      if (only !== 'users') out.posts = await posts(`lower(p.hashtag) LIKE $4 OR lower(${TITLE('p.body')}) LIKE $4`, '60', [any]);
+      if (!noU) out.users = await users(`lower(u.handle) LIKE $1 OR lower(u.name) LIKE $1`, '60', 'posts DESC, u.id', nU, [any]);
+      if (!noP) out.posts = await posts(`lower(p.hashtag) LIKE $4 OR lower(${TITLE('p.body')}) LIKE $4`, '60', [any]);
     } else {
       const [ua, ub, uc, pa, pb, pc] = await Promise.all([
-        only === 'posts' || !s ? [] : users(`lower(u.handle) LIKE $4 OR lower(u.handle) LIKE $3 OR lower(u.name) LIKE $3 OR u.id = $5`,
+        noU || !s ? [] : users(`lower(u.handle) LIKE $4 OR lower(u.handle) LIKE $3 OR lower(u.name) LIKE $3 OR u.id = $5`,
           `CASE WHEN u.id = $5 THEN 110 WHEN lower(u.handle) IN ($1, $2) THEN 100 WHEN lower(u.name) = $1 THEN 95 WHEN lower(u.handle) LIKE $4 THEN 80 ELSE 75 END`, 'tier DESC, posts DESC, length(u.handle), u.id', 12, [s, compact, pre, cpre, id]),
-        only === 'posts' ? [] : users(`${DOC(U_NAME('u.'))} @@ to_tsquery('simple', $1)`, '60', 'posts DESC, length(u.handle), u.id', nU + 6, [tq]),
-        only === 'posts' || !long ? [] : users(`${DOC(U_BIO('u.'))} @@ to_tsquery('simple', $1)`, '30', 'posts DESC, u.id', 12, [tq]),
-        only === 'users' || !s ? [] : posts(`lower(p.hashtag) LIKE $5 OR p.id = $6`, `CASE WHEN p.id = $6 THEN 110 WHEN lower(p.hashtag) = $4 THEN 100 ELSE 80 END`, [compact, cpre, id], undefined, 40),
-        only === 'users' ? [] : posts(`${DOC(P_NAME('p.'))} @@ to_tsquery('simple', $4)`, '60', [tq]),
-        only === 'users' || !long ? [] : posts(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq])]);
+        noU ? [] : users(`${DOC(U_NAME('u.'))} @@ to_tsquery('simple', $1)`, '60', 'posts DESC, length(u.handle), u.id', nU + 6, [tq]),
+        noU || !long ? [] : users(`${DOC(U_BIO('u.'))} @@ to_tsquery('simple', $1)`, '30', 'posts DESC, u.id', 12, [tq]),
+        noP || !s ? [] : posts(`lower(p.hashtag) LIKE $5 OR p.id = $6`, `CASE WHEN p.id = $6 THEN 110 WHEN lower(p.hashtag) = $4 THEN 100 ELSE 80 END`, [compact, cpre, id], undefined, 40),
+        noP ? [] : posts(`${DOC(P_NAME('p.'))} @@ to_tsquery('simple', $4)`, '60', [tq]),
+        noP || !long ? [] : posts(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq])]);
       for (const r of pb) if (r.low === s) r.tier = 95; else if (s && String(r.low || '').startsWith(s)) r.tier = 75;      // a title that is, or opens with, what was typed
       out.users = [...ua, ...ub, ...uc]; out.posts = [...pa, ...pb, ...pc];
       // the values on links (valueHits): what was found by a value is shown with it, a little below what was found by its name
@@ -3900,6 +3929,7 @@ const api = {
         // every word in one value first; finding nothing so, each word on its own, and what holds every word in its values or its
         // name is kept (a listing called "Listing" whose nickname is SL2, for "listing sl2")
         let hits = await valueHits(vw, me, raw), spread = null;
+        if (hits.length >= 600) { capped.u = true; capped.p = true; }      // valueHits reads 600 at most
         if (!hits.length && vw.length > 1 && vw.length <= 4 && !/^[+\d\s().-]+$/.test(raw)) { const each = await Promise.all(vw.map(w => valueHits([w], me))); hits = [...each].sort((a, b) => a.length - b.length).flat(); spread = each.map(hs => new Set(hs.map(h => String(h.post_in ?? h.post_out ?? 'u' + h.user_out)))); }
         const holds = (r, key, hay) => !spread || vw.every((w, i) => spread[i].has(key) || hay.includes(w));
         // a value in what the thing is called (a nickname, a title, a name) first, and among those the one that is what was typed,
@@ -3909,8 +3939,8 @@ const api = {
         const byUser = new Map(), byPost = new Map(), keep = (m, id, h) => { const had = m.get(id); if (!had || rank(h) > rank(had)) m.set(id, h); };
         for (const h of hits) { if (minus.some(no => String(h.value || '').toLowerCase().includes(no))) continue; const pid = h.post_in ?? h.post_out; if (pid != null) keep(byPost, String(pid), h); else if (h.user_out != null) keep(byUser, String(h.user_out), h); }
         const [vu, vp] = await Promise.all([
-          only === 'posts' || !byUser.size ? [] : users(`u.id = ANY($1::bigint[])`, '65', 'posts DESC, u.id', 60, [[...byUser.keys()]], true),
-          only === 'users' || !byPost.size ? [] : posts(`p.id = ANY($4::bigint[])`, '65', [[...byPost.keys()]], undefined, 60, true)]);
+          noU || !byUser.size ? [] : users(`u.id = ANY($1::bigint[])`, '65', 'posts DESC, u.id', 60, [[...byUser.keys()]], true),
+          noP || !byPost.size ? [] : posts(`p.id = ANY($4::bigint[])`, '65', [[...byPost.keys()]], undefined, 60, true)]);
         const fields = [...new Set(hits.map(h => Number(h.user_in)).filter(Boolean))];
         const fname = new Map(fields.length ? (await q(`SELECT id, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [fields])).map(r => [Number(r.id), r.name]) : []);
         const said = h => ({ field: fname.get(Number(h.user_in)) || '', value: String(h.value || '').replace(/\s+/g, ' ').trim().slice(0, 160) });
@@ -3920,12 +3950,12 @@ const api = {
         out.users.push(...vu.filter(r => holds(r, 'u' + r.id, (r.handle + ' ' + (r.name || '') + ' ' + (r.title || '') + ' ' + (r.bio || '')).toLowerCase())));
         out.posts.push(...vp.filter(r => holds(r, String(r.id), (r.hashtag + ' ' + (r.body || '')).toLowerCase())));
       }
-      if (searching.fuzzy && !named.length && !phrases.length && !minus.length && out.users.length + out.posts.length < 3 && compact.length >= 4) {      // almost nothing: names spelled nearly the same
+      if (searching.fuzzy && !deep && !named.length && !phrases.length && !minus.length && out.users.length + out.posts.length < 3 && compact.length >= 4) {      // almost nothing: names spelled nearly the same
         const G = searching.trgm, NEAR = `OPERATOR(${G}.%)`;
         const [fu, fp] = await Promise.all([
-          only === 'posts' ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.users u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietUsers('u', raw)}
+          noU ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.users u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietUsers('u', raw)}
             ORDER BY greatest(${G}.similarity(lower(u.handle), $1), ${G}.similarity(lower(coalesce(u.name, '')), $2)) DESC, u.id LIMIT 5`, [compact, s]),
-          only === 'users' ? [] : posts(`lower(p.hashtag) ${NEAR} $4`, '20', [compact], `${G}.similarity(lower(p.hashtag), $4) DESC, p.id DESC`, 8)]);
+          noP ? [] : posts(`lower(p.hashtag) ${NEAR} $4`, '20', [compact], `${G}.similarity(lower(p.hashtag), $4) DESC, p.id DESC`, 8)]);
         out.fuzzy = fu.length + fp.length > 0 && out.users.length + out.posts.length === 0;
         out.users.push(...fu); out.posts.push(...fp);
       }
@@ -3934,11 +3964,15 @@ const api = {
     const best = (rows, weight) => { const m = new Map(); for (const r of rows) { const k = String(r.id), had = m.get(k); if (!had || Number(r.tier) > Number(had.tier)) m.set(k, r); }
       return [...m.values()].sort((a, b) => Number(b.tier) - Number(a.tier) || weight(b) - weight(a) || Number(b.id) - Number(a.id)); };
     const views = r => Number((r.stats || {})[T.start] || 0) + Number((r.stats || {})[T.cont] || 0) + Number((r.stats || {})[T.seen] || 0);
-    const topU = best(out.users, r => Number(r.posts)).slice(0, nU);
+    const served = full ? servedFor(deep ? String(from.sid || '') : '') : null;
+    const rankedU = best(out.users, r => Number(r.posts)).filter(r => !served || !served.u.has(String(r.id))), topU = rankedU.slice(0, nU);
+    if (served) for (const r of topU) served.u.add(String(r.id));
     await importedNames(topU.filter(r => r.opens === undefined), me);      // an imported object found by its name too: its title, and its window
     out.users = topU.map(u => ({ id: Number(u.id), handle: u.handle, name: u.title || u.name || '', cover: u.cover || '', bio: String(u.bio || '').split('\n')[0], posts: Number(u.posts), matched: u.matched, opens: u.opens || undefined }));
     if (full) { const cs = await countsOf(out.users.map(u => u.id), admin); out.users = out.users.map(u => ({ ...u, counts: cs.get(u.id) })); }      // on the search page a user shows its counts, as a post does
-    const chosen = best(out.posts, views).slice(0, nP), byValue = new Map(chosen.filter(r => r.matched).map(r => [String(r.id), r.matched]));
+    const rankedP = best(out.posts, views).filter(r => !served || !served.p.has(String(r.id))), chosen = rankedP.slice(0, nP);
+    if (served) for (const r of chosen) served.p.add(String(r.id));
+    const byValue = new Map(chosen.filter(r => r.matched).map(r => [String(r.id), r.matched]));
     const cards = (await present(chosen, { embeds: full === 'page' })).map(c => byValue.has(String(c.id)) ? { ...c, matched: byValue.get(String(c.id)) } : c);
     const lit = [...new Set([...(s.match(/[\p{L}\p{N}]+/gu) || []), ...phrases.flatMap(x => x.match(/[\p{L}\p{N}]+/gu) || [])])];
     const snip = body => { const low = body.toLowerCase(); let at = -1; for (const w of lit) { const i = low.search(new RegExp('(^|[^\\p{L}\\p{N}])' + w, 'u')); if (i >= 0 && (at < 0 || i < at)) at = i; }
@@ -3949,7 +3983,16 @@ const api = {
     // its address (/handle). The same user is listed among the users too (@handle), for its profile.
     const appWords = [...rest, ...phrases].map(w => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')).filter(Boolean);
     out.apps = [];
-    if (only !== 'posts' && appWords.length && !named.length) {
+    // on the search page: where the next page starts, and whether there is one. A kind ends when it has no more ranked past
+    // this page and no query of it was cut short (on a later page a query is let give past the page, so that is the same); the reading stops deep down (SEARCH_DEEP), and says so (out.deepest)
+    if (full) {
+      // rankedU and rankedP are what was not shown before this page; past this page, what is left of them, or a query cut short
+      const more = (ranked, n, cut, done, size, deepest) => !done && (ranked.length > n || cut) && size < deepest;
+      out.more = { u: more(rankedU, nU, capped.u, noU, served.u.size, SEARCH_DEEP.u), p: more(rankedP, nP, capped.p, noP, served.p.size, SEARCH_DEEP.p) };
+      out.next = { u: out.more.u ? served.u.size : 'done', p: out.more.p ? served.p.size : 'done', sid: served.sid };
+      out.deepest = (!noU && served.u.size >= SEARCH_DEEP.u && (rankedU.length > nU || capped.u)) || (!noP && served.p.size >= SEARCH_DEEP.p && (rankedP.length > nP || capped.p));
+    }
+    if (!deep && !noU && appWords.length && !named.length) {
       const hid = await born.idOf(q, 'HiddenApp').catch(() => 0), hidden = new Set(hid ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL`, [hid, pub.INCLUDE])).map(x => Number(x.user_out)) : []);
       const apps = await q(`SELECT u.id, u.handle, u.name, u.cover, u.bio FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL`, [APPS_HOME, pub.INCLUDE]);
       out.apps = apps.filter(u => !hidden.has(Number(u.id)) && appWords.every(w => (u.handle + ' ' + (u.name || '')).toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, '').includes(w)))
@@ -7290,7 +7333,7 @@ http.createServer(async (req, res) => {
               app: user('API'), lists: { endpoints: user('APIEndpoints'), scopes: user('APIScopes'), cases: user('APIUseCases'), keys: user('APIKeys') },
               endpoints: apiv1.listing(d.where, n), needs: Object.fromEntries(Object.entries(apiv1.NEEDS).map(([k, w]) => [k, n(w).name])),
               scopes: apiv1.ordered(apiv1.SCOPES, n, x => x[1]).map(([key, h]) => ({ ...user(h), key })), cases: apiv1.ordered(apiv1.CASES, n, x => x[0]).map(([h]) => user(h)) }; })()
-        : name === 'search' ? await api.search(site, arg('q'), me, arg('full') === '1' ? 'page' : false) : undefined;      // ('page': the search page, whose cards show the posts each leads on to)
+        : name === 'search' ? await api.search(site, arg('q'), me, arg('full') === '1' ? 'page' : false, { u: arg('uf'), p: arg('pf'), sid: arg('sid') }) : undefined;      // ('page': the search page, whose cards show the posts each leads on to)
       return out === undefined ? json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") }) : out === null ? json(res, 404, { error: Sx('SayNotFound', "Not found") }) : json(res, 200, out);
     }
     // a visitor who opens an app that is for members goes straight to the sign-in page, which brings them back here after
