@@ -43,7 +43,8 @@
     if (!r || !r.ok) return appHead('Payroll') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
     if (r.preparing) { setTimeout(() => { if (route()[0] === 'payroll') render(); }, 5000); return appHead('Payroll') + '<p class="pad dim">' + Hx('SayPayrollIsBeingPreparedTryAgainInAMinute5aza', "Payroll is being prepared. Try again in a minute") + '</p>'; }
     if (r.none) return appHead('Payroll') + empty(Tx('SayNoPayrollOfYoursYet', "No payroll of yours yet"), Tx('SayYourPayrollIsHereOnceYouAreOneOfThePeopleOfA3qox', "Your payroll is here once you are one of the people of a project whose payroll is set. Ask whoever runs your team to add you to it in Projects."));
-    const head = (r.projects.length > 1 ? '<p class="pfchips prps" role="group" aria-label="' + Hx('SayProject', "Project") + '">' + r.projects.map(x => '<a data-keep class="pfchip' + (x.handle === r.project.handle ? ' on' : '') + '" href="' + esc(prUrl({ project: x })) + '"' + (x.handle === r.project.handle ? ' aria-pressed="true"' : '') + '>' + esc(x.name) + '</a>').join('') + '</p>' : '')
+    const head = (r.projects.length > 6 ? '<label class="prpick prps"><span>' + Hx('SayProject', "Project") + '</span><select data-prproj>' + r.projects.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.project.handle ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>'
+      : r.projects.length > 1 ? '<p class="pfchips prps" role="group" aria-label="' + Hx('SayProject', "Project") + '">' + r.projects.map(x => '<a data-keep class="pfchip' + (x.handle === r.project.handle ? ' on' : '') + '" href="' + esc(prUrl({ project: x })) + '"' + (x.handle === r.project.handle ? ' aria-pressed="true"' : '') + '>' + esc(x.name) + '</a>').join('') + '</p>' : '')
       + '<div class="prtop"><h2>' + esc(r.project.name) + '</h2><span class="dim">' + (r.currency ? esc(r.currency.name) + ' (' + esc(r.currency.code) + ')' : '') + (r.settings.saved ? (r.currency ? ' · ' : '') + esc(PR_FREQ()[r.settings.freq] || '') : '') + '</span></div>';
     if (ex.open || at.get('add') === '1') setTimeout(() => { if (r.canAdd && $('prrbform')) exOpen(r.project.handle); }, 0);
     return appHead('Payroll') + '<div class="pf pr prme" data-prproject="' + esc(r.project.handle) + '">' + head + (r.runs ? prTabs() : '') + prHistory(r) + prReimb(r) + '</div>';
@@ -182,7 +183,7 @@
     const freq = e.target.closest('[data-prsettings] select[name="freq"]');
     if (freq) { const f = freq.value, k = f === 'weekly' || f === 'biweekly' ? 'weeks' : f; for (const l of box.querySelectorAll('[data-prfor]')) l.hidden = l.dataset.prfor !== k; return; }
     const proj = e.target.closest('[data-prproj]');
-    if (proj) { history.pushState(null, '', urlOf('payroll') + '?project=' + encodeURIComponent(proj.value) + '&tab=' + pr.tab); return render(); }
+    if (proj) { history.pushState(null, '', urlOf('payroll') + '?project=' + encodeURIComponent(proj.value) + (pr.tab && pr.tab !== 'mine' ? '&tab=' + pr.tab : '')); return render(); }
     const period = e.target.closest('[data-prperiod]');
     if (period) { const a = new URLSearchParams(location.search); a.set('start', period.value); a.set('tab', 'tasks'); history.replaceState(null, '', location.pathname + '?' + a); return render(); }
     const rate = e.target.closest('[data-prrate]'), rent = e.target.closest('[data-prrent]'), el = rate || rent; if (!el) return;

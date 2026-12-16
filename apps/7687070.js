@@ -350,14 +350,18 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
     if (!me) return { signin: true };
     const k = await ids();
     if (!ready(k)) return { ok: true, preparing: true };
-    const all = await pms.workspaces(me), set = new Set((await q(`SELECT DISTINCT user_in FROM mench.links WHERE type = $1 AND post_in IS NULL AND post_out IS NULL`, [k.PayrollFrequency])).map(r => N(r.user_in)));
-    const read = (await Promise.all(all.list.filter(x => !x.personal).map(w => pms.project(me, w.handle).catch(() => null)))).filter(p => p && p.ok);
-    const isIn = p => p.members.some(m => N(m.id) === me.id);
-    // those whose payroll is set, that they are one of the people of or run; none such, those they run, so the project's own tabs are there to set one
-    const withPay = read.filter(p => set.has(N(p.project.id)) && (p.runs || isIn(p))).sort((a, b) => isIn(b) - isIn(a));
-    const mine = withPay.length ? withPay : read.filter(p => p.runs);
+    // which projects to offer is said by the list of the member's projects alone (who runs each, its people, how many
+    // connections it has): only the one shown is read in full
+    const all = (await pms.workspaces(me)).list.filter(x => !x.personal), set = new Set((await q(`SELECT DISTINCT user_in FROM mench.links WHERE type = $1 AND post_in IS NULL AND post_out IS NULL`, [k.PayrollFrequency])).map(r => N(r.user_in)));
+    const idOf = new Map(all.length ? (await q(`SELECT id, lower(handle) AS h FROM mench.users WHERE lower(handle) = ANY($1)`, [all.map(x => x.handle.toLowerCase())])).map(r => [r.h, N(r.id)]) : []);
+    const isIn = w => (w.people || []).some(m => N(m.id) === me.id);
+    // those whose payroll is set, that they are one of the people of or run; none such, those they run (the most connections
+    // first), so the project's own tabs are there to set one
+    const withPay = all.filter(w => set.has(idOf.get(w.handle.toLowerCase())) && (w.runs || isIn(w))).sort((a, b) => isIn(b) - isIn(a));
+    const mine = withPay.length ? withPay : all.filter(w => w.runs).sort((a, b) => (N(b.connections) || 0) - (N(a.connections) || 0));
     if (!mine.length) return { ok: true, projects: [], none: true };
-    const want = String(query.project || '').replace(/^@/, '').toLowerCase(), p = mine.find(x => x.project.handle.toLowerCase() === want) || mine[0];
+    const want = String(query.project || '').replace(/^@/, '').toLowerCase(), pick = mine.find(x => x.handle.toLowerCase() === want) || mine[0];
+    const p = await pms.project(me, pick.handle);
     const by = runnersOf(p), saved = await settingsOf(k, p, by), sets = saved.freq ? saved : { ...saved, freq: 'semimonthly', pay: DEFAULT_PAY.semimonthly };
     const m = p.members.find(x => N(x.id) === me.id), person = m ? { id: me.id, handle: m.handle, name: m.name, cover: m.cover, kind: 'member', role: m.role } : null;
     const periods = await periodsOf(k, p, by), today = todayIn(now()), pages = Math.max(1, Math.ceil(periods.length / PER_PAGE));
@@ -372,7 +376,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
     const rbs = person ? await rb.mine(me, rk, currencies, { project: N(p.project.id), by: [...by], periods: periods.map(x => x.id) }) : [];
     // the payroll each reimbursement is paid back in: the period of the day it was written, by the project's settings (Vancouver time)
     for (const x of rbs) { const d = todayIn(Date.parse(x.time)), per = periodOf(sets, d); x.period = { start: per.start, end: per.end }; if (!x.currency && cur) x.currency = cur.code; }
-    return { ok: true, view: 'mine', projects: mine.map(x => ({ handle: x.project.handle, name: x.project.name, cover: x.project.cover, runs: !!x.runs })),
+    return { ok: true, view: 'mine', projects: mine.map(x => ({ handle: x.handle, name: x.name, runs: !!x.runs })),
       project: { handle: p.project.handle, name: p.project.name, cover: p.project.cover }, runs: !!p.runs, currency: cur, settings: { freq: sets.freq, saved: !!saved.freq },
       person: !!person, history: lines, page: at, pages, total: periods.length, perPage: PER_PAGE, today, reimbursements: rbs, canAdd: !!(person && cur && rk.expense) };
   }
