@@ -42,6 +42,7 @@ const KINDS = {
   licenses: 'total',        // Licenses: the share of the listings that count (Genie on, active and listed in the PMS) with a license, in percent (Shervin, 14 December 2026)
   expenses: 'total',        // Expenses: the expenses the member logged (Shervin, 16 December 2026, 12:28 am)
   supplyorders: 'total',    // Supply Orders: the orders the member placed (Shervin, 16 December 2026, 12:56 am)
+  unassign: 'total',        // Unassign: the reservations parked on a multi-unit the member reads (Shervin, 16 December 2026, 1:48 am)
   payroll: 'total',         // Payroll: the people of the first payroll the member runs whose settings are saved (Shervin, 14 December 2026, 4:37 pm)
   multicalendar: 'total',   // Multi Calendar: the guests staying now in the properties Genie is on for (Shervin, 13 December, 7:23 pm)
   channels: 'total',        // @Ratings (born @Channels): the rolling average, their last 100 ratings received out of 10, to one decimal (Shervin, 11 December); the page shows it as a share of a perfect 10, 8.1 as 81% (13 December)
@@ -86,6 +87,7 @@ const MEANS = {
   licenses: () => Sx('SayOfYourGenieListingsThatAreActiveAndListedInT5ryz', "Of your Genie listings that are active and listed in the PMS, the share with a license, in percent"),
   expenses: () => Sx('SayExpensesYouLogged', "Expenses you logged"),
   supplyorders: () => Sx('SaySupplyOrdersYouPlaced', "Supply orders you placed"),
+  unassign: () => Sx('SayReservationsParkedOnAMultiUnitWaitingForAUni2vpt', "Reservations parked on a multi-unit, waiting for a unit"),
   payroll: () => Sx('SayPeopleInYourPayroll', "People in your payroll"),
   multicalendar: () => Sx('SayGuestsStayingNowInThePropertiesGenieIsOnFor2pw1', "Guests staying now in the properties Genie is on for"),
   channels: () => Sx('SayAverageOfTheLast100RatingsOfYourGenieListing2788', "Average of the last 100 ratings of your Genie listings, out of 10"),

@@ -445,6 +445,37 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     rows.sort((a, b) => cmp(a.parent || a.t, b.parent || b.t) || (a.multi ? -1 : b.multi ? 1 : 0) || cmp(a.t, b.t));
     return { rows, checkouts: next ? booked : undefined };
   }
+  /* Unassign (Shervin, 16 December 2026, 1:48 am: "reservations that are explicitly assigned to the parent of multi-units,
+     which reservations should never be assigned to because they only should be assigned to the child units. If they are
+     assigned to the parent unit, that means they're parked there, waiting for them to be assigned to the child unit"):
+     every booking of the member's connections, still to come or under way (checking out today or later) and booked, that
+     names a multi-unit and none of its units. A booking given a unit names the unit too (the import ties a unit's booking
+     to its multi-unit as well), so naming the multi-unit alone is what parked means. `also`: bookings asked about by id,
+     each said as it stands now: parked, assigned (with its unit), cancelled, ended, or gone (no longer read). null while the
+     bookings are being read. */
+  async function parked(me, { wait = 8000, also = [] } = {}) {
+    const { st } = await begin(me);
+    if (!st) return { rows: [], also: new Map() };
+    if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
+    const today = vancouverDay(), parents = new Map();
+    for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) parents.set(p.id, (parents.get(p.id) || 0) + 1); }
+    const guestOf = o => { const g = (o.rel || []).map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests'); return o.f.GuestName || (g && g.f.FullName) || ''; };
+    const stand = o => {
+      const status = String((o.o.ReservationStatus || [])[0] || ''), out = day(o.f.CheckOutDate), ls = (o.rel || []).map(id => st.objs.get(id)).filter(x => x && x.kind === 'Listings');
+      const units = ls.filter(x => !parents.has(x.id)), multi = ls.find(x => parents.has(x.id)) || null;
+      const state = !isBooked(status) ? 'cancelled' : out && out < today ? 'ended' : multi && !units.length ? 'parked' : units.length ? 'assigned' : 'none';
+      return { id: o.id, h: o.handle, guest: guestOf(o), code: o.f.ConfirmationCode || '', in: day(o.f.CheckInDate), out, status: low(status), channel: String((o.o.Channels || [])[0] || ''),
+        guests: N(o.f.GuestsCount) || undefined, state, keepers: [...(o.keepers || [])].map(N),
+        multi: multi ? { id: multi.id, h: multi.handle, t: titleOf(multi) || multi.handle, units: parents.get(multi.id) } : null,
+        unit: units[0] ? { id: units[0].id, h: units[0].handle, t: titleOf(units[0]) || units[0].handle } : null };
+    };
+    const rows = [];
+    for (const o of st.objs.values()) if (o.kind === 'Reservations') { const x = stand(o); if (x.state === 'parked') rows.push(x); }
+    rows.sort((a, b) => (a.in || '').localeCompare(b.in || '') || a.h.localeCompare(b.h));
+    const told = new Map();
+    for (const id of also.map(N)) { const o = st.objs.get(id); told.set(id, o && o.kind === 'Reservations' ? stand(o) : { id, state: 'gone' }); }
+    return { rows, also: told };
+  }
   /* Task Mapper (Shervin, 15 December 2026, 7:39 am: "map all the tasks of the checkout cleaning jobs of all the reservations
      that have been imported by PMS connections that have Genie activated"; apps/7691979.js): every listing Genie is on for,
      with its cleaning fields, and every reservation of those listings, whatever its status or days, each under the listing
@@ -1717,6 +1748,6 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;

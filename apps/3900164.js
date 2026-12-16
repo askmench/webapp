@@ -2541,12 +2541,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
      that PMS is what the connection that brought it in wrote. `kind`: the part asked for (ListingCustomFields); where a PMS
      has no page of its own for it, the listing's page. Through the member's connections, own and shared.
      Gives Map(listing → { url, pms, connection, own: true where the PMS has a page for that part }). */
-  async function listingPages(me, kind, objIds) {
+  // `of`: the kind the objects are (a listing's page for a listing kind of page, as its custom fields; a booking's own page)
+  async function listingPages(me, kind, objIds, of = 'Listings') {
     const at = await ids(), out = new Map(); if (!me || !objIds.length || !at.pmsconnections) return out;
-    const all = await pmss(at), kindId = (await engine.ids()).kind.get('Listings'); if (!kindId) return out;
+    const all = await pmss(at), kindId = (await engine.ids()).kind.get(of); if (!kindId) return out;
     const own = await connectionsOf(me, at, all), conns = [...own, ...(await sharedWith(me, at, all)).filter(x => !own.some(o => o.id === x.id))];
     for (const c of conns) {
-      const ad = c.pms && c.pms.adapter, page = ad && ad.pages && (ad.pages[kind] || ad.pages.Listings); if (!page) continue;
+      const ad = c.pms && c.pms.adapter, page = ad && ad.pages && (ad.pages[kind] || (of === 'Listings' ? ad.pages.Listings : null)); if (!page) continue;
       const left = objIds.map(N).filter(id => !out.has(id)); if (!left.length) break;
       for (const r of await q(`SELECT l.user_out, l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.creator = $3 AND l.type = $4 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [kindId, left, c.id, INCLUDE])) {
         const id = String(r.value || '').split('\n')[0].trim(); if (id && !out.has(N(r.user_out))) out.set(N(r.user_out), { url: page(id), pms: c.pms.name, connection: c.handle, own: !!ad.pages[kind] });
@@ -2554,7 +2555,40 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     return out;
   }
-  return { customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, licenseFields, workspaces, workspaceDo, workspaceCount, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
+  /* Records read again from their PMS, now, and written as a call from it would be (Unassign; Shervin, 16 December 2026,
+     1:48 am: "tries to find the reservations on Guesty that are unassigned"): `objs` [{ id: the user it is on Mench, code:
+     a booking's confirmation code, which Guesty's list is narrowed by }], each read through a connection of the member's
+     that keeps it. What its PMS no longer gives is `gone`. A connection whose import is running is passed over: it reads
+     them itself. { read, changed, gone: [ids], skipped } */
+  async function reread(me, born, objs) {
+    const at = await ids(), out = { read: 0, changed: 0, gone: [], skipped: 0 };
+    if (!me || !objs.length || !at.pmsconnections) return out;
+    const all = await pmss(at), kindId = N((await engine.ids()).kind.get(born)); if (!kindId) return out;
+    if (!(await allowed(me, at))) return out;
+    const own = await connectionsOf(me, at, all), conns = [...own, ...(await sharedWith(me, at, all)).filter(x => !own.some(o => o.id === x.id))];
+    const want = new Map(objs.map(o => [N(o.id), o])), done = new Set();
+    for (const c of conns) {
+      const ad = c.pms && c.pms.adapter; if (!ad || !ad.one || !ad.one[born]) continue;
+      const left = [...want.keys()].filter(id => !done.has(id)); if (!left.length) break;
+      const rows = await q(`SELECT l.user_out, l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.creator = $3 AND l.type = $4 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [kindId, left, c.id, INCLUDE]);
+      if (!rows.length) continue;
+      const run = runs.get(c.id); if ((run && run.state === 'running') || changing.has(c.id)) { out.skipped += rows.length; continue; }
+      const { kinds } = await lastKinds(at, c); if (!kinds.some(k => k.born === born)) continue;
+      const client = await clientOf({ id: c.site }, { id: c.creator }, at, c), ctx = await ctxOf(c, client, kinds), kind = ad.kinds.find(k => k.born === born);
+      for (const r of rows) {
+        const id = N(r.user_out), pmsId = String(r.value || '').split('\n')[0].trim(), o = want.get(id) || {};
+        if (!pmsId || done.has(id)) continue;
+        done.add(id);
+        const raw = await ad.one[born](client, ctx, pmsId, { code: o.code || '' });
+        if (!raw) { out.gone.push(id); continue; }
+        const rec = kind ? kind.shape(raw, ctx) : null; if (!rec) continue;
+        const res = await writeOne(at, c, { id: c.creator }, born, [rec], kinds);
+        out.read++; if (res && res.chains) out.changed++;
+      }
+    }
+    return out;
+  }
+  return { customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

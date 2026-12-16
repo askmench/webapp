@@ -1,0 +1,216 @@
+// App 7703989 on mench.com: Unassign (@Unassign), as it was named on 16 December 2026.
+/* Unassign (Shervin, 16 December 2026, 1:48 am): "Create a new loop that runs every 1 hour. It looks for all the reservations
+   that I have connected and tries to find the reservations on Guesty that are unassigned, which could only happen to the
+   parent of multi-units ... reservations should never be assigned to [the parent] because they only should be assigned to
+   the child units. If they are assigned to the parent unit, that means they're parked there, waiting for them to be
+   assigned to the child unit. We want to have a new app called Unassign ... show all the unassigned reservations currently.
+   The loop every hour is also going to search explicitly to see if there are any reservations, and it's going to put them
+   in the unassigned, mapping them to unassigned ... If it's detecting anything, it's going to create a new task, and that
+   new task should be assigned to the administrator of that project to deal with that unassigned."
+
+   On the ledger:
+     @Unassigned      the list: each booking parked on a multi-unit is placed under it (an include link, written as whoever
+                      runs the check), and taken off (the link voided) once it is given a unit, cancelled, or over
+     a loop that references @Unassigned runs the check every time it runs (server.js, loopRun); its writer's
+                      reservations are the ones looked through
+     a task           one for each booking parked, given to the administrators of the project whose connection brought it
+                      in: it references the booking, its multi-unit and @Unassigned, is due the day the guest arrives, and
+                      answers the loop. Finished by the check once the booking has a unit; cancelled if it is cancelled
+                      or its stay ends while parked
+
+   The check, every run:
+     1. the writer's bookings, as the ledger holds them (Guesty tells Mench of a change within seconds, and every booking is
+        read whole every two hours): those still to come or under way that name a multi-unit and none of its units
+     2. each of those, and each already on the list, is read again from Guesty now (pms.reread), so what the list says is
+        what Guesty says at this moment, not what was last heard
+     3. the list is set to what that shows, and the tasks follow */
+'use strict';
+const Sx = require('../say');
+
+const N = Number;
+const INCLUDE = 4230, VOID = 44395, MENTION = 31835;
+const MOST = 300;                                     // bookings read again from their PMS in one run, at the most
+// words that came from a PMS (a guest's name, a listing's), made inert: a sign before a name keeps a zero-width space after
+// it, so no word of theirs becomes a reference in a task
+const inert = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
+// what became of a booking taken off the list, and what its task becomes: [the task's state, the comment]
+function closing(x) {
+  if (x.state === 'assigned') return ['Finished', Sx('SayAssignedItIsOnNowTheHourlyCheckTookItOffUnas1cti', "Assigned: it is on {} now. The hourly check took it off Unassigned.", x.unit ? inert(x.unit.t) : Sx('SayAUnit6ley', "a unit"))];
+  if (x.state === 'cancelled') return ['Cancelled', Sx('SayTheReservationIsNowSoThereIsNothingToAssign144c', "The reservation is {} now, so there is nothing to assign.", x.status || Sx('SayCancelled6u8f', "cancelled"))];
+  if (x.state === 'ended') return ['Cancelled', Sx('SayItsStayEndedOnWhileItWasStillOnTheMultiUnit6lfn', "Its stay ended on {} while it was still on the multi-unit.", x.out || '')];
+  return ['Cancelled', Sx('SayTheReservationIsNoLongerBroughtInFromItsPMS4h7f', "The reservation is no longer brought in from its PMS.")];
+}
+
+module.exports = ({ q, pool, pub, pms, portfolio, tasks, born, admins = new Set(), holds = async () => true, log = () => {} }) => {
+  const Say = pub.Say;
+  async function ids() { const k = await born.idsOf(q, ['Unassigned', 'todo', 'DueDate', 'Loops']); return { list: N(k.unassigned) || 0, todo: N(k.todo) || 0, due: N(k.duedate) || 0, loops: N(k.loops) || 0 }; }
+  const handleOf = async id => { const [r] = id ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [id]) : []; return r ? r.handle : ''; };
+
+  // the bookings on the list now: booking id → the link that places it
+  async function listed(k) {
+    return new Map((await q(`SELECT id, user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [k.list, INCLUDE])).map(r => [N(r.user_out), N(r.id)]));
+  }
+  // the task of each booking: the newest task of `me` that references the booking and @Unassigned, by booking id
+  async function tasksOf(k, me, bookingIds) {
+    if (!bookingIds.length || !k.todo) return new Map();
+    const rows = await q(`SELECT DISTINCT ON (b.user_in) b.user_in AS booking, p.hashtag FROM mench.posts p
+        JOIN mench.links b ON b.post_in = p.id AND b.type = $4 AND b.user_in = ANY($3::bigint[]) AND b.post_out IS NULL AND b.user_out IS NULL
+      WHERE p.body IS NOT NULL AND ($1::bigint = 0 OR p.creator = $1)
+        AND EXISTS (SELECT 1 FROM mench.links u WHERE u.post_in = p.id AND u.user_in = $2 AND u.post_out IS NULL AND u.user_out IS NULL)
+        AND EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = p.id AND t.user_in = $5 AND t.post_out IS NULL AND t.user_out IS NULL)
+      ORDER BY b.user_in, p.id DESC`, [me ? me.id : 0, k.list, bookingIds, MENTION, k.todo]);
+    return new Map(rows.map(r => [N(r.booking), r.hashtag]));
+  }
+  // the projects of the member, and who administers each: connection id → [{ project, admins: [{ id, handle }] }]
+  async function projectsByConnection(me) {
+    const all = await pms.workspaces(me), out = new Map();
+    const read = await Promise.all(all.list.filter(x => !x.personal).map(w => pms.project(me, w.handle).catch(() => null)));
+    for (const p of read) {
+      if (!p || !p.ok || !(p.connections || []).length) continue;
+      // its administrators: the members it makes administrators (and its maker); a project that names none is run by the
+      // site's administrators among its members; failing those, by whoever runs the check
+      let heads = (p.members || []).filter(m => m.role === 'admin' || m.role === 'maker');
+      if (!heads.length) heads = (p.members || []).filter(m => admins.has(N(m.id)));
+      if (!heads.length) heads = [{ id: me.id, handle: me.handle }];
+      const x = { project: { id: N(p.project.id), handle: p.project.handle, name: p.project.name }, admins: heads.map(m => ({ id: N(m.id), handle: m.handle })) };
+      for (const c of p.connections) for (const id of [c.id, ...(c.kin || [])].map(N)) { if (!out.has(id)) out.set(id, []); if (!out.get(id).some(y => y.project.id === x.project.id)) out.get(id).push(x); }
+    }
+    return out;
+  }
+  const whoFor = (byConn, x) => {
+    const ps = [...new Map(x.keepers.flatMap(c => byConn.get(N(c)) || []).map(p => [p.project.id, p])).values()];
+    return { projects: ps.map(p => p.project), admins: [...new Map(ps.flatMap(p => p.admins).map(a => [a.id, a])).values()] };
+  };
+
+  // The check: the list made to say what Guesty holds now, and the tasks kept with it. As `me`, for `me`'s bookings.
+  async function check(site, me, { loop = '' } = {}) {
+    const k = await ids(), report = { parked: 0, placed: [], taken: [], tasks: [], closed: [], reread: null, notes: [] };
+    if (!k.list) return { ...report, trouble: [Sx('SayUnassignedIsNotOnTheLedgerYet82sa', "@Unassigned is not on the ledger yet")] };
+    if (!(await holds(me.id))) return { ...report, trouble: [Sx('SayTheUnassignCheckIsForMembersWhoHoldTheSuperp8gd1', "The Unassign check is for members who hold the superpower of Ideation")] };
+    const on = await listed(k);
+    const first = await portfolio.parked(me, { wait: 90000, also: [...on.keys()] });
+    if (!first) return { ...report, trouble: [Sx('SayTheReservationsWereStillBeingReadTheNextRunL49z2', "the reservations were still being read: the next run looks again")] };
+    // 2. read again from Guesty now: those parked and those on the list, the soonest first
+    const ask = [...new Map([...first.rows, ...[...first.also.values()].filter(x => x.state !== 'gone')].map(x => [x.id, x])).values()]
+      .sort((a, b) => (a.in || '').localeCompare(b.in || '')).slice(0, MOST);
+    try { report.reread = await pms.reread(me, 'Reservations', ask.map(x => ({ id: x.id, code: x.code }))); }
+    catch (e) { report.notes.push(Sx('SayTheReservationsWereNotReadAgainFromTheirPMST388h', "the reservations were not read again from their PMS ({}): the ledger's copy was used", String(e && e.message || e).slice(0, 100))); }
+    const now = report.reread && report.reread.read ? await portfolio.parked(me, { wait: 30000, also: [...on.keys()] }) : first;
+    const at = now || first, gone = new Set((report.reread && report.reread.gone) || []);
+    const parked = at.rows.filter(x => !gone.has(x.id));
+    report.parked = parked.length;
+    // 3. the list: what is parked is placed under @Unassigned; what is on it and no longer parked is taken off
+    const byConn = await projectsByConnection(me), want = new Set(parked.map(x => x.id));
+    const off = [...on.entries()].filter(([id]) => !want.has(id)).map(([id, link]) => ({ link, x: gone.has(id) ? { id, state: 'gone' } : at.also.get(id) || { id, state: 'gone' } }));
+    const add = parked.filter(x => !on.has(x.id));
+    // a booking another member's check placed, and this member does not read, is theirs to take off
+    const mine = off.filter(o => o.x.state !== 'gone' || gone.has(o.x.id));
+    if (add.length || mine.length) {
+      const client = await pool.connect(), run = async (t, a) => (await client.query(t, a)).rows;
+      try {
+        await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+        for (const x of add) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, INCLUDE, k.list, x.id]); report.placed.push(x); }
+        for (const o of mine) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, o.link]); report.taken.push(o.x); }
+        await client.query('COMMIT');
+      } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    }
+    // the tasks: one for each booking parked that has none open; one taken off is finished or cancelled
+    const had = await tasksOf(k, me, [...new Set([...parked.map(x => x.id), ...report.taken.map(x => x.id)])]);
+    const stateOf = async tag => { const t = tag ? await tasks.one(site, me, tag).catch(() => null) : null; return t && t.hashtag ? (t.state || 'Pending') : ''; };
+    for (const x of report.taken) {
+      const tag = had.get(x.id), state = await stateOf(tag);
+      if (!tag || !state || ['Finished', 'Cancelled'].includes(state)) continue;
+      const [to, why] = closing(x);
+      try { await tasks.comment(site, me, { task: tag, text: why }); await tasks.setState(site, me, { task: tag, state: to }); report.closed.push({ hashtag: tag, state: to, booking: x.h || '' }); }
+      catch (e) { report.notes.push('#' + tag + ' was not ' + to.toLowerCase() + ': ' + String(e && e.message || e).slice(0, 100)); }
+    }
+    const fields = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[k.list, k.due].filter(Boolean)])).map(u => [N(u.id), u.handle]));
+    const listH = fields.get(k.list) || 'Unassigned', dueH = fields.get(k.due) || 'DueDate';
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' }).format(new Date());
+    const pages = await pms.listingPages(me, 'Reservations', parked.map(x => x.id), 'Reservations').catch(() => new Map());
+    for (const x of parked) {
+      const tag = had.get(x.id), state = await stateOf(tag);
+      if (tag && state && !['Finished', 'Cancelled'].includes(state)) continue;      // asked for already, and not done
+      const who = whoFor(byConn, x), guest = inert(x.guest) || x.code || Sx('SayAGuest', "A guest"), multi = inert(x.multi ? x.multi.t : '');
+      const page = pages.get(x.id);
+      const text = [Sx('SayAssignToAUnitOf9w8x', "Assign {} to a unit of {}", guest, multi),
+        Sx('SayIsBookedAtToButTheBookingIsHeldOnTheMultiUni275v', "{} ({}) is booked at {}, {} to {}, but the booking is held on the multi-unit itself rather than on one of its {} units. Give it a unit in {}: the hourly check then finishes this task.",
+          guest, x.code || Sx('SayNoCode582z', "no code"), multi, x.in || '?', x.out || '?', x.multi ? x.multi.units : '', page ? page.pms : 'its PMS'),
+        ...(page ? [page.url] : []), '',
+        '@' + x.h, ...(x.multi ? ['@' + x.multi.h] : []), '@' + listH, '@' + dueH + ' ' + (x.in && x.in > today ? x.in : today),
+        ...who.admins.map(a => '_@' + a.handle), ...(loop ? ['+#' + String(loop).replace(/^#/, '')] : [])].join('\n');
+      try {
+        const made = await tasks.create(site, me, { text, private: true, importing: true });
+        report.tasks.push({ hashtag: made.hashtag, booking: x.h, to: who.admins.map(a => a.handle), projects: who.projects.map(p => p.handle) });
+      } catch (e) { report.notes.push(Sx('SayNoTaskWasMadeFor66hw', "no task was made for {}: {}", x.code || x.h, String(e && e.message || e).slice(0, 100))); }
+    }
+    log('[unassign] member ' + me.id + ' checked: ' + parked.length + ' parked, ' + report.placed.length + ' placed, ' + report.taken.length + ' taken off, ' + report.tasks.length + ' tasks made, ' + report.closed.length + ' closed'
+      + (report.reread ? ', ' + report.reread.read + ' read again from the PMS (' + report.reread.changed + ' changed, ' + report.reread.gone.length + ' gone)' : ''));
+    return report;
+  }
+  // what a loop's run says of the check: found (something was placed, taken off, asked or closed) and trouble
+  async function loopRun(site, me, loop) {
+    try {
+      const r = await check(site, me, { loop: loop.hashtag });
+      if (r.trouble) return { found: [], trouble: r.trouble };
+      const found = [];
+      if (r.placed.length) found.push(r.placed.length + ' reservation' + (r.placed.length === 1 ? '' : 's') + ' parked on a multi-unit placed under @Unassigned: ' + r.placed.map(x => x.code || x.h).join(', '));
+      if (r.taken.length) found.push(r.taken.length + ' taken off @Unassigned: ' + r.taken.map(x => (x.code || x.h || x.id) + ' (' + x.state + ')').join(', '));
+      if (r.tasks.length) found.push(r.tasks.length + ' task' + (r.tasks.length === 1 ? '' : 's') + ' made: ' + r.tasks.map(t => '#' + t.hashtag).join(', '));
+      if (r.closed.length) found.push(r.closed.length + ' task' + (r.closed.length === 1 ? '' : 's') + ' closed: ' + r.closed.map(t => '#' + t.hashtag + ' ' + t.state.toLowerCase()).join(', '));
+      return { found, trouble: r.notes.slice(0, 6) };
+    } catch (e) { return { found: [], trouble: ['the unassigned reservations were not checked: ' + String(e && e.message || e).slice(0, 160)] }; }
+  }
+
+  // GET /api/unassign: the bookings on the list the member reads, each with its guest, dates, multi-unit, task and its PMS's page
+  async function page(me) {
+    if (!me) return { signin: true };
+    const k = await ids();
+    if (!k.list) return { ok: true, ready: false, rows: [] };
+    const on = await listed(k), keepers = new Set((await portfolio.keepersOf(me)).map(N));
+    const seen = await portfolio.parked(me, { wait: 8000, also: [...on.keys()] });
+    if (!seen) return { ok: true, ready: true, loading: true, rows: [], loops: await loopsOf(k) };
+    const rows = [...on.keys()].map(id => seen.also.get(id)).filter(x => x && x.state !== 'gone' && x.keepers.some(c => keepers.has(c)));
+    const when = new Map((await q(`SELECT l.user_out, c.time, l.creator FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.id = ANY($1::bigint[])`, [rows.map(x => on.get(x.id))])).map(r => [N(r.user_out), r.time]));
+    const tks = await tasksOf(k, null, rows.map(x => x.id)), pages = await pms.listingPages(me, 'Reservations', rows.map(x => x.id), 'Reservations').catch(() => new Map());
+    const states = new Map(await Promise.all([...new Set(tks.values())].map(async tag => { const t = await tasks.one(null, me, tag).catch(() => null); return [tag, t && t.hashtag ? { state: t.state || 'Pending', people: (t.people || []).map(p => p.name || p.handle).slice(0, 3) } : null]; })));
+    const out = rows.sort((a, b) => (a.in || '').localeCompare(b.in || '')).map(x => {
+      const tag = tks.get(x.id), t = tag ? states.get(tag) : null, pg = pages.get(x.id);
+      return { h: x.h, guest: x.guest, code: x.code, in: x.in, out: x.out, status: x.status, channel: x.channel, guests: x.guests, state: x.state, multi: x.multi, unit: x.unit,
+        since: when.get(x.id) || null, task: tag && t ? { hashtag: tag, ...t } : null, pms: pg ? { url: pg.url, name: pg.pms } : null };
+    });
+    // bookings parked now that the list does not hold yet (between two runs of the loop): said apart, so the page never hides one
+    const waiting = seen.rows.filter(x => !on.has(x.id) && x.keepers.some(c => keepers.has(c))).map(x => ({ h: x.h, guest: x.guest, code: x.code, in: x.in, out: x.out, multi: x.multi }));
+    return { ok: true, ready: true, rows: out, waiting, loops: await loopsOf(k), may: await holds(me.id) };
+  }
+  // the loops that keep the list: each with when it last ran and what that run came to
+  async function loopsOf(k) {
+    const run = N(await born.idOf(q, 'LoopRun').catch(() => 0));
+    const rows = await q(`SELECT p.id, p.hashtag, (SELECT l.value FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $2 AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 1) AS every
+      FROM mench.posts p WHERE p.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links u WHERE u.post_in = p.id AND u.user_in = $1 AND u.post_out IS NULL AND u.user_out IS NULL)
+        AND EXISTS (SELECT 1 FROM mench.links s WHERE s.post_in = p.id AND s.user_in = $2 AND s.post_out IS NULL) ORDER BY p.id LIMIT 5`, [k.list, k.loops]);
+    return Promise.all(rows.map(async r => {
+      const [last] = run ? await q(`SELECT c.time, l.value FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id DESC LIMIT 1`, [r.id, run]) : [];
+      return { hashtag: r.hashtag, every: r.every || '', last: last ? { time: last.time, said: String(last.value || '').slice(0, 300) } : null };
+    }));
+  }
+  // POST /api/unassign { do: 'check' }: the check, now, by hand
+  async function act(site, me, body = {}) {
+    if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
+    if (body.do !== 'check') throw new Say(Sx('SayUnknownAction', "Unknown action"));
+    const r = await check(site, me);
+    if (r.trouble) throw new Say(r.trouble[0]);
+    return { ok: true, parked: r.parked, placed: r.placed.length, taken: r.taken.length, tasks: r.tasks.length, closed: r.closed.length, notes: r.notes };
+  }
+  // the number beside it in a menu: the bookings on the list the member reads
+  async function count(me) {
+    if (!me) return 0;
+    const k = await ids(); if (!k.list) return 0;
+    const keepers = (await portfolio.keepersOf(me)).map(N); if (!keepers.length) return 0;
+    const [r] = await q(`SELECT count(*) AS n FROM mench.links u WHERE u.user_in = $1 AND u.type = $2 AND u.user_out IS NOT NULL AND u.post_in IS NULL AND u.post_out IS NULL
+      AND EXISTS (SELECT 1 FROM mench.links c WHERE c.user_out = u.user_out AND c.creator = ANY($3::bigint[]) AND c.post_in IS NULL AND c.post_out IS NULL)`, [k.list, INCLUDE, keepers]);
+    return N(r.n);
+  }
+  return { check, loopRun, page, act, count };
+};
+Object.assign(module.exports, { inert, closing, MOST });

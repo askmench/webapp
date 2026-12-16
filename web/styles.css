@@ -5118,3 +5118,27 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .spo .spobar .btn { margin-left: auto; min-width: 180px; }
 .spo > p.spoempty { margin: 4px 0 24px; padding: 0 16px; }
 @media (max-width: 690px) { .spo .spobar { bottom: calc(56px + env(safe-area-inset-bottom)); } }
+
+/* Unassign (Shervin, 16 December 2026, 1:48 am): the reservations parked on a multi-unit, one line each */
+.una .unahead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 14px 16px 10px; }
+.una .unahead p { margin: 0; flex: 1 1 260px; font-size: 14px; }
+.una .unahead small { font-size: 12.5px; }
+.una > .exsay { margin: 0 16px 8px; }
+.una .unalist { margin: 0 0 18px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.una .unarow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.2fr); gap: 4px 14px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.una .unarow.soon { box-shadow: 3px 0 0 #d97706 inset; }
+.una .unarow > button, .una .unadates { display: grid; min-width: 0; padding: 0; border: 0; background: none; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.una .unadates { cursor: default; }
+.una .unarow b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.una .unarow small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.una .unarow > button:hover b { text-decoration: underline; }
+.una .unaend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; justify-content: flex-end; min-width: 0; }
+.una .unaend > small { flex-basis: 100%; text-align: right; white-space: normal; }
+.una .unatask { display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; font-size: 12.5px; }
+.una .unast { padding: 2px 8px; border-radius: 10px; background: var(--soft); font-size: 12px; font-weight: 600; }
+.una .unast.s-pending { background: #fef3c7; color: #92400e; }
+.una .unast.s-working { background: #dbeafe; color: #1e40af; }
+.una .unast.s-finished { background: #dcfce7; color: #166534; }
+.una .unapms { font-size: 12.5px; color: var(--muted); text-decoration: none; }
+.una .unapms:hover { color: var(--ink); }
+@media (max-width: 760px) { .una .unarow { grid-template-columns: 1fr 1fr; } .una .unaend { justify-content: flex-start; } .una .unaend > small { text-align: left; } }
