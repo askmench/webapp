@@ -5421,3 +5421,14 @@ dialog.cxtdlg .fl small { display: block; }
 .dst { overflow-wrap: anywhere; } .dsp.kept .dst { color: var(--muted); }
 .dskept { flex: none; font-size: 13px; }
 @media (max-width: 560px) { .dsp label { grid-template-columns: 20px minmax(0, 1fr); } .dsk { grid-column: 2; } .dst { grid-column: 2; } }
+.maback { margin: 0 0 4px; } .maq { max-height: 120px; margin: 0 0 12px; }
+.mabar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+.maswitch { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.macols { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 12px; align-items: start; }
+.macol { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 10px; min-width: 0; } .macol.best { border-color: var(--blue); }
+.macol header { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .macol header b { overflow-wrap: anywhere; }
+.mast { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 8px 10px; background: var(--soft); border-radius: 10px; }
+.mast dt { font-size: 11.5px; color: var(--muted); } .mast dd { margin: 0; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.matext { font-size: 14.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto; }
+.macol footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+@media (max-width: 760px) { .macols { grid-template-columns: minmax(0, 1fr); } .mast { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

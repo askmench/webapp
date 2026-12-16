@@ -23,6 +23,7 @@
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const { BORN, idsOf } = require('./born');                      // users this file knows by name are found by the handles they were born with
+const arenaRules = require('./apps/7694832');      // Model Arena: what a model is told when a post asks for a review or a consensus
 const route = require('./apps/5705432'), harness = require('./harness'), outbound = require('./outbound'), guardRules = require('./guard'), ranking = require('./rank'), replying = require('./replies');      // the harness (Shervin, 10 December): @Auto's rules, and the users a member's choices are kept under
 
 const ASKED = 'asked, with their own key';                  // what the line that names the asker says, on every post of an answer
@@ -719,7 +720,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return (await q(`SELECT u.id, u.handle, ${BORN('u')} AS born, u.name, u.cover, u.bio, (l.user_in = $3) AS command FROM mench.links l JOIN mench.users u ON u.id = l.user_out
         WHERE l.type = $2 AND l.user_in = ANY($1::bigint[]) AND u.id <> $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY (l.user_in = $3), ${ledgerOrder.UNDER('l')}`, [[AI_APPS, list].filter(Boolean), INCLUDE, list]))
       .filter(u => !seen.has(N(u.id)) && seen.add(N(u.id)))
-      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', command: u.command === true || undefined, asks: harness.ASKS[u.born] || undefined, emails: u.born === harness.BORN.emails || undefined, beside: !!harness.ASKS[u.born] || u.born === harness.BORN.emails || undefined, all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, dflt: u.born === 'defaultai' || undefined, batch: u.born === harness.BORN.batch || undefined, team: u.born === harness.BORN.team || undefined, flow: u.born === harness.BORN.flow || undefined, sandbox: u.born === harness.BORN.sandbox || undefined, rank: u.born === harness.BORN.rank || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || given(u) }));
+      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', command: u.command === true || undefined, asks: harness.ASKS[u.born] || arenaRules.ASKS[u.born] || undefined, emails: u.born === harness.BORN.emails || undefined, beside: !!(harness.ASKS[u.born] || arenaRules.ASKS[u.born]) || u.born === harness.BORN.emails || undefined, all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, dflt: u.born === 'defaultai' || undefined, batch: u.born === harness.BORN.batch || undefined, team: u.born === harness.BORN.team || undefined, flow: u.born === harness.BORN.flow || undefined, sandbox: u.born === harness.BORN.sandbox || undefined, rank: u.born === harness.BORN.rank || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || given(u) }));
   }
   // The versions of an app, as the ledger lists them: the users under its list of versions (the user under the app whose
   // handle ends in "Versions"), in the list's order, newest first. Each answers as one model: the model id is the value of
@@ -2019,6 +2020,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       if (dfltApp) { const d = await features.defaultOf(me).catch(() => null);
         if (d) { add(d.app.id, d.model || LATEST); last.set(me.id + ':' + dfltApp.id, { ok: true, at: Date.now(), post: p.hashtag }); }
         else last.set(me.id + ':' + dfltApp.id, { ok: false, at: Date.now(), error: Sx('SayYouHaveNoDefaultAIYetConnectAnAIAppWithYourO85cj', "You have no default AI yet: connect an AI app with your own key and it becomes your default") }); } }
+    // Model Arena (apps/7694832.js): a post that references @AIReview or @AIConsensus asks the AI apps beside it to review or to
+    // sum up. The version whose answer it replies to is not asked for that (it would review itself) unless its app is
+    // referenced; with no AI app beside the command, the member's Default AI is asked
+    if (all.some(a => (a.asks === 'review' || a.asks === 'consensus') && refs.includes(a.id))) {
+      for (const v of named) if (replied.includes(N(v.id))) { const set = want.get(N(v.app)); if (set) { set.delete(String(v.name)); if (!set.size) want.delete(N(v.app)); } }
+      replied.length = 0;
+      if (!want.size) { const d = await features.defaultOf(me).catch(() => null); if (d) add(d.app.id, d.model || LATEST); }
+    }
     // Custom Agents (apps/7694826.js): a post that references an agent of its writer's, or replies to an answer written as one, is
     // answered by the agent's model, as the agent: told what it is for, the context that names it, and its notebook
     let agentAsked = null;
@@ -2724,6 +2733,25 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if ((w.why === 'deep' || w.why === 'quick') && asks.names && asks.names[w.why]) w.by = asks.names[w.why];      // the command, by the name the ledger gives it today
     return { w, need: route.needs(asks, { videos, admin: !!me.admin }), est: route.estimate(w.weight, chars + (N(extra) || 0), files.length), tree: tree ? tree.posts : 0 };
   }
+  // What a post that references @AIReview or @AIConsensus is told before its own words (apps/7694832.js): '' where it asks for
+  // neither, or where there is nothing to review or to weigh (it is then answered as any post is). A review is of the
+  // answer the post replies to; a consensus is of the answers given to the post it replies to, or to the post that one answered.
+  // Only answers written for this member are read, each as they may read it.
+  async function arenaTold(me, p) {
+    const asks = await askedBy(p.id); if (!asks.review && !asks.consensus) return '';
+    const forMe = `EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = b.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($4))`;
+    const [up] = await q(`SELECT b.id, b.hashtag, u.handle, ${forMe} AS answer FROM mench.links r JOIN mench.posts b ON b.id = r.post_out JOIN mench.users u ON u.id = b.creator
+      WHERE r.post_in = $1 AND r.type = $2 AND r.user_in IS NULL AND r.user_out IS NULL ORDER BY r.id LIMIT 1`, [p.id, REPLY, me.id, ASKS]);
+    if (!up) return '';
+    if (asks.consensus) {
+      const [above] = up.answer ? await q(`SELECT b.id, b.hashtag FROM mench.links r JOIN mench.posts b ON b.id = r.post_out WHERE r.post_in = $1 AND r.type = $2 AND r.user_in IS NULL AND r.user_out IS NULL ORDER BY r.id LIMIT 1`, [up.id, REPLY]) : [up], asked = above || up;
+      const rows = await q(`SELECT b.id, b.hashtag, b.body, b.creator, u.handle FROM mench.links r JOIN mench.posts b ON b.id = r.post_in JOIN mench.users u ON u.id = b.creator
+        WHERE r.post_out = $1 AND r.type = $2 AND r.user_in IS NULL AND r.user_out IS NULL AND ${forMe} AND b.id <> $5 ORDER BY b.id LIMIT $6`, [asked.id, REPLY, me.id, ASKS, p.id, arenaRules.MOST.answers]), list = [];
+      for (const r of rows) { const words = await readAs(r, me); if (words !== null) list.push({ hashtag: r.hashtag, by: r.handle, text: arenaRules.wordsOf(words) }); }
+      if (list.length >= 2) return arenaRules.consensusText(asked.hashtag, list);
+    }
+    return asks.review && up.answer ? arenaRules.reviewText({ hashtag: up.hashtag, by: up.handle }) : '';
+  }
   // What these posts ask of the model that answers them: the AI commands they reference (harness.js ASKS), each by what
   // apps/5705432.js is told of it. { deep, quick, web, draws, films, names: { deep: 'Deep Thinking', ... } }. A part of a team
   // and a step of a workflow are asked what their own post references and what the post above them does.
@@ -3036,11 +3064,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // the harness's context (brief.js): the instructions, skills, memory and knowledge of its member that apply to this post, found by fixed rules
     // answered as a custom agent (apps/7694826.js): what it is for and its notebook go before the post, and the context that names it is told
     const agent = via.agent || null, notebook = agent ? await agents.notebookOf(me, agent).catch(() => null) : null, role = agent ? agentRules.roleText(agent, notebook) : '';
+    // Model Arena (apps/7694832.js): a post that references @AIReview or @AIConsensus is told what that asks, and for a consensus the answers to weigh
+    const arenaSaid = await arenaTold(me, p).catch(e => { log('[ai] what a review or a consensus is told could not be read: ' + String(e && e.message).slice(0, 160)); return ''; });
+    if (arenaSaid && !via.got) { const word = never(arenaSaid); if (word) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, word, g.field('never')), guard: true }); await failedAt(site, me, p.id, app.id, h.model, g.born('never')); return; } }
     if (role && !via.got) { const word = never(role); if (word) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, word, g.field('never')), guard: true }); await failedAt(site, me, p.id, app.id, h.model, g.born('never')); return; } }
     const told = await toldFor(site, me, p, say(p.body), g, agent ? agent.id : 0);
     for (const id of told.ids) threadIds.add(id);
     for (const id of via.teamIds || []) threadIds.add(id);      // a team's lead may point to each part's answer
-    const question = (role ? role + '\n\n' : '') + 'The post, #' + p.hashtag + ' by @' + me.handle + ':\n' + say(p.body).slice(0, 8000)
+    const question = (role ? role + '\n\n' : '') + (arenaSaid ? arenaSaid + '\n\n' : '') + 'The post, #' + p.hashtag + ' by @' + me.handle + ':\n' + say(p.body).slice(0, 8000)
       + (tmSaid ? '\n\n' + tmSaid : '')
       + (thread.length ? '\n\nIt answers these posts, oldest first:\n\n' + thread.join('\n\n') : '')
       + (tree.text ? '\n\n' + tree.text : '')

@@ -1250,6 +1250,17 @@ Greenlit on 16 December 2026: the fourth of the twelve context features (`thread
 - **Theirs to rewrite:** in Context Hub, under Thread Memory, each conversation opens in a window with what is kept and what is pinned. Their own words become a post of theirs, limited to them, and stand until the next summary is due, which starts from them. Emptied, nothing is kept.
 - A memory is one member's own. Two members in one conversation each keep theirs, and neither is told the other's.
 
+### Model Arena, with AI Review and AI Consensus
+
+Greenlit on 16 December 2026: the ninth of the twelve context features (`apps/7694832.js`). At `/modelarena`.
+
+- **The arena** lists the posts two models or more answered for a member, and opens one side by side: each answer's words, tokens in and out, cost and seconds, and the star that picks the best. It asks no model and writes nothing: it reads the answers and what each took (`ai.traces`), and the star is `@BestAnswer`, the link AI Usage and `@Auto` read too.
+- **Names hidden:** a switch on the page shows the answers as "Answer A", "Answer B" in an order of their own (the same each time for one post, not the order they were written in) until the best is picked. The choice is kept in the member's browser, not on the ledger.
+- **`@AIReview`** (a user under `@AICommands`): referenced in a reply to an answer, the AI app referenced beside it reviews that answer in place of answering anew: what is right, what is wrong or unsupported, what is missing.
+- **`@AIConsensus`** (a user under `@AICommands`): referenced in a reply to a post several models answered, or to one of those answers, the AI app beside it is told every answer (eight at the most, 6,000 characters each, without their accounting lines) and writes where they agree, where they differ and which is best supported.
+- For both: with no AI app beside the command, the member's Default AI is asked. The model whose answer is replied to is not asked beside the command, unless its app is referenced. Where there is nothing to review or to weigh, the post is answered as any post is. They spend tokens as any answer does: asked by a post its member publishes, on their own key, within their budget and guardrails, written on the ledger with what it took. The buttons in the arena only open the writing window with the reference in place.
+- **Not built**, and the page says so: asking more models from the arena itself, and test sets with scorecards (not chosen).
+
 ### Distill
 
 Greenlit on 16 December 2026: the eighth of the twelve context features (`apps/7694817.js`). At `/distill`.
