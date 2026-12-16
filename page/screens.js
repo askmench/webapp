@@ -102,18 +102,6 @@
         + '<button type="button" class="sgbtn" data-sguide aria-expanded="false" aria-controls="xguide" aria-label="' + Hx('SayHowToSearch', "How to search") + '" title="' + Hx('SayHowToSearch', "How to search") + '">?</button></form>'
         + '<div id="xguide" hidden></div><div id="xstate" class="xstate" role="status" hidden></div><div id="xres" aria-live="polite">' + (idle ? searchGuide() : again ? xkept.html : xWaiting(text)) + '</div>';
     },
-    // Name Search: Mench as a name server. One box, three ways to ask (all, users, posts), and the screen in two halves
-    // that never change places: users on the left, posts on the right. Whatever is typed lands on one side, the other, or both.
-    async names() {
-      const at = new URLSearchParams(location.search), text = at.get('q') || '', kind = ['users', 'posts'].includes(at.get('kind')) ? at.get('kind') : 'all';
-      document.title = W('NameSearch') + ' | ' + SITE.name;
-      ready = () => { const box = $('nsq'); if (box && window.matchMedia('(pointer: fine)').matches) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } namesAsk(); };
-      const k = (key, label, pict) => '<button type="button" data-nsk="' + key + '" aria-pressed="' + (kind === key) + '">' + pict + '<span>' + esc(label) + '</span></button>';
-      return appHead('NameSearch') + '<div class="ns"><form class="nsbar" data-names role="search" onsubmit="return false">'
-        + '<input class="field" id="nsq" type="search" value="' + esc(text) + '" placeholder="' + Hx('SayTypeAName', "Type a name") + '" aria-label="' + Hx('SayANameToLookUp', "A name to look up") + '" maxlength="80" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">'
-        + '<div class="nsk" role="group" aria-label="' + Hx('SayLookAmong', "Look among") + '">' + k('all', Tx('SayAll', "All"), icon('search')) + k('users', W('users'), pic('users', 'at')) + k('posts', W('posts'), pic('posts', 'hashtag')) + '</div></form>'
-        + '<div class="nscols" id="nsres" aria-live="polite">' + namesHtml(nsKept.key === text + '|' + kind ? nsKept.r : {}) + '</div></div>';      // at once: what was read last for this name, or the two halves empty, filled in by namesAsk when the answer comes
-    },
     async suggest() { document.title = W('WhoToFollow') + ' | ' + SITE.name; ready = () => { if (sug.all) sugDraw(); else sugLoad(); sugPageMore(true); }; return appHead('WhoToFollow') + '<p class="note dim">' + esc((word('WhoToFollow') || {}).about || '') + '</p><section class="sugg page" id="suggpage"></section>'; },
     // AI Usage: what the member's own keys spent on AI answers, read back from the ledger (@InputTokens, @OutputTokens,
     // @AICost): the totals, then each app opening onto its versions, then each month.

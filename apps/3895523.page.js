@@ -259,7 +259,7 @@
         + pt(c('-word'), Tx('SayAMinusLeavesOutWhateverHoldsThatWord3oh0', "A minus leaves out whatever holds that word."))
         + pt(c('@name') + ' or ' + c('#name'), Tx('SayAtTheStartPeopleAndSourcesOnlyOrPostsOnly5x2t', "At the start: people and sources only, or posts only."))
         + pt(c(':@name') + ' ' + c(';@name') + ' ' + c(',@name') + ' ' + c('.@name'), Tx('SayOnlyWhatBelongsToAllOfTheseUsersToAnyOfThemT3dqq', "Only what belongs to all of these users, to any of them, to none of them, not to all of them: the people under them, and the posts that reference them or that they wrote. With {} the same four marks narrow to the posts joined to a post.", (c('#')))) + '</dl>'
-        + '<p class="row"><a class="btn line" href="' + urlOf('explore') + '">' + esc(W('Search')) + '</a><a class="btn line" href="' + urlOf('names') + '">' + esc(W('NameSearch')) + '</a></p>')
+        + '<p class="row"><a class="btn line" href="' + urlOf('explore') + '">' + esc(W('Search')) + '</a></p>')
       + sec('languages', Tx('SayLanguages', "Languages"),
         '<p>' + Hx('SayALanguageIsAUserTooTheLedgerListsOfThemUnder7pf1', "A language is a user too: the ledger lists {} of them under {}. English is assumed and is never written. A post in any other language references its language. Where its author did not, the reference is added before the post is written, so the ledger always says which language a post is in.", n(G.count), (c('@' + G.handle))) + '</p>'
         + '<dl class="pts">' + pt(Tx('SaySaidBesideTheTime', "Said beside the time"), Tx('SayAPostThatIsNotInEnglishShowsItsLanguageNextT34uf', "A post that is not in English shows its language next to when it was written, and the language's own page lists every post in it."))

@@ -32,11 +32,6 @@ const WANT = [
   { handle: 'pass', name: 'Pass', cover: 'far fa-key',
     bio: 'Signs a member in to an app that runs beside Mench: the address a member is sent through, and the key such an app checks the pass with.',
     under: ['apps', 'InputsNothing', 'HiddenApp'] },
-  // Mench is a name server: a handle names one user and a hashtag one post, everywhere. This app answers at once whether a
-  // name is taken. It is placed as @stats is: an app, featured, in the menus of a member and of a guest, on Mench's own site.
-  { handle: 'NameSearch', name: 'Name Search', cover: 'far fa-magnifying-glass-plus fa-sharp',
-    bio: 'Find out at once whether a name is free. Every user has one handle and every post one hashtag; type a name to see who holds it.',
-    under: ['apps', 'FeaturedApps', 'InputsNothing', 'MemberMenu', 'GuestMenu', 'MENCH'] },
   // Who to follow: a short list at the foot of the menu, and a page of its own. It starts with the AI apps (@AIApps), since
   // following one is how a member connects it with their own key; after those, the members most followed.
   // Recently Created (Shervin, 12 December 2026, 2:14 pm): the users and posts a member made, newest first. A short list at
@@ -1707,8 +1702,10 @@ const RETIRE = [
   // Shervin, 16 December 2026, 1:30 pm, ticking "6. App Store round two: remove Relaunch and Name Search" (first suggested
   // to him on 13 December). Relaunch was the briefing at /relaunch and /relaunch.md for whoever joins the work: About
   // (/about, /about.md, /llms.txt) and AGENTS.md say all of it since 15 December. Its page, its address and its file
-  // (apps/5701822.js) left with it.
-  ['Relaunch', 'Shervin']
+  // (apps/5701822.js) left with it. Name Search (5 December) answered whether a name is free as a handle and as a
+  // hashtag, on a page of its own: New Post and the window that makes or changes a user say so as a name is typed, and
+  // go on asking the same address (/api/names), so the page, its part (apps/3895627.page.js) and its user leave.
+  ['Relaunch', 'Shervin'], ['NameSearch', 'Shervin']
 ];
 const VOID = 44395;
 async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) {

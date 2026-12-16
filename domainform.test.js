@@ -48,14 +48,14 @@ t('no words of a step start a reference by mistake: an @ or a # stands only wher
   for (const p of all) {
     const words = p.text.split('\n').filter(l => !/^[@#][A-Za-z0-9]+$/.test(l)).join('\n');
     const refs = words.match(/[@#][A-Za-z0-9]/g) || [];
-    const meant = ['NameSearch', 'PMSImporter', 'Workspaces', 'VerifyWebsite'].filter(k => words.includes('@' + k));
+    const meant = ['Search', 'PMSImporter', 'Workspaces', 'VerifyWebsite'].filter(k => words.includes('@' + k));
     assert.strictEqual(refs.length, meant.length, p.hashtag + ': ' + words);
   }
 });
 t('a user the ledger lacks is not referenced: its words stand in its place', () => {
-  const some = f.posts(k => (['NameSearch', 'HomeTree'].includes(k) ? '' : k));
+  const some = f.posts(k => (['Search', 'HomeTree'].includes(k) ? '' : k));
   const handle = some.find(p => p.hashtag === 'ConnectDomainHandle').text, tree = some.find(p => p.hashtag === 'ConnectDomainHomeTree').text;
-  assert.ok(handle.includes('with Name Search.') && !handle.includes('@NameSearch'));
+  assert.ok(handle.includes('with Search.') && !handle.includes('@Search'));
   assert.ok(!tree.includes('@HomeTree') && tree.endsWith('#ConnectDomainEmail'));
 });
 t('nothing secret is asked: no step asks for a key, a password or a token', () => {
@@ -89,8 +89,8 @@ waits.push((async () => {
   assert.ok(name.includes('@LongText\n@Required\n@chaindomain'), name);
   assert.ok(w.published.find(o => o.hashtag === 'ConnectDomainEmail').text.includes('@EmailUs'), 'found by the handle it has, where it was written by hand');
   assert.ok(w.published.find(o => o.hashtag === 'ConnectDomainPayments').text.includes('in @Connectors'), 'an app under the name it has today');
-  assert.ok(!w.published.find(o => o.hashtag === 'ConnectDomainHandle').text.includes('@NameSearch'), 'a user the ledger lacks is words');
-  assert.ok(w.logs.some(l => /not referenced: .*@NameSearch/.test(l)));
+  assert.ok(!w.published.find(o => o.hashtag === 'ConnectDomainHandle').text.includes('@Search'), 'a user the ledger lacks is words');
+  assert.ok(w.logs.some(l => /not referenced: .*@Search/.test(l)));
   n++;
   w = ledger({ ever: true }); assert.strictEqual(await w.form.write({ id: 2738 }), 0); assert.strictEqual(w.published.length, 0, 'once only'); n++;
   w = ledger({ held: [{ tag: 'connectdomainlive', creator: 77 }] }); assert.strictEqual(await w.form.write({ id: 2738 }), 0); assert.strictEqual(w.published.length, 0, 'never over someone else\'s post'); n++;

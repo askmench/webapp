@@ -612,9 +612,9 @@ The same profile or post opened again within half an hour is the same visit. A m
 
 **Every load is a view of its app** (12 December). Each time a page arrives, or a window that is an app opens, the member's View App is written (`POST /api/seen` with `load`): once a load, so a page opened twice is two, and drawing the same page again is none. What the member opened there is the View User or View Post above, by the rule of a visit. A member can so have viewed a post, a user, an app, or any of these at once, and each of those chains says in its own `app` which app it was seen in: a post read in the feed is a View Post through Feed, the same post on its own page a View Post through Post. The pages the server draws itself (Logout, Pass, JSON) write theirs on the server. View App is under `@HiddenTransaction`, so the ledger page leaves it out until asked.
 
-## Name Search
+## Whether a name is free
 
-Mench is a name server: a handle names one user and a hashtag one post. The app `@NameSearch` (`/namesearch`, `GET /api/names?q=&kind=`) says at once whether a name is taken. One box at the top, three ways to ask (all, users, posts), and two halves that never change places: users on the left, posts on the right. Each half gives the verdict for the exact name, then the nearest taken names that contain it. A post behind a limit is named, since its hashtag is taken all the same, but its title is kept back.
+Mench is a name server: a handle names one user and a hashtag one post. `GET /api/names?q=&kind=` says whether a name is taken and gives the nearest taken names that contain it. New Post asks it for a hashtag, and the window that makes or changes a user asks it for a handle, as the name is typed. A post behind a limit is named, since its hashtag is taken all the same, but its title is kept back. Until 16 December 2026 the app `@NameSearch` (`/namesearch`) asked the same address on a page of its own; Shervin had the app removed that day, with Relaunch.
 
 ## All AI Agents: an agent with a key, and Mench inside an agent
 

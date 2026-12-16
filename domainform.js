@@ -27,7 +27,7 @@ const ROOT = 'ConnectYourDomain';
 // users known by id: the forms a step references, the list of domains and the ink of a bright home
 const IDS = { start: 4235, single: 6684, text: 6683, file: 7637, required: 28239, domains: 14870, blackFont: 30984 };
 // users known by the handle they were born with (or, written by hand on the old platform, the one they have)
-const BORN = ['HomeBackground', 'WebsiteFavIcon', 'HomePageTheme', 'HomeTree', 'EmailUs', 'CallUs', 'GoogleAnalyticsID', 'SocialProfiles', 'VerifyWebsite', 'NameSearch', 'PMSImporter', 'Workspaces'];
+const BORN = ['HomeBackground', 'WebsiteFavIcon', 'HomePageTheme', 'HomeTree', 'EmailUs', 'CallUs', 'GoogleAnalyticsID', 'SocialProfiles', 'VerifyWebsite', 'Search', 'PMSImporter', 'Workspaces'];
 
 // The steps, in the order a member meets them. Each: [hashtag, title, words, references, next]. `references` are keys of
 // IDS or BORN, each written on a line of its own; `next` the hashtags it leads to, in order (a choice offers them all).
@@ -40,7 +40,7 @@ const STEPS = [
   ['ConnectDomainOwnNo', 'Not yet', 'Buy it first at any registrar: Namecheap, Porkbun, Cloudflare and GoDaddy all work. Carry on here meanwhile; the records come at the end.', [], ['ConnectDomainName']],
   ['ConnectDomainName', '✍️ What is the domain?', 'Just the name, with nothing in front: mybrand.com, or shop.mybrand.com for a subdomain.', ['text', 'required', 'domains'], ['ConnectDomainSiteName']],
   ['ConnectDomainSiteName', '🏷️ What is your site called?', 'The name visitors see at the top of every page, written as you want it shown.', ['text', 'required'], ['ConnectDomainHandle']],
-  ['ConnectDomainHandle', '🔖 Which handle should your site go by?', 'The name of its profile on Mench: letters and digits, with at least one letter, like MyBrand. See that it is free with {NameSearch|Name Search}.', ['text'], ['ConnectDomainTagline']],
+  ['ConnectDomainHandle', '🔖 Which handle should your site go by?', 'The name of its profile on Mench: letters and digits, with at least one letter, like MyBrand. See that it is free with {Search|Search}.', ['text'], ['ConnectDomainTagline']],
   ['ConnectDomainTagline', '💬 Your tagline', 'One short line under your name that says what your site is about.', ['text'], ['ConnectDomainLogo']],
   ['ConnectDomainLogo', '🖼️ Upload your logo', 'A square picture works best. It is your site\'s picture everywhere and, unless you add one next, its tab icon.', ['file'], ['ConnectDomainFavicon']],
   ['ConnectDomainFavicon', '⭐ A separate tab icon?', 'Optional: a small square picture for the browser tab. Skip it to use your logo.', ['file', 'WebsiteFavIcon'], ['ConnectDomainBackground']],
