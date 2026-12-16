@@ -141,7 +141,7 @@ test('it is wired where it must be', () => {
   assert.ok(/req\.method === 'POST' && url === '\/api\/knowledgesources'/.test(server) && /readJson\(req, knowledge\.MOST\.body\)/.test(server));
   assert.ok(/if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) \{ req\.resume\(\); return json\(res, 401[^\n]*\n[^\n]*\n\s*const body = await readJson\(req, knowledge\.MOST\.body\)/.test(server), 'only a member signed in on the site');
   assert.ok(/name === 'knowledgesources' \? \(!me \|\| me\.viaKey \? \{ signin: true \}/.test(server));
-  assert.ok(/'CustomAgents', 'AgentNotebooks', 'KnowledgeSources'\], 'Shervin'\]\]/.test(server), 'taken off the list of what is being built');
+  assert.ok(/\['ContextBeingBuilt', \[[^\]]*'KnowledgeSources'[^\]]*\], 'Shervin'\]/.test(server), 'taken off the list of what is being built');
   assert.ok(JSON.parse(read('page/order.json')).includes('apps/7694820.page.js') && /knowledgesources: 'KnowledgeSources'/.test(read('page/start.js')));
   assert.ok(!/require\('https?'\)\.(get|request)\(/.test(read('apps/7694820.js').replace(/const ask = [\s\S]*?\n\s*const asked/, '')), 'no request leaves this file but through outbound.js (and the stand-in of a test)');
   assert.ok(/process\.env\.MENCH_DEV === '1' && !process\.env\.RENDER \? String\(process\.env\.KNOWLEDGE_STAND_IN/.test(read('apps/7694820.js')), 'the stand-in is for a developer\'s own machine only');
