@@ -14,6 +14,7 @@
      to show some indicator upon hover that's sortable"): a row of the menu or of the widgets is put in order by dragging
      it, and a grip at its left edge shows that when the pointer is on the row. Nothing is written until Save menu, which
      saves all of it; Reset to default (always there, 16 December 2026) gives back the site's apps and widgets, in its order. */
+  menuEdit = windowOnce(menuEdit);                          // it reads the menu before it opens: asked for once, behind the loading window (page/onewindow.js)
   async function menuEdit() {
     if (!ME) return go(loginFor());
     const [r, pn] = await Promise.all([ask('/api/mymenu').catch(() => null), get('/api/pins').catch(() => null)]);

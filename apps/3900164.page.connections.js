@@ -214,6 +214,7 @@
     else if (pmsLive.delete(key) && pmsHere()) render();      // an import just ended: the page is drawn again with what the connection now holds
   }
   // What a connection brought in of one kind, opened for its member: thirty at a time, each with every value it holds.
+  pmsBrowse = windowOnce(pmsBrowse);                        // read before its window opens (page/onewindow.js)
   async function pmsBrowse(handle, kind, skip, into) {
     const r = await ask('/api/pms/objects?connection=' + encodeURIComponent(handle) + '&kind=' + encodeURIComponent(kind) + '&skip=' + (skip || 0));
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayTheyCouldNotBeRead', "They could not be read"));
@@ -262,6 +263,7 @@
       + '<div class="pmsocct">' + [pms, tool, prices, booked].filter(Boolean).join('') + '</div>'
       + (tags.length ? '<div class="pmschips">' + tags.map(t => '<button type="button" class="pmschip" data-pmsocctag="' + esc(t.t) + '" title="' + esc(t.from) + '">' + icon('tag') + esc(t.t) + '</button>').join('') + '</div>' : '') + '</div></li>';
   }
+  pmsOccOpen = windowOnce(pmsOccOpen);
   async function pmsOccOpen(want, fresh) {
     pmsOcc = { tag: String(want.tag || '').trim(), syncing: want.syncing !== false };
     const r = await ask('/api/pms/occupancy?tag=' + encodeURIComponent(pmsOcc.tag) + '&syncing=' + (pmsOcc.syncing ? '1' : '0') + (fresh ? '&fresh=1' : ''));
@@ -300,6 +302,7 @@
   // the changes an administrator approved for it before, as the ledger keeps them: who, when and what
   const pmsChanged = list => !list || !list.length ? '' : '<details class="pmsph"><summary>' + pic('PMSPriceChanges', 'list-check') + '<span>' + esc(W('PMSPriceChanges')) + '</span><b>' + n(list.length) + '</b></summary>'
     + list.map(c => '<div class="pmsphi"><small>' + (c.by && c.by.handle ? '<a class="u" href="/@' + esc(c.by.handle) + '" data-glance="@' + esc(c.by.handle) + '">@' + esc(c.by.handle) + '</a> · ' : '') + pmsAgo(c.at) + '</small>' + c.lines.map(l => '<p>' + esc(l) + '</p>').join('') + '</div>').join('') + '</details>';
+  pmsSetOpen = windowOnce(pmsSetOpen);
   async function pmsSetOpen(conn, listing, title, kind, typed) {
     const r = await post('/api/pms/settings', { connection: conn, listing }).catch(() => null);
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayItsSettingsCouldNotBeAskedFor', "Its settings could not be asked for"));

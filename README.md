@@ -1078,6 +1078,15 @@ Shervin, 12 December 2026: "Apps are used for everything on Mench. Every single 
 - **Reading it back.** The ledger page shows the app on each chain (the field `@ChainApp`, Chain App) and filters by it: `GET /api/chains?app=<handle>`, or `app=0` for the chains with none. The index `chains_app` covers only chains that have one.
 - **A new view** needs three things and nothing else: a user under `@apps` (the registry writes it), its entry in `APP_VIEWS` in the page's code (`page/` and `apps/<id>.page.js`, joined by `pageparts.js`), and its state in `APP_STATE` in `server.js`. Its loads and its chains are then counted with no further code.
 
+### One window at a time, asked for once
+
+Asked on 16 December 2026: the Left Menu Editor took a few seconds to open, and pressed again meanwhile it opened several times.
+
+- `page/onewindow.js` holds the rule for every window over the page (each is a `<dialog>` shown with `showModal()`).
+- A window that reads from the server first (the Left Menu Editor, the user editor, changing a post, an AI app's connection, sorting followers, removing a user or a post, a rating, a connection's objects, occupancy and settings) shows the loading window, with its bar, the moment it is asked for. The page behind cannot be pressed meanwhile, and a second request is dropped.
+- A window shown while another is open closes the other. A confirmation, a choice or a window asked for from inside the open one stays above it, so answering it returns to where the member was.
+- The same window asked for twice is shown once.
+
 ### Context management on the About page
 
 Asked on 15 December 2026: every feature of context management, collectively referenced on the ledger and shown under a Context section of `/about`.

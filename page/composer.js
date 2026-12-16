@@ -218,6 +218,7 @@
   /* Drafts and scheduling (Shervin, 8 December). A new post can be kept for later or given a time to be published. Both
      are kept on the ledger, read by their writer alone; the list opens under the writing bar. */
   // (Drafts were taken out of the New Post window on 9 December, at Shervin's word: a post is written and published.)
+  composer = windowOnce(composer, o => !!(o && o.edit));    // a post to change is read before the window opens (page/onewindow.js)
   async function composer(o = {}) {
     if (!ME) return go(loginFor());
     if (o.edit) {

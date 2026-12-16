@@ -200,6 +200,15 @@ it in the joined order, and each line keeps the two spaces it begins with. A bro
 `web/app.js` no longer exists (15 December 2026). If a branch of yours changed it, put the change into the part that
 now holds those lines and delete the file; `layout.test.js` fails while it is there.
 
+### Opening a window over the page
+
+Every window is a `<dialog>` shown with `showModal()`, and `page/onewindow.js` keeps one rule for all of them: one window
+at a time, asked for once. A window shown while another is open closes the other, unless it was asked for from inside
+it (a confirmation or a step, which stays above it). A function that reads from the server before it shows its window
+is handed to `windowOnce` on the line above its declaration (`menuEdit = windowOnce(menuEdit);`): the press shows the
+loading window at once, and a second press while the first is on its way does nothing. Never show a window from a
+click after an `await` without it.
+
 ### Taking an app out of the shared files
 
 `server.js` and `page/screens.js` still hold much that belongs to single apps. Moving it is ordinary work, one app at

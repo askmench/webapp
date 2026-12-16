@@ -93,6 +93,7 @@
       return '<button type="button" class="rtbar' + (k === 10 ? ' hi' : k >= 8 ? ' mid' : ' lo') + '" data-rtbar="' + k + '"' + (v ? '' : ' disabled') + ' title="' + esc(said) + '" aria-label="' + esc(said) + '"><span class="rtbn">' + (v ? n(v) : '') + '</span><span class="rtbf" style="height:' + (v ? Math.max(4, Math.round(v / most * 100)) : 0) + '%"></span><span class="rtbk">' + k + '</span></button>'; }).join('') + '</div>';
   }
   // the ratings of one bar, in a window: the latest that count that got that rating, each opening as any rating does
+  rtBarOpen = windowOnce(rtBarOpen);                        // read before its window opens (page/onewindow.js)
   async function rtBarOpen(k) {
     let r = null; try { r = await ask('/api/channels' + rtQuery({ tab: 'ratings', min: String(k), max: String(k), below: '', pattern: '', feel: '', todo: '', skip: '' }) + '&inwindow=1'); } catch (e) { r = null; }
     if (!r || !r.rows) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
@@ -144,6 +145,7 @@
       : '<a class="btn small line" href="/' + tag + '" data-close>' + Hx('SayTask2qsu', "Task: {}", esc(W(st) || st)) + '</a>';
     return '<li class="rtt ' + (st === 'suggested' ? 'open' : st === 'dismissed' ? 'off' : 'made') + '"><b>' + esc(t.title) + '</b>' + (t.what ? '<p>' + esc(t.what) + '</p>' : '') + '<div class="rttd">' + (t.pattern ? rtChip({ ...t.pattern, feel: -1 }) : '') + '<span class="rttb">' + does + '</span></div></li>';
   }
+  rtOpen = windowOnce(rtOpen);
   async function rtOpen(tag) {
     let r = null; try { r = await ask('/api/channels/one?rating=' + encodeURIComponent(tag) + (rt.q.window ? '&window=' + rt.q.window : '')); } catch (e) { r = null; }
     if (!r || !r.rating) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));

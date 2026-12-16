@@ -30,6 +30,7 @@
     }
     toast(Tx('SayCopied9txl', "Copied {}", text));
   }
+  act = windowOnce(act, does => does === 'editUser' || does === 'removeUser' || does === 'removePost');      // these read before their window opens (page/onewindow.js)
   async function act(does, c) {
     if (does === 'copyHandle') return copyText('@' + String(c.user).replace(/^@/, ''));
     if (does === 'copyHashtag') return copyText('#' + String(c.post).replace(/^#/, ''));

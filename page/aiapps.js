@@ -6,6 +6,7 @@
   // The window of a member's connection to an AI app (Shervin, 10 December, 2:40 pm): with none, it makes one, a user they
   // name, with their key; with one, it is that connection's: the versions its key can use, a new key, its removal. Following
   // the app opens it with fresh set, offering a connection and asking for nothing: a follow keeps no key.
+  aiOpen = windowOnce(aiOpen);                              // it reads the app before it opens (page/onewindow.js)
   async function aiOpen(handle, fresh) {
     let u = null; try { u = await get('/api/user/' + encodeURIComponent(handle)); } catch (e) { /* said below */ }
     if (!u || !u.ai) return toast(Tx('SayIsNotAnAIApp07k4', "@{} is not an AI app", handle));

@@ -2,6 +2,7 @@
      follows a user, put in order by hand. The newest first, by
      name or by handle with one press, or row by row (drag, or the arrows); Save numbers them 1, 2, 3 ... on the ledger,
      and every list of them reads that order. Reset order makes them unsorted again: the newest first. */
+  sortFollowers = windowOnce(sortFollowers);                // it reads who follows before it opens (page/onewindow.js)
   async function sortFollowers(handle) {
     const r = await ask('/api/order/' + encodeURIComponent(handle)).catch(() => null);
     if (!r || r.error) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
