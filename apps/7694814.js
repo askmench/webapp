@@ -1,0 +1,149 @@
+// Context Hub (@ContextHub), with Context Costs (@ContextCosts): everything a member's AIs are told beyond the post they
+// answer, in one place, with what each item is, how large, who an answer that was told it may be read by, how often it
+// was told, what that cost, and a switch.
+//
+// Shervin, 15 December 2026, 8:59 am: "Mench becomes an ultimate middle app that can coordinate and manage context in the
+// best possible way". He chose both from a list the same morning, and greenlit building them on 16 December.
+//
+// Kept wholly on the ledger:
+//
+//   @ContextHub       the app (written with the rest of context management: contextmap.js). Placed under @apps here
+//   @ContextCosts     the part of its page that adds up what was told: its name is that part's title
+//   @AITold           a hidden type of link, a view: the member who asked, at a post an answer of theirs was told. Its
+//                     number is the answer's post; its value the characters told and, where the model that answered is
+//                     priced in US dollars, what they are taken to have cost at its input price: "1830 0.000412".
+//                     A part of a document is noted at the document. Written by ai.js as an answer is written
+//   @AIContextOff     a hidden type of link, a view: the member at a post of context they switched off. While it stands
+//                     the post is told to no AI that answers them (brief.js). Voided when they switch it on again
+//
+// What is listed, and what each layer is, is read with the same rules that choose what an answer is told (brief.js), so the
+// page cannot show an item that would not be told, or miss one that would. No AI is asked and no tokens are spent: a size
+// in tokens is the characters divided by four, and says so.
+'use strict';
+const Sx = require('../say');                                 // what the server says in its own words: each text a user on the ledger
+const N = Number;
+
+const TOLD = { handle: 'AITold', name: 'AI Told', cover: 'far fa-comment-dots', under: [['Views'], ['HiddenTransaction']],
+  bio: 'A post an AI answer was told beyond the post it answered: a link from the member who asked, at that post. Its number is the answer, its value the characters told and what they are taken to have cost at the answering model\'s input price. Context Hub adds these up. One of the hidden types.' };
+const OFF = { handle: 'AIContextOff', name: 'AI Context Off', cover: 'far fa-toggle-off', under: [['Views'], ['HiddenTransaction']],
+  bio: 'A post of AI context its member switched off in Context Hub: a link from the member at that post. While it stands, the post is told to no AI that answers them. One of the hidden types.' };
+const BORN = { hub: 'contexthub', costs: 'contextcosts', told: 'aitold', off: 'aicontextoff', building: 'contextbeingbuilt' };
+// what the ledger is asked to hold, in the shape registry.model() takes: written once, as @Shervin. (The app and the part
+// that counts are users already: they are placed where an app belongs.)
+const SPEC = { users: [{ ...TOLD }, { ...OFF }],
+  place: [['apps', 'ContextHub', null, null], ['InputsNothing', 'ContextHub', null, null], ['RequireMemberApps', 'ContextHub', null, null]] };
+const CHARS_A_TOKEN = 4;                                     // a size in tokens is said as about this many characters each: no model is asked to count
+const DAYS = 30;                                             // what was told is added up over the last thirty days
+const UNUSED_AFTER = 14;                                     // an item this many days old that was never told since counting began (as long ago) is said to be unused
+const tokensOf = chars => Math.ceil(N(chars || 0) / CHARS_A_TOKEN);
+
+/* The value of a told link: the characters, then the cost in US dollars where it is known. Pure. */
+const toldValue = (chars, perMillion) => { const c = Math.max(0, Math.round(N(chars) || 0)), p = N(perMillion);
+  return String(c) + (Number.isFinite(p) && p >= 0 && perMillion !== null && perMillion !== undefined ? ' ' + (tokensOf(c) * p / 1e6).toFixed(6) : ''); };
+const toldRead = value => { const [c, usd] = String(value || '').trim().split(/\s+/); const chars = N(c), cost = usd === undefined ? null : N(usd);
+  return { chars: Number.isFinite(chars) && chars >= 0 ? chars : 0, cost: cost !== null && Number.isFinite(cost) && cost >= 0 ? cost : null }; };
+/* What is worth a look about one item. Pure.
+     item   { on, chars, each (the most characters of it one answer is told), told (times in the stretch), age (days), same (another item says the same words) }
+     since  how many days ago counting began on this ledger (null where nothing was ever counted) */
+function flagsOf(item, since) {
+  const out = [];
+  if (item.each && item.chars > item.each) out.push('cut');                 // longer than one answer is told of it: the rest is never sent
+  if (item.same) out.push('repeated');
+  if (item.on && !item.told && since !== null && since >= UNUSED_AFTER && item.age >= UNUSED_AFTER) out.push('unused');
+  return out;
+}
+// the words of an item as they are compared to find two that say the same
+const sameKey = text => String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/* The part that reads and writes the ledger, handed what it needs from ai.js:
+     q, idsOf, write        a read, the ids of users by the handles they were born with, the writer's lock (one work at a time)
+     brief                  what an AI is told (brief.js): kinds, postsOf, read, limitsOf, offFor, MOST, SWITCHED
+     ANY, VOID              the type that limits a post to one member, and the type that takes a chain back
+     Say, Refuse            the two refusals */
+const hubOf = ({ q, idsOf, write, brief, ANY = 27984, VOID = 44395, Say, Refuse, log = () => {} }) => {
+  const ids = () => idsOf(q, Object.values(BORN));
+  const named = async id => id ? (await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.users WHERE id = $1`, [id]))[0] || null : null;
+
+  // What an answer was told, noted at each of those posts (ai.js, as the answer is written). `told`: what brief.gather
+  // handed the answer; `perMillion`: the answering model's input price in US dollars a million tokens, or null.
+  async function toldAt(site, me, answer, told, perMillion) {
+    const type = (await ids())[BORN.told]; if (!type || !me || !answer || !answer.id || !told || !told.used) return 0;
+    const at = new Map();                                    // the post noted → the characters told of it (the parts of one document together)
+    for (const list of Object.values(told.used)) for (const x of list) { const id = N(x.root && x.root.id ? x.root.id : x.id); if (id) at.set(id, (at.get(id) || 0) + N(x.sent || 0)); }
+    for (const [post, chars] of at) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, post, N(answer.id), toldValue(chars, perMillion)]);
+    return at.size;
+  }
+
+  // every item of context a member has, of every kind, each with where it came from: [{ kind, id, hashtag, text, title, from, by, creator }]
+  async function itemsOf(site, me) {
+    const K = await brief.kinds(), handles = Object.values(K).map(k => k.handle), out = [];
+    for (const [kind, k] of Object.entries(K)) {
+      const rows = await brief.postsOf(me, k, { site, workspaces: [] }, 300), lim = await brief.limitsOf(rows.map(r => r.id));
+      for (const x of await brief.read(me, rows, handles, lim)) out.push({ ...x, kind, kindUser: k, limits: lim.get(x.id) || '' });
+    }
+    return out;
+  }
+  // how often each post was told to an answer of this member's, and what that came to, over the stretch; and when counting began
+  async function toldOf(me, type) {
+    const by = new Map(); if (!type) return { by, since: null };
+    for (const r of await q(`SELECT l.post_out AS post, l.value, c.time, (c.time > now() - ($3 || ' days')::interval) AS lately FROM mench.links l JOIN mench.chains c ON c.id = l.id
+        WHERE l.type = $1 AND l.user_in = $2 AND l.post_out IS NOT NULL AND l.user_out IS NULL AND l.post_in IS NULL ORDER BY l.id`, [type, me.id, String(DAYS)])) {
+      const had = by.get(N(r.post)) || { told: 0, chars: 0, cost: 0, priced: 0, last: null }, v = toldRead(r.value);
+      had.last = r.time;
+      if (r.lately) { had.told++; had.chars += v.chars; if (v.cost !== null) { had.cost += v.cost; had.priced++; } }
+      by.set(N(r.post), had);
+    }
+    const [first] = await q(`SELECT min(c.time) AS t FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1`, [type]);
+    return { by, since: first && first.t ? Math.floor((Date.now() - new Date(first.t).getTime()) / 86400000) : null, sinceAt: first && first.t ? first.t : null };
+  }
+
+  // What the page shows a member: the app and the part that counts by their own names, the layers in order, and the sums.
+  async function page(site, me) {
+    const at = await ids(), hub = await named(at[BORN.hub]); if (!hub) return { ok: false, error: Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "Context Hub is not ready on this ledger yet") };
+    const items = await itemsOf(site, me), off = await brief.offFor(me), told = await toldOf(me, at[BORN.told]);
+    const born = items.length ? new Map((await q(`SELECT p.id, (SELECT min(c.time) FROM mench.chains c WHERE c.id = p.id) AS t FROM mench.posts p WHERE p.id = ANY($1::bigint[])`, [items.map(x => x.id)])).map(r => [N(r.id), r.t])) : new Map();
+    const seen = new Map(); for (const x of items) { const k = x.kind + ':' + sameKey(x.text); if (k.length > x.kind.length + 12) seen.set(k, (seen.get(k) || 0) + 1); }
+    const alone = ANY + ':' + me.id + ':';
+    const rows = items.map(x => {
+      const t = told.by.get(x.id) || { told: 0, chars: 0, cost: 0, priced: 0, last: null }, mine = brief.SWITCHED.has(x.from), on = !(mine && off.has(x.id)), each = (brief.MOST[x.kind] || {}).each || 0;
+      const made = born.get(x.id), age = made ? Math.floor((Date.now() - new Date(made).getTime()) / 86400000) : 0;
+      const row = { post: x.hashtag, title: x.title || x.hashtag, kind: x.kind, from: x.from, by: x.by, chars: x.text.length, tokens: tokensOf(x.text.length), each,
+        reads: !x.limits ? 'everyone' : x.limits === alone ? 'me' : 'some',      // who may read an answer that was told it: a limited item is told only for a post as limited
+        on, mine, told: t.told, toldTokens: tokensOf(t.chars), cost: t.priced ? Math.round(t.cost * 1e6) / 1e6 : null, last: t.last, age,
+        same: (seen.get(x.kind + ':' + sameKey(x.text)) || 0) > 1 };
+      row.flags = flagsOf(row, told.since);
+      return row;
+    });
+    const K = await brief.kinds(), kinds = [];
+    for (const [kind, k] of Object.entries(K)) { const u = await named(k.id); kinds.push({ kind, handle: k.handle, name: k.name, cover: u ? u.cover : '', about: u ? u.about : '', most: brief.MOST[kind] || {} }); }
+    const live = rows.filter(r => r.on);
+    return { ok: true, app: hub, costs: await named(at[BORN.costs]), days: DAYS, since: told.sinceAt || null, charsAToken: CHARS_A_TOKEN, kinds, rows,
+      totals: { items: rows.length, on: live.length, tokens: live.reduce((t, r) => t + r.tokens, 0), told: rows.reduce((t, r) => t + r.told, 0), toldTokens: rows.reduce((t, r) => t + r.toldTokens, 0),
+        cost: rows.some(r => r.cost !== null) ? Math.round(rows.reduce((t, r) => t + (r.cost || 0), 0) * 1e6) / 1e6 : null, flagged: rows.filter(r => r.flags.length).length } };
+  }
+
+  // A member switches one item off, or on again: { post: its hashtag, on }. Only what is theirs to switch.
+  async function set(site, me, body) {
+    if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const at = await ids(), type = at[BORN.off]; if (!type) throw new Say(Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "Context Hub is not ready on this ledger yet"));
+    const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80).toLowerCase(), on = !!(body && body.on);
+    const item = (await itemsOf(site, me)).find(x => String(x.hashtag).toLowerCase() === tag);
+    if (!item) throw new Say(Sx('SayThatIsNotAPostYourAIsAreTold7mru', "That is not a post your AIs are told"));
+    if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrAProjectSetsIsToldToEveryAnswe3hor', "What this site or a project sets is told to every answer here: it is not yours to switch off"));
+    return write(async run => {
+      const had = await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [type, me.id, item.id]);
+      if (on ? !had.length : had.length === 1) return { ok: true, chains: 0, post: item.hashtag, on };
+      for (const l of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]);
+      if (!on) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5)`, [site.id, me.id, type, me.id, item.id]);
+      log('member ' + me.id + ' switched a post of context ' + (on ? 'on' : 'off'));
+      return { ok: true, chains: had.length + (on ? 0 : 1), post: item.hashtag, on };
+    });
+  }
+  // how many items a member's AIs are told today: the number beside the app in the menu
+  async function count(me) { if (!me) return 0; const off = await brief.offFor(me), K = await brief.kinds(); let n = 0;
+    for (const k of Object.values(K)) n += (await brief.postsOf(me, k, { site: null, workspaces: [] }, 300)).filter(r => !(off.has(r.id) && brief.SWITCHED.has(r.from))).length;
+    return n; }
+  return { toldAt, page, set, count };
+};
+
+module.exports = Object.assign(hubOf, { SPEC, BORN, TOLD, OFF, DAYS, UNUSED_AFTER, CHARS_A_TOKEN, tokensOf, toldValue, toldRead, flagsOf, sameKey });

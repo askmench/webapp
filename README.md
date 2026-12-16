@@ -1216,6 +1216,17 @@ Asked by Shervin on 13 December 2026. Poll is no longer a form. While a new post
 
 Asked by Shervin on 13 December 2026. PayPal Pay and PayPal Invoice are offered in New Post only on a domain that has a PayPal connection of its own: one assigned to that domain's project on the Projects page, or one the site itself was set to use. A PayPal connection of the home site is not everyone's, as other connectors are. Where a domain has none, the forms menu says how to get them, a new post that references one is refused with the same words, and an invoice part walked there is held back and says so. `/site.json` says `paypal: true | false`.
 
+### Context Hub, with Context Costs
+
+Greenlit on 16 December 2026: two of the twelve context features chosen on 15 December (`apps/7694814.js`). At `/contexthub`.
+
+- **What it lists:** every post a member's AIs are told beyond the post they answer, read with the same rules that choose what an answer is told (`brief.js`): what the site sets, what is the member's own, what they saved from others, and what the packs they use lead to. Each row says its kind, its size, who may read an answer that was told it, how often it was told in the last 30 days, what that is taken to have cost, and when it was last told.
+- **`@AITold`**, a hidden type of link (a view): the member who asked, at a post an answer of theirs was told. Its number is the answer's post; its value the characters told and, where the answering model is priced in US dollars, the cost at its input price (`"1830 0.000412"`). Written by `ai.js` as the answer is written. A part of a document is noted at the document.
+- **`@AIContextOff`**, a hidden type of link (a view): the member at a post they switched off. While it stands, `brief.js` tells that post to no answer of theirs. Switching on voids it. Only their own posts, what they saved and what a pack leads to can be switched; what a site or a project sets cannot.
+- **Worth a look**, by fixed rules: cut short (longer than one answer is told of it), repeated (another item of the kind says the same words), unused (not told in 30 days, once counting has run 14 days and the item is 14 days old).
+- A size in tokens is the characters divided by four, and the page says so. No AI is asked and no token is spent.
+- Both came off `@ContextBeingBuilt` at the start that wrote them, so About no longer marks them "Being built".
+
 ### Default AI
 
 Asked on 13 December 2026, built on 16 December. `@DefaultAI` is a user under `@AIApps`, beside `@Auto`, and a hidden type of link (`apps/3895805.js`).

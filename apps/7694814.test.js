@@ -1,0 +1,48 @@
+// Context Hub with Context Costs (apps/7694814.js): the rules that need no ledger, and that it is wired where it must be.
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const H = require('./7694814');
+let passed = 0;
+const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
+
+test('everything is a user: two hidden types of view, and the app placed among the apps', () => {
+  assert.deepStrictEqual(H.SPEC.users.map(u => u.handle), ['AITold', 'AIContextOff']);
+  for (const u of H.SPEC.users) { assert.deepStrictEqual(u.under, [['Views'], ['HiddenTransaction']], u.handle + ' is a hidden type of link from a member to a post'); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover)); }
+  assert.ok(H.SPEC.place.some(([list, who]) => list === 'apps' && who === 'ContextHub'), 'Context Hub is an app');
+  assert.deepStrictEqual([H.BORN.told, H.BORN.off], ['aitold', 'aicontextoff']);
+});
+test('what a told link says: the characters, then the cost at the input price where there is one', () => {
+  assert.strictEqual(H.tokensOf(0), 0); assert.strictEqual(H.tokensOf(1), 1); assert.strictEqual(H.tokensOf(400), 100); assert.strictEqual(H.tokensOf(401), 101);
+  assert.strictEqual(H.toldValue(400, 3), '400 0.000300', '100 tokens at $3 a million');
+  assert.strictEqual(H.toldValue(400, null), '400', 'a model with no price in US dollars: the characters alone');
+  assert.strictEqual(H.toldValue(400, undefined), '400');
+  assert.strictEqual(H.toldValue(400, 0), '400 0.000000', 'a free model costs nothing, and says so');
+  assert.strictEqual(H.toldValue(-5, 3), '0 0.000000');
+  assert.deepStrictEqual(H.toldRead('400 0.000300'), { chars: 400, cost: 0.0003 });
+  assert.deepStrictEqual(H.toldRead('400'), { chars: 400, cost: null });
+  assert.deepStrictEqual(H.toldRead(''), { chars: 0, cost: null });
+  assert.deepStrictEqual(H.toldRead('abc def'), { chars: 0, cost: null }, 'a value that is no number counts for nothing');
+});
+test('what is worth a look: cut short, repeated, unused', () => {
+  const item = { on: true, chars: 100, each: 600, told: 0, age: 40, same: false };
+  assert.deepStrictEqual(H.flagsOf(item, 40), ['unused']);
+  assert.deepStrictEqual(H.flagsOf(item, null), [], 'nothing was ever counted: nothing is said to be unused');
+  assert.deepStrictEqual(H.flagsOf(item, 3), [], 'counting began three days ago: too soon to say');
+  assert.deepStrictEqual(H.flagsOf({ ...item, age: 2 }, 40), [], 'a new item is not unused yet');
+  assert.deepStrictEqual(H.flagsOf({ ...item, told: 1 }, 40), []);
+  assert.deepStrictEqual(H.flagsOf({ ...item, on: false }, 40), [], 'an item switched off is not told on purpose');
+  assert.deepStrictEqual(H.flagsOf({ ...item, chars: 601, told: 2 }, 40), ['cut']);
+  assert.deepStrictEqual(H.flagsOf({ ...item, same: true, told: 2 }, 40), ['repeated']);
+  assert.strictEqual(H.sameKey('  Reply in  British English! '), H.sameKey('reply in british english'));
+  assert.notStrictEqual(H.sameKey('Reply in British English'), H.sameKey('Reply in American English'));
+});
+test('it is wired where it must be', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ai = read('ai.js'), brief = read('brief.js'), server = read('server.js');
+  assert.ok(/await hub\.toldAt\(site, me, done, told, usd \? textPrice\.input : null\)/.test(ai), 'an answer notes what it was told as it is written');
+  assert.ok(/!\(off\.has\(r\.id\) && SWITCHED\.has\(r\.from\)\)/.test(brief), 'what a member switched off is told to no answer of theirs');
+  assert.ok(/const SWITCHED = new Set\(\['own', 'saved', 'pack'\]\)/.test(brief), 'and only what is theirs to switch: never what a site or a project sets');
+  assert.ok(/url === '\/api\/contexthub'/.test(server) && /name === 'contexthub' \? \(!me \|\| me\.viaKey \? \{ signin: true \}/.test(server), 'read and written by a member signed in on the site, never through a key');
+  assert.ok(JSON.parse(read('page/order.json')).includes('apps/7694814.page.js'));
+  assert.ok(/contexthub: 'ContextHub'/.test(read('page/start.js')));
+});
+if (!process.exitCode) console.log('contexthub: ' + passed + ' tests passed');
