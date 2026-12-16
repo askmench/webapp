@@ -92,7 +92,7 @@ function sources(root) {
 // app, and the part of the app it is when it is not the app's own module.
 const SERVER_ABOUT = { publish: 'writing a post', manage: 'managing', '3897375': 'tasks', social: 'likes, saves and follows', ai: 'AI apps', '44328': 'focus', media: 'photos and videos', profiles: 'profiles',
   '3900164': 'connectors', '3900164.pmsimport': 'connectors', '43017': 'connectors', '3904545': 'connectors', '3900164.pmsmodel': 'connectors', '3900164.connectors': 'connectors', '3901682': 'the API', mcp: 'AI agents', oauth: 'AI agents', '3467947': 'AI agents',
-  '3898351': 'notifications', '44349': 'the calendar', '3904955': 'test cases', '3904406.cron': 'loops', fonts: 'fonts and sizes', ranges: 'ranges of time', mail: 'email', leftmenu: 'the left menu', '5701822': 'the relaunch' };
+  '3898351': 'notifications', '44349': 'the calendar', '3904955': 'test cases', '3904406.cron': 'loops', fonts: 'fonts and sizes', ranges: 'ranges of time', mail: 'email', leftmenu: 'the left menu' };
 const serverPart = file => { const about = SERVER_ABOUT[String(file).replace(/^.*\//, '').replace(/\.js$/, '')]; return 'what the server answers' + (about ? ' about ' + about : ''); };
 function want(sources) {
   const lists = new Map(), words = new Map();

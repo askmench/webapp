@@ -89,7 +89,6 @@ module.exports = ({ about, T }) => {
           point('`/api/v1`', Sx('SayTheAPIItselfReadByAnyoneWrittenWithAKeyAMemb5e3g', "The API itself: read by anyone, written with a key a member makes at `/api`.")),
           point('`/mcp`', Sx('SayTheAPIAsToolsInsideAnAIAgentByTheModelContex7dwl', "The API as tools inside an AI agent, by the Model Context Protocol.")),
           point('`/a2a`', Sx('SayThisSiteAsAnAgentOtherAgentsCallByTheAgent2A20kr', "This site as an agent other agents call, by the Agent2Agent protocol.")),
-          point('`/relaunch.md`', Sx('SayABriefingForWhoeverJoinsTheWorkAPersonOrAnAI8sab', "A briefing for whoever joins the work, a person or an AI.")),
           point('`/fork.sql`', Sx('SayTheLedgerOfANewMenchTheSchemaAndTheBasicUser9jdn', "The ledger of a new Mench: the schema and the basic users, in one file."))] },
       { id: 'code', title: Sx('SayTheCode', "The code"),
         lead: Sx('SayMenchIsOpenSourceUnderTheAGPL30LicenceAtItIs9x2n', "Mench is open source under the AGPL-3.0 licence, at {}. It is plain Node.js and PostgreSQL, with no framework and no build step, so it can be read from top to bottom.", SOURCE),

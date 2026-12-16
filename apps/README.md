@@ -86,7 +86,6 @@ So:
 | 44350 | **Presentation** `@presentation`<br>an app of the App Store | `44350.page.js` its part of the page |
 | 3904545 | **PriceLabs** `@PriceLabs`<br>a pricing tool of Connectors | `3904545.js` how PriceLabs is asked (was `pricelabs.js`)<br>tests: `3904545.test.js` |
 | 5734145 | **Projects** `@Projects`, born `@Workspaces`<br>an app of the App Store | `5734145.page.js` its part of the page |
-| 5701822 | **Relaunch** `@Relaunch`<br>an app of the App Store | `5701822.js` the public page that brings a newcomer, human or AI, up to date (was `relaunch.js`)<br>`5701822.page.js` its part of the page |
 | 5700030 | **Render** `@Render`<br>a DevOps app of Connectors | `5700030.js` how Render is asked (was `render.js`)<br>tests: `5700030.test.js` |
 | 3900264 | **Reservations** `@Reservations`<br>an app of the App Store | `3900264.reserve.js` bookings made at a PMS from Mench (was `reserve.js`)<br>`3900264.page.js` its part of the page<br>`3900264.page.reserve.js` making a booking at the PMS<br>tests: `3900264.reserve.test.js` |
 | 3900252 | **Reviews** `@Reviews`, born `@Channels`<br>an app of the App Store | `3900252.ratings.js` ratings ranked by when they were received (was `ratings.js`)<br>`3900252.livepages.js` the live rating of each listing on each channel (was `livepages.js`)<br>`3900252.ratingsread.js` ratings read for what lies behind them (was `ratingsread.js`)<br>`3900252.page.js` its part of the page<br>tests: `3900252.ratings.test.js`, `3900252.livepages.test.js` |

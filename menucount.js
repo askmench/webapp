@@ -56,7 +56,7 @@ const KINDS = {
   testcases: 'new',         // the cases failing at the last run: an alert
   backgroundview: 'total',  // the background jobs the server runs (Shervin, 12 December, 4:47 pm). One that is late, stuck or failing fails a test case, and is an alert there
   whotofollow: null, moderation: null, history: null, stats: null, api: null, namesearch: null, feed: null, about: null, aiusage: null,
-  firststeps: null, relaunch: null, fork: null,
+  firststeps: null, fork: null,
   sourceduplicates: null, login: null, logout: null,
 };
 

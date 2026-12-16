@@ -3145,7 +3145,7 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .amseo table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .amseo th, .amseo td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
 
-/* Relaunch: the briefing */
+/* A page of plain reading: the Fork page (and Relaunch's briefing, until it left on 16 December 2026) */
 .relaunch { max-width: 760px; padding: 8px 20px 48px; line-height: 1.55; }
 .relaunch h1 { margin: 12px 0 8px; font-size: 24px; }
 .relaunch h2 { margin: 28px 0 8px; font-size: 18px; }

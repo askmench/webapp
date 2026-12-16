@@ -459,14 +459,6 @@ Who is an administrator is said on the ledger, not in a setting (Shervin, 12 Dec
   - **Not run in place.** No server reads a postfixed table. To run a fork, lift it into a database of its own: load `db/schema.sql` there, copy `mench.chains_<postfix>` into `mench.chains`, and run the statements of `CACHES` in `apps/5705313.js`. Checked on a test ledger: the code started on it, served the launch domain as its site, and the first administrator signed in with their email and was its administrator.
   - Nothing removes a fork: its four tables, its sequence and its functions are dropped by hand.
 
-## Relaunch: a briefing to share
-
-`@Relaunch` at `/relaunch` is one public page that brings an AI, or a person, joining the work up to date: what Mench is, the rules it is built by, how to read and write it (the API, `/mcp`, an AI app asked in a post), how private values are kept and who the server shows them to, what the connectors are and what a key cannot do in them, how to work on the code, and what is still open. It holds nothing private.
-
-- The same text is served as markdown at `/relaunch.md`, and inside the HTML of the page itself, so a reader that runs no script still gets it.
-- It is written when it is asked for (kept five minutes): the ledger's numbers, the last check of the chain, the commit that is running and the groups and apps of Connectors are read live.
-- Every line is a text of the site, a user on the ledger under `@Words` (`apps/5701822.js`): reword one there and the page says the new words.
-
 ## Background View
 
 `/backgroundview` is the app `@BackgroundView` (`apps/6172865.js`; Shervin, 12 December: "Enable logs for background jobs and perhaps create another app called Background View that allows visibility into background jobs for centralized monitoring and management"). What the server does by itself used to be a handful of timers, each set where it was first needed, and nothing said whether one had stopped. They are kept in one place now.

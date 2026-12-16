@@ -832,10 +832,6 @@ WANT.push(
   { handle: 'ChannelAccepts', name: 'Channel Takes Only', cover: 'far fa-filter', by: 'Shervin',
     bio: 'The room types a channel takes: a link from the channel to each room type it accepts. A listing whose room type is none of them is not applicable on that channel by itself, and its cell in the Channels grid shows N/A, unless a member says it is applicable. Vrbo takes only entire homes, so a private room is N/A there.',
     under: [['ListingChannels', 4], 'Follows'] },
-  // Shervin, 10 December, 1:05 am: one public page to share with an AI that joins the work (apps/5701822.js)
-  { handle: 'Relaunch', name: 'Relaunch', cover: 'far fa-rocket-launch', by: 'Shervin',
-    bio: 'A briefing for whoever joins the work, an AI or a person: what Mench is, the rules it is built by, how to read and write it, how private values are kept, what the connectors are and what is still open. Open to everyone, with nothing private in it. As plain text at /relaunch.md.',
-    under: ['apps', 'InputsNothing'] },
   // Shervin, 10 December, 1:05 pm and 4:20 pm: the fork, a basic Mench anyone can start their own from (apps/5705313.js)
   { handle: 'fork', name: 'Fork', cover: 'far fa-code-fork', by: 'Shervin',
     bio: 'Start a Mench of your own, on your own database and your own copy of the code: the open code on GitHub, and one file with the basic users every Mench needs, with their ids and names as they are here. No member, no post and no private value comes with it. Open to everyone.',
@@ -1503,7 +1499,6 @@ REWORD.push(
   ["APIKeys", "The keys members made for the Mench API. A key is never written here: only a sealed mark of it, by which the server knows the key when it is sent. Revoking a key voids its link.", "The keys members made for the Mench API. A key is never written here: only a fingerprint of it, by which the server knows the key when it is sent. Revoking a key voids its link."],
   ["Draft", "A post a member is still writing, or one set to be published later. A link at the member, with its words sealed so only they read them and, for a scheduled post, its time as the number; one of the hidden types.", "A post a member is still writing, or one set to be published later. A link at the member, with its words, which only they read, and, for a scheduled post, its time as the number; one of the hidden types."],
   ["Drafts", "Keep a post to finish later, or set the time it is published. Your drafts are sealed: only you read them.", "Keep a post to finish later, or set the time it is published. Your drafts are yours alone: only you read them."],
-  ["Relaunch", "A briefing for whoever joins the work, an AI or a person: what Mench is, the rules it is built by, how to read and write it, how private values are sealed, what the connectors are and what is still open. Open to everyone, with nothing private in it. As plain text at /relaunch.md.", "A briefing for whoever joins the work, an AI or a person: what Mench is, the rules it is built by, how to read and write it, how private values are kept, what the connectors are and what is still open. Open to everyone, with nothing private in it. As plain text at /relaunch.md."],
   ["PMSAPIKey", "A key a PMS gives an account for its API. It is sealed before it is written and never shown again.", "A key a PMS gives an account for its API. It is a private value: never shown again once it is written."],
   ["PMSAPISecret", "The private half that goes with an API key. It is sealed before it is written and never shown again.", "The private half that goes with an API key. It is a private value: never shown again once it is written."],
   ["PMSAccountID", "The number or code that names an account in a PMS. Sealed on the ledger like every other answer.", "The number or code that names an account in a PMS. A private value, like every other answer."],
@@ -1708,7 +1703,12 @@ const RETIRE = [
   // Shervin, 15 December 2026, 11:27 am: "there's a passkey option that does not really work. Entirely remove the passkey,
   // so we only have login with email and phone." The sign-in button, the profile's Passkeys entry and the type that kept
   // each member's passkey leave the ledger, with every passkey a member kept (the links written as that type)
-  ['PasskeySignIn', 'Shervin'], ['Passkeys', 'Shervin'], ['Passkey', 'Shervin']
+  ['PasskeySignIn', 'Shervin'], ['Passkeys', 'Shervin'], ['Passkey', 'Shervin'],
+  // Shervin, 16 December 2026, 1:30 pm, ticking "6. App Store round two: remove Relaunch and Name Search" (first suggested
+  // to him on 13 December). Relaunch was the briefing at /relaunch and /relaunch.md for whoever joins the work: About
+  // (/about, /about.md, /llms.txt) and AGENTS.md say all of it since 15 December. Its page, its address and its file
+  // (apps/5701822.js) left with it.
+  ['Relaunch', 'Shervin']
 ];
 const VOID = 44395;
 async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) {
