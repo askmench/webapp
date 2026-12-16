@@ -582,6 +582,12 @@ WANT.push(
   { handle: 'Expenses', name: 'Expenses', cover: 'far fa-receipt', by: 'Shervin',
     bio: 'Log an expense: the amount, in your project\'s currency, the property it was for among the listings Genie is on for, a title and a photo of the receipt. Each one is a post your project reads, and Payroll pays it back with the period it was written in.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  // Supply Orders (Shervin, 16 December 2026, 12:56 am): "a new @SupplyOrders app where it also maps to a post tree for Supply
+  // Orders that starts off by collecting the property from the list of Genie active properties. Then it gives two options
+  // for the order delivery: either today or upon the next checkout." The tree is #SupplyOrderForm (apps/<its id>.js)
+  { handle: 'SupplyOrders', name: 'Supply Orders', cover: 'far fa-box-open', by: 'Shervin',
+    bio: 'Place a supply order for a property Genie is on for: delivered today, within an hour or two, or at its next checkout, with how many of each item it needs and anything else written in. Its form is a tree of posts, #SupplyOrderForm, and each order is a post your project reads.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'PayrollNextPeriod', name: 'Next Payroll Period', cover: 'far fa-calendar-plus', by: 'Shervin',
     bio: 'Reference @PayrollNextPeriod in a loop: each run adds the payroll period that has begun for each project its writer runs whose payroll is set (or those its post names), once. What it adds answers the loop.',
     under: [['Loops', 5]] },
@@ -1208,6 +1214,9 @@ const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'Su
   ['TaskMapper', 'TalkToGenieAI', 'Follow', 'Shervin'], ['TaskMapper', 'Shervin', 'Follow', 'Shervin'],
   // Custom Fields (15 December 2026, 8:04 am: "pin this new app to the left menu of TalkToGenie")
   ['CustomFields', 'TalkToGenieAI', 'Follow', 'Shervin'], ['CustomFields', 'Shervin', 'Follow', 'Shervin'],
+  // Expenses and Supply Orders (16 December 2026, 12:56 am: "pin both supply orders and the expenses to the Superhost
+  // Management left menu"), and of Shervin's own
+  ...['Expenses', 'SupplyOrders'].flatMap(h => [[h, 'SuperhostManagement', 'Follow', 'Shervin'], [h, 'Shervin', 'Follow', 'Shervin']]),
   // Shervin, 13 December 2026, 10:37 pm: "VRBO only accepts entire house listings. If it's a private room in a homestay, that
   // listing does not qualify for VRBO." The channel (born @VRBO, named Vrbo) takes the room type an import named Entire
   // Home/Apt: a link of the type @ChannelAccepts from the channel to it. Where the room type was never imported, nothing is written.
