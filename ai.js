@@ -605,7 +605,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   const { Say } = pub;
   class Refuse extends Say {}
   // what an AI is told beyond the post it answers: its member's instructions, skills, memory and knowledge, each a post (brief.js)
-  const brief = require('./brief')({ q, pub, idsOf, LIMITS, openBody, admins, log });
+  const brief = require('./brief')({ q, pub, idsOf, LIMITS, openBody, admins, log, projects: async me => (pms && pms.projectsOf ? pms.projectsOf(me) : []) });
   // AI Features (apps/3895805.js; Shervin, 15 December 2026): what a member's connected AI does for them by itself, each a
   // user under @AIFeatures and a hidden type of link from the member to whoever does it for them, or to @AIFeatureOff
   // Context Hub (apps/7694814.js): what an answer was told is noted at each of those posts, and a member switches a post of context off

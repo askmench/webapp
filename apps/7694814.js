@@ -75,10 +75,12 @@ const hubOf = ({ q, idsOf, write, brief, ANY = 27984, VOID = 44395, Say, Refuse,
   }
 
   // every item of context a member has, of every kind, each with where it came from: [{ kind, id, hashtag, text, title, from, by, creator }]
-  async function itemsOf(site, me) {
+  // (`projects`: the projects the member belongs to. In an answer a project's context is told for a post that names the
+  // project; here every project of theirs is listed, since the page is about no one post)
+  async function itemsOf(site, me, projects = []) {
     const K = await brief.kinds(), handles = Object.values(K).map(k => k.handle), out = [];
     for (const [kind, k] of Object.entries(K)) {
-      const rows = await brief.postsOf(me, k, { site, workspaces: [] }, 300), lim = await brief.limitsOf(rows.map(r => r.id));
+      const rows = await brief.postsOf(me, k, { site, workspaces: [], projects }, 300), lim = await brief.limitsOf(rows.map(r => r.id));
       for (const x of await brief.read(me, rows, handles, lim)) out.push({ ...x, kind, kindUser: k, limits: lim.get(x.id) || '' });
     }
     return out;
@@ -100,7 +102,11 @@ const hubOf = ({ q, idsOf, write, brief, ANY = 27984, VOID = 44395, Say, Refuse,
   // What the page shows a member: the app and the part that counts by their own names, the layers in order, and the sums.
   async function page(site, me) {
     const at = await ids(), hub = await named(at[BORN.hub]); if (!hub) return { ok: false, error: Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "Context Hub is not ready on this ledger yet") };
-    const items = await itemsOf(site, me), off = await brief.offFor(me), told = await toldOf(me, at[BORN.told]);
+    const projects = await brief.projects(me).catch(() => []), items = await itemsOf(site, me, projects), off = await brief.offFor(me), told = await toldOf(me, at[BORN.told]);
+    // which of their own items name a project of theirs: shared with it where they run it (Project Context)
+    const ownIds = items.filter(x => x.from === 'own').map(x => x.id), sharedAt = new Map();
+    if (ownIds.length && projects.length) for (const r of await q(`SELECT DISTINCT post_in, user_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [ownIds, projects.map(p => N(p.id))])) {
+      const pr = projects.find(p => N(p.id) === N(r.user_in)); if (pr) sharedAt.set(N(r.post_in), [...(sharedAt.get(N(r.post_in)) || []), { handle: pr.handle, name: pr.name, runs: !!pr.runs }]); }
     const born = items.length ? new Map((await q(`SELECT p.id, (SELECT min(c.time) FROM mench.chains c WHERE c.id = p.id) AS t FROM mench.posts p WHERE p.id = ANY($1::bigint[])`, [items.map(x => x.id)])).map(r => [N(r.id), r.t])) : new Map();
     const seen = new Map(); for (const x of items) { const k = x.kind + ':' + sameKey(x.text); if (k.length > x.kind.length + 12) seen.set(k, (seen.get(k) || 0) + 1); }
     const alone = ANY + ':' + me.id + ':';
@@ -110,14 +116,16 @@ const hubOf = ({ q, idsOf, write, brief, ANY = 27984, VOID = 44395, Say, Refuse,
       const row = { post: x.hashtag, title: x.title || x.hashtag, kind: x.kind, from: x.from, by: x.by, chars: x.text.length, tokens: tokensOf(x.text.length), each,
         reads: !x.limits ? 'everyone' : x.limits === alone ? 'me' : 'some',      // who may read an answer that was told it: a limited item is told only for a post as limited
         on, mine, told: t.told, toldTokens: tokensOf(t.chars), cost: t.priced ? Math.round(t.cost * 1e6) / 1e6 : null, last: t.last, age,
-        same: (seen.get(x.kind + ':' + sameKey(x.text)) || 0) > 1 };
+        same: (seen.get(x.kind + ':' + sameKey(x.text)) || 0) > 1,
+        project: x.project ? { handle: x.project.handle, name: x.project.name } : undefined,      // set by this project, for its members
+        shared: sharedAt.get(x.id) || undefined };                                                 // their own item, naming these projects of theirs
       row.flags = flagsOf(row, told.since);
       return row;
     });
     const K = await brief.kinds(), kinds = [];
     for (const [kind, k] of Object.entries(K)) { const u = await named(k.id); kinds.push({ kind, handle: k.handle, name: k.name, cover: u ? u.cover : '', about: u ? u.about : '', most: brief.MOST[kind] || {} }); }
     const live = rows.filter(r => r.on);
-    return { ok: true, app: hub, costs: await named(at[BORN.costs]), days: DAYS, since: told.sinceAt || null, charsAToken: CHARS_A_TOKEN, kinds, rows,
+    return { ok: true, app: hub, costs: await named(at[BORN.costs]), projects: projects.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, runs: !!p.runs })), days: DAYS, since: told.sinceAt || null, charsAToken: CHARS_A_TOKEN, kinds, rows,
       totals: { items: rows.length, on: live.length, tokens: live.reduce((t, r) => t + r.tokens, 0), told: rows.reduce((t, r) => t + r.told, 0), toldTokens: rows.reduce((t, r) => t + r.toldTokens, 0),
         cost: rows.some(r => r.cost !== null) ? Math.round(rows.reduce((t, r) => t + (r.cost || 0), 0) * 1e6) / 1e6 : null, flagged: rows.filter(r => r.flags.length).length } };
   }
@@ -127,7 +135,7 @@ const hubOf = ({ q, idsOf, write, brief, ANY = 27984, VOID = 44395, Say, Refuse,
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids(), type = at[BORN.off]; if (!type) throw new Say(Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "Context Hub is not ready on this ledger yet"));
     const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80).toLowerCase(), on = !!(body && body.on);
-    const item = (await itemsOf(site, me)).find(x => String(x.hashtag).toLowerCase() === tag);
+    const item = (await itemsOf(site, me, await brief.projects(me).catch(() => []))).find(x => String(x.hashtag).toLowerCase() === tag);
     if (!item) throw new Say(Sx('SayThatIsNotAPostYourAIsAreTold7mru', "That is not a post your AIs are told"));
     if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrAProjectSetsIsToldToEveryAnswe3hor', "What this site or a project sets is told to every answer here: it is not yours to switch off"));
     return write(async run => {
@@ -140,8 +148,8 @@ const hubOf = ({ q, idsOf, write, brief, ANY = 27984, VOID = 44395, Say, Refuse,
     });
   }
   // how many items a member's AIs are told today: the number beside the app in the menu
-  async function count(me) { if (!me) return 0; const off = await brief.offFor(me), K = await brief.kinds(); let n = 0;
-    for (const k of Object.values(K)) n += (await brief.postsOf(me, k, { site: null, workspaces: [] }, 300)).filter(r => !(off.has(r.id) && brief.SWITCHED.has(r.from))).length;
+  async function count(me) { if (!me) return 0; const off = await brief.offFor(me), K = await brief.kinds(), projects = await brief.projects(me).catch(() => []); let n = 0;
+    for (const k of Object.values(K)) n += (await brief.postsOf(me, k, { site: null, workspaces: [], projects }, 300)).filter(r => !(off.has(r.id) && brief.SWITCHED.has(r.from))).length;
     return n; }
   return { toldAt, page, set, count };
 };

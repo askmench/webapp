@@ -116,7 +116,7 @@ const told = list => { const names = list.map(x => saidName(x.title)).filter(Boo
   return shown.join('; ') + (names.length > shown.length ? ' (+' + (names.length - shown.length) + ')' : ''); };
 
 /* ---------- the ledger ---------- */
-module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228, SAVE = 12896, ANY = 27984, COPY = 32247, admins = () => [], log = () => {} }) => {
+module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228, SAVE = 12896, ANY = 27984, COPY = 32247, admins = () => [], projects = async () => [], log = () => {} }) => {      // projects(me): the projects a member belongs to, each with who runs it (apps/3900164.js)
   // the user a pack mentions: { id, handle, name, cover }, or null on a ledger that does not hold it
   async function packUser() {
     const id = (await idsOf(q, [PACK]))[PACK]; if (!id) return null;
@@ -142,7 +142,7 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
   const fits = (limits, ask) => !limits || ask.alone || limits === ask.limits;
   // The posts of one kind a member may draw on, newest first: their own, those of others they saved, a workspace's (by its
   // maker, for a post that names the workspace) and the site's (by an administrator). [{ id, hashtag, body, creator, by, from }]
-  async function postsOf(me, kind, { site, workspaces = [] }, most = 300) {
+  async function postsOf(me, kind, { site, workspaces = [], projects: inProjects = [] }, most = 300) {
     const adm = admins().map(N).filter(Boolean), rows = new Map();
     const take = (list, from) => { for (const r of list) if (!rows.has(N(r.id))) rows.set(N(r.id), { id: N(r.id), hashtag: r.hashtag, body: r.body, creator: N(r.creator), by: r.handle, from }); };
     // a post is of a kind when it names the kind on a line of its own; an answer that says what it was told names the kind with words after it, and is not one
@@ -158,6 +158,12 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
           AND (pk.creator = $2 OR EXISTS (SELECT 1 FROM mench.links s WHERE s.type = $5 AND s.user_in = $2 AND s.post_in = pk.id AND s.user_out IS NULL))) ORDER BY p.id DESC LIMIT ${most}`, [kind.id, me.id, pack.id, NEXT, SAVE]), 'pack');
     for (const w of workspaces.slice(0, 4)) if (w.maker && w.maker !== me.id)
       take(await q(`${BASE} AND p.creator = $2 AND EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = p.id AND w.user_in = $3 AND w.user_out IS NULL AND w.post_out IS NULL) ORDER BY p.id DESC LIMIT 40`, [kind.id, w.maker, w.id]), 'workspace');
+    // Project Context (Shervin, 15 December 2026): what a project sets for its members. A post of the kind that names the
+    // project, written by one of those who run it (its maker, its administrators, a site administrator), is told to every
+    // member's AI for a post of theirs that names the project. What a member wrote themselves is theirs already (own).
+    for (const pr of inProjects.slice(0, 12)) { const runners = (pr.runners || []).map(N).filter(id => id && id !== me.id); if (!runners.length) continue;
+      const got = await q(`${BASE} AND p.creator = ANY($2::bigint[]) AND EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = p.id AND w.user_in = $3 AND w.user_out IS NULL AND w.post_out IS NULL) ORDER BY p.id DESC LIMIT 60`, [kind.id, runners, N(pr.id)]);
+      for (const r of got) if (!rows.has(N(r.id))) rows.set(N(r.id), { id: N(r.id), hashtag: r.hashtag, body: r.body, creator: N(r.creator), by: r.handle, from: 'project', project: { id: N(pr.id), handle: pr.handle, name: pr.name } }); }
     if (site && adm.length) take(await q(`${BASE} AND p.creator = ANY($2::bigint[]) AND p.creator <> $4 AND EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = p.id AND w.user_in = $3 AND w.user_out IS NULL AND w.post_out IS NULL) ORDER BY p.id DESC LIMIT 40`, [kind.id, adm, N(site.id), me.id]), 'site');
     return [...rows.values()];
   }
@@ -209,16 +215,18 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
     const handles = Object.values(K).map(k => k.handle);
     const own = await limitsOf([N(p.id)]), mine = own.get(N(p.id)) || '';
     const ask = { limits: mine, alone: mine === ANY + ':' + me.id + ':' };          // limited to its writer alone: only they read the answer
-    const workspaces = await workspacesOf(p.id), where = { site, workspaces };
+    // the projects this post names, of those its writer belongs to: their context is told too
+    const theirs = await projects(me).catch(() => []), inPost = theirs.length ? new Set((await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [p.id, theirs.map(x => N(x.id))])).map(r => N(r.user_in))) : new Set();
+    const workspaces = await workspacesOf(p.id), where = { site, workspaces, projects: theirs.filter(x => inPost.has(N(x.id))) };
     const off = await offFor(me).catch(() => new Set());
     const usable = async (kind, most) => { const rows = (await postsOf(me, kind, where, most)).filter(r => r.id !== N(p.id) && !(off.has(r.id) && SWITCHED.has(r.from))), lim = await limitsOf(rows.map(r => r.id)); return (await read(me, rows.filter(r => fits(lim.get(r.id) || '', ask)), handles, lim)).filter(x => !skip || !skip(x.text)); };
     const used = {}, parts = [], ids = new Set();
     const cut = (t, n) => t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + ' …' : t;
     // 1. instructions: all that apply, the member's own first
     if (K.instructions) {
-      const order = { own: 0, saved: 1, pack: 2, workspace: 3, site: 4 }, list = (await usable(K.instructions, 60)).sort((a, b) => order[a.from] - order[b.from] || a.id - b.id).slice(0, MOST.instructions.posts);
+      const order = { own: 0, saved: 1, pack: 2, workspace: 3, project: 3, site: 4 }, list = (await usable(K.instructions, 60)).sort((a, b) => order[a.from] - order[b.from] || a.id - b.id).slice(0, MOST.instructions.posts);
       for (const x of list) x.sent = cut(x.text, MOST.instructions.each).length;
-      if (list.length) { used.instructions = list; parts.push('Instructions @' + me.handle + ' set for every answer (follow them):\n\n' + list.map(x => '#' + x.hashtag + (x.from === 'workspace' ? ' (their workspace\'s)' : x.from === 'site' ? ' (this site\'s)' : '') + ':\n' + cut(x.text, MOST.instructions.each)).join('\n\n')); }
+      if (list.length) { used.instructions = list; parts.push('Instructions @' + me.handle + ' set for every answer (follow them):\n\n' + list.map(x => '#' + x.hashtag + (x.from === 'workspace' ? ' (their workspace\'s)' : x.from === 'project' ? ' (their project\'s)' : x.from === 'site' ? ' (this site\'s)' : '') + ':\n' + cut(x.text, MOST.instructions.each)).join('\n\n')); }
     }
     // 2. skills: those the post references, then those whose name and when-to-use share its words
     if (K.skills) {
@@ -323,6 +331,6 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
     return out;
   }
 
-  return { kinds, gather, lines, postsOf, limitsOf, read, offFor, MOST, SWITCHED, skillMd, skillPost, counts, pack, packCopy, packUser };
+  return { kinds, gather, lines, postsOf, limitsOf, read, offFor, projects, MOST, SWITCHED, skillMd, skillPost, counts, pack, packCopy, packUser };
 };
 Object.assign(module.exports, { BORN, PACK, COPY_MOST, MOST, wordsOf, rank, skillOf, toSkillMd, fromSkillMd, titleOf, told });

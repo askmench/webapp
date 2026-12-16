@@ -5873,7 +5873,7 @@ async function start() {
     // taken off the list of what is still being built, now that they are live (Shervin greenlit them on 16 December 2026)
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', spec: require('./apps/7694814').SPEC, log: line => console.log('[contexthub] ' + line) })
       .then(m => { if (m && (m.users || m.links)) { lists.clear(); beat.at = 0; console.log('[contexthub] ' + m.users + ' users and ' + m.links + ' links written'); } }, e => console.error('[contexthub] not set up: ' + e.message));
-    await registry.unlist(pool, { domain: HOME.id, creator: HOME.id, lists: [['ContextBeingBuilt', ['ContextHub', 'ContextCosts'], 'Shervin']], log: line => console.log('[contexthub] ' + line) })
+    await registry.unlist(pool, { domain: HOME.id, creator: HOME.id, lists: [['ContextBeingBuilt', ['ContextHub', 'ContextCosts', 'ProjectContext'], 'Shervin']], log: line => console.log('[contexthub] ' + line) })
       .then(() => { beat.at = 0; }, e => console.error('[contexthub] still listed as being built: ' + e.message));
     await widgetsApp.ensure({ domain: HOME.id, creator: HOME.id }).then(m => { if (m && (m.users || m.links)) { lists.clear(); beat.at = 0; console.log('[widgets] ' + m.users + ' users and ' + m.links + ' links written'); } }).catch(e => console.error('[widgets] not set up: ' + e.message));
     await uniq.ensure({ domain: HOME.id, creator: HOME.id }).then(async () => { const o = await uniq.overlaps(); console.log('[unique] ' + o.fields.length + ' fields are unique per user; ' + o.groups.length + ' groups of users share a value today (' + o.groups.reduce((n, g) => n + g.users.length, 0) + ' users): nothing is merged until it is approved'

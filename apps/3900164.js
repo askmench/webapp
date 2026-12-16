@@ -475,6 +475,17 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const at = await ids();
     return new Set((await q(`SELECT u.id FROM mench.users u WHERE u.id = ANY($3::bigint[]) AND u.id IN ${STANDS}`, [at.workspaces || 0, at.pmscompanyof || 0, want])).map(r => N(r.id)));
   }
+  // The projects a member belongs to, each with who runs it (Project Context, brief.js; Shervin, 15 December 2026): a post of AI
+  // context that names a project is the project's own only when one of these wrote it. [{ id, handle, name, cover, runs, runners: [ids] }]
+  async function projectsOf(me) {
+    if (!me) return [];
+    const at = await ids(), out = [];
+    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${SITE('u.id')} AS site FROM mench.users u
+      WHERE u.id IN ${STANDS} AND u.id <> $3 AND ${BELONGS('u.id', '$3', '$4')} ORDER BY u.id LIMIT 24`, [at.workspaces || 0, at.pmscompanyof || 0, me.id, [...admins]]);
+    for (const r of rows) { const w = { id: N(r.id), creator: N(r.creator), site: r.site === true }, runners = new Set([...(w.site ? [] : [w.creator]), ...admins, ...(await adminsOf(w))].map(N).filter(Boolean));
+      out.push({ id: w.id, handle: r.handle, name: r.name, cover: r.cover, runs: runners.has(N(me.id)), runners: [...runners] }); }
+    return out;
+  }
   // how many workspaces a member belongs to, their own included: the number beside Workspaces in the menu
   async function workspaceCount(me) {
     if (!me) return 0;
@@ -2597,7 +2608,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     return out;
   }
-  return { customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, projectsAmong, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
+  return { customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, projectsAmong, projectsOf, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

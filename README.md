@@ -1227,6 +1227,17 @@ Greenlit on 16 December 2026: two of the twelve context features chosen on 15 De
 - A size in tokens is the characters divided by four, and the page says so. No AI is asked and no token is spent.
 - Both came off `@ContextBeingBuilt` at the start that wrote them, so About no longer marks them "Being built".
 
+### Project Context
+
+Greenlit on 16 December 2026: the third of the twelve context features. Nothing new is written on the ledger for it.
+
+- **What a project's context is:** a post that mentions `@AIInstructions`, `@AISkills`, `@AIMemory` or `@AIKnowledge`, names the project, and was written by someone who runs it: its maker, one of its administrators, or a site administrator (`pms.projectsOf`, `apps/3900164.js`). The same rule as a project's skills.
+- **Who is told it:** every member of the project, for a post of theirs that names the project (`brief.js`, the layer `project`). A post that does not name the project is told none of it.
+- **Privacy, unchanged:** an item limited to the project's people (`;@Project`) is told only for a post with the same limits, or one limited to its writer. An open answer is never fed by it.
+- **A member who does not run the project** sets nothing for it: a post of theirs that names it is their own context only, and Context Hub says "Names …" without force.
+- **Context Hub:** a layer "Set by your projects" lists what each project sets, named for the project, with no switch. A member's own item that names a project they run says "Shared with …". "Share with a project" on an own item opens the post to change with the project on a line of its own; nothing is written until they press Publish.
+- The reading taken where his words left it open: only those who run a project edit its context, and what a project sets cannot be switched off by a member.
+
 ### Default AI
 
 Asked on 13 December 2026, built on 16 December. `@DefaultAI` is a user under `@AIApps`, beside `@Auto`, and a hidden type of link (`apps/3895805.js`).
