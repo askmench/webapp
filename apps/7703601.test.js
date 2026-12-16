@@ -58,9 +58,10 @@ const LIST = [{ h: 'Room201', t: 'VASUIT R201-5658ELZ', address: '5658 Elizabeth
 function app({ list = { rows: LIST, checkouts: true }, steps = shaped() } = {}) {
   const wrote = [];
   const pub = { Say, POST: 12273, publish: async (pool, q, o) => { wrote.push(o); return { hashtag: 'Order1' }; } };
-  const pms = { workspaces: async () => ({ list: [{ handle: 'Me', personal: true }, { handle: 'SuperhostManagement' }, { handle: 'Empty' }] }),
-    project: async (me, h) => h === 'SuperhostManagement' ? { ok: true, project: { id: 500, handle: h, name: 'Superhost Management' }, runs: true, connections: [{ id: 10, kin: [11] }] } : { ok: true, project: { id: 501, handle: h, name: h }, connections: [] } };
-  const a = make({ q: async () => [], pool: {}, pub, pms, portfolio: { genieChoices: async () => list }, born: {}, present: async r => r, marksOf: async () => new Map(), CARD: '', readForm: async () => ({ steps }) });
+  const pms = { workspaces: async () => ({ list: [{ handle: 'Me', personal: true }, { handle: 'MENCH' }, { handle: 'SuperhostManagement' }, { handle: 'Empty' }] }),
+    project: async (me, h) => h === 'SuperhostManagement' ? { ok: true, project: { id: 500, handle: h, name: 'Superhost Management' }, runs: true, connections: [{ id: 10, kin: [11] }] }
+      : h === 'MENCH' ? { ok: true, project: { id: 502, handle: h, name: h }, connections: [{ id: 20 }] } : { ok: true, project: { id: 501, handle: h, name: h }, connections: [] } };
+  const a = make({ q: async () => [], pool: {}, pub, pms, portfolio: { genieChoices: async (me, conns) => conns.includes(10) ? list : { rows: [] } }, born: {}, present: async r => r, marksOf: async () => new Map(), CARD: '', readForm: async () => ({ steps }) });
   return { a, wrote };
 }
 const good = { project: 'SuperhostManagement', listing: 'Room201', delivery: 'SupplyOrderToday', items: { SupplyPaperTowels: 2, SupplyPillows: '1', SupplyShampoo: 0 }, custom: '' };
@@ -88,6 +89,8 @@ t('the custom order, written in, names nobody and leads to its step', async () =
 });
 t('what is needed: a project of theirs, a Genie property, a delivery the form offers, and something to order', async () => {
   await refused(app().a.add('site', ME, { ...good, project: 'Empty' }), /project/);
+  await refused(app().a.add('site', ME, { ...good, project: 'MENCH' }), /project/);
+  assert.deepStrictEqual((await app().a.projectsOf(ME)).map(p => p.handle), ['SuperhostManagement'], 'a project with no Genie property is not offered');
   await refused(app().a.add('site', ME, { ...good, listing: 'NotGenie' }), /property/);
   await refused(app().a.add('site', ME, { ...good, delivery: 'SupplyPillows' }), /delivered/);
   await refused(app().a.add('site', ME, { ...good, items: {} }), /at least one item/);

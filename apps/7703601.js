@@ -36,7 +36,7 @@ const MOST = { qty: 999, custom: 2000 };
 const IDS = { start: 4235, single: 6684, text: 6683, number: 31794, required: 28239 };
 // users known by the handle they were born with
 const BORN = ['GenieActivated', 'PMSCheckOutDate', 'SupplyOrders'];
-const MENTION = 31835;
+const MENTION = 31835, NEXT = 4228;        // a reference to a user; a post leading to another (a #hashtag on a line of its own)
 // a member's words in an order, made inert: a sign before a name keeps a zero-width space after it, so no word of theirs
 // becomes a reference (Expenses does the same)
 const inert = v => String(v || '').replace(/[ \t]+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
@@ -129,7 +129,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
     const kids = new Map(), met = new Set([String(root)]);
     let front = [String(root)];
     for (let level = 0; front.length && level < 20 && met.size < 400; level++) {
-      const rows = await q(`SELECT l.post_in AS parent, l.post_out AS id FROM mench.links l WHERE l.type = $2 AND l.post_in = ANY($1) AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [front, MENTION]);
+      const rows = await q(`SELECT l.post_in AS parent, l.post_out AS id FROM mench.links l WHERE l.type = $2 AND l.post_in = ANY($1) AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [front, NEXT]);
       front = [];
       for (const r of rows) {
         const k = String(r.parent), id = String(r.id);
@@ -159,8 +159,10 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
     for (const w of all.list.filter(x => !x.personal)) {
       const p = await pms.project(me, w.handle).catch(() => null);
       if (!p || !p.ok || !(p.connections || []).length) continue;
-      out.push({ id: N(p.project.id), handle: p.project.handle, name: p.project.name, cover: p.project.cover, runs: !!p.runs,
-        conns: [...new Set(p.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))] });
+      const conns = [...new Set(p.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))];
+      const has = await portfolio.genieChoices(me, conns);       // null while the listings are read: offered meanwhile
+      if (has && !(has.rows || []).length) continue;            // a project whose connections bring no Genie property in (MENCH's: AWS, PayPal)
+      out.push({ id: N(p.project.id), handle: p.project.handle, name: p.project.name, cover: p.project.cover, runs: !!p.runs, conns });
     }
     return out;
   }
@@ -174,11 +176,11 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
     const optIds = (await q(`SELECT id, hashtag FROM mench.posts WHERE lower(hashtag) = ANY($1)`, [[...opts.keys()]])).map(r => N(r.id));
     if (!optIds.length) return [];
     const rows = await q(`SELECT ${CARD},
-        (SELECT json_agg(json_build_object('u', l.user_in, 'p', l.post_out, 'v', l.value) ORDER BY l.num NULLS LAST, l.id) FROM mench.links l WHERE l.post_in = p.id AND l.type = $3 AND l.user_out IS NULL) AS refs
+        (SELECT json_agg(json_build_object('u', l.user_in, 'p', l.post_out, 'v', l.value) ORDER BY l.num NULLS LAST, l.id) FROM mench.links l WHERE l.post_in = p.id AND l.type = ANY($5::bigint[]) AND l.user_out IS NULL) AS refs
       FROM mench.posts p WHERE p.body IS NOT NULL AND ($1::bigint = 0 OR p.creator = $1)
         AND EXISTS (SELECT 1 FROM mench.links o WHERE o.post_in = p.id AND o.type = $3 AND o.post_out = ANY($2) AND o.user_in IS NULL AND o.user_out IS NULL)
         AND ($4::bigint = 0 OR EXISTS (SELECT 1 FROM mench.links j WHERE j.post_in = p.id AND j.user_in = $4 AND j.user_out IS NULL AND j.post_out IS NULL))
-      ORDER BY p.id DESC LIMIT 80`, [who, optIds, MENTION, project]);
+      ORDER BY p.id DESC LIMIT 80`, [who, optIds, NEXT, project, [MENTION, NEXT]]);
     if (!rows.length) return [];
     const cards = new Map((await present(rows)).map(c => [N(c.id), c]));
     const posts = new Map((await q(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1::bigint[])`, [[...new Set(rows.flatMap(r => (r.refs || []).map(x => N(x.p))).filter(Boolean))]])).map(r => [N(r.id), r.hashtag]));
@@ -262,7 +264,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
     const choice = f.steps.find(s => s.kind === 'choice');
     if (!choice) return 0;
     const [r] = await q(`SELECT count(*) AS n FROM mench.posts p WHERE p.body IS NOT NULL AND p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links o JOIN mench.posts t ON t.id = o.post_out
-        WHERE o.post_in = p.id AND o.type = $3 AND lower(t.hashtag) = ANY($2) AND o.user_in IS NULL AND o.user_out IS NULL)`, [me.id, choice.options.map(x => x.hashtag.toLowerCase()), MENTION]);
+        WHERE o.post_in = p.id AND o.type = $3 AND lower(t.hashtag) = ANY($2) AND o.user_in IS NULL AND o.user_out IS NULL)`, [me.id, choice.options.map(x => x.hashtag.toLowerCase()), NEXT]);
     return N(r.n);
   }
 
