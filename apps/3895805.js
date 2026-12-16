@@ -13,6 +13,8 @@
 //   @PostHashtagSuggestion    a feature: at Publish, the member's AI reads the draft for what it is for and suggests a hashtag
 //   @PostReferenceSuggestion  a feature: at Publish, the member's AI names the things in the draft, each a user to reference
 //                             (the reading there has been since 11 December: ai.js, readDraft)
+//   @GenieGuestReplies        a feature: a guest's message about a property Genie is on for is read, matched to a skill of
+//                             the project and answered in a draft (apps/7704294.js, since 16 December)
 //   @AIFeatureOff             what a member's link for a feature points to once they turned that feature off
 //
 // A feature is also a hidden type of link, as @AIAppBudget is (harness.js): a member's choice for it is a link of that type
@@ -36,9 +38,15 @@ const FEATURES = [
   { handle: 'PostHashtagSuggestion', name: 'Post Hashtag Suggestion', cover: 'far fa-hashtag', by: 'first',
     bio: 'When you press Publish, your AI reads your post, works out what it is for, and suggests a hashtag that says so. Turned off, the hashtag is made from the first words of your title, with no AI.' },
   { handle: 'PostReferenceSuggestion', name: 'Post Reference Suggestion', cover: 'far fa-at', by: 'post',
-    bio: 'When you press Publish, your AI reads your post and its photos and names the products, companies, people and places in it, so you can reference each as a user on Mench with one tick. Turned off, your post is read by no AI before it is published.' }];
+    bio: 'When you press Publish, your AI reads your post and its photos and names the products, companies, people and places in it, so you can reference each as a user on Mench with one tick. Turned off, your post is read by no AI before it is published.' },
+  // Genie AI (apps/7704294.js; Shervin, 16 December 2026, 1:44 am): "Every time an inbound message comes, we want to scan that to
+  // see what the intent is and if we can match it to one of the skills"
+  // (`optIn`: off until its member turns it on. It reads every message a guest sends, by itself, and each reading is paid for with
+  // their key, so it is theirs to start. Asking Genie AI in its chat is a question of the member's own and needs no switch.)
+  { handle: 'GenieGuestReplies', name: 'Genie Guest Replies', cover: 'far fa-message-bot', by: 'first', optIn: true,
+    bio: 'When a guest writes about a property Genie is on for, your AI reads the message, matches it to one of your project\'s skills and drafts the answer from that skill, for a person to send. Off until you turn it on here and choose the model that reads: each message read is one question to it, paid with your own key. Genie AI\'s chat answers with the model you choose here too.' }];
 // each, by the handle it was born with: what the code looks them up by
-const BORN = { list: 'aifeatures', off: 'aifeatureoff', hashtag: 'posthashtagsuggestion', refs: 'postreferencesuggestion' };
+const BORN = { list: 'aifeatures', off: 'aifeatureoff', hashtag: 'posthashtagsuggestion', refs: 'postreferencesuggestion', genie: 'genieguestreplies' };
 // what the ledger is asked to hold, in the shape registry.model() takes: written once, as @Shervin
 const SPEC = { users: [{ handle: LIST.handle, name: LIST.name, cover: LIST.cover, bio: LIST.bio }, { ...OFF },
   ...FEATURES.map((f, i) => ({ handle: f.handle, name: f.name, cover: f.cover, bio: f.bio, under: [[LIST.handle, i + 1], ['Follows'], ['HiddenTransaction']] }))], place: [] };
@@ -48,12 +56,14 @@ const SPEC = { users: [{ handle: LIST.handle, name: LIST.name, cover: LIST.cover
      offId      @AIFeatureOff
      connected  their connections, one for each AI app: [{ app, conn }] (conn: the id of the connection's user, so the oldest is the lowest)
      versions   the versions of those apps, by the id of the user that stands for each: Map(id → { app, model })
+     optIn      the feature is off until its member chooses who does it
    Returns null where nobody does (turned off, or no AI app connected), or
      { app, model, version, how }   model '' means whichever model that app answers with today;
                                     how: 'chosen', or 'default' where they chose nothing or what they chose is gone */
-function doer({ chosen = 0, offId = 0, connected = [], versions = new Map() }) {
+function doer({ chosen = 0, offId = 0, connected = [], versions = new Map(), optIn = false }) {
   if (!connected.length) return null;
   if (chosen && offId && N(chosen) === N(offId)) return null;
+  if (!chosen && optIn) return null;                          // a feature that is its member's to start, and they have not
   if (chosen) {
     const app = connected.find(c => N(c.app) === N(chosen));
     if (app) return { app: N(app.app), model: '', version: 0, how: 'chosen' };
@@ -96,6 +106,7 @@ const TAG_RULE = 'You name a post before it is published on Mench, where every p
      VOID, Say, Refuse       the type that takes a chain back, and the two refusals */
 const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, VOID, Say, Refuse }) => {
   const ids = () => idsOf(q, Object.values(BORN));
+  const optsIn = born => FEATURES.some(f => f.optIn && f.handle.toLowerCase() === String(born || '').toLowerCase());
   // what the member chose for each feature: feature id → the user their newest link of that type points to
   async function chosenBy(me, types) {
     const out = new Map(); if (!me || !types.length) return out;
@@ -113,7 +124,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, VOID, S
   async function doerOf(me, born) {
     const at = await ids(), type = at[born]; if (!me || !type) return null;
     const conns = await connectedOf(me), chosen = (await chosenBy(me, [type])).get(type) || 0;
-    const d = doer({ chosen, offId: at[BORN.off] || 0, connected: conns.map(c => ({ app: c.app.id, conn: c.conn })), versions: versionMap(conns) });
+    const d = doer({ chosen, offId: at[BORN.off] || 0, connected: conns.map(c => ({ app: c.app.id, conn: c.conn })), versions: versionMap(conns), optIn: optsIn(born) });
     return d ? { ...d, app: conns.find(c => c.app.id === d.app).app } : null;
   }
   // whether a member turned a feature off: the one thing a feature with rules of its own for who does it (readDraft) asks
@@ -130,7 +141,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, VOID, S
     return { list: await named(at[BORN.list]), connected: conns.length,
       features: feats.map(u => {
         const f = FEATURES.find(x => at[x.handle.toLowerCase()] === N(u.id)), pick = chosen.get(N(u.id)) || 0;
-        const d = doer({ chosen: pick, offId: at[BORN.off] || 0, connected: conns.map(c => ({ app: c.app.id, conn: c.conn })), versions: vmap });
+        const d = doer({ chosen: pick, offId: at[BORN.off] || 0, connected: conns.map(c => ({ app: c.app.id, conn: c.conn })), versions: vmap, optIn: !!f.optIn });
         const to = d && d.how === 'chosen' ? (d.version ? vmap.get(d.version).handle : conns.find(c => c.app.id === d.app).app.handle) : '';
         return { handle: u.handle, name: u.name || u.handle, cover: u.cover, about: u.about, key: mine.get(N(u.id)) || '', on: !!d, to,
           // who does it where they chose nobody: their first connection, or whoever is chosen for each post
@@ -154,6 +165,12 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, VOID, S
       const app = conns.find(c => c.app.handle.toLowerCase() === low), v = app ? null : conns.flatMap(c => c.versions).find(x => String(x.handle).toLowerCase() === low);
       if (!app && !v) throw new Say(Sx('SayChooseAnAIAppYouHaveConnectedOrOneOfItsModel8nzp', "Choose an AI app you have connected, or one of its models"));
       to = app ? app.app.id : N(v.id);
+    }
+    // a feature that is its member's to start is on only with a doer named: ticked with nobody chosen, the AI app they connected first does it
+    if (!to && FEATURES.some(f => f.optIn && at[f.handle.toLowerCase()] === N(fu.id))) {
+      const first = (await connectedOf(me)).sort((a, b) => a.conn - b.conn)[0];
+      if (!first) throw new Say(Sx('SayConnectAnAIAppWithYourOwnKeyFirstItDoesThisF1mmf', "Connect an AI app with your own key first: it does this for you"));
+      to = first.app.id;
     }
     return write(async run => {
       const had = await run(`SELECT id, user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [me.id, fu.id]);

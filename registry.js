@@ -613,6 +613,17 @@ WANT.push(
   { handle: 'GenieAI', name: 'Genie AI', cover: 'far fa-message-bot', by: 'Shervin',
     bio: 'The hospitality assistant of the properties Genie is on for. Chat with it about a property or a stay, as a guest would: it answers from your project\'s skills and from what your connections hold about the property and the reservation. It reads each new guest message about those properties, matches it to a skill and drafts the answer; a message it cannot match with confidence stays pending for a person. It answers with your own AI app and key.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  // What a reading of Genie AI's says, each a user its post references with a value (apps/7704294.js): the message it read,
+  // what the guest wants, the skill it answered by, and how sure it is. And the switch of a project: a link of the type
+  // @GenieAutoReply from whoever runs it to the project, whose value is how sure Genie AI must be to send by itself.
+  ...[['GenieAsked', 'Genie Was Asked', 'far fa-message-question', 'What a guest wrote that Genie AI read: referenced with the message after it on the post that holds Genie AI\'s reading of it.'],
+    ['GenieIntent', 'Genie Read The Intent', 'far fa-bullseye-arrow', 'What Genie AI understood a guest to want, in a sentence: referenced with it on the post that holds the reading.'],
+    ['GenieSkillUsed', 'Genie Skill Used', 'far fa-book-sparkles', 'The skill Genie AI matched a guest\'s message to and answered by: referenced with the skill\'s hashtag on the post that holds the reading. A reading without it found no skill that fits.'],
+    ['GenieConfidence', 'Genie Confidence', 'far fa-gauge-high', 'How sure Genie AI is that a skill answers what the guest asked and that its answer says nothing beyond it, from 0 to 100: referenced with the number on the post that holds the reading.']]
+    .map(([handle, name, cover, bio], i) => ({ handle, name, cover, bio, by: 'Shervin', under: [['GenieAI', i + 1]] })),
+  { handle: 'GenieAutoReply', name: 'Genie Auto Reply', cover: 'far fa-paper-plane-top', by: 'Shervin',
+    bio: 'Whether Genie AI sends its answer to a guest by itself in a project: a link from whoever runs the project to the project, whose value is how sure Genie AI must be, from 50 to 100, or off. With no such link it sends nothing by itself: every answer waits for a person.',
+    under: ['Follows', 'HiddenTransaction'] },
   { handle: 'PayrollNextPeriod', name: 'Next Payroll Period', cover: 'far fa-calendar-plus', by: 'Shervin',
     bio: 'Reference @PayrollNextPeriod in a loop: each run adds the payroll period that has begun for each project its writer runs whose payroll is set (or those its post names), once. What it adds answers the loop.',
     under: [['Loops', 5]] },
@@ -1242,6 +1253,8 @@ const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'Su
   // Skills (16 December 2026, 1:44 am: "For Genie-activated properties, we want to create a new app called Skills"): in Talk To
   // Genie's menu, as every app over Genie's properties is, and in Shervin's own
   ['Skill', 'TalkToGenieAI', 'Follow', 'Shervin'], ['Skill', 'Shervin', 'Follow', 'Shervin'],
+  // Genie AI (16 December 2026, 1:44 am: "We need another app called Genie AI"): there too
+  ['GenieAI', 'TalkToGenieAI', 'Follow', 'Shervin'], ['GenieAI', 'Shervin', 'Follow', 'Shervin'],
   // Expenses and Supply Orders (16 December 2026, 12:56 am: "pin both supply orders and the expenses to the Superhost
   // Management left menu"), and of Shervin's own
   ...['Expenses', 'SupplyOrders'].flatMap(h => [[h, 'SuperhostManagement', 'Follow', 'Shervin'], [h, 'Shervin', 'Follow', 'Shervin']]),

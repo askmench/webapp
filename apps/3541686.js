@@ -339,7 +339,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
   async function asidesOf(me, f, newest) {
     const k = await markIds();
     if (!k.ConversationAside) return {};
-    const links = await q(`SELECT l.post_in, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l WHERE l.type = $1 AND l.post_out = $2 AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id DESC LIMIT 60`, [k.ConversationAside, f.row.post]);
+    const links = await q(`SELECT l.post_in, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l WHERE l.type = $1 AND l.post_out = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND (l.value LIKE 'summary:%' OR l.value LIKE 'translation:%') ORDER BY l.id DESC LIMIT 60`, [k.ConversationAside, f.row.post]);      // (where Genie AI's readings stand is said by links of this type too, apps/7704294.js: they are not asked for here)
     const sum = links.find(l => /^summary:/.test(String(l.value || ''))), langs = [...new Set(links.map(l => (/^translation:([a-z-]{2,8}):/.exec(String(l.value || '')) || [])[1]).filter(Boolean))];
     let summary;
     if (sum) {

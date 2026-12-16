@@ -71,6 +71,55 @@ const totalOf = f => {
 };
 const TYPE = { 'single unit': 'single', 'multi-unit': 'multi', 'sub-unit': 'sub' };
 
+/* Genie AI (apps/7704294.js; Shervin, 16 December 2026, 1:44 am: "Genie AI would be giving information on the properties and
+   the reservations to the guest and assisting them with their reservation"): what Genie is told about a property and a
+   stay, to answer a guest by. Three tiers, by who the guest is:
+     anyone            what a listing says of itself to whoever finds it: its type, its size, its times, its rules, what it offers
+     a confirmed guest their own booking (its dates, its guests, what they paid and owe) and, until the stay is over, the address
+     near the stay     what lets someone in (the check-in instructions, a key code): only for a confirmed stay, from three
+                       days before it starts until it ends
+   A guest who asked, holds dates or has yet to pay is told the dates they asked about and no more. A status this does not
+   know is not confirmed. What is the team's own is never told: cleaning notes, what the host is paid, a listing's notes. */
+const GENIE_SAYS = { Title: 'Listing title', PropertyType: 'Property type', RoomType: 'Room type', City: 'City', State: 'State or province', Country: 'Country', Neighborhood: 'Neighbourhood', Accommodates: 'Sleeps', Bedrooms: 'Bedrooms', Beds: 'Beds', Bathrooms: 'Bathrooms',
+  CheckInTime: 'Check-in time', CheckOutTime: 'Check-out time', MinNights: 'Minimum nights', MaxNights: 'Maximum nights', CancellationPolicy: 'Cancellation policy', Summary: 'Summary', Space: 'The space', GuestAccess: 'Guest access', Transit: 'Getting around', HouseRules: 'House rules', GuestInteraction: 'Interaction with guests' };
+const GENIE_STAY = { ConfirmationCode: 'Confirmation code', CheckInDate: 'Check-in date', CheckOutDate: 'Check-out date', CheckIn: 'Check-in', CheckOut: 'Check-out', Nights: 'Nights', GuestsCount: 'Guests', Adults: 'Adults', Children: 'Children', Infants: 'Infants', Pets: 'Pets',
+  PlannedArrival: 'Planned arrival', PlannedDeparture: 'Planned departure', SpecialRequests: 'Special requests', Currency: 'Currency', AccommodationFare: 'Accommodation fare', CleaningFare: 'Cleaning fee', Subtotal: 'Subtotal', TotalTaxes: 'Taxes', TotalPaid: 'Paid so far', BalanceDue: 'Balance due', FullyPaid: 'Paid in full' };
+const GENIE_ASKED = { CheckInDate: GENIE_STAY.CheckInDate, CheckOutDate: GENIE_STAY.CheckOutDate, Nights: GENIE_STAY.Nights, GuestsCount: GENIE_STAY.GuestsCount };
+// a booking that was confirmed, in the words the PMSs use: as it stands, once the guest is in, and once the stay is over
+const GENIE_CONFIRMED = new Set([...CONFIRMED, 'checked_out', 'checked out', 'checkedout', 'checked-out', 'completed']);
+const geniePhase = (cin, cout, today) => { if (!cin || !cout || !today) return ''; if (cout < today) return 'after'; if (cin <= today) return 'during'; const soon = new Date(Date.parse(today + 'T00:00:00Z') + 3 * 86400000).toISOString().slice(0, 10); return cin <= soon ? 'soon' : 'before'; };
+const genieNear = phase => phase === 'soon' || phase === 'during';
+// where a booking stands for Genie AI: whether it was confirmed, and where today is in it
+const genieStands = (status, cin, cout, today) => { const booked = GENIE_CONFIRMED.has(low(String(status || '').trim())); return { booked, phase: booked ? geniePhase(day(cin), day(cout), today) : '' }; };
+// each of these that the object says: a value, or the first option of a choice of that name
+const genieSaid = (f, map, most = 1500, o = {}) => Object.entries(map).map(([k, name]) => [name, String((f || {})[k] ?? ((o || {})[k] || [])[0] ?? '').replace(/\s+\n/g, '\n').trim().slice(0, most)]).filter(x => x[1]);
+// Which more than the store keeps is read of a booking and of its listing, for a booking that stands so: nothing is read
+// that will not be told
+const genieReads = ({ booked = false, phase = '' } = {}) => ({ stay: booked ? [...Object.keys(GENIE_STAY), ...(genieNear(phase) ? ['KeyCode'] : [])] : [],
+  place: [...Object.keys(GENIE_SAYS), ...(booked && phase && phase !== 'after' ? ['PostalCode'] : []), ...(booked && genieNear(phase) ? ['CheckInInstructions'] : [])], options: ['Amenities'] });
+/* What is told, by the tiers above, of a listing (`lf` its values, `lo` its options, `address` where it is, in one line) and
+   of a booking (`bf`, `bo`, `guest` its guest's name), on the day `today`. Whatever it is handed, it tells no more than the
+   tiers allow. { stay: { guest, status, booked, in, out, phase, facts } | null, place: facts | null }, facts as [[what, value]] */
+function genieTold({ lf = null, lo = {}, bf = null, bo = {}, guest = '', address = '', today = '' } = {}) {
+  let stay = null;
+  if (bf) {
+    const status = String(((bo || {}).ReservationStatus || [])[0] || '').trim(), { booked, phase } = genieStands(status, bf.CheckInDate, bf.CheckOutDate, today), name = String(guest || '').trim();
+    const facts = [['Guest', name], ['Booking status', status], ['Booked through', String(((bo || {}).Channels || [])[0] || '').trim()]].filter(x => x[1]);
+    facts.push(...genieSaid(bf, booked ? GENIE_STAY : GENIE_ASKED, booked ? 600 : 60));
+    if (booked && genieNear(phase) && String(bf.KeyCode || '').trim()) facts.push(['Key code', String(bf.KeyCode).trim().slice(0, 200)]);
+    stay = { guest: name, status: low(status), booked, in: day(bf.CheckInDate), out: day(bf.CheckOutDate), phase, facts };
+  }
+  let place = null;
+  if (lf) {
+    place = genieSaid(lf, GENIE_SAYS, 1500, lo);
+    const offers = ((lo || {}).Amenities || []).map(x => String(x || '').trim()).filter(Boolean).slice(0, 80);
+    if (offers.length) place.push(['Amenities', offers.join(', ')]);
+    if (stay && stay.booked && stay.phase && stay.phase !== 'after' && String(address || '').trim()) place.push(['Address', String(address).trim().slice(0, 300)]);
+    if (stay && stay.booked && genieNear(stay.phase) && String(lf.CheckInInstructions || '').trim()) place.push(['Check-in instructions', String(lf.CheckInInstructions).trim().slice(0, 3000)]);
+  }
+  return { stay, place };
+}
+
 module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(), Say, Refuse, tasks = null, licensing = null, listingPages = null, log = () => {} }) => {
   const stores = new Map();                                  // by the connections read: what they brought in, opened
 
@@ -444,6 +493,65 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const cmp = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
     rows.sort((a, b) => cmp(a.parent || a.t, b.parent || b.t) || (a.multi ? -1 : b.multi ? 1 : 0) || cmp(a.t, b.t));
     return { rows, checkouts: next ? booked : undefined };
+  }
+  // More of one object than the store keeps of every object (SECTIONS holds what the lists show, of thousands): the newest
+  // value of each of these fields, by the rule readObjects goes by (what the connection that placed the object wrote, over
+  // another's), and the options it has of these choices. Asked of the ledger for the one object, when it is needed.
+  async function moreOf(st, o, fields = [], choices = []) {
+    const E = await engine.ids(), f = {}, opts = {}, from = new Map();
+    const fieldIds = new Map(fields.map(k => [N(E.field.get(k)), k]).filter(x => x[0])), choiceIds = new Map(choices.map(k => [N(E.choice.get(k)), k]).filter(x => x[0]));
+    if (fieldIds.size) for (const l of await q(`SELECT l.user_in, l.creator, l.value FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`,
+      [o.id, [...fieldIds.keys()], st.keepers, INCLUDE])) {
+      const key = fieldIds.get(N(l.user_in)), by = N(l.creator), had = from.get(key);
+      if (!key || l.value === null || l.value === '' || (had !== undefined && (had === o.by || by !== o.by))) continue;
+      f[key] = String(l.value); from.set(key, by);
+    }
+    if (choiceIds.size) for (const r of await q(`SELECT c.user_in AS choice, u.name FROM mench.links l JOIN mench.links c ON c.user_out = l.user_in AND c.user_in = ANY($2::bigint[]) AND c.type = $4 AND ${LIVE('c')}
+        JOIN mench.users u ON u.id = l.user_in WHERE l.user_out = $1 AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND l.value IS NULL AND ${LIVE('l')} ORDER BY l.id`, [o.id, [...choiceIds.keys()], st.keepers, INCLUDE])) {
+      const key = choiceIds.get(N(r.choice)), name = String(r.name || '').replace(/\s+/g, ' ').trim(), list = key ? opts[key] || (opts[key] = []) : null;
+      if (list && name && !list.includes(name)) list.push(name);
+    }
+    return { f, o: opts };
+  }
+  /* What Genie AI is told about a property and a stay, by the tiers genieTold keeps (above). `listing`, `reservation`: handles.
+     { listing: { id, pid, h, t, live, keepers, facts } | null, stay: { id, h, guest, status, booked, in, out, phase, facts } | null,
+     today }, facts as [[what it is, value]]; null while the listings or the bookings are still being read. */
+  async function genieFacts(me, { listing = '', reservation = '' } = {}, wait = 8000) {
+    const { st } = await begin(me);
+    if (!st) return { listing: null, stay: null };
+    if (!(await ensure(st, reservation ? ['listings', 'bookings'] : ['listings'], wait))) return null;
+    const find = (h, kind) => { const want = low(String(h || '').replace(/^@/, '')); return want ? [...st.objs.values()].find(x => x.kind === kind && low(x.handle) === want) || null : null; };
+    const found = find(reservation, 'Reservations'), today = vancouverDay(), live = liveOf(st, await genieOf(st));
+    // the listing asked about, or the one the booking names: the unit before its multi-unit
+    const named = found ? found.rel.map(id => st.objs.get(id)).filter(x => x && x.kind === 'Listings') : [];
+    const l = find(listing, 'Listings') || named.find(x => !named.some(y => y !== x && parentOf(st, y) === x)) || named[0] || null;
+    // a booking of another property says nothing here
+    const b = found && (!l || !named.length || named.includes(l) || named.includes(parentOf(st, l))) ? found : null;
+    const at = b ? genieStands((b.o.ReservationStatus || [])[0], b.f.CheckInDate, b.f.CheckOutDate, today) : { booked: false, phase: '' }, need = genieReads(at);
+    const [more, mine] = await Promise.all([l ? moreOf(st, l, need.place, need.options) : null, b && need.stay.length ? moreOf(st, b, need.stay) : null]);
+    const lf = l ? { ...l.f, ...more.f } : null, guest = b ? b.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests') || null : null;
+    const told = genieTold({ lf, lo: l ? { ...l.o, ...more.o } : {}, bf: b ? { ...b.f, ...(mine ? mine.f : {}) } : null, bo: b ? b.o : {}, guest: b ? b.f.GuestName || (guest && guest.f.FullName) || '' : '',
+      address: l ? [placeOf(lf), String(lf.PostalCode || '').trim()].filter(Boolean).join(' ') : '', today });
+    const p = l ? parentOf(st, l) : null;
+    return { listing: l ? { id: l.id, pid: p ? p.id : 0, h: l.handle, t: titleOf(l) || l.handle, live: live(l.id), keepers: [...(l.keepers || [])].map(N), facts: told.place } : null,
+      stay: told.stay ? { id: b.id, h: b.handle, ...told.stay } : null, today };
+  }
+  // The stays of one property that are booked and not over, the soonest first: what Genie AI's chat offers to answer about.
+  // [{ h, guest, code, in, out, status }], or null while the bookings are still being read.
+  async function genieStays(me, listing, wait = 6000) {
+    const { st } = await begin(me);
+    if (!st) return [];
+    if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
+    const want = low(String(listing || '').replace(/^@/, '')), l = want ? [...st.objs.values()].find(x => x.kind === 'Listings' && low(x.handle) === want) : null;
+    if (!l) return [];
+    const today = vancouverDay(), out = [];
+    for (const o of st.objs.values()) {
+      if (o.kind !== 'Reservations' || !(o.rel || []).includes(l.id) || !isBooked((o.o.ReservationStatus || [])[0] || '')) continue;
+      const z = day(o.f.CheckOutDate); if (!z || z < today) continue;
+      const guest = o.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests') || null;
+      out.push({ h: o.handle, guest: String(o.f.GuestName || (guest && guest.f.FullName) || '').trim(), code: String(o.f.ConfirmationCode || ''), in: day(o.f.CheckInDate), out: z, status: low((o.o.ReservationStatus || [])[0] || '') });
+    }
+    return out.sort((a, b) => String(a.in).localeCompare(String(b.in))).slice(0, 40);
   }
   /* Unassign (Shervin, 16 December 2026, 1:48 am: "reservations that are explicitly assigned to the parent of multi-units,
      which reservations should never be assigned to because they only should be assigned to the child units. If they are
@@ -1748,6 +1856,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieStays, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;
+module.exports.genie = { told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase };      // what Genie AI is told, for its tests

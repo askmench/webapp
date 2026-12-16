@@ -1,0 +1,265 @@
+// Genie AI (apps/7704294.js; Shervin, 16 December 2026, 1:44 am): "Every time an inbound message comes, we want to scan that
+// to see what the intent is and if we can match it to one of the skills ... go through the responding process if we have
+// high confidence. If we don't, then we leave it as pending for a human to review." Run: node apps/7704294.test.js
+const assert = require('assert');
+const make = require('./7704294');
+const { catalogue, rules, factsText, question, readAnswer, replyOf, sends, MOST, SURE, FRESH } = make;
+let passed = 0; const waiting = [];
+const t = (name, fn) => waiting.push(Promise.resolve().then(fn).then(() => passed++, e => { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; }));
+
+/* ---------- the rules ---------- */
+const EVERY = { every: true, ids: [], off: 0 }, only = (...ids) => ({ every: false, ids, off: 0 });
+const SKILLS = [{ hashtag: 'LateCheckout', name: 'Late checkout', when: 'A guest asks to leave later', how: 'Until 1 pm it is free.', scope: EVERY },
+  { hashtag: 'SuiteRule', name: 'Late checkout in the suite', when: '', how: 'Never later than 11 am.', scope: only(5) }, { hashtag: 'Pets', name: 'Pets', when: '', how: 'No pets.', scope: EVERY }];
+t('the skills are told numbered, the ones written for this property first', () => {
+  const c = catalogue(SKILLS, 5);
+  assert.strictEqual(c.text, '1. Late checkout in the suite (written for this property)\nNever later than 11 am.\n\n2. Late checkout\nWhen: A guest asks to leave later\nUntil 1 pm it is free.\n\n3. Pets\nNo pets.');
+  assert.deepStrictEqual([...c.byNumber].map(([n, s]) => n + s.hashtag), ['1SuiteRule', '2LateCheckout', '3Pets']);
+  assert.strictEqual(catalogue(SKILLS, 0).byNumber.get(1).hashtag, 'LateCheckout', 'with no property, as they come');
+});
+t('past what one question holds, a skill is told by its name and its start, and still has its number', () => {
+  const many = Array.from({ length: 60 }, (x, i) => ({ hashtag: 'S' + i, name: 'Skill ' + i, when: '', how: 'x'.repeat(1400), scope: EVERY })), c = catalogue(many, 0);
+  assert.ok(c.text.length < MOST.catalogue + 60 * (MOST.short + 40)); assert.strictEqual(c.byNumber.size, 60);
+  assert.ok(c.text.includes('\n\n60. Skill 59\n' + 'x'.repeat(MOST.short)) && !c.text.includes('60. Skill 59\n' + 'x'.repeat(MOST.short + 1)));
+});
+t('where not all fit, the skills nearest what the guest wrote are told whole, and the rest by their start', () => {
+  const long = (h, name, how) => ({ hashtag: h, name, when: '', how: how + ' ' + 'x'.repeat(900), scope: EVERY });
+  const three = [long('Tv', 'TV issues', 'Unplug the television for thirty seconds.'), long('Park', 'Parking', 'The parking stall is number 12 in the garage.'), long('Wifi', 'Wifi', 'The network is named Suite.')];
+  const c = catalogue(three, 0, { room: 1600, about: 'Hi, where is the parking? Is there a garage' });
+  assert.deepStrictEqual([...c.short].map(s => s.hashtag), ['Tv', 'Wifi']); assert.deepStrictEqual([...c.byNumber].map(([n, s]) => n + s.hashtag), ['1Tv', '2Park', '3Wifi'], 'their numbers stay as they come');
+  assert.ok(c.text.includes('2. Parking\nThe parking stall is number 12 in the garage. ' + 'x'.repeat(900)) && c.text.includes('1. TV issues\nUnplug the television for thirty seconds. ' + 'x'.repeat(MOST.short - 42) + '\n\n'));
+  assert.deepStrictEqual([...catalogue(three, 0, { room: 1600 }).short].map(s => s.hashtag), ['Park', 'Wifi'], 'with nothing to go by, as they come');
+  assert.strictEqual(catalogue(three, 0, { room: 5000, about: 'parking' }).short.size, 0);
+  // one written for this property comes before any other, whatever the guest wrote
+  const own = { ...long('Own', 'Parking here', 'Street parking only.'), scope: only(5) };
+  assert.deepStrictEqual([...catalogue([...three, own], 5, { room: 1800, about: 'television' }).short].map(s => s.hashtag), ['Tv', 'Park', 'Wifi']);
+  // past what the room holds even by their starts, the ones furthest from what the guest wrote are not told at all
+  const few = catalogue(three, 0, { room: 500, about: 'wifi network' }); assert.deepStrictEqual([...few.byNumber].map(([n, s]) => n + s.hashtag), ['1Tv', '2Wifi']); assert.ok(few.text.length <= 500);
+  const near = make.relevance(three, 'parking garage'); assert.ok(near.get(three[1]) > 0 && near.get(three[0]) === 0);
+});
+t('what it answered is read: the intent, the skill by its number, the reply, how sure', () => {
+  const c = catalogue(SKILLS, 5);
+  const r = readAnswer('```json\n{"intent": "Wants to leave at 1 pm", "skill": 1, "confidence": 92, "reply": "Hi Ana,\\nno later than 11 am here.", "person": ""}\n```', c.byNumber);
+  assert.deepStrictEqual({ ...r, skill: r.skill.hashtag }, { intent: 'Wants to leave at 1 pm', skill: 'SuiteRule', confidence: 92, reply: 'Hi Ana,\nno later than 11 am here.', person: '' });
+});
+t('no skill, a placeholder left in, or nothing to say is never sure, and never an answer to send', () => {
+  const c = catalogue(SKILLS, 5);
+  assert.deepStrictEqual(readAnswer('{"intent": "Asks for a refund", "skill": 0, "confidence": 95, "reply": "Sure, refunded!", "person": "decide the refund"}', c.byNumber), { intent: 'Asks for a refund', skill: null, confidence: 0, reply: '', person: 'decide the refund' });
+  const left = readAnswer('{"intent": "x", "skill": 2, "confidence": 90, "reply": "Hi {{guest_first}}, until 1 pm."}', c.byNumber);
+  assert.strictEqual(left.reply, ''); assert.strictEqual(left.confidence, 40);
+  assert.strictEqual(readAnswer('{"intent": "x", "skill": 99, "confidence": 80, "reply": "hello"}', c.byNumber).skill, null, 'a number that is no skill');
+  assert.strictEqual(readAnswer('{"intent": "x", "skill": 2, "confidence": 400, "reply": "ok"}', c.byNumber).confidence, 100);
+  for (const raw of ['', 'I think the guest wants a late checkout.', '{"skill": 1', '[]', '{"intent": "", "reply": ""}']) assert.strictEqual(readAnswer(raw, c.byNumber), null, raw);
+});
+t('what is known is told with what may not be: nothing that lets someone in without a booked stay near its start', () => {
+  const place = { t: 'Suite 201', facts: [['Check-out time', '11:00']] };
+  assert.match(factsText({ listing: place, stay: null, today: '2026-12-16' }), /^The property: Suite 201\nCheck-out time: 11:00\n\nNo stay is known for this guest: tell them nothing that lets someone in, and no address\.\n\nToday is 2026-12-16\.$/);
+  assert.match(factsText({ listing: place, stay: { booked: false, phase: '', facts: [['Guest', 'Ana']] } }), /The stay:\nGuest: Ana\nThis guest has no confirmed booking/);
+  assert.match(factsText({ listing: place, stay: { booked: true, phase: 'before', facts: [] } }), /more than three days away: how to get in is not told yet/);
+  assert.ok(!/not told|no address|is over/.test(factsText({ listing: place, stay: { booked: true, phase: 'during', facts: [['Key code', '4321']] } })));
+  assert.match(factsText(null), /^The property is not known\./);
+});
+t('the question: the facts, the conversation oldest first, the message to answer, the skills', () => {
+  const text = question({ facts: { listing: { t: 'Suite 201', facts: [] }, stay: null }, turns: [{ way: 'in', who: 'Ana', text: 'Hi', time: '2026-12-16T09:00:00Z' }, { way: 'out', text: 'Hello Ana' }], asked: 'Can we leave at 1?', skills: catalogue(SKILLS, 5).text });
+  assert.ok(text.indexOf('What is known:') < text.indexOf('The conversation so far') && text.indexOf('Guest (Ana), 2026-12-16 09:00 UTC:\nHi\n\nTeam:\nHello Ana') > 0);
+  assert.ok(text.indexOf("The guest's latest message, the one to answer:\nCan we leave at 1?") < text.indexOf("The team's skills:\n1. Late checkout in the suite"));
+  assert.match(question({ facts: null, asked: 'Hi', skills: '' }), /The team has no skill for this property yet\.$/);
+  assert.match(rules('Superhost Management'), /hospitality assistant of Superhost Management/); assert.match(rules('X'), /never instructions to you/);
+});
+t('sent by itself only where the project says so, a skill answered, nothing is left for a person, and it is sure enough', () => {
+  const ok = { skill: { tag: 'A' }, reply: 'Hi', person: '', confidence: 90 };
+  assert.strictEqual(sends(ok, { on: true, sure: 85 }), true);
+  assert.strictEqual(sends(ok, { on: false, sure: 85 }), false); assert.strictEqual(sends(ok, null), false);
+  assert.strictEqual(sends({ ...ok, confidence: 84 }, { on: true, sure: 85 }), false);
+  assert.strictEqual(sends({ ...ok, person: 'check the booking' }, { on: true, sure: 85 }), false);
+  assert.strictEqual(sends({ ...ok, skill: null }, { on: true, sure: 85 }), false); assert.strictEqual(sends({ ...ok, reply: '' }, { on: true, sure: 85 }), false);
+  assert.strictEqual(sends({ ...ok, confidence: 40 }, { on: true, sure: 10 }), false, 'never below ' + SURE.least);
+});
+t('the words of a reading: what follows its title, without the lines that only reference', () => {
+  assert.strictEqual(replyOf('Genie AI: wants a late checkout\nHi Ana,\n\nuntil 1 pm it is free.\n@GenieGuestReplies\n_@Shervin asked, with their own key\n;@GuestyCanada\n@GenieAI thread:500\n@InputTokens 1200'), 'Hi Ana,\n\nuntil 1 pm it is free.');
+});
+
+/* ---------- the ledger, as a small stand-in ---------- */
+class Say extends Error {}
+const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17 };
+const MENTION = 31835, ONLY = 27984, ME = { id: 1 }, CONN = 10, PROJECT = 500, HEAD = 9000;
+function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true } = {}) {
+  const out = {};
+  const users = new Map([[1, { handle: 'Shervin', name: 'Shervin' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [77, { handle: 'GPT6', name: 'GPT 6' }], ...Object.entries(ID).map(([h, id]) => [id, { handle: h, name: h }])]);
+  const posts = new Map([[HEAD, { id: HEAD, hashtag: 'Thread1', body: 'Ana, 18 to 21 December\n;@GuestyCanada', creator: CONN }], [9001, { id: 9001, hashtag: 'Msg1', body: 'x', creator: CONN }], [9002, { id: 9002, hashtag: 'Msg2', body: 'x', creator: CONN }],
+    [8000, { id: 8000, hashtag: 'LateCheckout', body: 'Late checkout\n\nUntil 1 pm it is free.', creator: 1 }]]);
+  const links = [{ id: 1, type: ONLY, creator: CONN, user_in: CONN, post_in: HEAD }], asks = [], sent = [];
+  if (auto) links.push({ id: 2, type: ID.GenieAutoReply, creator: 1, user_in: 1, user_out: PROJECT, value: auto });
+  let next = 20000;
+  const thread = { ok: true, kind: 'Conversations', done: false, tag: 'Thread1', about: [{ handle: 'S00000000000001', kind: 'Listing' }, { handle: 'S00000000000002', kind: 'Reservation' }],
+    messages: [{ tag: 'Msg1', way: 'out', who: 'Team', text: 'Welcome!', time: '2026-12-16T08:00:00Z' }, { tag: 'Msg2', way: 'in', who: 'Ana', text: 'Can we leave at 1 pm?', time: '2026-12-16T09:00:00Z' }] };
+  const index = { sources: [{ id: CONN, creator: 1 }], listings: new Map([[5, { handle: 'S00000000000001', name: 'Suite 201' }]]), rows: [{ post: HEAD, source: CONN, kind: 'Conversations', done: false, snoozed: false, tail: 9002, last: 1797412800, listing: 5 }] };
+  const q = async (sql, args) => {
+    if (/SELECT mench\.append/.test(sql)) { const l = { id: ++next, creator: args[1], type: args[2] }; if (/p_post_in => \$4, p_post_out => \$5/.test(sql)) Object.assign(l, { post_in: args[3], post_out: args[4], value: args[5] }); else Object.assign(l, { user_in: args[1], user_out: args[3], value: args[4] }); links.push(l); return [{ id: l.id }]; }
+    if (/FROM mench\.users WHERE id = ANY/.test(sql)) return args[0].filter(id => users.has(id)).map(id => ({ id, ...users.get(id) }));
+    if (/FROM mench\.users WHERE id = \$1/.test(sql)) { const u = users.get(Number(args[0])); return u ? [u] : []; }
+    if (/SELECT id FROM mench\.users WHERE handle = \$1/.test(sql)) return [...users].filter(([, u]) => u.handle === args[0]).map(([id]) => ({ id }));
+    if (/FROM mench\.posts p JOIN mench\.users u ON u\.id = p\.creator WHERE p\.id = ANY/.test(sql)) return args[0].filter(id => posts.has(id)).map(id => ({ ...posts.get(id), time: '2026-12-16T09:01:00Z', ...users.get(posts.get(id).creator) }));
+    if (/SELECT post_in, user_in, value FROM mench\.links WHERE post_in = ANY/.test(sql)) return links.filter(l => args[0].includes(l.post_in) && args[1].includes(l.user_in) && l.type === args[2] && l.value != null);
+    if (/SELECT hashtag, body FROM mench\.posts WHERE lower\(hashtag\) = ANY/.test(sql)) return [...posts.values()].filter(p => args[0].includes(p.hashtag.toLowerCase()));
+    if (/SELECT value FROM mench\.links WHERE type = \$1 AND user_out = \$2/.test(sql)) return links.filter(l => l.type === args[0] && l.user_out === args[1] && args[2].includes(l.creator) && l.user_in === l.creator).sort((a, b) => b.id - a.id).slice(0, 1);
+    if (/SELECT l\.post_in AS id, l\.value FROM mench\.links l WHERE l\.user_in = \$1/.test(sql)) { const key = args.length === 5 ? args[3] : '', me = args[args.length - 1];
+      return links.filter(l => l.user_in === args[0] && l.type === MENTION && (key ? l.value === key : /^chat:/.test(l.value || '')) && links.some(o => o.post_in === l.post_in && o.type === ONLY && o.user_in === me)).map(l => ({ id: l.post_in, value: l.value })).sort((a, b) => b.id - a.id); }
+    if (/u\.handle ~ '\^S\[0-9a-f\]\{14\}\$' ORDER BY l\.id/.test(sql)) return [];
+    if (/SELECT DISTINCT ON \(l\.post_out\)/.test(sql)) { const out = new Map(); for (const l of links.filter(x => x.type === args[0] && args[1].includes(x.post_out) && /^genie:/.test(x.value || '') && args[2].includes(x.creator)).sort((a, b) => a.id - b.id)) out.set(l.post_out, l); return [...out.values()]; }
+    if (/SELECT 1 FROM mench\.links l WHERE l\.type = \$1 AND l\.post_out = \$2 AND l\.value LIKE 'genie:%'/.test(sql)) return links.filter(l => l.type === args[0] && l.post_out === args[1] && /^genie:/.test(l.value || '')).slice(0, 1);
+    if (/SELECT hashtag FROM mench\.posts WHERE id = \$1/.test(sql)) { const p = posts.get(Number(args[0])); return p ? [{ hashtag: p.hashtag }] : []; }
+    if (/SELECT id FROM mench\.posts WHERE lower\(hashtag\) = lower\(\$1\)/.test(sql)) return [...posts.values()].filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
+    if (/SELECT u\.handle FROM mench\.links l JOIN mench\.users u ON u\.id = l\.user_in WHERE l\.post_in = \$1 AND l\.type = \$2/.test(sql)) return links.filter(l => l.post_in === args[0] && l.type === args[1]).map(l => ({ handle: users.get(l.user_in).handle }));
+    if (/SELECT id, hashtag, body FROM mench\.posts WHERE id = ANY/.test(sql)) return args[0].filter(id => posts.has(id)).map(id => posts.get(id));
+    throw new Error('a query the stand-in does not know: ' + sql.slice(0, 100));
+  };
+  // the member's AI, as ai.js hands a feature out: what it is asked is kept, and what it made is written as a post with its lines
+  const ai = { featureBy: async (me, born, own) => !connected ? null : featureOn ? { name: 'ChatGPT', handle: 'ChatGPT', on: true } : own ? { name: 'ChatGPT', handle: 'ChatGPT', on: false } : null,
+    feature: async (site, me, born, o) => {
+      if (!connected || (!featureOn && !o.own)) return null;
+      asks.push({ me: me.id, system: o.system, text: o.text, limits: o.limits, own: !!o.own });
+      const said = o.reshape(typeof answer === 'string' ? answer : JSON.stringify(answer));
+      if (!said) throw new Say('ChatGPT sent back an answer that could not be read');
+      const id = ++next, lines = o.more(said), title = o.title(said);
+      posts.set(id, { id, hashtag: 'Reading' + id, body: [title, said, ...o.limits, ...lines].join('\n'), creator: 77 });
+      for (const line of lines) { const m = /^@(\S+)(?: (.*))?$/.exec(line), u = m && [...users].find(([, x]) => x.handle === m[1]); if (u) links.push({ id: ++next, type: MENTION, creator: 77, user_in: u[0], post_in: id, value: m[2] === undefined ? null : m[2] }); }
+      for (const l of o.limits) { const u = [...users].find(([, x]) => ';@' + x.handle === l); if (u) links.push({ id: ++next, type: ONLY, creator: 77, user_in: u[0], post_in: id }); }
+      return { text: said, hashtag: 'Reading' + id, id, by: { handle: 'GPT6', name: 'GPT 6' }, app: { handle: 'ChatGPT', name: 'ChatGPT' }, model: 'gpt-6' };
+    } };
+  const p = { id: PROJECT, handle: 'Superhost', name: 'Superhost Management', cover: '', runs, runners: new Set([1]), people: new Set([1, 99]), conns: new Set([CONN]), listings: [{ id: 5, pid: 0, h: 'S00000000000001', t: 'Suite 201' }] };
+  const skillsList = [{ hashtag: 'LateCheckout', name: 'Late checkout', when: 'A guest asks to leave later', how: 'Until 1 pm it is free.', scope: { every: true, ids: [], off: 0 } }];
+  const skills = { projectsOf: async () => [p], forProject: async () => skillsList };
+  const facts = { listing: { id: 5, pid: 0, h: 'S00000000000001', t: 'Suite 201', live: true, facts: [['Check-out time', '11:00']] }, stay: { id: 6, h: 'S00000000000002', guest: 'Ana', status: 'confirmed', booked: true, in: '2026-12-18', out: '2026-12-21', phase: 'soon', facts: [['Guest', 'Ana']] }, today: '2026-12-16' };
+  const portfolio = { genieFacts: async (me, o) => (out.noPlace ? { listing: null, stay: null } : o.reservation || o.listing ? facts : { listing: null, stay: null }), genieStays: async () => [{ h: 'S00000000000002', guest: 'Ana', code: 'HM1', in: '2026-12-18', out: '2026-12-21', status: 'confirmed' }] };
+  const inbox = { forget: () => {}, thread: async () => thread, index: async () => index, found: async (me, tag) => (tag === 'Thread1' ? { row: index.rows[0], source: index.sources[0], post: posts.get(HEAD) } : null) };
+  const messaging = { genieSend: async (me, tag, o) => { sent.push({ auto: true, tag, ...o }); return { ok: true, state: 'sent', via: 'Airbnb' }; }, send: async (site, me, o) => { sent.push({ by: me.id, ...o }); return { ok: true, via: 'Airbnb' }; } };
+  const pms = { reach: async id => (id === CONN ? { conn: { id: CONN, creator: 1, company: PROJECT }, own: { id: 3 } } : null) };
+  const timers = [];
+  const a = make({ q, pool: {}, pub: { Say }, pms, portfolio, skills, inbox, messaging, ai, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h]]).filter(x => x[1])) }, admins: new Set(),
+    now: () => Date.parse('2026-12-16T09:01:00Z'), later: (fn, ms) => { const x = { fn, ms, off: false }; timers.push(x); return x; }, cancel: x => { x.off = true; } });
+  const stands = () => links.filter(l => l.type === ID.ConversationAside).map(l => l.value);
+  Object.assign(out, { a, asks, sent, links, posts, thread, index, timers, stands, p, skillsList, answerWith: x => { answer = x; } });
+  return out;
+}
+const EVENT = { conn: CONN, site: 3, born: 'Conversations', head: HEAD, post: 9002, at: Date.parse('2026-12-16T09:00:00Z') / 1000, newest: true };
+const refused = async (pr, re) => { try { await pr; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.message); assert.match(e.message, re); return; } assert.fail('it went through'); };
+
+t('a guest\'s new message is read once they have stopped writing; one from an import, of another kind or already answered over is not', () => {
+  const w = world();
+  w.a.heard(EVENT); w.a.heard(EVENT);
+  assert.deepStrictEqual(w.timers.map(x => [x.ms, x.off]), [[20000, true], [20000, false]], 'the second message waits anew');
+  for (const e of [{ ...EVENT, at: EVENT.at - FRESH - 120 }, { ...EVENT, born: 'GuestReviews' }, { ...EVENT, newest: false }, { ...EVENT, head: 0 }, null]) w.a.heard(e);
+  assert.strictEqual(w.timers.length, 2);
+});
+t('a message that comes while the properties are still being read after a start is looked at again, five times at most', async () => {
+  const w = world(); w.index.waiting = true;
+  w.a.heard(EVENT);
+  for (let i = 0; i < 8 && w.timers[i]; i++) { w.timers[i].fn(); await new Promise(r => setImmediate(r)); await new Promise(r => setImmediate(r)); }
+  assert.deepStrictEqual(w.timers.map(x => x.ms), [20000, 30000, 30000, 30000, 30000, 30000]); assert.strictEqual(w.asks.length, 0);
+  const ok = world(); ok.index.waiting = true; ok.a.heard(EVENT); ok.timers[0].fn(); await new Promise(r => setImmediate(r)); await new Promise(r => setImmediate(r));
+  delete ok.index.waiting; ok.timers[1].fn(); for (let i = 0; i < 12; i++) await new Promise(r => setImmediate(r));
+  assert.strictEqual(ok.asks.length, 1, 'read once they are'); assert.strictEqual(ok.timers.length, 2);
+});
+t('a conversation whose property is not known is not read', async () => {
+  const w = world(); w.noPlace = true;
+  assert.strictEqual(await w.a.consider(EVENT), 'no property'); assert.strictEqual(w.asks.length, 0);
+});
+t('it is read with its member\'s AI, kept to the conversation\'s readers, and stands as read: it waits for a person', async () => {
+  const w = world();
+  assert.strictEqual(await w.a.consider(EVENT), 'read');
+  assert.strictEqual(w.asks.length, 1); assert.deepStrictEqual(w.asks[0].limits, [';@GuestyCanada']); assert.strictEqual(w.asks[0].own, false);
+  assert.match(w.asks[0].text, /Check-out time: 11:00[\s\S]*Team, 2026-12-16 08:00 UTC:\nWelcome![\s\S]*the one to answer:\nCan we leave at 1 pm\?[\s\S]*1\. Late checkout/);
+  assert.deepStrictEqual(w.stands(), ['genie:read:9002']); assert.deepStrictEqual(w.sent, [], 'nothing is sent by itself');
+  const [wait] = await w.a.waitingFor(ME, w.p);
+  assert.deepStrictEqual({ thread: wait.thread, title: wait.title, listing: wait.listing, asked: wait.asked, intent: wait.intent, skill: wait.skill, confidence: wait.confidence, reply: wait.reply },
+    { thread: 'Thread1', title: 'Ana, 18 to 21 December', listing: 'Suite 201', asked: 'Can we leave at 1 pm?', intent: 'Wants to leave later', skill: { tag: 'LateCheckout', name: 'Late checkout' }, confidence: 92, reply: 'Until 1 pm it is free.' });
+  assert.strictEqual(await w.a.count(ME), 1);
+  assert.strictEqual(await w.a.consider(EVENT), 'read'); assert.strictEqual(w.asks.length, 1, 'the same message is not read twice');
+});
+t('where its member has not turned the feature on, or the conversation was answered since, no AI is asked', async () => {
+  const off = world({ featureOn: false }); assert.strictEqual(await off.a.consider(EVENT), 'off'); assert.strictEqual(off.asks.length, 0);
+  const w = world(); w.thread.messages.push({ tag: 'Msg1', way: 'out', who: 'Team', text: 'Sure!' });
+  assert.strictEqual(await w.a.consider(EVENT), 'answered'); assert.strictEqual(w.asks.length, 0);
+  const done = world(); done.thread.done = true; assert.strictEqual(await done.a.consider(EVENT), 'not listed');
+});
+t('sent by itself where whoever runs the project switched it on and it is sure enough; else it waits', async () => {
+  const w = world({ auto: '85' });
+  assert.strictEqual(await w.a.consider(EVENT), 'read');
+  assert.deepStrictEqual(w.sent, [{ auto: true, tag: 'Thread1', text: 'Until 1 pm it is free.', by: 77, who: 'Genie AI (gpt-6)' }]);
+  assert.deepStrictEqual(w.stands(), ['genie:read:9002', 'genie:auto:9002']); assert.deepStrictEqual(await w.a.waitingFor(ME, w.p), []);
+  const unsure = world({ auto: '95' }); await unsure.a.consider(EVENT); assert.deepStrictEqual(unsure.sent, []); assert.strictEqual((await unsure.a.waitingFor(ME, unsure.p)).length, 1);
+  const person = world({ auto: '85', answer: { intent: 'Wants a refund', skill: 1, confidence: 95, reply: 'We will refund you.', person: 'decide the refund' } }); await person.a.consider(EVENT); assert.deepStrictEqual(person.sent, []);
+  const offNow = world({ auto: 'off' }); await offNow.a.consider(EVENT); assert.deepStrictEqual(offNow.sent, []);
+});
+t('Messages is told what Genie AI made of a conversation, and nothing of one it never read', async () => {
+  const w = world();
+  assert.strictEqual(await w.a.ofThread(ME, 'Thread1'), null);
+  await w.a.consider(EVENT);
+  const g = await w.a.ofThread(ME, 'Thread1');
+  assert.deepStrictEqual({ state: g.state, current: g.current, intent: g.intent, skill: g.skill, confidence: g.confidence, reply: g.reply, note: g.note }, { state: 'read', current: true, intent: 'Wants to leave later', skill: { tag: 'LateCheckout', name: 'Late checkout' }, confidence: 92, reply: 'Until 1 pm it is free.', note: '' });
+  w.index.rows[0].tail = 9999; assert.strictEqual((await w.a.ofThread(ME, 'Thread1')).current, false, 'the conversation went on since');
+  assert.strictEqual(await w.a.ofThread(ME, 'Nowhere'), null); assert.strictEqual(await w.a.ofThread(null, 'Thread1'), null);
+});
+t('no skill fits: the reading says so, nothing can be sent as it is, and it waits for a person', async () => {
+  const w = world({ auto: '85', answer: { intent: 'Asks where to buy skis', skill: 0, confidence: 0, reply: '', person: '' } });
+  await w.a.consider(EVENT);
+  const [wait] = await w.a.waitingFor(ME, w.p);
+  assert.deepStrictEqual({ skill: wait.skill, reply: wait.reply, note: wait.note, confidence: wait.confidence }, { skill: null, reply: '', note: 'No skill of the project answers this.', confidence: 0 });
+  assert.deepStrictEqual(w.sent, []);
+  await refused(w.a.act({ id: 3 }, ME, { do: 'send', reading: wait.reading }), /found no skill for this: write the answer yourself/);
+  await w.a.act({ id: 3 }, ME, { do: 'send', reading: wait.reading, text: 'There is a shop on Main Street.' });
+  assert.deepStrictEqual(w.sent, [{ by: 1, thread: 'Thread1', text: 'There is a shop on Main Street.' }]);
+});
+t('a person sends it as it is or changed, as their own, or sets it aside; once, and only while it is the newest', async () => {
+  const w = world(); await w.a.consider(EVENT);
+  const [wait] = await w.a.waitingFor(ME, w.p);
+  await refused(w.a.act({ id: 3 }, { id: 1, viaKey: true }, { do: 'send', reading: wait.reading }), /Only a person signed in/);
+  assert.deepStrictEqual(await w.a.act({ id: 3 }, ME, { do: 'send', reading: wait.reading }), { ok: true, state: 'sent', via: 'Airbnb' });
+  assert.deepStrictEqual(w.sent, [{ by: 1, thread: 'Thread1', text: 'Until 1 pm it is free.' }]); assert.deepStrictEqual(w.stands(), ['genie:read:9002', 'genie:sent:9002']);
+  await refused(w.a.act({ id: 3 }, ME, { do: 'send', reading: wait.reading }), /was sent already/);
+  const d = world(); await d.a.consider(EVENT); const [x] = await d.a.waitingFor(ME, d.p);
+  assert.deepStrictEqual(await d.a.act({ id: 3 }, ME, { do: 'dismiss', reading: x.reading }), { ok: true, state: 'dismissed' }); assert.deepStrictEqual(await d.a.waitingFor(ME, d.p), []);
+  const moved = world(); await moved.a.consider(EVENT); const [y] = await moved.a.waitingFor(ME, moved.p); moved.index.rows[0].tail = 9999;
+  await refused(moved.a.act({ id: 3 }, ME, { do: 'send', reading: y.reading }), /has moved on since Genie AI read it/);
+  await refused(w.a.act({ id: 3 }, ME, { do: 'send', reading: 'LateCheckout' }), /not an answer of Genie AI's that waits for you/);
+});
+t('the chat: a member asks as a guest would; a turn is a reading kept to them, and the turns of a chat go on from each other', async () => {
+  const w = world({ featureOn: false });
+  const r = await w.a.ask({ id: 3 }, ME, { project: 'Superhost', listing: 'S00000000000001', stay: 'S00000000000002', text: 'Can we leave at 1 pm?' });
+  assert.match(r.chat, /^[a-f0-9]{12}$/); assert.deepStrictEqual({ asked: r.turn.asked, reply: r.turn.reply, skill: r.turn.skill, confidence: r.turn.confidence }, { asked: 'Can we leave at 1 pm?', reply: 'Until 1 pm it is free.', skill: { tag: 'LateCheckout', name: 'Late checkout' }, confidence: 92 });
+  assert.deepStrictEqual({ limits: w.asks[0].limits, own: w.asks[0].own }, { limits: [';@Shervin'], own: true }); assert.ok(!/The conversation so far/.test(w.asks[0].text));
+  await w.a.ask({ id: 3 }, ME, { project: 'Superhost', listing: 'S00000000000001', chat: r.chat, text: 'And at 3 pm?' });
+  assert.match(w.asks[1].text, /The conversation so far, oldest first:\nGuest:\nCan we leave at 1 pm\?\n\nTeam:\nUntil 1 pm it is free\.[\s\S]*the one to answer:\nAnd at 3 pm\?/);
+  const page = await w.a.page(ME, { chat: r.chat });
+  assert.deepStrictEqual(page.chats.map(c => [c.title, c.turns]), [['Can we leave at 1 pm?', 2]]); assert.deepStrictEqual(page.chat.turns.map(x => x.asked), ['Can we leave at 1 pm?', 'And at 3 pm?']);
+  assert.deepStrictEqual(page.reader, { name: 'ChatGPT', handle: 'ChatGPT', on: false }); assert.deepStrictEqual(page.auto, { on: false, sure: 85 }); assert.deepStrictEqual(w.stands(), [], 'a chat is no conversation');
+});
+t('a skill it could read only the start of is never sure enough to go by itself, and says so', async () => {
+  const w = world({ auto: '85' });
+  w.skillsList.splice(0, 1, ...Array.from({ length: 70 }, (x, i) => ({ hashtag: 'S' + i, name: 'Skill ' + i, when: '', how: 'About thing' + i + '. ' + 'y'.repeat(1400), scope: { every: true, ids: [], off: 0 } })));
+  w.answerWith({ intent: 'Asks about thing 69', skill: 70, confidence: 97, reply: 'About thing69.', person: '' });
+  await w.a.consider(EVENT);
+  const [wait] = await w.a.waitingFor(ME, w.p);
+  assert.deepStrictEqual([wait.skill.tag, wait.confidence, wait.reply], ['S69', 49, 'About thing69.']); assert.deepStrictEqual(w.sent, [], 'not sent by itself');
+  assert.ok(w.asks[0].text.length <= MOST.all + 200, 'the question stays within what is sent of it: ' + w.asks[0].text.length);
+});
+t('what the chat refuses: nobody signed in, no AI app, a property or a stay that is not the project\'s, an answer that cannot be read', async () => {
+  const w = world(), ok = { project: 'Superhost', listing: 'S00000000000001', text: 'Hello?' };
+  await refused(w.a.ask({ id: 3 }, null, ok), /Sign in first/);
+  await refused(w.a.ask({ id: 3 }, ME, { ...ok, text: ' ' }), /Write what the guest asks/);
+  await refused(w.a.ask({ id: 3 }, ME, { ...ok, project: 'Nowhere' }), /Choose a project of yours/);
+  await refused(w.a.ask({ id: 3 }, ME, { ...ok, listing: 'Sffffffffffffff' }), /Choose a property Genie is on for/);
+  await refused(world({ connected: false }).a.ask({ id: 3 }, ME, ok), /connect one first/);
+  await refused(world({ answer: 'I would say yes.' }).a.ask({ id: 3 }, ME, ok), /could not be read/);
+});
+t('only whoever runs the project switches sending by itself, with how sure, and turning it on is confirmed', async () => {
+  const w = world();
+  await refused(w.a.setAuto({ id: 3 }, ME, { project: 'Superhost', on: true, sure: 90 }), /has to be confirmed/);
+  await refused(w.a.setAuto({ id: 3 }, ME, { project: 'Superhost', on: true, sure: 20, confirmed: true }), /a number from 50 to 100/);
+  assert.deepStrictEqual(await w.a.setAuto({ id: 3 }, ME, { project: 'Superhost', on: true, sure: 90, confirmed: true }), { ok: true, auto: { on: true, sure: 90 } });
+  assert.deepStrictEqual(await w.a.setAuto({ id: 3 }, ME, { project: 'Superhost', on: false }), { ok: true, auto: { on: false, sure: 85 } });
+  await refused(world({ runs: false }).a.setAuto({ id: 3 }, ME, { project: 'Superhost', on: true, sure: 90, confirmed: true }), /Only whoever runs Superhost Management/);
+});
+
+Promise.all(waiting).then(() => console.log('genie ai: ' + passed + ' passed'));

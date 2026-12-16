@@ -148,6 +148,7 @@ function weigh(born, rec) {
 }
 
 module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => {}, moved = () => {}, batch = 10, rest = 20 }) => {
+  let heardBy = null;                                        // who is told of a message from the other side as it is written (onInbound)
   class Stop extends Error {}
   // `batch`: how many records one change holds (some three hundred chains, written in well under a second); `rest`: the
   // milliseconds left between two of them, so the site's own writes and reads get through while an import goes on
@@ -1222,6 +1223,10 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       add(1); wrote++; h.act = act; h.last = newest.at; h.tail = newest.id; h.stamp = stamp;
     } else if (reopened) add(await write(run => retag(run, c.site, c.by, head, false)));
     row.posts = (row.posts || 0) + made;
+    // A message from the other side that the ledger did not hold until now is said to whoever listens, once it is written
+    // (Genie AI reads a guest's new message: apps/7704294.js). The listener is told and never waited for: nothing it does,
+    // and nothing that goes wrong in it, reaches an import.
+    if (heardBy) { const came = msgs.filter(m => m.post && m.side === 'in'); if (came.length) { const last = came.reduce((a, b) => (b.at >= a.at ? b : a)); try { heardBy({ conn: c.by, site: c.site, born, head, post: last.post, at: last.at, newest: newest.id === last.post }); } catch (e) { /* told, not waited for */ } } }
     return wrote ? (fresh ? 'changed' : was) : 'same';
   }
   async function threads(c, born, row, pages) {
@@ -1463,7 +1468,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const [r] = await q(`SELECT max(l.num) AS n FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_out IS NOT NULL`, [N(connId), fLast]);
     return N(r && r.n) || 0;
   }
-  return { customMap, customCounts, customIds, customUsers, heldOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop };
+  return { customMap, customCounts, customIds, customUsers, heldOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop,
+    onInbound: fn => { heardBy = typeof fn === 'function' ? fn : null; } };
 };
 module.exports.weigh = weigh;
 module.exports.say = say;

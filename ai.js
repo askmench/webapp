@@ -3294,7 +3294,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // #hashtag the model writes becomes a link. { text, hashtag, by: { handle, name } }
   // (`model`: the version to ask, where the caller has one, else the one the app answers with; `may`: the count this use is
   // taken from, where it is not one of the member's questions of the hour; `title` may be made from what came back)
-  async function aside(site, me, { title, system, text, refs = [], limits = [], language = 'en', app: want = '', model: wanted = '', may = null, reshape = null }) {
+  // (`more`: further lines of references the caller knows are sound, each a user of the ledger with what the post says of it:
+  // what a reading of Genie AI's was asked, the skill it went by, the post it goes on from. Made by the caller, never by the model)
+  async function aside(site, me, { title, system, text, refs = [], limits = [], more = [], language = 'en', app: want = '', model: wanted = '', may = null, reshape = null }) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const connected = await mine(me);
     if (!connected.length) throw new Say(Sx('SayConnectAnAIAppWithYourOwnKeyFirstItIsMadeWit0ra6', "Connect an AI app with your own key first: it is made with it"));
@@ -3313,18 +3315,18 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (!said) throw new Say(Sx('SaySentBackAnEmptyAnswer6ylp', "{} sent back an empty answer", app.service.who));
     // what is kept may be the answer put in shape (a translation's messages, one after another): `reshape` says it, or that nothing usable came
     if (reshape) { said = String(reshape(said) || '').trim(); if (!said) throw new Say(Sx('SaySentBackAnAnswerThatCouldNotBeRead9zxf', "{} sent back an answer that could not be read", app.service.who)); }
-    const done = await kept(site, me, { app, h, model, got, title: typeof title === 'function' ? title(said) : title, body: said, refs, limits, language });
+    const done = await kept(site, me, { app, h, model, got, title: typeof title === 'function' ? title(said) : title, body: said, refs, limits, more: typeof more === 'function' ? more(said) : more, language });
     return { text: said, hashtag: done.hashtag, id: done.id, by: done.by };
   }
   // What one use of an AI made and took, kept as a post by the version that did it: its title, its words, what it is
   // (`refs`), who asked, the lines that limit it, and what it took on lines of their own, so it is counted as any answer
   // is. { hashtag, id, by: { handle, name } }
-  async function kept(site, me, { app, h, model, got, title, body, refs = [], limits = [], language = 'en' }) {
+  async function kept(site, me, { app, h, model, got, title, body, refs = [], limits = [], more = [], language = 'en' }) {
     const m = await marks(), f = await fields(), by = await modelUser(site, app, model, h.key), price = await priceOf(f, by.id);
     const took = got && got.used ? tally(f, { used: got.used, price }, []) : [];
     const none = { marks: new Set(), settings: new Set(), posts: new Set() };
     const head = (await protocol(String(title || '').replace(/\n/g, ' ').slice(0, 140), none, { left: 0 })), words = await protocol(String(body || '').slice(0, 18000), none, { left: 0 });
-    const full = [head, words, ...refs.map(r => m.mark(AI_LINKS[0]) + String(r).replace(/^@/, '')), peopleLines(me, h, true, m), ...limits, ...took].filter(x => x && String(x).trim()).join('\n');
+    const full = [head, words, ...refs.map(r => m.mark(AI_LINKS[0]) + String(r).replace(/^@/, '')), peopleLines(me, h, true, m), ...limits, ...(more || []).map(l => String(l).replace(/[\r\n]+/g, ' ')), ...took].filter(x => x && String(x).trim()).join('\n');
     const tagBase = pub.intentTag(head, head).base;
     let done = null;
     for (let turn = 0; !done; turn++) {
@@ -3335,6 +3337,33 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     log('[ai] @' + by.handle + ' made #' + done.hashtag + ' (' + refs.join(', ') + '), asked by member ' + me.id);
     return { hashtag: done.hashtag, id: N(done.id), by: { handle: by.handle, name: by.name || by.handle } };
   }
+
+  // One use of an AI feature of a member's (apps/3895805.js) by another app, asked of who does that feature for them with
+  // their own key: Genie AI reading a guest's message (apps/7704294.js). null where nobody does it (turned off, or no AI
+  // app connected); else what aside() hands back, with the app and the model that did it. What it made references the
+  // feature, so it is listed and counted as that feature's. `born`: the handle the feature was born with.
+  // (`own`: a question of the member's own, asked at their press. Where they have not chosen who does the feature, the AI
+  // app they connected first answers it, as it answers any question of theirs: nothing that runs by itself passes this.)
+  async function feature(site, me, born, { own = false, ...opts } = {}) {
+    const key = String(born || '').toLowerCase();
+    let d = me && me.id ? await featureDoer(me, key) : null;
+    if (!d && own && me && me.id && !(await features.isOff(me, key).catch(() => true))) { const app = (await mine(me))[0], h = app ? await held(q, me, app.id) : null; if (h) d = { app, h: { key: h.key, model: await latest(me, app, h), conn: h.conn } }; }
+    if (!d) return null;
+    const fid = (await idsOf(q, [key]))[key], [fu] = fid ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [fid]) : [];
+    if (!fu) return null;
+    const made = await aside(site, me, { ...opts, app: d.app.handle, model: d.h.model, refs: [fu.handle, ...(opts.refs || [])] });
+    return { ...made, app: { handle: d.app.handle, name: d.app.name }, model: d.h.model };
+  }
+  // who would do a feature for a member, read from the ledger alone: { name } or null where nobody would
+  // (`own`: who would answer a question of the member's own: where they chose nobody, the AI app they connected first, unless they turned the feature off)
+  const featureBy = async (me, born, own = false) => {
+    if (!me || !me.id) return null;
+    const key = String(born || '').toLowerCase(), d = await features.doerOf(me, key).catch(() => null);
+    if (d) return { name: d.app.name, handle: d.app.handle, on: true };
+    if (!own || await features.isOff(me, key).catch(() => true)) return null;
+    const app = (await mine(me))[0];
+    return app ? { name: app.name, handle: app.handle, on: false } : null;
+  };
 
   // One answer in a conversation a messaging connection carries on (apps/3541686.messaging.js; Shervin, 9 December: an AI assistant
   // answers a WhatsApp number). Asked of the AI app its member chose, with that member's own key: Mench pays for none.
@@ -3547,7 +3576,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; commandsAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { tagDraft, tagger, setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { tagDraft, tagger, setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

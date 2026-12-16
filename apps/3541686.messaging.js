@@ -212,6 +212,33 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     return { ok: true, thread: String(body.thread).replace(/^#/, ''), state: 'sent' };
   }
 
+  /* An answer Genie AI wrote to a guest's message, sent by itself (apps/7704294.js; Shervin, 16 December 2026, 1:44 am: "go
+     through the responding process if we have high confidence"). Only for a conversation a PMS brought in, only where
+     whoever runs its project switched that on there, and only while the guest's message is still the newest of the
+     thread: Genie AI checks all three before it calls this. It is sent as a person's answer is, through the PMS and the
+     way the guest last wrote, with the connection given Read and write, and written at once as a post of the thread by
+     the model that wrote it. `me`: the member whose connection it is. { ok, state, via } or { ok: false, why } */
+  const auto = new Map();
+  async function genieSend(me, tag, { text, by, who }) {
+    const words = tidy(text, 5000);
+    if (!me || !me.id || !words || !by) return { ok: false, why: Sx('SayNothingToSend1f6x', "nothing to send") };
+    let t; try { t = await threadFor(me, tag); } catch (e) { if (e instanceof Say) return { ok: false, why: e.message }; throw e; }
+    if (t.driver !== 'pms') return { ok: false, why: Sx('SayNotAConversationAPMSBroughtIn3y0n', "not a conversation a PMS brought in") };
+    const A = answersOf(t.r.conn);
+    if ((await pms.permOf(t.r.conn.id, A.born)) !== 'write') return { ok: false, why: Sx('SayItsConnectionReadsAndDoesNotSend1aj8', "its connection reads and does not send") };
+    if (words.length > A.most || !t.wires.conv) return { ok: false, why: !t.wires.conv ? Sx('SayItWasBroughtInBeforeItCouldBeAnsweredFromHer2qif', "it was brought in before it could be answered from here") : Sx('SayTheAnswerIsTooLong82gz', "the answer is too long") };
+    if (!within(auto, t.r.conn.id, 120) || !within(auto, 'thread:' + t.f.row.post, 6)) return { ok: false, why: Sx('SayGenieAIHasAnsweredThisOftenInTheLastHourTheR7o54', "Genie AI has answered this often in the last hour: the rest is left to a person") };
+    const was = await saidIn(t);
+    if (!was.said.length || was.said[was.said.length - 1].way !== 'in') return { ok: false, why: Sx('SayItWasAnsweredSince0x5x', "it was answered since") };
+    const way = A.ways(was.said)[0];
+    let got; try { got = await pms.clientFor(t.r.conn.id).then(client => A.send(client, t.wires.conv, { text: words, way })); } catch (e) { if (e instanceof PmsError || e instanceof Say) return { ok: false, why: e.message }; throw e; }
+    if (!got || !got.id) return { ok: false, why: Sx('SayThePMSDidNotSayItTookTheMessage51z1', "the PMS did not say it took the message") };
+    await pms.take(t.r.conn.id, A.born, [A.said(t.wires.conv, got, { text: words, who: who || '', user: by, to: was.guest })]);
+    log('[msg] Genie AI answered a conversation through connection ' + t.r.conn.id + ' (' + way.key + ')');
+    inbox.forget(); moved();
+    return { ok: true, state: 'sent', via: way.name };
+  }
+
   // A call (Twilio): the member's own phone rings first, then the other side. body: { thread, my: the member's own number }.
   async function call(site, me, body) {
     person(me);
@@ -514,6 +541,6 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   }
   const health = () => ({ connections: stat.size, calls: [...stat.values()].reduce((n, x) => n + x.calls, 0), written: [...stat.values()].reduce((n, x) => n + x.written, 0), waiting: waiting.size });
 
-  return { Refuse, send, call, about, froms, lines, line, leaving, hooked, health, memberBy, hookAt };
+  return { Refuse, send, genieSend, call, about, froms, lines, line, leaving, hooked, health, memberBy, hookAt };
 };
 module.exports.realPhone = realPhone;

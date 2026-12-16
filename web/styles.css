@@ -1097,7 +1097,7 @@ dialog.fx :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; 
 @media (max-width: 560px) { .ns { padding: 12px 0 30px; } .nsbar { padding: 0 12px; } .nsbar .field { font-size: 17px; height: 50px; } .nsside { padding: 12px 8px 0; } .nsr .av { display: none; } .nsk button { padding: 0 12px; } .nsv { padding: 10px; gap: 8px; } }
 
 /* a question at the foot of the window, before something is taken back */
-dialog.sheet { margin: auto auto 0; width: min(100vw, 460px); max-width: 100vw; padding: 20px 20px max(20px, env(safe-area-inset-bottom)); border: 0; border-radius: 20px 20px 0 0; background: var(--bg); color: var(--ink); box-shadow: 0 -10px 40px rgba(0, 0, 0, .25); animation: sheetup .2s ease-out; }
+dialog.sheet { white-space: normal; margin: auto auto 0; width: min(100vw, 460px); max-width: 100vw; padding: 20px 20px max(20px, env(safe-area-inset-bottom)); border: 0; border-radius: 20px 20px 0 0; background: var(--bg); color: var(--ink); box-shadow: 0 -10px 40px rgba(0, 0, 0, .25); animation: sheetup .2s ease-out; }
 dialog.sheet::backdrop { background: rgba(0, 0, 0, .4); }
 dialog.sheet .q { margin: 0 0 4px; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
 dialog.sheet .dim { margin: 0; }
@@ -5189,3 +5189,52 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .sk .skpicked .skchip button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; line-height: 1; padding: 0 0 0 2px; cursor: pointer; }
 .sk .skgo { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 .sk .skgo .exsay { margin-right: auto; }
+
+/* Genie AI (apps/7704294.page.js; Shervin, 16 December 2026, 1:44 am): a chat as a guest would write it, the answers that wait
+   for a person, and how it works. Its chips, combobox and messages are Skills' and Expenses' own (.sk, .ex) */
+.ga .gatabs { border-bottom: 1px solid var(--line); }
+.ga .gabar { padding: 10px 16px 0; }
+.ga .gabar select.field { width: auto; max-width: 260px; }
+.ga .gawhere { display: grid; gap: 8px; padding: 12px 16px 6px; max-width: 640px; }
+.ga .gachats { border-bottom: 0; padding-top: 4px; }
+.ga .gachats a { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.ga .gathread { display: grid; gap: 14px; padding: 12px 16px; min-height: 180px; align-content: start; }
+.ga .gaintro { display: grid; gap: 4px; padding: 26px 8px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.ga .gaintro b { color: var(--ink); font-size: 18px; }
+.ga .gaturn { display: grid; gap: 8px; scroll-margin-bottom: 120px; }      /* the newest turn comes to rest above the box that asks */
+.ga .gamsg { max-width: 86%; padding: 9px 13px; border-radius: 16px; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.ga .gamsg p { margin: 0; }
+.ga .gamsg.in { justify-self: end; background: var(--ink); color: var(--bg); border-bottom-right-radius: 5px; }
+.ga .gamsg.out { justify-self: start; background: var(--soft); border: 1px solid var(--line); border-bottom-left-radius: 5px; }
+.ga .gamsg.out.none p, .ga .gamsg.out.wait p { color: var(--muted); }
+.ga .gameta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 8px 0 0; }
+.ga .gameta small { flex-basis: 100%; color: var(--muted); font-size: 12.5px; }
+.ga .gameta a.skchip { text-decoration: none; }
+.ga .gameta a.skchip:hover { background: var(--hover); }
+.ga .skchip.good { border-color: var(--green); color: var(--green); }
+.ga .skchip .ic, .ga .skchip i { width: 11px; height: 11px; font-size: 11px; }
+.ga .gaask { position: sticky; bottom: 0; z-index: 4; display: flex; align-items: flex-end; gap: 8px; padding: 10px 16px; background: var(--bg); border-top: 1px solid var(--line); }
+.ga .gaask textarea { resize: none; min-height: 44px; max-height: 160px; }
+@media (max-width: 690px) { .ga .gaask { bottom: calc(56px + env(safe-area-inset-bottom)); } .ga .gaturn { scroll-margin-bottom: 190px; } }      /* above the bar at the foot */
+.ga .gaask .btn { flex: none; }
+.ga .ganote { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0 16px 12px; font-size: 12.5px; color: var(--muted); }
+.ga .ganote .bad, .ga .gawgo .bad { color: var(--red, #c0392b); }
+.ga .galist { margin: 0; padding: 0; list-style: none; }
+.ga .gawait { display: grid; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.ga .gawhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; }
+.ga .gawhead small { color: var(--muted); font-size: 12.5px; }
+.ga .gawhead a { margin-left: auto; font-size: 13px; color: var(--blue); }
+.ga .gawait .gamsg.in { justify-self: start; background: var(--soft); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; border-bottom-left-radius: 5px; }
+.ga .gawait textarea { resize: vertical; line-height: 1.45; }
+.ga .gawgo { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0; }
+.ga .gawgo .exsay { margin-right: auto; }
+.ga .gahow { display: grid; gap: 6px; padding: 6px 16px 20px; max-width: 660px; }
+.ga .gahow section { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.ga .gahow section:last-child { border-bottom: 0; }
+.ga .gahow h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
+.ga .gahow p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
+.ga .gahow a { color: var(--blue); }
+.ga .gasure { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px 24px; font-size: 14px; }
+.ga .gasure input { width: 84px; }
+.ingenie h3 .btn { margin-left: auto; }
+.ingenie p { white-space: pre-wrap; }

@@ -27,6 +27,7 @@
     return '<div class="inmenu" data-inmenu="' + tag + '">' + team + '<span class="inacts" role="toolbar" aria-label="' + esc(W('MessagesConversationMenu')) + '">' + inOrder('MessagesConversationMenu', IN_MENU, x => x[1]).map(item).join('') + '</span></div>';
   }
   // under the head: what it is marked with, the summary made of it, and a translation offered where its other side writes in another language
+  let inGenieSaid = '';                                     // Genie AI's answer to the conversation on screen, while it waits for a person
   function inAside(r) {
     const marks = [r.snoozed ? '<span class="inmark">' + icon('clock') + Hx('SaySnoozedUntil3mhs', "Snoozed until {}", esc(whenSaid(r.snoozed))) + '</span>' : '',
       r.assigned && r.assigned.name ? '<span class="inmark">' + icon('user') + Hx('SayAssignedTo0ikz', "Assigned to {}", '<b>' + esc(r.assigned.name) + '</b>') + '</span>' : '',
@@ -40,8 +41,15 @@
     const shown = inTr.to ? '<p class="inoffer on">' + icon('comment') + '<span>' + Hx('SayShownIn9e0l', "Shown in {}", '<b>' + esc(inTr.to.name) + '</b>') + '</span>'
         + (!r.primary || r.primary.handle !== inTr.to.handle ? '<button type="button" class="btn small line" data-inprimary="' + esc(inTr.to.handle) + '">' + Hx('SayMakeItMyPrimaryLanguage', "Make it my primary language") + '</button>' : '')
         + '<button type="button" class="btn small line" data-inuntr>' + Hx('SayHideTheTranslation', "Hide the translation") + '</button></p>' : '';
-    return (marks ? '<p class="inmarks">' + marks + '</p>' : '') + offer + shown + sum;
+    // What Genie AI made of the guest's newest message (apps/7704294.js; Shervin, 16 December 2026, 1:44 am): its answer, to put
+    // in the reply box and send as a person's own, or that no skill fits. Once it answered by itself, that is said.
+    const g = r.genie; inGenieSaid = g && g.current && g.state === 'read' ? g.reply || '' : '';
+    const genie = !g ? '' : g.state === 'auto' ? '<p class="inmarks"><span class="inmark">' + pic('GenieAI', 'robot') + '<span>' + Hx('SayGenieAIAnsweredTheGuestByItself1qho', "Genie AI answered the guest by itself") + (g.skill ? Hx('SayByTheSkill4ap9', ", by the skill {}", esc(g.skill.name)) : '') + '</span></span></p>'
+      : g.current && g.state === 'read' ? '<section class="insum ingenie"><h3>' + pic('GenieAI', 'robot') + esc(W('GenieAI')) + (g.skill ? '<small class="dim">' + esc(g.skill.name) + ' ' + Hx('SaySure8za1', "· {}% sure", n(g.confidence)) + '</small>' : '')
+        + (g.reply ? '<button type="button" class="btn small line" data-ingenie>' + Hx('SayUseThisAnswer', "Use this answer") + '</button>' : '') + '</h3><p>' + esc(g.reply || g.note || '') + '</p></section>' : '';
+    return (marks ? '<p class="inmarks">' + marks + '</p>' : '') + offer + shown + sum + genie;
   }
+  document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('[data-ingenie]') || !inGenieSaid) return; const box = document.querySelector('form[data-insend] textarea'); if (!box) return; box.value = inGenieSaid; inDraft.text = inGenieSaid; box.focus(); box.dispatchEvent(new Event('input', { bubbles: true })); });
   const langName = code => { try { return new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
   // read, said as soon as a conversation shows, and in the list beside it
   async function inMarkRead(tag) {

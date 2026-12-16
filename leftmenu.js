@@ -127,7 +127,8 @@ async function adopt(pool, { domain, creator, sites, app, follow, by = 'Shervin'
 // 15 December 2026, 7:39 am: Task Mapper, "Pin this new task to the left menu" of TalkToGenie.ai.
 // 15 December 2026, 8:04 am: Custom Fields, "pin this new app to the left menu of TalkToGenie".
 // 16 December 2026, 1:44 am: Skills, "For Genie-activated properties, we want to create a new app called Skills".
-const SITE_MENUS = [{ host: 'talktogenie.ai', follow: ['Listings', 'Reservations', 'Loops', 'GenieBilling', 'Workspaces', 'Credentials', 'MultiCalendar', 'Licenses', 'Payroll', 'TaskMapper', 'CustomFields', 'Skill'], block: ['saved'] }];
+// 16 December 2026, 1:44 am: Genie AI, "We need another app called Genie AI".
+const SITE_MENUS = [{ host: 'talktogenie.ai', follow: ['Listings', 'Reservations', 'Loops', 'GenieBilling', 'Workspaces', 'Credentials', 'MultiCalendar', 'Licenses', 'Payroll', 'TaskMapper', 'CustomFields', 'Skill', 'GenieAI'], block: ['saved'] }];
 
 /* A site's default menu, checked in its own profile (Shervin, 16 December 2026, 1:03 am: "I am shown all the available
    apps for the left menu for a given domain, and I would only check mark those that I want for it to show up for that
