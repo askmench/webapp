@@ -160,8 +160,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
   // the projects a member belongs to whose connections bring listings in: the ones an order can be for
   async function projectsOf(me) {
     const all = await pms.workspaces(me), out = [];
-    for (const w of all.list.filter(x => !x.personal)) {
-      const p = await pms.project(me, w.handle).catch(() => null);
+    const read = await Promise.all(all.list.filter(x => !x.personal).map(w => pms.project(me, w.handle).catch(() => null)));      // side by side: one after another took seconds
+    for (const p of read) {
       if (!p || !p.ok || !(p.connections || []).length) continue;
       const conns = [...new Set(p.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))];
       const has = await portfolio.genieChoices(me, conns);       // null while the listings are read: offered meanwhile

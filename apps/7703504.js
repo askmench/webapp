@@ -40,8 +40,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, present, photoKind = 42
   async function projectsOf(me) {
     const all = await pms.workspaces(me), out = [];
     out.currencies = new Set();      // the currencies the ledger lists (Projects' choices), by handle
-    for (const w of all.list.filter(x => !x.personal)) {
-      const p = await pms.project(me, w.handle).catch(() => null);
+    const read = await Promise.all(all.list.filter(x => !x.personal).map(w => pms.project(me, w.handle).catch(() => null)));      // side by side: one after another took seconds
+    for (const p of read) {
       if (p && p.ok) for (const c of p.currencies || []) out.currencies.add(String(c.handle).toLowerCase());
       if (!p || !p.ok || !p.currency) continue;
       out.push({ id: N(p.project.id), handle: p.project.handle, name: p.project.name, cover: p.project.cover,
