@@ -107,6 +107,10 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, ANY = 27984, VOID = 443
     const ownIds = items.filter(x => x.from === 'own').map(x => x.id), sharedAt = new Map();
     if (ownIds.length && projects.length) for (const r of await q(`SELECT DISTINCT post_in, user_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [ownIds, projects.map(p => N(p.id))])) {
       const pr = projects.find(p => N(p.id) === N(r.user_in)); if (pr) sharedAt.set(N(r.post_in), [...(sharedAt.get(N(r.post_in)) || []), { handle: pr.handle, name: pr.name, runs: !!pr.runs }]); }
+    // which items name an agent of theirs (apps/7694826.js): told when that agent answers, and to no other answer
+    const made = await brief.agents(me).catch(() => []), agentAt = new Map();
+    if (made.length && items.length) for (const r of await q(`SELECT DISTINCT post_in, user_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [items.map(x => x.id), made.map(a => N(a.id))])) {
+      const a = made.find(x => N(x.id) === N(r.user_in)); if (a) agentAt.set(N(r.post_in), [...(agentAt.get(N(r.post_in)) || []), { handle: a.handle, name: a.name }]); }
     const born = items.length ? new Map((await q(`SELECT p.id, (SELECT min(c.time) FROM mench.chains c WHERE c.id = p.id) AS t FROM mench.posts p WHERE p.id = ANY($1::bigint[])`, [items.map(x => x.id)])).map(r => [N(r.id), r.t])) : new Map();
     const seen = new Map(); for (const x of items) { const k = x.kind + ':' + sameKey(x.text); if (k.length > x.kind.length + 12) seen.set(k, (seen.get(k) || 0) + 1); }
     const alone = ANY + ':' + me.id + ':';
@@ -118,7 +122,8 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, ANY = 27984, VOID = 443
         on, mine, told: t.told, toldTokens: tokensOf(t.chars), cost: t.priced ? Math.round(t.cost * 1e6) / 1e6 : null, last: t.last, age,
         same: (seen.get(x.kind + ':' + sameKey(x.text)) || 0) > 1,
         project: x.project ? { handle: x.project.handle, name: x.project.name } : undefined,      // set by this project, for its members
-        shared: sharedAt.get(x.id) || undefined };                                                 // their own item, naming these projects of theirs
+        shared: sharedAt.get(x.id) || undefined,
+        agents: agentAt.get(x.id) || undefined };                                                  // it names these agents of theirs: told when one of them answers, and to no other answer                                                 // their own item, naming these projects of theirs
       row.flags = flagsOf(row, told.since);
       return row;
     });

@@ -5435,3 +5435,19 @@ dialog.winwait p { margin: 14px 0 0; }
 dialog.cxtdlg textarea.field { width: 100%; resize: vertical; }
 dialog.cxtdlg .fl { padding: 0 18px; }
 dialog.cxtdlg .fl small { display: block; }
+
+/* Custom Agents with Agent Notebooks (apps/7694826.page.js; 16 December) */
+.ags { padding: 0 16px 40px; }
+.ags .note { margin: 0 0 14px; }
+.agc { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 0 0 12px; display: grid; gap: 10px; }
+.agh { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: start; }
+.agi { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--soft); }
+.agn p { margin: 2px 0 0; font-size: 14px; }
+.agn code { font-size: 12.5px; }
+.agr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 14px; }
+.agl { flex: none; width: 104px; color: var(--muted); font-size: 13px; }
+.agr .agm { width: auto; max-width: 100%; flex: 0 1 280px; }
+.agr.aga { justify-content: space-between; border-top: 1px solid var(--line); padding-top: 10px; }
+.agnew { border: 1px dashed var(--line); border-radius: 14px; padding: 4px 16px 16px; margin-top: 18px; display: grid; gap: 12px; }
+.agnew .field { width: 100%; }
+@media (max-width: 560px) { .agl { width: 100%; } }

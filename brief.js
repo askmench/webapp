@@ -116,7 +116,7 @@ const told = list => { const names = list.map(x => saidName(x.title)).filter(Boo
   return shown.join('; ') + (names.length > shown.length ? ' (+' + (names.length - shown.length) + ')' : ''); };
 
 /* ---------- the ledger ---------- */
-module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228, SAVE = 12896, ANY = 27984, COPY = 32247, admins = () => [], projects = async () => [], log = () => {} }) => {      // projects(me): the projects a member belongs to, each with who runs it (apps/3900164.js)
+module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228, SAVE = 12896, ANY = 27984, COPY = 32247, admins = () => [], projects = async () => [], agents = async () => [], log = () => {} }) => {      // projects(me): the projects a member belongs to, each with who runs it (apps/3900164.js)
   // the user a pack mentions: { id, handle, name, cover }, or null on a ledger that does not hold it
   async function packUser() {
     const id = (await idsOf(q, [PACK]))[PACK]; if (!id) return null;
@@ -209,7 +209,7 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
   // What the AI that answers a post is told beyond it. p: { id, body }; text: its words as they read; names: the posts it references.
   // { text (to put before the question's last line), ids (the posts it may point to), used: { instructions: [...], ... }, chars }
   // `skip` (a guardrail, guard.js): a test of a post's words; one it holds true for is not told
-  async function gather({ site, me, p, text, skip = null }) {
+  async function gather({ site, me, p, text, skip = null, agent = 0 }) {      // agent: the custom agent that answers, where one does (apps/7694826.js)
     const empty = { text: '', ids: [], used: {}, chars: 0 }, K = await kinds();
     if (!Object.keys(K).length) return empty;
     const handles = Object.values(K).map(k => k.handle);
@@ -219,20 +219,25 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
     const theirs = await projects(me).catch(() => []), inPost = theirs.length ? new Set((await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [p.id, theirs.map(x => N(x.id))])).map(r => N(r.user_in))) : new Set();
     const workspaces = await workspacesOf(p.id), where = { site, workspaces, projects: theirs.filter(x => inPost.has(N(x.id))) };
     const off = await offFor(me).catch(() => new Set());
-    const usable = async (kind, most) => { const rows = (await postsOf(me, kind, where, most)).filter(r => r.id !== N(p.id) && !(off.has(r.id) && SWITCHED.has(r.from))), lim = await limitsOf(rows.map(r => r.id)); return (await read(me, rows.filter(r => fits(lim.get(r.id) || '', ask)), handles, lim)).filter(x => !skip || !skip(x.text)); };
+    // Custom Agents: a post of context that names an agent of its member's is that agent's own. It is told when that agent
+    // answers, and to no other answer; what names no agent is told as always, to an agent too.
+    const made = (await agents(me).catch(() => [])).map(a => N(a.id)).filter(Boolean);
+    const forAgent = async rows => { const at = new Map(); if (made.length && rows.length) for (const r of await q(`SELECT DISTINCT post_in, user_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [rows.map(r => r.id), made])) at.set(N(r.post_in), [...(at.get(N(r.post_in)) || []), N(r.user_in)]);
+      return rows.filter(r => !at.has(r.id) || (agent && at.get(r.id).includes(N(agent)))).map(r => (at.has(r.id) ? { ...r, agent: true } : r)); };
+    const usable = async (kind, most) => { const rows = await forAgent((await postsOf(me, kind, where, most)).filter(r => r.id !== N(p.id) && !(off.has(r.id) && SWITCHED.has(r.from)))), lim = await limitsOf(rows.map(r => r.id)); return (await read(me, rows.filter(r => fits(lim.get(r.id) || '', ask)), handles, lim)).filter(x => !skip || !skip(x.text)); };
     const used = {}, parts = [], ids = new Set();
     const cut = (t, n) => t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + ' …' : t;
     // 1. instructions: all that apply, the member's own first
     if (K.instructions) {
-      const order = { own: 0, saved: 1, pack: 2, workspace: 3, project: 3, site: 4 }, list = (await usable(K.instructions, 60)).sort((a, b) => order[a.from] - order[b.from] || a.id - b.id).slice(0, MOST.instructions.posts);
+      const order = { own: 0, saved: 1, pack: 2, workspace: 3, project: 3, site: 4 }, list = (await usable(K.instructions, 60)).sort((a, b) => (b.agent ? 1 : 0) - (a.agent ? 1 : 0) || order[a.from] - order[b.from] || a.id - b.id).slice(0, MOST.instructions.posts);
       for (const x of list) x.sent = cut(x.text, MOST.instructions.each).length;
       if (list.length) { used.instructions = list; parts.push('Instructions @' + me.handle + ' set for every answer (follow them):\n\n' + list.map(x => '#' + x.hashtag + (x.from === 'workspace' ? ' (their workspace\'s)' : x.from === 'project' ? ' (their project\'s)' : x.from === 'site' ? ' (this site\'s)' : '') + ':\n' + cut(x.text, MOST.instructions.each)).join('\n\n')); }
     }
     // 2. skills: those the post references, then those whose name and when-to-use share its words
     if (K.skills) {
       const all = await usable(K.skills, 200), named = new Set((await q(`SELECT post_out FROM mench.links WHERE post_in = $1 AND post_out IS NOT NULL AND user_in IS NULL AND user_out IS NULL`, [p.id])).map(r => N(r.post_out)));
-      const first = all.filter(x => named.has(x.id)).slice(0, MOST.skills.named);
-      const found = rank(text, all.filter(x => !named.has(x.id)).map(x => { const s = skillOf(x.text); return { id: x.id, title: s.name, text: s.when || s.how.slice(0, 300), x }; }), { most: MOST.skills.posts, least: 2 }).map(r => r.doc.x);
+      const first = all.filter(x => named.has(x.id) || x.agent).slice(0, MOST.skills.named);      // the skills the post references, and the answering agent's own
+      const found = rank(text, all.filter(x => !named.has(x.id) && !x.agent).map(x => { const s = skillOf(x.text); return { id: x.id, title: s.name, text: s.when || s.how.slice(0, 300), x }; }), { most: MOST.skills.posts, least: 2 }).map(r => r.doc.x);
       const list = [...first, ...found];
       for (const x of list) x.sent = cut(x.text, MOST.skills.each).length;
       if (list.length) { used.skills = list; parts.push('Skills that fit this post (each says how to do one kind of thing: follow the one that applies):\n\n' + list.map(x => '#' + x.hashtag + ':\n' + cut(x.text, MOST.skills.each)).join('\n\n')); }
@@ -331,6 +336,6 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
     return out;
   }
 
-  return { kinds, gather, lines, postsOf, limitsOf, read, offFor, projects, MOST, SWITCHED, skillMd, skillPost, counts, pack, packCopy, packUser };
+  return { kinds, gather, lines, postsOf, limitsOf, read, offFor, projects, agents, MOST, SWITCHED, skillMd, skillPost, counts, pack, packCopy, packUser };
 };
 Object.assign(module.exports, { BORN, PACK, COPY_MOST, MOST, wordsOf, rank, skillOf, toSkillMd, fromSkillMd, titleOf, told });

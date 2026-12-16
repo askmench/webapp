@@ -1250,6 +1250,19 @@ Greenlit on 16 December 2026: the fourth of the twelve context features (`thread
 - **Theirs to rewrite:** in Context Hub, under Thread Memory, each conversation opens in a window with what is kept and what is pinned. Their own words become a post of theirs, limited to them, and stand until the next summary is due, which starts from them. Emptied, nothing is kept.
 - A memory is one member's own. Two members in one conversation each keep theirs, and neither is told the other's.
 
+### Custom Agents, with Agent Notebooks
+
+Greenlit on 16 December 2026: the fifth and sixth of the twelve context features (`apps/7694826.js`). At `/customagents`.
+
+- **An agent is a user** its member made and placed under `@CustomAgents`: a name, a picture, and what it is for (its description, told to the model as its role). Its name and description are changed in the user editor.
+- **Who answers as it:** `@AgentModel`, a hidden type of link from the agent to an AI app its maker connected or to one version of it. With none, the maker's Default AI.
+- **Its context:** the maker's posts of the four kinds that name the agent. They are told when the agent answers and to no other answer (`brief.js`). What names no agent is told as always, to an agent too.
+- **Asking it:** a post that references the agent is answered by its model, told its role, its context and its notebook. The answer is written by the exact version, as every answer is, and names the agent on a line of its own, so a reply to it is answered as the agent again, and by nobody else.
+- **Its notebook** (`@AgentNotebooks`, a hidden type of link from the agent to its maker, its number the post that holds the notebook): off until its maker turns it on for that agent. On, the answer's own JSON carries a field `notebook`, the notebook as it should stand after the answer: no question of its own is asked. It is kept as a post by the version that wrote it, limited to the maker. The maker rewrites or empties it in the app; their words stand until the agent's next answer.
+- A loop that references an agent uses the agent's notebook.
+- Context Hub marks an item that names an agent "For …".
+- **Not built yet**, and the page says so: the connections an agent may use, a limit of its own, sharing one with a project. The two users' descriptions on the ledger were reworded to say only what is built.
+
 ### Default AI
 
 Asked on 13 December 2026, built on 16 December. `@DefaultAI` is a user under `@AIApps`, beside `@Auto`, and a hidden type of link (`apps/3895805.js`).

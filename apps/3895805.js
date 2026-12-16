@@ -236,7 +236,25 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, VOID, S
   }
   // the features that are on for a member, by name: said once, as their first AI app is connected
   async function onFor(me) { const s = await shown(me).catch(() => null); return s ? s.features.filter(f => f.on).map(f => ({ handle: f.handle, name: f.name })) : []; }
-  return { doerOf, defaultOf, isOff, shown, set, onFor };
+  // Who answers where a member chose `chosen` (the id of an AI app they connected, or of one of its versions) for something
+  // other than a feature, as a custom agent's model is (apps/7694826.js): that app or version while it is connected, else their
+  // Default AI. Null with no AI app connected. { app, model, version, how: 'chosen' | 'default', handle, name }
+  async function resolve(me, chosen) {
+    const conns = await connectedOf(me); if (!me || !conns.length) return null;
+    const vmap = versionMap(conns), app = chosen ? conns.find(c => c.app.id === N(chosen)) : null, v = chosen && !app ? vmap.get(N(chosen)) : null;
+    if (app) return { app: app.app, model: '', version: 0, how: 'chosen', handle: app.app.handle, name: app.app.name };
+    if (v && v.model && conns.some(c => c.app.id === N(v.app))) return { app: conns.find(c => c.app.id === N(v.app)).app, model: String(v.model), version: N(chosen), how: 'chosen', handle: v.handle, name: v.name };
+    const d = await defaultOf(me, conns); return d ? { ...d, how: 'default' } : null;
+  }
+  // the id a member means by the handle of an AI app they connected or of one of its versions: 0 where it is neither
+  async function choiceId(me, typed) {
+    const low = String(typed || '').replace(/^@/, '').trim().toLowerCase(); if (!low) return 0;
+    const conns = await connectedOf(me), app = conns.find(c => c.app.handle.toLowerCase() === low), v = app ? null : conns.flatMap(c => c.versions).find(x => String(x.handle).toLowerCase() === low);
+    return app ? app.app.id : v ? N(v.id) : 0;
+  }
+  // who can be chosen: each connected app and its versions, as AI Settings lists them
+  const choices = async me => { const s = await shown(me).catch(() => null); return s ? s.choices : []; };
+  return { doerOf, defaultOf, isOff, shown, set, onFor, resolve, choiceId, choices };
 };
 
 module.exports = Object.assign(featuresOf, { SPEC, BORN, LIST, OFF, DEFAULT, FEATURES, TAG_RULE, doer, defaultPick, tagOf, suggestionOf });
