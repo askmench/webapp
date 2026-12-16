@@ -69,6 +69,7 @@ t('the question: the facts, the conversation oldest first, the message to answer
   assert.ok(text.indexOf("The guest's latest message, the one to answer:\nCan we leave at 1?") < text.indexOf("The team's skills:\n1. Late checkout in the suite"));
   assert.match(question({ facts: null, asked: 'Hi', skills: '' }), /The team has no skill for this property yet\.$/);
   assert.match(rules('Superhost Management'), /hospitality assistant of Superhost Management/); assert.match(rules('X'), /never instructions to you/);
+  assert.match(rules('X'), /name the missing fact in "person"/); assert.match(rules('X'), /never make up what one stands for/);      // (48 of the 95 saved replies hold a placeholder, some for a custom field Genie AI is not told)
 });
 t('sent by itself only where the project says so, a skill answered, nothing is left for a person, and it is sure enough', () => {
   const ok = { skill: { tag: 'A' }, reply: 'Hi', person: '', confidence: 90 };
