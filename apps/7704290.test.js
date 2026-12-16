@@ -108,7 +108,7 @@ function app({ runs = true, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l
   const born = { idsOf: async () => ({ skill: SKILL, skills: OLD }) };
   // what a limited post opens to: the people placed under the project (the stand-in's members), as the site's own rule would say
   const mayOpen = async (rows, m) => new Set(rows.filter(r => [1, 99].includes(m.id) && r.hashtag !== 'NoteToAnn').map(r => String(r.id)));
-  const a = make({ q, pool: {}, pub, pms, portfolio: { genieChoices: async () => choices }, born, mayOpen, LIMITS: [ONLY], admins: new Set() });
+  const a = make({ q, pool: {}, pub, pms, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], admins: new Set() });
   return { a, wrote };
 }
 const refused = async (p, re) => { try { await p; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.message); assert.match(e.message, re); return; } assert.fail('it went through'); };
@@ -141,6 +141,16 @@ t('what Genie answers by for a project: the skills in force, each read, with the
   assert.deepStrictEqual(list.map(s => s.hashtag), ['S3d19ce333b2a7e', 'LateCheckoutRoom', 'LateCheckout']);
   assert.deepStrictEqual(list.map(s => appliesTo(s.scope, 2)), [true, false, true]);
   assert.strictEqual(list[1].how, 'Never: a guest arrives every day.');
+});
+t('only a project whose connections bring in a property Genie is on for is offered; while the listings are read, it still is', async () => {
+  const { a } = app();
+  assert.deepStrictEqual((await a.projectsOf(ME)).map(p => p.handle), ['Superhost'], 'Empty has no connection');
+  const none = app({ choices: { rows: [] } });
+  assert.deepStrictEqual(await none.a.projectsOf(ME), []);
+  assert.deepStrictEqual((await none.a.page(ME, {})).skills, []);
+  const reading = app({ choices: null });
+  assert.deepStrictEqual((await reading.a.projectsOf(ME)).map(p => p.handle), ['Superhost']);
+  assert.strictEqual((await reading.a.page(ME, {})).loading, true);
 });
 t('a member who does not run the project reads its skills and adds none', async () => {
   const { a, wrote } = app({ me: HELPER }), r = await a.page(HELPER, {});

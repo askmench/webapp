@@ -102,7 +102,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
     if (out.own) kindKept = out;
     return out;
   }
-  // The projects a member belongs to whose connections bring listings in, each with who runs it and its connections:
+  // The projects a member belongs to whose connections bring in a property Genie is on for, each with who runs it and its connections:
   // [{ id, handle, name, cover, runs (this member does), runners: Set, conns: Set, list: [its connections] }]. Kept half a minute.
   const projKept = new Map();
   async function projectsOf(me) {
@@ -113,6 +113,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
     for (const p of read) {
       if (!p || !p.ok || !(p.connections || []).length) continue;
       const conns = [...new Set(p.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))];
+      const has = await portfolio.genieChoices(me, conns).catch(() => null);      // null while the listings are read: offered meanwhile
+      if (has && !(has.rows || []).length) continue;                             // a project whose connections bring no property Genie is on for (MENCH's: AWS, PayPal)
       // who runs it: its maker and its administrators, the site's administrators, and this member where the project says they do
       const people = new Set((p.members || []).map(m => N(m.id)).filter(Boolean));
       const runners = new Set([...(p.members || []).filter(m => m.role === 'maker' || m.role === 'admin').map(m => N(m.id)), ...(p.project.site ? [] : [N(p.project.creator)]), ...[...admins].map(N), ...(p.runs ? [me.id] : [])].filter(Boolean));
