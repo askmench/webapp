@@ -54,6 +54,7 @@ So:
 | 5840354 | **Credentials** `@Credentials`<br>an app of the App Store | `5840354.js` the credentials a member keeps, each one locked (was `vault.js`)<br>`5840354.page.js` its part of the page<br>`5840354.page.view.js` the screen itself<br>tests: `5840354.test.js` |
 | 7692156 | **Custom Fields** `@CustomFields`<br>an app of the App Store | `7692156.page.js` its part of the page |
 | 7703504 | **Expenses** `@Expenses`<br>an app of the App Store | `7703504.js` a member's expense for a property, in their project's currency, with a sealed photo of the receipt; Payroll pays it back<br>`7703504.page.js` its part of the page<br>tests: `7703504.test.js` |
+| 7703601 | **Supply Orders** `@SupplyOrders`<br>an app of the App Store | `7703601.js` a supply order for a Genie property, drawn from the form #SupplyOrderForm, which it writes once as @Shervin; delivered today or at the property's next checkout<br>`7703601.page.js` its part of the page<br>tests: `7703601.test.js` |
 | 44328 | **Discovery Tree** `@tree`<br>an app of the App Store | `44328.js` walking a tree of posts, one post at a time (was `discover.js`)<br>`44328.page.js` its part of the page |
 | 5990204 | **Drive** `@Drive`<br>an app of the App Store | `5990204.js` a member's files, sheets and documents in one place (was `drive.js`)<br>`5990204.page.js` its part of the page |
 | 3897349 | **Feed** `@feed`<br>an app of the App Store | `3897349.page.js` its part of the page |

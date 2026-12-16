@@ -1472,6 +1472,17 @@ Shervin, 16 December 2026, 12:28 am: "an app that allows our team members to log
 - **Under the form:** the member's own expenses, newest first, each with its property, when, and its amount.
 - **Its number** in the menu: the expenses the member logged.
 
+### Supply Orders
+
+Shervin, 16 December 2026, 12:56 am: "a new @SupplyOrders app where it also maps to a post tree for Supply Orders that starts off by collecting the property from the list of Genie active properties. Then it gives two options for the order delivery: either today or upon the next checkout", with the form's notes, fields and items. `/supplyorders` (apps/7703601.js), in the left menu of Superhost Management's site and of Shervin's own (as is Expenses).
+
+- **The form is a tree of posts,** `#SupplyOrderForm`, written once as @Shervin in his words when the server starts, and read from the ledger each time the app opens. What a step asks is said by the users it references: `@GenieActivated` picks the property among the listings Genie is on for; `@SingleChoice` is the delivery, and the answer that references `@PMSCheckOutDate` (a stay's check-out date) is delivered on the day the property's next guest checks out, any other today; `@InputNumber` is an item; `@InputText` is the custom order; any other post is words on the way. Editing, adding or taking out a post of the tree changes the form. Forms opens it too.
+- **Who:** a member signed in, for a project they belong to whose connections bring its listings in. Full Name is not asked: the order is written as them.
+- **The page:** the form's notes; the property, found by typing its nickname, title or address; the two deliveries, the second with the day of the property's next checkout (a booked stay that ends today or later, of the property or one of its rooms), or "No upcoming checkout is booked"; a count for each item, with − and +; the custom order; and a bar that says how many items and kinds, with Place the order.
+- **What it writes,** as the member, one post limited to the project, that leads to the posts of the tree it answers, each with what was given: `Supply order for <property>`, the custom order a line each (a word of theirs names nobody), `@<property>`, `#<delivery> <day>`, `#<item> <how many>` for each item asked for, `#<custom order's step>` when one was written, `;@<project>`. So each item's post holds every order that asked for it.
+- **Under the form:** the member's own orders, newest first (the property, when it is for, how many items), and, for whoever runs the project, every order placed in it.
+- **Its number** in the menu: the orders the member placed.
+
 ### The back arrow
 
 Asked by Shervin on 14 December 2026. The arrow at the top of a post, a profile, a form, a document, a sheet or a presentation does what the browser's back does: it goes one page back while the page before is one of the site's own, whether it was reached inside the site or loaded whole from one of its pages. On the first page of a visit (a bookmark, a typed address, a link from another site, a new tab) it goes where its address says, home or the app it belongs to. Every entry the page writes in the tab's history carries how many of the site's pages lie behind it (`mDepth`), so a reload keeps it.

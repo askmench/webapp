@@ -29,7 +29,7 @@ function app({ listings = { rows: LISTINGS }, currency = CAD, files = { receipt1
       : { ok: true, project: { id: 501, handle: h, name: h }, currency: null, currencies: [CAD, USD], connections: [] },
   };
   const seen = {};
-  const portfolio = { expenseListings: async (me, conns) => { seen.conns = conns; return listings; } };
+  const portfolio = { genieChoices: async (me, conns) => { seen.conns = conns; return listings; } };
   const pub = { Say, INCLUDE: 4230, publish: async (pool, qq, o) => { wrote.push(o); return { hashtag: 'Expense1' }; } };
   const a = make({ q, pool: {}, pub, pms, portfolio, idsOf: async () => ({ payrollexpense: 31 }), present: async rows => rows.map(r => ({ id: r.id, title: '' })) });
   return { a, wrote, asked, seen };

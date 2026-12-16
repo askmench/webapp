@@ -75,7 +75,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, present, photoKind = 42
     if (!me) return { signin: true };
     const k = await ids(), projects = await projectsOf(me), want = String(query.project || '').replace(/^@/, '').toLowerCase();
     const pick = projects.find(p => p.handle.toLowerCase() === want) || projects[0] || null;
-    const list = pick ? await portfolio.expenseListings(me, pick.conns) : { rows: [] };
+    const list = pick ? await portfolio.genieChoices(me, pick.conns) : { rows: [] };
     return { ok: true, ready: !!k.expense, projects: projects.map(({ id, conns, ...p }) => p), project: pick ? pick.handle : '', loading: list === null || undefined,
       listings: list && list.rows ? list.rows : [], mine: await mine(me, k, projects.currencies), most: MOST };
   }
@@ -92,7 +92,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, present, photoKind = 42
     if (amount === null || amount <= 0 || amount > MOST) throw new Say(Sx('SayAnAmountIsANumberAbove0SuchAs24503dib', "An amount is a number above 0, such as 24.50"));
     const title = inert(body.title).slice(0, 120);
     if (!title) throw new Say(Sx('SayGiveTheExpenseATitle', "Give the expense a title"));
-    const list = await portfolio.expenseListings(me, p.conns);
+    const list = await portfolio.genieChoices(me, p.conns);
     if (list === null) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
     const lh = String(body.listing || '').replace(/^@/, '').toLowerCase(), l = (list.rows || []).find(x => x.h.toLowerCase() === lh);
     if (!l) throw new Say(Sx('SayChooseAPropertyFromTheList', "Choose a property from the list"));
