@@ -48,3 +48,13 @@ console.log((good.length + bad.length) + ' profile checks passed');
   assert.strictEqual(saved.length, 0); n++;
   console.log(n + ' Default Left Menu checks passed');
 })().catch(e => { console.error('FAILED: ' + e.message); process.exitCode = 1; });
+
+// The start-up survey counts a Default Left Menu as shown, not as a field with an unknown data type (16 December 2026)
+(async () => {
+  const q = async (sql) => /SELECT l\.user_out AS id FROM mench\.links l WHERE l\.user_in = ANY/.test(sql) ? [{ id: 901 }]
+    : /AS dynamic/.test(sql) ? [{ profile: 'WebsiteSettings', handle: 'chaindomain', id: 14870, dynamic: true, field: false, types: null },
+      { profile: 'WebsiteSettings', handle: 'DefaultLeftMenu', id: 900, dynamic: false, field: true, types: 'DataMenuApps:901' }] : [];
+  const lines = await require('./profiles.js')({ q, pub: { Say }, under: async () => [], menu: { type: async () => 901, options: async () => [], save: async () => 0 } }).survey();
+  assert.deepStrictEqual(lines, ['@WebsiteSettings for @chaindomain: @DefaultLeftMenu (DataMenuApps)']);
+  console.log('the survey counts the Default Left Menu as shown');
+})().catch(e => { console.error('FAILED: ' + e.message); process.exitCode = 1; });

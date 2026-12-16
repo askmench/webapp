@@ -265,12 +265,12 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
         (SELECT string_agg(tu.handle || ':' || t.user_in, '+' ORDER BY t.id) FROM mench.links t JOIN mench.users tu ON tu.id = t.user_in WHERE t.user_out = c.user_out AND t.user_in = ANY($5::bigint[]) AND t.type = ANY($4) AND ${LIVE('t')}) AS types
       FROM mench.links p JOIN mench.users pu ON pu.id = p.user_out JOIN mench.links c ON c.user_in = p.user_out AND c.type = ANY($4) AND ${LIVE('c')} JOIN mench.users cu ON cu.id = c.user_out
       WHERE p.user_in = $1 AND p.type = ANY($4) AND ${LIVE('p')} ORDER BY ${ledgerOrder.UNDER('p')}, ${ledgerOrder.UNDER('c')}`, [PROFILES, DYNAMIC_USERS, FIELDS, PLACED, kinds]);
-    const by = new Map();
+    const by = new Map(), menuType = menu ? N(await menu.type().catch(() => 0)) || 0 : 0;      // a site's Default Left Menu is a list of apps to check (16 December 2026)
     for (const r of rows) { const e = by.get(r.profile) || { users: [], fields: [], out: [] }; by.set(r.profile, e);
       if (r.dynamic) { e.users.push('@' + r.handle); continue; }
       if (!r.field) continue;
       const types = String(r.types || '').split('+').filter(Boolean).map(t => ({ handle: t.split(':')[0], id: N(t.split(':')[1]) })), t = types.find(x => x.id === SINGLE || x.id === MULTI) || types[0];
-      if (t && (t.id === SINGLE || t.id === MULTI || KNOWN.has(t.id))) e.fields.push('@' + r.handle + ' (' + t.handle + ')'); else e.out.push('@' + r.handle + (t ? ' (' + t.handle + ')' : ' (no data type)')); }
+      if (t && (t.id === SINGLE || t.id === MULTI || KNOWN.has(t.id) || (menuType && t.id === menuType))) e.fields.push('@' + r.handle + ' (' + t.handle + ')'); else e.out.push('@' + r.handle + (t ? ' (' + t.handle + ')' : ' (no data type)')); }
     return [...by].map(([name, e]) => '@' + name + ' for ' + (e.users.join(' ') || 'nobody') + ': ' + (e.fields.join(', ') || 'no fields') + (e.out.length ? '. Not shown: ' + e.out.join(', ') : ''));
   }
 
