@@ -5873,7 +5873,9 @@ async function start() {
     // taken off the list of what is still being built, now that they are live (Shervin greenlit them on 16 December 2026)
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', spec: require('./apps/7694814').SPEC, log: line => console.log('[contexthub] ' + line) })
       .then(m => { if (m && (m.users || m.links)) { lists.clear(); beat.at = 0; console.log('[contexthub] ' + m.users + ' users and ' + m.links + ' links written'); } }, e => console.error('[contexthub] not set up: ' + e.message));
-    await registry.unlist(pool, { domain: HOME.id, creator: HOME.id, lists: [['ContextBeingBuilt', ['ContextHub', 'ContextCosts', 'ProjectContext'], 'Shervin']], log: line => console.log('[contexthub] ' + line) })
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', spec: require('./threadmemory').SPEC, log: line => console.log('[threadmemory] ' + line) })      // Thread Memory: its two hidden types of link
+      .then(m => { if (m && (m.users || m.links)) { beat.at = 0; console.log('[threadmemory] ' + m.users + ' users and ' + m.links + ' links written'); } }, e => console.error('[threadmemory] not set up: ' + e.message));
+    await registry.unlist(pool, { domain: HOME.id, creator: HOME.id, lists: [['ContextBeingBuilt', ['ContextHub', 'ContextCosts', 'ProjectContext', 'ThreadMemory'], 'Shervin']], log: line => console.log('[contexthub] ' + line) })
       .then(() => { beat.at = 0; }, e => console.error('[contexthub] still listed as being built: ' + e.message));
     await widgetsApp.ensure({ domain: HOME.id, creator: HOME.id }).then(m => { if (m && (m.users || m.links)) { lists.clear(); beat.at = 0; console.log('[widgets] ' + m.users + ' users and ' + m.links + ' links written'); } }).catch(e => console.error('[widgets] not set up: ' + e.message));
     await uniq.ensure({ domain: HOME.id, creator: HOME.id }).then(async () => { const o = await uniq.overlaps(); console.log('[unique] ' + o.fields.length + ' fields are unique per user; ' + o.groups.length + ' groups of users share a value today (' + o.groups.reduce((n, g) => n + g.users.length, 0) + ' users): nothing is merged until it is approved'
@@ -6994,7 +6996,7 @@ http.createServer(async (req, res) => {
         if (url === '/api/contexthub') {                                                // Context Hub: a member switches one post of context off, or on again (apps/7694814.js; Shervin, 15 December 2026)
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
           if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { return json(res, 200, await ai.hub.set(site, me, body)); }
+          try { return json(res, 200, body && body.thread ? await ai.hub.threadSet(site, me, body) : await ai.hub.set(site, me, body)); }      // (with `thread`: their own words for a conversation's memory, or the posts pinned to it)
           catch (e) { if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
         }
         if (url === '/api/duplicatecontacts') {                                         // Duplicate Contacts: the users an administrator chose are merged or set apart (apps/7704966.js; Shervin, 16 December 2026, 4:07 am)
@@ -7454,7 +7456,7 @@ http.createServer(async (req, res) => {
         // Payroll opens on the member's own history and reimbursements (view=mine); its form's data (view=form); whoever runs a project, its payroll (Shervin, 16 December 2026, 4:29 am)
         : name === 'payroll' ? (!me ? { signin: true } : arg('view') === 'mine' ? await payroll.history(me, { project: arg('project'), page: arg('page') })
           : arg('view') === 'form' ? await payroll.reimburseForm(me, { project: arg('project') }) : await payroll.page(me, { project: arg('project'), start: arg('start'), end: arg('end') }))
-        : name === 'contexthub' ? (!me || me.viaKey ? { signin: true } : await ai.hub.page(site, me))      // Context Hub: everything a member's AIs are told, with what was told and what it cost (apps/7694814.js)
+        : name === 'contexthub' ? (!me || me.viaKey ? { signin: true } : await (arg('thread') ? ai.hub.thread(me, arg('thread')) : ai.hub.page(site, me)))      // Context Hub: everything a member's AIs are told, with what was told and what it cost (apps/7694814.js)
         : name === 'duplicatecontacts' ? (!me || me.viaKey ? { signin: true } : await dupes.page(site, me, { later: arg('later') }))      // Duplicate Contacts: ten groups of users that share an email or a phone number (apps/7704966.js)
         : name === 'supplyorders' ? (!me || me.viaKey ? { signin: true } : await supplyOrders.page(me, { project: arg('project') }))
         : name === 'genieai' ? (!me || me.viaKey ? { signin: true } : await (rest[0] === 'stays' ? genie.stays(me, { listing: arg('listing') }) : rest[0] === 'facts' ? genie.known(me, { listing: arg('listing'), stay: arg('stay') }) : rest[0] === 'tells' ? genie.tells(site, me, { project: arg('project') }) : genie.page(me, { project: arg('project'), chat: arg('chat') })).catch(e => { if (e instanceof pub.Say || e instanceof pms.Refuse) return { ok: false, error: e.message }; throw e; }))

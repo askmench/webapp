@@ -609,7 +609,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // AI Features (apps/3895805.js; Shervin, 15 December 2026): what a member's connected AI does for them by itself, each a
   // user under @AIFeatures and a hidden type of link from the member to whoever does it for them, or to @AIFeatureOff
   // Context Hub (apps/7694814.js): what an answer was told is noted at each of those posts, and a member switches a post of context off
-  const hub = require('./apps/7694814')({ q, idsOf, write: work => write(work), brief, VOID, Say, Refuse, log: line => log('[contexthub] ' + line) });
+  const threads = require('./threadmemory');                   // Thread Memory: the rules that need no ledger
+  const hub = require('./apps/7694814')({ q, idsOf, write: work => write(work), brief, VOID, Say, Refuse, log: line => log('[contexthub] ' + line),
+    threads: { list: me => threadList(me), shown: (me, id) => threadShown(me, id), save: (site, me, body) => threadSave(site, me, body), on: async me => !!(await featureDoer(me, threads.BORN.feature).catch(() => null)) } });
   const featuresOf = require('./apps/3895805');
   const features = featuresOf({ q, idsOf, write: work => write(work), add: (...a) => add(...a), apps: () => apps(), connections: me => connections(q, me), versions: app => versions(app), VOID, Say, Refuse });
   // the line that limits a post to one member (;@Handle, as a private post is written), or '' on a ledger that has no such
@@ -2853,6 +2855,113 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     catch (e) { if (!(e instanceof Say)) await failedAt(site, me, p.id, app.id, h.model, 'error'); throw e; }
     finally { underWay.delete(mine); for (const id of air.ids) { if (air.cost) { const left = (flying.get(id) || 0) - air.cost; if (left > 1e-9) flying.set(id, left); else flying.delete(id); } for (const k of [...paid.keys()]) if (k === id || String(k).startsWith(id + ':')) paid.delete(k); } }
   }
+  /* Thread Memory (threadmemory.js; Shervin chose it on 15 December 2026 and greenlit it on 16 December): what a member keeps
+     of one conversation, told to the answers their AI writes in it. Theirs to turn on in AI Settings (an AI feature,
+     apps/3895805.js): it spends their tokens. */
+  const threadsKept = new Map();
+  // the conversation a post is in, by the reply links alone: the ids from the post up to its first post (the last of them)
+  async function chainUp(postId) {
+    return (await q(`WITH RECURSIVE up(id, d) AS (SELECT $1::bigint, 0 UNION ALL SELECT (SELECT l.post_out FROM mench.links l WHERE l.post_in = up.id AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id LIMIT 1), up.d + 1 FROM up WHERE up.id IS NOT NULL AND up.d < $3)
+      SELECT id FROM up WHERE id IS NOT NULL ORDER BY d`, [postId, REPLY, threads.MOST.up])).map(r => N(r.id));
+  }
+  // a kept post's own words: what stands between its title and the first line that only references (what it is, who asked, its limits, what it took)
+  const wordsKept = text => { const lines = String(text || '').replace(/\r/g, '').split('\n').slice(1), end = lines.findIndex(l => /^[;:,.]?[@#][A-Za-z0-9]+$/.test(l.trim())); return (end < 0 ? lines : lines.slice(0, end)).join('\n').trim(); };
+  const readAs = async (row, me) => { const body = row ? await openBody({ id: row.id, body: row.body, creator: row.creator }, me) : null; return body === null || body === undefined ? null : pub.named(String(body), await pub.lookup(q, [body], [])).trim(); };
+  // what a member keeps of the conversation a post is in: { root, chain (ids, the post first), memory: { id, hashtag, text, mine, link } | null, pins: [{ id, hashtag, by, text, link }] }
+  async function threadOf(me, postId) {
+    const at = await idsOf(q, Object.values(threads.BORN)); if (!me || !at[threads.BORN.of]) return null;
+    const chain = await chainUp(postId), root = chain[chain.length - 1];
+    const [l] = await q(`SELECT id, num FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL ORDER BY id DESC LIMIT 1`, [at[threads.BORN.of], me.id, root]);
+    let memory = null;
+    if (l && N(l.num)) { const [row] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE id = $1`, [N(l.num)]), text = await readAs(row, me);
+      if (text !== null) memory = { id: N(row.id), hashtag: row.hashtag, text: wordsKept(text), mine: N(row.creator) === me.id, link: N(l.id) }; }
+    const pins = [];
+    if (at[threads.BORN.pin]) for (const r of await q(`SELECT l.id AS link, b.id, b.hashtag, b.body, b.creator, u.handle FROM mench.links l JOIN mench.posts b ON b.id = l.post_out JOIN mench.users u ON u.id = b.creator
+        WHERE l.type = $1 AND l.user_in = $2 AND l.num = $3 AND l.user_out IS NULL AND l.post_in IS NULL ORDER BY l.id LIMIT $4`, [at[threads.BORN.pin], me.id, root, threads.MOST.pins])) {
+      const text = await readAs(r, me); if (text !== null) pins.push({ id: N(r.id), hashtag: r.hashtag, by: r.handle, text, link: N(r.link) }); }
+    return { root, chain, memory, pins, at };
+  }
+  // After an answer: the summary is written again where it is due (threadmemory.js, due), by the model the member chose for the
+  // feature, with their key, kept as a post only they read. Never waited for by the answer, and an answer stands without it.
+  async function threadKeep(site, me, done, t, d) {
+    const chain = [N(done.id), ...t.chain], since = t.memory ? t.memory.id : 0, fresh = chain.filter(id => id > since);
+    if (!threads.due({ depth: chain.length, fresh: fresh.length })) return null;
+    const alone = await forAlone(me), [fu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [t.at[threads.BORN.feature] || 0]);
+    if (!alone || !fu) return null;
+    const rows = await q(`SELECT b.id, b.hashtag, b.body, b.creator, u.handle FROM mench.posts b JOIN mench.users u ON u.id = b.creator WHERE b.id = ANY($1::bigint[]) ORDER BY b.id`, [fresh.slice(0, threads.MOST.posts)]), posts = [];
+    for (const r of rows) { const text = await readAs(r, me); if (text !== null) posts.push({ by: r.handle, text }); }
+    if (!posts.length) return null;
+    const [first] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE id = $1`, [t.root]), top = await readAs(first, me), name = (top || (first ? first.hashtag : '')).split('\n')[0].replace(/[@#]/g, '').trim().slice(0, 80);
+    const made = await aside(site, me, { app: d.app.handle, model: d.h.model, may: () => within(threadsKept, me.id, 40), system: threads.RULE,
+      text: threads.askText({ before: t.memory ? t.memory.text : '', posts, skipped: Math.max(0, fresh.length - threads.MOST.posts) }), refs: [fu.handle], limits: [alone], reshape: threads.clean,
+      title: Sx('SayThreadMemoryOf9t5h', "Thread memory of: {}", name) });
+    await threadSet(site, me, t.root, made.id, t.at);
+    log('[ai] the thread memory of a conversation of member ' + me.id + ' was written again as #' + made.hashtag + ', from ' + posts.length + ' posts');
+    return made;
+  }
+  // the memory a member keeps of a conversation is this post from now on (0: none): the link before is voided
+  async function threadSet(site, me, root, postId, at) {
+    return write(async run => {
+      const had = await run(`SELECT id, num FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [at[threads.BORN.of], me.id, root]);
+      if (postId ? had.length === 1 && N(had[0].num) === N(postId) : !had.length) return 0;
+      for (const l of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]);
+      if (postId) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6)`, [site.id, me.id, at[threads.BORN.of], me.id, root, N(postId)]);
+      return had.length + (postId ? 1 : 0);
+    });
+  }
+  // What Context Hub shows of a member's thread memories (apps/7694814.js): each conversation they keep a memory of or pinned posts to
+  async function threadList(me) {
+    const at = await idsOf(q, Object.values(threads.BORN)); if (!me || !at[threads.BORN.of]) return [];
+    const rows = await q(`SELECT DISTINCT ON (root) root, link, memory FROM (
+        SELECT l.post_out AS root, l.id AS link, l.num AS memory FROM mench.links l WHERE l.type = $1 AND l.user_in = $3 AND l.post_out IS NOT NULL AND l.user_out IS NULL AND l.post_in IS NULL
+        UNION ALL SELECT l.num AS root, 0 AS link, 0 AS memory FROM mench.links l WHERE l.type = $2 AND l.user_in = $3 AND l.post_out IS NOT NULL AND l.num IS NOT NULL AND l.user_out IS NULL AND l.post_in IS NULL) x ORDER BY root, link DESC`, [at[threads.BORN.of], at[threads.BORN.pin] || 0, me.id]);
+    const out = [];
+    for (const r of rows.slice(-60).reverse()) { const one = await threadShown(me, N(r.root)).catch(() => null); if (one) out.push(one); }
+    return out;
+  }
+  async function threadShown(me, postId) {
+    const t = await threadOf(me, postId); if (!t) return null;
+    const [first] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE id = $1`, [t.root]), top = await readAs(first, me); if (top === null) return null;
+    let by = null, when = null;
+    if (t.memory) { const [w] = await q(`SELECT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, (SELECT time FROM mench.chains WHERE id = $1) AS time FROM mench.posts b JOIN mench.users u ON u.id = b.creator WHERE b.id = $1`, [t.memory.id]); if (w) { by = { handle: w.handle, name: w.name }; when = w.time; } }
+    // how long the conversation is: every post that replies to its first post, or to one that does (counted to 400)
+    const [size] = await q(`WITH RECURSIVE down(id) AS (SELECT $1::bigint UNION SELECT l.post_in FROM mench.links l JOIN down ON l.post_out = down.id WHERE l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL)
+      SELECT count(*)::int AS n FROM (SELECT id FROM down LIMIT $3) x`, [t.root, REPLY, threads.MOST.up]);
+    return { root: first.hashtag, title: top.split('\n')[0].replace(/[@#]/g, '').trim().slice(0, 120) || first.hashtag, posts: size ? size.n : t.chain.length,
+      memory: t.memory ? { id: t.memory.id, post: t.memory.hashtag, text: t.memory.text, chars: t.memory.text.length, mine: t.memory.mine, by, at: when } : null, pins: t.pins.map(x => ({ post: x.hashtag, by: x.by, title: x.text.split('\n')[0].replace(/[@#]/g, '').trim().slice(0, 80) })) };
+  }
+  // A member writes the memory of a conversation themselves, or pins posts to it: { post: the hashtag of any post in it, text, pins }.
+  // `text` given: their own words become the memory (a post of theirs, limited to them), or none where it is empty. `pins` given: the posts pinned are these.
+  async function threadSave(site, me, body) {
+    if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80), [row] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]);
+    if (!row || await readAs(row, me) === null) throw new Say(Sx('SayThatPostIsNotOneYouCanOpen', "That post is not one you can open"));
+    const t = await threadOf(me, N(row.id)); if (!t) throw new Say(Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this ledger yet"));
+    let chains = 0;
+    if (body.text !== undefined) {
+      const words = String(body.text || '').replace(/\r/g, '').trim().slice(0, threads.MOST.summary + 600);
+      if (!words) chains += await threadSet(site, me, t.root, 0, t.at);
+      else if (!t.memory || words !== t.memory.text) {
+        const alone = await forAlone(me), [fu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [t.at[threads.BORN.feature] || 0]);
+        if (!alone || !fu) throw new Say(Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this ledger yet"));
+        const [first] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE id = $1`, [t.root]), top = await readAs(first, me) || first.hashtag;
+        // their own words, as they typed them: a post of theirs that only they read. A line of theirs that begins as a reference would end the memory's words, so it is set in from the edge
+        const done = await pub.publish(pool, q, { site, me, text: [Sx('SayThreadMemoryOf9t5h', "Thread memory of: {}", top.split('\n')[0].replace(/[@#]/g, '').trim().slice(0, 80)), words.split('\n').map(l => (/^[;:,.=]?[@#]/.test(l.trim()) ? '· ' + l.trim() : l)).join('\n'), '@' + fu.handle, alone].join('\n') });
+        chains += 1 + await threadSet(site, me, t.root, N(done.id), t.at);
+      }
+    }
+    if (body.pins !== undefined && t.at[threads.BORN.pin]) {
+      const want = [];
+      for (const h of threads.pinsFrom(Array.isArray(body.pins) ? body.pins.join(' ') : body.pins)) { const [b] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [h]);
+        if (!b || await readAs(b, me) === null) throw new Say(Sx('SayIsNotAPostYouCanOpenSoItCannotBePinned8q29', "#{} is not a post you can open, so it cannot be pinned", h)); want.push(N(b.id)); }
+      chains += await write(async run => { let n = 0;
+        const had = await run(`SELECT id, post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND num = $3 AND post_out IS NOT NULL AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [t.at[threads.BORN.pin], me.id, t.root]);
+        for (const l of had) if (!want.includes(N(l.post_out))) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]); n++; }
+        for (const id of want) if (!had.some(l => N(l.post_out) === id)) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6)`, [site.id, me.id, t.at[threads.BORN.pin], me.id, id, t.root]); n++; }
+        return n; });
+    }
+    return { ok: true, chains, thread: await threadShown(me, N(row.id)) };
+  }
   async function answerNow(site, me, p, app, h, { m, keep, tree: read = null, via = {} }, air) {
     const limited = keep.length > 0;
     // the question: the post as its reader sees it, the posts it answers (oldest first), what it shows, and what on Mench bears on it
@@ -2868,6 +2977,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       const nm = await pub.lookup(q, [up.body], []);
       thread.unshift('#' + up.hashtag + ' by @' + up.handle + ':\n' + pub.named(String(up.body || ''), nm).trim().slice(0, 3000)); at = up.id; threadIds.add(N(up.id));
     }
+    // Thread Memory (above): where its member turned it on, what they keep of this conversation is told too: the summary once the
+    // conversation is longer than the posts told whole, and the posts they pinned to it. A post written through a key or by a loop is told neither.
+    let tm = null, tmDoer = null, tmSaid = '', tmUsed = [];
+    if (!me.viaKey && !me.viaLoop) try { tmDoer = await featureDoer(me, threads.BORN.feature); if (tmDoer) tm = await threadOf(me, p.id); } catch (e) { log('[ai] the thread memory of #' + p.hashtag + ' could not be read: ' + String(e && e.message).slice(0, 160)); tm = null; }
+    if (tm) {
+      const memory = tm.memory && tm.chain.length > threads.MOST.window + 1 ? tm.memory : null, pins = tm.pins.filter(x => !threadIds.has(x.id));
+      tmSaid = threads.toldText({ memory, pins, member: me.handle });
+      if (memory) tmUsed.push({ id: memory.id, sent: Math.min(memory.text.length, threads.MOST.summary + 200) });
+      for (const x of pins) { tmUsed.push({ id: x.id, sent: Math.min(x.text.length, threads.MOST.pin) }); threadIds.add(x.id); }
+    }
     const tree = read || await treeOf(me, p, limited);                                 // every post this one leads on to, to the end
     for (const id of tree.ids) threadIds.add(id);
     // Guardrails (guard.js): a post that holds a word its member never sends, or answers or leads to a post that does, is
@@ -2876,7 +2995,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // who an answer is for (a workspace, a listing, an owner the post names), and whose key pays: the member's own, or one shared with a workspace
     const billed = await billedOf(p.id).catch(() => []), payer = payerOf(me, h);
     air.ids = [...new Set([payer, ...(h.shared ? [h.shared.workspace.id] : [])])];
-    { const word = via.got ? '' : never(say(p.body) + '\n' + thread.join('\n') + '\n' + (tree.text || '') + '\n' + (via.teamSaid || ''));
+    { const word = via.got ? '' : never(say(p.body) + '\n' + thread.join('\n') + '\n' + tmSaid + '\n' + (tree.text || '') + '\n' + (via.teamSaid || ''));
       if (word) {
         last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, word, g.field('never')), guard: true });
         await failedAt(site, me, p.id, app.id, h.model, g.born('never'));
@@ -2892,6 +3011,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     for (const id of told.ids) threadIds.add(id);
     for (const id of via.teamIds || []) threadIds.add(id);      // a team's lead may point to each part's answer
     const question = 'The post, #' + p.hashtag + ' by @' + me.handle + ':\n' + say(p.body).slice(0, 8000)
+      + (tmSaid ? '\n\n' + tmSaid : '')
       + (thread.length ? '\n\nIt answers these posts, oldest first:\n\n' + thread.join('\n\n') : '')
       + (tree.text ? '\n\n' + tree.text : '')
       + (via.teamSaid ? '\n\n' + via.teamSaid : '')
@@ -3121,6 +3241,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       if (got.used && got.used.runs && f.runs) said.push('@' + f.runs.handle + ' ' + got.used.runs);      // how many times it ran code in its maker's sandbox
       if (via.code && !code && f.sandbox) said.push('@' + f.sandbox.handle + ' ' + (via.batch ? harness.sandboxBatchSays() : harness.sandboxNoneSays(app.service.who || app.name)));
       said.push(...brief.lines(told));
+      if (tmUsed.length && tm && tm.at[threads.BORN.feature]) { const [tu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [tm.at[threads.BORN.feature]]);      // what it was told of its conversation, said as every kind told is
+        if (tu) said.push('@' + tu.handle + ' ' + Sx('SayToldWhatItsMemberKeepsOfThisConversation2q9f', "told what its member keeps of this conversation: {}", [tm.memory && tmUsed.some(x => x.id === tm.memory.id) ? Sx('SayItsSummary1c1e', "its summary") : '', tmUsed.length - (tm.memory && tmUsed.some(x => x.id === tm.memory.id) ? 1 : 0) > 0 ? Sx('SayPinnedPosts2gdw', "{} pinned posts", tmUsed.length - (tm.memory && tmUsed.some(x => x.id === tm.memory.id) ? 1 : 0)) : ''].filter(Boolean).join(', '))); }
       for (const u of billed) said.push('@' + u.handle + ' ' + BILLED);      // who this answer is for: what AI Usage splits costs by
       { const what = guard.masked(g.set, g.mask.counts()); if (what && g.set.users.mask) said.push('@' + g.set.users.mask.handle + ' ' + harness.maskSays(app.service.who, what)); }
       if (held && g.set.users.neverAnswer) said.push('@' + g.set.users.neverAnswer.handle + ' ' + harness.heldLine(held));
@@ -3147,8 +3269,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, tail, [picsOf(-1), ...proposes, ...rankLines, ...took, ...said].filter(Boolean).join('\n'));
     // what it was told is noted at each of those posts, with the characters told and what they cost at this model's input
     // price where that is in US dollars: what Context Hub adds up (apps/7694814.js). An answer stands whether or not this is written.
-    try { const usd = f.usd && textPrice && textPrice.input !== undefined && textPrice.currency === N(f.usd.id); await hub.toldAt(site, me, done, told, usd ? textPrice.input : null); }
+    try { const usd = f.usd && textPrice && textPrice.input !== undefined && textPrice.currency === N(f.usd.id); await hub.toldAt(site, me, done, tmUsed.length ? { ...told, used: { ...(told.used || {}), thread: tmUsed } } : told, usd ? textPrice.input : null); }
     catch (e) { log('[ai] what #' + done.hashtag + ' was told could not be noted: ' + String(e && e.message).slice(0, 160)); }
+    // the thread memory is written again where it is due: after the answer, and never waited for by it
+    if (tm && tmDoer) threadKeep(site, me, done, tm, tmDoer).catch(e => log('[ai] the thread memory of #' + p.hashtag + ' was not written: ' + String(e && e.message).slice(0, 160)));
     if (proposes.length) await through.keep(by, done);
     if (rankList) done.things = rankList.things;            // the list of a ranking hands its things to the run (rankRun)
     last.set(me.id + ':' + app.id, { ok: true, at: Date.now(), post: done.hashtag, ideas: made.length, shaped: plan.shaped, used: got.used || undefined,
@@ -3601,7 +3725,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; commandsAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { tagDraft, tagger, hub, defaultOf: me => features.defaultOf(me), setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { tagDraft, tagger, hub, threadList, threadShown, threadSave, defaultOf: me => features.defaultOf(me), setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

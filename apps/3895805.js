@@ -60,13 +60,20 @@ const FEATURES = [
   // their key, so it is theirs to start. Asking Genie AI in its chat is a question of the member's own and needs no switch.)
   { handle: 'GenieGuestReplies', name: 'Genie Guest Replies', cover: 'far fa-message-bot', by: 'first', optIn: true,
     bio: 'When a guest writes about a property Genie is on for, your AI reads the message, matches it to one of your project\'s skills and drafts the answer from that skill, for a person to send. Off until you turn it on here and choose the model that reads: each message read is one question to it, paid with your own key. Genie AI\'s chat answers with the model you choose here too.' }];
+// Thread Memory (threadmemory.js; Shervin chose it on 15 December 2026 and greenlit it on 16 December): a long conversation keeps a
+// running summary, written by the member's AI. The user is written with the rest of context management (contextmap.js), and is
+// placed here as a feature: off until its member turns it on, since every summary is a question to a model, paid with their key.
+FEATURES.push({ handle: 'ThreadMemory', name: 'Thread Memory', cover: 'far fa-timeline', by: 'first', optIn: true,
+  bio: 'A long chat keeps a running summary as a post you can read and edit, written by your Default AI. Each answer is told the summary, the posts you pinned to the chat and the latest posts.' });
 // each, by the handle it was born with: what the code looks them up by
-const BORN = { list: 'aifeatures', off: 'aifeatureoff', dflt: 'defaultai', hashtag: 'posthashtagsuggestion', refs: 'postreferencesuggestion', genie: 'genieguestreplies' };
+const BORN = { list: 'aifeatures', off: 'aifeatureoff', dflt: 'defaultai', thread: 'threadmemory', hashtag: 'posthashtagsuggestion', refs: 'postreferencesuggestion', genie: 'genieguestreplies' };
 // what the ledger is asked to hold, in the shape registry.model() takes: written once, as @Shervin
 const SPEC = { users: [{ handle: LIST.handle, name: LIST.name, cover: LIST.cover, bio: LIST.bio }, { ...OFF },
   { ...DEFAULT, under: [['AIApps', 8], ['Follows'], ['HiddenTransaction']] },      // beside @Auto in the list of AI apps, and a hidden type of link
  
-  ...FEATURES.map((f, i) => ({ handle: f.handle, name: f.name, cover: f.cover, bio: f.bio, under: [[LIST.handle, i + 1], ['Follows'], ['HiddenTransaction']] }))], place: [] };
+  ...FEATURES.map((f, i) => ({ handle: f.handle, name: f.name, cover: f.cover, bio: f.bio, under: [[LIST.handle, i + 1], ['Follows'], ['HiddenTransaction']] }))],
+  // (a feature whose user the ledger held before it was one is placed, since only a user written here is placed by `under`)
+  place: [[LIST.handle, 'ThreadMemory', FEATURES.length, null], ['Follows', 'ThreadMemory', null, null], ['HiddenTransaction', 'ThreadMemory', null, null]] };
 
 /* Who does a feature for a member. Fixed rules, no AI:
      chosen     the user their newest link of the feature's type points to (an id), or 0 where they chose nothing

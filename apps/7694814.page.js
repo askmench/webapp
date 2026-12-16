@@ -45,6 +45,46 @@
       + '<span class="cxc cxtd">' + told + '</span>'
       + '<span class="cxc cxla dim"' + (r.last ? ' title="' + esc(new Date(r.last).toLocaleString()) + '"' : '') + '>' + (r.last ? esc(ago(r.last)) : '–') + '</span></li>';
   }
+  /* Thread Memory (threadmemory.js): the conversations the member keeps a memory of, or pinned posts to. Each opens in a window:
+     the summary, theirs to rewrite (their own words then stand until the next summary is due), and the posts pinned to the
+     conversation, one #hashtag a line. Any conversation is opened by the hashtag of a post in it. Nothing is written before Save. */
+  function cxThreads(d) {
+    const T = d.thread; if (!T || !T.feature) return '';
+    const row = c => { const m = c.memory;
+      return '<li class="cxr cxtr" data-cxchat="' + esc(c.root) + '"><span></span><span class="cxk">' + coverIcon(T.feature.cover, 'timeline') + '</span>'
+        + '<span class="cxt"><a class="u" href="/' + encodeURIComponent(c.root) + '">' + esc(c.title) + '</a><small class="dim">' + Hx('SayPosts47n1', "{} posts", n(c.posts))
+          + (m ? ' · ' + Hx('SayTokens9dz0', "~{} tokens", cxTokens(m.tokens)) + ' · ' + (m.mine ? Hx('SayWrittenByYou8g6n', "written by you") : m.by ? Hx('SayWrittenBy7alu', "written by {}", esc(m.by.name)) : '') : ' · ' + Hx('SayNoSummaryYet8l3m', "no summary yet"))
+          + (c.pins.length ? ' · ' + icon('thumbtack') + Hx('SayPinned7ztp', "{} pinned", n(c.pins.length)) : '')
+          + ' <button type="button" class="cxsh" data-cxthread="' + esc(c.root) + '">' + icon('pen') + Hx('SayOpen', "Open") + '</button></small></span>'
+        + '<span class="cxc cxtd">' + (m && m.told ? '<b>' + n(m.told) + '×</b>' + (m.cost !== null ? ' <span class="dim">' + cxCost(m.cost) + '</span>' : '') : '<span class="dim">' + Hx('SayNotTold', "Not told") + '</span>') + '</span>'
+        + '<span class="cxc cxla dim">' + (m && m.at ? esc(ago(m.at)) : '–') + '</span></li>'; };
+    return '<section class="cxth" id="threadmemory"><h2 class="sec cxlh"><span data-glance="@' + esc(T.feature.handle) + '">' + coverIcon(T.feature.cover, 'timeline') + ' ' + esc(T.feature.name) + '</span><b>' + n(T.chats.length) + '</b></h2>'
+      + (T.feature.about ? '<p class="hint">' + esc(T.feature.about) + '</p>' : '')
+      + (T.on ? '' : '<p class="hint cxoff">' + icon('toggle-off') + ' ' + Hx('SayItIsOffSoNoSummaryIsWrittenAndNoneIsToldTurn8vpl', "It is off, so no summary is written and none is told. Turn it on under AI Features in {}: each summary is one question to the model you choose there, paid with your own key.", '<a href="' + urlOf('usage') + '#aifeatures">' + esc(W(APP_VIEWS.usage)) + '</a>') + '</p>')
+      + (T.chats.length ? '<ul class="cxl">' + T.chats.map(row).join('') + '</ul>' : '')
+      + '<form class="cxtf" data-cxtfind novalidate><input class="field" name="post" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="81" placeholder="' + Hx('SayHashtagOfAnyPostInAConversation2nle', "#Hashtag of any post in a conversation") + '" aria-label="' + Hx('SayTheHashtagOfAnyPostInAConversation', "The hashtag of any post in a conversation") + '"><button class="btn line small">' + Hx('SayOpenItsMemory', "Open its memory") + '</button></form></section>';
+  }
+  function cxThreadWin(c) {
+    let d = $('cxtdlg'); if (!d) { d = document.createElement('dialog'); d.id = 'cxtdlg'; d.className = 'dlg wr cxtdlg'; document.body.appendChild(d); d.addEventListener('close', () => { d.innerHTML = ''; });
+      d.addEventListener('click', e => { if (e.target.closest('[data-close]')) d.close(); }); }
+    const m = c.memory, name = (cx.data && cx.data.thread && cx.data.thread.feature ? cx.data.thread.feature.name : W('ThreadMemory'));
+    d.setAttribute('aria-label', name + ': ' + c.title);
+    d.innerHTML = '<form class="sortform" data-cxtsave="' + esc(c.root) + '" novalidate><div class="dhead"><b>' + esc(name) + '</b><button type="button" class="tdots" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
+      + '<p class="say"><a class="u" href="/' + encodeURIComponent(c.root) + '" data-close>' + esc(c.title) + '</a> <span class="dim">' + Hx('SayPosts47n1', "{} posts", n(c.posts)) + '</span></p>'
+      + fl('cxtsum', Tx('SayWhatIsKeptOfThisConversation', "What is kept of this conversation"), '<textarea class="field" id="cxtsum" name="text" rows="9" maxlength="3000">' + esc(m ? m.text : '') + '</textarea>',
+        m ? (m.mine ? Hx('SayYourOwnWordsTheyStandUntilTheNextSummaryIsDu9sh2', "Your own words. They stand until the next summary is due, which starts from them.") : Hx('SayWrittenByChangeItAndYourWordsStandUntilTheNe1dz4', "Written by {}{}. Change it and your words stand until the next summary is due, which starts from them. Empty it and nothing is kept.", esc(m.by ? m.by.name : ''), m.at ? ', ' + esc(ago(m.at)) : ''))
+          : Hx('SayNothingIsKeptYetASummaryIsWrittenOnceTheConv1a97', "Nothing is kept yet. A summary is written once the conversation is longer than five posts, or write your own here."))
+      + fl('cxtpins', Tx('SayPostsPinnedToIt', "Posts pinned to it"), '<textarea class="field" id="cxtpins" name="pins" rows="3" spellcheck="false" autocapitalize="off" placeholder="' + Hx('SayHashtag4vwl', "#Hashtag") + '">' + esc(c.pins.map(x => '#' + x.post).join('\n')) + '</textarea>',
+        Hx('SayOneHashtagALineSixAtMostAPinnedPostIsToldWho33rx', "One #hashtag a line, six at most. A pinned post is told whole to every answer your AI writes in this conversation."))
+      + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + Hx('SayCancel', "Cancel") + '</button><button class="btn">' + Hx('SaySave', "Save") + '</button></div></form>';
+    if (!d.open) d.showModal();
+  }
+  // a conversation found by the hashtag of any post in it is read before its window opens: asked for once (page/onewindow.js)
+  const cxThreadOpen = windowOnce(async tag => {
+    const r = await get('/api/contexthub?thread=' + encodeURIComponent(String(tag).replace(/^#/, ''))).catch(() => null);
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    cxThreadWin(r.thread);
+  });
   function cxHtml(d) {
     const T = d.totals, costs = d.costs || { handle: 'ContextCosts', name: W('ContextCosts'), cover: '', about: '' };
     const tile = (big, label, tip) => '<div class="cxtile"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><b>' + big + '</b><span>' + esc(label) + '</span></div>';
@@ -65,6 +105,7 @@
       + '<div class="chips cxchips" role="group" aria-label="' + Hx('SayShow', "Show") + '">' + chips.filter(c => c[0] === 'all' || c[2] > 0 || c[0] === cx.show).map(([key, name, count]) => '<button type="button" class="pfchip" data-cxshow="' + esc(key) + '" aria-pressed="' + (cx.show === key) + '">' + esc(name) + ' <b>' + n(count) + '</b></button>').join('') + '</div>'
       + (d.rows.length ? (layers || empty(Tx('SayNothingToShowHere', "Nothing to show here"), Tx('SayChooseAnotherFilterAbove00gs', "Choose another filter above.")))
         : empty(Tx('SayYourAIsAreToldNothingBeyondEachPostYet9lq1', "Your AIs are told nothing beyond each post yet"), Tx('SayWriteAPostThatMentionsOneOfTheseAndItIsListe63zs', "Write a post that mentions one of these and it is listed here: {}", d.kinds.map(k => '@' + k.handle).join(', '))))
+      + cxThreads(d)
       + '</div>';
   }
   const cxDraw = () => { const box = document.querySelector('.cx'); if (!box || !cx.data) return; const y = window.scrollY, tmp = document.createElement('div'); tmp.innerHTML = cxHtml(cx.data); const next = tmp.querySelector('.cx'); if (next) box.replaceWith(next); window.scrollTo(0, y); };
@@ -78,7 +119,8 @@
   };
   document.addEventListener('click', async e => {
     const show = e.target.closest('[data-cxshow]'), sw = e.target.closest('[data-cxsw]');
-    const share = e.target.closest('[data-cxshare]');
+    const share = e.target.closest('[data-cxshare]'), th = e.target.closest('[data-cxthread]');
+    if (th && cx.data) { e.preventDefault(); const c = ((cx.data.thread || {}).chats || []).find(x => x.root === th.dataset.cxthread); return c ? cxThreadWin(c) : cxThreadOpen(th.dataset.cxthread); }
     if (share && cx.data) { e.preventDefault(); const row = cx.data.rows.find(x => x.post === share.dataset.cxshare); return row ? cxShare(row) : undefined; }
     if (show && cx.data) { e.preventDefault(); cx.show = show.dataset.cxshow; return cxDraw(); }
     if (!sw || !cx.data || sw.disabled) return;
@@ -91,4 +133,17 @@
     toast(on ? Tx('SaySwitchedOnYourAIsAreToldItAgain99ot', "Switched on: your AIs are told it again") : Tx('SaySwitchedOffYourAIsAreNoLongerToldIt3jha', "Switched off: your AIs are no longer told it"));
     const fresh = await get('/api/contexthub').catch(() => null); if (fresh && fresh.ok) cx.data = fresh; else row.on = on;
     cxDraw();
+  });
+  document.addEventListener('submit', async e => {
+    const find = e.target.matches && e.target.matches('form[data-cxtfind]') ? e.target : null, save = e.target.matches && e.target.matches('form[data-cxtsave]') ? e.target : null;
+    if (find) { e.preventDefault(); const tag = find.elements.post.value.trim(); if (tag) cxThreadOpen(tag); return; }
+    if (!save) return;
+    e.preventDefault();
+    const msg = save.querySelector('[data-msg]'), btn = save.querySelector('button.btn:not(.line)'); if (btn.disabled) return;
+    btn.disabled = true; msg.textContent = '';
+    const r = await post('/api/contexthub', { thread: save.dataset.cxtsave, text: save.elements.text.value, pins: save.elements.pins.value }).catch(() => null);
+    if (!r || !r.ok) { btn.disabled = false; msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
+    const d = $('cxtdlg'); if (d && d.open) d.close();
+    toast(r.chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed"));
+    const fresh = await get('/api/contexthub').catch(() => null); if (fresh && fresh.ok) { cx.data = fresh; cxDraw(); }
   });

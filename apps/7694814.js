@@ -27,7 +27,7 @@ const TOLD = { handle: 'AITold', name: 'AI Told', cover: 'far fa-comment-dots', 
   bio: 'A post an AI answer was told beyond the post it answered: a link from the member who asked, at that post. Its number is the answer, its value the characters told and what they are taken to have cost at the answering model\'s input price. Context Hub adds these up. One of the hidden types.' };
 const OFF = { handle: 'AIContextOff', name: 'AI Context Off', cover: 'far fa-toggle-off', under: [['Views'], ['HiddenTransaction']],
   bio: 'A post of AI context its member switched off in Context Hub: a link from the member at that post. While it stands, the post is told to no AI that answers them. One of the hidden types.' };
-const BORN = { hub: 'contexthub', costs: 'contextcosts', told: 'aitold', off: 'aicontextoff', building: 'contextbeingbuilt' };
+const BORN = { hub: 'contexthub', costs: 'contextcosts', told: 'aitold', off: 'aicontextoff', building: 'contextbeingbuilt', thread: 'threadmemory' };
 // what the ledger is asked to hold, in the shape registry.model() takes: written once, as @Shervin. (The app and the part
 // that counts are users already: they are placed where an app belongs.)
 const SPEC = { users: [{ ...TOLD }, { ...OFF }],
@@ -60,7 +60,7 @@ const sameKey = text => String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+
      brief                  what an AI is told (brief.js): kinds, postsOf, read, limitsOf, offFor, MOST, SWITCHED
      ANY, VOID              the type that limits a post to one member, and the type that takes a chain back
      Say, Refuse            the two refusals */
-const hubOf = ({ q, idsOf, write, brief, ANY = 27984, VOID = 44395, Say, Refuse, log = () => {} }) => {
+const hubOf = ({ q, idsOf, write, brief, threads = null, ANY = 27984, VOID = 44395, Say, Refuse, log = () => {} }) => {      // threads: Thread Memory as ai.js reads and writes it (threadmemory.js): { list, shown, save, on }
   const ids = () => idsOf(q, Object.values(BORN));
   const named = async id => id ? (await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.users WHERE id = $1`, [id]))[0] || null : null;
 
@@ -125,7 +125,11 @@ const hubOf = ({ q, idsOf, write, brief, ANY = 27984, VOID = 44395, Say, Refuse,
     const K = await brief.kinds(), kinds = [];
     for (const [kind, k] of Object.entries(K)) { const u = await named(k.id); kinds.push({ kind, handle: k.handle, name: k.name, cover: u ? u.cover : '', about: u ? u.about : '', most: brief.MOST[kind] || {} }); }
     const live = rows.filter(r => r.on);
-    return { ok: true, app: hub, costs: await named(at[BORN.costs]), projects: projects.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, runs: !!p.runs })), days: DAYS, since: told.sinceAt || null, charsAToken: CHARS_A_TOKEN, kinds, rows,
+    // Thread Memory (threadmemory.js): the conversations they keep a memory of or pinned posts to, each with how often its memory was told
+    const chats = threads ? (await threads.list(me).catch(() => [])).map(c => { const t = c.memory ? told.by.get(N(c.memory.id)) : null, { id, ...memory } = c.memory || {};
+      return { ...c, memory: c.memory ? { ...memory, tokens: tokensOf(memory.chars), told: t ? t.told : 0, cost: t && t.priced ? Math.round(t.cost * 1e6) / 1e6 : null, last: t ? t.last : null } : null }; }) : [];
+    const thread = threads ? { feature: await named(at[BORN.thread]), on: await threads.on(me).catch(() => false), chats } : null;
+    return { ok: true, app: hub, costs: await named(at[BORN.costs]), projects: projects.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, runs: !!p.runs })), thread, days: DAYS, since: told.sinceAt || null, charsAToken: CHARS_A_TOKEN, kinds, rows,
       totals: { items: rows.length, on: live.length, tokens: live.reduce((t, r) => t + r.tokens, 0), told: rows.reduce((t, r) => t + r.told, 0), toldTokens: rows.reduce((t, r) => t + r.toldTokens, 0),
         cost: rows.some(r => r.cost !== null) ? Math.round(rows.reduce((t, r) => t + (r.cost || 0), 0) * 1e6) / 1e6 : null, flagged: rows.filter(r => r.flags.length).length } };
   }
@@ -151,7 +155,17 @@ const hubOf = ({ q, idsOf, write, brief, ANY = 27984, VOID = 44395, Say, Refuse,
   async function count(me) { if (!me) return 0; const off = await brief.offFor(me), K = await brief.kinds(), projects = await brief.projects(me).catch(() => []); let n = 0;
     for (const k of Object.values(K)) n += (await brief.postsOf(me, k, { site: null, workspaces: [], projects }, 300)).filter(r => !(off.has(r.id) && brief.SWITCHED.has(r.from))).length;
     return n; }
-  return { toldAt, page, set, count };
+  // Thread Memory: one conversation as its member keeps it, found by the hashtag of any post in it; and their own words or pins for it
+  async function thread(me, tag) {
+    if (!threads) return { ok: false, error: Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this ledger yet") };
+    const [row] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [String(tag || '').replace(/^#/, '').slice(0, 80)]);
+    const one = row ? await threads.shown(me, N(row.id)).catch(() => null) : null;
+    if (!one) return { ok: false, error: Sx('SayThatPostIsNotOneYouCanOpen', "That post is not one you can open") };
+    const { id, ...memory } = one.memory || {};
+    return { ok: true, thread: { ...one, memory: one.memory ? memory : null } };
+  }
+  const threadSet = (site, me, body) => { if (!threads) throw new Say(Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this ledger yet")); return threads.save(site, me, { post: body.thread, text: body.text, pins: body.pins }); };
+  return { toldAt, page, set, count, thread, threadSet };
 };
 
 module.exports = Object.assign(hubOf, { SPEC, BORN, TOLD, OFF, DAYS, UNUSED_AFTER, CHARS_A_TOKEN, tokensOf, toldValue, toldRead, flagsOf, sameKey });

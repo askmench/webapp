@@ -1238,6 +1238,18 @@ Greenlit on 16 December 2026: the third of the twelve context features. Nothing 
 - **Context Hub:** a layer "Set by your projects" lists what each project sets, named for the project, with no switch. A member's own item that names a project they run says "Shared with …". "Share with a project" on an own item opens the post to change with the project on a line of its own; nothing is written until they press Publish.
 - The reading taken where his words left it open: only those who run a project edit its context, and what a project sets cannot be switched off by a member.
 
+### Thread Memory
+
+Greenlit on 16 December 2026: the fourth of the twelve context features (`threadmemory.js`, `ai.js`). Off until a member turns it on.
+
+- **An AI feature** (`@ThreadMemory`, under `@AIFeatures`): it spends the member's tokens, so it is off until they tick it in AI Settings. Done by their Default AI unless they choose another model there.
+- **When a summary is written:** after an answer, once the conversation is longer than five posts and four posts have come since the last summary. The model is given the summary so far and the posts since. The answer never waits for it.
+- **How it is kept:** as a post by the exact model that wrote it, limited to its member, naming the feature, with what it took: one use of a feature, counted in their budgets. `@ThreadMemoryOf`, a hidden view from the member at the conversation's first post, has that post as its number; the newest stands.
+- **What an answer is told:** the summary (once the conversation is longer than the four posts told whole), then the posts the member pinned, then the four posts above as before. Never for a post written through a key or by a loop. What is told is held to the member's guardrails and noted with `@AITold`, so Context Hub counts it.
+- **Pins:** `@ThreadPin`, a hidden view from the member at a post, its number the conversation's first post. Six at most.
+- **Theirs to rewrite:** in Context Hub, under Thread Memory, each conversation opens in a window with what is kept and what is pinned. Their own words become a post of theirs, limited to them, and stand until the next summary is due, which starts from them. Emptied, nothing is kept.
+- A memory is one member's own. Two members in one conversation each keep theirs, and neither is told the other's.
+
 ### Default AI
 
 Asked on 13 December 2026, built on 16 December. `@DefaultAI` is a user under `@AIApps`, beside `@Auto`, and a hidden type of link (`apps/3895805.js`).

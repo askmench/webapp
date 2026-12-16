@@ -5426,3 +5426,12 @@ dialog.winwait p { margin: 14px 0 0; }
 .cxsh:hover { background: var(--hover); }
 .cxshl { display: grid; gap: 8px; margin: 12px 0; }
 .cxshl .btn { justify-content: flex-start; gap: 8px; }
+
+/* Context Hub: Thread Memory (threadmemory.js; 16 December) */
+.cxth { margin-top: 26px; }
+.cxth .hint { margin: 6px 0; }
+.cxtf { display: flex; gap: 8px; margin: 12px 0 0; }
+.cxtf .field { flex: 1; min-width: 0; }
+dialog.cxtdlg textarea.field { width: 100%; resize: vertical; }
+dialog.cxtdlg .fl { padding: 0 18px; }
+dialog.cxtdlg .fl small { display: block; }

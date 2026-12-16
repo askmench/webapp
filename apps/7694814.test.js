@@ -38,7 +38,7 @@ test('what is worth a look: cut short, repeated, unused', () => {
 });
 test('it is wired where it must be', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ai = read('ai.js'), brief = read('brief.js'), server = read('server.js');
-  assert.ok(/await hub\.toldAt\(site, me, done, told, usd \? textPrice\.input : null\)/.test(ai), 'an answer notes what it was told as it is written');
+  assert.ok(/await hub\.toldAt\(site, me, done, tmUsed\.length \? \{ \.\.\.told, used: \{ \.\.\.\(told\.used \|\| \{\}\), thread: tmUsed \} \} : told, usd \? textPrice\.input : null\)/.test(ai), 'an answer notes what it was told as it is written, its thread memory included');
   assert.ok(/!\(off\.has\(r\.id\) && SWITCHED\.has\(r\.from\)\)/.test(brief), 'what a member switched off is told to no answer of theirs');
   assert.ok(/const SWITCHED = new Set\(\['own', 'saved', 'pack'\]\)/.test(brief), 'and only what is theirs to switch: never what a site or a project sets');
   assert.ok(/url === '\/api\/contexthub'/.test(server) && /name === 'contexthub' \? \(!me \|\| me\.viaKey \? \{ signin: true \}/.test(server), 'read and written by a member signed in on the site, never through a key');
