@@ -576,6 +576,12 @@ WANT.push(
   { handle: 'Payroll', name: 'Payroll', cover: 'far fa-money-check-dollar', by: 'Shervin',
     bio: 'Each project\'s payroll, period by period: the tasks its people finished, at their fixed payout, the time they logged on the others at their hourly rate, the expenses and adjustments added, less their rent. Set how often it is paid and when, the rate and the rent of each person, and add each period, by hand or with a loop that references @PayrollNextPeriod. For who runs the project.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  // Expenses (Shervin, 16 December 2026, 12:28 am): "an app that allows our team members to log their expenses ... a dollar
+  // input ... select one of the properties that are Genie-activated ... an expense title and an expense receipt. They're both
+  // required ... creates a new post that logs the amount and maps the property ... it's going to show up in the payroll"
+  { handle: 'Expenses', name: 'Expenses', cover: 'far fa-receipt', by: 'Shervin',
+    bio: 'Log an expense: the amount, in your project\'s currency, the property it was for among the listings Genie is on for, a title and a photo of the receipt. Each one is a post your project reads, and Payroll pays it back with the period it was written in.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'PayrollNextPeriod', name: 'Next Payroll Period', cover: 'far fa-calendar-plus', by: 'Shervin',
     bio: 'Reference @PayrollNextPeriod in a loop: each run adds the payroll period that has begun for each project its writer runs whose payroll is set (or those its post names), once. What it adds answers the loop.',
     under: [['Loops', 5]] },
