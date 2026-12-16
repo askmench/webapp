@@ -4,8 +4,9 @@
 // The credentials vault (Shervin, 11 and 12 December 2026): what a member keeps to sign in elsewhere. Each credential is
 // one link on the ledger whose value is locked: AES-256-GCM under a key made from the site key for this purpose alone, so
 // what the ledger, its history, a search, an export or a fork holds of it cannot be read. It is opened only for its owner,
-// signed in on the site, one credential at a time. Since the site key lives in the same database, this keeps a credential
-// from everyone who reads the ledger, not from someone who holds the whole database.
+// signed in on the site, one credential at a time. The site key is a setting of the server (MENCH_SITE_KEY, since
+// 12 December 2026) and is not in the database: a credential is kept from everyone who reads the ledger and from
+// someone who holds the database alone, and not from someone who holds the site key as well.
 const crypto = require('crypto');
 const FIELDS = ['title', 'url', 'username', 'password', 'notes'], MOST = { title: 200, url: 2000, username: 500, password: 2000, notes: 8000 };
 const keyOf = root => Buffer.from(crypto.hkdfSync('sha256', root, Buffer.alloc(0), 'mench credentials vault v1', 32));
