@@ -145,9 +145,16 @@
         $('dlg').close(); toast(Tx('SayNew7rbo', "New {}", (W('workspace').toLowerCase())), '/@' + r.handle, '@' + r.handle); return go(urlOf('tasks') + '?ws=' + encodeURIComponent(r.handle));
       }
       if (kind === 'newuser') {
-        const r = await post('/api/manage/user', { name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio'), under: form.dataset.of ? { of: form.dataset.of, side: form.dataset.side } : null });
+        const r = await post('/api/manage/user', { name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio'), under: form.dataset.of ? { of: form.dataset.of, side: form.dataset.side } : null,
+          copyOf: form.dataset.copyof || undefined });
         if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
-        $('dlg').close(); render(); toast(W('NewSource'), '/@' + r.handle, '@' + r.handle); return;
+        $('dlg').close();
+        if (form.dataset.copyof) {                         // a copy: what came with it, and the copy opened
+          const nc = r.notCopied || {}, left = (nc.views || 0) + (nc.contact || 0) + (nc.private || 0) + (nc.gone || 0);
+          toast(Tx('SayCopiedAsWithLinks0xyy', "Copied @{} as @{}, with {} links", form.dataset.copyof, r.handle, n(r.copied || 0)) + (left ? ' ' + Tx('SayNotCopiedViewsContactDetailsPrivateValues651c', "({} not copied: views, contact details, private values)", n(left)) : ''));
+          return go('/@' + r.handle);
+        }
+        render(); toast(W('NewSource'), '/@' + r.handle, '@' + r.handle); return;
       }
       if (kind === 'bulk') { const r = await bulkSend(form, d); if (!r.ok) { btn.disabled = false; sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); } return; }
       if (kind === 'report') {

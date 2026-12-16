@@ -31,6 +31,7 @@ const BULK_ALSO = { users: [[42649, 'removeUser']], posts: [[42648, 'removePost'
 const MANY = 200;                                            // the most one bulk action takes
 const DOMAINS = 14870;                                       // @chainuserdomain: a user listed here with a host name is a site
 const CONTACT = [3288, 4783];                                // @EmailAddress, @Phone: a member's contact, written when they sign in or sign up
+const COPY_MOST = 20000;                                      // the most links to other users a copy of a user takes with it
 const SECRET = [30860, 30859, 44355, 44354];                 // fields that once held service secrets. Those live in the server's settings; nothing is written here
 const OWN = new Set([DROPDOWNS, DOMAINS, ...CONTACT, ...SECRET, ...Object.keys(WHERE).map(Number), ...Object.keys(DOES).map(Number), ...Object.keys(BULK).map(Number), ...Object.values(BULK_LISTS)]);   // the users this file finds by id
 const MOST = 3000;                                           // the most links one removal may void
@@ -146,17 +147,56 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   // one is made from the name. `under` places it at once above or under another user, as the box on a profile does.
   async function createUser(site, me, body) {
     if (!me || !me.ideation) admin(me);                     // a member who holds the superpower of Ideation makes users, as an administrator does (Shervin, 12 December)
+    const copyOf = String(body.copyOf ?? '').trim().replace(/^@/, '');
+    if (copyOf) admin(me);                                  // a copy carries other members' links (their follows): an administrator's, as Duplicate is
+    const views = copyOf ? new Set(((await pub.types(q)).kinds.find(k => k.key === 'views') || { types: [] }).types.map(t => N(t.id))) : null;
     const typed = await readFields({ ...body, handle: String(body.handle ?? '').trim() || undefined }, undefined);
     if (typed.cover && !(await coverOk(typed.cover, me))) throw new Say(Sx('SayACoverIsAnEmojiAnIconSuchAsFarFaUserOrTheHtt9b5b', "A cover is an emoji, an icon such as far fa-user, or the https address of an image"));
     const made = await write(async run => {
       if (typed.handle && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [typed.handle])).length) throw new Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another handle", typed.handle));
+      const from = copyOf ? (await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [copyOf]))[0] : null;
+      if (copyOf && !from) throw new Say(Sx('SayNoLongerExists75oh', "@{} no longer exists", copyOf));
       const handle = typed.handle || await freeHandle(run, typed.name);
       const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, USER, valueOf({ ...typed, handle, cover: typed.cover || 'far fa-at' })]);
-      return { ok: true, id: N(id), handle, chains: 1 };
+      const out = { ok: true, id: N(id), handle, chains: 1 };
+      if (from) { const c = await copyLinks(run, site, me, N(from.id), from.handle, N(id), views); out.copied = c.copied; out.notCopied = c.notCopied; out.chains += c.copied; }
+      return out;
     });
     const u = body.under;
     if (u && u.of) { const placed = await addLink(site, me, { of: u.of, side: u.side === 'above' ? 'above' : 'under', who: '@' + made.handle, type: u.type, value: u.value }); made.chains += placed.chains; }
     return made;
+  }
+
+  // Duplicate, for a user (Shervin, 16 December 2026, 4:04 am): "When I copy the user, it did not copy the links that
+  // connect that user to other users, like following and followers. All of those links need to be copied as well, along
+  // with their values. The only links that do not get copied are views or discoveries and references, because if it's a
+  // new user, it's not going to have it."
+  //
+  // Every link between the user and another user is written again for the copy, in the order it was written: the same
+  // type, number and value, at the same other user, and written by whoever wrote it, so it means for the copy what it
+  // means for the original (a member's follow stays theirs; a value a connection wrote stays the connection's). Where the
+  // user wrote its own link, the copy writes it; where the writer is no longer a user, the administrator does. Not copied:
+  // views (kind 'views', moments of a person), what links it to a post (references, discoveries: a link with a post at
+  // either end), a member's email or phone (each belongs to one user: unique.js), and a value kept private (credentials,
+  // keys, drafts), and a link whose other end or type is no longer a user. Said back: how many were copied, and how many
+  // were not, and why.
+  async function copyLinks(run, site, me, from, fromHandle, to, views = new Set()) {
+    const links = await run(`SELECT id, type, creator, user_in, user_out, post_in, post_out, num, value FROM mench.links WHERE user_in = $1 AND post_in IS NULL AND post_out IS NULL AND user_out IS NOT NULL
+      UNION SELECT id, type, creator, user_in, user_out, post_in, post_out, num, value FROM mench.links WHERE user_out = $1 AND post_in IS NULL AND post_out IS NULL AND user_in IS NOT NULL ORDER BY id`, [from]);
+    if (links.length > COPY_MOST) throw new Say(Sx('SayHasMoreThanLinksToOtherUsersTooManyToCopyAtO8b0i', "@{} has more than {} links to other users: too many to copy at once", fromHandle, COPY_MOST));
+    const swap = x => (N(x) === from ? to : N(x));
+    const live = new Set((await run(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set(links.flatMap(l => [l.creator, l.type, l.user_in, l.user_out]).map(N))]])).map(r => N(r.id)));
+    const out = { copied: 0, notCopied: { views: 0, contact: 0, private: 0, gone: 0 } };
+    for (const l of links) {
+      if (views.has(N(l.type))) { out.notCopied.views++; continue; }
+      if (![l.type, l.user_in, l.user_out].map(N).every(x => x === from || live.has(x))) { out.notCopied.gone++; continue; }      // its other end, or its type, is no longer a user
+      if (CONTACT.includes(N(l.user_in)) && N(l.user_out) === from) { out.notCopied.contact++; continue; }
+      if (SECRET.includes(N(l.user_in)) || (l.value && await hidden(l))) { out.notCopied.private++; continue; }
+      const by = N(l.creator) === from ? to : live.has(N(l.creator)) ? N(l.creator) : me.id;
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [site.id, by, N(l.type), swap(l.user_in), swap(l.user_out), l.num, l.value]);
+      out.copied++;
+    }
+    return out;
   }
 
   // The value on the link of a post that references a user. A post's links are written in its text, so that is where the
