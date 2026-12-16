@@ -588,6 +588,16 @@ WANT.push(
   { handle: 'SupplyOrders', name: 'Supply Orders', cover: 'far fa-box-open', by: 'Shervin',
     bio: 'Place a supply order for a property Genie is on for: delivered today, within an hour or two, or at its next checkout, with how many of each item it needs and anything else written in. Its form is a tree of posts, #SupplyOrderForm, and each order is a post your project reads.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  // Unassign (Shervin, 16 December 2026, 1:48 am): "reservations that are explicitly assigned to the parent of multi-units,
+  // which reservations should never be assigned to because they only should be assigned to the child units ... a new app
+  // called Unassign ... show all the unassigned reservations currently. The loop every hour ... put them in the unassigned,
+  // mapping them to unassigned ... create a new task ... assigned to the administrator of that project"
+  { handle: 'Unassign', name: 'Unassign', cover: 'far fa-diagram-subtask', by: 'Shervin',
+    bio: 'The reservations a PMS holds on a multi-unit itself, waiting to be given one of its units: every booking under @Unassigned, with its guest, its dates, the multi-unit it is parked on and the task that asks for it to be assigned.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  { handle: 'Unassigned', name: 'Unassigned', cover: 'far fa-circle-question', by: 'Shervin',
+    bio: 'The reservations parked on a multi-unit, waiting for a unit. Reference @Unassigned in a loop: each run looks through its writer\'s reservations, reads each one parked on a multi-unit again from its PMS, places it under @Unassigned and asks the administrators of its project to assign it with a task; one given a unit since is taken off and its task finished.',
+    under: [['Loops', 5]] },
   { handle: 'PayrollNextPeriod', name: 'Next Payroll Period', cover: 'far fa-calendar-plus', by: 'Shervin',
     bio: 'Reference @PayrollNextPeriod in a loop: each run adds the payroll period that has begun for each project its writer runs whose payroll is set (or those its post names), once. What it adds answers the loop.',
     under: [['Loops', 5]] },
