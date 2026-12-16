@@ -24,9 +24,11 @@ console.log((good.length + bad.length) + ' profile checks passed');
     return [];
   };
   const apps = () => [{ id: 5, handle: 'Search', name: 'Search', cover: '', about: 'Find', on: true }, { id: 6, handle: 'saved', name: 'Saved', cover: '', about: '', on: false }, { id: 9, handle: 'Listings', name: 'Listings', cover: '', about: '', on: true }];
+  const widgets = () => [{ id: 70, handle: 'AIChats', name: 'AI Chats', cover: '', about: '', on: true }, { id: 72, handle: 'TrendingPosts', name: 'Trending Posts', cover: '', about: '', on: false }];
   const saved = [];
   const P = require('./profiles.js')({ q: async () => [], pub: { Say }, under: async () => [],
-    menu: { type: async () => MENU_TYPE, options: async () => apps(), save: async (r, site, me, u, options, want) => { saved.push({ by: me.id, user: u.id, want: [...want].sort((a, b) => a - b) }); return 2; } } });
+    menu: { type: async () => MENU_TYPE, options: async () => ({ apps: apps(), widgets: widgets() }),
+      save: async (r, site, me, u, options, want, more) => { saved.push({ by: me.id, user: u.id, want: [...want].sort((a, b) => a - b), order: more.order, widgetsOn: more.widgetsOn, widgets: more.widgets.length }); return 2; } } });
   const admin = { id: 1, admin: true }, member = { id: 2, admin: false }, site = { id: 3 }, u = { id: 500 };
   let n = 0;
   const p = await P.of(run, admin, u, site), f = p.profiles[0].fields[0];
@@ -36,16 +38,25 @@ console.log((good.length + bad.length) + ' profile checks passed');
   assert.strictEqual((await P.of(run, member, u, site)).profiles[0].fields[0].locked, true, 'changed by holders of Ideation alone'); n++;
   // adding Saved: written at once
   assert.strictEqual(await P.save(run, site, admin, u, { fields: { [FIELD]: { options: ['5', '6', '9'] } } }), 2); n++;
-  assert.deepStrictEqual(saved.pop(), { by: 1, user: 500, want: [5, 6, 9] }); n++;
+  assert.deepStrictEqual(saved.pop(), { by: 1, user: 500, want: [5, 6, 9], order: [5, 6, 9], widgetsOn: [70], widgets: 2 }, 'the widgets as they were, when the page sends none'); n++;
   // taking Listings out: asked once more first, then written
   await assert.rejects(P.save(run, site, admin, u, { fields: { [FIELD]: { options: ['5'] } } }), e => e instanceof P.Ask && e.list.join() === 'Default Left Menu: Listings'); n++;
   assert.strictEqual(saved.length, 0, 'nothing is written while it is asked'); n++;
   await P.save(run, site, admin, u, { fields: { [FIELD]: { options: ['5'] } }, sure: true });
-  assert.deepStrictEqual(saved.pop(), { by: 1, user: 500, want: [5] }); n++;
+  assert.deepStrictEqual(saved.pop(), { by: 1, user: 500, want: [5], order: [5], widgetsOn: [70], widgets: 2 }); n++;
   // none at all, or an app that is not offered, or a member without Ideation
   await assert.rejects(P.save(run, site, admin, u, { fields: { [FIELD]: { options: ['77'] } } }), e => e instanceof Say && /needs at least one app/.test(e.message)); n++;
   assert.strictEqual(await P.save(run, site, member, u, { fields: { [FIELD]: { options: ['5'] } } }), 0); n++;
   assert.strictEqual(saved.length, 0); n++;
+  // the widgets (16 December, 1:35 am): sent to the page with the apps; the order of both is what the page sends
+  const sw = P.shown(p).profiles[0].fields[0].widgets;
+  assert.deepStrictEqual(sw.map(w => [w.name, !!w.on]), [['AI Chats', true], ['Trending Posts', false]]); n++;
+  await P.save(run, site, admin, u, { fields: { [FIELD]: { options: ['9', '5'], widgets: ['72', '70'] } } });
+  assert.deepStrictEqual(saved.pop(), { by: 1, user: 500, want: [5, 9], order: [9, 5], widgetsOn: [72, 70], widgets: 2 }, 'Listings put before Search, Trending Posts turned on before AI Chats'); n++;
+  // a widget turned off is asked about once more, as an app taken out is
+  await assert.rejects(P.save(run, site, admin, u, { fields: { [FIELD]: { options: ['5', '9'], widgets: [] } } }), e => e instanceof P.Ask && e.list.join() === 'Default Left Menu: AI Chats'); n++;
+  await P.save(run, site, admin, u, { fields: { [FIELD]: { options: ['5', '9'], widgets: ['999'] } }, sure: true });
+  assert.deepStrictEqual(saved.pop().widgetsOn, [], 'a widget that is not one is not kept'); n++;
   console.log(n + ' Default Left Menu checks passed');
 })().catch(e => { console.error('FAILED: ' + e.message); process.exitCode = 1; });
 

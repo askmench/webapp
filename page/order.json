@@ -17,6 +17,7 @@
  "page/masseditlinks.js",
  "page/appask.js",
  "page/cover.js",
+ "page/rowsorter.js",
  "page/dynamicprofile.js",
  "page/manyatonce.js",
  "apps/13790.page.js",

@@ -13,7 +13,7 @@
      with it: an x, a plus, a switch. There are no arrows ("the overall sorting could happen on them. Maybe you just want
      to show some indicator upon hover that's sortable"): a row of the menu or of the widgets is put in order by dragging
      it, and a grip at its left edge shows that when the pointer is on the row. Nothing is written until Save menu, which
-     saves all of it; Restore Default Menu gives back the site's apps and widgets. */
+     saves all of it; Reset to default (always there, 16 December 2026) gives back the site's apps and widgets, in its order. */
   async function menuEdit() {
     if (!ME) return go(loginFor());
     const [r, pn] = await Promise.all([ask('/api/mymenu').catch(() => null), get('/api/pins').catch(() => null)]);
@@ -91,7 +91,9 @@
           + '<ol class="lmerows lmewl"></ol></section></div>'
       + '<span class="vh" role="status" aria-live="polite" data-lmelive></span></div>'
       + '<p class="err" data-msg role="status"></p>'
-      + '<div class="dfoot">' + (r.own || r.sorted ? '<button type="button" class="btn line" data-mmreset>' + Hx('SayRestoreDefaultMenu3a5k', "Restore Default Menu") + '</button>' : '<span></span>') + '<span><button type="button" class="btn line" data-sclose>' + Hx('SayCancel', "Cancel") + '</button> <button type="button" class="btn" data-ssave>' + Hx('SaySaveMenu', "Save menu") + '</button></span></div></form>';
+      // Reset to default, always there (Shervin, 16 December 2026, 1:35 am: "For anyone who clicks on the customization of their
+      // left menu, put a "Reset to default." That would reset that person's app settings to that domain's default, whatever it is")
+      + '<div class="dfoot"><button type="button" class="btn line" data-mmreset>' + Hx('SayResetToDefault', "Reset to default") + '</button><span><button type="button" class="btn line" data-sclose>' + Hx('SayCancel', "Cancel") + '</button> <button type="button" class="btn" data-ssave>' + Hx('SaySaveMenu', "Save menu") + '</button></span></div></form>';
     document.body.appendChild(d); drawList(); drawFound(); drawWidgets(); d.showModal();
     const done = async body => { const b = d.querySelector('[data-ssave]'); b.disabled = true;
       const res = await post('/api/mymenu', body).catch(() => null);
@@ -104,48 +106,15 @@
         const f = await get('/api/search?q=' + encodeURIComponent(q.slice(1))).catch(() => null); if (mine !== turn || !f) return;
         hits = q[0] === '@' ? (f.users || []).slice(0, 12).map(u => ({ kind: 'user', handle: u.handle, name: u.name || u.handle, cover: u.cover || '' })) : (f.posts || []).slice(0, 12).map(p => ({ kind: 'post', hashtag: p.hashtag, name: p.hashtag, cover: '' })); }
       drawFound(); });
-    /* Putting rows in order. A row of the menu or of the widgets is moved among the rows of its own list: with a mouse
-       from anywhere on the row, with a finger by its grip (so the list still scrolls under a finger anywhere else), and
-       from the keyboard with the up and down arrows on the grip. The row that is held is never taken out of the page:
-       the rows it passes are put on its other side, so the pointer and the keyboard keep hold of it. What the lists
-       hold is read back from the page when the row is let go. */
-    const sortable = el => el && el.closest ? el.closest('.lmelist > li[data-k], .lmewl > li[data-w]') : null;
-    const rowsOf = ol => [...ol.children].filter(x => x.dataset.k || x.dataset.w);
-    const moveTo = (li, to) => { const ol = li.parentNode, rows = rowsOf(ol), cur = rows.indexOf(li); if (to === cur || to < 0 || to >= rows.length) return false;
-      if (to > cur) for (let i = cur + 1; i <= to; i++) ol.insertBefore(rows[i], li); else for (let i = cur - 1; i >= to; i--) ol.insertBefore(rows[i], li.nextSibling);
-      return true; };
-    const keep = ol => { if (ol.classList.contains('lmewl')) { const by = new Map(wlist.map(w => [w.handle, w])); wlist = rowsOf(ol).map(li => by.get(li.dataset.w)).filter(Boolean); }
-      else { const by = new Map(list.map(x => [keyOf(x), x])); list = rowsOf(ol).map(li => by.get(li.dataset.k)).filter(Boolean); } };
-    let drag = null;
-    // where the held row belongs: after every other row whose middle the pointer has passed
-    const dragAt = y => { let to = 0; for (const s of rowsOf(drag.ol)) { if (s === drag.li) continue; const b = s.getBoundingClientRect(); if (y > b.top + b.height / 2) to++; } if (moveTo(drag.li, to)) drag.moved = true; };
-    // held near the top or the foot of a list longer than its box, the list moves under the row
-    const dragRun = () => { if (!drag || !drag.on) return; const b = drag.box.getBoundingClientRect(), step = drag.y < b.top + 24 ? -6 : drag.y > b.bottom - 24 ? 6 : 0;
-      if (step) { const was = drag.box.scrollTop; drag.box.scrollTop = was + step; if (drag.box.scrollTop !== was) dragAt(drag.y); }
-      drag.raf = requestAnimationFrame(dragRun); };
-    const dragEnd = () => { if (!drag) return; const g = drag; drag = null; cancelAnimationFrame(g.raf); g.li.classList.remove('dragging'); d.classList.remove('lmedrag');
-      try { g.ol.releasePointerCapture(g.id); } catch (err) { /* it was not held, or is gone */ }
-      if (g.moved) { keep(g.ol); say(''); } };
-    d.addEventListener('pointerdown', e => { if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      const li = sortable(e.target); if (!li) return; const g = e.target.closest('[data-lmegrip]');
-      if (!g && (e.pointerType !== 'mouse' || e.target.closest('button, a, input'))) return;
-      const ol = li.parentNode;
-      drag = { li, ol, id: e.pointerId, y0: e.clientY, y: e.clientY, on: false, moved: false, raf: 0, box: ol.scrollHeight > ol.clientHeight + 1 ? ol : d.querySelector('.lmebody') };
-      if (e.pointerType !== 'mouse') { try { ol.setPointerCapture(e.pointerId); } catch (err) { /* the finger is gone already */ } } });
-    d.addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return;
-      if (e.pointerType === 'mouse' && !(e.buttons & 1)) return dragEnd();      // the button was let go outside the window
-      drag.y = e.clientY;
-      if (!drag.on) { if (Math.abs(e.clientY - drag.y0) < 4) return; drag.on = true; drag.li.classList.add('dragging'); d.classList.add('lmedrag'); wiClose();
-        try { drag.ol.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is gone already */ } drag.raf = requestAnimationFrame(dragRun); }
-      dragAt(e.clientY); });
-    for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) d.addEventListener(k, e => { if (drag && e.pointerId === drag.id) dragEnd(); });
-    d.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('.lmer')) e.preventDefault(); });      // a picture in a row is not carried off by itself
+    /* Putting rows in order (rowSorter): a row of the menu or of the widgets is moved among the rows of its own list. What
+       the lists hold is read back from the page when the row is let go. */
+    const keep = ol => { const rowsIn = [...ol.children].filter(x => x.dataset.k || x.dataset.w);
+      if (ol.classList.contains('lmewl')) { const by = new Map(wlist.map(w => [w.handle, w])); wlist = rowsIn.map(li => by.get(li.dataset.w)).filter(Boolean); }
+      else { const by = new Map(list.map(x => [keyOf(x), x])); list = rowsIn.map(li => by.get(li.dataset.k)).filter(Boolean); } };
+    const sorter = rowSorter(d, { rows: '.lmelist > li[data-k], .lmewl > li[data-w]', box: () => d.querySelector('.lmebody'), start: () => wiClose(), moved: ol => { keep(ol); say(''); },
+      said: (li, at, of) => { d.querySelector('[data-lmelive]').textContent = Tx('SayIsNowOf26j8', "{} is now {} of {}", li.querySelector('.sname b').textContent, at, of); } });
     d.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && e.target.matches('[data-mmfind]')) { e.preventDefault(); const first = d.querySelector('[data-mmadd]'); if (first) first.click(); return; }
-      const g = (e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.target.closest ? e.target.closest('[data-lmegrip]') : null; if (!g) return;
-      e.preventDefault(); const li = g.closest('li'), rows = rowsOf(li.parentNode), j = rows.indexOf(li) + (e.key === 'ArrowUp' ? -1 : 1);
-      if (!moveTo(li, j)) return; keep(li.parentNode); say(''); li.scrollIntoView({ block: 'nearest' });
-      d.querySelector('[data-lmelive]').textContent = Tx('SayIsNowOf26j8', "{} is now {} of {}", li.querySelector('.sname b').textContent, j + 1, rows.length); });
+      if (e.key === 'Enter' && e.target.matches('[data-mmfind]')) { e.preventDefault(); const first = d.querySelector('[data-mmadd]'); if (first) first.click(); } });
     d.addEventListener('click', async e => {
       if (e.target.closest('[data-sclose]')) return d.close();
       if (e.target.closest('[data-lmemore]')) { browse += BROWSE_STEP; return drawFound(); }
@@ -163,9 +132,13 @@
       // Save menu saves all of it (2:49 pm): what is in the menu and its order, which widgets are on, and the widgets' order
       if (e.target.closest('[data-ssave]')) { const turned = Object.fromEntries(Object.keys(wid).filter(h => wid[h] !== widWas[h]).map(h => [h, wid[h]]));
         return done({ items: list.map(keyOf), widgets: turned, widgetOrder: wlist.map(w => w.handle) }); }
-      if (e.target.closest('[data-mmreset]')) { if (await sure(Tx('SayRestoreTheDefaultMenu5hkd', "Restore the default menu?"), Tx('SayRestoreDefaultMenu3a5k', "Restore Default Menu"), Tx('SayTheAppsAndWidgetsYouChoseForThisSiteGoBackTo3i2t', "The apps and widgets you chose for this site go back to the site's own, in its order. Your pinned users and posts stay. You can make a new menu at any time."))) done({ reset: true }); }
+      if (e.target.closest('[data-mmreset]')) {
+        // nothing of their own saved on this site: the window goes back to the site's menu, and nothing is written
+        if (!r.own && !r.sorted) { list = [...apps0, ...pins0].sort((a, b) => a.at - b.at);
+          wlist = (r.widgets || []).slice(); Object.assign(wid, widWas); say(''); drawList(); drawFound(); drawWidgets(); return d.querySelector('[data-lmelive]').textContent = Tx('SayThisIsSDefaultMenu1lii', "This is {}'s default menu", r.site); }
+        if (await sure(Tx('SayResetToDefault10xo', "Reset to default?"), Tx('SayResetToDefault', "Reset to default"), Tx('SayYourAppsAndWidgetsOnGoBackToTheSitesDefaultM58iw', "Your apps and widgets on {} go back to the site's default menu, in its order. Your pinned users and posts stay. You can make your own menu again at any time.", r.site))) done({ reset: true }); }
     });
-    d.addEventListener('close', () => { dragEnd(); if (more) more.disconnect(); d.remove(); });
+    d.addEventListener('close', () => { sorter.end(); if (more) more.disconnect(); d.remove(); });
   }
   document.addEventListener('click', e => { if (e.target.closest('[data-mymenu]')) { e.preventDefault(); if (ME && ME.ideation) menuEdit(); } });      // the cog is drawn for holders of Ideation alone (16 December 2026)
   // A new workspace: a user like any other, in the same window as a new user, written by the member who makes it and

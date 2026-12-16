@@ -189,6 +189,16 @@
       // the member's own profile stands where the ledger places it among the entries
       all = listed.flatMap(e => e.says.profile ? [...extra, ...(mine ? [mine] : [])] : plain(e) && shown(e) ? [entry(e)] : []);
       if (!listed.some(e => e.says.profile)) all.push(...extra);
+      /* A site that put its menu in order, in its Default Left Menu (Shervin, 16 December 2026, 1:35 am: "store that order
+         properly for everyone to load by default"): its entries in that order, an entry it does not name after them as
+         they came, then the member's profile, as with a member's own menu. Which entries there are is still what the site
+         follows and blocks. */
+      const order = SITE.menu && Array.isArray(SITE.menu.order) && SITE.menu.order.length ? new Map(SITE.menu.order.map((b, i) => [String(b).toLowerCase(), i])) : null;
+      if (order) {
+        const rank = (e, i) => { const b = String((e[6] && e[6].born) || e[5] || '').toLowerCase(); return order.has(b) ? order.get(b) : 1e6 + i; };
+        menu = menu.map((e, i) => [rank(e, i), e]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+        all = [...menu, ...(mine ? [mine] : [])];
+      }
     } else {
       const seen = new Set(), added = [...sites, ...((ME && ME.menu && ME.menu.add) || [])].filter(a => !hide.has(a.born) && !NAV.some(e => bornOf(e) === a.born) && !seen.has(a.born) && seen.add(a.born)).map(a => [a.href, '', 'grid', a.name, coverIcon(a.cover, 'grid'), a.born]);
       menu = [...NAV.filter(e => !hide.has(bornOf(e))), ...added];

@@ -4621,8 +4621,11 @@ const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contac
   open: (me, id, links) => pms.profileOf(me, id, links), change: (run, site, me, u, list) => pms.record(run, site, me, Number(u.id), list),
   // a site's Default Left Menu, in its profile: every app a menu can show, checked when the site's menu shows it (leftmenu.js checklist; Shervin, 16 December 2026, 1:03 am)
   menu: { type: async () => born.idOf(q, leftmenu.MENU_TYPE),
-    options: async (run, me, u, site) => leftmenu.checklist(run, Number(u.id), await menuOffer(site, { ...me, admin: true }), { follow: social.TYPE.follow, block: social.TYPE.block }),
-    save: async (run, site, me, u, options, want) => leftmenu.setChecklist(run, { domain: site.id, by: me.id, siteId: Number(u.id), options, want, follow: social.TYPE.follow, block: social.TYPE.block, voids: pub.VOID }) } });      // dynamic profiles: the fields the ledger asks of a user (a member's contact and the old service secrets are shown, never changed)
+    // the apps, and the widgets as this site has them (16 December, 1:35 am: "select the widgets that may or may not load by default for each website")
+    options: async (run, me, u, site) => ({ apps: await leftmenu.checklist(run, Number(u.id), await menuOffer(site, { ...me, admin: true }), { follow: social.TYPE.follow, block: social.TYPE.block }),
+      widgets: leftmenu.siteWidgets(await widgetsApp.list(), (await leftmenu.siteDefault(run, Number(u.id))).widgets) }),
+    save: async (run, site, me, u, options, want, { order = null, widgets = [], widgetsOn = [] } = {}) => leftmenu.setChecklist(run, { domain: site.id, by: me.id, siteId: Number(u.id), siteName: u.name || u.handle, options, want, order, widgets, widgetsOn,
+      follow: social.TYPE.follow, block: social.TYPE.block, voids: pub.VOID, freeHandle }) } });      // dynamic profiles: the fields the ledger asks of a user (a member's contact and the old service secrets are shown, never changed)
 const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => tasks.ownsWorkspace(me, u), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise });      // like, save, follow, subscribe, mute, block, report
@@ -5049,7 +5052,22 @@ async function menuOffer(site, me) {
 }
 const contextMap = require('./contextmap')({ pool, q, registry, pulse, log: m => console.log('[context] ' + m) });      // context management as one list on the ledger, read by the About page (15 December)
 const widgetsApp = require('./widgets')({ pool, q, registry, pulse, log: m => console.log('[widgets] ' + m) });      // the widgets of the left menu, and its editor (13 December)
-const mymenu = require('./mymenu')({ pool, q, pub, freeHandle, offer: menuOffer, pulse, moved: () => { beat.at = 0; }, log: m => console.log(m), widgets: () => widgetsApp.list(), pins: pinsPlace });
+/* A site's own order and widgets, from its Default Left Menu (leftmenu.js siteDefault; Shervin, 16 December 2026, 1:35 am:
+   "sort the apps and the widgets (the ones that I selected) so that it can store that order properly for everyone to load
+   by default"), read once a beat for each site */
+const siteMenuMemo = new Map();
+async function siteDefaultOf(siteId) {
+  if (!siteId || !pool) return { apps: [], widgets: new Map() };
+  const key = await pulse(), m = siteMenuMemo.get(siteId);
+  if (m && m.key === key) return m.data;
+  const data = await leftmenu.siteDefault(q, siteId).catch(e => { console.error('[menu] a site\'s order was not read: ' + e.message); return { apps: [], widgets: new Map() }; });
+  if (siteMenuMemo.size > 500) siteMenuMemo.clear();
+  siteMenuMemo.set(siteId, { key, data });
+  return data;
+}
+// the widgets as a site has them: everyone's list, with the site's choice of which are on and in what order
+async function widgetsHere(site) { return leftmenu.siteWidgets(await widgetsApp.list(), site ? (await siteDefaultOf(Number(site.id))).widgets : new Map()); }
+const mymenu = require('./mymenu')({ pool, q, pub, freeHandle, offer: menuOffer, pulse, moved: () => { beat.at = 0; }, log: m => console.log(m), widgets: site => widgetsHere(site), pins: pinsPlace });
 // A member's menu as the page draws it: their apps and their pins in the one order they put them in. With no menu of
 // their own they have the site's, and their pins come after it.
 const pinEntry = p => ({ pin: p.kind, born: '', handle: p.kind === 'user' ? p.handle : '', hashtag: p.kind === 'post' ? p.hashtag : undefined, name: p.kind === 'user' ? p.name : '#' + p.hashtag, cover: p.cover || '', href: p.kind === 'user' ? '/@' + p.handle : '/' + p.hashtag, count: p.count });
@@ -5108,7 +5126,7 @@ async function widgetsFor(site, me) {
   if (!me || me.viaKey) return { ok: true, widgets: [] };
   // in the member's own order where they sorted them (the Left Menu Editor), else as the ledger lists them
   const mayChoose = await customizes(me);      // the widgets a member turned on or off, and where they put them, count while they may customize the menu
-  const all = mymenu.inOrder(widgetsApp.forMember(await widgetsApp.list(), mayChoose ? await mymenu.chosen(site, me).catch(() => new Map()) : new Map()), mayChoose ? await mymenu.placed(site, me).catch(() => new Map()) : new Map()), out = [];
+  const all = mymenu.inOrder(widgetsApp.forMember(await widgetsHere(site), mayChoose ? await mymenu.chosen(site, me).catch(() => new Map()) : new Map()), mayChoose ? await mymenu.placed(site, me).catch(() => new Map()) : new Map()), out = [];
   for (const w of all) { const key = String(w.born || w.handle).toLowerCase(), read = widgetRows[key];
     const href = key === 'aiusage' ? '/' + String(w.handle || 'aiusage').toLowerCase() : widgetMore[key];      // AI Settings: at the handle it goes by today
     out.push({ key, handle: w.handle, name: w.name, cover: w.cover, on: w.on, href: href || undefined, rows: w.on && read ? await read(site, me, href).catch(e => { console.error('[widgets] ' + key + ': ' + e.message); return []; }) : undefined }); }
@@ -6282,7 +6300,7 @@ http.createServer(async (req, res) => {
     if (!asset) await fresh();                                                     // a page or an answer: first see whether the ledger has moved
     if (url === '/api/pulse') return json(res, 200, { v: beat.v });                // what an open page asks every few seconds
     const site = await siteFor(req);
-    if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.menu = await menuOf(site.id).catch(() => site.menu || { hide: [], add: [] });      // what this site leaves out of the menu
+    if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.menu = await menuOf(site.id).then(async m => { const own = await siteDefaultOf(Number(site.id)); return own.apps.length ? { ...m, order: own.apps.map(a => a.born) } : m; }).catch(() => site.menu || { hide: [], add: [] });      // what this site leaves out of the menu
     if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.design = await fonts.pieces(site.id).catch(() => null);                                 // the fonts and the size this site chose in its own profile
     if (url === '/robots.txt') {                                                   // open to every crawler, and it says what the site runs on
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM });

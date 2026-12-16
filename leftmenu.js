@@ -143,9 +143,53 @@ const SITE_SPEC = { users: [
   { handle: 'DataMenuApps', name: 'Menu Apps', cover: 'far fa-list-check', under: [[4592]],      // @DataTypes
     bio: 'A data type: the field lists every app a left menu can show, one line each, with a box to check. What is checked is in the menu. It is kept as the follows and blocks of the user whose profile it is: following an app adds it, blocking one of everyone\'s menu leaves it out.' },
   { handle: 'DefaultLeftMenu', name: 'Default Left Menu', cover: 'far fa-bars', under: [[42775], [42179], ['DataMenuApps']],      // @WebsiteSettings (the profile of every site), @FormSettings (a field), its data type
-    bio: 'The apps in the left menu of everyone who opens this site, until a member makes a menu of their own. Check the ones the site shows, and save. Kept as the site\'s follows and blocks on the ledger.' }],
+    bio: 'The apps in the left menu of everyone who opens this site, until a member makes a menu of their own. Check the ones the site shows, and save. Kept as the site\'s follows and blocks on the ledger.' },
+  // where each site's order and widgets are kept (Shervin, 16 December 2026, 1:35 am), as @PersonalLeftMenus keeps a member's
+  { handle: 'SiteLeftMenus', name: 'Site Left Menus', cover: 'far fa-bars-staggered', under: [['Interface', null]],
+    bio: 'The default left menus of sites, one for each site whose Default Left Menu was saved in its Website Settings. Each is a user named after its site: the apps placed under it, in the order of their numbers, are the order of that site\'s menu, and the widgets placed under it, each on or off, are the widgets everyone there has until they choose their own.' }],
   place: [] };
-const MENU_TYPE = 'DataMenuApps';
+const MENU_TYPE = 'DataMenuApps', SITE_KIND = 'SiteLeftMenus', WIDGETS_FROM = 1000, USER = 12274;
+/* A site's order and widgets (Shervin, 16 December 2026, 1:35 am: "When I'm selecting the left menu, apps also allow me
+   to select the widgets that may or may not load by default for each website. They then allow me to sort the apps and
+   the widgets (the ones that I selected) so that it can store that order properly for everyone to load by default").
+   Which apps are in a site's menu stays what the site follows and blocks (above), so an app another change has the site
+   follow is in its menu still. Their order, and the widgets, are a user of the site's own, made as a member's own menu is
+   (mymenu.js) the first time the field is saved:
+
+       @SiteLeftMenus  ->  the site's menu          (what it is)
+       the site        ->  the site's menu          (where it is used)
+       the site's menu ->  an app, num 1 .. n        (the order of the site's menu; an app it does not name comes after)
+       the site's menu ->  a widget, value on|off, num 1000 ..   (which widgets everyone there has, and their order)
+*/
+// the user that keeps a site's order: placed under @SiteLeftMenus and under the site's user, the first written
+async function siteHolder(run, siteId) {
+  const kind = N(await born.idOf(run, SITE_KIND).catch(() => 0)) || 0;
+  if (!kind || !siteId) return { kind, user: null };
+  const [u] = await run(`SELECT u.id, u.handle, u.name FROM mench.users u
+      JOIN mench.links k ON k.user_in = $1 AND k.user_out = u.id AND k.type = $3 AND ${LIVE('k')}
+      JOIN mench.links s ON s.user_in = $2 AND s.user_out = u.id AND s.type = $3 AND ${LIVE('s')}
+    ORDER BY u.id LIMIT 1`, [kind, N(siteId), INCLUDE]);
+  return { kind, user: u ? { id: N(u.id), handle: u.handle, name: u.name || u.handle } : null };
+}
+// what it holds: { user, apps: [{ id, born, num, link }] in order, widgets: Map(id -> { on, num, link }) }. A widget's
+// place says it is one (its link has the value on or off); an app's has no value.
+async function siteDefault(run, siteId) {
+  const { kind, user } = await siteHolder(run, siteId);
+  if (!user) return { kind, user: null, apps: [], widgets: new Map() };
+  const rows = await run(`SELECT l.id, l.user_out, l.num, l.value, ${born.BORN('u')} AS born FROM mench.links l JOIN mench.users u ON u.id = l.user_out
+    WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [user.id, INCLUDE]);
+  const state = r => ['on', 'off'].includes(String(r.value || '').trim().toLowerCase());
+  const apps = [], seen = new Set();
+  for (const r of rows) if (!state(r) && !seen.has(N(r.user_out))) { seen.add(N(r.user_out)); apps.push({ id: N(r.user_out), born: r.born, num: r.num === null || r.num === undefined ? null : N(r.num), link: String(r.id) }); }
+  return { kind, user, apps, widgets: new Map(rows.filter(state).map(r => [N(r.user_out), { on: String(r.value).trim().toLowerCase() === 'on', num: r.num === null || r.num === undefined ? null : N(r.num), link: String(r.id) }])) };
+}
+// the widgets as a site has them: every widget (widgets.js list(), in its order, each { id, on }) with the site's choice
+// of on or off, in the site's order where it put them in one
+function siteWidgets(every, kept) {
+  return every.map((w, i) => { const k = kept.get(w.id); return { ...w, on: k ? k.on : w.on, by: k ? 'site' : 'default', at: k && k.num !== null ? k.num : WIDGETS_FROM + i, i }; })
+    .sort((a, b) => a.at - b.at || a.i - b.i).map(({ at, i, ...w }) => w);
+}
+
 // The checklist: every app `offered` (server.js menuOffer: [{ id, born, handle, name, cover, about }]) with whether the
 // site's menu shows it now, in the order the menu draws them (the ledger's list, then what the site follows beyond it),
 // then the others A to Z. Each carries the links that say so, for saving.
@@ -161,13 +205,15 @@ async function checklist(run, siteId, offered, { follow, block }) {
     out.push({ id, born: a.born, handle: a.handle, name: a.name || a.handle, cover: a.cover || '', about: a.about || '', everyone: all,
       follows: follows.map(l => String(l.id)), blocks: blocks.map(l => String(l.id)), since: follows.length ? N(follows[0].id) : 0, on: !blocks.length && (all || follows.length > 0) });
   }
-  const rank = o => !o.on ? 3e15 : at.has(o.id) ? at.get(o.id) : 1e9 + o.since;
+  // in the site's own order where it has one (siteDefault), then as the menu draws the rest: the ledger's list, then what it follows beyond it
+  const mine = new Map((await siteDefault(run, siteId)).apps.map((a, i) => [a.id, i]));
+  const rank = o => !o.on ? 3e15 : mine.has(o.id) ? mine.get(o.id) : 1e6 + (at.has(o.id) ? at.get(o.id) : 1e9 + o.since);
   return out.sort((x, y) => rank(x) - rank(y) || String(x.name).localeCompare(String(y.name)));
 }
 // Saving the checklist, inside the transaction that saves the profile. `options`: what checklist() read; `want`: the ids
 // checked. Each follow or block is written as adopt() writes one (last among the app's followers), by `by`, from the
 // site's user; a link given up is voided. The number of chains written.
-async function setChecklist(run, { domain, by, siteId, options, want, follow, block, voids }) {
+async function setChecklist(run, { domain, by, siteId, siteName = '', options, want, order = null, widgets = null, widgetsOn = null, follow, block, voids, freeHandle = null }) {
   let made = 0;
   const link = async (type, app) => {
     const [{ n }] = await run(`SELECT coalesce(max(num), 0) AS n FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [app, [follow, INCLUDE]]);
@@ -184,7 +230,45 @@ async function setChecklist(run, { domain, by, siteId, options, want, follow, bl
   }
   const ids = [...new Set(gone)];
   if (ids.length) await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [N(domain), N(by), N(voids), ids]);
-  return made + ids.length;
+  return made + ids.length + (order ? await setOrder(run, { domain, by, siteId, siteName, order, widgets: widgets || [], widgetsOn: widgetsOn || [], voids, freeHandle }) : 0);
+}
+// The site's order and widgets, written under the site's own menu user (made here the first time, by whoever saved): the
+// apps checked, 1 .. n in the order asked; every widget, the ones on first in the order asked, then the others, each with
+// on or off. A link that already says the same is left as it is; one that moves is written again over the old one; an
+// app no longer checked has its link voided. `widgets`: every widget (widgets.js list()), `widgetsOn`: the ids on, in order.
+async function setOrder(run, { domain, by, siteId, siteName, order, widgets, widgetsOn, voids, freeHandle }) {
+  let made = 0;
+  const add = async c => { made++; return N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`,
+    [N(domain), N(by), c.type ?? INCLUDE, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id); };
+  const now = await siteDefault(run, siteId);
+  if (!now.kind) return 0;                                   // @SiteLeftMenus is not on this ledger yet: the order waits for the next start
+  let user = now.user;
+  if (!user) {
+    const name = (String(siteName || '').replace(/\s+/g, ' ').trim() + ' Default Left Menu').trim().slice(0, 200), handle = freeHandle ? await freeHandle(run, name) : null;
+    if (!handle) return 0;
+    const id = await add({ type: USER, value: '@' + handle + '\nfar fa-bars\n' + name + '\nThe default left menu of this site: the apps placed under it, in the order of their numbers, and the widgets everyone here has. Set in the Website Settings of the site (Default Left Menu).' });
+    await add({ user_in: now.kind, user_out: id });
+    await add({ user_in: N(siteId), user_out: id });
+    user = { id, handle, name };
+  }
+  // the apps, in the order asked
+  const kept = new Set();
+  for (let i = 0; i < order.length; i++) {
+    const id = N(order[i]), had = now.apps.find(a => a.id === id);
+    if (had) { kept.add(had.link); if (had.num === i + 1) continue; }
+    await add({ user_in: user.id, user_out: id, num: i + 1, voids: had ? N(had.link) : null });
+  }
+  const off = now.apps.filter(a => !kept.has(a.link)).map(a => N(a.link));
+  // the widgets: the ones on in the order asked, then the rest as their list has them
+  const on = widgetsOn.map(N).filter((id, i, all) => widgets.some(w => w.id === id) && all.indexOf(id) === i);
+  const seq = [...on, ...widgets.map(w => w.id).filter(id => !on.includes(id))];
+  for (let i = 0; i < seq.length; i++) {
+    const id = seq[i], to = on.includes(id) ? 'on' : 'off', num = WIDGETS_FROM + i, had = now.widgets.get(id);
+    if (had && had.num === num && (had.on ? 'on' : 'off') === to) continue;
+    await add({ user_in: user.id, user_out: id, num, value: to, voids: had ? N(had.link) : null });
+  }
+  if (off.length) { await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [N(domain), N(by), N(voids), off]); made += off.length; }
+  return made;
 }
 
-module.exports = { LIST, OWN, BASE, TAIL, REVALUE, ADOPT, SITE_MENUS, SITE_SPEC, MENU_TYPE, spec, says, list, adopt, checklist, setChecklist };
+module.exports = { LIST, OWN, BASE, TAIL, REVALUE, ADOPT, SITE_MENUS, SITE_SPEC, MENU_TYPE, SITE_KIND, WIDGETS_FROM, spec, says, list, adopt, checklist, setChecklist, siteHolder, siteDefault, siteWidgets, setOrder };

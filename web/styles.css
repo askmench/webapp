@@ -1972,19 +1972,39 @@ body.lit .railtools button { color: inherit; opacity: .9; }
 .dpo input:disabled + span { opacity: .55; cursor: default; }
 .dpf .field[disabled] { background: var(--soft); color: var(--muted); }
 /* a site's Default Left Menu, in its profile: one app a line, with a box to check, two columns, in a box that scrolls (16 December 2026) */
-.dpmenu { display: grid; gap: 6px; min-width: 0; }
+/* A site's Default Left Menu (16 December 2026): the apps, then the widgets, each in two lists side by side, what is in the
+   menu (in its order, dragged by the grip at a row's left edge) and what can be added; one under the other on a phone */
+.dpmenu { display: grid; gap: 10px; min-width: 0; }
 .dpmc { margin: 0; font-size: 12.5px; }
-.dpml { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; max-height: 340px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; border: 1px solid var(--line); border-radius: 10px; }
-.dpmi { display: flex; align-items: center; gap: 8px; min-width: 0; height: 30px; padding: 0 8px; border-radius: 6px; cursor: pointer; font-size: 13.5px; }
+.dpmg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; }
+.dpmcol { display: grid; grid-template-rows: auto 1fr; gap: 4px; min-width: 0; }
+.dpmh { font-size: 12.5px; font-weight: 600; }
+.dpmh .dim { font-weight: 400; }
+.dpmlist { list-style: none; margin: 0; padding: 4px; min-height: 38px; max-height: 300px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 10px; }
+.dpmi { position: relative; height: 30px; border-radius: 6px; font-size: 13.5px; }
+.dpmi label { display: flex; align-items: center; gap: 8px; height: 100%; min-width: 0; padding: 0 8px; cursor: pointer; }
+.dpmon .dpmi label { padding-left: 18px; }
 .dpmi:hover { background: var(--hover); }
 .dpmi input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--ink); cursor: pointer; }
-.dpmi input:disabled { cursor: default; }
-.dpmi:has(input:disabled) { cursor: default; opacity: .7; }
+.dpmi input:disabled, .dpmi:has(input:disabled) label { cursor: default; }
+.dpmi:has(input:disabled) { opacity: .7; }
 .dpmic { flex: none; width: 18px; display: grid; place-items: center; color: var(--muted); }
 .dpmic .ic, .dpmic i { width: 14px; height: 14px; font-size: 14px; }
 .dpmic img, .dpmic .cvi, .dpmic .av { width: 16px; height: 16px; border-radius: 4px; font-size: 9px; }
 .dpmn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 690px) { .dpml { grid-template-columns: minmax(0, 1fr); max-height: 46dvh; } }
+.dpmnone { padding: 6px 8px; font-size: 12.5px; }
+/* a row in the menu can be moved: a mouse takes hold anywhere on it, and the dots at its left edge say so (as in the Left Menu Editor) */
+.dpmon .dpmi:not(:has(input:disabled)) { cursor: grab; user-select: none; -webkit-user-select: none; }
+.dpmon .lmegrip { position: absolute; left: 0; top: 0; z-index: 1; width: 16px; height: 100%; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: grab; opacity: 0; touch-action: none; -webkit-touch-callout: none; }
+.dpmon .lmegrip::before { content: ""; position: absolute; left: 4px; top: 50%; width: 8px; height: 12px; margin-top: -6px; background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 4px 4px; }
+.dpmon .dpmi:hover .lmegrip, .dpmon .lmegrip:focus-visible, .dpmon .dpmi.dragging .lmegrip { opacity: .8; }
+@media (hover: none) { .dpmon .lmegrip { opacity: .55; } }
+.dpmon .dpmi.dragging { background: var(--soft); box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgba(0, 0, 0, .14); z-index: 2; }
+.dpmdrag, .dpmdrag .dpmon .dpmi, .dpmdrag .dpmon .dpmi label, .dpmdrag .lmegrip { cursor: grabbing; }
+.dpmdrag .dpmon .dpmi:not(.dragging) { background: none; }
+.dpmon .dpmi.dpmnew { animation: lmeblink .8s ease-in-out 3; }
+@media (prefers-reduced-motion: reduce) { .dpmon .dpmi.dpmnew { animation: none; background: var(--yellow-soft, #fde68a); } }
+@media (max-width: 690px) { .dpmg { grid-template-columns: minmax(0, 1fr); } .dpmlist { max-height: 40dvh; } .dpmon .lmegrip { width: 24px; } .dpmon .lmegrip::before { left: 8px; } .dpmon .dpmi label { padding-left: 26px; } }
 .dpta { resize: none; min-height: 44px; line-height: 1.45; overflow: auto; display: block; width: 100%; }
 /* a workspace's row in the tasks menu stays inside its column: the link takes what the ⋯ leaves, the name ends in … */
 .tside { min-width: 0; }

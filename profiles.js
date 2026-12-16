@@ -106,10 +106,11 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
       if (ready.length >= most) break;
       const type = N(t.type), choice = type === SINGLE || type === MULTI;
       if (menuType && type === menuType) {                       // the apps of a left menu, each checked or not (leftmenu.js checklist)
-        const options = await menu.options(run, me, u, site).catch(e => { console.error('[profiles] the menu\'s apps were not read: ' + e.message); return null; });
-        if (!options) continue;
+        const got = await menu.options(run, me, u, site).catch(e => { console.error('[profiles] the menu\'s apps were not read: ' + e.message); return null; });
+        if (!got) continue;
+        const options = Array.isArray(got) ? got : got.apps, widgets = Array.isArray(got) ? [] : got.widgets || [];      // the apps, and the widgets (16 December, 1:35 am), each in the site's order
         ready.push({ ...f, type: { id: type, handle: t.handle, name: t.name || t.handle }, kind: 'menu', multi: true, input: '', hint: '', required: false, locked: !me.admin, kept: false,
-          options, values: [], on: options.some(o => o.on), links: [] });
+          options, widgets, values: [], on: options.some(o => o.on), links: [] });
         continue;
       }
       if (!choice && !KNOWN.has(type)) continue;                 // a data type this code does not know how to ask for yet (survey() names them at the start)
@@ -177,7 +178,8 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
   // what the page is sent: the profile without the ids of its links to options (those are the server's to find again)
   const shown = p => ({ count: p.count, kept: p.kept || undefined, profiles: p.profiles.map(x => ({ id: x.id, handle: x.handle, name: x.name, cover: x.cover, about: x.about, via: x.via, here: x.here || undefined, universal: x.universal,
     fields: x.fields.map(f => ({ id: f.id, handle: f.handle, name: f.name, cover: f.cover, about: f.about, type: f.type, kind: f.kind, multi: f.multi || undefined, input: f.input, hint: f.hint, required: f.required || undefined,
-      locked: f.locked || undefined, on: f.on || undefined, values: f.values, options: f.options.map(o => ({ id: o.id, handle: o.handle, name: o.name, cover: o.cover, about: o.about, on: o.on || undefined })) })) })) });
+      locked: f.locked || undefined, on: f.on || undefined, values: f.values, options: f.options.map(o => ({ id: o.id, handle: o.handle, name: o.name, cover: o.cover, about: o.about, on: o.on || undefined })),
+      widgets: f.kind === 'menu' ? (f.widgets || []).map(o => ({ id: o.id, handle: o.handle, name: o.name, cover: o.cover, about: o.about, on: o.on || undefined })) : undefined })) })) });
 
   // Whether a value fits its data type: said in words when it does not.
   function fits(type, value, name) {
@@ -205,10 +207,13 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
       const f = fields.get(N(key));
       if (!f || f.locked || !got || typeof got !== 'object') continue;
       if (f.kind === 'menu') {
-        const want = new Set((Array.isArray(got.options) ? got.options : []).map(N).filter(o => f.options.some(x => x.id === o)));
+        // the apps checked, in the order the page has them (16 December, 1:35 am: "sort the apps and the widgets (the ones that I selected)"), and the widgets on, in theirs
+        const order = [...new Set((Array.isArray(got.options) ? got.options : []).map(N))].filter(o => f.options.some(x => x.id === o)), want = new Set(order);
+        const widgetsOn = Array.isArray(got.widgets) ? [...new Set(got.widgets.map(N))].filter(o => (f.widgets || []).some(x => x.id === o)) : (f.widgets || []).filter(w => w.on).map(w => w.id);
         if (!want.size) throw new Say(Sx('SayNeedsAtLeastOneApp5wi9', "{} needs at least one app", f.name));
         for (const o of f.options) if (o.on && !want.has(o.id)) lost.push(f.name + ': ' + o.name);      // an app taken out of the menu is asked about once more
-        menus.push({ f, want });
+        for (const w of f.widgets || []) if (w.on && !widgetsOn.includes(w.id)) lost.push(f.name + ': ' + w.name);      // and so is a widget turned off
+        menus.push({ f, want, order, widgetsOn });
         continue;
       }
       if (f.kind === 'choice') {
@@ -251,7 +256,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     if (gone.length) await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [site.id, me.id, VOID, [...new Set(gone)]]);
     const sent = toPms.length && change ? await change(run, site, me, u, toPms) : 0;
     let menued = 0;
-    for (const m of menus) menued += await menu.save(run, site, me, u, m.f.options, m.want);
+    for (const m of menus) menued += await menu.save(run, site, me, u, m.f.options, m.want, { order: m.order, widgets: m.f.widgets || [], widgetsOn: m.widgetsOn });
     return add.length + new Set(gone).size + sent + menued;
   }
 

@@ -32,6 +32,7 @@ const SEED = [{ handle: KIND, name: 'Personal Left Menus', cover: 'far fa-bars',
 const titleOf = (site, me) => (String(me.name || me.handle || '').replace(/\s+/g, ' ').trim() + ' ' + String(site.host || site.name || '').trim() + ' Left Menu').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
 
 // A widget's place under a member's menu says whether they turned it on or off there (widgets.js): the value of that link.
+// What a member has not chosen is as their site has it (`widgets(site)`: the site's Default Left Menu, leftmenu.js), else as everyone has it.
 // An entry of the menu has no such value, which is how the two are told apart.
 const STATE = ['on', 'off'], isState = r => STATE.includes(String(r.value || ''));
 
@@ -94,7 +95,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, pulse = async () => '', mov
     const picked = await chosen(site, me), at = await placed(site, me);
     return { ok: true, own: await own(site, me), sorted: picked.size > 0 || undefined, user: user ? { handle: user.handle, name: user.name } : null, title: user ? user.name : titleOf(site, me), site: site.host || site.name || '', most: MOST,
       apps: (await offer(site, me)).map(shown).sort((a, b) => a.name.localeCompare(b.name)),
-      widgets: inOrder(await widgets(), at).map(w => ({ handle: w.handle, name: w.name, cover: w.cover, about: w.about, on: picked.has(w.id) ? picked.get(w.id) : w.on })) };
+      widgets: inOrder(await widgets(site), at).map(w => ({ handle: w.handle, name: w.name, cover: w.cover, about: w.about, on: picked.has(w.id) ? picked.get(w.id) : w.on })) };
   }
 
   // Save: body.items, everything in the menu in the order wanted (13 December, 2:17 pm): "@handle" for an app or a pinned
@@ -122,7 +123,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, pulse = async () => '', mov
     }
     const want = asked.map(h => byHandle.get(h)), numOf = (a, i) => whole ? place.get(String(a.handle).toLowerCase()) : i + 1;
     // the widgets turned on or off: each by its handle, among the ones the ledger lists
-    const every = await widgets(), turned = body.widgets && typeof body.widgets === 'object' && !body.reset ? every.filter(w => typeof body.widgets[w.handle] === 'boolean' || typeof body.widgets[String(w.handle).toLowerCase()] === 'boolean')
+    const every = await widgets(site), turned = body.widgets && typeof body.widgets === 'object' && !body.reset ? every.filter(w => typeof body.widgets[w.handle] === 'boolean' || typeof body.widgets[String(w.handle).toLowerCase()] === 'boolean')
       .map(w => ({ ...w, to: body.widgets[w.handle] ?? body.widgets[String(w.handle).toLowerCase()] })) : [];
     // the order asked for: the widgets named, once each, then any the ledger lists that were not named, as they stand there
     const named = Array.isArray(body.widgetOrder) && !body.reset ? body.widgetOrder.slice(0, 200).map(h => String(h || '').replace(/^@/, '').toLowerCase()) : null;
