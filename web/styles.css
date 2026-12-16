@@ -5325,6 +5325,7 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 /* Payroll's own view (Shervin, 16 December 2026, 4:29 am): the member's payroll history, five payrolls a page, each opening to
    what made it up, then their reimbursements with the plus that adds one */
 .prme .prbox { padding-bottom: 10px; }
+.prme .prbox > p { margin: 4px 0 8px; padding: 0 16px; }
 .prme .prsec { display: flex; align-items: center; gap: 10px; padding: 18px 16px 8px; }
 .prme .prsec h3 { margin: 0; font-size: 16px; font-weight: 700; }
 .prme .prsec small { font-size: 12.5px; }
