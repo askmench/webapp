@@ -40,6 +40,7 @@ const KINDS = {
   customfields: 'total',    // Custom Fields: the custom fields that hold a value on a listing Genie is on for (Shervin, 15 December 2026, 8:04 am)
   taskmapper: 'total',      // Task Mapper: the checkouts of the next 14 days and the changed cleaning tasks that need a look (Shervin, 15 December 2026, 7:39 am)
   licenses: 'total',        // Licenses: the share of the listings that count (Genie on, active and listed in the PMS) with a license, in percent (Shervin, 14 December 2026)
+  duplicatecontacts: 'total', // Duplicate Contacts: the groups of users that share an email address or a phone number, still to look over (Shervin, 16 December 2026, 4:07 am)
   supplyorders: 'total',    // Supply Orders: the orders the member placed (Shervin, 16 December 2026, 12:56 am)
   genieai: 'total',         // Genie AI: its answers to guests that wait for the member to send or set aside (Shervin, 16 December 2026, 1:44 am)
   skill: 'total',           // Skills: the skills in force in the member's projects, what Genie AI answers by (Shervin, 16 December 2026, 1:44 am)
@@ -86,6 +87,7 @@ const MEANS = {
   customfields: () => Sx('SayCustomFieldsThatHoldAValueOnAListingGenieIsO9c20', "Custom fields that hold a value on a listing Genie is on for"),
   taskmapper: () => Sx('SayCheckoutsOfTheNext14DaysAndCleaningTasksThat3t8i', "Checkouts of the next 14 days, and cleaning tasks that were cancelled or moved, that need a look"),
   licenses: () => Sx('SayOfYourGenieListingsThatAreActiveAndListedInT5ryz', "Of your Genie listings that are active and listed in the PMS, the share with a license, in percent"),
+  duplicatecontacts: () => Sx('SayGroupsOfUsersThatShareAnEmailAddressOrAPhone29tr', "Groups of users that share an email address or a phone number, still to look over"),
   supplyorders: () => Sx('SaySupplyOrdersYouPlaced', "Supply orders you placed"),
   genieai: () => Sx('SayAnswersOfGenieAIsThatWaitForYou1lpc', "Answers of Genie AI's that wait for you"),
   skill: () => Sx('SaySkillsInForceInYourProjects', "Skills in force in your projects"),

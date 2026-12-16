@@ -15,9 +15,15 @@
 // aside. Values that overlap already are listed for an administrator (overlaps), users and counts only, never the value:
 // they are merged only once he has approved it ("Before doing so, just give me a list of those users that overlap in
 // this way, so I can approve their merger into their most prominent user that has the most links").
+//
+// A user set apart (Shervin, 16 December 2026, 4:07 am, Duplicate Contacts: "I would review this group of 10, and one by
+// one, I would adjust"): one who shares an email or a phone number with somebody else and is a different person, such as
+// two guests booked through one office line. On the ledger it is a Block of @UniquePerUser by that user, written by the
+// administrator who said so: exclusion by blocking, as everywhere on Mench. A user set apart is left out of the overlaps,
+// so it is never offered for a merge again; take the block back and it is counted again.
 const Sx = require('./say');
 
-const FOLLOW = 3453406, PHONE = 4783, EMAIL = 3288, N = Number;
+const FOLLOW = 3453406, BLOCK = 3484679, PHONE = 4783, EMAIL = 3288, N = Number;
 const SPEC = { users: [{ handle: 'UniquePerUser', name: 'Unique per User', cover: 'far fa-fingerprint',
   bio: 'A field that follows this user holds values no two users may share: an email address or a phone number belongs to one user only.', under: [['PlatformDefault', null]] }], place: [] };
 const FIRST = [EMAIL, PHONE];                                 // the fields that follow it from the start
@@ -89,15 +95,42 @@ module.exports = ({ pool, q, registry, born, pulse = async () => 0, log = () => 
     return Sx('SayThatValueIsAlreadyRegisteredToAnotherUserUnd2qo6', "That value is already registered to another user under {}: no two users share one", (f && (f.name || f.handle)) || '');
   }
 
+  // The users set apart: whoever blocks @UniquePerUser (above)
+  async function apart() {
+    const id = await idOf();
+    return new Set(!id ? [] : (await q(`SELECT user_out FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [BLOCK, id])).map(r => N(r.user_out)));
+  }
+  // Set these users apart, as the administrator who said so: one Block of @UniquePerUser by each that has none. How many were written.
+  async function setApart({ domain, creator }, users) {
+    const id = await idOf(), ids = [...new Set((users || []).map(N).filter(Number.isSafeInteger))];
+    if (!id || !ids.length) return 0;
+    const client = await pool.connect();
+    let made = 0;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(64167)');
+      for (const u of ids) {
+        if (u === id || !(await client.query(`SELECT 1 FROM mench.users WHERE id = $1`, [u])).rows.length) continue;
+        if ((await client.query(`SELECT 1 FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [BLOCK, id, u])).rows.length) continue;
+        await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [N(domain), N(creator), BLOCK, id, u]); made++;
+      }
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    if (made) log('member ' + N(creator) + ' set ' + made + ' users apart: each shares an email or a phone number with a different person');
+    return made;
+  }
+
   // The users that share a value under a unique field today, in groups: users joined through any shared value are one
   // group (one shares an email with a second, who shares a phone number with a third). In each, the one with the most
-  // links comes first: the one the others would be merged into. No value is read out, only who and how many.
+  // links comes first: the one the others would be merged into. No value is read out, only who and how many. A user set
+  // apart is in no group.
   async function overlaps() {
     const ids = [...await fields()];
     if (!ids.length) return { fields: [], groups: [] };
+    const aside = [...await apart()];
     const named = new Map((await q(`SELECT id, handle, name FROM mench.users WHERE id = ANY($1::bigint[])`, [ids])).map(f => [N(f.id), { handle: f.handle, name: f.name || f.handle }]));
-    const rows = await q(`WITH c AS (SELECT l.user_in AS field, l.user_out AS id, ${KEY('l.user_in', 'l.value')} AS k FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND ${LIVE('l')})
-      SELECT field, array_agg(DISTINCT id) AS ids FROM c WHERE k <> '' GROUP BY field, k HAVING count(DISTINCT id) > 1 LIMIT 5000`, [ids]);
+    const rows = await q(`WITH c AS (SELECT l.user_in AS field, l.user_out AS id, ${KEY('l.user_in', 'l.value')} AS k FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND ${LIVE('l')} AND l.user_out <> ALL($2::bigint[]))
+      SELECT field, array_agg(DISTINCT id) AS ids FROM c WHERE k <> '' GROUP BY field, k HAVING count(DISTINCT id) > 1 LIMIT 5000`, [ids, aside]);
     const top = new Map(), find = x => { while (top.get(x) !== x) { top.set(x, top.get(top.get(x))); x = top.get(x); } return x; }, shared = new Map();
     for (const r of rows) {
       const us = r.ids.map(N);
@@ -120,7 +153,9 @@ module.exports = ({ pool, q, registry, born, pulse = async () => 0, log = () => 
     return { fields: [...named.values()], groups };
   }
 
-  return { SPEC, FIRST, ensure, fields, clash, refuse, overlaps, keyOf };
+  return { SPEC, FIRST, ensure, fields, clash, refuse, overlaps, apart, setApart, keyOf };
 };
 module.exports.keyOf = keyOf;
 module.exports.KEY = KEY;
+module.exports.LIVE = LIVE;
+Object.assign(module.exports, { EMAIL, PHONE, BLOCK });

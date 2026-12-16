@@ -109,16 +109,13 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
   const signsIn = async (run, id) => (await run(`SELECT 1 FROM mench.links WHERE user_in = ANY($1::bigint[]) AND user_out = $2 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [[EMAIL, PHONE], id])).length > 0;
   const card = (u, extra) => ({ id: N(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', ...extra });
 
-  // Why this merge is not done, or '' when it may be
-  async function refusal(run, me, a, b, aCount) {
-    if (!ready()) return Sx('SayMergingIsNotReadyOnThisLedgerYetTryAgainInAM1hef', "Merging is not ready on this ledger yet. Try again in a minute");
-    if (!a || !b) return Sx('SayThatUserNoLongerExists', "That user no longer exists");
-    if (N(a.id) === N(b.id)) return Sx('SayAUserIsNotMergedIntoItself', "A user is not merged into itself");
+  // Why this user is never merged away, whoever it would be merged into, or '' when it may be
+  async function keeps(run, me, a, aCount) {
     if (N(a.id) === me.id) return Sx('SayYouAreNotMergedAwayOpenTheOtherUserAndMergeI6xjk', "You are not merged away: open the other user and merge it into you");
     if (await isAdmin(N(a.id))) return Sx('SayHoldsTheSuperpowerOfIdeationSoItIsNotMergedA2lwc', "@{} holds the superpower of Ideation, so it is not merged away", a.handle);
-    if (N(b.id) !== me.id && await isAdmin(N(b.id))) return Sx('SayNothingIsMergedIntoWhoHoldsTheSuperpowerOfId3v6d', "Nothing is merged into @{}, who holds the superpower of Ideation", b.handle);
     const [k] = await run(`SELECT EXISTS (SELECT 1 FROM mench.chains WHERE type = $1) AS type, EXISTS (SELECT 1 FROM mench.chains WHERE domain = $1) AS site
       ${hasApp() ? ', EXISTS (SELECT 1 FROM mench.chains WHERE app = $1) AS app' : ''}, ${born.BORN('u')} AS born FROM mench.users u WHERE u.id = $1`, [N(a.id)]);
+    if (!k) return Sx('SayThatUserNoLongerExists', "That user no longer exists");
     if (k.type) return Sx('SayIsATypeOfLinkOnTheLedgerSoItIsNotMergedAway24wx', "@{} is a type of link on the ledger, so it is not merged away", a.handle);
     if (k.site) return Sx('SayIsASiteSoItIsNotMergedAway9k6p', "@{} is a site, so it is not merged away", a.handle);
     if (k.app) return Sx('SayIsAnAppSoItIsNotMergedAway7ixf', "@{} is an app, so it is not merged away", a.handle);
@@ -126,6 +123,27 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
     if (k.born && names.has(String(k.born).toLowerCase())) return Sx('SayTheSitesCodeKnowsByNameSoItIsNotMergedAwayMe8n1h', "The site's code knows @{} by name, so it is not merged away. Merge the other one into it instead", a.handle);
     if (aCount > MOST) return Sx('SayHasMoreThanLinksTooManyToMergeHere87ax', "@{} has more than {} links: too many to merge here", a.handle, MOST);
     return '';
+  }
+  // Why nothing is merged into this user, or '' when something may be
+  const takes = async (me, b) => (N(b.id) !== me.id && await isAdmin(N(b.id)) ? Sx('SayNothingIsMergedIntoWhoHoldsTheSuperpowerOfId3v6d', "Nothing is merged into @{}, who holds the superpower of Ideation", b.handle) : '');
+  // Why this merge is not done, or '' when it may be
+  async function refusal(run, me, a, b, aCount) {
+    if (!ready()) return Sx('SayMergingIsNotReadyOnThisLedgerYetTryAgainInAM1hef', "Merging is not ready on this ledger yet. Try again in a minute");
+    if (!a || !b) return Sx('SayThatUserNoLongerExists', "That user no longer exists");
+    if (N(a.id) === N(b.id)) return Sx('SayAUserIsNotMergedIntoItself', "A user is not merged into itself");
+    return await keeps(run, me, a, aCount) || await takes(me, b);
+  }
+  // For each of these users (rows with id and handle): how many links name it or were written by it (`links`), why it is
+  // never merged away (`away`) and why nothing is merged into it (`into`), each '' when it may be. What Duplicate Contacts
+  // (apps/7704966.js) says beside a user before a merge is offered, by the rules the merge itself goes by.
+  async function standing(me, users) {
+    if (!me || !me.admin || me.viaKey || me.viaLoop) throw new Refuse(Sx('SayOnlyAnAdministratorCanDoThat', "Only an administrator can do that"));
+    const out = new Map();
+    for (const u of users) {
+      const [{ n }] = await q(`SELECT count(*)::int AS n FROM (${LINKS}) x`, [N(u.id)]);
+      out.set(N(u.id), { links: N(n), away: await keeps(q, me, u, N(n)), into: await takes(me, u) });
+    }
+    return out;
   }
 
   // What a merge of `from` into `into` would do: both users, what moves, what is taken back, and why not if it may not be done
@@ -204,6 +222,13 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
     } finally { client.release(); }
   }
 
+  // One merge asked by an app of the site that names both users itself (Duplicate Contacts, apps/7704966.js): the same merge
+  // by the same rules, the kept user keeping its own details and taking the other's where it has none.
+  async function into(site, me, from, to) {
+    if (!me || !me.admin || me.viaKey || me.viaLoop) throw new Refuse(Sx('SayOnlyAnAdministratorCanDoThat', "Only an administrator can do that"));
+    return one(site, me, from, to, {});
+  }
+
   // The users that share an email or a phone number, merged group by group (Shervin, 13 December 2026: "so I can approve
   // their merger into their most prominent user that has the most links"; 15 December: "make sure they're unified and
   // unique"). `keeps` are the groups an administrator ticked, each named by the user it keeps; the groups are read afresh
@@ -229,6 +254,6 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
     return out;
   }
 
-  return { preview, merge, mergeGroups, mergedInto: ids => mergedInto(q, ids), MOST, GROUPS_AT_ONCE };
+  return { preview, merge, mergeGroups, standing, into, mergedInto: ids => mergedInto(q, ids), MOST, GROUPS_AT_ONCE };
 };
 Object.assign(module.exports, { plan, mergedInto, codeNames, SHAPE, MOST, GROUPS_AT_ONCE });
