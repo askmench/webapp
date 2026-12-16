@@ -1147,6 +1147,13 @@ const PLACE = [...KINDED, ...PRIVATE, ...DONE_STATES, ...['Listings', 'Reservati
   // that share an email or a phone number, waiting for an administrator (unique.js). (@JSON, @pass, @up and @Media were hidden already.)
   ['HiddenApp', 'FirstSteps', 'Shervin'], ['HiddenApp', 'Post', 'Shervin'], ['HiddenApp', 'TreeMap', 'Shervin'], ['HiddenApp', 'SourceDuplicates', 'Shervin'],
   ['HiddenApp', 'logout', 'Shervin'], ['HiddenApp', 'AllAIAgents', 'Shervin'],
+  // Login As (Shervin, 13 December 2026, 11:08 pm) is the earlier platform's own user, so the declaration above wrote
+  // nothing for it: it stayed off @apps, where the list of 7 December had put it, and Test Cases failed "/loginas has
+  // no app on the ledger" at every round since. Listed under @apps again as of the day he asked for it, as a hidden
+  // app (16 December, 1:30 pm, ticking "Login As is placed under @apps as a hidden app"): off the App Store's shelf,
+  // and still in a user's dropdown and at /loginas for holders of Ideation. Its page lists the members itself, so it
+  // asks for nothing before it opens (MOVE below takes it off the list of apps that ask for a user).
+  ['apps', 'LoginAs', 'Shervin', '2026-12-13'], ['HiddenApp', 'LoginAs', 'Shervin'], ['InputsNothing', 'LoginAs', 'Shervin'], ['RequireMemberApps', 'LoginAs', 'Shervin'],
   ['HiddenApp', 'Expenses', 'Shervin'],      // folded into Payroll's Reimbursements (Shervin, 16 December 2026, 4:29 am); /expenses opens them      // off the App Store's shelf, and still apps (12 December, 4:43 pm)      // the one report the store listed with no superpower: every report reads the whole ledger (12 December, 3:48 pm)
   // Shervin, 13 December 2026, 3:54 pm: "All the left menu widgets should be hidden as apps and not shown in the App Store."
   // The five widgets that are apps (the other four, Trending Posts, My Tasks Due, Recently Viewed and Upcoming Events, are
@@ -1255,13 +1262,19 @@ async function seed(pool, { domain, creator, want = WANT, log = () => {} }) {
 
 // Place users that exist under lists that exist, where the ledger has never held that link: not now, and not in a link
 // that was later unlinked. So what is unlinked on the ledger stays unlinked. Returns what was written: [[list, user]].
+// A pair may end in a day, [list, user, who asked, 'YYYY-MM-DD']: the day he asked for a link the ledger had already
+// taken back. Only a link written from that day on counts as held then, so it is written once more, and what is
+// unlinked after that stays unlinked as ever. A link still there from before is left as it is, not written twice.
 async function place(pool, { domain, creator, pairs = PLACE, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows;
-  const EVER = `SELECT 1 FROM mench.chains c WHERE c.type = $3 AND c.user_in = $1 AND c.user_out = $2 AND c.post_in IS NULL AND c.post_out IS NULL LIMIT 1`;
+  const EVER = `SELECT 1 FROM mench.chains c WHERE c.type = $3 AND c.user_in = $1 AND c.user_out = $2 AND c.post_in IS NULL AND c.post_out IS NULL AND ($4::timestamptz IS NULL OR c.time >= $4::timestamptz) LIMIT 1`;
+  const LIVE = `SELECT 1 FROM mench.links l WHERE l.type = $3 AND l.user_in = $1 AND l.user_out = $2 AND l.post_in IS NULL AND l.post_out IS NULL LIMIT 1`;
   const find = async (run, pair) => {
     const [g] = await run(`SELECT id, handle FROM mench.users u WHERE ${NAMED}`, [pair[0]]), [u] = await run(`SELECT id, handle FROM mench.users u WHERE ${NAMED}`, [pair[1]]);
     if (!g || !u) { log('@' + pair[1] + ' was not placed under @' + pair[0] + ': ' + (!g ? 'no such list' : 'no such user')); return null; }
-    return (await run(EVER, [g.id, u.id, INCLUDE])).length ? null : { g, u };
+    const since = pair[3] || null;
+    if ((await run(EVER, [g.id, u.id, INCLUDE, since])).length) return null;
+    return since && (await run(LIVE, [g.id, u.id, INCLUDE])).length ? null : { g, u };
   };
   const todo = []; for (const pair of pairs) if (await find(q, pair)) todo.push(pair);
   if (!todo.length) return [];
@@ -1761,8 +1774,9 @@ const UNLIST = [['apps', ['memory', 'CacheAppSeconds', 'CronJobs', 'SyncPosts', 
   ['apps', ['NextNext', 'Ideation', 'InteractionMetadataView', 'PageNotFound', 'Playing', 'step', 'websiteheader', 'websitefooter', 'websitecss', 'websitejs'], 'Shervin'],
   // the waiting apps Shervin did not choose to build (7 December, night)
   ['apps', ['MatchPattern', 'CleanupPattern', 'GuestLogin', 'EventReminder', 'SnoozingSubscriber', 'SourceRandomAvatars', 'SyncAddFollower'], 'Shervin'],
-  // and these, which Messages and the AI apps replace, and Login As, a risk (Shervin, 7 December)
-  ['apps', ['Messenger', 'Sora', 'LoginAs', 'Prompt'], 'Shervin'],
+  // and these, which Messages and the AI apps replace (Shervin, 7 December). Login As was among them, as a risk, until
+  // he asked for it again on 13 December: it is listed under @apps once more (PLACE), and no longer taken off here.
+  ['apps', ['Messenger', 'Sora', 'Prompt'], 'Shervin'],
   // The App Store cleanup (Shervin, 12 December, 4:25 and 4:43 pm): the 18 apps he ticked on the checklist. These sixteen
   // are taken off @apps: nine that were never built, Communities, the list of notification states (the list stays: it was
   // never an app), and five reports whose pages are removed with them. Logout and All AI Agents are hidden instead
@@ -1797,6 +1811,9 @@ const MOVED = `SELECT a.id, u.handle FROM mench.links a JOIN mench.users u ON u.
   WHERE a.user_in = $1 AND a.user_out = ANY($3::bigint[]) AND a.type = $4 AND a.post_in IS NULL AND a.post_out IS NULL
     AND a.id < (SELECT min(c.id) FROM mench.chains c WHERE c.type = $4 AND c.user_in = $2 AND c.user_out = a.user_out AND c.post_in IS NULL AND c.post_out IS NULL)
   ORDER BY a.id`;
+// The moves the registry makes itself at a start (server.js, after place): Login As asked for a user before it opened
+// on the earlier platform (@RequiredSourceInput, named Inputs User Only today); its page asks for nothing now.
+const MOVE = [['RequiredSourceInput', 'InputsNothing', ['LoginAs'], 'Shervin']];
 async function move(pool, { domain, creator, moves = [], log = () => {} }) {
   const { idsOf } = require('./born');
   const q = async (sql, args) => (await pool.query(sql, args)).rows, low = h => String(h).toLowerCase(), made = [];
@@ -1886,4 +1903,4 @@ const patient = (fn, { tries = 40, wait = Number(process.env.REGISTRY_WAIT_MS) |
 };
 [seed, rename, reword, revalue, describe, retire, model, move] = [seed, rename, reword, revalue, describe, retire, model, move].map(f => patient(f));
 
-module.exports = { FOLD, fold, away, patient, REHANDLE, rehandle, KINDED, ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, revalue, order, arrange, unlist, move, model };
+module.exports = { FOLD, fold, away, patient, REHANDLE, rehandle, KINDED, ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, MOVE, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, revalue, order, arrange, unlist, move, model };

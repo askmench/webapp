@@ -5981,6 +5981,8 @@ async function start() {
     await registry.arrange(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not put in order: ' + e.message));
     await registry.place(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const [g, u] of made) console.log('[registry] placed @' + u + ' under @' + g); }, e => console.error('[registry] nothing was placed: ' + e.message));
+    await registry.move(pool, { domain: HOME.id, creator: HOME.id, moves: registry.MOVE, log: line => console.log('[registry] ' + line) })
+      .then(made => { if (made.length) beat.at = 0; }, e => console.error('[registry] nothing was moved: ' + e.message));
     privateValues.at = -1;
     await keepPrivate().catch(e => console.error('[unseal] the fields were not placed under @PrivateValues: ' + e.message));
     // the server this one replaced may have written a value the old way while this one started: looked for again, twice
