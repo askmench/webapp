@@ -173,9 +173,11 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   // new user, it's not going to have it."
   //
   // Every link between the user and another user is written again for the copy, in the order it was written: the same
-  // type, number and value, at the same other user, and written by whoever wrote it, so it means for the copy what it
-  // means for the original (a member's follow stays theirs; a value a connection wrote stays the connection's). Where the
-  // user wrote its own link, the copy writes it; where the writer is no longer a user, the administrator does. Not copied:
+  // type, number and value, at the same other user, and written by the administrator who duplicates. At first each was
+  // written by whoever wrote the original; Shervin chose on 16 December 2026, 12 pm, that every copied link is written
+  // by the one who duplicates ("Record copied links as you"). A follow is found by its two ends, so a member can still
+  // take back a follow of the copy that the administrator wrote; a value a connection wrote is the administrator's on
+  // the copy, and the copy is not read as coming from that connection. Not copied:
   // views (kind 'views', moments of a person), what links it to a post (references, discoveries: a link with a post at
   // either end), a member's email or phone (each belongs to one user: unique.js), and a value kept private (credentials,
   // keys, drafts), and a link whose other end or type is no longer a user. Said back: how many were copied, and how many
@@ -185,15 +187,14 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
       UNION SELECT id, type, creator, user_in, user_out, post_in, post_out, num, value FROM mench.links WHERE user_out = $1 AND post_in IS NULL AND post_out IS NULL AND user_in IS NOT NULL ORDER BY id`, [from]);
     if (links.length > COPY_MOST) throw new Say(Sx('SayHasMoreThanLinksToOtherUsersTooManyToCopyAtO8b0i', "@{} has more than {} links to other users: too many to copy at once", fromHandle, COPY_MOST));
     const swap = x => (N(x) === from ? to : N(x));
-    const live = new Set((await run(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set(links.flatMap(l => [l.creator, l.type, l.user_in, l.user_out]).map(N))]])).map(r => N(r.id)));
+    const live = new Set((await run(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set(links.flatMap(l => [l.type, l.user_in, l.user_out]).map(N))]])).map(r => N(r.id)));
     const out = { copied: 0, notCopied: { views: 0, contact: 0, private: 0, gone: 0 } };
     for (const l of links) {
       if (views.has(N(l.type))) { out.notCopied.views++; continue; }
       if (![l.type, l.user_in, l.user_out].map(N).every(x => x === from || live.has(x))) { out.notCopied.gone++; continue; }      // its other end, or its type, is no longer a user
       if (CONTACT.includes(N(l.user_in)) && N(l.user_out) === from) { out.notCopied.contact++; continue; }
       if (SECRET.includes(N(l.user_in)) || (l.value && await hidden(l))) { out.notCopied.private++; continue; }
-      const by = N(l.creator) === from ? to : live.has(N(l.creator)) ? N(l.creator) : me.id;
-      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [site.id, by, N(l.type), swap(l.user_in), swap(l.user_out), l.num, l.value]);
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, N(l.type), swap(l.user_in), swap(l.user_out), l.num, l.value]);
       out.copied++;
     }
     return out;

@@ -1,5 +1,5 @@
 // manage.js, Duplicate for a user (Shervin, 16 December 2026, 4:04 am): the copy takes the original's links to other users
-// with their values, written by whoever wrote them; not its views, its email and phone, private values, or links to a
+// with their values, written by the administrator who duplicates (Shervin's choice, 16 December 2026); not its views, its email and phone, private values, or links to a
 // user that is gone. The ledger is stood in for: every query and every chain written is seen here.
 'use strict';
 const assert = require('assert');
@@ -46,11 +46,11 @@ const waits = [(async () => {
   assert.strictEqual(committed, 1, 'one transaction');
   const links = wrote.filter(w => w.type);
   assert.deepStrictEqual(links.map(w => [w.by, w.type, w.in, w.out, w.num, w.value]), [
-    [3, INCLUDE, GUESTS, 500, '2', null],                 // under @Guests, at the same place in the list
-    [BO, FOLLOW, 500, BO, null, null],                    // @bo follows the copy, as @bo
-    [500, FOLLOW, CY, 500, null, null],                   // the copy follows @cy: her own link, written by the copy
-    [CONN, INCLUDE, 50, 500, null, 'Room 4'],             // the value a connection wrote, as the connection
-    [1, FOLLOW, 500, 31, null, null]], 'in the order written, each with its value; a removed writer\'s, as the administrator');
+    [1, INCLUDE, GUESTS, 500, '2', null],                 // under @Guests, at the same place in the list
+    [1, FOLLOW, 500, BO, null, null],                     // @bo follows the copy
+    [1, FOLLOW, CY, 500, null, null],                     // the copy follows @cy
+    [1, INCLUDE, 50, 500, null, 'Room 4'],                // the value a connection wrote, with its value
+    [1, FOLLOW, 500, 31, null, null]], 'in the order written, each with its value, all written by the administrator who duplicates');
   assert.ok(!links.some(w => w.in === EMAIL || w.in === SECRETF || w.in === KEYF), 'no email, no secret, no private value');
   assert.ok(!links.some(w => w.out === GONE), 'nothing at a user that is gone');
   n++;
