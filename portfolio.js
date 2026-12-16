@@ -528,11 +528,15 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     // a booking of another property says nothing here
     const b = found && (!l || !named.length || named.includes(l) || named.includes(parentOf(st, l))) ? found : null;
     const at = b ? genieStands((b.o.ReservationStatus || [])[0], b.f.CheckInDate, b.f.CheckOutDate, today) : { booked: false, phase: '' }, need = genieReads(at);
-    const [more, mine] = await Promise.all([l ? moreOf(st, l, need.place, need.options) : null, b && need.stay.length ? moreOf(st, b, need.stay) : null]);
-    const lf = l ? { ...l.f, ...more.f } : null, guest = b ? b.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests') || null : null;
-    const told = genieTold({ lf, lo: l ? { ...l.o, ...more.o } : {}, bf: b ? { ...b.f, ...(mine ? mine.f : {}) } : null, bo: b ? b.o : {}, guest: b ? b.f.GuestName || (guest && guest.f.FullName) || '' : '',
-      address: l ? [placeOf(lf), String(lf.PostalCode || '').trim()].filter(Boolean).join(' ') : '', today });
+    // A unit of a multi-unit says little of itself: a PMS keeps the description, the rules and how to get in on the multi-unit
+    // (Guesty: 85 of the 126 properties Genie is on for are such units, 16 December 2026). What the unit does not say, its
+    // multi-unit says for it; what the unit says stands.
     const p = l ? parentOf(st, l) : null;
+    const [more, over, mine] = await Promise.all([l ? moreOf(st, l, need.place, need.options) : null, p ? moreOf(st, p, need.place, need.options) : null, b && need.stay.length ? moreOf(st, b, need.stay) : null]);
+    const lf = l ? { ...(p ? { ...p.f, ...over.f } : {}), ...l.f, ...more.f } : null, lo = l ? { ...(p ? { ...p.o, ...over.o } : {}), ...l.o, ...more.o } : {};
+    const guest = b ? b.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests') || null : null;
+    const told = genieTold({ lf, lo, bf: b ? { ...b.f, ...(mine ? mine.f : {}) } : null, bo: b ? b.o : {}, guest: b ? b.f.GuestName || (guest && guest.f.FullName) || '' : '',
+      address: l ? [placeOf(lf), String(lf.PostalCode || '').trim()].filter(Boolean).join(' ') : '', today });
     return { listing: l ? { id: l.id, pid: p ? p.id : 0, h: l.handle, t: titleOf(l) || l.handle, live: live(l.id), keepers: [...(l.keepers || [])].map(N), facts: told.place } : null,
       stay: told.stay ? { id: b.id, h: b.handle, ...told.stay } : null, today };
   }
