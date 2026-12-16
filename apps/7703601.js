@@ -83,6 +83,10 @@ function posts(h = k => k) {
   return out;
 }
 
+// A post's words without the lines that only reference (what it asks, where it leads): those the ledger says it references
+const wordsOf = c => { const refs = new Set((c.known || []).map(k => String(k).toLowerCase()));
+  return String(c.text || '').split('\n').filter(l => !refs.has(l.trim().split(/\s+/)[0].toLowerCase())).join('\n').trim(); };
+
 // The tree as the app shows it, from what the ledger holds: the steps in the order a member meets them, each post once.
 // `kids`: id → [ids it leads to, in order]; `cards`: id → { hashtag, title, text }; `asks`: id → [what it asks];
 // `refs`: id → Set of the users it references among `marks` ({ genie, checkout }).
@@ -139,7 +143,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
       }
     }
     const ids = [...met], rows = await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($1) AND p.body IS NOT NULL`, [ids]);
-    const cards = new Map((await present(rows)).map(c => [String(c.id), { hashtag: c.hashtag, title: c.title || '', text: c.text || '' }]));
+    const cards = new Map((await present(rows)).map(c => [String(c.id), { hashtag: c.hashtag, title: c.title || '', text: wordsOf(c) }]));
     const marks = await marksOf(ids), asks = new Map([...marks].map(([id, m]) => [String(id), m.inputs || []]));
     const k = await born.idsOf(q, BORN), want = { genie: N(k.genieactivated) || 0, checkout: N(k.pmscheckoutdate) || 0 }, refs = new Map();
     const users = Object.values(want).filter(Boolean);
@@ -177,10 +181,10 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
     if (!optIds.length) return [];
     const rows = await q(`SELECT ${CARD},
         (SELECT json_agg(json_build_object('u', l.user_in, 'p', l.post_out, 'v', l.value) ORDER BY l.num NULLS LAST, l.id) FROM mench.links l WHERE l.post_in = p.id AND l.type = ANY($5::bigint[]) AND l.user_out IS NULL) AS refs
-      FROM mench.posts p WHERE p.body IS NOT NULL AND ($1::bigint = 0 OR p.creator = $1)
+      FROM mench.posts p WHERE p.body IS NOT NULL AND ($1::bigint = 0 OR p.creator = $1) AND p.id <> ALL($6::bigint[])
         AND EXISTS (SELECT 1 FROM mench.links o WHERE o.post_in = p.id AND o.type = $3 AND o.post_out = ANY($2) AND o.user_in IS NULL AND o.user_out IS NULL)
         AND ($4::bigint = 0 OR EXISTS (SELECT 1 FROM mench.links j WHERE j.post_in = p.id AND j.user_in = $4 AND j.user_out IS NULL AND j.post_out IS NULL))
-      ORDER BY p.id DESC LIMIT 80`, [who, optIds, NEXT, project, [MENTION, NEXT]]);
+      ORDER BY p.id DESC LIMIT 80`, [who, optIds, NEXT, project, [MENTION, NEXT], f.ids || []]);
     if (!rows.length) return [];
     const cards = new Map((await present(rows)).map(c => [N(c.id), c]));
     const posts = new Map((await q(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1::bigint[])`, [[...new Set(rows.flatMap(r => (r.refs || []).map(x => N(x.p))).filter(Boolean))]])).map(r => [N(r.id), r.hashtag]));
@@ -263,8 +267,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
     if (!f) return 0;
     const choice = f.steps.find(s => s.kind === 'choice');
     if (!choice) return 0;
-    const [r] = await q(`SELECT count(*) AS n FROM mench.posts p WHERE p.body IS NOT NULL AND p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links o JOIN mench.posts t ON t.id = o.post_out
-        WHERE o.post_in = p.id AND o.type = $3 AND lower(t.hashtag) = ANY($2) AND o.user_in IS NULL AND o.user_out IS NULL)`, [me.id, choice.options.map(x => x.hashtag.toLowerCase()), NEXT]);
+    const [r] = await q(`SELECT count(*) AS n FROM mench.posts p WHERE p.body IS NOT NULL AND p.creator = $1 AND p.id <> ALL($4::bigint[]) AND EXISTS (SELECT 1 FROM mench.links o JOIN mench.posts t ON t.id = o.post_out
+        WHERE o.post_in = p.id AND o.type = $3 AND lower(t.hashtag) = ANY($2) AND o.user_in IS NULL AND o.user_out IS NULL)`, [me.id, choice.options.map(x => x.hashtag.toLowerCase()), NEXT, f.ids || []]);
     return N(r.n);
   }
 
@@ -299,4 +303,4 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
 
   return { page, add, count, form, write, projectsOf };
 };
-Object.assign(module.exports, { ROOT, IDS, BORN, ITEMS, STEPS, MOST, posts, shapeOf, inert });
+Object.assign(module.exports, { ROOT, IDS, BORN, ITEMS, STEPS, MOST, posts, shapeOf, inert, wordsOf });

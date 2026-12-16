@@ -52,6 +52,13 @@ t('an item taken off the tree is no longer asked, and one added is', () => {
   assert.ok(!names.includes('Pillows') && names.includes('Bleach'));
 });
 
+t('a step\'s words are shown without the lines that only reference', () => {
+  const { wordsOf } = make;
+  assert.strictEqual(wordsOf({ text: 'When would you like it?\n\n@SingleChoice\n@Required\n#SupplyOrderToday\n#SupplyOrderNextCheckout', known: ['@SingleChoice', '@Required', '#SupplyOrderToday', '#SupplyOrderNextCheckout'] }), 'When would you like it?');
+  assert.strictEqual(wordsOf({ text: '@PMSCheckOutDate\n#SupplyOrderItems', known: ['@PMSCheckOutDate', '#SupplyOrderItems'] }), '');
+  assert.strictEqual(wordsOf({ text: 'Ask @Nadine first\n@Required', known: ['@Nadine', '@Required'] }), 'Ask @Nadine first', 'a reference inside a sentence stays');
+});
+
 class Say extends Error {}
 const ME = { id: 77 };
 const LIST = [{ h: 'Room201', t: 'VASUIT R201-5658ELZ', address: '5658 Elizabeth Street', next: '2026-12-18' }, { h: 'Studio', t: 'Cambie #3 Studio', address: '4100 Cambie St', next: '' }];
