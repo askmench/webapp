@@ -5239,6 +5239,14 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .ga .gahow p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
 .ga .gahow a { color: var(--blue); }
 .ga .gasure { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px 24px; font-size: 14px; }
+.ga .gatells { margin: 6px 0 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; }
+.ga .gatells li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.ga .gatells li:last-child { border-bottom: 0; }
+.ga .gatells li > span { flex: 1 1 auto; min-width: 0; display: grid; }
+.ga .gatells b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.ga .gatells small { color: var(--muted); font-size: 12.5px; }
+.ga .gatells select.field { flex: none; width: auto; max-width: 260px; height: 36px; padding-block: 0; font-size: 13.5px; }
+@media (max-width: 560px) { .ga .gatells li { flex-wrap: wrap; } .ga .gatells select.field { width: 100%; max-width: none; } }
 .ga .gasure input { width: 84px; }
 .ingenie h3 .btn { margin-left: auto; }
 .ingenie p { white-space: pre-wrap; }

@@ -21,6 +21,7 @@
     else if (ga.chat) { ga.chat = ''; ga.turns = []; }
     if (ga.listing && !r.listings.some(l => l.h === ga.listing)) { ga.listing = ''; ga.stay = ''; ga.stays = null; }
     if (ga.listing && ga.stays === null) gaStays();
+    if (ga.tab === 'how') gaTells();
     const on = k => ' data-gatab="' + k + '"' + (ga.tab === k ? ' aria-current="page"' : '');
     const tabs = '<nav class="chips gatabs"><a href="#"' + on('chat') + '>' + Hx('SayChat', "Chat") + '</a><a href="#"' + on('waiting') + '>' + Hx('SayWaitingForYou', "Waiting for you") + (r.waiting.length ? ' <i>' + n(r.waiting.length) + '</i>' : '') + '</a><a href="#"' + on('how') + '>' + Hx('SayHowItWorks', "How it works") + '</a></nav>';
     const pick = r.projects.length > 1 ? '<select class="field gaproj" data-gaproj aria-label="' + Hx('SayProject', "Project") + '">' + r.projects.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.project ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
@@ -84,8 +85,36 @@
       : '<p>' + (a.on ? Hx('SayOnInWhenItIsAtLeastSure6qod', "On in {}, when it is at least {}% sure.", (esc(p.name || '')), n(a.sure)) : Hx('SayOffIn1jgt', "Off in {}.", (esc(p.name || '')))) + ' ' + Hx('SayOnlyWhoeverRunsTheProjectChangesThis491d', "Only whoever runs the project changes this.") + '</p>';
     return '<div class="gahow"><section><h3>' + Hx('SayHowGenieAIAnswers468l', "How Genie AI answers") + '</h3><p>' + Hx('SayItReadsAGuestsMessageWorksOutWhatTheyWantAnd08wj', "It reads a guest's message, works out what they want, and looks for the one skill of this project that answers it, among those in force for the property. Where one does, it writes the reply from that skill and from what is known of the property and the stay, and says how sure it is. Where none does, it writes nothing, and the conversation stays pending for a person.") + '</p>'
       + '<p>' + Hx('SayWhatItIsToldOfAStayDependsOnTheGuestWhatTheL71y3', "What it is told of a stay depends on the guest: what the listing says to anyone; a guest with a confirmed booking, their own booking and the address; and how to get in only from three days before a confirmed stay until it ends. A guest who only asked, or has yet to pay, is told the dates they asked about and no more.") + '</p><p><a href="' + esc(urlOf('skills')) + '">' + Hx('SayOpenSkills9qlo', "Open Skills") + '</a></p></section>'
+      + '<section><h3>' + Hx('SayWhatElseItMayTellAGuest', "What else it may tell a guest") + '</h3><p>' + Hx('SayYourPMSKeepsMoreAboutAPropertyAndABookingInI4ngl', "Your PMS keeps more about a property and a booking in its custom fields: some of it is written for guests, some of it is your team's own. Genie AI is told none of it until whoever runs the project says who may be told each field.") + '</p><div id="gatells"><p class="dim">' + Hx('SayReadingTheCustomFields28th', "Reading the custom fields…") + '</p></div></section>'
       + '<section><h3>' + Hx('SayReadingGuestsMessages5lhz', "Reading guests' messages") + '</h3>' + reads + '<p><a href="' + esc(urlOf('usage')) + '">' + Hx('SayOpenAISettings20ps', "Open AI Settings") + '</a></p></section>'
       + '<section><h3>' + Hx('SaySendingByItself', "Sending by itself") + '</h3><p>' + Hx('SayWithThisOnGenieAISendsItsAnswerToTheGuestIts4pq3', "With this on, Genie AI sends its answer to the guest itself when a skill answers the message, nothing is left for a person to do, and it is at least as sure as you say. Everything else waits under Waiting for you. A conversation is never marked done by it.") + '</p>' + sends + '</section></div>';
+  }
+  // The custom fields of the project's connections, each with who Genie AI may tell it: read when How it works is opened
+  const GA_TIERS = () => [['off', Tx('SayNobody', "Nobody")], ['anyone', Tx('SayAnyoneWhoAsks', "Anyone who asks")], ['confirmed', Tx('SayAGuestWithAConfirmedBooking', "A guest with a confirmed booking")], ['near', Tx('SayTheSameNearTheirStay16nu', "The same, near their stay")]];
+  async function gaTells() {
+    const project = ga.data && ga.data.project;      // (asked for as the view is drawn: its place on the page is looked for once the answer is here)
+    if (!project) return;
+    const r = await ask('/api/genieai/tells?project=' + encodeURIComponent(project));
+    const now = $('gatells');
+    if (!now || !ga.data || ga.data.project !== project) return;
+    if (!r || !r.ok) { now.innerHTML = '<p class="dim">' + esc((r && r.error) || Tx('SayTheCustomFieldsCouldNotBeReadTryAgainInAMome88dj', "The custom fields could not be read. Try again in a moment")) + '</p>'; return; }
+    if (!r.fields.length) { now.innerHTML = '<p class="dim">' + (r.can ? Hx('SayTheConnectionsOfThisProjectBroughtInNoCustom13j2', "The connections of this project brought in no custom field you can choose from here.") : Hx('SayNothingBesidesInThisProjectOnlyWhoeverRunsTh2h1g', "Nothing besides, in this project. Only whoever runs the project changes this.")) + '</p>'; return; }
+    const tiers = GA_TIERS(), row = f => '<li><span><b>' + esc(f.name) + '</b><small>' + (f.of === 'Reservations' ? Hx('SayOfABooking', "Of a booking") : Hx('SayOfAListing', "Of a listing")) + (f.values === undefined ? '' : ' · ' + (f.values === 1 ? Hx('Say1HoldsAValue2nqr', "1 holds a value") : Hx('SayHoldAValue2wxz', "{} hold a value", n(f.values)))) + '</small></span>'
+      + (r.can ? '<select class="field" data-gatell="' + esc(f.handle) + '" data-was="' + esc(f.tier) + '" aria-label="' + Hx('SayWhoIsTold2kvm', "Who is told {}", esc(f.name)) + '">' + tiers.map(([k, name]) => '<option value="' + k + '"' + (k === f.tier ? ' selected' : '') + '>' + esc(name) + '</option>').join('') + '</select>'
+        : '<i class="skchip">' + esc((tiers.find(t => t[0] === f.tier) || tiers[0])[1]) + '</i>') + '</li>';
+    now.innerHTML = '<ul class="gatells">' + r.fields.map(row).join('') + '</ul>' + (r.can ? '' : '<p class="dim">' + Hx('SayOnlyWhoeverRunsTheProjectChangesThis491d', "Only whoever runs the project changes this.") + '</p>');
+  }
+  // who is told a custom field, changed: said to the server at once; telling anyone who asks is confirmed first
+  async function gaTell(sel) {
+    const field = sel.dataset.gatell, was = sel.dataset.was || 'off', tier = sel.value, li = sel.closest('li'), name = ((li && li.querySelector('b')) || {}).textContent || '';
+    if (tier === was) return;
+    if (tier === 'anyone' && !(await sure(Tx('SayTellToAnyoneWhoAsks49o0', "Tell {} to anyone who asks?", name), Tx('SayTellAnyone', "Tell anyone"), Tx('SayWhoeverWritesAboutAPropertyOfThisProjectBook2rnl', "Whoever writes about a property of this project, booked or not, can be told what this field holds for it.")))) { sel.value = was; return; }
+    sel.disabled = true;
+    const done = await post('/api/genieai', { do: 'tell', project: ga.data.project, field, tier, confirmed: tier === 'anyone' }).catch(() => null);
+    sel.disabled = false;
+    if (!done || !done.ok) { sel.value = was; toast((done && done.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); return; }
+    sel.dataset.was = tier;
+    toast(tier === 'off' ? Tx('SayGenieAINoLongerTellsIt6jkl', "Genie AI no longer tells it") : Tx('SayGenieAITellsItNow2w2b', "Genie AI tells it now"));
   }
   function gaFind(typed) {
     const r = ga.data, words = low(typed).split(/\s+/).filter(Boolean);
@@ -173,5 +202,6 @@
     if (!e.target.matches) return;
     if (e.target.matches('[data-gaproj]')) { Object.assign(ga, { project: e.target.value, listing: '', stay: '', stays: null, chat: '', turns: [], text: '' }); render(); }
     else if (e.target.matches('[data-gastay]')) { ga.stay = e.target.value; const known = $('gaknown'); if (known && known.open) gaKnown(); }
+    else if (e.target.matches('[data-gatell]')) gaTell(e.target);
   });
   document.addEventListener('submit', e => { if (e.target.id === 'gaask') { e.preventDefault(); gaAsk(); } });

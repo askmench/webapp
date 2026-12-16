@@ -624,6 +624,12 @@ WANT.push(
   { handle: 'GenieAutoReply', name: 'Genie Auto Reply', cover: 'far fa-paper-plane-top', by: 'Shervin',
     bio: 'Whether Genie AI sends its answer to a guest by itself in a project: a link from whoever runs the project to the project, whose value is how sure Genie AI must be, from 50 to 100, or off. With no such link it sends nothing by itself: every answer waits for a person.',
     under: ['Follows', 'HiddenTransaction'] },
+  // What else Genie AI may tell a guest (Shervin's Genie AI, 16 December 2026: his check-in and check-out instructions and his
+  // house rules are custom fields of his PMS): a link of the type @GenieTells from a custom field to a project, written by
+  // whoever runs the project, whose value says who is told what the field holds.
+  { handle: 'GenieTells', name: 'Genie Tells', cover: 'far fa-comment-check', by: 'Shervin',
+    bio: 'Who Genie AI may tell what a custom field of a PMS holds, in a project: a link from the field to the project, written by whoever runs the project, whose value is anyone, confirmed (a guest with a confirmed booking), near (the same, from three days before the stay until it ends), or off. With no such link the field is told to nobody.',
+    under: ['Follows', 'HiddenTransaction'] },
   { handle: 'PayrollNextPeriod', name: 'Next Payroll Period', cover: 'far fa-calendar-plus', by: 'Shervin',
     bio: 'Reference @PayrollNextPeriod in a loop: each run adds the payroll period that has begun for each project its writer runs whose payroll is set (or those its post names), once. What it adds answers the loop.',
     under: [['Loops', 5]] },

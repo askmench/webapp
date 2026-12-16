@@ -86,10 +86,10 @@ t('the words of a reading: what follows its title, without the lines that only r
 
 /* ---------- the ledger, as a small stand-in ---------- */
 class Say extends Error {}
-const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17 };
+const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17, GenieTells: 18 };
 const MENTION = 31835, ONLY = 27984, ME = { id: 1 }, CONN = 10, PROJECT = 500, HEAD = 9000;
 function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true } = {}) {
-  const out = {};
+  const out = { told: [] };
   const users = new Map([[1, { handle: 'Shervin', name: 'Shervin' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [77, { handle: 'GPT6', name: 'GPT 6' }], ...Object.entries(ID).map(([h, id]) => [id, { handle: h, name: h }])]);
   const posts = new Map([[HEAD, { id: HEAD, hashtag: 'Thread1', body: 'Ana, 18 to 21 December\n;@GuestyCanada', creator: CONN }], [9001, { id: 9001, hashtag: 'Msg1', body: 'x', creator: CONN }], [9002, { id: 9002, hashtag: 'Msg2', body: 'x', creator: CONN }],
     [8000, { id: 8000, hashtag: 'LateCheckout', body: 'Late checkout\n\nUntil 1 pm it is free.', creator: 1 }]]);
@@ -100,7 +100,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     messages: [{ tag: 'Msg1', way: 'out', who: 'Team', text: 'Welcome!', time: '2026-12-16T08:00:00Z' }, { tag: 'Msg2', way: 'in', who: 'Ana', text: 'Can we leave at 1 pm?', time: '2026-12-16T09:00:00Z' }] };
   const index = { sources: [{ id: CONN, creator: 1 }], listings: new Map([[5, { handle: 'S00000000000001', name: 'Suite 201' }]]), rows: [{ post: HEAD, source: CONN, kind: 'Conversations', done: false, snoozed: false, tail: 9002, last: 1797412800, listing: 5 }] };
   const q = async (sql, args) => {
-    if (/SELECT mench\.append/.test(sql)) { const l = { id: ++next, creator: args[1], type: args[2] }; if (/p_post_in => \$4, p_post_out => \$5/.test(sql)) Object.assign(l, { post_in: args[3], post_out: args[4], value: args[5] }); else Object.assign(l, { user_in: args[1], user_out: args[3], value: args[4] }); links.push(l); return [{ id: l.id }]; }
+    if (/SELECT mench\.append/.test(sql)) { const l = { id: ++next, creator: args[1], type: args[2] }; if (/p_post_in => \$4, p_post_out => \$5/.test(sql)) Object.assign(l, { post_in: args[3], post_out: args[4], value: args[5] }); else if (/p_user_in => \$4, p_user_out => \$5/.test(sql)) Object.assign(l, { user_in: args[3], user_out: args[4], value: args[5] }); else Object.assign(l, { user_in: args[1], user_out: args[3], value: args[4] }); links.push(l); return [{ id: l.id }]; }
     if (/FROM mench\.users WHERE id = ANY/.test(sql)) return args[0].filter(id => users.has(id)).map(id => ({ id, ...users.get(id) }));
     if (/FROM mench\.users WHERE id = \$1/.test(sql)) { const u = users.get(Number(args[0])); return u ? [u] : []; }
     if (/SELECT id FROM mench\.users WHERE handle = \$1/.test(sql)) return [...users].filter(([, u]) => u.handle === args[0]).map(([id]) => ({ id }));
@@ -111,6 +111,9 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     if (/SELECT l\.post_in AS id, l\.value FROM mench\.links l WHERE l\.user_in = \$1/.test(sql)) { const key = args.length === 5 ? args[3] : '', me = args[args.length - 1];
       return links.filter(l => l.user_in === args[0] && l.type === MENTION && (key ? l.value === key : /^chat:/.test(l.value || '')) && links.some(o => o.post_in === l.post_in && o.type === ONLY && o.user_in === me)).map(l => ({ id: l.post_in, value: l.value })).sort((a, b) => b.id - a.id); }
     if (/u\.handle ~ '\^S\[0-9a-f\]\{14\}\$' ORDER BY l\.id/.test(sql)) return [];
+    if (/SELECT DISTINCT ON \(l\.user_in\) l\.user_in, l\.value FROM mench\.links l WHERE l\.type = \$1 AND l\.user_out = \$2/.test(sql)) { const out = new Map(); for (const l of links.filter(x => x.type === args[0] && x.user_out === args[1] && args[2].includes(x.creator) && x.user_in).sort((a, b) => a.id - b.id)) out.set(l.user_in, l); return [...out.values()]; }
+    if (/SELECT id, coalesce\(nullif\(name, ''\), handle\) AS name FROM mench\.users WHERE id = ANY/.test(sql)) return args[0].filter(id => users.has(id)).map(id => ({ id, name: users.get(id).name }));
+    if (/SELECT handle FROM mench\.users WHERE id = ANY/.test(sql)) return args[0].filter(id => users.has(id)).map(id => ({ handle: users.get(id).handle }));
     if (/SELECT DISTINCT ON \(l\.post_out\)/.test(sql)) { const out = new Map(); for (const l of links.filter(x => x.type === args[0] && args[1].includes(x.post_out) && /^genie:/.test(x.value || '') && args[2].includes(x.creator)).sort((a, b) => a.id - b.id)) out.set(l.post_out, l); return [...out.values()]; }
     if (/SELECT 1 FROM mench\.links l WHERE l\.type = \$1 AND l\.post_out = \$2 AND l\.value LIKE 'genie:%'/.test(sql)) return links.filter(l => l.type === args[0] && l.post_out === args[1] && /^genie:/.test(l.value || '')).slice(0, 1);
     if (/SELECT hashtag FROM mench\.posts WHERE id = \$1/.test(sql)) { const p = posts.get(Number(args[0])); return p ? [{ hashtag: p.hashtag }] : []; }
@@ -136,10 +139,14 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   const skillsList = [{ hashtag: 'LateCheckout', name: 'Late checkout', when: 'A guest asks to leave later', how: 'Until 1 pm it is free.', scope: { every: true, ids: [], off: 0 } }];
   const skills = { projectsOf: async () => [p], forProject: async () => skillsList };
   const facts = { listing: { id: 5, pid: 0, h: 'S00000000000001', t: 'Suite 201', live: true, facts: [['Check-out time', '11:00']] }, stay: { id: 6, h: 'S00000000000002', guest: 'Ana', status: 'confirmed', booked: true, in: '2026-12-18', out: '2026-12-21', phase: 'soon', facts: [['Guest', 'Ana']] }, today: '2026-12-16' };
-  const portfolio = { genieFacts: async (me, o) => (out.noPlace ? { listing: null, stay: null } : o.reservation || o.listing ? facts : { listing: null, stay: null }), genieStays: async () => [{ h: 'S00000000000002', guest: 'Ana', code: 'HM1', in: '2026-12-18', out: '2026-12-21', status: 'confirmed' }] };
+  const portfolio = { genieFacts: async (me, o) => { out.told.push(o.tells || []); return (out.noPlace ? { listing: null, stay: null } : o.reservation || o.listing ? facts : { listing: null, stay: null }); }, genieStays: async () => [{ h: 'S00000000000002', guest: 'Ana', code: 'HM1', in: '2026-12-18', out: '2026-12-21', status: 'confirmed' }] };
   const inbox = { forget: () => {}, thread: async () => thread, index: async () => index, found: async (me, tag) => (tag === 'Thread1' ? { row: index.rows[0], source: index.sources[0], post: posts.get(HEAD) } : null) };
   const messaging = { genieSend: async (me, tag, o) => { sent.push({ auto: true, tag, ...o }); return { ok: true, state: 'sent', via: 'Airbnb' }; }, send: async (site, me, o) => { sent.push({ by: me.id, ...o }); return { ok: true, via: 'Airbnb' }; } };
-  const pms = { reach: async id => (id === CONN ? { conn: { id: CONN, creator: 1, company: PROJECT }, own: { id: 3 } } : null) };
+  // the member's custom fields, as apps/3900164.js lists them: two of this project's connection, one of another's
+  for (const [id, h, name] of [[301, 'CustomFieldInstructionsCheckin', 'Instructions Checkin'], [302, 'CustomFieldUnitLockboxCode', 'Unit Lockbox Code'], [303, 'CustomFieldPurposeOfYourVisit', 'Purpose of your visit'], [304, 'CustomFieldElsewhere', 'Elsewhere']]) users.set(id, { handle: h, name });
+  const field = (id, conn, values) => ({ user: { id, handle: users.get(id).handle, name: users.get(id).name }, type: 'text', fields: [{ connection: conn, values }] });
+  const customFields = { ok: true, all: true, kinds: [{ born: 'ReservationCustomFields', of: 'Reservations', users: [field(303, 'GuestyCanada', 700)] }, { born: 'ListingCustomFields', of: 'Listings', users: [field(301, 'GuestyCanada', 251), field(302, 'GuestyCanada', 73), field(304, 'GuestyUSA', 9)] }] };
+  const pms = { reach: async id => (id === CONN ? { conn: { id: CONN, creator: 1, company: PROJECT }, own: { id: 3 } } : null), customFields: async () => { if (out.noFields) throw new Say('This app is open to administrators for now'); return customFields; } };
   const timers = [];
   const a = make({ q, pool: {}, pub: { Say }, pms, portfolio, skills, inbox, messaging, ai, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h]]).filter(x => x[1])) }, admins: new Set(),
     now: () => Date.parse('2026-12-16T09:01:00Z'), later: (fn, ms) => { const x = { fn, ms, off: false }; timers.push(x); return x; }, cancel: x => { x.off = true; } });
@@ -264,6 +271,36 @@ t('a member sees what Genie AI would be told of a property and a stay of theirs,
   assert.deepStrictEqual(k, { ok: true, text: 'The property: Suite 201\nCheck-out time: 11:00\n\nThe stay:\nGuest: Ana\n\nToday is 2026-12-16.', stay: { booked: true, phase: 'soon' } });
   await refused(w.a.known(ME, { listing: 'Sffffffffffffff' }), /Choose a property Genie is on for/); await refused(w.a.known(ME, {}), /Choose a property/);
   assert.deepStrictEqual(await w.a.known(null, { listing: 'S00000000000001' }), { signin: true }); assert.strictEqual(w.asks.length, 0, 'no AI is asked');
+});
+t('whoever runs the project says who is told each custom field of its connections; until they do, none is told', async () => {
+  const w = world(), SITE = { id: 3 };
+  let r = await w.a.tells(SITE, ME, { project: 'Superhost' });
+  assert.deepStrictEqual(r.fields.map(f => [f.name, f.of, f.values, f.tier]), [['Instructions Checkin', 'Listings', 251, 'off'], ['Unit Lockbox Code', 'Listings', 73, 'off'], ['Purpose of your visit', 'Reservations', 700, 'off']], 'the fields of this project\'s connections, a listing\'s first');
+  assert.strictEqual(r.can, true); assert.deepStrictEqual(await w.a.tellsFor(w.p), []);
+  await refused(w.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'everyone' }), /Choose who is told/);
+  await refused(w.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldElsewhere', tier: 'near' }), /a custom field of this project's connections/);
+  await refused(w.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldUnitLockboxCode', tier: 'anyone' }), /has to be confirmed/);
+  await refused(w.a.setTell(SITE, { id: 1, viaKey: true }, { project: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'near' }), /Only a person signed in/);
+  assert.deepStrictEqual(await w.a.act(SITE, ME, { do: 'tell', project: 'Superhost', field: '@CustomFieldInstructionsCheckin', tier: 'near' }), { ok: true, field: 'CustomFieldInstructionsCheckin', tier: 'near' });
+  await w.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldPurposeOfYourVisit', tier: 'anyone', confirmed: true });
+  assert.deepStrictEqual(w.links.filter(l => l.type === ID.GenieTells).map(l => [l.creator, l.user_in, l.user_out, l.value]), [[1, 301, 500, 'near:Listings'], [1, 303, 500, 'anyone:Reservations']]);
+  assert.deepStrictEqual(await w.a.tellsFor(w.p), [{ id: 301, name: 'Instructions Checkin', tier: 'near', of: 'Listings' }, { id: 303, name: 'Purpose of your visit', tier: 'anyone', of: 'Reservations' }]);
+  // what a message is read with, and what the member is shown of it
+  await w.a.consider(EVENT); await w.a.known(ME, { listing: 'S00000000000001' });
+  assert.deepStrictEqual(w.told.slice(-2).map(t => t.map(x => x.name)), [['Instructions Checkin', 'Purpose of your visit'], ['Instructions Checkin', 'Purpose of your visit']]);
+  // taken back: the newest word stands
+  await w.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'off' });
+  assert.deepStrictEqual((await w.a.tellsFor(w.p)).map(x => x.name), ['Purpose of your visit']);
+  r = await w.a.tells(SITE, ME, { project: 'Superhost' }); assert.deepStrictEqual(r.fields.map(f => f.tier), ['off', 'off', 'anyone']);
+  // a link someone who does not run the project wrote says nothing
+  w.links.push({ id: 99999, type: ID.GenieTells, creator: 99, user_in: 302, user_out: 500, value: 'anyone:Listings' });
+  w.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldPurposeOfYourVisit', tier: 'anyone', confirmed: true }).catch(() => {}); await new Promise(r2 => setImmediate(r2)); await new Promise(r2 => setImmediate(r2));
+  assert.deepStrictEqual((await w.a.tellsFor(w.p)).map(x => x.name), ['Purpose of your visit']);
+  // someone who does not run it sees what is told, and changes nothing
+  const other = world({ runs: false });
+  await refused(other.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'near' }), /Only whoever runs Superhost Management decides what Genie AI tells a guest/);
+  assert.deepStrictEqual(await other.a.tells(SITE, ME, { project: 'Superhost' }), { ok: true, can: false, ready: true, fields: [] });
+  const none = world(); none.noFields = true; assert.deepStrictEqual((await none.a.tells(SITE, ME, { project: 'Superhost' })).fields, [], 'a member the list is not open to');
 });
 t('only whoever runs the project switches sending by itself, with how sure, and turning it on is confirmed', async () => {
   const w = world();

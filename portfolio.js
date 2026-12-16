@@ -97,16 +97,24 @@ const genieSaid = (f, map, most = 1500, o = {}) => Object.entries(map).map(([k, 
 // that will not be told
 const genieReads = ({ booked = false, phase = '' } = {}) => ({ stay: booked ? [...Object.keys(GENIE_STAY), ...(genieNear(phase) ? ['KeyCode'] : [])] : [],
   place: [...Object.keys(GENIE_SAYS), ...(booked && phase && phase !== 'after' ? ['PostalCode'] : []), ...(booked && genieNear(phase) ? ['CheckInInstructions'] : [])], options: ['Amenities'] });
+// May a guest whose booking stands so be told what a tier covers? anyone: whoever asks; confirmed: a guest with a confirmed
+// booking, until the stay is over; near: the same, from three days before the stay until it ends. Any other word: nobody.
+const genieMay = (tier, { booked = false, phase = '' } = {}) => tier === 'anyone' || (tier === 'confirmed' && booked && !!phase && phase !== 'after') || (tier === 'near' && booked && genieNear(phase));
+const GENIE_TIERS = ['anyone', 'confirmed', 'near'];
 /* What is told, by the tiers above, of a listing (`lf` its values, `lo` its options, `address` where it is, in one line) and
    of a booking (`bf`, `bo`, `guest` its guest's name), on the day `today`. Whatever it is handed, it tells no more than the
-   tiers allow. { stay: { guest, status, booked, in, out, phase, facts } | null, place: facts | null }, facts as [[what, value]] */
-function genieTold({ lf = null, lo = {}, bf = null, bo = {}, guest = '', address = '', today = '' } = {}) {
+   tiers allow. `also`: what whoever runs the project chose to have told besides (a PMS's custom fields), as
+   { place: [{ name, value, tier }], stay: [...] }: each told to whom its tier says.
+   { stay: { guest, status, booked, in, out, phase, facts } | null, place: facts | null }, facts as [[what, value]] */
+function genieTold({ lf = null, lo = {}, bf = null, bo = {}, guest = '', address = '', today = '', also = null } = {}) {
+  const more = (list, at) => (list || []).filter(x => x && GENIE_TIERS.includes(x.tier) && genieMay(x.tier, at) && String(x.name || '').trim() && String(x.value ?? '').trim()).map(x => [String(x.name).replace(/\s+/g, ' ').trim().slice(0, 80), String(x.value).trim().slice(0, 3000)]);
   let stay = null;
   if (bf) {
     const status = String(((bo || {}).ReservationStatus || [])[0] || '').trim(), { booked, phase } = genieStands(status, bf.CheckInDate, bf.CheckOutDate, today), name = String(guest || '').trim();
     const facts = [['Guest', name], ['Booking status', status], ['Booked through', String(((bo || {}).Channels || [])[0] || '').trim()]].filter(x => x[1]);
     facts.push(...genieSaid(bf, booked ? GENIE_STAY : GENIE_ASKED, booked ? 600 : 60));
     if (booked && genieNear(phase) && String(bf.KeyCode || '').trim()) facts.push(['Key code', String(bf.KeyCode).trim().slice(0, 200)]);
+    facts.push(...more(also && also.stay, { booked, phase }));
     stay = { guest: name, status: low(status), booked, in: day(bf.CheckInDate), out: day(bf.CheckOutDate), phase, facts };
   }
   let place = null;
@@ -116,6 +124,7 @@ function genieTold({ lf = null, lo = {}, bf = null, bo = {}, guest = '', address
     if (offers.length) place.push(['Amenities', offers.join(', ')]);
     if (stay && stay.booked && stay.phase && stay.phase !== 'after' && String(address || '').trim()) place.push(['Address', String(address).trim().slice(0, 300)]);
     if (stay && stay.booked && genieNear(stay.phase) && String(lf.CheckInInstructions || '').trim()) place.push(['Check-in instructions', String(lf.CheckInInstructions).trim().slice(0, 3000)]);
+    place.push(...more(also && also.place, stay || {}));
   }
   return { stay, place };
 }
@@ -497,9 +506,10 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   // More of one object than the store keeps of every object (SECTIONS holds what the lists show, of thousands): the newest
   // value of each of these fields, by the rule readObjects goes by (what the connection that placed the object wrote, over
   // another's), and the options it has of these choices. Asked of the ledger for the one object, when it is needed.
-  async function moreOf(st, o, fields = [], choices = []) {
+  async function moreOf(st, o, fields = [], choices = [], users = []) {
     const E = await engine.ids(), f = {}, opts = {}, from = new Map();
     const fieldIds = new Map(fields.map(k => [N(E.field.get(k)), k]).filter(x => x[0])), choiceIds = new Map(choices.map(k => [N(E.choice.get(k)), k]).filter(x => x[0]));
+    for (const id of users) if (N(id)) fieldIds.set(N(id), '@' + N(id));      // a field named by its own user (a custom field): its value is kept under @<id>
     if (fieldIds.size) for (const l of await q(`SELECT l.user_in, l.creator, l.value FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`,
       [o.id, [...fieldIds.keys()], st.keepers, INCLUDE])) {
       const key = fieldIds.get(N(l.user_in)), by = N(l.creator), had = from.get(key);
@@ -516,7 +526,9 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   /* What Genie AI is told about a property and a stay, by the tiers genieTold keeps (above). `listing`, `reservation`: handles.
      { listing: { id, pid, h, t, live, keepers, facts } | null, stay: { id, h, guest, status, booked, in, out, phase, facts } | null,
      today }, facts as [[what it is, value]]; null while the listings or the bookings are still being read. */
-  async function genieFacts(me, { listing = '', reservation = '' } = {}, wait = 8000) {
+  /* `tells`: what whoever runs the project has Genie AI tell besides, each a custom field of a PMS: [{ id (its user), name,
+     tier (anyone | confirmed | near), of (Listings | Reservations) }]. One whose tier does not cover this guest is not read. */
+  async function genieFacts(me, { listing = '', reservation = '', tells = [] } = {}, wait = 8000) {
     const { st } = await begin(me);
     if (!st) return { listing: null, stay: null };
     if (!(await ensure(st, reservation ? ['listings', 'bookings'] : ['listings'], wait))) return null;
@@ -532,11 +544,14 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     // (Guesty: 85 of the 126 properties Genie is on for are such units, 16 December 2026). What the unit does not say, its
     // multi-unit says for it; what the unit says stands.
     const p = l ? parentOf(st, l) : null;
-    const [more, over, mine] = await Promise.all([l ? moreOf(st, l, need.place, need.options) : null, p ? moreOf(st, p, need.place, need.options) : null, b && need.stay.length ? moreOf(st, b, need.stay) : null]);
+    const may = (tells || []).filter(x => x && N(x.id) && GENIE_TIERS.includes(x.tier) && genieMay(x.tier, at)), ofPlace = may.filter(x => x.of === 'Listings'), ofStay = may.filter(x => x.of === 'Reservations');
+    const [more, over, mine] = await Promise.all([l ? moreOf(st, l, need.place, need.options, ofPlace.map(x => x.id)) : null, p ? moreOf(st, p, need.place, need.options, ofPlace.map(x => x.id)) : null,
+      b && (need.stay.length || ofStay.length) ? moreOf(st, b, need.stay, [], ofStay.map(x => x.id)) : null]);
     const lf = l ? { ...(p ? { ...p.f, ...over.f } : {}), ...l.f, ...more.f } : null, lo = l ? { ...(p ? { ...p.o, ...over.o } : {}), ...l.o, ...more.o } : {};
-    const guest = b ? b.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests') || null : null;
-    const told = genieTold({ lf, lo, bf: b ? { ...b.f, ...(mine ? mine.f : {}) } : null, bo: b ? b.o : {}, guest: b ? b.f.GuestName || (guest && guest.f.FullName) || '' : '',
-      address: l ? [placeOf(lf), String(lf.PostalCode || '').trim()].filter(Boolean).join(' ') : '', today });
+    const guest = b ? b.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests') || null : null, bf = b ? { ...b.f, ...(mine ? mine.f : {}) } : null;
+    const said = (list, f) => list.map(x => ({ name: x.name, tier: x.tier, value: (f || {})['@' + N(x.id)] || '' }));
+    const told = genieTold({ lf, lo, bf, bo: b ? b.o : {}, guest: b ? b.f.GuestName || (guest && guest.f.FullName) || '' : '',
+      address: l ? [placeOf(lf), String(lf.PostalCode || '').trim()].filter(Boolean).join(' ') : '', today, also: { place: said(ofPlace, lf), stay: said(ofStay, bf) } });
     return { listing: l ? { id: l.id, pid: p ? p.id : 0, h: l.handle, t: titleOf(l) || l.handle, live: live(l.id), keepers: [...(l.keepers || [])].map(N), facts: told.place } : null,
       stay: told.stay ? { id: b.id, h: b.handle, ...told.stay } : null, today };
   }
@@ -1863,4 +1878,4 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieStays, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;
-module.exports.genie = { told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase };      // what Genie AI is told, for its tests
+module.exports.genie = { told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests
