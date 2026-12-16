@@ -59,7 +59,7 @@
     const from = s.by.connection ? '<i class="skchip soft">' + esc([s.by.connection, s.by.folder].filter(Boolean).join(' · ')) + '</i>' : '';
     const flags = (s.off ? '<i class="skchip warn" title="' + Hx('SayItNamesAPropertyGenieIsNotOnForInThisProject5knm', "It names a property Genie is not on for in this project") + '">' + (s.off === 1 ? Hx('Say1PropertyWithoutGenie9cy2', "1 property without Genie") : Hx('SayPropertiesWithoutGenie0x07', "{} properties without Genie", n(s.off))) + '</i>' : '')
       + (s.waits ? '<i class="skchip warn" title="' + Hx('SayGenieAnswersByTheSkillsOfWhoeverRunsTheProje1ea9', "Genie answers by the skills of whoever runs the project") + '">' + Hx('SayNotInForce', "Not in force") + '</i>' : '');
-    const first = (s.how || '').split('\n').find(l => l.trim()) || '';
+    const first = (s.how || '').replace(/\s+/g, ' ').trim().slice(0, 220);      // the start of what it says, on one line
     return '<li class="skrow' + (open ? ' open' : '') + '" style="--skd:' + depth + '" data-skrow="' + esc(s.tag) + '">'
       + '<button type="button" class="skhead" data-sktoggle="' + esc(s.tag) + '" aria-expanded="' + open + '"><span class="skname"><b>' + esc(s.name || '#' + s.tag) + '</b>' + where + from + flags + '</span>'
       + (s.when ? '<small class="skwhen">' + esc(s.when) + '</small>' : '') + (!open && first ? '<small class="skprev">' + esc(first) + '</small>' : '') + '</button>'

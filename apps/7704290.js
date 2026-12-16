@@ -109,17 +109,21 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
     const had = projKept.get(me.id);
     if (had && now() - had.at < 30000) return had.list;
     const all = await pms.workspaces(me), out = [];
-    const read = await Promise.all(all.list.filter(x => !x.personal).map(w => pms.project(me, w.handle).catch(() => null)));
-    for (const p of read) {
-      if (!p || !p.ok || !(p.connections || []).length) continue;
-      const conns = [...new Set(p.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))];
-      const has = await portfolio.genieChoices(me, conns).catch(() => null);      // null while the listings are read: offered meanwhile
-      if (has && !(has.rows || []).length) continue;                             // a project whose connections bring no property Genie is on for (MENCH's: AWS, PayPal)
+    const read = (await Promise.all(all.list.filter(x => !x.personal).map(w => pms.project(me, w.handle).catch(() => null)))).filter(p => p && p.ok && (p.connections || []).length)
+      .map(p => ({ p, conns: [...new Set(p.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))] }));
+    // the properties of each that Genie is on for, asked side by side: null while the listings are read (it is offered meanwhile)
+    const held = await Promise.all(read.map(x => portfolio.genieChoices(me, x.conns).catch(() => null)));
+    read.forEach(({ p, conns }, i) => {
+      const has = held[i];
+      if (has && !(has.rows || []).length) return;                               // a project whose connections bring no property Genie is on for (MENCH's: AWS, PayPal)
       // who runs it: its maker and its administrators, the site's administrators, and this member where the project says they do
       const people = new Set((p.members || []).map(m => N(m.id)).filter(Boolean));
       const runners = new Set([...(p.members || []).filter(m => m.role === 'maker' || m.role === 'admin').map(m => N(m.id)), ...(p.project.site ? [] : [N(p.project.creator)]), ...[...admins].map(N), ...(p.runs ? [me.id] : [])].filter(Boolean));
-      out.push({ id: N(p.project.id), handle: p.project.handle, name: p.project.name, cover: p.project.cover, runs: !!p.runs, runners, people, conns: new Set(conns), list: p.connections.map(c => ({ id: N(c.id), kin: (c.kin || []).map(N), handle: c.handle, name: c.name, app: c.app || '' })) });
-    }
+      out.push({ id: N(p.project.id), handle: p.project.handle, name: p.project.name, cover: p.project.cover, runs: !!p.runs, runners, people, conns: new Set(conns), known: !!has, listings: has ? has.rows || [] : null,
+        list: p.connections.map(c => ({ id: N(c.id), kin: (c.kin || []).map(N), handle: c.handle, name: c.name, app: c.app || '' })) });
+    });
+    out.sort((a, b) => (b.known ? 1 : 0) - (a.known ? 1 : 0));      // the ones known to hold such a property first: the page opens on the first
+    if (out.some(p => !p.known)) return out;                         // while the listings are read, nothing is kept: the next asking looks again
     if (projKept.size > 500) projKept.clear();
     projKept.set(me.id, { at: now(), list: out });
     return out;
@@ -179,7 +183,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
     const said = projects.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, runs: x.runs }));
     const kind = { handle: K.own.handle, name: K.own.name, about: K.own.about };
     if (!p) return { ok: true, ready: true, kind, projects: said, project: '', listings: [], skills: [], can: { add: false } };
-    const choices = await portfolio.genieChoices(me, [...p.conns]), listings = choices && choices.rows ? choices.rows : [];
+    const listings = p.listings || [];                             // (null while the listings are read: said as loading, and asked again)
     const every = await all(), scoped = p;
     // The project's skills, and what its own people wrote that is not in force yet (not written by whoever runs it). What this
     // member may read of them: their own, what is open to everyone, what names them or a group they are placed under,
@@ -206,7 +210,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
         every: scope.every || undefined, listings: scope.every ? undefined : scope.ids.map(id => byId.get(id).h), off: scope.off || undefined, limited: s.limited || undefined,
         waits: why === 'writer' ? true : undefined, under: up.has(s.id) ? tagOf.get(up.get(s.id)) : undefined };
     });
-    return { ok: true, ready: true, kind, projects: said, project: p.handle, loading: choices === null || undefined,
+    return { ok: true, ready: true, kind, projects: said, project: p.handle, loading: p.listings === null || undefined,
       listings: listings.map(l => ({ h: l.h, t: l.t, parent: l.parent || undefined, multi: l.multi || undefined, address: l.address || undefined })), skills, can: { add: p.runs } };
   }
 
