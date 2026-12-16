@@ -116,7 +116,7 @@ const told = list => { const names = list.map(x => saidName(x.title)).filter(Boo
   return shown.join('; ') + (names.length > shown.length ? ' (+' + (names.length - shown.length) + ')' : ''); };
 
 /* ---------- the ledger ---------- */
-module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228, SAVE = 12896, ANY = 27984, COPY = 32247, admins = () => [], projects = async () => [], agents = async () => [], log = () => {} }) => {      // projects(me): the projects a member belongs to, each with who runs it (apps/3900164.js)
+module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228, SAVE = 12896, ANY = 27984, COPY = 32247, admins = () => [], projects = async _me => [], agents = async _me => [], log = () => {} }) => {      // projects(me): the projects a member belongs to, each with who runs it (apps/3900164.js)
   // the user a pack mentions: { id, handle, name, cover }, or null on a ledger that does not hold it
   async function packUser() {
     const id = (await idsOf(q, [PACK]))[PACK]; if (!id) return null;
