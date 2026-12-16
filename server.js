@@ -6521,6 +6521,9 @@ http.createServer(async (req, res) => {
         return res.end(f.sql);
       } catch (e) { console.error('[fork] the basic Mench was not made: ' + quiet(e)); return json(res, 503, { ok: false, error: Sx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic Mench could not be made just now. Try again in a minute") }); }
     }
+    // /relaunch.md was the briefing handed to an AI joining the work, until Relaunch left on 16 December 2026. About's plain
+    // text says all of it now, so whoever still holds the old address is sent on to it.
+    if (url === '/relaunch.md') { res.writeHead(301, { location: '/about.md', 'cache-control': 'public, max-age=86400', 'x-powered-by': PLATFORM }); return res.end(); }
     if (url === '/about.md' || url === '/llms.txt') {                              // the About page as plain text, for a reader that does not run pages: an AI, a crawler, a terminal
       const host = String(req.headers.host || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || 'mench.com', where = (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host;
       const text = url === '/llms.txt' ? await aboutPage.index(site, where) : await aboutPage.text(site, where);
