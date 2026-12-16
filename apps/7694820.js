@@ -1,0 +1,215 @@
+// App 7694820 on mench.com: Knowledge Sources (@KnowledgeSources).
+'use strict';
+// Knowledge Sources (Shervin chose it on 15 December 2026, the fourth of the twenty context ideas, and greenlit it on
+// 16 December): "A PDF, a Word file, a text file or a web address becomes a knowledge document split into parts."
+//
+// On the ledger, and nowhere else. Nothing new is written there for this app but its place among the apps:
+//   a document     is what it was before this app (brief.js): a post that references @AIKnowledge, and every post it
+//                  leads to is a part of it. An answer is told the parts that share words with the post it answers.
+//   its source     the document also references @KnowledgeSources, and the value of that reference says where its
+//                  words came from: `f:<mark>:<the file's name>` or `w:<mark>:<the address>`. The mark is the first
+//                  16 letters of the SHA-256 of its words, so the same words are not added twice, and a page read
+//                  again is known to have changed or not.
+//   who reads it   its member chooses when adding it: only they (every post of it is limited to them, and an answer is
+//                  told it only for a post limited the same way, as brief.js holds for all limited context), or everyone.
+//
+// A file is read in the member's own browser (apps/7694820.browser.js): only its words are sent here, already cut into
+// parts, and what is in it is shown before anything is written. A web address is read here (outbound.js: https, a
+// public host, never an address of this site's own network), by the member signed in on the site, never through a
+// key, an agent or a loop. No model is asked anything: the words are taken out, and cut, by fixed rules.
+//
+// Not built: a source that stays current by itself (a Google Drive folder, a GitHub repository). A page from a web
+// address is read again when its member presses for it. A scan is not read: it holds pictures of pages, and reading
+// those takes a model.
+const crypto = require('crypto');
+const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const { idsOf } = require('../born');
+const lib = require('./7663199.browser.js');                   // My Data's reader: tags as lines, a long text as pieces
+const reader = require('./7694820.browser.js');                // a page of HTML as its title and its words
+const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in a post: no sign in it references anything
+
+const N = Number, NEXT = 4228, MENTION = 31835;
+const BORN = { app: 'KnowledgeSources', knowledge: 'AIKnowledge' };
+const MOST = { parts: reader.MOST.parts, each: reader.MOST.each, title: 120, name: 120, address: 300, docs: 200, page: 3 * 1048576, hops: 3, hour: 30, body: 1500000, sample: 400 };
+// its place among the apps: it asks for nothing when it opens, and it is each member's own
+const SPEC = { users: [], place: [['apps', 'KnowledgeSources', null, null], ['InputsNothing', 'KnowledgeSources', null, null]] };
+// what it says of itself now that it is built: [handle, as it read, as it reads] (registry.reword: only where the ledger still says the first)
+const REWORD = [['KnowledgeSources', 'A PDF, a Word file, a text file or a web address becomes a knowledge document split into parts. A Google Drive folder or a GitHub repository is a source that stays current through its connection.',
+  'A PDF, a Word file, a text file or a web address becomes a knowledge document split into parts. Your AIs are told the parts that bear on the post they answer. A page from a web address is read again when you ask for it.']];
+
+/* ---------- what needs no ledger ---------- */
+const markOf = parts => crypto.createHash('sha256').update(parts.join('\n\n')).digest('hex').slice(0, 16);
+// The value of a document's reference to the app, and the same read back: { kind: 'f' | 'w', mark, name }
+const sourceValue = (kind, mark, name) => kind + ':' + mark + ':' + oneLine(name, kind === 'w' ? MOST.address : MOST.name).replace(/@/g, '%40').replace(/#/g, '');
+const sourceRead = v => { const m = /^([fw]):([0-9a-f]{16}):(.+)$/.exec(String(v || '').trim()); return m ? { kind: m[1], mark: m[2], name: m[3] } : null; };
+// The parts as they were sent, held to what a document takes: every one words, none longer than a part holds
+function partsFrom(list) {
+  const out = (Array.isArray(list) ? list : []).map(t => lib.tidy(whole(typeof t === 'string' ? t : ''))).filter(Boolean);
+  if (!out.length) throw Object.assign(new Error('none'), { why: 'none' });
+  if (out.length > MOST.parts) throw Object.assign(new Error('many'), { why: 'many' });
+  if (out.some(t => t.length > MOST.each + 8)) throw Object.assign(new Error('long'), { why: 'long' });
+  return out;
+}
+// One part as a post: its name first, its limit right under it (before a block of code can open), then its words, made inert
+const partText = (me, name, text, alone) => inert(oneLine(name, 140)).replace(/^[\s`~]+/, '') + (alone ? '\n;@' + N(me) : '') + '\n\n' + inert(text).replace(/^\n+|\s+$/g, '');
+// The post that holds a document together: its name, its limit, what makes it knowledge, where it came from, its parts in their order, and a line in words
+const rootText = ({ me, title, alone, knowledge, app, value, leads, said }) => [inert(oneLine(title, MOST.title)).replace(/^[\s`~]+/, '') || '-', ...(alone ? [';@' + N(me)] : []), '@' + N(knowledge), '@' + N(app) + ' ' + value, ...leads.map(id => '#' + N(id)), '', inert(said)].join('\n');
+// An address as it is asked: https, nothing after a #. Null when it is not one
+function addressOf(typed) {
+  let s = String(typed || '').trim(); if (!s || s.length > MOST.address || /\s/.test(s)) return null;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) s = 'https://' + s;
+  let u; try { u = new URL(s); } catch (e) { return null; }
+  if (u.protocol !== 'https:' || u.username || u.password) return null;
+  u.hash = ''; return u.href;
+}
+
+module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], told = async () => new Map(), most = { docs: 12, parts: 600 }, log = () => {} }) => {
+  const { Say } = pub;
+  async function write(work) {                               // one change, under the ledger's writer lock
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
+    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  let held = { at: 0, v: null };
+  async function known() {
+    if (held.v && Date.now() - held.at < 60000) return held.v;
+    const at = await idsOf(q, Object.values(BORN)), v = { app: N(at[BORN.app.toLowerCase()]) || 0, knowledge: N(at[BORN.knowledge.toLowerCase()]) || 0 };
+    if (v.app && v.knowledge) held = { at: Date.now(), v };
+    return v;
+  }
+  const ready = async () => { const k = await known(); if (!k.app || !k.knowledge) throw new Say(Sx('SayKnowledgeSourcesIsNotSetUpOnThisLedgerYet3dmu', "Knowledge Sources is not set up on this ledger yet")); return k; };
+  const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
+  // In a test on a developer's own machine (MENCH_DEV, never on the host), KNOWLEDGE_STAND_IN names a stand-in for one
+  // address, as AI_BASE_ENDPOINTS does for an AI service: "https://pages.standin.dev=http://127.0.0.1:4031".
+  const standIn = process.env.MENCH_DEV === '1' && !process.env.RENDER ? String(process.env.KNOWLEDGE_STAND_IN || '').split('=') : [];
+  const ask = (url, o) => standIn.length !== 2 || !String(url).startsWith(standIn[0]) ? outbound.call(url, o) : new Promise(done => {
+    require('http').get(standIn[1] + String(url).slice(standIn[0].length), res => { const parts = []; res.on('data', x => parts.push(x)); res.on('end', () => done({ status: res.statusCode, headers: res.headers, text: Buffer.concat(parts).toString('utf8') })); }).on('error', () => done({ status: 0 })); });
+  const asked = new Map();                                   // the addresses a member had read this hour
+  const within = id => { const now = Date.now(), list = (asked.get(id) || []).filter(t => now - t < 3600000); if (list.length >= MOST.hour) return false; if (asked.size > 5000) asked.clear(); asked.set(id, [...list, now]); return true; };
+
+  // A member's documents: every post of theirs that references @AIKnowledge, the newest first, each with its parts counted
+  async function docs(me, k, run = q) {
+    const rows = await run(`SELECT p.id, p.hashtag, p.body,
+        (SELECT m.value FROM mench.links m WHERE m.post_in = p.id AND m.user_in = $3 AND m.user_out IS NULL AND m.post_out IS NULL ORDER BY m.id DESC LIMIT 1) AS source,
+        (SELECT count(*)::int FROM mench.links n WHERE n.post_in = p.id AND n.type = $4 AND n.post_out IS NOT NULL AND n.user_in IS NULL AND n.user_out IS NULL) AS parts,
+        (SELECT coalesce(sum(length(b.body)), 0)::int FROM mench.links n JOIN mench.posts b ON b.id = n.post_out WHERE n.post_in = p.id AND n.type = $4 AND n.user_in IS NULL AND n.user_out IS NULL) AS chars,
+        EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = p.id AND x.type = ANY($5::bigint[]) AND x.post_out IS NULL) AS alone
+      FROM mench.posts p WHERE p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $2 AND l.type = $6 AND l.user_out IS NULL AND l.post_out IS NULL)
+      ORDER BY p.id DESC LIMIT $7`, [me.id, k.knowledge, k.app, NEXT, LIMITS, MENTION, MOST.docs]);
+    return rows.map(r => ({ id: N(r.id), post: r.hashtag, title: oneLine(lib.tidy(String(r.body || '')).split('\n')[0].replace(/⁠/g, ''), MOST.title), parts: N(r.parts), chars: N(r.chars) || String(r.body || '').length, alone: !!r.alone, source: sourceRead(r.source) }));
+  }
+  async function page(site, me) {
+    mayUse(me);
+    const k = await known(), [app] = k.app ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [k.app]) : [];
+    const list = k.app && k.knowledge ? await docs(me, k) : [], used = await told(me, list.map(d => d.id)).catch(() => new Map());
+    return { ok: true, app: app || { handle: BORN.app, name: BORN.app, about: '', cover: '' }, most: { parts: MOST.parts, each: MOST.each, file: reader.MOST.file, address: MOST.address, read: most },
+      docs: list.map(d => ({ post: d.post, title: d.title, parts: d.parts, chars: d.chars, tokens: Math.ceil(d.chars / 4), alone: d.alone, told: used.get(d.id) || 0,
+        source: d.source ? { kind: d.source.kind === 'w' ? 'web' : 'file', name: d.source.name.replace(/%40/g, '@') } : null })) };
+  }
+  const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.app || !k.knowledge) return 0;
+    return N((await q(`SELECT count(*)::int AS n FROM mench.posts p WHERE p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $2 AND l.type = $3 AND l.user_out IS NULL AND l.post_out IS NULL)`, [me.id, k.knowledge, MENTION]))[0].n); };
+
+  // A page at a web address, read: { url, title, parts, chars, over }. Each step it is sent on to is checked as the first was
+  async function fetched(me, typed) {
+    let at = addressOf(typed); if (!at) throw new Say(Sx('SayThatIsNotAWebAddressThisReadsItBeginsWithHtt755a', "That is not a web address this reads: it begins with https://"));
+    if (!within(me.id)) throw new Say(Sx('SayThatIsAddressesInAnHourTryAgainLater58vk', "That is {} addresses in an hour. Try again later", MOST.hour));
+    for (let hop = 0; hop <= MOST.hops; hop++) {
+      const r = await ask(at, { raw: true, whole: true, most: MOST.page, ms: 12000, headers: { accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,text/markdown;q=0.9,*/*;q=0.5' } });
+      if (r.refused) throw new Say(Sx('SayThatIsNotAWebAddressThisReadsAPublicPageAtHt0hld', "That is not a web address this reads: a public page, at https://"));
+      if (!r.status) throw new Say(Sx('SayThatPageDidNotAnswerOrItIsLargerThanMB4lf8', "That page did not answer, or it is larger than {} MB", Math.round(MOST.page / 1048576)));
+      if ([301, 302, 303, 307, 308].includes(r.status)) { const to = String((r.headers || {}).location || ''); let next = null; try { next = addressOf(new URL(to, at).href); } catch (e) { /* no address to go on to */ } if (!to || !next) throw new Say(Sx('SayThatAddressSendsOnToOneThisDoesNotRead', "That address sends on to one this does not read")); at = next; continue; }
+      if (r.status !== 200) throw new Say(Sx('SayThatPageAnsweredAndWasNotRead99q4', "That page answered {} and was not read", r.status));
+      const type = String((r.headers || {})['content-type'] || '').toLowerCase(), text = String(r.text || '');
+      if (/pdf|msword|officedocument|octet-stream|zip|image\/|video\/|audio\//.test(type) || text.startsWith('%PDF-')) throw new Say(Sx('SayThatAddressHoldsAFileNotAPageDownloadItAndAd2un8', "That address holds a file, not a page. Download it, and add the file"));
+      const html = /html/.test(type) || /^\s*<(!doctype html|html)\b/i.test(text.slice(0, 400)), d = html ? reader.htmlDoc(text, lib.plain) : { title: '', text };
+      const words = lib.tidy(d.text), u = new URL(at), title = d.title || decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || u.hostname).replace(/[-_]+/g, ' ').slice(0, MOST.title);
+      if (words.replace(/\s+/g, '').length < 40) throw new Say(Sx('SayNoWordsCouldBeReadFromThatPageAPageThatDraws1l0f', "No words could be read from that page. A page that draws itself with scripts has none until a browser opens it"));
+      const cut = reader.partsOf(words, lib);
+      return { url: at, title, parts: cut.parts, chars: cut.parts.reduce((t, p) => t + p.length, 0), over: cut.over };
+    }
+    throw new Say(Sx('SayThatAddressSendsOnToAnotherTooManyTimes', "That address sends on to another too many times"));
+  }
+  const refusal = e => e && e.why === 'none' ? new Say(Sx('SayThereAreNoWordsToAdd', "There are no words to add")) : e && e.why === 'many' ? new Say(Sx('SayADocumentHoldsPartsAtTheMost0jfx', "A document holds {} parts at the most", MOST.parts)) : e && e.why === 'long' ? new Say(Sx('SayAPartIsLongerThanAPartHolds', "A part is longer than a part holds")) : e;
+  const partName = (title, i) => Sx('SayPart499w', "{}, part {}", oneLine(title, 100), i + 1);
+  const saidOf = (src, n) => src.kind === 'w' ? Sx('SayReadFromOnWithKnowledgeSourcesParts0har', "Read from {} on {}, with Knowledge Sources: {} parts.", src.name, new Date().toISOString().slice(0, 10), n) : Sx('SayFromTheFileWithKnowledgeSourcesParts8qeq', "From the file {}, with Knowledge Sources: {} parts.", src.name, n);
+
+  // Add a document: its parts as posts, then the post that leads to them. body: { title, parts, alone, file: { name } | url }
+  async function add(site, me, body) {
+    mayUse(me);
+    const k = await ready(), title = oneLine(body.title, MOST.title), alone = body.alone !== false;
+    let parts; try { parts = partsFrom(body.parts); } catch (e) { throw refusal(e); }
+    if (!title) throw new Say(Sx('SayGiveTheDocumentAName', "Give the document a name"));
+    const url = body.url ? addressOf(body.url) : null, name = url || oneLine((body.file || {}).name, MOST.name);
+    if (body.url && !url) throw new Say(Sx('SayThatIsNotAWebAddressThisReadsItBeginsWithHtt755a', "That is not a web address this reads: it begins with https://"));
+    if (!name) throw new Say(Sx('SaySayWhichFileOrAddressItCameFrom', "Say which file or address it came from"));
+    const mark = markOf(parts), value = sourceValue(url ? 'w' : 'f', mark, name), src = sourceRead(value);
+    const done = await write(async run => {
+      const same = (await docs(me, k, run)).find(d => d.source && d.source.mark === mark);
+      if (same) throw new Say(Sx('SayThoseWordsAreInYourKnowledgeAlreadyAs815p', "Those words are in your knowledge already, as #{}", same.post));
+      const ids = []; let chains = 0;
+      for (let i = 0; i < parts.length; i++) { const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: partText(me.id, partName(title, i), parts[i], alone) });
+        if (alone && !res.limited) throw new Error('A part of a document was not limited to its member');      // never written in the open by mistake: the whole change is taken back
+        ids.push(res.id); chains += res.chains; }
+      const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: rootText({ me: me.id, title, alone, knowledge: k.knowledge, app: k.app, value, leads: ids, said: saidOf(src, ids.length) }) });
+      if (alone && !res.limited) throw new Error('A document was not limited to its member');
+      return { post: res.hashtag, parts: ids.length, chains: chains + res.chains };
+    });
+    log('member ' + me.id + ' added a document from ' + (url ? 'a web address' : 'a file') + ': ' + done.parts + ' parts, ' + (alone ? 'limited to them' : 'open'));
+    return { ok: true, ...done };
+  }
+  // one of the member's own documents that this app added, by its hashtag: with its parts in their order
+  async function mine(me, k, tag, run = q) {
+    const d = (await docs(me, k, run)).find(x => String(x.post).toLowerCase() === String(tag || '').replace(/^#/, '').toLowerCase());
+    if (!d || !d.source) throw new Say(Sx('SayThatIsNotADocumentYouAddedHere', "That is not a document you added here"));
+    d.leads = await run(`SELECT b.id, b.hashtag, b.body FROM mench.links n JOIN mench.posts b ON b.id = n.post_out WHERE n.post_in = $1 AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL AND b.creator = $3 ORDER BY n.num NULLS LAST, n.id`, [d.id, NEXT, me.id]);
+    return d;
+  }
+  // Read a page again: a part whose words stand is left as it is, one that changed is rewritten in place (its #hashtag stays), what is new is added, what is gone removed
+  async function refresh(site, me, body) {
+    mayUse(me);
+    const k = await ready(), d = await mine(me, k, body.post);
+    if (d.source.kind !== 'w') throw new Say(Sx('SayOnlyAPageFromAWebAddressIsReadAgainAddTheFil5jey', "Only a page from a web address is read again. Add the file again when it has changed"));
+    const got = await fetched(me, d.source.name.replace(/%40/g, '@')), mark = markOf(got.parts);
+    if (mark === d.source.mark) return { ok: true, same: true, post: d.post, parts: d.parts };
+    const gone = [];
+    const done = await write(async run => {
+      const now = await mine(me, k, d.post, run), ids = []; let changed = 0, added = 0;
+      for (let i = 0; i < got.parts.length; i++) {
+        const text = partText(me.id, partName(d.title, i), got.parts[i], d.alone), old = now.leads[i];
+        if (old && pub.clean(String(old.body || '')) === pub.clean(text)) { ids.push(N(old.id)); continue; }
+        const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text, edit: old ? N(old.id) : undefined });
+        if (d.alone && !res.limited) throw new Error('A part of a document was not limited to its member');
+        ids.push(res.id); if (old) changed++; else added++;
+      }
+      for (const old of now.leads.slice(got.parts.length)) gone.push(old);
+      const value = sourceValue('w', mark, got.url);
+      const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, edit: now.id, text: rootText({ me: me.id, title: d.title, alone: d.alone, knowledge: k.knowledge, app: k.app, value, leads: ids, said: saidOf(sourceRead(value), ids.length) }) });
+      if (d.alone && !res.limited) throw new Error('A document was not limited to its member');
+      return { post: res.hashtag, parts: ids.length, changed, added };
+    });
+    for (const old of gone) await manage.removePost(site, { id: me.id, admin: false }, String(old.id), { confirm: '#' + old.hashtag }).catch(e => log('a part that is gone from its page was not removed: ' + e.message));
+    log('member ' + me.id + ' had a page read again: ' + done.changed + ' parts changed, ' + done.added + ' added, ' + gone.length + ' removed');
+    return { ok: true, same: false, ...done, removed: gone.length };
+  }
+  // Remove a document this app added: asked once more, then every part and the document itself
+  async function remove(site, me, body) {
+    mayUse(me);
+    const k = await ready(), d = await mine(me, k, body.post);
+    if (body.confirmed !== true) return { ok: false, ask: Sx('SayRemoveAndItsPartsYourAIsAreToldNoneOfItAfter5a3s', "Remove {} and its {} parts? Your AIs are told none of it after that. This cannot be taken back.", d.title, d.leads.length) };
+    let chains = 0;
+    for (const p of d.leads) chains += (await manage.removePost(site, { id: me.id, admin: false }, String(p.id), { confirm: '#' + p.hashtag })).chains;
+    chains += (await manage.removePost(site, { id: me.id, admin: false }, String(d.id), { confirm: '#' + d.post })).chains;
+    log('member ' + me.id + ' removed a document of ' + d.leads.length + ' parts');
+    return { ok: true, removed: true, parts: d.leads.length, chains };
+  }
+  async function act(site, me, body) {
+    mayUse(me); body = body && typeof body === 'object' ? body : {};
+    if (body.do === 'read') { await ready(); const got = await fetched(me, body.url); return { ok: true, ...got, sample: got.parts[0].slice(0, MOST.sample) }; }
+    if (body.do === 'add') return add(site, me, body);
+    if (body.do === 'refresh') return refresh(site, me, body);
+    if (body.do === 'remove') return remove(site, me, body);
+    throw new Say(Sx('SayThatWasNotReadable', "That was not readable"));
+  }
+  return { page, count, act, add, refresh, remove, fetched, docs, MOST };
+};
+Object.assign(module.exports, { SPEC, REWORD, BORN, MOST, markOf, sourceValue, sourceRead, partsFrom, partText, rootText, addressOf });

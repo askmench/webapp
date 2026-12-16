@@ -5451,3 +5451,10 @@ dialog.cxtdlg .fl small { display: block; }
 .agnew { border: 1px dashed var(--line); border-radius: 14px; padding: 4px 16px 16px; margin-top: 18px; display: grid; gap: 12px; }
 .agnew .field { width: 100%; }
 @media (max-width: 560px) { .agl { width: 100%; } }
+.ksadd { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.ksfile { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; flex: none; }
+.ksurl { display: flex; gap: 8px; flex: 1 1 320px; min-width: 0; } .ksurl .field { flex: 1; min-width: 0; width: auto; }
+.ksfrom { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 13px; min-width: 0; } .ksfrom span { overflow-wrap: anywhere; min-width: 0; } .ksfrom svg, .ksfrom i { width: 13px; height: 13px; font-size: 13px; flex: none; }
+.ksn { margin: 0; font-size: 14px; }
+.kssample { margin: 0; padding: 10px 12px; border-left: 3px solid var(--line); background: var(--soft); border-radius: 0 10px 10px 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; }
+.ksbusy { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 14px; }

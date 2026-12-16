@@ -1252,6 +1252,20 @@ Greenlit on 16 December 2026: the fourth of the twelve context features (`thread
 - **Theirs to rewrite:** in Context Hub, under Thread Memory, each conversation opens in a window with what is kept and what is pinned. Their own words become a post of theirs, limited to them, and stand until the next summary is due, which starts from them. Emptied, nothing is kept.
 - A memory is one member's own. Two members in one conversation each keep theirs, and neither is told the other's.
 
+### Knowledge Sources
+
+Greenlit on 16 December 2026: the seventh of the twelve context features (`apps/7694820.js`). At `/knowledgesources`.
+
+- **What it does:** a PDF, a Word file (.docx), a text file, a page of HTML or a web address becomes a knowledge document: a post that references `@AIKnowledge` and leads to its parts, as `brief.js` already reads one. An answer is told the parts that share words with the post it answers.
+- **A file is read in the member's own browser** (`apps/7694820.browser.js`, sent as `/knowledge.js`): only its words are sent, already cut into parts of 1,800 characters at the most, 200 parts a document. What was read is shown first, with its name to change; nothing is written until the member says so.
+- **A PDF** is read by fixed rules: the text each page draws, each font's own table for which letter a code is (ToUnicode) and how wide (Widths), so words are spaced where the page spaces them and a paragraph ends where the page moves down. Flate, ASCII85 and hex streams, object streams and drawings kept apart (Form XObjects) are read. A locked PDF and a scan are not, and the page says why.
+- **A web address** is read by the server through `outbound.js` (https, a public host, each step it is sent on to checked the same way, 3 MB at the most), by a member signed in on the site: never through a key, an agent or a loop, and 30 addresses an hour for one member. "Read again" reads it once more: a part whose words stand is left, one that changed is rewritten in place and keeps its #hashtag, new parts are added, parts that are gone are removed.
+- **No model is asked anything**, so adding a document spends no tokens.
+- **Its source** is the value of the document's reference to `@KnowledgeSources`: `f:<mark>:<file name>` or `w:<mark>:<address>`, the mark being the first 16 letters of the SHA-256 of its words. The same words are not added twice.
+- **Who reads it** is chosen when it is added: only its member (every post of it is limited to them, and it is told only for posts limited the same way), or everyone.
+- Removing a document asks first, then removes every part and the document.
+- **Not built**, and the page says so: a source that stays current by itself (a Google Drive folder, a GitHub repository). A scan, a spreadsheet, a presentation and an older Word file (.doc) are not read.
+
 ### Custom Agents, with Agent Notebooks
 
 Greenlit on 16 December 2026: the fifth and sixth of the twelve context features (`apps/7694826.js`). At `/customagents`.

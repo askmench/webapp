@@ -46,9 +46,10 @@ function events(text) {
 
 // What reads a response as it arrives. `take(chunk)` and `end()` each give the answer once it is known, and null before:
 // { status, data }, and with `raw` { status, data, text, headers } too. JSON is read whole at the end. A stream of events
+// With `whole` as well, `text` is all that came back and not its first 2,000 letters: a page read for its words (apps/7694820.js).
 // is read event by event: the first message `until` says yes to is the answer, and nothing after it is waited for;
 // without `until` the last message it carried is. One that grows past `most` answers { status: 0 }.
-function reader({ status, headers = {}, raw = false, until, most = 8 * 1024 * 1024 }) {
+function reader({ status, headers = {}, raw = false, whole = false, until, most = 8 * 1024 * 1024 }) {
   const stream = !!raw && /^text\/event-stream\b/i.test(String(headers['content-type'] || '')), words = new StringDecoder('utf8'), parts = [];
   let size = 0, waiting = '', last = null, over = null;
   const give = (data, text) => (over = { status: status || 0, data, ...(raw ? { text, headers } : {}) });
@@ -59,16 +60,16 @@ function reader({ status, headers = {}, raw = false, until, most = 8 * 1024 * 10
       if (over) return over;
       if (stream) return read(words.end() + '\n\n') || give(until ? null : last, '');
       const text = Buffer.concat(parts).toString('utf8'); let data = null; try { data = JSON.parse(text); } catch (e) { /* not JSON: the status says enough */ }
-      return give(data, text.slice(0, 2000)); } };
+      return give(data, whole ? text : text.slice(0, 2000)); } };
 }
 
 // One request to an address already checked by endpoint(). { status, data }: status 0 when nothing came back.
-const send = (u, address, family, { method, headers, body, ms, most, raw, until }) => new Promise(resolve => {
+const send = (u, address, family, { method, headers, body, ms, most, raw, whole, until }) => new Promise(resolve => {
   let done = false; const end = v => { if (!done) { done = true; resolve(v); } };
   const text = body === undefined ? null : Buffer.from(JSON.stringify(body));
   const req = https.request({ host: address, family, port: Number(u.port) || 443, method, path: u.pathname + u.search, servername: u.hostname,
     headers: { host: u.host, accept: 'application/json', 'user-agent': 'Mench (https://mench.com)', ...(text ? { 'content-type': 'application/json', 'content-length': text.length } : {}), ...headers }, timeout: ms }, res => {
-    const r = reader({ status: res.statusCode || 0, headers: res.headers, raw, until, most });
+    const r = reader({ status: res.statusCode || 0, headers: res.headers, raw, whole, until, most });
     res.on('data', d => { const got = r.take(d); if (got) { req.destroy(); end(got); } });
     res.on('end', () => end(r.end()));
     res.on('error', () => end({ status: 0, data: null }));
@@ -82,7 +83,7 @@ const send = (u, address, family, { method, headers, body, ms, most, raw, until 
 // Ask an address somebody typed. `deps.lookup` and `deps.send` stand in for the network in a test.
 // A question that only reads is tried at a second address of the same name when the first did not answer; nothing that
 // writes is ever sent twice.
-async function call(url, { method = 'GET', headers = {}, body, ms = 15000, most = 8 * 1024 * 1024, raw = false, until } = {}, deps = {}) {
+async function call(url, { method = 'GET', headers = {}, body, ms = 15000, most = 8 * 1024 * 1024, raw = false, whole = false, until } = {}, deps = {}) {
   let u; try { u = new URL(String(url)); } catch (e) { return { status: 0, data: null }; }
   if (!endpoint(u.origin + u.pathname)) return { status: 0, data: null, refused: 'address' };
   let found = [];
@@ -90,7 +91,7 @@ async function call(url, { method = 'GET', headers = {}, body, ms = 15000, most 
   if (!found.length || found.some(a => !publicAddress(a.address))) return { status: 0, data: null, refused: 'private' };      // one inside address among them is enough to refuse the name
   const order = [...found].sort((x, y) => (x.family === 6) - (y.family === 6)).slice(0, method === 'GET' && body === undefined ? 2 : 1);
   let got = { status: 0, data: null };
-  for (const a of order) { got = await (deps.send || send)(u, a.address, a.family, { method, headers, body, ms, most, raw, until }); if (got.status || got.late) break; }
+  for (const a of order) { got = await (deps.send || send)(u, a.address, a.family, { method, headers, body, ms, most, raw, whole, until }); if (got.status || got.late) break; }
   return got;
 }
 
