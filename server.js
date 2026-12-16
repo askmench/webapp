@@ -3112,7 +3112,13 @@ const api = {
   async user(site, handle, me, tab, before, only) {
     // A user's id in place of its handle (/@43017): it leads to the user's own address (Shervin, 15 December 2026,
     // 11:46 am). A handle always holds a letter, so a number is never one.
-    if (/^\d{1,18}$/.test(String(handle))) { const [byId] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [handle]); return byId ? { moved: byId.handle } : null; }
+    // The id of a user since merged into another leads to that one, as the handles it had do (merge.js; seen on
+    // 16 December 2026, when /@5708891 answered "Not found" a minute after its user was merged into @MuseEmber11).
+    if (/^\d{1,18}$/.test(String(handle))) {
+      let [byId] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [handle]);
+      if (!byId) { const into = (await merging.mergedInto([Number(handle)]).catch(() => new Map())).get(Number(handle)); if (into) [byId] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [into]); }
+      return byId ? { moved: byId.handle } : null;
+    }
     const [u] = await q(`SELECT id, handle, name, cover, bio, creator FROM mench.users WHERE lower(handle) = lower($1)`, [handle]);
     if (!u) { const now = await formerly('@', handle); return now ? { moved: now } : null; }      // a handle it had before: the page goes on to the one it has now
     typeTree = await pub.types(q);
