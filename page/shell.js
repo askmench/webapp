@@ -226,12 +226,18 @@
        on a page whose entry is past the edge, it opens on that entry. */
     const barRow = (e, cls) => '<a' + (cls ? ' class="' + cls + '"' : '') + ' href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '</a>';
     const stripWas = $('tabstrip'), stripAt = stripWas ? stripWas.scrollLeft : -1;
-    $('tabbar').innerHTML = (ME ? '<a class="tabnew" href="#" data-compose aria-label="' + esc(bigName) + '" title="' + esc(bigName) + '">' + icon('plus') + '</a>' + barRow(mine, 'tabme')
-        : ledgers && !big ? '' : '<a class="tabnew" href="' + esc(big ? big.href : urlOf('login')) + '" aria-label="' + esc(bigName) + '" title="' + esc(bigName) + '">' + (big ? coverIcon(big.cover, 'user') : pic('login', 'user')) + '</a>')
+    /* A visitor's bar is the one button that signs in, and nothing else (Shervin, 16 December 2026, 12:59 am: "when users come
+       to any of the Mench websites or domains and they're not logged in, the bottom fixed menu should not show the search,
+       the apps, or anything other than that fixed menu being dedicated to the login or registration button that clearly
+       shows there. They click on that, and that takes them basically to the login page of that website"). It leads where
+       the site's own sign-in button leads, its login page, on every domain alike. */
+    $('tabbar').innerHTML = !ME ? '<a class="tabsignin" href="' + esc(big && big.href ? big.href : urlOf('login')) + '"' + (name === 'login' ? ' aria-current="page"' : '') + '>' + icon('user') + '<span>' + Hx('SayLogInOrSignUp', "Log in or sign up") + '</span></a>'
+      : '<a class="tabnew" href="#" data-compose aria-label="' + esc(bigName) + '" title="' + esc(bigName) + '">' + icon('plus') + '</a>' + barRow(mine, 'tabme')
       + '<div class="tabstrip" id="tabstrip">' + all.filter(e => e !== mine).map(e => barRow(e)).join('')
-      + (ME && !ME.viaKey ? '<button type="button" class="tabcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '') + '</div>';
-    const strip = $('tabstrip'), here = strip.querySelector('[aria-current="page"]');
-    if (stripAt >= 0) strip.scrollLeft = stripAt;
+      + (!ME.viaKey ? '<button type="button" class="tabcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '') + '</div>';
+    const strip = $('tabstrip'), here = strip ? strip.querySelector('[aria-current="page"]') : null;
+    if (!strip) { /* a visitor's bar has no strip */ }
+    else if (stripAt >= 0) strip.scrollLeft = stripAt;
     else if (here && strip.clientWidth) { const at = here.getBoundingClientRect().left - strip.getBoundingClientRect().left; if (at + here.offsetWidth > strip.clientWidth) strip.scrollLeft = at - (strip.clientWidth - here.offsetWidth) / 2; }
     if (!sug.all && (chromeMenu.foot || !ledgers)) sugLoad(); else sugDraw();
     pinsDraw(); recentDraw(); aiChatsDraw(); widgetsDraw();

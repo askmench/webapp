@@ -166,6 +166,9 @@ i.far, i.fas { width: 1.25em; text-align: center; }
   .tabbar a[aria-current="page"] { color: var(--ink); }
   .tabbar .tabnew { width: 40px; height: 40px; margin: 0 4px 0 10px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 18px; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
   .tabbar .tabme { width: 48px; }
+  /* a visitor's bar: the one button that signs in, across the whole bar (Shervin, 16 December 2026, 12:59 am) */
+  .tabbar a.tabsignin { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 10px; height: 46px; margin: 7px 12px; border-radius: 23px; background: var(--ink); color: var(--bg); font-size: 16px; font-weight: 650; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
+  .tabbar a.tabsignin .ic { width: 17px; height: 17px; fill: currentColor; }
   .tabstrip { flex: 1 1 0; min-width: 0; display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; border-left: 1px solid var(--line); }
   .tabstrip::-webkit-scrollbar { display: none; }
   .tabstrip > a, .tabstrip > .tabcog { flex: 1 0 calc(100% / 5.5); scroll-snap-align: start; }
@@ -280,7 +283,7 @@ body.ink-dark .rail .btn.big { background: #000; color: #fff; }
 /* on a phone the bar of tabs at the foot of a home page is dark glass too, and the button that writes a post is white */
 body.lit .tabbar { background: rgba(0, 0, 0, .46); border-top-color: rgba(255, 255, 255, .16); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 body.lit .tabbar a, body.lit .tabbar .tabcog { color: rgba(255, 255, 255, .88); }
-body.lit .tabbar .tabnew { background: #fff; color: #000; }
+body.lit .tabbar .tabnew, body.lit .tabbar a.tabsignin { background: #fff; color: #000; }
 body.lit .tabstrip { border-left-color: rgba(255, 255, 255, .16); }
 /* on a phone there is no menu beside the content, so the logo starts just under the top edge */
 @media (max-width: 690px) { .hero > div { padding-top: max(24px, calc(env(safe-area-inset-top) + 14px)); } }
