@@ -123,4 +123,14 @@ const EMAIL_WORD = /\be-?mail(s|ed|ing)?\b/i;
 const olderThan = (post, mailer) => N(post) > 0 && N(mailer) > 0 && N(post) < N(mailer);
 const emails = ({ referenced = false, post = 0, mailer = 0, words = '' } = {}) => !!referenced || (olderThan(post, mailer) && EMAIL_WORD.test(String(words || '')));
 
-module.exports = { NOT_DONE, UNDER_WAY, BY_HAND, STARTED, CUT, cutOff, leftCut, cutLate, soFar, isCut, isStarted, outcome, read, tally, emails, olderThan };
+// Which references make a loop a loop of an app (Shervin, 13 December 2026, 11:38 pm: "If we load the app, that app
+// indicates the loop"). The app's own user does, and so does a user that does the app's work inside a loop. There is one
+// today: @NewModels fills All Models. The loop that imports new models is not made to reference All Models itself,
+// because in a post that reference has a meaning of its own: it asks every model version. The server had added it for
+// this bar, and 42 versions were answering every run on their member's keys (Shervin, 16 December 2026, asked whether
+// to take @AllModelVersions off that post: "Yes, take it off"). Handles are the ones the users were born with.
+const WORKS_FOR = { allmodels: ['NewModels'] };
+/** @type {(app: string) => string[]} */
+const about = app => [String(app), ...(WORKS_FOR[String(app).toLowerCase()] || [])];
+
+module.exports = { NOT_DONE, UNDER_WAY, BY_HAND, STARTED, CUT, cutOff, leftCut, cutLate, soFar, isCut, isStarted, outcome, read, tally, emails, olderThan, about };

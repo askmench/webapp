@@ -134,3 +134,10 @@ test('a loop written before @EmailAnswer was is read as it was written: by the w
   assert.strictEqual(loops.emails(), false);
   assert.deepStrictEqual([loops.olderThan(4999, 5000), loops.olderThan(5000, 5000), loops.olderThan(5001, 5000)], [true, false, false]);
 });
+
+test('a loop is a loop of an app by the app\'s own user, or by a user that does the app\'s work in a loop', () => {
+  assert.deepStrictEqual(loops.about('tasks'), ['tasks']);
+  assert.deepStrictEqual(loops.about('AllModels'), ['AllModels', 'NewModels'], 'All Models names the loop that imports new models by @NewModels');
+  assert.deepStrictEqual(loops.about('allmodels'), ['allmodels', 'NewModels'], 'whatever the capitals of the handle asked with');
+  assert.deepStrictEqual(loops.about('NewModels'), ['NewModels']);
+});

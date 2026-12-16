@@ -35,8 +35,9 @@
   let turn = 0, read = '', grown = false;                   // read: what the server answered for the page on screen; grown: its list was lengthened with "Show more"
   /* The loops that work on the app in front (Shervin, 13 December 2026, 11:38 pm: "If we load the app, that app indicates
      the loop, so they can click on it, go to the loop, and see the loop to understand what's happening at what frequency"):
-     a loop works on an app when its post references the app's user. A bar under the app's head names each, how often it
-     runs and when next, and leads to it in Loops. Asked again once a minute at the most. */
+     a loop works on an app when its post references the app's user, or a user that does the app's work in a loop
+     (@NewModels, for All Models). A bar under the app's head names each, how often it runs and when next, and leads to
+     it in Loops. Asked again once a minute at the most. */
   const loopsOn = new Map();                                // app → { at, loops }
   async function loopBar(app, mine) {
     if (!ME || !app || app === 'Loops' || PAGE_APPS.home === app) return;

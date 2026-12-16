@@ -1196,25 +1196,33 @@ async function channelsWithoutPages() {
 // The loops already written that are about one app, made to reference it, so the app names them (Shervin, 13 December
 // 2026, 11:38 pm: "With all the other loops, if they're about a specific app, we make sure that that app is referenced in
 // those loops"). Each post is edited as its writer, a line that references the app added at its end, once: a post that
-// references the app already is left as it is. The loops about no one app (the weekly email draft, the Monday report) are not.
-const LOOP_APPS = [['NewAIModelsEveryDay', 'AllModels'], ['CreateNewDailyTaskTomorrowTitledCheck', 'tasks'], ['SyncCheckoutCleaningTasksRelated', 'tasks'], ['SyncConnectionsImport', 'PMSImporter']];
+// references the app already is left as it is, and so is one the ledger has ever held that reference for, so a reference
+// its writer took off stays off (until 16 December 2026 the next start wrote it again, 49 seconds after it was taken
+// off #NewAIModelsEveryDay). The loops about no one app (the weekly email draft, the Monday report) are not.
+// #NewAIModelsEveryDay is no longer among them: a post that references All Models asks every model version, so its
+// loop is named on All Models by its reference to @NewModels instead (loops.about, apps/3904406.js).
+const LOOP_APPS = [['CreateNewDailyTaskTomorrowTitledCheck', 'tasks'], ['SyncCheckoutCleaningTasksRelated', 'tasks'], ['SyncConnectionsImport', 'PMSImporter']];
 async function loopApps() {
   for (const [tag, app] of LOOP_APPS) {
     const id = Number(await born.idOf(q, app).catch(() => 0)); if (!id) continue;
     const [p] = await q(`SELECT p.id, p.body, p.creator, c.domain FROM mench.posts p JOIN mench.chains c ON c.id = p.version WHERE lower(p.hashtag) = lower($1)`, [tag]); if (!p) continue;
     if ((await loopRefs(Number(p.id))).includes(id)) continue;
+    if ((await q(`SELECT 1 FROM mench.chains WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [Number(p.id), id])).length) continue;
     await pub.publish(pool, q, { site: { id: Number(p.domain) }, me: { id: Number(p.creator), admin: ADMINS.has(Number(p.creator)) }, text: String(p.body).replace(/\s+$/, '') + '\n@' + id, edit: Number(p.id), trusted: true });
     beat.at = 0; console.log('[loops] #' + tag + ' now references the app it is about, @' + app);
   }
 }
 // The loops that reference an app (Shervin, 13 December 2026, 11:38 pm): "If we load the app, that app indicates the loop,
 // so they can click on it, go to the loop, and see the loop to understand what's happening at what frequency." The
-// member's own loops (every loop, for an administrator) whose post references the app's user, by the handle it was born with.
+// member's own loops (every loop, for an administrator) whose post references the app's user, by the handle it was born
+// with, or a user that does the app's work inside a loop (loops.about: @NewModels, for All Models).
 async function loopsOfApp(me, app) {
-  const id = /^[A-Za-z0-9]{1,55}$/.test(String(app || '')) ? Number(await born.idOf(q, String(app)).catch(() => 0)) : 0; if (!id) return { ok: true, loops: [] };
+  const found = /^[A-Za-z0-9]{1,55}$/.test(String(app || '')) ? await born.idsOf(q, loops.about(String(app))).catch(() => ({})) : {};
+  if (!found[String(app).toLowerCase()]) return { ok: true, loops: [] };
+  const ids = new Set(Object.values(found).map(Number));
   const list = await loopLinks(me.admin ? null : me.id), paused = await loopPaused(list.map(l => l.post)), out = [];
   for (const loop of list) {
-    if (!(await loopRefs(loop.post)).includes(id)) continue;
+    if (!(await loopRefs(loop.post)).some(r => ids.has(r))) continue;
     const [p] = await q(`SELECT body, creator FROM mench.posts WHERE id = $1`, [loop.post]); if (!p) continue;
     const body = await bodyFor({ id: loop.post, body: p.body, creator: p.creator }, me), head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 160);
     const stop = paused.get(loop.post), next = loop.spec && !stop ? cron.next(loop.spec, new Date()) : null, last = (await loopViews(loop.post, { limit: 1 })).views[0];
