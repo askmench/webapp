@@ -823,6 +823,12 @@ WANT.push(
   { handle: 'ChannelApplicable', name: 'Applicable on a Channel', cover: 'far fa-circle-check', by: 'Shervin',
     bio: 'A listing that qualifies for a channel even where the channel\'s own rule says it does not (a room type the channel does not take): a link from the listing to the channel, written by a member who reads the listing. That cell counts like any other. Set from the cell in the Channels app; taken back in a second step. One of the hidden types.',
     under: [['ListingChannels', 3], 'Follows', 'HiddenTransaction'] },
+  // Shervin, 16 December 2026, 12:16 pm ("@ToDo opens Tasks"): what an app reads beside its own user is said by the ledger.
+  // A link of this type from an app to a user: a post's reference to that user leads to the app, with the post, as a
+  // reference to the app itself does (server.js, appsOnPost). Tasks reads the user that makes a post a task (LINK, below).
+  { handle: 'AppReads', name: 'App Reads', cover: 'far fa-book-open-reader', by: 'Shervin',
+    bio: 'What an app reads beside itself: a link from an app to a user. A post that references that user opens in the app, so the reference leads there with the post, as a reference to the app itself does. Tasks reads the user that makes a post a task.',
+    under: ['Follows'] },
   { handle: 'ChannelAccepts', name: 'Channel Takes Only', cover: 'far fa-filter', by: 'Shervin',
     bio: 'The room types a channel takes: a link from the channel to each room type it accepts. A listing whose room type is none of them is not applicable on that channel by itself, and its cell in the Channels grid shows N/A, unless a member says it is applicable. Vrbo takes only entire homes, so a private room is N/A there.',
     under: [['ListingChannels', 4], 'Follows'] },
@@ -1318,7 +1324,11 @@ const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'Su
   // Shervin, 13 December 2026, 10:37 pm: "VRBO only accepts entire house listings. If it's a private room in a homestay, that
   // listing does not qualify for VRBO." The channel (born @VRBO, named Vrbo) takes the room type an import named Entire
   // Home/Apt: a link of the type @ChannelAccepts from the channel to it. Where the room type was never imported, nothing is written.
-  ['VRBO', 'RoomTypeEntireHomeApt', 'ChannelAccepts', 'Shervin']];
+  ['VRBO', 'RoomTypeEntireHomeApt', 'ChannelAccepts', 'Shervin'],
+  // Shervin, 16 December 2026, 12:16 pm: "@ToDo opens Tasks". On 14 December a reference to an app became a shortcut to it
+  // with the post, and @ToDo was none because it is no app: it is the user that makes a post a task, which Tasks reads.
+  // The ledger says so now: a link of the type @AppReads from Tasks to it (the first user is the app, the second what it reads).
+  ['tasks', 'todo', 'AppReads', 'Shervin']];
 const TYPES = { Block: 3484679, Follow: 3453406 };
 async function link(pool, { domain, creator, links = LINK, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];

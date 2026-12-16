@@ -2245,12 +2245,21 @@ const APP_OPEN = { forms: '/forms/{post}', presentation: '/presentation/{post}',
 // that way, it's kind of like a shortcut"). The page sends a post's reference to one of these apps there, with the post.
 async function appsOnPost() {
   const at = Object.entries(APP_OPEN).filter(([b, to]) => /^\/[^:]*\{post\}/.test(to) && (APP_STATE[b] || [])[0] === 'live');
-  const ids = await born.idsOf(q, at.map(([b]) => b)), rows = await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(ids).filter(Boolean)]);
-  const out = {};
+  const ids = await born.idsOf(q, [...at.map(([b]) => b), 'AppReads']), rows = await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [at.map(([b]) => ids[b] || ids[b.toLowerCase()]).filter(Boolean)]);
+  const out = {}, opens = new Map();
   for (const [b, to] of at) {
     const r = rows.find(x => Number(x.id) === Number(ids[b] || ids[b.toLowerCase()])); if (!r) continue;
     out[String(r.handle).toLowerCase()] = to.replace(new RegExp('^/' + b + '(?=[/?])', 'i'), '/' + String(r.handle).toLowerCase());      // an address is the app's handle as the ledger spells it today
+    opens.set(Number(r.id), out[String(r.handle).toLowerCase()]);
   }
+  // What an app reads beside itself (Shervin, 16 December 2026, 12:16 pm: "@ToDo opens Tasks"): a user an app holds by a
+  // link of the type @AppReads leads to that app too, with the post. Tasks reads the user that makes a post a task, so a
+  // post's @ToDo opens that task in Tasks. The ledger says which: a link from another app to another user adds one, with
+  // no change here. An app's own handle is never taken by this.
+  const reads = Number(ids.appreads) || 0;
+  if (reads && opens.size) for (const r of await q(`SELECT l.user_in AS app, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_out
+      WHERE l.type = $1 AND l.user_in = ANY($2::bigint[]) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id`, [reads, [...opens.keys()]])) {
+    const k = String(r.handle).toLowerCase(); if (!out[k]) out[k] = opens.get(Number(r.app)); }
   return out;
 }
 // The apps as the ledger lists them (applayer.js): found by the handle each was born with, the one it has today, or the
@@ -3298,7 +3307,7 @@ const api = {
     // the page says the handle and the name each has today.
     try {
       data.appList = apps.map(x => ({ id: x.id, handle: x.handle, name: x.name, about: x.about, href: x.href, cover: x.cover }));
-      const BORN_NAMED = ['apps', 'Words', 'todo', 'Loops', 'EmailAnswer', 'SuperpowerOfIdeation', 'MyData', 'PMSImporter', 'ConnectorGroups', 'CustomAgents'];
+      const BORN_NAMED = ['apps', 'Words', 'todo', 'tasks', 'Loops', 'EmailAnswer', 'SuperpowerOfIdeation', 'MyData', 'PMSImporter', 'ConnectorGroups', 'CustomAgents'];
       const ids = await born.idsOf(q, BORN_NAMED), byId = new Map((await q(`SELECT id, handle, name FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(ids)])).map(u => [Number(u.id), u]));
       data.named = Object.fromEntries(Object.entries(ids).filter(([, id]) => byId.has(Number(id))).map(([was, id]) => [was, { handle: byId.get(Number(id)).handle, name: byId.get(Number(id)).name || byId.get(Number(id)).handle }]));
       data.connectorGroups = !ids.connectorgroups ? [] : (await q(`SELECT g.handle, g.name, (SELECT count(*) FROM mench.links x WHERE x.user_in = g.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS apps
