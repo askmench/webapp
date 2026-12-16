@@ -5036,6 +5036,7 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .ex .exsay { margin: 0; font-size: 13.5px; }
 .ex .exsay.bad { color: var(--red, #c0392b); }
 .ex .exgo .btn { min-width: 180px; }
+.ex > p.exnone { margin: 4px 0 24px; padding: 0 16px; }
 .ex .exh { margin: 8px 16px 6px; font-size: 15px; font-weight: 650; }
 .ex .exh small { margin-left: 4px; color: var(--muted); font-weight: 500; }
 .ex .exmine { margin: 0 0 24px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
