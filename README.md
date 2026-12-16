@@ -1461,6 +1461,17 @@ Shervin, 15 December 2026, 8:04 am: "map all the custom fields of all the proper
 - **Who reads it:** a member signed in on the site, for their own connections. An API key does not read it, since the values include door codes.
 - **Its number** in the menu: the custom fields that hold a value on a Genie listing.
 
+### Expenses
+
+Shervin, 16 December 2026, 12:28 am: "an app that allows our team members to log their expenses ... select one of the properties that are Genie-activated from the dropdown ... search for their property with the nickname and address ... an expense title and an expense receipt. They're both required ... That creates a new post that logs the amount and maps the property ... the currency of that team, which is already set ... it's going to show up in the payroll for them to be reimbursed as an expense". `/expenses` (apps/7703504.js).
+
+- **Who:** a member signed in on the site, for a project they belong to whose currency is set (Projects). The project is the team; its currency is the expense's (Canadian or US dollars, or any other the ledger lists). A member of more than one such project chooses which.
+- **The form:** the amount, beside the currency's code; the property, found as the member types by its nickname, title, address or its multi-unit's name among the listings Genie is on for that the project's connections brought in (arrows and Enter pick one); a title; and a photo of the receipt, taken or chosen, made smaller where it is large and sent sealed before the expense is: it opens only for those who may read the post that shows it. All four are needed.
+- **What it writes,** as the member, one post limited to the project: the title, `@PayrollExpense <amount>`, the project's currency, the listing, the receipt's file, `;@<project>`. A word of the member's in the title names nobody (a zero-width space follows an `@` or `#`). The receipt must be a photo the member sent: an expense never shows somebody else's file.
+- **Paid back:** Payroll counts every such post a member of the project wrote in a period as an expense of theirs in that period, beside the expenses whoever runs the project adds to a payroll there, and each opens its post.
+- **Under the form:** the member's own expenses, newest first, each with its property, when, and its amount.
+- **Its number** in the menu: the expenses the member logged.
+
 ### The back arrow
 
 Asked by Shervin on 14 December 2026. The arrow at the top of a post, a profile, a form, a document, a sheet or a presentation does what the browser's back does: it goes one page back while the page before is one of the site's own, whether it was reached inside the site or loaded whole from one of its pages. On the first page of a visit (a bookmark, a typed address, a link from another site, a new tab) it goes where its address says, home or the app it belongs to. Every entry the page writes in the tab's history carries how many of the site's pages lie behind it (`mDepth`), so a reload keeps it.

@@ -411,6 +411,24 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     return { ok: true, fields: order.map(i => ({ h: cols[i].h, name: cols[i].name, as: cols[i].as, n: filled[i] })), rows: rows.map(x => ({ ...x, cells: order.map(i => x.cells[i]) })),
       connections: r.conns.filter(c => cols.some(f => f.as.some(a => a.conn === c.handle))).map(c => ({ handle: c.handle, name: c.name })) };      // the connections that brought custom fields in, not every one the member has
   }
+  /* Expenses (Shervin, 16 December 2026, 12:28 am: "select one of the properties that are Genie-activated from the dropdown
+     ... search for their property with the nickname and address"): every listing Genie is on for that the member reads, a
+     multi-unit before its rooms, each with what it is found by. `conns`, the connections of the project the expense is for
+     (ids, their kin included): only the listings one of them keeps; none, all. null while the listings are being read. */
+  async function expenseListings(me, conns = null) {
+    const { st } = await begin(me);
+    if (!st) return { none: true, rows: [] };
+    if (!(await ensure(st, ['listings'], 8000))) return null;
+    const live = liveOf(st, await genieOf(st)), want = conns && conns.length ? new Set(conns.map(N)) : null, parents = new Set();
+    const lists = [...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id) && (!want || [...(o.keepers || [])].some(k => want.has(N(k)))));
+    for (const o of lists) { const p = parentOf(st, o); if (p) parents.add(p.id); }
+    const rows = lists.map(o => { const p = parentOf(st, o);
+      return { h: o.handle, t: titleOf(o) || o.handle, nick: o.f.Nickname || '', title: o.f.Title || '', address: [o.f.Address, o.f.City, o.f.State].map(x => String(x || '').trim()).filter(Boolean).join(', '),
+        parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id) || undefined }; });
+    const cmp = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+    rows.sort((a, b) => cmp(a.parent || a.t, b.parent || b.t) || (a.multi ? -1 : b.multi ? 1 : 0) || cmp(a.t, b.t));
+    return { rows };
+  }
   /* Task Mapper (Shervin, 15 December 2026, 7:39 am: "map all the tasks of the checkout cleaning jobs of all the reservations
      that have been imported by PMS connections that have Genie activated"; apps/7691979.js): every listing Genie is on for,
      with its cleaning fields, and every reservation of those listings, whatever its status or days, each under the listing
@@ -1683,6 +1701,6 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, expenseListings, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;

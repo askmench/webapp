@@ -40,6 +40,7 @@ const KINDS = {
   customfields: 'total',    // Custom Fields: the custom fields that hold a value on a listing Genie is on for (Shervin, 15 December 2026, 8:04 am)
   taskmapper: 'total',      // Task Mapper: the checkouts of the next 14 days and the changed cleaning tasks that need a look (Shervin, 15 December 2026, 7:39 am)
   licenses: 'total',        // Licenses: the share of the listings that count (Genie on, active and listed in the PMS) with a license, in percent (Shervin, 14 December 2026)
+  expenses: 'total',        // Expenses: the expenses the member logged (Shervin, 16 December 2026, 12:28 am)
   payroll: 'total',         // Payroll: the people of the first payroll the member runs whose settings are saved (Shervin, 14 December 2026, 4:37 pm)
   multicalendar: 'total',   // Multi Calendar: the guests staying now in the properties Genie is on for (Shervin, 13 December, 7:23 pm)
   channels: 'total',        // @Ratings (born @Channels): the rolling average, their last 100 ratings received out of 10, to one decimal (Shervin, 11 December); the page shows it as a share of a perfect 10, 8.1 as 81% (13 December)
@@ -82,6 +83,7 @@ const MEANS = {
   customfields: () => Sx('SayCustomFieldsThatHoldAValueOnAListingGenieIsO9c20', "Custom fields that hold a value on a listing Genie is on for"),
   taskmapper: () => Sx('SayCheckoutsOfTheNext14DaysAndCleaningTasksThat3t8i', "Checkouts of the next 14 days, and cleaning tasks that were cancelled or moved, that need a look"),
   licenses: () => Sx('SayOfYourGenieListingsThatAreActiveAndListedInT5ryz', "Of your Genie listings that are active and listed in the PMS, the share with a license, in percent"),
+  expenses: () => Sx('SayExpensesYouLogged', "Expenses you logged"),
   payroll: () => Sx('SayPeopleInYourPayroll', "People in your payroll"),
   multicalendar: () => Sx('SayGuestsStayingNowInThePropertiesGenieIsOnFor2pw1', "Guests staying now in the properties Genie is on for"),
   channels: () => Sx('SayAverageOfTheLast100RatingsOfYourGenieListing2788', "Average of the last 100 ratings of your Genie listings, out of 10"),

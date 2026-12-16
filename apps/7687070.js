@@ -19,6 +19,8 @@
        person's hourly rate in the project's currency, shared the same way (or, naming none of them, paid to who logged it);
      an expense or an adjustment written for them in this payroll (a reply to the period's post that references
        @PayrollExpense or @PayrollAdjustment with its amount, and them);
+     an expense they logged themselves in the period (Expenses, apps/7703504.js: a post of theirs that references the
+       project and @PayrollExpense with its amount);
      less their rent, every payroll, where one is set for them (@PayrollRent).
 
    On the ledger, all of it written by whoever runs the project, and read only where it was:
@@ -249,6 +251,26 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
       if (v === null || !who) continue;
       const s = sheet.get(who), line = { hashtag: it.hashtag, note: (itemCards.get(N(it.id)) || {}).title || '', amount: kind === 'expense' ? Math.abs(v) : v, cur, time: it.time };
       s[kind === 'expense' ? 'expenses' : 'adjustments'].push(line); addTo(s.earned, cur, line.amount);
+    }
+    // the expenses its people logged themselves (Expenses, apps/7703504.js; Shervin, 16 December 2026, 12:28 am: "Later on,
+    // it's going to show up in the payroll for them to be reimbursed as an expense"): a post one of its members wrote that
+    // references the project and @PayrollExpense with its amount, paid back to them in the period it was written in (Vancouver
+    // time). One that answers a post is an expense whoever runs the project added to a payroll, counted above.
+    const members = people.filter(x => x.kind === 'member').map(x => x.id);
+    const own = k.PayrollExpense && members.length ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, c.time,
+        (SELECT l.value FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 1) AS v
+      FROM mench.posts p JOIN mench.chains c ON c.id = p.id
+      WHERE p.body IS NOT NULL AND p.creator = ANY($2::bigint[]) AND c.time >= $3 AND c.time < $4
+        AND EXISTS (SELECT 1 FROM mench.links e WHERE e.post_in = p.id AND e.user_in = $1 AND e.user_out IS NULL AND e.post_out IS NULL)
+        AND EXISTS (SELECT 1 FROM mench.links j WHERE j.post_in = p.id AND j.user_in = $5 AND j.user_out IS NULL AND j.post_out IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.post_in = p.id AND r.type = ${REPLY} AND r.post_out IS NOT NULL)
+      ORDER BY p.id`, [k.PayrollExpense, members, from, to, p.project.id]) : [];
+    const ownCards = new Map((own.length ? await present(own) : []).map(c => [N(c.id), c]));
+    for (const it of own) {
+      const v = amountOf(it.v), s = sheet.get(N(it.creator));
+      if (v === null || v <= 0 || !s) continue;
+      const line = { hashtag: it.hashtag, note: (ownCards.get(N(it.id)) || {}).title || '', amount: v, cur, time: it.time, logged: true };
+      s.expenses.push(line); addTo(s.earned, cur, line.amount);
     }
     for (const s of sheet.values()) {
       const r = rent.has(s.person.id) ? amountOf(rent.get(s.person.id).value) : null;

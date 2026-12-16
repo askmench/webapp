@@ -5006,3 +5006,42 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .aifsay { grid-column: 1 / -1; margin: 0 0 0 28px; font-size: 14px; line-height: 1.4; }
 .aifon1 { margin-top: 10px; }
 @media (max-width: 640px) { .aif { grid-template-columns: minmax(0, 1fr); } .aifby { margin-left: 28px; width: calc(100% - 28px); } }
+
+/* Expenses (Shervin, 16 December 2026, 12:28 am): the form a member logs an expense with, and their own expenses under it */
+.ex [hidden] { display: none !important; }
+.ex .exform { display: grid; gap: 14px; max-width: 560px; padding: 16px; }
+.ex .exproj { margin: 0; }
+.ex .exf { display: grid; gap: 6px; }
+.ex .exf > span, .ex .exf > label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.ex .examt { display: flex; align-items: center; gap: 8px; }
+.ex .examt b { font-size: 14px; color: var(--ink); min-width: 34px; }
+.ex .examt input { max-width: 180px; font-size: 18px; font-variant-numeric: tabular-nums; }
+.ex .excombo { position: relative; display: flex; align-items: center; }
+.ex .excombo > .ic { position: absolute; left: 11px; width: 14px; height: 14px; fill: var(--muted); pointer-events: none; }
+.ex .excombo input { padding-left: 32px; }
+.ex .exlist { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20; max-height: 300px; overflow: auto; margin: 0; padding: 4px; list-style: none; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); box-shadow: 0 10px 30px rgba(0, 0, 0, .14); }
+.ex .exlist li { display: grid; padding: 7px 10px; border-radius: 7px; cursor: pointer; }
+.ex .exlist li small { color: var(--muted); font-size: 12px; }
+.ex .exlist li.hot, .ex .exlist li[role=option]:hover { background: var(--soft); }
+.ex .exlist li.exnone { cursor: default; }
+.ex .exchosen { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.ex .exchosen span { display: grid; }
+.ex .exchosen small { color: var(--muted); font-size: 12px; }
+.ex .exrc { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.ex .exup { justify-self: start; }
+.ex .exshot { margin: 0; display: grid; gap: 4px; }
+.ex .exshot img { width: 120px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.ex .exshot figcaption { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+.ex .exshot figcaption .ic { width: 12px; height: 12px; fill: var(--green); }
+.ex .exsay { margin: 0; font-size: 13.5px; }
+.ex .exsay.bad { color: var(--red, #c0392b); }
+.ex .exgo .btn { min-width: 180px; }
+.ex .exh { margin: 8px 16px 6px; font-size: 15px; font-weight: 650; }
+.ex .exh small { margin-left: 4px; color: var(--muted); font-weight: 500; }
+.ex .exmine { margin: 0 0 24px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.ex .exmine li a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+.ex .exmine li a:hover { background: var(--soft); }
+.ex .exmine .ext { display: grid; min-width: 0; }
+.ex .exmine .ext b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex .exmine .ext small { color: var(--muted); font-size: 12px; }
+.ex .exmine .exa { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
