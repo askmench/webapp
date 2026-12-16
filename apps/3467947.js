@@ -107,12 +107,12 @@ const FIRST = w => ['Connect an AI agent to Mench',
   '@' + w.partial, '@' + w.full];
 // Every post to write: [hashtag, the lines]. apps: the agents as ai.js reads them; w: the handles of today.
 // an AI app a member connects, as the Agents page and Connectors list them: see list()
-const isAgent = a => !a.all && !a.every && !a.makes && !a.auto && !a.batch && !a.team && !a.flow && !a.sandbox && !a.rank && !a.command && !a.beside;
+const isAgent = a => !a.all && !a.every && !a.makes && !a.auto && !a.dflt && !a.batch && !a.team && !a.flow && !a.sandbox && !a.rank && !a.command && !a.beside;
 function posts(apps, w, mark = '+#') {
   // a post's hashtag is made from the handle its agent was born with, so a renamed agent is not written about twice
   const out = [[ROOT, FIRST(w)]], tail = (agent, kind) => ['@' + agent, '@' + kind, mark + ROOT], tag = a => TAGS[a.born] || String(a.born || a.handle).replace(/[^A-Za-z0-9]/g, '').replace(/^./, c => c.toUpperCase());
   for (const a of apps) {
-    if (a.all || a.every || a.makes || a.auto || a.batch || a.team || a.flow || a.sandbox) continue;
+    if (a.all || a.every || a.makes || a.auto || a.dflt || a.batch || a.team || a.flow || a.sandbox) continue;
     if (a.service) out.push(['GiveAKeyTo' + tag(a), [...partial(a, a.service), ...tail(a.handle, w.partial)]]);
     const how = HOW[KNOWN[a.id] || String(a.born || a.handle).toLowerCase()];
     if (how) out.push(['BringMenchInto' + tag(a), [...how(a), ...tail(a.handle, w.full)]]);
@@ -170,7 +170,10 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
         last: st.last ? { ok: !!st.last.ok, at: st.last.at || 0, error: st.last.ok ? '' : String(st.last.error || '') } : undefined,
         steps: { partial: how(a.id, g.partial), full: how(a.id, g.full) }, connections: held.filter(k => k.agent === a.id).map(({ agent, ...k }) => k) });
     }
-    return { ok: true, app: g.app, address: where + oauth.MCP, partial: g.partial, full: g.full, agents: out, other: g.app ? how(g.app.id, g.full) : null,
+    // the member's Default AI (apps/3895805.js): the connection that is it says so in Connectors, and any other can be made it there
+    const dflt = me && ai.defaultOf ? await ai.defaultOf(me).catch(() => null) : null, [du] = dflt ? await q(`SELECT handle, name FROM mench.users u WHERE ${BORN('u')} = 'defaultai' LIMIT 1`) : [];
+    if (dflt && du) for (const o of out) if (o.key.on && o.handle === dflt.app.handle) o.default = { handle: du.handle, name: du.name || du.handle, model: dflt.version ? dflt.name : '' };
+    return { ok: true, app: g.app, defaultAI: dflt && du ? { handle: du.handle, name: du.name || du.handle } : undefined, address: where + oauth.MCP, partial: g.partial, full: g.full, agents: out, other: g.app ? how(g.app.id, g.full) : null,
       connections: held.filter(k => !k.agent || !apps.some(a => a.id === k.agent)).map(({ agent, ...k }) => k), most: MOST, scopes: await scopes() };
   }
 

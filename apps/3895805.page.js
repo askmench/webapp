@@ -7,7 +7,8 @@
   const aisetLimits = f => [...f.querySelectorAll('[data-ailimit]')].filter(i => i.value.trim() !== i.dataset.was).map(i => ({ to: i.dataset.ailimit, value: i.value.trim() }));
   // the AI features whose tick or whose doer was changed: [{ feature, to }] with `to` 'off', '' (their default) or the handle of an app or a model
   const aisetFeatures = f => [...f.querySelectorAll('[data-aifeat]')].map(c => { const by = f.querySelector('[data-aifby="' + CSS.escape(c.dataset.aifeat) + '"]');
-      return { feature: c.dataset.aifeat, was: c.dataset.was === '1' ? (by ? by.dataset.was : '') : 'off', to: c.checked ? (by ? by.value : '') : 'off' }; }).filter(x => x.was !== x.to).map(({ feature, to }) => ({ feature, to }));
+      return { feature: c.dataset.aifeat, was: c.dataset.was === '1' ? (by ? by.dataset.was : '') : 'off', to: c.checked ? (by ? by.value : '') : 'off' }; }).filter(x => x.was !== x.to).map(({ feature, to }) => ({ feature, to }))
+      .concat([...f.querySelectorAll('[data-aidflt]')].filter(x => x.value !== x.dataset.was).map(x => ({ feature: x.dataset.aidflt, to: x.value })));      // and their Default AI, set the same way
   const aisetDirty = f => { const b = f.querySelector('.aisave [type=submit]'), c = dpRead(f) || (aisetLimits(f).length || aisetFeatures(f).length ? {} : null); if (b) b.disabled = !c; const s = f.querySelector('.aisaid'); if (s && c) s.textContent = ''; return c; };
   function aisetReady() {
     const f = document.querySelector('form[data-aiset]'); if (!f) return;

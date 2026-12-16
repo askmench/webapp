@@ -608,6 +608,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // the line that limits a post to one member (;@Handle, as a private post is written), or '' on a ledger that has no such
   // type of link: what an AI made of a member's draft is never kept where others could read it
   const forAlone = async me => { const mark = (await marks()).mark(27984); return mark ? mark + me.handle : ''; };
+  // what a new connection says of the member's default AI: { name (Default AI's own), now: { handle, name }, mine (this app is it), first (it became so by being the first) }
+  async function defaultSays(me, app) {
+    const d = await features.defaultOf(me).catch(() => null), [u] = await q(`SELECT name, handle FROM mench.users WHERE id = $1`, [(await idsOf(q, ['defaultai'])).defaultai || 0]);
+    return d && u ? { name: u.name || u.handle, handle: u.handle, now: { handle: d.handle, name: d.name }, mine: d.app.id === app.id, first: d.how === 'first' } : undefined;
+  }
   // who does a feature for a member, with the key and the model it is asked with: { app, h: { key, model, conn }, how } or null.
   // A version they chose that their key can no longer use is done by its app, with the model it answers with today.
   async function featureDoer(me, born) {
@@ -699,7 +704,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return (await q(`SELECT u.id, u.handle, ${BORN('u')} AS born, u.name, u.cover, u.bio, (l.user_in = $3) AS command FROM mench.links l JOIN mench.users u ON u.id = l.user_out
         WHERE l.type = $2 AND l.user_in = ANY($1::bigint[]) AND u.id <> $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY (l.user_in = $3), ${ledgerOrder.UNDER('l')}`, [[AI_APPS, list].filter(Boolean), INCLUDE, list]))
       .filter(u => !seen.has(N(u.id)) && seen.add(N(u.id)))
-      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', command: u.command === true || undefined, asks: harness.ASKS[u.born] || undefined, emails: u.born === harness.BORN.emails || undefined, beside: !!harness.ASKS[u.born] || u.born === harness.BORN.emails || undefined, all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, batch: u.born === harness.BORN.batch || undefined, team: u.born === harness.BORN.team || undefined, flow: u.born === harness.BORN.flow || undefined, sandbox: u.born === harness.BORN.sandbox || undefined, rank: u.born === harness.BORN.rank || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || given(u) }));
+      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', command: u.command === true || undefined, asks: harness.ASKS[u.born] || undefined, emails: u.born === harness.BORN.emails || undefined, beside: !!harness.ASKS[u.born] || u.born === harness.BORN.emails || undefined, all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, dflt: u.born === 'defaultai' || undefined, batch: u.born === harness.BORN.batch || undefined, team: u.born === harness.BORN.team || undefined, flow: u.born === harness.BORN.flow || undefined, sandbox: u.born === harness.BORN.sandbox || undefined, rank: u.born === harness.BORN.rank || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || given(u) }));
   }
   // The versions of an app, as the ledger lists them: the users under its list of versions (the user under the app whose
   // handle ends in "Versions"), in the list's order, newest first. Each answers as one model: the model id is the value of
@@ -875,8 +880,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   }
   // What a member sees of an app: do they follow it, is it connected, with which model, and how the last answer went. Never the key.
   async function state(me, app) {
-    const out = { ai: true, connectable: !!app.service, all: app.all || undefined, every: app.every || undefined, makes: app.makes || undefined, auto: app.auto || undefined, batch: app.batch || undefined, team: app.team || undefined, flow: app.flow || undefined, sandbox: app.sandbox || undefined, who: app.service ? app.service.who : '', where: app.service ? app.service.where : '', open: (app.service && app.service.open) || undefined, own: (app.service && app.service.own) || undefined, following: false, connected: false, model: '' };
+    const out = { ai: true, connectable: !!app.service, all: app.all || undefined, every: app.every || undefined, makes: app.makes || undefined, auto: app.auto || undefined, dflt: app.dflt || undefined, batch: app.batch || undefined, team: app.team || undefined, flow: app.flow || undefined, sandbox: app.sandbox || undefined, who: app.service ? app.service.who : '', where: app.service ? app.service.where : '', open: (app.service && app.service.open) || undefined, own: (app.service && app.service.own) || undefined, following: false, connected: false, model: '' };
     if (!me) return out;
+    if (app.dflt) { const d = await features.defaultOf(me).catch(() => null); out.default = d ? { handle: d.handle, name: d.name, first: d.how === 'first' } : null; }      // Default AI: who it is for this member
     const rows = await follows(q, me, app.id);
     out.following = rows.length > 0;
     if (app.service) { const c = (await connections(q, me)).find(x => x.app === app.id); if (c) {
@@ -977,7 +983,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     last.delete(me.id + ':' + app.id); usedMemo.delete(me.id);
     log('[ai] member ' + me.id + (had ? ' gave @' + made.handle + ' a new key' : ' connected @' + app.handle + ' as @' + made.handle + ' (user ' + made.id + ')') + ' (' + model + ')');
     return { ok: true, app: app.handle, connected: true, connection: made.handle, model, open: app.service.open || undefined, models: got.models.filter(m => !GENERIC(m)).slice(0, 60),
-      features: firstEver ? await features.onFor(me).catch(() => []) : undefined };
+      features: firstEver ? await features.onFor(me).catch(() => []) : undefined,
+      // every new connection says who the member's default AI is, so they can switch to this one (Shervin, 13 December 2026)
+      default: had ? undefined : await defaultSays(me, app) };
   }
   // The models the member's key can use, for choosing another.
   async function models(me, name) {
@@ -1990,6 +1998,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       if (each) add(a.id, EACH);
     }
     for (const v of named) add(N(v.app), String(v.name));
+    // @DefaultAI (apps/3895805.js; Shervin, 13 December 2026): the member's default answers, as if the post had referenced
+    // it by its own name: the AI app (with the model it answers with today) or the one version they chose
+    { const dfltApp = all.find(a => a.dflt && refs.includes(a.id));
+      if (dfltApp) { const d = await features.defaultOf(me).catch(() => null);
+        if (d) { add(d.app.id, d.model || LATEST); last.set(me.id + ':' + dfltApp.id, { ok: true, at: Date.now(), post: p.hashtag }); }
+        else last.set(me.id + ':' + dfltApp.id, { ok: false, at: Date.now(), error: Sx('SayYouHaveNoDefaultAIYetConnectAnAIAppWithYourO85cj', "You have no default AI yet: connect an AI app with your own key and it becomes your default") }); } }
     // Shared keys: a post that names a workspace of its writer's is answered with the connections shared with that
     // workspace, for the apps they cover; with the writer's own for the rest
     const spaces = await spacesFor(me, p.id), shared = await sharedFor(me, spaces), heldX = async appId => shared.get(N(appId)) || held(q, me, appId);
@@ -3576,7 +3590,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; commandsAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { tagDraft, tagger, setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { tagDraft, tagger, defaultOf: me => features.defaultOf(me), setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

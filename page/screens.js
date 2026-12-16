@@ -206,10 +206,19 @@
       const featRow = x => '<div class="aif"><label class="aifon"><input type="checkbox" data-aifeat="' + esc(x.handle) + '" data-was="' + (x.on ? '1' : '') + '"' + (x.on ? ' checked' : '') + (F.connected ? '' : ' disabled') + '>'
           + '<span data-glance="@' + esc(x.handle) + '">' + coverIcon(x.cover, 'wand-magic-sparkles') + '<b>' + esc(x.name) + '</b></span></label>'
           + (F.connected ? featBy(x) : '') + (x.about ? '<p class="aifsay dim">' + esc(x.about) + '</p>' : '') + '</div>';
+      // Default AI (Shervin, 13 December 2026; apps/3895805.js): who answers a post that references it and does the features given
+      // to nobody else. The AI app connected first until another is chosen here, or in Connectors: the same setting
+      const D = F && F.default && F.connected ? F.default : null;
+      const dfltRow = !D ? '' : '<div class="aif aidf" id="defaultai"><span class="aifon"><span data-glance="@' + esc(D.handle) + '">' + coverIcon(D.cover, 'star') + '<b>' + esc(D.name) + '</b></span></span>'
+          + '<select class="field aifby" data-aidflt="' + esc(D.handle) + '" data-was="' + esc(D.to) + '" aria-label="' + esc(D.name) + '">'
+          + '<option value=""' + (D.to ? '' : ' selected') + '>' + (D.now && D.now.first ? Hx('SayTheAIAppYouConnectedFirst70pz', "The AI app you connected first: {}", esc(D.now.name)) : Hx('SayTheAIAppYouConnectedFirst3r9i', "The AI app you connected first")) + '</option>'
+          + F.choices.map(c => '<optgroup label="' + esc(c.app.name) + '"><option value="' + esc(c.app.handle) + '"' + (same(D.to, c.app.handle) ? ' selected' : '') + '>' + Hx('SayWhicheverModelItAnswersWith3zvd', "{}, whichever model it answers with", esc(c.app.name)) + '</option>'
+            + c.versions.map(v => '<option value="' + esc(v.handle) + '"' + (same(D.to, v.handle) ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('') + '</optgroup>').join('') + '</select>'
+          + (D.about ? '<p class="aifsay dim">' + esc(D.about) + '</p>' : '') + '</div>';
       const featPart = !F ? '' : '<section class="uhar aiset aifeat" id="aifeatures"><h2 class="sec"><span data-glance="@' + esc(F.list.handle) + '">' + coverIcon(F.list.cover, 'wand-magic-sparkles') + ' ' + esc(F.list.name) + '</span></h2>'
           + (F.list.about ? '<p class="aisay dim">' + esc(F.list.about) + '</p>' : '')
           + (F.connected ? '' : '<p class="hint">' + Hx('SayNoneOfTheseIsOnYetConnectAnAIAppWithYourOwnK3yw1', "None of these is on yet: connect an AI app with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
-          + '<div class="aifs">' + F.features.map(featRow).join('') + '</div></section>';
+          + '<div class="aifs">' + dfltRow + F.features.map(featRow).join('') + '</div></section>';
       if (PH) { aisetUser = ed.user; ready = aisetReady; }
       else if (featPart && ME) { aisetUser = { id: ME.id, handle: ME.handle }; ready = aisetReady; }      // where the profiles cannot be read, the AI features are still the member's to set
       const saveBar = '<div class="aisave"><span class="aisaid dim" role="status" aria-live="polite"></span><button class="btn" type="submit" disabled>' + pic('ApplyChanges', 'check') + '<span>' + esc(W('ApplyChanges')) + '</span></button></div>';

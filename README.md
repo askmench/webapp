@@ -1216,6 +1216,17 @@ Asked by Shervin on 13 December 2026. Poll is no longer a form. While a new post
 
 Asked by Shervin on 13 December 2026. PayPal Pay and PayPal Invoice are offered in New Post only on a domain that has a PayPal connection of its own: one assigned to that domain's project on the Projects page, or one the site itself was set to use. A PayPal connection of the home site is not everyone's, as other connectors are. Where a domain has none, the forms menu says how to get them, a new post that references one is refused with the same words, and an invoice part walked there is held back and says so. `/site.json` says `paypal: true | false`.
 
+### Default AI
+
+Asked on 13 December 2026, built on 16 December. `@DefaultAI` is a user under `@AIApps`, beside `@Auto`, and a hidden type of link (`apps/3895805.js`).
+
+- A member's default is the AI app they connected first. No chain is written for that.
+- Choosing another writes one link of the type `@DefaultAI` from the member to an AI app they connected, or to one version of it. Choosing "the app connected first" again voids it.
+- A post that references `@DefaultAI` is answered by it, as if the post had referenced that app or version (`ai.js`).
+- An AI feature its member gave to nobody is done by it.
+- It is set in three places, one setting: the first row of AI Features on AI Settings, "Make it my Default AI" on a connection in Connectors, and the line every new connection shows ("Your Default AI is still …").
+- The composer's AI menu lists it only for a member who has an AI app connected.
+
 ### AI Features: what a member's AI does by itself
 
 Asked by Shervin on 15 December 2026, 11:18 am: "In the AI settings, we should have a new section called AI Features. In that, we should have a list of features that, by default, are maybe checked, and then the user gets to turn them off after making a connection ... They get to choose which AI model they want to do that if they have multiple connected, or they can just have this feature disabled. If they have one connected, it should load to that default in the AI settings" (`apps/3895805.js`, the app's own module).

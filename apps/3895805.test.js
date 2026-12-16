@@ -8,7 +8,7 @@ const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('
 
 test('everything is a user: the list, what a feature turned off points to, and each feature under the list', () => {
   const by = new Map(F.SPEC.users.map(u => [u.handle, u]));
-  assert.strictEqual(F.SPEC.users.length, 2 + F.FEATURES.length);
+  assert.strictEqual(F.SPEC.users.length, 3 + F.FEATURES.length);      // the list, Off, Default AI, and each feature
   assert.strictEqual(new Set(F.SPEC.users.map(u => u.handle.toLowerCase())).size, F.SPEC.users.length, 'no handle twice');
   for (const u of F.SPEC.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,40}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a picture and says what it is'); assert.ok(!/[@#]/.test(u.name)); }
   assert.ok(by.get('AIFeatures') && !by.get('AIFeatures').under, 'the list stands by itself');
@@ -70,5 +70,23 @@ test('naming a post no longer searches for posts that may say the same, and the 
   assert.ok(/if \(fu && alone\) await kept\(site, me, \{ app, h, model, got,/.test(ai), 'what reading a draft took is kept too, and only where it can be kept for its member alone');
   assert.ok(/if \(!fu \|\| !alone\) return none\('off'\);/.test(ai), 'no suggestion is made where its note could not be limited to its member');
   assert.ok(/if \(await features\.isOff\(me, featuresOf\.BORN\.refs\)\.catch\(\(\) => false\)\) return none\('off'\);/.test(ai), 'a draft is not read once its member turned that feature off');
+});
+test('Default AI: the AI app connected first until another is chosen, and what the features given to nobody follow', () => {
+  const F = require('./3895805'), connected = [{ app: 30, conn: 900 }, { app: 20, conn: 500 }], versions = new Map([[77, { app: 30, model: 'm-77' }], [88, { app: 99, model: 'm-88' }]]);
+  assert.strictEqual(F.defaultPick({ connected: [] }), null, 'with no AI app connected there is none');
+  assert.deepStrictEqual(F.defaultPick({ connected, versions }), { app: 20, model: '', version: 0, how: 'first' }, 'chosen nothing: the oldest connection');
+  assert.deepStrictEqual(F.defaultPick({ chosen: 30, connected, versions }), { app: 30, model: '', version: 0, how: 'chosen' }, 'an app');
+  assert.deepStrictEqual(F.defaultPick({ chosen: 77, connected, versions }), { app: 30, model: 'm-77', version: 77, how: 'chosen' }, 'one version of a connected app');
+  assert.strictEqual(F.defaultPick({ chosen: 88, connected, versions }).how, 'first', 'a version of an app no longer connected: the first again');
+  assert.strictEqual(F.defaultPick({ chosen: 12345, connected, versions }).how, 'first', 'an app disconnected since: the first again');
+  // a feature its member gave to nobody is done by their default
+  assert.deepStrictEqual(F.doer({ connected, versions, dflt: 77 }), { app: 30, model: 'm-77', version: 77, how: 'default' });
+  assert.deepStrictEqual(F.doer({ connected, versions }), { app: 20, model: '', version: 0, how: 'default' });
+  assert.strictEqual(F.doer({ chosen: 20, connected, versions, dflt: 30 }).app, 20, 'a feature given to one app keeps it');
+  // on the ledger: beside @Auto among the AI apps, and a hidden type of link
+  const u = F.SPEC.users.find(x => x.handle === 'DefaultAI');
+  assert.ok(u && u.under.some(([h]) => h === 'AIApps') && u.under.some(([h]) => h === 'HiddenTransaction'));
+  const fs = require('fs'), path = require('path'), ai = fs.readFileSync(path.join(__dirname, '..', 'ai.js'), 'utf8');
+  assert.ok(/const dfltApp = all\.find\(a => a\.dflt && refs\.includes\(a\.id\)\)/.test(ai) && /add\(d\.app\.id, d\.model \|\| LATEST\)/.test(ai), 'a post that references it is answered by the default, as if it had been referenced itself');
 });
 if (!process.exitCode) console.log('aifeatures: ' + passed + ' tests passed');

@@ -253,7 +253,7 @@ async function aiList() {
   const l = await ledgerList(3467924);
   // what each is, for the menu that marks and sorts out what a post references (13 December, 1:19 pm): an app that answers
   // (agent), @AllAIAgents (all), or the one that asks every model of every app (every); the others add to how a post is answered
-  const kinds = l ? new Map((await ai.apps()).map(a => [a.id, a.all ? 'all' : a.every ? 'every' : a.service ? 'agent' : ''])) : new Map();
+  const kinds = l ? new Map((await ai.apps()).map(a => [a.id, a.all ? 'all' : a.every ? 'every' : a.dflt ? 'default' : a.service ? 'agent' : ''])) : new Map();
   // The AI commands (harness.js; Shervin, 13 December, 3:35 pm: "create a new reference list under the AI agents of the new
   // post ... This allows the user to see these special AI references"). The list @AIApps holds is no entry to reference:
   // it is given apart, by its own name, with the commands under it in its own order, and the writing window lists them
@@ -3252,7 +3252,7 @@ const api = {
     try {
       const bots = await ai.apps(), [home] = await q(`SELECT handle, name FROM mench.users WHERE id = $1`, [ai.AI_APPS]);
       data.ai = { handle: home ? home.handle : '', name: home ? home.name : '', took: await ai.totals(), apps: [] };
-      for (const a of bots) { const vs = a.service ? await ai.versions(a) : []; data.ai.apps.push({ handle: a.handle, name: a.name, answers: !!a.service, all: !!a.all, every: !!a.every, auto: !!a.auto, batch: !!a.batch, team: !!a.team, flow: !!a.flow, sandbox: !!a.sandbox, makes: a.makes || undefined, versions: vs.length, newest: vs[0] ? { handle: vs[0].handle, name: vs[0].name } : null, second: vs[1] ? { handle: vs[1].handle, name: vs[1].name } : null }); }
+      for (const a of bots) { const vs = a.service ? await ai.versions(a) : []; data.ai.apps.push({ handle: a.handle, name: a.name, answers: !!a.service, all: !!a.all, every: !!a.every, auto: !!a.auto, dflt: !!a.dflt, batch: !!a.batch, team: !!a.team, flow: !!a.flow, sandbox: !!a.sandbox, makes: a.makes || undefined, versions: vs.length, newest: vs[0] ? { handle: vs[0].handle, name: vs[0].name } : null, second: vs[1] ? { handle: vs[1].handle, name: vs[1].name } : null }); }
       const every = s.kinds.flatMap(k => k.types.map(t => ({ ...t, kind: k.key })));
       data.limits = every.filter(t => LIMITS.includes(t.id)).map(t => ({ handle: t.handle, name: t.name, mark: t.mark, about: t.about, count: t.count, on: t.kind === 'ideas' ? 'post' : 'user' }));
       const g = every.find(t => t.id === GRANT); data.grant = g ? { handle: g.handle, name: g.name, mark: g.mark, count: g.count } : null;
@@ -7224,7 +7224,7 @@ http.createServer(async (req, res) => {
         if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
         return exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
       }
-      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})) } : me });
+      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, aiApps: (await ai.mine(me).catch(() => [])).length, ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})) } : me });
       if (url === '/api/legend') return json(res, 200, await legend());
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim())) return json(res, 429, { error: Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute") });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
