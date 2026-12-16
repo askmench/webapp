@@ -48,6 +48,10 @@ t('no skill, a placeholder left in, or nothing to say is never sure, and never a
   const left = readAnswer('{"intent": "x", "skill": 2, "confidence": 90, "reply": "Hi {{guest_first}}, until 1 pm."}', c.byNumber);
   assert.strictEqual(left.reply, ''); assert.strictEqual(left.confidence, 40);
   assert.strictEqual(readAnswer('{"intent": "x", "skill": 99, "confidence": 80, "reply": "hello"}', c.byNumber).skill, null, 'a number that is no skill');
+  // what a guardrail hid from the model and did not put back is missing from the answer: a person finishes it
+  const hid = readAnswer('{"intent": "Asks for the wifi", "skill": 2, "confidence": 96, "reply": "The wifi password is [key 1].", "person": ""}', c.byNumber);
+  assert.deepStrictEqual([hid.confidence, hid.reply, /guardrails hide/.test(hid.person)], [49, 'The wifi password is [key 1].', true]); assert.strictEqual(sends(hid, { on: true, sure: 50 }), false);
+  assert.strictEqual(readAnswer('{"intent": "x", "skill": 2, "confidence": 96, "reply": "Stall [12] is yours, until 1 pm."}', c.byNumber).confidence, 96, 'brackets of its own are not one');
   assert.strictEqual(readAnswer('{"intent": "x", "skill": 2, "confidence": 400, "reply": "ok"}', c.byNumber).confidence, 100);
   for (const raw of ['', 'I think the guest wants a late checkout.', '{"skill": 1', '[]', '{"intent": "", "reply": ""}']) assert.strictEqual(readAnswer(raw, c.byNumber), null, raw);
 });
@@ -252,6 +256,13 @@ t('what the chat refuses: nobody signed in, no AI app, a property or a stay that
   await refused(w.a.ask({ id: 3 }, ME, { ...ok, listing: 'Sffffffffffffff' }), /Choose a property Genie is on for/);
   await refused(world({ connected: false }).a.ask({ id: 3 }, ME, ok), /connect one first/);
   await refused(world({ answer: 'I would say yes.' }).a.ask({ id: 3 }, ME, ok), /could not be read/);
+});
+t('a member sees what Genie AI would be told of a property and a stay of theirs, and of no other property', async () => {
+  const w = world();
+  const k = await w.a.known(ME, { listing: 'S00000000000001', stay: 'S00000000000002' });
+  assert.deepStrictEqual(k, { ok: true, text: 'The property: Suite 201\nCheck-out time: 11:00\n\nThe stay:\nGuest: Ana\n\nToday is 2026-12-16.', stay: { booked: true, phase: 'soon' } });
+  await refused(w.a.known(ME, { listing: 'Sffffffffffffff' }), /Choose a property Genie is on for/); await refused(w.a.known(ME, {}), /Choose a property/);
+  assert.deepStrictEqual(await w.a.known(null, { listing: 'S00000000000001' }), { signin: true }); assert.strictEqual(w.asks.length, 0, 'no AI is asked');
 });
 t('only whoever runs the project switches sending by itself, with how sure, and turning it on is confirmed', async () => {
   const w = world();

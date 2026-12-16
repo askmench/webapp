@@ -35,10 +35,22 @@
     if (ga.stay && !ga.stays.some(s => s.h === ga.stay)) ga.stay = '';
     const at = $('gastayat'); if (at) at.innerHTML = gaStayPick();
   }
+  // What Genie AI is told of the property and the stay chosen, as it is told it: read when this is opened, and again when the stay changes
+  async function gaKnown() {
+    const box = $('gaknowntext'), h = ga.listing, s = ga.stay;
+    if (!box || !h) return;
+    box.textContent = Tx('SayReading92hy', "Reading…");
+    const r = await ask('/api/genieai/facts?listing=' + encodeURIComponent(h) + (s ? '&stay=' + encodeURIComponent(s) : ''));
+    const now = $('gaknowntext');
+    if (!now || ga.listing !== h || ga.stay !== s) return;
+    now.textContent = r && r.ok && !r.loading ? r.text : (r && r.error) || Tx('SayThatCouldNotBeReadTryAgainInAMoment8e6z', "That could not be read. Try again in a moment");
+  }
+  document.addEventListener('toggle', e => { if (e.target && e.target.id === 'gaknown' && e.target.open) gaKnown(); }, true);      // (a toggle does not bubble: caught on its way down)
   const gaStayPick = () => ga.stays === null ? '<select class="field" disabled><option>' + Hx('SayReadingItsStays7qe1', "Reading its stays…") + '</option></select>'
     : '<select class="field" data-gastay aria-label="' + Hx('SayStay', "Stay") + '"><option value="">' + Hx('SaySomeoneWhoHasNotBooked', "Someone who has not booked") + '</option>' + ga.stays.map(s => '<option value="' + esc(s.h) + '"' + (s.h === ga.stay ? ' selected' : '') + '>' + esc((s.guest || s.code || Tx('SayAGuest', "A guest")) + ' ' + Tx('SayTo3o6n', "· {} to {}", gaDay(s.in), gaDay(s.out))) + '</option>').join('') + '</select>';
   function gaChat(r) {
     const where = ga.listing ? '<p class="exchosen"><span><b>' + esc(gaTitle(ga.listing)) + '</b><small>' + Hx('SayThePropertyTheGuestWritesAbout', "The property the guest writes about") + '</small></span><button type="button" class="btn small line" data-gaclear>' + Hx('SayChange', "Change") + '</button></p><div id="gastayat">' + gaStayPick() + '</div>'
+        + '<details class="gaknown" id="gaknown"><summary>' + Hx('SayWhatGenieAIKnowsAboutIt9z7n', "What Genie AI knows about it") + '</summary><pre id="gaknowntext"></pre></details>'
       : '<div class="excombo gacombo">' + icon('search') + '<input class="field" id="gaq" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="galist" autocomplete="off" placeholder="' + esc(r.loading ? Tx('SayYourListingsAreBeingRead4hhx', "Your listings are being read…") : Tx('SayChooseThePropertyTheGuestWritesAbout', "Choose the property the guest writes about")) + '"><ul id="galist" class="exlist" role="listbox" hidden></ul></div>';
     const chats = r.chats.length ? '<nav class="chips gachats"><a href="#" data-ganew' + (ga.chat ? '' : ' aria-current="page"') + '>' + icon('plus') + ' ' + Hx('SayNewChat', "New chat") + '</a>' + r.chats.map(c => '<a href="#" data-gachat="' + esc(c.key) + '"' + (c.key === ga.chat ? ' aria-current="page"' : '') + ' title="' + esc(tmStamp(c.time)) + '">' + esc(c.title) + '</a>').join('') + '</nav>' : '';
     const intro = '<div class="gaintro"><b>' + Hx('SayAskAsAGuestWould', "Ask as a guest would") + '</b><span>' + Hx('SayGenieAIReadsYourMessageAsItReadsAGuestsItFin32uc', "Genie AI reads your message as it reads a guest's: it finds the skill of this project that answers it and writes the reply from that skill and from what is known of the property and the stay. Where no skill fits, it says so.") + '</span></div>';
@@ -71,7 +83,7 @@
         + '<p class="gawgo"><span class="exsay" id="gaautosay" role="status" hidden></span><button type="button" class="btn small" data-gaautosave>' + Hx('SaySave', "Save") + '</button></p>'
       : '<p>' + (a.on ? Hx('SayOnInWhenItIsAtLeastSure6qod', "On in {}, when it is at least {}% sure.", (esc(p.name || '')), n(a.sure)) : Hx('SayOffIn1jgt', "Off in {}.", (esc(p.name || '')))) + ' ' + Hx('SayOnlyWhoeverRunsTheProjectChangesThis491d', "Only whoever runs the project changes this.") + '</p>';
     return '<div class="gahow"><section><h3>' + Hx('SayHowGenieAIAnswers468l', "How Genie AI answers") + '</h3><p>' + Hx('SayItReadsAGuestsMessageWorksOutWhatTheyWantAnd08wj', "It reads a guest's message, works out what they want, and looks for the one skill of this project that answers it, among those in force for the property. Where one does, it writes the reply from that skill and from what is known of the property and the stay, and says how sure it is. Where none does, it writes nothing, and the conversation stays pending for a person.") + '</p>'
-      + '<p>' + Hx('SayWhatItIsToldOfAStayDependsOnTheGuestWhatTheL1wyv', "What it is told of a stay depends on the guest: what the listing says to anyone; a booked guest's own booking and the address; and how to get in only from three days before a booked stay until it ends.") + '</p><p><a href="' + esc(urlOf('skills')) + '">' + Hx('SayOpenSkills9qlo', "Open Skills") + '</a></p></section>'
+      + '<p>' + Hx('SayWhatItIsToldOfAStayDependsOnTheGuestWhatTheL71y3', "What it is told of a stay depends on the guest: what the listing says to anyone; a guest with a confirmed booking, their own booking and the address; and how to get in only from three days before a confirmed stay until it ends. A guest who only asked, or has yet to pay, is told the dates they asked about and no more.") + '</p><p><a href="' + esc(urlOf('skills')) + '">' + Hx('SayOpenSkills9qlo', "Open Skills") + '</a></p></section>'
       + '<section><h3>' + Hx('SayReadingGuestsMessages5lhz', "Reading guests' messages") + '</h3>' + reads + '<p><a href="' + esc(urlOf('usage')) + '">' + Hx('SayOpenAISettings20ps', "Open AI Settings") + '</a></p></section>'
       + '<section><h3>' + Hx('SaySendingByItself', "Sending by itself") + '</h3><p>' + Hx('SayWithThisOnGenieAISendsItsAnswerToTheGuestIts4pq3', "With this on, Genie AI sends its answer to the guest itself when a skill answers the message, nothing is left for a person to do, and it is at least as sure as you say. Everything else waits under Waiting for you. A conversation is never marked done by it.") + '</p>' + sends + '</section></div>';
   }
@@ -160,6 +172,6 @@
   document.addEventListener('change', e => {
     if (!e.target.matches) return;
     if (e.target.matches('[data-gaproj]')) { Object.assign(ga, { project: e.target.value, listing: '', stay: '', stays: null, chat: '', turns: [], text: '' }); render(); }
-    else if (e.target.matches('[data-gastay]')) ga.stay = e.target.value;
+    else if (e.target.matches('[data-gastay]')) { ga.stay = e.target.value; const known = $('gaknown'); if (known && known.open) gaKnown(); }
   });
   document.addEventListener('submit', e => { if (e.target.id === 'gaask') { e.preventDefault(); gaAsk(); } });

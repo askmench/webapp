@@ -7340,7 +7340,7 @@ http.createServer(async (req, res) => {
         : name === 'payroll' ? (!me ? { signin: true } : await payroll.page(me, { project: arg('project'), start: arg('start'), end: arg('end') }))
         : name === 'expenses' ? (!me || me.viaKey ? { signin: true } : await expenses.page(me, { project: arg('project') }))
         : name === 'supplyorders' ? (!me || me.viaKey ? { signin: true } : await supplyOrders.page(me, { project: arg('project') }))
-        : name === 'genieai' ? (!me || me.viaKey ? { signin: true } : await (rest[0] === 'stays' ? genie.stays(me, { listing: arg('listing') }) : genie.page(me, { project: arg('project'), chat: arg('chat') })).catch(e => { if (e instanceof pub.Say || e instanceof pms.Refuse) return { ok: false, error: e.message }; throw e; }))
+        : name === 'genieai' ? (!me || me.viaKey ? { signin: true } : await (rest[0] === 'stays' ? genie.stays(me, { listing: arg('listing') }) : rest[0] === 'facts' ? genie.known(me, { listing: arg('listing'), stay: arg('stay') }) : genie.page(me, { project: arg('project'), chat: arg('chat') })).catch(e => { if (e instanceof pub.Say || e instanceof pms.Refuse) return { ok: false, error: e.message }; throw e; }))
         : name === 'skills' ? (!me || me.viaKey ? { signin: true } : await skills.page(me, { project: arg('project') }).catch(e => { if (e instanceof pub.Say || e instanceof pms.Refuse) return { ok: false, error: e.message }; throw e; }))
         : name === 'unassign' ? (!me || me.viaKey ? { signin: true } : await unassign.page(me))
         : name === 'geniebilling' ? (!me ? { signin: true } : rest[0] === 'would' ? await genieBilling.would(site, me, { from: arg('from'), to: arg('to') }) : await genieBilling.overview(site, me, { company: arg('company') }))

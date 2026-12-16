@@ -5197,6 +5197,10 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .ga .gabar select.field { width: auto; max-width: 260px; }
 .ga .gawhere { display: grid; gap: 8px; padding: 12px 16px 6px; max-width: 640px; }
 .ga .gachats { border-bottom: 0; padding-top: 4px; }
+.ga .gaknown { font-size: 13px; }
+.ga .gaknown summary { cursor: pointer; color: var(--muted); width: fit-content; }
+.ga .gaknown summary:hover { color: var(--ink); }
+.ga .gaknown pre { margin: 8px 0 0; padding: 10px 12px; max-height: 300px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.5; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; }
 .ga .gachats a { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .ga .gathread { display: grid; gap: 14px; padding: 12px 16px; min-height: 180px; align-content: start; }
 .ga .gaintro { display: grid; gap: 4px; padding: 26px 8px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.5; }

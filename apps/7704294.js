@@ -107,6 +107,7 @@ function question({ facts, turns = [], asked, skills }) {
   return 'What is known:\n' + factsText(facts) + '\n\n' + (said ? 'The conversation so far, oldest first:\n' + said + '\n\n' : '')
     + 'The guest\'s latest message, the one to answer:\n' + String(asked || '').trim().slice(0, MOST.ask) + '\n\nThe team\'s skills:\n' + (skills || 'The team has no skill for this property yet.');
 }
+const HIDDEN = /\[\s*(?:key|card|email|phone|masked)\s*\d{1,4}\s*\]/i;      // a stand-in of guard.js still in a text
 // What the AI answered, read: { intent, skill (the one it named, or null), confidence, reply, person }, or null where it cannot be read
 function readAnswer(raw, byNumber) {
   const words = String(raw || '').replace(/\r/g, '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''), a = words.indexOf('{'), b = words.lastIndexOf('}');
@@ -119,7 +120,11 @@ function readAnswer(raw, byNumber) {
   let confidence = Math.max(0, Math.min(100, Math.round(N(j.confidence)) || 0));
   if (!skill || !reply) confidence = Math.min(confidence, skill ? 40 : 0);      // no skill, or nothing to say: never sure
   if (!intent && !reply) return null;
-  return { intent, skill, confidence, reply: skill ? reply : '', person: one(j.person, 240) };
+  let person = one(j.person, 240);
+  // A stand-in a guardrail of the member's left in (guard.js: "[key 1]" where a password stood, which is never put back): the
+  // answer lacks what it stands for, so it is a person's to finish and never goes by itself
+  if (skill && HIDDEN.test(reply)) { confidence = Math.min(confidence, SURE.least - 1); person = person || Sx('SayAValueYourGuardrailsHideFromTheModelIsMissin7zyd', "A value your guardrails hide from the model is missing from the answer: put it in before you send it"); }
+  return { intent, skill, confidence, reply: skill ? reply : '', person };
 }
 // what a reading says where it has nothing to send
 const noReply = r => r.person ? r.person : r.skill ? Sx('SayTheSkillFitsAndNothingSureEnoughCanBeSaidFro9f06', "The skill {} fits, and nothing sure enough can be said from it.", one(r.skill.name, 120)) : Sx('SayNoSkillOfTheProjectAnswersThis7x28', "No skill of the project answers this.");
@@ -254,6 +259,16 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!me) return { signin: true };
     const list = await portfolio.genieStays(me, String(query.listing || ''));
     return { ok: true, loading: list === null || undefined, stays: list || [] };
+  }
+  // What Genie AI would be told of a property and a stay, for the member to see before they ask: the same lines, by the
+  // same tiers (portfolio.js genieTold), of what they themselves read. GET /api/genieai/facts?listing=&stay=
+  async function known(me, query = {}) {
+    if (!me) return { signin: true };
+    const lh = String(query.listing || '').replace(/^@/, ''), sh = String(query.stay || '').replace(/^@/, '');
+    if (!lh || !(await skills.projectsOf(me)).some(p => (p.listings || []).some(l => l.h === lh))) throw new Say(Sx('SayChooseAPropertyGenieIsOnFor8i9z', "Choose a property Genie is on for"));
+    const facts = await portfolio.genieFacts(me, { listing: lh, reservation: sh });
+    if (facts === null) return { ok: true, loading: true };
+    return { ok: true, text: factsText(facts), stay: facts.stay ? { booked: facts.stay.booked, phase: facts.stay.phase } : undefined };
   }
   // POST { do: 'ask', project, listing, stay, chat, text }: one turn of a chat, read as a guest's message would be
   const KEY = /^[a-f0-9]{12}$/;
@@ -421,6 +436,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     return k ? { reading: k.tag, state: st.state, current: st.message === f.row.tail, intent: k.intent, skill: k.skill, confidence: k.confidence, reply: k.skill ? k.reply : '', note: k.skill ? '' : k.reply } : null;
   }
 
-  return { page, stays, act, ask, setAuto, autoOf, count, heard, consider, ofThread, waitingFor, reading, readingsOf, users };
+  return { page, stays, known, act, ask, setAuto, autoOf, count, heard, consider, ofThread, waitingFor, reading, readingsOf, users };
 };
 Object.assign(module.exports, { BORN, MOST, SURE, FRESH, catalogue, relevance, rules, factsText, question, readAnswer, replyOf, sends });
