@@ -598,6 +598,14 @@ WANT.push(
   { handle: 'Unassigned', name: 'Unassigned', cover: 'far fa-circle-question', by: 'Shervin',
     bio: 'The reservations parked on a multi-unit, waiting for a unit. Reference @Unassigned in a loop: each run looks through its writer\'s reservations, reads each one parked on a multi-unit again from its PMS, places it under @Unassigned and asks the administrators of its project to assign it with a task; one given a unit since is taken off and its task finished.',
     under: [['Loops', 5]] },
+  // Duplicate Contacts (Shervin, 16 December 2026, 4:07 am): "create a new app called Duplicate Contacts ... all the users
+  // that share the same email or phone number. Every time the app loads, it would load 10 ... grouped together, either
+  // duplicated by phone number or email ... select the single user that has the most interactions and activity ... to
+  // merge everyone else into. I would review this group of 10, and one by one, I would adjust. Then I would click Submit
+  // ... Eventually, this app should show nothing, and then we just retire the app."
+  { handle: 'DuplicateContacts', name: 'Duplicate Contacts', cover: 'far fa-people-arrows', by: 'Shervin',
+    bio: 'Users that share an email address or a phone number, ten groups at a time. In each group the user with the most activity is kept and the others are merged into it, once an administrator has looked the group over and pressed Merge. It shows nothing when no two users share one.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps', 'SuperpowerOfIdeation'] },
   // Skills and Genie AI (Shervin, 16 December 2026, 1:44 am): "For Genie-activated properties, we want to create a new app
   // called Skills. The idea here is that every skill is basically a post that's referencing a skill ... When we identify a
   // certain post as a skill, essentially it means it's a foundational truth for the scope of that skill, depending on how
