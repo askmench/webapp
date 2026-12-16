@@ -19,6 +19,9 @@
 //   @Uneditable              a field that is shown and not changed here
 //   @HTMLInputTypes          how each data type is typed in: the value of the link that lists the type there
 //   @UniversalDynamicInputs  fields every user has
+//   @DataMenuApps            a field answered by checking apps: the site's default left menu (leftmenu.js checklist),
+//                            kept as the follows and blocks of the user whose profile it is, and changed by holders of
+//                            the superpower of Ideation alone (16 December 2026)
 //
 // Who reads and writes a profile: the user itself and administrators, as with the rest of the editor. A value is kept as
 // the earlier platform kept it, on the link, where the site shows it to the member and to administrators only. A choice
@@ -41,7 +44,7 @@ const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 const SECRETISH = /(secret|token|password|passcode|api ?key|\bauth\b|credential|private ?key|\bsid\b)/i;      // a field that reads like a credential is shown locked and its value is never sent, whoever asks
 const MOST = 400;                                              // the most options one choice offers, and the most fields one profile shows
 
-module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () => [], open = null, change = null, unique = async () => '' }) => {
+module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () => [], open = null, change = null, unique = async () => '', menu = null }) => {
   const { Say } = pub;
   class Ask extends Error { constructor(list) { super('ask'); this.list = list; } }      // a save that takes something back: asked once more before it is written
   const first = s => String(s || '').split('\n')[0].trim();
@@ -95,12 +98,20 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     const html = new Map((await under(HTML_TYPES)).map(x => [x.id, String(x.value || '').trim().toLowerCase()]));
     const most = Math.max(10, Math.min(MOST, N(((await under(DEFAULTS)).find(x => x.id === MAX_FIELDS) || {}).value) || MOST));
     const kept$ = new Set([...contact, ...kept].map(N));
+    const menuType = menu ? N(await menu.type().catch(() => 0)) || 0 : 0;      // @DataMenuApps: a field answered by checking apps
     const ready = [];
     for (const f of fields) {
       const ts = typed.filter(t => N(t.field) === f.id), t = ts.find(x => [SINGLE, MULTI].includes(N(x.type))) || ts[0];
       if (!t) continue;                                        // not placed under a data type: the ledger has not said how it is answered
       if (ready.length >= most) break;
       const type = N(t.type), choice = type === SINGLE || type === MULTI;
+      if (menuType && type === menuType) {                       // the apps of a left menu, each checked or not (leftmenu.js checklist)
+        const options = await menu.options(run, me, u, site).catch(e => { console.error('[profiles] the menu\'s apps were not read: ' + e.message); return null; });
+        if (!options) continue;
+        ready.push({ ...f, type: { id: type, handle: t.handle, name: t.name || t.handle }, kind: 'menu', multi: true, input: '', hint: '', required: false, locked: !me.admin, kept: false,
+          options, values: [], on: options.some(o => o.on), links: [] });
+        continue;
+      }
       if (!choice && !KNOWN.has(type)) continue;                 // a data type this code does not know how to ask for yet (survey() names them at the start)
       const input = /^(text|number|url|email|tel|date|time|datetime-local|month|color)$/.test(html.get(type) || '') ? html.get(type)
         : type === TYPE.decimal || type === TYPE.percent ? 'number' : type === TYPE.url ? 'url' : type === TYPE.email ? 'email' : type === TYPE.phone ? 'tel' : type === TYPE.date ? 'date' : 'text';
@@ -121,12 +132,12 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     }
     // what the others hold: the value on each link that places this user under the field
     const held = await run(`SELECT l.id, l.user_in AS field, l.value, l.creator FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = ANY($3) AND ${LIVE('l')} ORDER BY l.id`,
-      [id, ready.filter(f => f.kind !== 'choice').map(f => f.id), PLACED]);
+      [id, ready.filter(f => f.kind !== 'choice' && f.kind !== 'menu').map(f => f.id), PLACED]);
     // a user an import keeps (a listing, a booking, a guest): its values are what its connection wrote, shown to a reader
     // who may read that connection and to nobody else. Its profile is read here and changed in the PMS (apps/3900164.js profileOf)
     const fromPms = open ? await open(me, id, held.filter(h => h.value !== null && h.value !== '').map(h => ({ id: h.id, field: N(h.field), creator: N(h.creator), value: h.value }))).catch(e => { console.error('[profiles] what a connection keeps was not opened: ' + String(e && e.message).slice(0, 200)); return null; }) : null;
     const opened = (fromPms && fromPms.values) || new Map(), shut = (fromPms && fromPms.hidden) || new Set();
-    for (const f of ready) if (f.kind !== 'choice') {
+    for (const f of ready) if (f.kind !== 'choice' && f.kind !== 'menu') {
       const mine = held.filter(h => N(h.field) === f.id);
       f.on = mine.length > 0;
       f.values = mine.filter(h => f.kind === 'value' && String(h.value || '') !== '').map(h => { const o = f.kept ? null : opened.get(String(h.id));
@@ -189,9 +200,17 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     const id = N(u.id), now = await of(run, me, u, site), fields = new Map(now.profiles.flatMap(p => p.fields).map(f => [f.id, f]));
     const add = [], gone = [], lost = [];                      // links to write, links to void, and what the member is told is being taken back
     const toPms = [];                                          // what is changed of something a PMS keeps: sent there
+    const menus = [];                                          // a left menu's apps checked or not: written once nothing is left to ask
     for (const [key, got] of Object.entries(body.fields).slice(0, MOST)) {
       const f = fields.get(N(key));
       if (!f || f.locked || !got || typeof got !== 'object') continue;
+      if (f.kind === 'menu') {
+        const want = new Set((Array.isArray(got.options) ? got.options : []).map(N).filter(o => f.options.some(x => x.id === o)));
+        if (!want.size) throw new Say(Sx('SayNeedsAtLeastOneApp5wi9', "{} needs at least one app", f.name));
+        for (const o of f.options) if (o.on && !want.has(o.id)) lost.push(f.name + ': ' + o.name);      // an app taken out of the menu is asked about once more
+        menus.push({ f, want });
+        continue;
+      }
       if (f.kind === 'choice') {
         const want = new Set((Array.isArray(got.options) ? got.options : []).map(N).filter(o => f.options.some(x => x.id === o)));
         if (!f.multi && want.size > 1) throw new Say(Sx('SayTakesOneAnswer984o', "{} takes one answer", f.name));
@@ -231,7 +250,9 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     for (const a of add) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6, p_voids => $7)`, [site.id, me.id, INCLUDE, a.user_in, id, a.value, a.voids || null]);
     if (gone.length) await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [site.id, me.id, VOID, [...new Set(gone)]]);
     const sent = toPms.length && change ? await change(run, site, me, u, toPms) : 0;
-    return add.length + new Set(gone).size + sent;
+    let menued = 0;
+    for (const m of menus) menued += await menu.save(run, site, me, u, m.f.options, m.want);
+    return add.length + new Set(gone).size + sent + menued;
   }
 
   // What the ledger holds of all this, said once when the server starts: each profile, the dynamic users it is for, its

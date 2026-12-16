@@ -167,7 +167,7 @@
     });
     d.addEventListener('close', () => { dragEnd(); if (more) more.disconnect(); d.remove(); });
   }
-  document.addEventListener('click', e => { if (e.target.closest('[data-mymenu]')) { e.preventDefault(); menuEdit(); } });
+  document.addEventListener('click', e => { if (e.target.closest('[data-mymenu]')) { e.preventDefault(); if (ME && ME.ideation) menuEdit(); } });      // the cog is drawn for holders of Ideation alone (16 December 2026)
   // A new workspace: a user like any other, in the same window as a new user, written by the member who makes it and
   // placed under @workspace with its maker as its first member.
   function newWorkspace() {

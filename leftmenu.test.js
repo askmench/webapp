@@ -73,5 +73,61 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
     assert.ok(/leftMenu: \(await leftmenu\.list\(q\)/.test(server), 'the server sends the list with the ledger\'s words');
   });
 
+  // A site's Default Left Menu, checked in its profile (Shervin, 16 December 2026, 1:03 am): read from the site's follows and
+  // blocks, and saved as follows and blocks. A fake ledger: the list under @LeftMenu, the site's links, and what is written.
+  const FOLLOW = 30, BLOCK = 31, VOID = 44395, SITE = 500;
+  const ledger = (siteLinks) => {
+    const wrote = [];
+    const entries = [{ id: 5, handle: 'Search', name: 'Search', cover: '', about: '', value: null, born: 'search', members: false, gated: false },
+      { id: 6, handle: 'saved', name: 'Saved', cover: '', about: '', value: 'no bar', born: 'saved', members: true, gated: false },
+      { id: 8, handle: 'Loops', name: 'Loops', cover: '', about: '', value: 'follow', born: 'loops', members: true, gated: false },
+      { id: 90, handle: 'MyProfile', name: 'My Profile', cover: '', about: '', value: 'profile', born: 'myprofile', members: false, gated: false }];
+    const run = async (sql, params) => {
+      if (/min\(u\.id\)/.test(sql)) return params[0].map(h => ({ id: h === 'leftmenu' ? 77 : 78, born: h }));
+      if (/FROM mench\.links l JOIN mench\.users u ON u\.id = l\.user_out WHERE l\.user_in = \$1/.test(sql)) return entries;
+      if (/SELECT l\.id, l\.type, l\.user_in FROM mench\.links l WHERE l\.user_out = \$1/.test(sql)) { assert.strictEqual(params[0], SITE); return siteLinks.filter(l => params[1].includes(l.type) && params[2].includes(l.user_in)); }
+      if (/coalesce\(max\(num\), 0\) AS n/.test(sql)) return [{ n: 4 }];
+      if (/p_voids => x\.id/.test(sql)) { wrote.push({ voids: params[3].slice(), type: params[2], by: params[1] }); return [{ count: params[3].length }]; }
+      if (/mench\.append/.test(sql)) { wrote.push({ type: params[2], app: params[3], site: params[4], num: params[5], by: params[1], domain: params[0] }); return [{}]; }
+      throw new Error('a question this test does not expect: ' + sql.slice(0, 80));
+    };
+    return { run, wrote };
+  };
+  const offered = [5, 6, 8, 9, 10, 11].map(id => ({ id, born: 'a' + id, handle: { 5: 'Search', 6: 'saved', 8: 'Loops', 9: 'Listings', 10: 'Payroll', 11: 'Credentials' }[id], name: { 5: 'Search', 6: 'Saved', 8: 'Loops', 9: 'Listings', 10: 'Payroll', 11: 'Credentials' }[id], cover: '', about: '' }));
+  // the site blocks Saved, follows Payroll then Listings
+  const links = [{ id: 100, type: BLOCK, user_in: 6 }, { id: 101, type: FOLLOW, user_in: 10 }, { id: 102, type: FOLLOW, user_in: 9 }];
+
+  await test('a site\'s Default Left Menu: what its menu shows is checked, in the order the menu draws it, the rest after it A to Z', async () => {
+    const { run } = ledger(links);
+    const got = await menu.checklist(run, SITE, offered, { follow: FOLLOW, block: BLOCK });
+    assert.deepStrictEqual(got.map(o => [o.name, o.on]), [['Search', true], ['Payroll', true], ['Listings', true], ['Credentials', false], ['Loops', false], ['Saved', false]]);
+    assert.deepStrictEqual(got.find(o => o.name === 'Saved'), { ...got.find(o => o.name === 'Saved'), everyone: true, blocks: ['100'], follows: [] }, 'an entry of everyone\'s menu, left out by a block');
+    assert.strictEqual(got.find(o => o.name === 'Loops').everyone, false, 'an entry had by following is not everyone\'s');
+    assert.ok(!got.some(o => o.name === 'My Profile'), 'only the apps offered are listed');
+  });
+
+  await test('saving it writes only what changed: a follow, a block, or one voided, from the site\'s user, by whoever saved', async () => {
+    const { run, wrote } = ledger(links), opts = await menu.checklist(run, SITE, offered, { follow: FOLLOW, block: BLOCK });
+    // checked now: Search, Saved, Loops, Listings. So Saved comes back (its block voided), Loops is followed, Payroll is followed no more
+    const n = await menu.setChecklist(run, { domain: 1, by: 7, siteId: SITE, options: opts, want: new Set([5, 6, 8, 9]), follow: FOLLOW, block: BLOCK, voids: VOID });
+    assert.deepStrictEqual(wrote.map(w => w.voids ? { ...w, voids: w.voids.slice().sort() } : w), [{ type: FOLLOW, app: 8, site: SITE, num: 5, by: 7, domain: 1 }, { voids: ['100', '101'], type: VOID, by: 7 }]);      // voided in the order of their ids, as the SQL writes them
+    assert.strictEqual(n, 3);
+    // Search taken out of the site's menu: it is everyone's, so the site blocks it; Credentials checked: followed
+    const two = ledger(links), opts2 = await menu.checklist(two.run, SITE, offered, { follow: FOLLOW, block: BLOCK });
+    await menu.setChecklist(two.run, { domain: 1, by: 7, siteId: SITE, options: opts2, want: new Set([9, 10, 11]), follow: FOLLOW, block: BLOCK, voids: VOID });
+    assert.deepStrictEqual(two.wrote.map(w => w.voids ? 'void ' + w.voids : (w.type === BLOCK ? 'block ' : 'follow ') + w.app), ['block 5', 'follow 11']);
+    // nothing changed, nothing written
+    const three = ledger(links), opts3 = await menu.checklist(three.run, SITE, offered, { follow: FOLLOW, block: BLOCK });
+    assert.strictEqual(await menu.setChecklist(three.run, { domain: 1, by: 7, siteId: SITE, options: opts3, want: new Set(opts3.filter(o => o.on).map(o => o.id)), follow: FOLLOW, block: BLOCK, voids: VOID }), 0);
+    assert.deepStrictEqual(three.wrote, []);
+  });
+
+  await test('the field and its data type are users the ledger is asked to hold, under Website Settings, Form Settings and Data Types', async () => {
+    const [type, field] = menu.SITE_SPEC.users;
+    assert.deepStrictEqual([type.handle, type.under], ['DataMenuApps', [[4592]]]);
+    assert.deepStrictEqual([field.handle, field.name, field.under], ['DefaultLeftMenu', 'Default Left Menu', [[42775], [42179], ['DataMenuApps']]]);
+    assert.strictEqual(menu.MENU_TYPE, type.handle);
+  });
+
   console.log(process.exitCode ? 'leftmenu: some tests FAILED' : 'leftmenu: all ' + passed + ' tests passed');
 })();

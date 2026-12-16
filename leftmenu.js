@@ -128,4 +128,63 @@ async function adopt(pool, { domain, creator, sites, app, follow, by = 'Shervin'
 // 15 December 2026, 8:04 am: Custom Fields, "pin this new app to the left menu of TalkToGenie".
 const SITE_MENUS = [{ host: 'talktogenie.ai', follow: ['Listings', 'Reservations', 'Loops', 'GenieBilling', 'Workspaces', 'Credentials', 'MultiCalendar', 'Licenses', 'Payroll', 'TaskMapper', 'CustomFields'], block: ['saved'] }];
 
-module.exports = { LIST, OWN, BASE, TAIL, REVALUE, ADOPT, SITE_MENUS, spec, says, list, adopt };
+/* A site's default menu, checked in its own profile (Shervin, 16 December 2026, 1:03 am: "I am shown all the available
+   apps for the left menu for a given domain, and I would only check mark those that I want for it to show up for that
+   domain. When I save that dynamic profile, you should effectively save those default menu or main left menu options
+   for that domain, so that anyone who loads that domain, by default, sees those unless they customize it themselves").
+
+   It is a field of the site's profile, Website Settings: @DefaultLeftMenu, whose data type @DataMenuApps says it is
+   answered by checking apps. What it holds is nothing new: it is what the site's user follows and blocks, as the menu
+   has read them since 10 December (server.js menuOf, SITE_MENUS above). An entry of everyone's menu (no word on the
+   link that places it under @LeftMenu) is checked unless the site blocks it; any other app is checked when the site
+   follows it. Saving writes only what changed, from the site's user, by whoever saved: a follow or a block written, or
+   one voided. So what was set on the ledger by hand, or by SITE_MENUS, is what the checklist shows, and the other way round. */
+const SITE_SPEC = { users: [
+  { handle: 'DataMenuApps', name: 'Menu Apps', cover: 'far fa-list-check', under: [[4592]],      // @DataTypes
+    bio: 'A data type: the field lists every app a left menu can show, one line each, with a box to check. What is checked is in the menu. It is kept as the follows and blocks of the user whose profile it is: following an app adds it, blocking one of everyone\'s menu leaves it out.' },
+  { handle: 'DefaultLeftMenu', name: 'Default Left Menu', cover: 'far fa-bars', under: [[42775], [42179], ['DataMenuApps']],      // @WebsiteSettings (the profile of every site), @FormSettings (a field), its data type
+    bio: 'The apps in the left menu of everyone who opens this site, until a member makes a menu of their own. Check the ones the site shows, and save. Kept as the site\'s follows and blocks on the ledger.' }],
+  place: [] };
+const MENU_TYPE = 'DataMenuApps';
+// The checklist: every app `offered` (server.js menuOffer: [{ id, born, handle, name, cover, about }]) with whether the
+// site's menu shows it now, in the order the menu draws them (the ledger's list, then what the site follows beyond it),
+// then the others A to Z. Each carries the links that say so, for saving.
+async function checklist(run, siteId, offered, { follow, block }) {
+  const entries = await list(run), at = new Map(entries.map((e, i) => [e.id, i]));
+  const everyone = new Set(entries.filter(e => !e.says.follow && !e.says.site && !e.says.profile && !e.says.button && !e.says.fold && !e.says.foot).map(e => e.id));
+  const ids = [...new Set(offered.map(a => N(a.id)))];
+  const links = ids.length ? await run(`SELECT l.id, l.type, l.user_in FROM mench.links l WHERE l.user_out = $1 AND l.type = ANY($2::bigint[]) AND l.user_in = ANY($3::bigint[]) AND ${LIVE('l')} ORDER BY l.id`, [N(siteId), [follow, block], ids]) : [];
+  const seen = new Set(), out = [];
+  for (const a of offered) {
+    const id = N(a.id); if (seen.has(id)) continue; seen.add(id);
+    const mine = links.filter(l => N(l.user_in) === id), follows = mine.filter(l => N(l.type) === follow), blocks = mine.filter(l => N(l.type) === block), all = everyone.has(id);
+    out.push({ id, born: a.born, handle: a.handle, name: a.name || a.handle, cover: a.cover || '', about: a.about || '', everyone: all,
+      follows: follows.map(l => String(l.id)), blocks: blocks.map(l => String(l.id)), since: follows.length ? N(follows[0].id) : 0, on: !blocks.length && (all || follows.length > 0) });
+  }
+  const rank = o => !o.on ? 3e15 : at.has(o.id) ? at.get(o.id) : 1e9 + o.since;
+  return out.sort((x, y) => rank(x) - rank(y) || String(x.name).localeCompare(String(y.name)));
+}
+// Saving the checklist, inside the transaction that saves the profile. `options`: what checklist() read; `want`: the ids
+// checked. Each follow or block is written as adopt() writes one (last among the app's followers), by `by`, from the
+// site's user; a link given up is voided. The number of chains written.
+async function setChecklist(run, { domain, by, siteId, options, want, follow, block, voids }) {
+  let made = 0;
+  const link = async (type, app) => {
+    const [{ n }] = await run(`SELECT coalesce(max(num), 0) AS n FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [app, [follow, INCLUDE]]);
+    await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6)`, [N(domain), N(by), type, app, N(siteId), N(n) + 1]);
+    made++;
+  };
+  const gone = [];
+  for (const o of options) {
+    const on = want.has(o.id);
+    if (on === o.on) continue;
+    if (on) { gone.push(...o.blocks); if (!o.everyone && !o.follows.length) await link(follow, o.id); }      // a block given up; an app that is in no menu by itself, followed
+    else if (o.everyone) await link(block, o.id);                                                             // left out of everyone's menu here
+    else gone.push(...o.follows);                                                                             // followed no more
+  }
+  const ids = [...new Set(gone)];
+  if (ids.length) await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [N(domain), N(by), N(voids), ids]);
+  return made + ids.length;
+}
+
+module.exports = { LIST, OWN, BASE, TAIL, REVALUE, ADOPT, SITE_MENUS, SITE_SPEC, MENU_TYPE, spec, says, list, adopt, checklist, setChecklist };

@@ -1971,6 +1971,20 @@ body.lit .railtools button { color: inherit; opacity: .9; }
 .dpo input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 .dpo input:disabled + span { opacity: .55; cursor: default; }
 .dpf .field[disabled] { background: var(--soft); color: var(--muted); }
+/* a site's Default Left Menu, in its profile: one app a line, with a box to check, two columns, in a box that scrolls (16 December 2026) */
+.dpmenu { display: grid; gap: 6px; min-width: 0; }
+.dpmc { margin: 0; font-size: 12.5px; }
+.dpml { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; max-height: 340px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; border: 1px solid var(--line); border-radius: 10px; }
+.dpmi { display: flex; align-items: center; gap: 8px; min-width: 0; height: 30px; padding: 0 8px; border-radius: 6px; cursor: pointer; font-size: 13.5px; }
+.dpmi:hover { background: var(--hover); }
+.dpmi input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+.dpmi input:disabled { cursor: default; }
+.dpmi:has(input:disabled) { cursor: default; opacity: .7; }
+.dpmic { flex: none; width: 18px; display: grid; place-items: center; color: var(--muted); }
+.dpmic .ic, .dpmic i { width: 14px; height: 14px; font-size: 14px; }
+.dpmic img, .dpmic .cvi, .dpmic .av { width: 16px; height: 16px; border-radius: 4px; font-size: 9px; }
+.dpmn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 690px) { .dpml { grid-template-columns: minmax(0, 1fr); max-height: 46dvh; } }
 .dpta { resize: none; min-height: 44px; line-height: 1.45; overflow: auto; display: block; width: 100%; }
 /* a workspace's row in the tasks menu stays inside its column: the link takes what the ⋯ leaves, the name ends in … */
 .tside { min-width: 0; }
