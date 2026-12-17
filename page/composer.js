@@ -6,33 +6,39 @@
   // own, which limits the post and leaves it to its author (and to anyone else it names with ;@). It is shut whenever the
   // post carries any limit (the writer named, or any other user or post that limits who reads it), as the preview of the
   // post finds them, and its hover says which. Opened, it takes away every line that is only limits.
+  // Since 17 December 2026 (1:51 pm: "Right underneath upload, you can tuck in the locked, locked to you. Once they click
+  // that, it would lock it to them by referencing it") it is a line of the plus menu, Locked to you, ticked while the post
+  // is locked: lockSync works out whether it is whether or not the menu is open, and draws the line when it is.
   const privLine = () => ';@' + (ME ? ME.handle : '');
   const privOn = text => !!ME && String(text || '').split('\n').some(l => l.trim().toLowerCase() === privLine().toLowerCase());
   let lockSeen = [];                                        // the limits the last preview found: { mark, type }
   const limitIn = (text, mark) => new RegExp('(^|[\\s(\\[{"\'])' + mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])', 'i').test(text);
   function lockSync(text) {
-    const b = document.querySelector('[data-private]'); if (!b) return false;
+    const b = document.querySelector('#wdrop [data-private]');
     const mine = privLine().toLowerCase(), by = lockSeen.filter(x => limitIn(text, x.mark));
     if (privOn(text) && !by.some(x => x.mark.toLowerCase() === mine)) by.unshift({ mark: privLine(), type: '' });
     const on = by.length > 0, others = by.filter(x => x.mark.toLowerCase() !== mine);
     const list = xs => xs.length < 2 ? xs[0] : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
     const why = !on ? lockSay(false) : !others.length ? Tx('SayLockedToYouOnlyYouCanReadItPressToUnlockIt9b36', "Locked to you ({}): only you can read it. Press to unlock it.", privLine())
       : Tx('SayLockedByOnlyYouAndWhoeverCanReadItPressToUnl8m62', "Locked by {}: only you and whoever {} can read it. Press to unlock it.", (list(by.map(x => x.mark + (x.type ? ' (' + x.type + ')' : '')))), (by.length === 1 ? 'it names' : 'these name'));
-    b.setAttribute('aria-pressed', String(on)); b.title = why; b.setAttribute('aria-label', why);
-    if (b.dataset.on !== String(on)) { b.dataset.on = String(on); b.innerHTML = icon(on ? 'lock' : 'unlock'); }
+    if (b) { b.setAttribute('aria-checked', String(on)); b.title = why; b.classList.toggle('on', on);
+      const m = b.querySelector('.wsel'), ic = b.querySelector('.wic'); if (m) m.hidden = !on;
+      if (ic && b.dataset.on !== String(on)) { b.dataset.on = String(on); ic.innerHTML = icon(on ? 'lock' : 'unlock'); } }
     return on;
   }
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-private]'), ta = b && $('ta');
+    const b = e.target.closest('#wdrop [data-private]'), ta = b && $('ta');
     if (!ta) return;
     e.preventDefault();
-    if (b.getAttribute('aria-pressed') === 'true') {
+    const was = lockSync(ta.value);
+    if (was) {
       // unlocking: every line that holds limits and nothing else goes
       const marks = new Set([privLine(), ...lockSeen.map(x => x.mark)].map(x => x.toLowerCase()));
       ta.value = ta.value.split('\n').filter(l => { const w = l.trim().toLowerCase().split(/\s+/).filter(Boolean); return !w.length || !w.every(x => marks.has(x)); }).join('\n').replace(/\n+$/, '');
     } else ta.value = ta.value.replace(/\s+$/, '') + (ta.value.trim() ? '\n' : '') + privLine();
     draft.text = ta.value; grow(ta); planSoon(); lockSync(ta.value); clearTimeout(sg.timer); closeSug(); if (ta.form.dataset.named === '1') { const f = ta.form, box = $('tag'); f.dataset.named = ''; $('naming').hidden = true; if (box.value === f.dataset.auto) { box.value = ''; draft.hashtag = ''; } const p = $('pub'); p.textContent = pubWord(); p.disabled = false; } ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);      // not an input event: no list of names opens over the bar
-    if (lockSync(ta.value) && b.getAttribute('aria-pressed') === 'true' && !privOn(ta.value) && e.isTrusted !== false) {
+    aiSync();                                                // what the buttons of the bar say follows, as after any change of the words
+    if (lockSync(ta.value) && was && !privOn(ta.value) && e.isTrusted !== false) {
       const left = lockSeen.filter(x => limitIn(ta.value, x.mark)).map(x => x.mark);
       if (left.length) toast(Tx('SayStillLockedInsideALineTakeOutToUnlockIt5q77', "Still locked: {} {} inside a line. Take {} out to unlock it.", left.join(', '), (left.length === 1 ? Tx('SayIs3rzp', "is") : Tx('SayAre90sa', "are")), (left.length === 1 ? Tx('SayIt0208', "it") : Tx('SayThem5n8j', "them"))));
     }
@@ -47,15 +53,17 @@
       + '<div class="pollin" id="pollin">' + pollIn() + '</div>'
       + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
       + '<div class="plan" id="plan" aria-live="polite"></div><p class="err" data-msg role="alert"></p>'
+      // above the bar: the settings of a form the post references, then the options of an AI reply it asks for. They open as a
+      // reply is chosen in the bar's Reply menu, which stays where it is under the bar (writing.js, wkeep)
+      + '<div class="wsets" id="wsets" hidden></div><div class="wsets" id="wsai" hidden></div>'
       + '<div class="row">'
-      // a photo or a video: the button carries the ledger's name and picture for an upload
-      + (SITE.uploads ? '<button type="button" class="ins up" data-upload aria-label="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '" title="' + esc(W('FileUpload')) + '">' + pic('FileUpload', 'image') + '</button>'
-        + '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
-      + refBtns()      // @, #, the form builder and the AI apps: each opens its own short menu under itself (Shervin, 9 December)
-      + '<button type="button" class="ins emob" data-emoji aria-expanded="false" aria-controls="emo" aria-label="' + Hx('SayEmoji', "Emoji") + '" title="' + Hx('SayEmoji', "Emoji") + '">' + icon('face-smile') + '</button>'
-      + privBtn('data-private', privOn(draft.text))      // private: a ;@ line for the writer, so the post is limited and only they (and whoever else it names with ;@) read it
+      // The bar (Shervin, 17 December 2026, 1:51 pm): a plus that holds what is added to a post (an upload, the lock, a link to
+      // a user, a link to a post, an emoji), then the replies the post asks for, then its project (writing.js, barBtns).
+      // The file chooser of an upload stays here, unseen: the Upload line of the plus menu opens it.
+      + (SITE.uploads ? '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
+      + barBtns()
       + '<button class="btn" id="pub">' + (draft.edit ? Hx('SaySave', "Save") : draft.reply ? esc(W('PublicReply')) : Hx('SayPublish', "Publish")) + '</button></div>'
-      + '<div class="wdrop" id="wdrop" role="menu" hidden></div><div class="wsets" id="wsets" hidden></div>'
+      + '<div class="wdrop" id="wdrop" role="menu" hidden></div>'      // under the bar: the menu that is open
       // a new post is named when it is done: its hashtag comes up under this row at the first press of Publish, and what its writer's AI suggests for it
       + (draft.edit ? '<div class="naming" id="naming" hidden><div class="refs" id="refs"></div></div>' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="tagai" id="tagai" aria-live="polite"></div><div class="refs" id="refs"></div></div>')      // an edit is read for the users it names too (readEdit)
       + '<div class="emo" id="emo" hidden></div></div></div></form>';
@@ -236,7 +244,7 @@
     let d = $('wr');
     if (!d) {
       d = document.createElement('dialog'); d.id = 'wr'; d.className = 'dlg wr'; document.body.appendChild(d);
-      d.addEventListener('close', () => { d.innerHTML = ''; delete d.dataset.app; });
+      d.addEventListener('close', () => { wfree(); if (wanchor.ro) { wanchor.ro.disconnect(); wanchor.ro = null; } d.innerHTML = ''; delete d.dataset.app; d.style.marginTop = ''; d.style.marginBottom = ''; d.style.height = ''; });      // (a window held in place for an open menu is centred again the next time)
       // closed by its X (or Escape), never by a press beside it; with words not yet published or saved, it asks first (Shervin, 9 December)
       const leave = async () => {
         const ta = $('ta'), now = ta ? ta.value : '', changed = draft.edit ? now !== (d.dataset.was || '') : !!now.trim() || !!draft.poll;
@@ -255,9 +263,11 @@
     d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>' + composeForm();
     if (!d.open) d.showModal();
     const ta = $('ta'); grow(ta); ta.focus(); const at = o.atStart ? 0 : ta.value.length; ta.setSelectionRange(at, at); plan();
-    if (ME && (LEDGER.lists || {}).projects) projData();      // the member's projects, for the Projects menu
-    refData();      // the marks the @ and # menus list, read while the member starts to write, so those menus open at once
-    
+    pickSync(aiRefs(ta.value));      // what Reply and Project say, where the words reference some already (a post being changed)
+    wwatch();                        // the bar is kept where it is while one of its menus is open, and in view while its writer works from it (writing.js)
+    if (ME && (LEDGER.lists || {}).projects) projData().then(projSlot, () => {});      // the member's projects: the Project button is theirs who has one
+    refData();      // the kinds of link the plus menu lists, read while the member starts to write, so they open at once
+
   }
   document.addEventListener('click', e => {
     const r = e.target.closest('[data-reply-to]'), nu = e.target.closest('[data-newuser]');

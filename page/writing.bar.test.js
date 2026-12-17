@@ -1,0 +1,113 @@
+// The bar of the writing window (Shervin, 17 December 2026, 1:51 pm): a plus that holds what is added to a post, then Reply,
+// then Project. What he asked for is read from the page's own code here, so a later change that puts a button back in the
+// row, changes the order of the plus menu's lines, or lists the AI commands in a menu again is caught at the next push.
+// The window itself is tried in a browser (the notes of that day say how); this needs none. Run: node page/writing.bar.test.js
+// What Mench is, in full: https://mench.com/about
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const writing = read('page/writing.js'), composer = read('page/composer.js'), typing = read('page/typing.js'), emoji = read('page/emoji.js'), server = read('server.js'), css = read('web/styles.css');
+let passed = 0;
+const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
+// one statement of the page that begins with these words, up to the line that ends it
+const piece = (src, head, end = ';\n') => { const i = src.indexOf(head); assert.ok(i >= 0, 'not found in the page: ' + head); return src.slice(i, src.indexOf(end, i) + end.length); };
+const order = (src, marks) => marks.map(m => { const i = src.indexOf(m); assert.ok(i >= 0, 'not there: ' + m); return i; });
+const rising = list => list.every((x, i) => i === 0 || x > list[i - 1]);
+
+test('the row holds the bar and Publish, and nothing else to press', () => {
+  const row = piece(composer, "+ '<div class=\"row\">'", "</button></div>'");
+  assert.ok(row.includes('+ barBtns()'), 'the row no longer draws the bar');
+  assert.strictEqual((row.match(/<button/g) || []).length, 1, 'a button was put back into the row beside the bar: only Publish stands there');
+  assert.ok(/<input type="file" id="upfile"[^>]* hidden>/.test(row), 'the file chooser an upload opens is gone, or is shown');
+  for (const gone of ['data-upload', 'data-emoji', 'data-private', 'privBtn(', 'refBtns(']) assert.ok(!row.includes(gone), gone + ' is in the row again: it is a line of the plus menu');
+});
+
+test('the bar is the plus, then Reply, then Project', () => {
+  const bar = piece(writing, 'const barBtns = () =>');
+  assert.ok(rising(order(bar, ['data-wdrop="add"', 'replyBtn()', 'id="wprojslot"', 'projBtn()'])), 'the three are no longer in that order');
+  assert.ok(bar.includes("icon('plus')"), 'the plus no longer wears a plus');
+  const pick = piece(writing, 'const wpick = (kind, id, word, tip) =>');
+  assert.ok(pick.includes("icon('chevron-down')") && !/coverIcon|wic\(|pic\(/.test(pick), 'Reply and Project say a word beside a downwards arrow, with no picture');
+  assert.ok(/const projBtn = \(\) => ME && proj\.list && proj\.list\.length \?/.test(writing), 'Project is shown to a member who is in no project');
+});
+
+test('the plus menu is five lines in his order: an upload, the lock, to a user, to a post, an emoji', () => {
+  const menu = piece(writing, 'const addMenu = () =>');
+  assert.ok(rising(order(menu, ['data-upload', 'data-private', "wsubOf('user'", "wsubOf('post'", 'data-emoji'])), 'the lines of the plus menu changed their order');
+  assert.ok(/\(SITE\.uploads \? wline\('data-upload/.test(menu), 'Upload is offered where the site keeps no files');
+  assert.ok(menu.includes('role="menuitemcheckbox"') && menu.includes('"Locked to you"'), 'the lock is no longer a line that is ticked');
+  const sub = piece(writing, 'const wsubOf = (kind, name) =>');
+  assert.ok(sub.includes('aria-haspopup="true"') && sub.includes('aria-expanded="false"') && sub.includes('class="wsub"'), 'a link no longer opens a second level');
+});
+
+test('a second level opens on the pointer resting on its line, and on a press; one at a time', () => {
+  assert.ok(/addEventListener\('mouseover', e => \{\s+if \(!e\.target\.closest \|\| !window\.matchMedia\('\(hover: hover\)'\)\.matches\) return;/.test(writing), 'resting on a line opens nothing any more');
+  assert.ok(writing.includes("return subOpen(par.getAttribute('aria-expanded') === 'true' ? '' : par.dataset.wsub, e.detail === 0);"), 'a press no longer opens and closes a second level');
+  const open = piece(writing, 'async function subOpen(kind, focus) {', '\n  }\n');
+  assert.ok(/if \(list && !on\) list\.hidden = true;/.test(open), 'two second levels can be open at once');
+  assert.ok(open.includes("k.key === (kind === 'user' ? 'mentions' : 'ideas')"), 'the kinds of link are no longer the ledger\'s own');
+});
+
+test('the lock is the writer referenced with a limit, ticked while the post is locked', () => {
+  assert.ok(composer.includes("const privLine = () => ';@' + (ME ? ME.handle : '');"));
+  const sync = piece(composer, 'function lockSync(text) {', '\n  }\n');
+  assert.ok(sync.includes("b.setAttribute('aria-checked', String(on))") && sync.includes('m.hidden = !on'), 'the line no longer says whether the post is locked');
+  assert.ok(writing.includes("if (item.matches('[data-private]')) return;"), 'the menu closes when the lock is pressed: its tick is not seen');
+});
+
+test('the emoji list opens from its line, and closes by a button of its own', () => {
+  assert.ok(emoji.includes("if (open) { e.preventDefault(); refShut(); return emojiOpen(open); }"));
+  assert.ok(emoji.includes('data-emojix') && emoji.includes("if (e.target.closest('[data-emojix]'))"), 'the emoji list has no way to close since its button left the row');
+});
+
+test('Reply is two lists side by side: the forms on the left, the AI apps with their versions on the right', () => {
+  const menu = piece(writing, 'function replyMenu() {', '\n  }\n');
+  assert.ok(menu.includes('<div class="wcols">\' + forms + ai + \'</div>'), 'the two lists are no longer side by side, people first');
+  assert.ok(/const forms = L\.forms && L\.forms\.items\.length \? wcol\(L\.forms, /.test(menu), 'the left is no longer headed by the name the ledger gives the list of forms');
+  assert.ok(menu.includes('"AI Replies"') && menu.includes('data-gopen') && menu.includes('class="gsub"'), 'the right is no longer the AI apps, each opening its versions');
+  assert.ok(!/commands/i.test(menu) && !writing.includes('const wcmds'), 'the AI commands are a list of the menu again: they are the options of an AI reply');
+  assert.ok(/\.wdrop \.wcols \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\); \}/.test(css), 'the stylesheet no longer sets two lists side by side');
+});
+
+test('the list of forms is named Human Replies on the ledger, as him', () => {
+  assert.ok(server.includes("['FormBuilder', 'Form Builder', 'Human Replies', 'Shervin']"), 'the list of forms is no longer renamed at a start');
+});
+
+test('what is chosen is said on the buttons: replies with commas between, a project by its name', () => {
+  const sync = piece(writing, 'function pickSync(on) {', '\n  }\n');
+  assert.ok(sync.includes("names.join(', ')") && sync.includes("[...pickedOf(formsOf(), on), ...pickedOf(aiEntries(), on)]"), 'Reply no longer says the forms and the AI the post references');
+  assert.ok(sync.includes("say('wprojl', pickedOf(proj.list || [], on)"), 'Project no longer says the project the post references');
+  // the one rule that needs nothing of the page: the names of what the words reference, in the list's own order, whatever the case
+  const pickedOf = new Function('return ' + /const pickedOf = ([^\n]+);\n/.exec(writing)[1])();
+  const list = [{ handle: 'SingleChoice', name: 'Single Choice' }, { handle: 'ChatGPT', name: 'ChatGPT' }, { handle: 'Claude', name: '' }];
+  assert.deepStrictEqual(pickedOf(list, new Set(['claude', 'singlechoice'])), ['Single Choice', 'Claude']);
+  assert.deepStrictEqual(pickedOf(list, new Set()), []);
+  assert.ok(writing.includes('setsSync(on, ta.value); aiSetsSync(on); choiceSync(on); pickSync(on); };'), 'the buttons no longer follow the words as they change');
+});
+
+test('a reply pressed in the menu is a form or an AI; a project is one of them only', () => {
+  assert.ok(typing.includes("if (whole.closest('#wdrop[data-kind=\"reply\"]')) { if (whole.dataset.wform) formPick(whole); else aiPick(whole); }"));
+  const pick = piece(writing, 'function projPick(b) {', '\n  }\n');
+  assert.ok(pick.includes('if (others.length) refTake(others);') && pick.includes('refShut();'), 'a second project no longer takes the place of the first, or the menu stays open');
+});
+
+test('the AI commands are the options of an AI reply: offered once the post asks an AI, read as a form\'s settings are', () => {
+  const pick = piece(writing, 'async function aiPick(b) {', '\n  }\n');
+  assert.strictEqual((pick.match(/insLine\('@' \+ h\); aiSets\(\);/g) || []).length, 2, 'an AI chosen no longer opens its options');
+  const sets = piece(writing, 'function aiSets() {', '\n  }\n');
+  assert.ok(sets.includes('list.map(x => wsetRow(x, true))') && sets.includes('class="wsval"'), 'the options are no longer drawn as a form\'s settings are, with a place to ask for a value');
+  assert.ok(writing.includes("if (!asksAI(on)) { box.hidden = true;"), 'the options stay when the post asks no AI any more');
+  assert.ok(writing.includes("const setsIn = box => !box ? [] : box.id === 'wsai' ? aiSetsOf() : setsOf(box.dataset.form);"), 'a press on an option no longer finds it');
+  const served = piece(server, 'async function formSettings() {', '\n}\n');
+  assert.ok(served.includes('ai.commandsId()') && served.includes('settingsMemo.data = { forms, ai: asked };') && /dl\.user_out = s\.id[\s\S]*AS kind\s+FROM mench\.links fl/.test(served), 'the server no longer reads the AI commands with the data type each is placed under');
+  assert.ok(rising(order(composer, ['id="wsets"', 'id="wsai"', "'<div class=\"row\">'", 'id="wdrop"'])), 'the panels no longer stand above the bar, a form\'s settings first, with the open menu under the bar');
+});
+
+test('the bar keeps its place while a menu is open', () => {
+  const keep = piece(writing, 'function wkeep(how, show) {', '\n  }\n');
+  for (const part of ["how === 'open'", "how === 'grow'", 'd.scrollTop += slip', "d.style.marginTop", "d.style.height"]) assert.ok(keep.includes(part), 'the place of the bar is no longer kept: ' + part);
+  assert.ok(writing.includes("if (!b.hidden) wkeep(); else if (wbar.near) wbarSeen();"), 'what is added above the bar is no longer watched for');
+  assert.ok(composer.includes('wwatch();') && /d\.addEventListener\('close', \(\) => \{ wfree\(\);/.test(composer), 'the window is not watched as it opens, or is left held as it closes');
+});
+
+console.log('writing.bar: ' + passed + ' tests passed');

@@ -287,7 +287,10 @@ async function aiList() {
 // Each step writes only what is not so yet.
 async function formTypesSetRight() {
   const log = line => console.log('[forms] ' + line), base = { domain: HOME.id, creator: HOME.id, log };
-  await registry.rename(pool, { ...base, names: [['start', 'Start', 'Start Form', 'Shervin'], ['Event', 'Event', 'Event RSVP', 'Shervin']] });
+  // (17 December 2026, 1:51 pm: "You're going to rename forms to 'human replies', and forms are basically ways to collect
+  // human replies": the list of forms itself, which the writing window heads the left side of its Reply menu with. Its
+  // handle and its description stay as they are.)
+  const named = await registry.rename(pool, { ...base, names: [['start', 'Start', 'Start Form', 'Shervin'], ['Event', 'Event', 'Event RSVP', 'Shervin'], ['FormBuilder', 'Form Builder', 'Human Replies', 'Shervin']] });
   // (1:32 pm: "Remove the poll functionality ... still have the poll functionality, but in the form of single choice or
   // multiple choice": @Poll leaves the list of forms too; a post that references it already keeps its votes)
   const off = await registry.unlist(pool, { ...base, lists: [['PostType', ['TextUpload', 'ViewPerStart', 'Poll'], 'Shervin']] });
@@ -298,7 +301,7 @@ async function formTypesSetRight() {
     made = await registry.model(pool, { ...base, spec: { users: [], place: [[FORM_SETTINGS, Number(per), null], ...forms.filter(f => Number(f.id) !== Number(per)).map(f => [Number(f.id), Number(per), null])] } });
     if (made.links) log('@ViewPerStart is a setting of ' + (made.links - 1 < 0 ? 0 : made.links) + ' placements: under the settings of forms and under each form');
   }
-  if (off.length || made.links) { lists.clear(); settingsMemo.key = null; beat.at = 0; }
+  if (off.length || made.links || named.length) { lists.clear(); settingsMemo.key = null; beat.at = 0; }
 }
 // The settings of each form, read from the ledger: a user placed under a form (a user under @PostType) that is also placed
 // under @FormSettings (user 42179) is a setting of that form, in the order the form lists them. What a setting takes is the
@@ -1807,7 +1810,21 @@ async function formSettings() {
     list.push({ handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about || '', says: r.says ? String(r.says).slice(0, 200) : undefined,
       kind: k ? { handle: k.handle, name: k.name, sample: k.sample } : undefined });
   }
-  settingsMemo.key = key; settingsMemo.data = { forms };
+  // The options of an AI reply (Shervin, 17 December 2026, 1:51 pm: "The AI commands need to be reformatted so it becomes in
+  // the form of a dynamic profile, and it gets suggested after a user selects an AI app ... in the same way that the form
+  // settings become available if they select that form"). They are the users the ledger places under @AICommands, in its
+  // order, each read as a form's setting is: one placed under a data type takes a value of that type, one under none is a
+  // switch, on when it is referenced. The writing window offers them once a post asks an AI app.
+  const cid = await ai.commandsId().catch(() => 0);
+  const cmds = cid ? await q(`SELECT s.id, s.handle, s.name, coalesce(s.cover, '') AS cover, split_part(coalesce(s.bio, ''), E'\n', 1) AS about,
+      (SELECT dl.user_in FROM mench.links dl JOIN mench.links dd ON dd.user_in = $3 AND dd.user_out = dl.user_in AND dd.type = $2 AND dd.post_in IS NULL AND dd.post_out IS NULL
+        WHERE dl.user_out = s.id AND dl.type = $2 AND dl.post_in IS NULL AND dl.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('dd')} LIMIT 1) AS kind
+    FROM mench.links fl JOIN mench.users s ON s.id = fl.user_out WHERE fl.user_in = $1 AND fl.type = $2 AND fl.post_in IS NULL AND fl.post_out IS NULL
+    ORDER BY ${ledgerOrder.UNDER('fl')}`, [cid, pub.INCLUDE, DATA_TYPES]) : [];
+  const asked = [];
+  for (const r of cmds) { if (asked.some(x => x.handle === r.handle)) continue; const k = r.kind ? kinds.get(Number(r.kind)) : null;
+    asked.push({ handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about || '', kind: k ? { handle: k.handle, name: k.name, sample: k.sample } : undefined }); }
+  settingsMemo.key = key; settingsMemo.data = { forms, ai: asked };
   return settingsMemo.data;
 }
 async function ledgerList(id) {

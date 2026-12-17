@@ -68,11 +68,10 @@
       + (r.language ? '<p class="hint" data-lang>' + Hx('SayThisReadsAsSoIsReferencedWhenItIsPublishedIf9tzn', "This reads as {}, so {} is referenced when it is published. If that is wrong, reference the right language yourself, or @English.", esc(r.language.name), '<b>@' + esc(r.language.handle) + '</b>') + '</p>' : '')
       + (r.refs.some(x => x.sign === '@' && x.value) ? '<p class="hint">' + Hx('SayAfterAnReferenceThatOpensALineTheRestOfThatL99du', "After an @ reference that opens a line, the rest of that line is kept with the link as well as shown in the post.") + '</p>' : '');
   }
-  /* References from the writing bar (Shervin, 9 December). Four buttons beside the upload, each opening one short menu right
-     under itself: the links to a user (@), the links to a post (#), the form builder (the poll among its entries) and the
-     AI apps with their versions. They replace the one panel that held all four behind three dots. A form's settings are
-     not in its menu: they open under the bar once the form is in the text. Every entry is read from the ledger: the marks
-     from its type tree, the forms and the AI apps from its own lists. */
+  /* What the menus of the writing window's bar list (its buttons and menus: "The bar of the writing window", below).
+     From 9 December to 17 December 2026 the bar was four buttons beside the upload, each with one short menu under it:
+     the links to a user (@), the links to a post (#), the form builder and the AI apps. Every entry is read from the
+     ledger: the marks from its type tree, the forms and the AI apps from its own lists. */
   let refRead = null, refHeld = null;
   // What the menus list is kept in this browser as well, so they open at once from the first press, and read afresh behind
   // them each time the page is loaded (Shervin, 10 December): only the marks and the forms' settings, nothing of the member's own.
@@ -102,23 +101,58 @@
     for (const l of [L.forms, L.ai, L.ai && L.ai.commands]) if (l) { covers.push(l.cover); for (const u of l.items || []) { covers.push(u.cover); for (const v of u.versions || []) covers.push(v.cover); } }
     for (const c of covers) { const u = String(c || '').trim(); if (/^(https:\/\/|\/)\S+$/.test(u) && !refPicsHeld.has(u) && refPicsHeld.size < 400) { const i = new Image(); i.decoding = 'async'; i.src = u; refPicsHeld.set(u, i); } }
   }
-  const WREF = { user: () => [icon('at'), Tx('SayToAUser', "To a user")], post: () => [icon('hashtag'), Tx('SayToAPost', "To a post")],
-    form: () => { const l = (LEDGER.lists || {}).forms; return l && l.items.length ? [coverIcon(l.cover, 'input-text'), l.name] : null; },
-    ai: () => { const l = (LEDGER.lists || {}).ai; return l && l.items.length ? [coverIcon(l.cover, 'robot'), l.name] : null; },
-    // Projects (Shervin, 17 December 2026, 1:14 pm: "add a projects menu to the post/new post modal ... The menu opens up with
-    // all their projects, where they can reference any of their projects to make that post belong to that project"). The
-    // button wears the Projects app's own name and picture; the menu lists the projects the member belongs to.
-    project: () => { const l = (LEDGER.lists || {}).projects; return l && ME ? [coverIcon(l.cover, 'folder'), l.name] : null; } };
-  // the member's own projects, read when the window opens so the menu opens at once, and again after five minutes
+  /* The bar of the writing window (Shervin, 17 December 2026, 1:51 pm): "Instead of having the file upload, to a user, to a
+     post, emoji, and unlocked menu items all showing in that row, we want to have them all tucked into a multi-level menu
+     that opens up with a plus icon ... Next to it ... 'reply' ... [then] 'project' and then a downwards arrow."
+       +          what is added to a post, a line each: an upload, the lock (Locked to you), a link to a user and a link to
+                  a post (each opens its kinds of link beside it, on the pointer resting on it or on a press), an emoji
+       Reply      the replies the post asks for, two lists side by side: from people (the forms, which the ledger names
+                  Human Replies) and from AI (the AI apps, each with its versions under it). What the post references of
+                  them is said on the button itself, with commas between several
+       Project    for a member who is in one project or more: one of them, said on the button by its name once chosen
+     The AI commands are no longer a list of a menu: they are the options of an AI reply, offered under the bar once the
+     post asks an AI app, as a form's settings are once it references the form (aiSets). Everything listed is read from
+     the ledger: the marks from its type tree, the forms and the AI apps from its own lists, the projects as the member's. */
+  const wLists = () => LEDGER.lists || {};
+  // everything of the AI list a post can ask: the apps, each of their versions, and the entries that ask several of them
+  const aiEntries = () => { const l = wLists().ai; return l ? l.items.flatMap(u => [u, ...(u.versions || [])]) : []; };
+  // the member's own projects, read when the window opens so its button and its menu are there at once, and again after five minutes
   const proj = { at: 0, list: null, read: null };
   const projData = () => {
     if (proj.list && Date.now() - proj.at < 300000) return Promise.resolve(proj.list);
     if (!proj.read) proj.read = get('/api/workspaces').then(r => { proj.read = null; if (r && Array.isArray(r.list)) { proj.list = r.list.filter(w => !w.personal && w.handle); proj.at = Date.now(); } return proj.list; }, () => { proj.read = null; return proj.list; });
     return proj.list ? Promise.resolve(proj.list) : proj.read;      // an older list is shown at once, and read afresh behind it
   };
-  // pressed: the project is referenced on a line of its own, and pressed again it leaves the post
-  function projPick(b) { const ta = $('ta'), h = b.dataset.insline.slice(1).trim(); if (!ta) return; if (aiRefs(ta.value).has(h.toLowerCase())) refTake([h]); else insLine('@' + h); }
-  const refBtns = () => Object.keys(WREF).map(k => { const b = WREF[k](); return !b ? '' : '<button type="button" class="ins wref" data-wdrop="' + k + '" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" aria-label="' + esc(b[1]) + '" title="' + esc(b[1]) + '">' + b[0] + '</button>'; }).join('');
+  // One project (17 December 2026, 1:51 pm: "they get to only select one if they want"): pressed, it is referenced on a line
+  // of its own and any other project of theirs leaves the post; pressed again it leaves the post. The menu closes, and the
+  // button says the project by its name.
+  function projPick(b) {
+    const ta = $('ta'), h = b.dataset.insline.slice(1).trim(), low = h.toLowerCase(); if (!ta) return;
+    const on = aiRefs(ta.value), others = (proj.list || []).filter(w => w.handle.toLowerCase() !== low && on.has(w.handle.toLowerCase())).map(w => w.handle);
+    if (on.has(low)) refTake([h]); else { if (others.length) refTake(others); insLine('@' + h); }
+    refShut(); const btn = document.querySelector('[data-wdrop="project"]'); if (btn) btn.focus();
+  }
+  // a button of the bar that says what is chosen, with a downwards arrow: Reply and Project
+  const wpick = (kind, id, word, tip) => '<button type="button" class="wpick" data-wdrop="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" title="' + esc(tip) + '"><span class="wpl" id="' + id + '">' + esc(word) + '</span>' + icon('chevron-down') + '</button>';
+  const replySays = names => names && names.length ? Tx('SayTheRepliesThisPostAsksFor94a6', "The replies this post asks for: {}", names.join(', ')) : Tx('SayTheRepliesThisPostAsksForFromPeopleOrFromAI1qfr', "The replies this post asks for: from people or from AI");
+  const projSays = names => names && names.length ? Tx('SayTheProjectThisPostBelongsTo4z3n', "The project this post belongs to: {}", names.join(', ')) : Tx('SayTheProjectThisPostBelongsTo', "The project this post belongs to");
+  const replyBtn = () => { const L = wLists(); return (L.forms && L.forms.items.length) || (L.ai && L.ai.items.length) ? wpick('reply', 'wreplyl', Tx('SayReply', "Reply"), replySays()) : ''; };
+  const projBtn = () => ME && proj.list && proj.list.length ? wpick('project', 'wprojl', Tx('SayProject', "Project"), projSays()) : '';      // only for a member who is in a project
+  // (the three stand together and give way to one another: what Reply and Project say is cut short with an ellipsis before Publish is pushed to a line of its own)
+  const barBtns = () => '<span class="wbar"><button type="button" class="ins wplus" data-wdrop="add" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" aria-label="' + Hx('SayAddToYourPost', "Add to your post") + '" title="' + Hx('SayAddToYourPost', "Add to your post") + '">' + icon('plus') + '</button>'
+    + replyBtn() + '<span class="wslot" id="wprojslot">' + projBtn() + '</span></span>';
+  // the Project button, once the member's projects are known: they are asked for as the window opens
+  const projSlot = () => { const slot = $('wprojslot'); if (!slot) return; const want = projBtn(); if (!!want !== !!slot.firstChild) { slot.innerHTML = want; const ta = $('ta'); if (ta) pickSync(aiRefs(ta.value)); } };
+  // what the two buttons say: the names of what the post references, as the words now stand, or the word for nothing chosen
+  const pickedOf = (list, on) => list.filter(u => on.has(String(u.handle).toLowerCase())).map(u => String(u.name || u.handle));
+  function pickSync(on) {
+    const say = (id, names, none, tip) => { const l = $(id), b = l && l.closest('button'); if (!l) return;
+      const text = names.join(', ');
+      if (l.textContent !== (text || none)) l.textContent = text || none;
+      b.classList.toggle('has', names.length > 0); b.title = tip(names); };
+    say('wreplyl', [...pickedOf(formsOf(), on), ...pickedOf(aiEntries(), on)], Tx('SayReply', "Reply"), replySays);
+    say('wprojl', pickedOf(proj.list || [], on), Tx('SayProject', "Project"), projSays);
+  }
   const wic = cover => '<span class="wic">' + coverIcon(cover, '') + '</span>';       // an entry's own picture where it can be drawn, in a place of its own so the names line up
   // An entry of the writing bar's menus (Shervin, 12 December): pointing at it opens nothing. What it is waits behind the
   // info button at its right, which says it in a line or two (the user's description, never the whole card): on the pointer
@@ -180,11 +214,81 @@
   // The menu of the writing window is as tall as what it holds, a submenu opened in it included, so nothing in it has to
   // be scrolled to (Shervin, 12 December 2026, 4:14 pm). Only where the screen is too short for the window with the whole
   // menu in it does the menu keep to the room there is and scroll inside itself.
+  // Where even that leaves the window taller than the screen (a long post, the answers of a choice, the panels above the
+  // bar), the window scrolls: the menu then takes what the window shows under its bar, and the rest scrolls above it (17 December 2026).
   const wdropFit = () => { const box = $('wdrop'), d = box && box.closest('dialog'); if (!box || box.hidden) return;
     box.style.maxHeight = 'none';
-    const rest = d ? d.scrollHeight - box.offsetHeight : 0, room = innerHeight - (d && getComputedStyle(d).height === innerHeight + 'px' ? 0 : 24) - rest;
-    if (box.scrollHeight > room) box.style.maxHeight = Math.max(room, 200) + 'px'; };
-  addEventListener('resize', () => wdropFit());
+    const tall = innerHeight - (d && getComputedStyle(d).height === innerHeight + 'px' ? 0 : 24), rest = d ? d.scrollHeight - box.offsetHeight : 0, room = tall - rest;
+    if (box.scrollHeight <= room) return;
+    const row = d && d.querySelector('.write .row'), head = d && d.querySelector('.wrhead'), under = tall - (head ? head.offsetHeight : 0) - (row ? row.offsetHeight + 28 : 0) - 22;
+    box.style.maxHeight = Math.max(room, Math.min(box.scrollHeight, under), 200) + 'px'; };
+  addEventListener('resize', () => { if (wsub.open) subOpen(''); wdropFit(); wkeep('open'); });
+  /* The bar stays where it is while one of its menus is open (17 December 2026). The window is centred on the screen, so
+     whatever grew in it moved all of it: a menu that opened pushed the bar up from under the pointer, and each reference a
+     menu added to the words moved the menu by half a line, so the line pointed at was no longer the one pressed next.
+       as a menu opens     the window is held where it stands and grows downwards; it goes up only as far as the screen
+                           makes it, and its box (where it starts and how tall it is) is then kept (wkeep 'open')
+       as the menu grows   (a list of versions, a second level under its line, a note) the window grows downwards as far
+                           as the screen lets it; beyond that the menu scrolls inside itself. Nothing above it moves (wkeep 'grow')
+       while it is open    what is added above the bar (a line of the words, the answers of a choice, the settings of a
+                           form, the options of an AI reply) makes the window start higher by as much; once it starts at
+                           the top of the screen, or where it fills the screen (a phone), it scrolls by as much instead.
+                           Either way the bar and its menu stay under the pointer; and the other way round when
+                           something above the bar goes (wkeep)
+       as it closes        the window is centred again, as it always was (wfree)
+     And with no menu open, in a window too long for the screen: what a press on the bar or on a panel above it adds (a
+     reference, then its line in the list of what publishing writes) does not push the bar out of sight. It is kept in
+     view while its writer works there (wbar.near), and left alone while they write in the words or scroll.
+     The height of what is written is watched while the window is open (wwatch, called as it opens). */
+  const wanchor = { y: null, ro: null }, wbar = { near: false }, WEDGE = 12;
+  document.addEventListener('pointerdown', e => { wbar.near = !!(e.target.closest && e.target.closest('.write .wsets, .write .row, #wdrop')); }, true);
+  document.addEventListener('keydown', e => { if (e.target && e.target.id === 'ta') wbar.near = false; }, true);
+  const wbarSeen = () => { const box = $('wdrop'), d = box && box.closest('dialog'), row = d && d.querySelector('.write .row'); if (!row) return;
+    const over = row.getBoundingClientRect().bottom - d.getBoundingClientRect().bottom + 14; if (over > 0) d.scrollTop += over; };
+  function wwatch() {
+    const box = $('wdrop'), d = box && box.closest('dialog'), f = d && d.querySelector('.write'); if (wanchor.ro) { wanchor.ro.disconnect(); wanchor.ro = null; }
+    if (!f || !window.ResizeObserver) return;
+    wanchor.ro = new ResizeObserver(() => { const b = $('wdrop'); if (!b) return; if (!b.hidden) wkeep(); else if (wbar.near) wbarSeen(); });
+    wanchor.ro.observe(f);
+  }
+  const wfull = d => d.getBoundingClientRect().top <= 1 && d.offsetHeight >= innerHeight - 2;      // a window that fills the screen (a phone): it has no place to keep, it scrolls
+  function wkeep(how, show) {
+    const box = $('wdrop'), d = box && box.closest('dialog'), row = d && d.querySelector('.write .row'); if (!d || !row || box.hidden) return;
+    const at = () => row.getBoundingClientRect().top, full = wfull(d), top = () => d.getBoundingClientRect().top, low = innerHeight - WEDGE;
+    if (how === 'open' || wanchor.y === null) {
+      if (!full) { d.style.height = ''; d.style.marginTop = Math.max(WEDGE, Math.min(top(), low - d.offsetHeight)) + 'px'; d.style.marginBottom = 'auto'; }
+      (show || box).scrollIntoView({ block: 'nearest' });
+      if (!full) d.style.height = d.offsetHeight + 'px';
+      wanchor.y = at(); return;
+    }
+    if (how === 'grow') {
+      if (!full) {
+        d.style.height = '';
+        const over = top() + d.offsetHeight - low;
+        if (over > 0) box.style.maxHeight = Math.max(160, box.offsetHeight - over) + 'px';      // the menu gives way inside itself before the window moves
+        const still = top() + d.offsetHeight - low;
+        if (still > 0) d.style.marginTop = Math.max(WEDGE, top() - still) + 'px';              // (only where even that is not enough)
+        d.style.height = d.offsetHeight + 'px';
+      }
+      if (show) show.scrollIntoView({ block: 'nearest' });
+      const slip = at() - wanchor.y; if (Math.abs(slip) >= 1) d.scrollTop += slip;
+      if (Math.abs(at() - wanchor.y) >= 1) wanchor.y = at();      // (it could not be helped: the bar is held from where it now is)
+      return;
+    }
+    let slip = at() - wanchor.y; if (Math.abs(slip) < 1) return;
+    if (slip > 0) {                                           // something was added above the bar: the window starts higher, then scrolls
+      if (!full) { const up = Math.min(slip, Math.max(0, top() - WEDGE)); if (up >= 1) { d.style.height = (d.offsetHeight + up) + 'px'; d.style.marginTop = (top() - up) + 'px'; slip -= up; } }
+      if (slip >= 1) d.scrollTop += slip;
+    } else {                                                  // something above the bar went: it scrolls back, then starts lower
+      const back = Math.min(-slip, d.scrollTop); if (back >= 1) { d.scrollTop -= back; slip += back; }
+      if (!full && slip <= -1) { d.style.marginTop = (top() - slip) + 'px'; d.style.height = Math.max(160, d.offsetHeight + slip) + 'px'; }
+    }
+  }
+  // before a menu opens: the window is held where it stands, so what opens grows it downwards
+  const wkeep0 = () => { const box = $('wdrop'), d = box && box.closest('dialog'); if (!d || (d.getBoundingClientRect().top <= 1 && d.offsetHeight >= innerHeight - 2)) return;
+    d.style.marginTop = d.getBoundingClientRect().top + 'px'; d.style.marginBottom = 'auto'; };
+  const wfree = () => { const box = $('wdrop'), d = box && box.closest('dialog'); wanchor.y = null;
+    if (d && (d.style.marginTop || d.style.height)) { d.style.marginTop = ''; d.style.marginBottom = ''; d.style.height = ''; } };
   /* The AI menu marks what the post references, both ways (Shervin, 13 December 2026, 1:19 pm): "every time one of those AI
      agents is selected ... show a green check mark next to that agent (indicating that agent is referenced within the text
      of the post) ... If the user ... deletes or removes that reference from the post, that check mark ... should
@@ -199,11 +303,11 @@
   const aiRefs = text => new Set((String(text || '').match(/(^|[^A-Za-z0-9_@])@[A-Za-z0-9_]+/g) || []).map(m => m.slice(m.indexOf('@') + 1).toLowerCase()));
   const aiSync = () => { const box = $('wdrop'), ta = $('ta'); if (!ta) return;
     const on = aiRefs(ta.value);
-    if (box && !box.hidden && (box.dataset.kind === 'ai' || box.dataset.kind === 'form' || box.dataset.kind === 'project')) {
+    if (box && !box.hidden && (box.dataset.kind === 'reply' || box.dataset.kind === 'project')) {
       box.querySelectorAll('[data-insline]').forEach(b => { const is = on.has(b.dataset.insline.slice(1).trim().toLowerCase()); b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is; });
       box.querySelectorAll('.wai').forEach(w => { const g = w.querySelector('.gcount'), sub = w.nextElementSibling; if (g) g.classList.toggle('has', !!sub && sub.classList.contains('gsub') && !!sub.querySelector('[data-insline].on')); });
     }
-    setsSync(on, ta.value); choiceSync(on); };
+    setsSync(on, ta.value); aiSetsSync(on); choiceSync(on); pickSync(on); };
   document.addEventListener('input', e => { if (e.target.id === 'ta') aiSync(); });
   /* The answers of a choice (Shervin, 13 December 2026, 1:32 pm): "Remove the poll functionality ... still have the poll
      functionality, but in the form of single choice or multiple choice. When they ... select single choice or multiple
@@ -221,7 +325,7 @@
     else if (kind && draft.poll && draft.poll.multi !== (kind === 'multi')) { draft.poll.multi = kind === 'multi'; redrawIns(); }
     else if (!kind && draft.poll) { draft.pollWas = draft.poll; draft.poll = null; redrawIns(); }
   }
-  const aiNote = text => { const n0 = $('wnote'); if (!n0) return; n0.textContent = text || ''; n0.hidden = !text; wdropFit(); };
+  const aiNote = text => { const n0 = $('wnote'); if (!n0) return; const was = n0.hidden; n0.textContent = text || ''; n0.hidden = !text; wdropFit(); if (was !== n0.hidden) wkeep('grow'); };
   // a line of the post, added where the caret is, on a line of its own
   const insLine = line => { const ta = $('ta'); if (!ta) return; const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd), lead = before && !before.endsWith('\n') ? '\n' : '';
     ta.setRangeText(lead + line + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');
@@ -250,7 +354,7 @@
     const ta = $('ta'), L = (LEDGER.lists || {}).ai; if (!ta || !L) return;
     const h = b.dataset.insline.slice(1).trim(), low = h.toLowerCase(), on = aiRefs(ta.value), has = u => !!u && on.has(u.handle.toLowerCase());
     const all = L.items.find(u => u.role === 'all'), every = L.items.find(u => u.role === 'every'), agents = L.items.filter(u => u.role === 'agent'), models = agents.flatMap(u => u.versions || []);
-    const me0 = [...L.items, ...models, ...((L.commands || {}).items || [])].find(u => u.handle.toLowerCase() === low) || { handle: h, name: h };
+    const me0 = [...L.items, ...models].find(u => u.handle.toLowerCase() === low) || { handle: h, name: h };
     aiNote('');
     if (on.has(low)) return refTake([h]);                    // pressed again: out of the post
     const what = u => u === every ? Tx('SayAsksEveryModelOfEveryAIAppYouHaveConnected0ptl', "{} asks every model of every AI app you have connected.", u.name) : Tx('SayAsksEveryAIAppYouHaveConnectedEachWithItsNew3rh3', "{} asks every AI app you have connected, each with its newest model.", u.name);
@@ -259,7 +363,7 @@
       if (me0 === all && has(every)) return aiNote(Tx('SayIsInYourPostAlreadyAndIncludesThisItAsksEver92zo', "{} is in your post already and includes this: it asks every model of every AI app you have connected.", every.name));
       const gone = (me0 === every ? [...agents, ...models, all] : agents).filter(has);
       if (gone.length) refTake(gone.map(u => u.handle));
-      insLine('@' + h);
+      insLine('@' + h); aiSets();
       if (gone.length) aiNote(what(me0) + ' ' + Tx('SaySoLeftYourPost1pca', "So {} left your post.", namesOf(gone.map(u => u.name))));
       return;
     }
@@ -269,50 +373,113 @@
       if (c !== 'a') { if (c === 'b') aiNote(Tx('SayKeptAnswersWithTheRest5edi', "Kept {}: {} answers with the rest.", wide.name, me0.name)); return; }
       refTake([wide.handle]);
     }
-    insLine('@' + h);
+    insLine('@' + h); aiSets();                              // asked: the options of an AI reply open under the bar
   }
-  // The AI commands, under the AI apps of the menu (Shervin, 13 December 2026, 3:35 pm): "create a new reference list under
-  // the AI agents of the new post ... This allows the user to see these special AI references that they can reference".
-  // The list is the ledger's own (@AICommands, which @AIApps holds): its name heads the part, its information button says
-  // what a command is, and each command under it is referenced, ticked and taken out of the post as every entry of the
-  // menu is. What a command does is said by its own user, behind its information button.
-  // The AI menu in two columns (Shervin, 14 December 2026, 2:20 am: "load the left and right (call them two columns) and
-  // split the AI agents from the AI commands to show side by side ... a little bit more compact ... to make it fit the whole
-  // width of the new post modal"): the AI apps on the left, each with its versions under it, and the AI commands on the
-  // right, each column headed by its list's own name and information button. Where the window is too narrow for two, the
-  // commands stand under the apps (styles.css, .wcols).
+  // A list of a menu, headed by the list's own name and information button: one side of the Reply menu, the projects.
+  // (Until 17 December 2026 the AI commands were such a list too, beside the AI apps: they are the options of an AI reply now, aiSets.)
   const wcol = (l, id, rows) => !l || !rows ? '' : '<div class="wcol" role="group" aria-labelledby="' + id + '"><div class="wline whead"><span class="wht" id="' + id + '">' + wic(l.cover) + '<span>' + esc(l.name) + '</span></span>'
     + '<button type="button" class="winfo" data-winfo="' + esc(l.handle) + '" aria-label="' + Hx('SayWhatIs6kxw', "What is @{}?", esc(l.handle)) + '" aria-expanded="false">' + icon('circle-info') + '</button></div>' + rows + '</div>';
-  const wcmds = l => !l || !l.items || !l.items.length ? '' : wcol(l, 'wgrph', l.items.map(u => wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join(''));
-  const refShut = () => { wiClose(); const box = $('wdrop'); if (box) box.hidden = true; document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', 'false')); };
-  async function refDrop(btn) {
-    const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
-    if (!box.hidden && box.dataset.kind === kind) return refShut();
-    const needs = kind === 'user' || kind === 'post', d = needs ? await refData() : refHeld, mine = kind === 'project' ? await projData() : null;
-    if ((needs && !d) || !$('wdrop') || !document.contains(btn)) return;
-    const emo = $('emo'); if (emo) emo.hidden = true; const sets = $('wsets'); if (sets && kind !== 'form') sets.hidden = true;      // one menu at a time
-    const L = LEDGER.lists || {}, pollH = H('Poll');
-    let html = '';
-    if (kind === 'user' || kind === 'post') html = ((d.s.kinds.find(k => k.key === (kind === 'user' ? 'mentions' : 'ideas')) || {}).types || []).filter(t => t.mark)
-      .map(t => wrow('data-ins="' + esc(t.mark) + '"', '<code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span>', t.handle)).join('');
-    else if (kind === 'project') html = !mine ? '<p class="wnote">' + Hx('SayYourProjectsCouldNotBeReadTryAgain4m7s', "Your projects could not be read. Try again.") + '</p>'
-      : !mine.length ? '<p class="wnote">' + Hx('SayYouAreInNoProjectYetMakeOneOrJoinOneIn5xsg', "You are in no project yet. Make one or join one in {}.", '<a href="/' + esc(String(L.projects.handle).toLowerCase()) + '">' + esc(L.projects.name) + '</a>') + '</p>'
-      : wcol(L.projects, 'wgrpp', mine.map(w => wrow('data-insline="@' + esc(w.handle) + '"', wic(w.cover) + '<span>' + esc(w.name) + '</span>' + wsel(), w.handle)).join(''));
-    else if (kind === 'form') html = '<p class="wnote" id="wnote" role="status" hidden></p>' + L.forms.items.filter(u => u.handle !== pollH && (SITE.paypal || ![26560, 43758].includes(Number(u.id))))      // (Poll is not a form of its own since 13 December: Single Choice and Multiple Choice have its answers)
-      .map(u => wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')
+  // (the panels above the bar are their first line alone while a menu is open, so the menu has the room, and whole again as
+  // it closes: styles.css, .write.wmenu)
+  const refShut = () => { wiClose(); clearTimeout(wsub.t); wsub.open = ''; const box = $('wdrop'), was = box && !box.hidden, f = box && box.closest('.write');
+    if (box) box.hidden = true; if (f) f.classList.remove('wmenu'); wfree();
+    document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+    if (was && f) { wbar.near = true; wbarSeen(); } };
+  // The plus: what is added to a post, a line each, in this order. An upload, where the site keeps files; the lock; a link
+  // to a user and a link to a post, each with its kinds of link one level further (subOpen); an emoji.
+  const wline = (attr, ic, name, more) => '<button type="button" role="menuitem" ' + attr + '><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>' + (more || '') + '</button>';
+  const wmore = () => '<span class="wmore">' + icon('chevron-right') + '</span>';
+  const wsubOf = (kind, name) => wline('data-wsub="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wsub' + kind + '"', icon(kind === 'user' ? 'at' : 'hashtag'), name, wmore())
+    + '<div class="wsub" id="wsub' + kind + '" role="menu" aria-label="' + esc(name) + '" hidden></div>';
+  const addMenu = () => '<div class="wadd" id="wadd">'
+    + (SITE.uploads ? wline('data-upload title="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '"', pic('FileUpload', 'image'), Tx('SayUpload', "Upload")) : '')
+    + '<button type="button" role="menuitemcheckbox" aria-checked="false" data-private><span class="wic">' + icon('unlock') + '</span><span>' + Hx('SayLockedToYou', "Locked to you") + '</span>' + wsel() + '</button>'
+    + wsubOf('user', Tx('SayToAUser', "To a user")) + wsubOf('post', Tx('SayToAPost', "To a post"))
+    + wline('data-emoji', icon('face-smile'), Tx('SayEmoji', "Emoji")) + '</div>';
+  // The replies a post asks for, side by side: from people on the left (the forms, under the name the ledger gives their
+  // list), from AI on the right (the AI apps, each with its versions under it). Where the window is too narrow for two,
+  // the second stands under the first (styles.css, .wcols).
+  function replyMenu() {
+    const L = wLists(), pollH = H('Poll'), pay = u => [26560, 43758].includes(Number(u.id));
+    const forms = L.forms && L.forms.items.length ? wcol(L.forms, 'wgrpf', L.forms.items.filter(u => u.handle !== pollH && (SITE.paypal || !pay(u)))      // (Poll is not a form of its own since 13 December: Single Choice and Multiple Choice have its answers)
+        .map(u => wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')
       // the PayPal forms are offered on a domain that has a PayPal connection of its own (13 December, 1:37 pm); until then it says how
-      + (!SITE.paypal && L.forms.items.some(u => [26560, 43758].includes(Number(u.id))) ? '<p class="wnote wpp">' + Hx('SayThePayPalFormsAreOfferedOnceAPayPalConnectio2ym6', "The PayPal forms are offered once a PayPal connection is assigned to {} on the {} page.", esc(SITE.host || SITE.name || ''), '<a href="/projects">' + Hx('SayProjects', "Projects") + '</a>') + '</p>' : '');
-    else html = '<p class="wnote" id="wnote" role="status" hidden></p><div class="wcols">' + wcol(L.ai, 'wgrpa', L.ai.items.filter(u => u.role !== 'default' || (ME && ME.aiApps)).map((u, i) => {      // Default AI is listed once the member has one: an AI app connected
+      + (!SITE.paypal && L.forms.items.some(pay) ? '<p class="wnote wpp">' + Hx('SayThePayPalFormsAreOfferedOnceAPayPalConnectio2ym6', "The PayPal forms are offered once a PayPal connection is assigned to {} on the {} page.", esc(SITE.host || SITE.name || ''), '<a href="/projects">' + Hx('SayProjects', "Projects") + '</a>') + '</p>' : '')) : '';
+    const ai = L.ai && L.ai.items.length ? wcol({ ...L.ai, name: Tx('SayAIReplies3jtu', "AI Replies") }, 'wgrpa', L.ai.items.filter(u => u.role !== 'default' || (ME && ME.aiApps)).map((u, i) => {      // Default AI is listed once the member has one: an AI app connected
       const vs = u.versions || [], id = 'wsub' + i;
       return '<div class="wai">' + wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)
         + (vs.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + Hx('SayTheVersionsOf6i7y', "The versions of {}", esc(u.name)) + '">' + n(vs.length) + icon('chevron-down') + '</button>' : '') + '</div>'
-        + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map(v => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>' + wsel(), v.handle, wage(v))).join('') + '</div>' : ''); }).join(''))
-      + wcmds(L.ai.commands) + '</div>';
-    box.classList.toggle('wide', kind === 'ai');            // the AI menu takes the whole width of the window: two columns (wcol)
-    box.innerHTML = html; box.dataset.kind = kind; box.hidden = false; aiSync(); wdropFit();
-    document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', String(b === btn)));
-    const row = btn.closest('.row'); box.style.marginLeft = Math.max(0, Math.min(btn.offsetLeft - row.offsetLeft, row.clientWidth - box.offsetWidth)) + 'px';      // right under its button
+        + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map(v => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>' + wsel(), v.handle, wage(v))).join('') + '</div>' : ''); }).join('')) : '';
+    return '<p class="wnote" id="wnote" role="status" hidden></p><div class="wcols">' + forms + ai + '</div>';
   }
+  const projMenu = mine => !mine ? '<p class="wnote">' + Hx('SayYourProjectsCouldNotBeReadTryAgain4m7s', "Your projects could not be read. Try again.") + '</p>'
+    : wcol(wLists().projects, 'wgrpp', mine.map(w => wrow('data-insline="@' + esc(w.handle) + '"', wic(w.cover) + '<span>' + esc(w.name) + '</span>' + wsel(), w.handle)).join(''));
+  async function refDrop(btn, keyed) {
+    const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
+    if (!box.hidden && box.dataset.kind === kind) return refShut();
+    const mine = kind === 'project' ? await projData() : null;
+    if (!$('wdrop') || !document.contains(btn)) return;
+    const emo = $('emo'); if (emo) emo.hidden = true;        // one menu at a time
+    clearTimeout(wsub.t); wsub.open = '';
+    if (box.hidden) wkeep0();                                // the window stands where it stood before the menu opened
+    box.classList.toggle('wide', kind === 'reply');          // the Reply menu takes the whole width of the window: two lists side by side (wcol)
+    box.classList.toggle('fit', kind === 'add');             // the plus menu is as wide as its lines, and as those beside them once a second level is open
+    box.innerHTML = kind === 'add' ? addMenu() : kind === 'reply' ? replyMenu() : projMenu(mine);
+    box.dataset.kind = kind; box.hidden = false; setsShut(); { const f = box.closest('.write'); if (f) f.classList.add('wmenu'); }
+    const ta = $('ta'); if (kind === 'add' && ta) lockSync(ta.value);
+    if (kind === 'reply') panelsShow();                      // what the post asks already shows its options again, where they were closed
+    aiSync(); wdropFit();
+    document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', String(b === btn)));
+    wplace(btn); wkeep('open');
+    if (keyed) { const first = box.querySelector('[role^="menuitem"]'); if (first) first.focus(); }      // opened from the keyboard: the keyboard goes on inside it
+  }
+  // the menu stands right under its button, as far as the row lets it
+  const wplace = btn => { const box = $('wdrop'), row = btn && btn.closest('.row'); if (!box || !row) return; box.style.marginLeft = '0px';
+    box.style.marginLeft = Math.max(0, Math.min(btn.offsetLeft - row.offsetLeft, row.clientWidth - box.offsetWidth)) + 'px'; };
+  /* The second level of the plus menu (17 December 2026, 1:51 pm: "if that's a two-level menu, when they hover over that, the
+     next level opens and they get to see that"). To a user and To a post each open the kinds of link there are (the marks of
+     the ledger's type tree), beside the lines where the window has room for both and under their own line where it has
+     not. On a screen with a pointer, resting on the line opens it and resting on a line that opens nothing closes it; a
+     press opens and closes it anywhere, so a phone and a keyboard have it too. One at a time. */
+  const wsub = { t: 0, open: '' }, WSUBW = 262, WSUBW2 = 432;
+  async function subOpen(kind, focus) {
+    const add = $('wadd'); if (!add) { wsub.open = ''; return; }
+    wsub.open = kind || '';
+    for (const b of add.querySelectorAll('[data-wsub]')) { const on = b.dataset.wsub === kind, list = $(b.getAttribute('aria-controls')); b.setAttribute('aria-expanded', String(on)); if (list && !on) list.hidden = true; }
+    const btn = document.querySelector('[data-wdrop="add"]'), stacked = !add.classList.contains('side');
+    if (!kind) { if (stacked) { wdropFit(); wkeep('grow'); } return; }
+    const list = $('wsub' + kind), d = await refData(), par = add.querySelector('[data-wsub="' + kind + '"]');
+    if (!list || !document.contains(list) || !par || wsub.open !== kind) return;      // closed, or another opened, meanwhile
+    if (!list.dataset.filled) {
+      const types = d ? ((d.s.kinds.find(k => k.key === (kind === 'user' ? 'mentions' : 'ideas')) || {}).types || []).filter(t => t.mark) : [];
+      list.innerHTML = types.length ? types.map(t => wrow('data-ins="' + esc(t.mark) + '"', '<code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span>', t.handle)).join('')
+        : '<p class="wnote">' + Hx('SayTheKindsOfLinkCouldNotBeReadTryAgain2ydr', "The kinds of link could not be read. Try again.") + '</p>';
+      if (types.length) { list.dataset.filled = '1'; list.dataset.n = String(types.length); }
+    }
+    // beside the menu, over the window, where the screen has room to its right: nothing in the window moves. Where it has
+    // not (a phone), under its own line, and the window grows with it. Beside the menu, more than six kinds stand in two
+    // columns where there is room for two, so the list is short enough to open under the bar; it starts at its own line,
+    // higher where the screen ends before it does, never higher than the menu (the bar is not covered), and scrolls
+    // inside itself beyond that.
+    const box = $('wdrop'), edge = box.getBoundingClientRect(), n0 = Number(list.dataset.n) || 0, room = w => innerWidth - edge.right - 4 - w - 8 >= 0;
+    const two = n0 > 6 && room(WSUBW2), side = two || room(WSUBW);
+    add.classList.toggle('side', side); list.classList.toggle('two', side && two);
+    list.style.left = ''; list.style.top = ''; list.style.maxHeight = ''; list.style.gridTemplateRows = side && two ? 'repeat(' + Math.ceil(n0 / 2) + ', auto)' : '';
+    list.hidden = false;
+    if (side) { const line = par.getBoundingClientRect(), top = Math.max(Math.min(edge.top, line.top - 7), Math.min(line.top - 7, innerHeight - 8 - list.offsetHeight));
+      list.style.left = (edge.right + 4) + 'px'; list.style.top = top + 'px'; list.style.maxHeight = Math.max(120, innerHeight - 8 - top) + 'px'; }
+    else { wdropFit(); wplace(btn); wkeep('grow', list); }
+    if (focus) { const first = list.querySelector('[role^="menuitem"]'); if (first) first.focus(); }
+  }
+  document.addEventListener('scroll', e => { if (wsub.open && $('wadd') && $('wadd').classList.contains('side') && !(e.target.closest && e.target.closest('.wsub'))) subOpen(''); }, true);      // beside the menu it stands over the window: what scrolls under it would leave it behind
+  document.addEventListener('mouseover', e => {
+    if (!e.target.closest || !window.matchMedia('(hover: hover)').matches) return;
+    const add = e.target.closest('#wadd'); if (!add) return;
+    const par = e.target.closest('[data-wsub]'), line = !e.target.closest('.wsub') && e.target.closest('#wadd > [role^="menuitem"]');
+    if (par) { clearTimeout(wsub.t); if (par.getAttribute('aria-expanded') !== 'true') wsub.t = setTimeout(() => { if (par.matches(':hover')) subOpen(par.dataset.wsub); }, 120); }
+    else if (line) { clearTimeout(wsub.t); if (wsub.open) wsub.t = setTimeout(() => { if (line.matches(':hover')) subOpen(''); }, 260); }
+    else clearTimeout(wsub.t);                               // inside the second level: it stays
+  });
   /* The settings of a form, under the bar of the writing window (Shervin, 13 December 2026, 1:27 and 1:30 pm).
        follows the words   the panel is the settings of a form the post references. When that reference leaves the words,
                            by the menu or by deleting it, the panel goes to another form the post still references, or
@@ -320,37 +487,80 @@
        a switch            (a setting that takes nothing) is added when pressed, and taken out when pressed again
        takes a value       (a number, words, an address, a day ...): pressing it first asks for the value, right in the
                            panel, with OK and Cancel. Only OK adds the setting, whole, as "@Setting value" on a line of
-                           its own. Pressed again it shows its value, to change it or to remove the setting. */
+                           its own. Pressed again it shows its value, to change it or to remove the setting.
+     The options of an AI reply are a second panel of the same make (aiSets, below). */
   const formsOf = () => (((LEDGER.lists || {}).forms || {}).items || []), setsOf = id => refHeld && refHeld.fs ? (refHeld.fs.forms || {})[String(id)] || [] : [];
   const lineOf = (text, handle) => { const m = new RegExp('^[ \\t]*@' + String(handle).replace(/[^A-Za-z0-9_]/g, '') + '(?![A-Za-z0-9_])[ \\t]*(.*)$', 'im').exec(String(text || '')); return m ? m[1].trim() : null; };
   // whole lines that begin with one of these references, taken out of the words
   const linesTake = handles => { const ta = $('ta'); if (!ta || !handles.length) return; const at = ta.selectionStart, low = handles.map(h => String(h).toLowerCase());
     ta.value = ta.value.split('\n').filter(l => { const m = /^[ \t]*@([A-Za-z0-9_]+)/.exec(l); return !(m && low.includes(m[1].toLowerCase())); }).join('\n');
     const caret = Math.min(at, ta.value.length); ta.setSelectionRange(caret, caret); ta.dispatchEvent(new Event('input', { bubbles: true })); clearTimeout(sg.timer); closeSug(); };
+  // one entry of a panel: its name, the tick, and what it takes (a data type's name, or its value once it is set)
+  const wsetRow = (x, pic) => { const kind = x.kind ? x.kind.name.replace(/^Data\s+/i, '') : '';
+    return wrow('data-wset="' + esc(x.handle) + '"', (pic ? wic(x.cover) : '') + '<span>' + esc(x.name) + '</span>' + wsel() + '<small data-kind="' + esc(kind) + '">' + esc(kind) + '</small>', x.handle); };
+  const wsetsX = () => '<button type="button" class="ins" data-wsetsx aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button>';
   function refSets(id) {
     const box = $('wsets'), u = formsOf().find(x => String(x.id) === String(id)), list = u ? setsOf(id) : [];
     if (!box) return;
     if (!u || !list.length) { box.hidden = true; box.dataset.form = ''; return; }
-    const drop = $('wdrop'); if (drop && box.previousElementSibling === drop) drop.parentNode.insertBefore(box, drop);      // above the menu, so it is seen with the menu open
     box.dataset.form = String(u.id);
-    box.innerHTML = '<div class="wshead">' + coverIcon(u.cover, '') + '<b>' + esc(u.name) + '</b><span class="dim">' + Hx('SayItsSettingsAddTheOnesYouWant4i55', "Its settings: add the ones you want.") + '</span><button type="button" class="ins" data-wsetsx aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div><div class="wslist">'
-      + list.map(x => wrow('data-wset="' + esc(x.handle) + '"', '<span>' + esc(x.name) + '</span>' + wsel() + '<small data-kind="' + esc(x.kind ? x.kind.name.replace(/^Data\s+/i, '') : '') + '">' + esc(x.kind ? x.kind.name.replace(/^Data\s+/i, '') : '') + '</small>', x.handle)).join('') + '</div><div class="wsval" id="wsval" hidden></div>';
+    box.innerHTML = '<div class="wshead">' + coverIcon(u.cover, '') + '<b>' + esc(u.name) + '</b><span class="dim">' + Hx('SayItsSettingsAddTheOnesYouWant4i55', "Its settings: add the ones you want.") + '</span>' + wsetsX() + '</div><div class="wslist">'
+      + list.map(x => wsetRow(x)).join('') + '</div><div class="wsval" hidden></div>';
     box.hidden = false; const ta = $('ta'); if (ta) setsSync(aiRefs(ta.value), ta.value);
+    if (($('wdrop') || {}).hidden !== false) box.scrollIntoView({ block: 'nearest' });
   }
+  // a form the post references that has settings: the one named last in its words
+  const formWithSets = (on, text) => { const order = [...String(text).matchAll(/(^|[^A-Za-z0-9_@])@([A-Za-z0-9_]+)/g)].map(m => m[2].toLowerCase());
+    return formsOf().filter(x => on.has(x.handle.toLowerCase()) && setsOf(x.id).length).sort((a, b) => order.lastIndexOf(b.handle.toLowerCase()) - order.lastIndexOf(a.handle.toLowerCase()))[0] || null; };
+  // the ticks of one panel as the words now stand, each with its value where it has one
+  const wsetTicks = (box, on, text) => box.querySelectorAll('[data-wset]').forEach(b => { const is = on.has(b.dataset.wset.toLowerCase()), v = is ? lineOf(text, b.dataset.wset) : null, sm = b.querySelector('small');
+    b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is;
+    if (sm) { sm.textContent = is && v ? v : sm.dataset.kind; sm.classList.toggle('val', !!(is && v)); } });
   // the panel as the words now stand
   function setsSync(on, text) {
     const box = $('wsets'); if (!box || box.hidden || !box.dataset.form) return;
     const u = formsOf().find(x => String(x.id) === box.dataset.form);
     if (!u || !on.has(u.handle.toLowerCase())) {            // its form left the post: another the post references, or nothing
-      const order = [...String(text).matchAll(/(^|[^A-Za-z0-9_@])@([A-Za-z0-9_]+)/g)].map(m => m[2].toLowerCase());
-      const next = formsOf().filter(x => on.has(x.handle.toLowerCase()) && setsOf(x.id).length).sort((a, b) => order.lastIndexOf(b.handle.toLowerCase()) - order.lastIndexOf(a.handle.toLowerCase()))[0];
+      const next = formWithSets(on, text);
       if (next) return refSets(next.id);
       box.hidden = true; box.dataset.form = ''; box.innerHTML = ''; wdropFit(); return;
     }
-    box.querySelectorAll('[data-wset]').forEach(b => { const is = on.has(b.dataset.wset.toLowerCase()), v = is ? lineOf(text, b.dataset.wset) : null, sm = b.querySelector('small');
-      b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is;
-      if (sm) { sm.textContent = is && v ? v : sm.dataset.kind; sm.classList.toggle('val', !!(is && v)); } });
+    wsetTicks(box, on, text);
   }
+  /* The options of an AI reply (Shervin, 17 December 2026, 1:51 pm: "The AI commands need to be reformatted so it becomes in
+     the form of a dynamic profile, and it gets suggested after a user selects an AI app ... if they select one of the AI
+     app replies, we give them additional options ... such as AI rankings, AI team, or AI workflow, which would become
+     available in the same way that the form settings become available if they select that form").
+       what they are       the users the ledger places under @AICommands, in its order (server.js, formSettings): one placed
+                           under a data type takes a value, asked for in the panel as a form's setting is; one under none
+                           is a switch, added when pressed and taken out when pressed again
+       when                the panel opens once the post asks an AI app, a version of one, or an entry that asks several,
+                           and it follows the words: when the post asks no AI any more, it closes. What it added stays in
+                           the words, ticked again when an AI is asked again
+     Until that day they were a second list of the AI menu, beside the AI apps. */
+  const aiSetsOf = () => { const held = refHeld && refHeld.fs && Array.isArray(refHeld.fs.ai) && refHeld.fs.ai.length ? refHeld.fs.ai : null, l = (wLists().ai || {}).commands; return held || (l && l.items) || []; };
+  const asksAI = on => aiEntries().some(u => on.has(String(u.handle).toLowerCase()));
+  function aiSets() {
+    const box = $('wsai'), l = (wLists().ai || {}).commands, list = aiSetsOf(), ta = $('ta'); if (!box) return;
+    if (!l || !list.length) { box.hidden = true; return; }
+    box.innerHTML = '<div class="wshead">' + coverIcon(l.cover, 'robot') + '<b>' + esc(l.name) + '</b><span class="dim">' + Hx('SayHowTheAIYouAskedAnswersThisPostAddTheOnesYou4iq1', "How the AI you asked answers this post: add the ones you want.") + '</span>' + wsetsX() + '</div><div class="wslist">'
+      + list.map(x => wsetRow(x, true)).join('') + '</div><div class="wsval" hidden></div>';
+    box.hidden = false; if (ta) wsetTicks(box, aiRefs(ta.value), ta.value); wdropFit();
+    if (($('wdrop') || {}).hidden !== false) box.scrollIntoView({ block: 'nearest' });
+  }
+  function aiSetsSync(on) {
+    const box = $('wsai'), ta = $('ta'); if (!box || box.hidden || !ta) return;
+    if (!asksAI(on)) { box.hidden = true; box.innerHTML = ''; wdropFit(); return; }      // the post asks no AI any more
+    wsetTicks(box, on, ta.value);
+  }
+  // the panels of what the post asks already, shown again where they were closed: as the Reply menu opens
+  function panelsShow() {
+    const ta = $('ta'), fbox = $('wsets'), abox = $('wsai'); if (!ta) return;
+    const on = aiRefs(ta.value);
+    if (fbox && fbox.hidden) { const u = formWithSets(on, ta.value); if (u) refSets(u.id); }
+    if (abox && abox.hidden && asksAI(on)) aiSets();
+  }
+  const setsIn = box => !box ? [] : box.id === 'wsai' ? aiSetsOf() : setsOf(box.dataset.form);
   // what a setting takes, by the data type it is placed under: how it is asked for, and whether what was typed will do
   const SET_KINDS = {
     decimal: { type: 'text', mode: 'decimal', ok: v => /^-?\d+(\.\d+)?$/.test(v), bad: () => Tx('SayEnterANumber', "Enter a number") },
@@ -363,9 +573,11 @@
     boolean: { pick: true, ok: v => v === 'yes' || v === 'no', bad: () => Tx('SayChooseYesOrNo', "Choose yes or no") },
     text: { type: 'text', ok: v => v.length > 0 && v.length <= 200, bad: () => Tx('SayEnterUpTo200Characters76k6', "Enter up to 200 characters") } };
   const setKind = x => x && x.kind ? SET_KINDS[String(x.kind.handle || '').toLowerCase()] || SET_KINDS[String(x.kind.name || '').replace(/^Data\s+/i, '').replace(/\s+/g, '').toLowerCase()] || SET_KINDS.text : null;
-  const setsShut = () => { const v = $('wsval'); if (v) { v.hidden = true; v.innerHTML = ''; v.dataset.set = ''; } };
-  function setAsk(x) {
-    const v = $('wsval'), ta = $('ta'), k = setKind(x); if (!v || !ta || !k) return;
+  // (one value is asked for at a time, in whichever panel its setting is)
+  const setsShut = () => document.querySelectorAll('.wsets .wsval').forEach(v => { v.hidden = true; v.innerHTML = ''; v.dataset.set = ''; });
+  function setAsk(x, box) {
+    const v = box && box.querySelector('.wsval'), ta = $('ta'), k = setKind(x); if (!v || !ta || !k) return;
+    setsShut();
     const had = lineOf(ta.value, x.handle), was = had === null ? '' : (k.read ? k.read(had) : had), kindName = x.kind.name.replace(/^Data\s+/i, '');
     v.dataset.set = x.handle; v.hidden = false;
     v.innerHTML = '<div data-wsvalform><label for="wsvin"><b>' + esc(x.name) + '</b><span class="dim">' + esc(x.about || x.says || kindName) + '</span></label><div class="wsrow">'
@@ -386,19 +598,21 @@
     setsShut();
   }
   document.addEventListener('click', e => {
-    const row = e.target.closest('#wsets [data-wset]');
-    if (row) { const box = $('wsets'), x = setsOf(box.dataset.form).find(s => s.handle === row.dataset.wset), ta = $('ta'); if (!x || !ta) return;
+    const row = e.target.closest('.wsets [data-wset]');
+    if (row) { const box = row.closest('.wsets'), x = setsIn(box).find(s => s.handle === row.dataset.wset), ta = $('ta'); if (!x || !ta) return;
       if (sg.open) closeSug();
-      if (setKind(x)) return setAsk(x);                       // it takes a value: asked for first
-      setsShut(); return aiRefs(ta.value).has(x.handle.toLowerCase()) ? linesTake([x.handle]) : insLine('@' + x.handle); }
+      if (setKind(x)) return setAsk(x, box);                  // it takes a value: asked for first
+      setsShut();
+      if (!aiRefs(ta.value).has(x.handle.toLowerCase())) return insLine('@' + x.handle);
+      return box.id === 'wsai' ? refTake([x.handle]) : linesTake([x.handle]); }      // (an AI command is a reference wherever it stands in the words; a form's setting is a line of its own)
     if (e.target.closest('[data-wsvx]')) return setsShut();
     const gone = e.target.closest('[data-wsvgone]');
-    if (gone) { const v = $('wsval'); if (v && v.dataset.set) linesTake([v.dataset.set]); return setsShut(); }
+    if (gone) { const v = gone.closest('.wsval'); if (v && v.dataset.set) linesTake([v.dataset.set]); return setsShut(); }
   });
-  const setOk = () => { const box = $('wsets'), v = $('wsval'), x = box && v ? setsOf(box.dataset.form).find(s => s.handle === v.dataset.set) : null; if (x) setPut(x, $('wsvin').value); };
+  const setOk = () => { const v = [...document.querySelectorAll('.wsets .wsval')].find(x => !x.hidden && x.dataset.set), box = v && v.closest('.wsets'), x = box ? setsIn(box).find(s => s.handle === v.dataset.set) : null; if (x) setPut(x, $('wsvin').value); };
   document.addEventListener('click', e => { if (e.target.closest('[data-wsvok]')) setOk(); });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'wsvin') { e.preventDefault(); e.stopPropagation(); setOk(); } }, true);      // Enter is OK here, never Publish
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.closest && e.target.closest('#wsval')) { e.preventDefault(); e.stopPropagation(); setsShut(); } }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.closest && e.target.closest('.wsets .wsval')) { e.preventDefault(); e.stopPropagation(); setsShut(); } }, true);
   // a form pressed in the menu: added and its settings opened; pressed again, taken out with the settings that were only its own
   function formPick(b) {
     const ta = $('ta'); if (!ta) return;
@@ -421,17 +635,40 @@
   const gOpen = (b, open) => { const list = $(b.getAttribute('aria-controls')); if (!list) return;
     if (open && b.closest('#wdrop')) for (const o of b.closest('#wdrop').querySelectorAll('[data-gopen][aria-expanded="true"]')) if (o !== b) gOpen(o, false);      // in the writing window's menu, one at a time
     list.hidden = !open; b.setAttribute('aria-expanded', String(open));
-    if (b.closest('#wdrop')) wdropFit();
+    if (b.closest('#wdrop')) { wdropFit(); wkeep('grow'); }
     if (open && b.closest('#wdrop')) list.scrollIntoView({ block: 'nearest' }); };
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-gopen]');
     if (b) { e.preventDefault(); return gOpen(b, b.getAttribute('aria-expanded') !== 'true'); }
     const drop = e.target.closest('[data-wdrop]');
-    if (drop && drop.closest('[data-write]')) { e.preventDefault(); return refDrop(drop); }
-    if (e.target.closest('[data-wsetsx]')) { const s = $('wsets'); if (s) s.hidden = true; return; }
+    if (drop && drop.closest('[data-write]')) { e.preventDefault(); return refDrop(drop, e.detail === 0); }
+    const shut = e.target.closest('[data-wsetsx]');
+    if (shut) { const s = shut.closest('.wsets'); if (s) { s.hidden = true; wdropFit(); } return; }
     const box = $('wdrop'); if (!box || box.hidden) return;
-    const item = e.target.closest('#wdrop [role="menuitem"]');
-    if (!item) { if (document.contains(e.target) && !e.target.closest('#wdrop') && !e.target.closest('dialog.sheet') && !((box.dataset.kind === 'ai' || box.dataset.kind === 'form' || box.dataset.kind === 'project') && (e.target.id === 'ta' || e.target.closest('#wsets')))) refShut(); return; }      // (what was pressed and is gone already, a button of the settings, was inside)        // a press anywhere else closes the menu (the AI apps stay open over the words of the post, so a reference taken out there is seen unticked here)
-    if (box.dataset.kind !== 'ai' && box.dataset.kind !== 'form' && box.dataset.kind !== 'project') refShut();      // the AI apps, the forms and the projects stay open: several can be chosen, one after another, each ticked while the post references it
+    const head = e.target.closest('.wsets .wshead');         // a panel that is its first line while a menu is open: a press on it closes the menu, and the panel opens whole
+    if (head) { const s = head.closest('.wsets'); refShut(); if (s) s.scrollIntoView({ block: 'nearest' }); return; }
+    const par = e.target.closest('#wdrop [data-wsub]');      // a line of the plus menu that opens a second level: a press opens it, and closes it
+    if (par) { e.preventDefault(); clearTimeout(wsub.t); return subOpen(par.getAttribute('aria-expanded') === 'true' ? '' : par.dataset.wsub, e.detail === 0); }
+    const item = e.target.closest('#wdrop [role^="menuitem"]');
+    // a press anywhere else closes the menu (the Reply menu stays open over the words of the post, so a reference taken out
+    // there is seen unticked here)        (what was pressed and is gone already was inside)
+    if (!item) { if (document.contains(e.target) && !e.target.closest('#wdrop') && !e.target.closest('dialog.sheet') && !(box.dataset.kind === 'reply' && e.target.id === 'ta')) refShut(); return; }
+    if (item.matches('[data-private]')) return;              // the lock is pressed and seen ticked: the menu stays
+    if (box.dataset.kind !== 'reply' && box.dataset.kind !== 'project') refShut();      // the replies stay open: several can be chosen, one after another, each ticked while the post references it (a project closes its own menu, projPick)
   });
-
+  // The keyboard in a menu of the bar: the arrows go up and down its lines, right opens a second level and left leaves it,
+  // and Escape closes the menu alone, back to its button: the window under it stays open, with what was written in it.
+  document.addEventListener('keydown', e => {
+    const box = $('wdrop'); if (!box || box.hidden || !e.target.closest) return;
+    const inside = e.target.closest('#wdrop'), btn = document.querySelector('[data-wdrop][aria-expanded="true"]');
+    // (wherever the keyboard is in the window: a reply just chosen gave it back to the words. The list of names under the words closes first, typing.js)
+    if (e.key === 'Escape' && !sg.open && e.target.closest('[data-write]')) { e.preventDefault(); e.stopPropagation(); refShut(); if (btn && (inside || e.target === btn)) btn.focus(); return; }
+    if (!inside) return;
+    const sub = e.target.closest('.wsub'), par = e.target.closest('[data-wsub]');
+    if (e.key === 'ArrowRight' && par) { e.preventDefault(); return subOpen(par.dataset.wsub, true); }
+    if (e.key === 'ArrowLeft' && sub) { e.preventDefault(); const p = box.querySelector('[aria-controls="' + sub.id + '"]'); subOpen(''); if (p) p.focus(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const items = [...(sub || box).querySelectorAll('[role^="menuitem"]')].filter(x => x.offsetParent !== null && (sub || !x.closest('.wsub')));
+    const at = items.indexOf(e.target.closest('[role^="menuitem"]')); if (at < 0 || !items.length) return;
+    e.preventDefault(); items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+  }, true);

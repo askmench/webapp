@@ -2748,9 +2748,9 @@ pre.apc { margin: 8px 0 0; padding: 12px 14px; background: var(--soft); border-r
 .compose .row .wref[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
 .wdrop { width: min(300px, 100%); max-height: min(340px, 46vh); overflow-y: auto; margin-top: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); box-shadow: 0 6px 24px rgba(0, 0, 0, .08); }
 .wdrop[hidden], .wsets[hidden] { display: none; }
-.wdrop [role="menuitem"], .wsets [role="menuitem"] { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
-.wdrop [role="menuitem"]:hover, .wdrop [role="menuitem"]:focus-visible, .wsets [role="menuitem"]:hover, .wsets [role="menuitem"]:focus-visible { background: var(--hover); }
-.wdrop [role="menuitem"] > span:not(.wic) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wdrop [role^="menuitem"], .wsets [role="menuitem"] { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
+.wdrop [role^="menuitem"]:hover, .wdrop [role^="menuitem"]:focus-visible, .wsets [role="menuitem"]:hover, .wsets [role="menuitem"]:focus-visible { background: var(--hover); }
+.wdrop [role^="menuitem"] > span:not(.wic) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wdrop code { flex: none; min-width: 30px; text-align: center; font: 500 14px/1.2 var(--mono); color: var(--muted); }
 .wdrop .wic { flex: none; width: 22px; height: 22px; display: inline-grid; place-items: center; color: var(--muted); }
 .wdrop .wic svg, .wdrop .wic i { width: 17px; height: 17px; font-size: 16px; }
@@ -2758,7 +2758,7 @@ pre.apc { margin: 8px 0 0; padding: 12px 14px; background: var(--soft); border-r
 .wdrop .wic .cve { font-size: 16px; line-height: 1; }
 .wdrop small, .wsets small { flex: none; color: var(--muted); font-size: 12px; }
 .wdrop .wai { display: flex; align-items: center; gap: 2px; }
-.wdrop .wai > [role="menuitem"] { flex: 1; min-width: 0; }
+.wdrop .wai > [role^="menuitem"] { flex: 1; min-width: 0; }
 .wdrop .gsub { margin: 0 0 4px 18px; }
 .wsets { margin-top: 8px; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
 .wsets .wshead { display: flex; align-items: center; gap: 8px; font-size: 14px; }
@@ -3857,7 +3857,7 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 /* The writing bar's menus (Shervin, 12 December): an entry opens nothing when pointed at; the info button at its right says
    what it is, in a small tooltip of its description, on the pointer over it and on a press */
 .wdrop .wline, .wsets .wline { display: flex; align-items: center; gap: 2px; min-width: 0; }
-.wdrop .wline > [role="menuitem"] { flex: 1; min-width: 0; }
+.wdrop .wline > [role^="menuitem"] { flex: 1; min-width: 0; }
 .wdrop .wai > .wline { flex: 1; }
 .wsets .wslist .wline { display: inline-flex; }
 .winfo { flex: none; width: 28px; height: 28px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; opacity: .55; }
@@ -3925,7 +3925,7 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 /* The writing window's menu (Shervin, 12 December 2026, 4:15 pm): the info icon stands at the far right of every line, and a
    line's count of versions, where it has one, stands just to its left. */
 .wdrop .wai > .wline { display: contents; }
-.wdrop .wai > .wline > [role="menuitem"] { flex: 1; min-width: 0; order: 0; }
+.wdrop .wai > .wline > [role^="menuitem"] { flex: 1; min-width: 0; order: 0; }
 .wdrop .wai > .gcount { order: 1; }
 .wdrop .wai > .wline > .winfo { order: 2; }
 
@@ -4101,7 +4101,7 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .amtable small.amby { display: block; color: var(--muted); } .amtable small.amby a { color: var(--blue); text-decoration: none; } .amtable small.amby a:hover { text-decoration: underline; }
 
 /* New Post, the AI menu (13 December 2026): what the post references is ticked in green, and unticked when it leaves the words */
-.wdrop [role="menuitem"] > span.wsel { flex: none; display: inline-flex; align-items: center; overflow: visible; margin-left: -2px; margin-right: auto; color: var(--green); }
+.wdrop [role^="menuitem"] > span.wsel { flex: none; display: inline-flex; align-items: center; overflow: visible; margin-left: -2px; margin-right: auto; color: var(--green); }
 .wdrop [data-insline].on > span:not(.wic):not(.wsel) { flex: 0 1 auto; }      /* the name takes its own width, so the tick sits right beside it */
 .wdrop [data-insline] .wsel[hidden] { display: none; }
 .wdrop [data-insline] .wsel svg, .wdrop [data-insline] .wsel i { width: 16px; height: 16px; font-size: 15px; }
@@ -4651,7 +4651,7 @@ dialog.chdlg { white-space: normal; }
   .wdrop .wcols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .wdrop .wcol + .wcol { padding-top: 0; border-top: 0; padding-left: 14px; border-left: 1px solid var(--line); }
 }
-.wdrop.wide [role="menuitem"] { min-height: 30px; padding: 4px 8px; gap: 8px; font-size: 13.5px; }
+.wdrop.wide [role^="menuitem"] { min-height: 30px; padding: 4px 8px; gap: 8px; font-size: 13.5px; }
 .wdrop.wide .wic { width: 18px; height: 18px; }
 .wdrop.wide .wic svg, .wdrop.wide .wic i { width: 14px; height: 14px; font-size: 13px; }
 .wdrop.wide .wic img { width: 18px; height: 18px; }
@@ -5432,3 +5432,51 @@ dialog.cxtdlg .fl small { display: block; }
 .matext { font-size: 14.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto; }
 .macol footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
 @media (max-width: 760px) { .macols { grid-template-columns: minmax(0, 1fr); } .mast { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* The bar of the writing window (Shervin, 17 December 2026, 1:51 pm): a plus that holds what is added to a post, then Reply
+   and Project, each saying what is chosen beside a downwards arrow. */
+.compose .row .ins.wplus { display: inline-grid; place-items: center; width: 36px; min-width: 36px; padding: 0; border: 1px solid var(--line); color: var(--ink); }
+.compose .row .ins.wplus svg, .compose .row .ins.wplus i { width: 15px; height: 15px; font-size: 15px; transition: transform .15s; }
+.compose .row .ins.wplus[aria-expanded="true"] { background: var(--hover); }
+.compose .row .ins.wplus[aria-expanded="true"] svg, .compose .row .ins.wplus[aria-expanded="true"] i { transform: rotate(45deg); }
+.compose .row .wbar { display: flex; align-items: center; gap: 4px; flex: 1 1 240px; min-width: 0; }
+.compose .row .wpick { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 58px; max-width: 100%; height: 36px; padding: 0 10px 0 12px; border-radius: 999px; color: var(--muted); font: 500 14.5px/1 var(--font); white-space: nowrap; }
+.compose .row .wpick:hover, .compose .row .wpick[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+.compose .row .wpick.has { color: var(--ink); font-weight: 600; }
+.compose .row .wpick .wpl { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+.compose .row .wpick[data-wdrop="reply"] { flex-shrink: 4; }      /* where the two do not fit whole, the replies give way first: a project's name is one name */
+.compose .row .wpick > svg, .compose .row .wpick > i { flex: none; width: 10px; height: 10px; font-size: 10px; opacity: .75; transition: transform .15s; }
+.compose .row .wpick[aria-expanded="true"] > svg, .compose .row .wpick[aria-expanded="true"] > i { transform: rotate(180deg); }
+.compose .row .wslot { display: contents; }
+/* the plus menu: its lines, and the second level of To a user and To a post, beside them where there is room (.side) and under their own line where there is not */
+.wdrop.fit { width: max-content; max-width: 100%; }
+.wdrop .wadd { display: grid; grid-template-columns: minmax(0, 1fr); min-width: min(204px, 100%); }
+.wdrop .wadd.side > .wsub { position: fixed; z-index: 6; width: 262px; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); box-shadow: 0 8px 28px rgba(0, 0, 0, .14); }
+.wdrop .wadd:not(.side) > .wsub { margin: 0 0 4px 18px; padding-left: 8px; border-left: 2px solid var(--line); }
+.wdrop .wadd.side > .wsub.two { width: 432px; display: grid; grid-auto-flow: column; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 4px; align-content: start; }
+.wdrop .wsub[hidden] { display: none !important; }
+.wdrop [role^="menuitem"] > span.wmore { flex: none; display: inline-flex; color: var(--muted); }
+.wdrop .wmore svg, .wdrop .wmore i { width: 10px; height: 10px; font-size: 10px; transition: transform .15s; }
+.wdrop .wadd:not(.side) [data-wsub][aria-expanded="true"] .wmore svg, .wdrop .wadd:not(.side) [data-wsub][aria-expanded="true"] .wmore i { transform: rotate(90deg); }
+.wdrop [data-wsub][aria-expanded="true"] { background: var(--hover); }
+.wdrop [data-private] .wsel[hidden] { display: none; }
+.wdrop [data-private] .wsel svg, .wdrop [data-private] .wsel i { width: 16px; height: 16px; font-size: 15px; }
+.wdrop [data-private].on > span:not(.wic):not(.wsel) { flex: 0 1 auto; font-weight: 600; }
+/* the two panels above the bar: a form's settings, and the options of an AI reply, whose entries wear their own pictures */
+.write.wmenu .wsets .wslist, .write.wmenu .wsets .wsval { display: none; }      /* while a menu of the bar is open they are their first line: the menu has the room */
+.write.wmenu .wsets { padding-bottom: 8px; cursor: pointer; }
+.write.wmenu .wsets .wshead .dim { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wsets + .wsets { margin-top: 6px; }
+.wsets .wslist .wic { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; color: var(--muted); }
+.wsets .wslist .wic:empty { display: none; }
+.wsets .wslist .wic svg, .wsets .wslist .wic i { width: 13px; height: 13px; font-size: 13px; }
+.wsets .wslist .wic img { width: 16px; height: 16px; border-radius: 50%; object-fit: cover; }
+.wsets .wslist .wic .cve { font-size: 13px; line-height: 1; }
+/* the emoji list closes by its own button, now that the button that opens it is a line of the plus menu */
+.emo .emohead { display: flex; align-items: center; gap: 6px; }
+.emo .emohead .field { flex: 1; min-width: 0; }
+.emo .emohead .ins { flex: none; display: inline-grid; place-items: center; width: 32px; min-width: 32px; height: 32px; padding: 0; border-radius: 50%; color: var(--muted); }
+.emo .emohead .ins:hover { background: var(--hover); color: var(--ink); }
+.emo .emohead .ins svg, .emo .emohead .ins i { width: 13px; height: 13px; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .compose .row .ins.wplus svg, .compose .row .ins.wplus i, .compose .row .wpick > svg, .compose .row .wpick > i, .wdrop .wmore svg, .wdrop .wmore i { transition: none; } }
+@media (max-width: 690px) { .wsets .wshead { flex-wrap: wrap; } .wsets .wshead b { flex: 1; min-width: 0; } .wsets .wshead .dim { order: 3; flex: 0 0 100%; } }      /* on a phone a panel's line of what it is goes under its name */
