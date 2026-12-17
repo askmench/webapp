@@ -441,7 +441,7 @@
      the ledger's type tree), beside the lines where the window has room for both and under their own line where it has
      not. On a screen with a pointer, resting on the line opens it and resting on a line that opens nothing closes it; a
      press opens and closes it anywhere, so a phone and a keyboard have it too. One at a time. */
-  const wsub = { t: 0, open: '' }, WSUBW = 262, WSUBW2 = 432;
+  const wsub = { t: 0, open: '' }, WSUBW = 236;
   async function subOpen(kind, focus) {
     const add = $('wadd'); if (!add) { wsub.open = ''; return; }
     wsub.open = kind || '';
@@ -457,14 +457,14 @@
       if (types.length) { list.dataset.filled = '1'; list.dataset.n = String(types.length); }
     }
     // beside the menu, over the window, where the screen has room to its right: nothing in the window moves. Where it has
-    // not (a phone), under its own line, and the window grows with it. Beside the menu, more than six kinds stand in two
-    // columns where there is room for two, so the list is short enough to open under the bar; it starts at its own line,
-    // higher where the screen ends before it does, never higher than the menu (the bar is not covered), and scrolls
-    // inside itself beyond that.
-    const box = $('wdrop'), edge = box.getBoundingClientRect(), n0 = Number(list.dataset.n) || 0, room = w => innerWidth - edge.right - 4 - w - 8 >= 0;
-    const two = n0 > 6 && room(WSUBW2), side = two || room(WSUBW);
-    add.classList.toggle('side', side); list.classList.toggle('two', side && two);
-    list.style.left = ''; list.style.top = ''; list.style.maxHeight = ''; list.style.gridTemplateRows = side && two ? 'repeat(' + Math.ceil(n0 / 2) + ', auto)' : '';
+    // not (a phone), under its own line, and the window grows with it. Beside the menu it is one column (Shervin, 17 December
+    // 2026, 2:48 pm: "Turn that into a single-column menu when an expansion happens"; it was two columns of six for an
+    // hour). It starts at its own line, higher where the screen ends before it does, never higher than the menu (the bar
+    // is not covered), and scrolls inside itself beyond that.
+    const box = $('wdrop'), edge = box.getBoundingClientRect(), room = w => innerWidth - edge.right - 4 - w - 8 >= 0;
+    const side = room(WSUBW);
+    add.classList.toggle('side', side);
+    list.style.left = ''; list.style.top = ''; list.style.maxHeight = '';
     list.hidden = false;
     if (side) { const line = par.getBoundingClientRect(), top = Math.max(Math.min(edge.top, line.top - 7), Math.min(line.top - 7, innerHeight - 8 - list.offsetHeight));
       list.style.left = (edge.right + 4) + 'px'; list.style.top = top + 'px'; list.style.maxHeight = Math.max(120, innerHeight - 8 - top) + 'px'; }
