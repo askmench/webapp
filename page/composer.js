@@ -255,6 +255,7 @@
     d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>' + composeForm();
     if (!d.open) d.showModal();
     const ta = $('ta'); grow(ta); ta.focus(); const at = o.atStart ? 0 : ta.value.length; ta.setSelectionRange(at, at); plan();
+    if (ME && (LEDGER.lists || {}).projects) projData();      // the member's projects, for the Projects menu
     refData();      // the marks the @ and # menus list, read while the member starts to write, so those menus open at once
     
   }

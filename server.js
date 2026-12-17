@@ -1906,7 +1906,8 @@ async function legend() {
     leftMenu: (await leftmenu.list(q).catch(e => { console.error('[menu] ' + e.message); return []; })).map(e => ({ born: e.born, key: keyById.get(e.id) || '', handle: e.handle, name: e.name, cover: e.cover, about: e.about, href: '/' + String(e.handle).toLowerCase(),
       says: e.says, members: e.members || undefined, gated: e.gated || undefined, page: !!(APP_STATE[e.born] && APP_STATE[e.born][0] === 'live' && APP_STATE[e.born][1] === 'self') || undefined })),
     // what a post can reference to become something more: the forms of @PostType, and the AI apps of @AIApps, as the ledger lists them
-    lists: { forms: await ledgerList(4737), ai: await aiList() },
+    // (projects: the Projects app itself, for the button of the writing window that lists a member's own projects; who they are is asked as the member, /api/workspaces)
+    lists: { forms: await ledgerList(4737), ai: await aiList(), projects: await born.idOf(q, 'Workspaces').then(id => id ? ledgerList(id) : null).then(l => l ? { ...l, items: [] } : null).catch(() => null) },
     appsOnPost: await appsOnPost().catch(e => { console.error('[apps] ' + e.message); return {}; }),      // a reference to one of these apps leads to it with the post (appsOnPost)
     // every list among the users this code names, in the order of its followers (ledgerorder.js): the page draws a menu made
     // of a list's users in this order and in no order of its own (Shervin, 13 December 2026, 6:30 pm)

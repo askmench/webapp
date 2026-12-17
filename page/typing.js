@@ -21,7 +21,7 @@
   document.addEventListener('click', e => {
     if (e.target.id === 'ta') return suggestSoon(e.target);
     const whole = e.target.closest('[data-insline]');
-    if (whole) { if (sg.open) closeSug(); if (whole.closest('#wdrop[data-kind="ai"]')) aiPick(whole); else if (whole.closest('#wdrop[data-kind="form"]') && whole.dataset.wform) formPick(whole); else insLine(whole.dataset.insline); return; }
+    if (whole) { if (sg.open) closeSug(); if (whole.closest('#wdrop[data-kind="ai"]')) aiPick(whole); else if (whole.closest('#wdrop[data-kind="project"]')) projPick(whole); else if (whole.closest('#wdrop[data-kind="form"]') && whole.dataset.wform) formPick(whole); else insLine(whole.dataset.insline); return; }
     const ins = e.target.closest('[data-ins]');
     if (ins) insert(ins.dataset.ins); else if (sg.open && !e.target.closest('#sug')) closeSug();
   });

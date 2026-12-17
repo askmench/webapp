@@ -104,7 +104,20 @@
   }
   const WREF = { user: () => [icon('at'), Tx('SayToAUser', "To a user")], post: () => [icon('hashtag'), Tx('SayToAPost', "To a post")],
     form: () => { const l = (LEDGER.lists || {}).forms; return l && l.items.length ? [coverIcon(l.cover, 'input-text'), l.name] : null; },
-    ai: () => { const l = (LEDGER.lists || {}).ai; return l && l.items.length ? [coverIcon(l.cover, 'robot'), l.name] : null; } };
+    ai: () => { const l = (LEDGER.lists || {}).ai; return l && l.items.length ? [coverIcon(l.cover, 'robot'), l.name] : null; },
+    // Projects (Shervin, 17 December 2026, 1:14 pm: "add a projects menu to the post/new post modal ... The menu opens up with
+    // all their projects, where they can reference any of their projects to make that post belong to that project"). The
+    // button wears the Projects app's own name and picture; the menu lists the projects the member belongs to.
+    project: () => { const l = (LEDGER.lists || {}).projects; return l && ME ? [coverIcon(l.cover, 'folder'), l.name] : null; } };
+  // the member's own projects, read when the window opens so the menu opens at once, and again after five minutes
+  const proj = { at: 0, list: null, read: null };
+  const projData = () => {
+    if (proj.list && Date.now() - proj.at < 300000) return Promise.resolve(proj.list);
+    if (!proj.read) proj.read = get('/api/workspaces').then(r => { proj.read = null; if (r && Array.isArray(r.list)) { proj.list = r.list.filter(w => !w.personal && w.handle); proj.at = Date.now(); } return proj.list; }, () => { proj.read = null; return proj.list; });
+    return proj.list ? Promise.resolve(proj.list) : proj.read;      // an older list is shown at once, and read afresh behind it
+  };
+  // pressed: the project is referenced on a line of its own, and pressed again it leaves the post
+  function projPick(b) { const ta = $('ta'), h = b.dataset.insline.slice(1).trim(); if (!ta) return; if (aiRefs(ta.value).has(h.toLowerCase())) refTake([h]); else insLine('@' + h); }
   const refBtns = () => Object.keys(WREF).map(k => { const b = WREF[k](); return !b ? '' : '<button type="button" class="ins wref" data-wdrop="' + k + '" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" aria-label="' + esc(b[1]) + '" title="' + esc(b[1]) + '">' + b[0] + '</button>'; }).join('');
   const wic = cover => '<span class="wic">' + coverIcon(cover, '') + '</span>';       // an entry's own picture where it can be drawn, in a place of its own so the names line up
   // An entry of the writing bar's menus (Shervin, 12 December): pointing at it opens nothing. What it is waits behind the
@@ -186,7 +199,7 @@
   const aiRefs = text => new Set((String(text || '').match(/(^|[^A-Za-z0-9_@])@[A-Za-z0-9_]+/g) || []).map(m => m.slice(m.indexOf('@') + 1).toLowerCase()));
   const aiSync = () => { const box = $('wdrop'), ta = $('ta'); if (!ta) return;
     const on = aiRefs(ta.value);
-    if (box && !box.hidden && (box.dataset.kind === 'ai' || box.dataset.kind === 'form')) {
+    if (box && !box.hidden && (box.dataset.kind === 'ai' || box.dataset.kind === 'form' || box.dataset.kind === 'project')) {
       box.querySelectorAll('[data-insline]').forEach(b => { const is = on.has(b.dataset.insline.slice(1).trim().toLowerCase()); b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is; });
       box.querySelectorAll('.wai').forEach(w => { const g = w.querySelector('.gcount'), sub = w.nextElementSibling; if (g) g.classList.toggle('has', !!sub && sub.classList.contains('gsub') && !!sub.querySelector('[data-insline].on')); });
     }
@@ -275,13 +288,16 @@
   async function refDrop(btn) {
     const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
     if (!box.hidden && box.dataset.kind === kind) return refShut();
-    const needs = kind === 'user' || kind === 'post', d = needs ? await refData() : refHeld;
+    const needs = kind === 'user' || kind === 'post', d = needs ? await refData() : refHeld, mine = kind === 'project' ? await projData() : null;
     if ((needs && !d) || !$('wdrop') || !document.contains(btn)) return;
     const emo = $('emo'); if (emo) emo.hidden = true; const sets = $('wsets'); if (sets && kind !== 'form') sets.hidden = true;      // one menu at a time
     const L = LEDGER.lists || {}, pollH = H('Poll');
     let html = '';
     if (kind === 'user' || kind === 'post') html = ((d.s.kinds.find(k => k.key === (kind === 'user' ? 'mentions' : 'ideas')) || {}).types || []).filter(t => t.mark)
       .map(t => wrow('data-ins="' + esc(t.mark) + '"', '<code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span>', t.handle)).join('');
+    else if (kind === 'project') html = !mine ? '<p class="wnote">' + Hx('SayYourProjectsCouldNotBeReadTryAgain4m7s', "Your projects could not be read. Try again.") + '</p>'
+      : !mine.length ? '<p class="wnote">' + Hx('SayYouAreInNoProjectYetMakeOneOrJoinOneIn5xsg', "You are in no project yet. Make one or join one in {}.", '<a href="/' + esc(String(L.projects.handle).toLowerCase()) + '">' + esc(L.projects.name) + '</a>') + '</p>'
+      : wcol(L.projects, 'wgrpp', mine.map(w => wrow('data-insline="@' + esc(w.handle) + '"', wic(w.cover) + '<span>' + esc(w.name) + '</span>' + wsel(), w.handle)).join(''));
     else if (kind === 'form') html = '<p class="wnote" id="wnote" role="status" hidden></p>' + L.forms.items.filter(u => u.handle !== pollH && (SITE.paypal || ![26560, 43758].includes(Number(u.id))))      // (Poll is not a form of its own since 13 December: Single Choice and Multiple Choice have its answers)
       .map(u => wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')
       // the PayPal forms are offered on a domain that has a PayPal connection of its own (13 December, 1:37 pm); until then it says how
@@ -415,7 +431,7 @@
     if (e.target.closest('[data-wsetsx]')) { const s = $('wsets'); if (s) s.hidden = true; return; }
     const box = $('wdrop'); if (!box || box.hidden) return;
     const item = e.target.closest('#wdrop [role="menuitem"]');
-    if (!item) { if (document.contains(e.target) && !e.target.closest('#wdrop') && !e.target.closest('dialog.sheet') && !((box.dataset.kind === 'ai' || box.dataset.kind === 'form') && (e.target.id === 'ta' || e.target.closest('#wsets')))) refShut(); return; }      // (what was pressed and is gone already, a button of the settings, was inside)        // a press anywhere else closes the menu (the AI apps stay open over the words of the post, so a reference taken out there is seen unticked here)
-    if (box.dataset.kind !== 'ai' && box.dataset.kind !== 'form') refShut();      // the AI apps and the forms stay open: several can be chosen, one after another, each ticked while the post references it
+    if (!item) { if (document.contains(e.target) && !e.target.closest('#wdrop') && !e.target.closest('dialog.sheet') && !((box.dataset.kind === 'ai' || box.dataset.kind === 'form' || box.dataset.kind === 'project') && (e.target.id === 'ta' || e.target.closest('#wsets')))) refShut(); return; }      // (what was pressed and is gone already, a button of the settings, was inside)        // a press anywhere else closes the menu (the AI apps stay open over the words of the post, so a reference taken out there is seen unticked here)
+    if (box.dataset.kind !== 'ai' && box.dataset.kind !== 'form' && box.dataset.kind !== 'project') refShut();      // the AI apps, the forms and the projects stay open: several can be chosen, one after another, each ticked while the post references it
   });
 
