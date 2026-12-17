@@ -896,14 +896,16 @@ async function loopRun(loop, minute, by, { done = null } = {}) {      // done():
     // What the agent is told, by its writer's authority (Shervin, 12 December, 1:46 pm): the ledger's numbers only where the
     // writer holds the superpower of Ideation, since an agent may read no more than the member it answers for.
     const brief = await loopBrief(me, loop).catch(e => { console.error('[loops] #' + loop.hashtag + ' was not briefed: ' + quiet(e)); return { told: '', rows: null, email: false }; });
-    const [tip] = await q(`SELECT max(id) AS id FROM mench.chains`);
+    const [tip] = await q(`SELECT max(id) AS id FROM mench.chains`), briefed = brief.told;
     // a loop that references @CheckoutCleaningSync: Mench creates, retimes and cancels its writer's checkout cleaning tasks
     // itself (checkout.js), before any agent it names is asked, and tells that agent what it did (Shervin, 14 December 2026,
     // 10:42 pm: "read that task and pass on the data, create and synchronize all the tasks for the next 2 weeks")
     try { const cs = Number(await born.idOf(q, 'CheckoutCleaningSync').catch(() => 0));
       if (cs && (await loopRefs(loop.post)).includes(cs)) { if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for members who hold the superpower of Ideation")); const rep = await checkout.sync(site, me, { loop: loop.hashtag }); run.more = [...(run.more || []), { found: [checkout.said(rep)], trouble: rep.notes.slice(0, 3) }]; brief.told = [brief.told, checkout.toldOf(rep)].filter(Boolean).join('\n\n'); } }
     catch (e) { console.error('[checkout] #' + loop.hashtag + ' did not sync the checkout cleanings: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['the checkout cleaning tasks were not synced: ' + (e instanceof pub.Say ? e.message : 'it did not work this time')] }]; }
-    run.asked = await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag }, { id: loop.post, hashtag: loop.hashtag });      // loopTag: whatever its agents write answers the loop (ai.js, loopBack) run.stopped = !!run.asked.stopped;
+    // (loopOnce: this run told its agent what it did itself, the checkout cleaning sync above. That cannot be told a second
+    // time, so an answer of this run that a restart cuts off is not asked again: ai.js, cutShort)
+    run.asked = await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag, loopOnce: brief.told !== briefed }, { id: loop.post, hashtag: loop.hashtag });      // loopTag: whatever its agents write answers the loop (ai.js, loopBack) run.stopped = !!run.asked.stopped;
     // a loop that asks for an email sends what its agent answered to the members its post is limited to, where its writer has authority over each of them
     if (brief.email && run.asked.length) { const sent = await loopEmail(site, me, loop, Number(tip.id), { ...brief, wait: byHand ? 60000 : 180000 }).catch(e => { console.error('[loops] the email of #' + loop.hashtag + ' was not sent: ' + quiet(e)); return { undone: ['the email was not sent: it did not work this time'] }; });
       run.did = sent.did || []; run.undone = sent.undone || [];
@@ -1458,7 +1460,9 @@ process.on('SIGTERM', () => {
     clearInterval(wait);
     if (left.length) console.log('[stop] stopped with ' + left.map(r => '#' + r.hashtag).join(', ') + ' still running: cut off, and run again by the next server');
     if (!answers()) return process.exit(0);
-    Promise.race([ai.cutShort(), new Promise(done => setTimeout(() => done(-1), 4000))])
+    // (the answers of a loop whose run is cut off here are asked by that run when the next server makes it again; every
+    // other answer still out is asked again by the next server itself: ai.js, cutShort, and answersDue below)
+    Promise.race([ai.cutShort({ loops: left.map(r => r.post) }), new Promise(done => setTimeout(() => done(-1), 4000))])
       .then(n => console.log('[stop] stopped with AI answers still to come: ' + (n < 0 ? 'not all could be noted in time' : n + ' noted at their posts as not answered')), () => {})
       .finally(() => process.exit(0));
   }, 200);
@@ -1480,6 +1484,36 @@ async function batchesDue() {
     }
   } finally { batchState.busy = false; }
   return n ? (n === 1 ? '1 batch came back and was answered' : n + ' batches came back and were answered') : '';
+}
+// An AI answer a restart cut off is asked once more (ai.js: cutShort, cutRuns, askAgain; Shervin, 16 December 2026, 12:16 pm:
+// "6. Ask again after deploy"). The server that stops notes each answer still with its maker at its post. Twice a minute
+// the server that follows looks for those notes and asks each answer again, with its member's own key. One server does
+// it (the job is one server's at a time), and each note is taken back before its answer is asked, so none is asked twice.
+// A loop's answers too, where the loop's run had ended; a run that was itself cut off is made again whole (loopClock).
+const againState = { busy: false };
+async function answersDue() {
+  if (!state.ready || againState.busy) return '';
+  againState.busy = true; let asked = 0, left = 0;
+  try {
+    for (const run of await ai.cutRuns()) {
+      const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [run.member]); if (!u) continue;
+      const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
+      const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === run.site), site = await siteFor({ headers: { host: (home && home.hosts && home.hosts[0]) || 'mench.com' } });
+      // An answer a loop asked for is asked as that loop's run asked it: by Loops, told what its writer may read, and
+      // answering the loop (loopRun). A loop paused since, or a post that is no longer a loop, asks nothing.
+      let who = me, leave = '', as = work => work();
+      if (run.loop) {
+        const loop = (await loopLinks(me.id).catch(() => [])).find(l => l.post === run.post);
+        if (!loop) leave = 'its post is no longer a loop';
+        else if ((await loopPaused([loop.post]).catch(() => new Map())).has(loop.post)) leave = 'its loop is paused';
+        else { const brief = await loopBrief(me, loop).catch(e => { console.error('[loops] #' + loop.hashtag + ' was not briefed: ' + quiet(e)); return { told: '' }; });
+          who = { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag }; as = work => asApp('Loops', work); }
+      }
+      const did = await as(() => ai.askAgain(site, who, run, { leave })).catch(e => { console.error('[ai] the answers of member ' + me.id + ' that a restart cut off were not asked again: ' + quiet(e)); return null; });
+      if (did) { asked += did.asked; left += did.left; beat.at = 0; }
+    }
+  } finally { againState.busy = false; }
+  return asked || left ? [asked ? (asked === 1 ? '1 answer a restart cut off was asked again' : asked + ' answers a restart cut off were asked again') : '', left ? (left === 1 ? '1 was left as not answered' : left + ' were left as not answered') : ''].filter(Boolean).join('; ') : '';
 }
 // A2A agents (apps/5707369.a2aout.js; Shervin, 10 December): a task an agent is still working at is a hidden link at the post that
 // asked. Once a minute every such link is looked at: the agent is asked where its task stands (no tokens), and when it
@@ -5734,6 +5768,7 @@ const jobs = jobsOf({ log: line => console.log(line), claims, as: (app, work) =>
 jobs.add({ key: 'JobLoops', every: 20000, app: 'Loops', most: 1800000, run: () => loopsDue() });                                  // loops run when their minute comes; each run is claimed on its own
 jobs.add({ key: 'JobAIBatches', every: BATCH_EVERY, app: 'AllAIAgents', single: true, run: () => batchesDue() });                   // a batch is answered when it comes back, by one server
 jobs.add({ key: 'JobAgentTasks', every: BATCH_EVERY, app: 'AllAIAgents', single: true, run: () => agentsDue() });                   // an agent's task is answered when it ends, by one server
+jobs.add({ key: 'JobAnswersAgain', every: 30000, app: 'AllAIAgents', single: true, run: () => answersDue() });                      // an answer a restart cut off is asked once more, by one server
 jobs.add({ key: 'JobConnections', kept: 'Connectors', reads: async () => { const h = await pms.health();                             // Connectors keeps its own clock: how it stands is read from it
   return { every: h.every || 0, turned: h.looked || 0, busy: h.running > 0, said: h.connections + (h.connections === 1 ? ' connection' : ' connections') + (h.running ? ', ' + h.running + (h.running === 1 ? ' import' : ' imports') + ' under way' : ''),
     trouble: (h.troubled || []).filter(c => !c.cut || state.resumed).map(c => '@' + c.handle + ': ' + c.why).join('; ') }; } });

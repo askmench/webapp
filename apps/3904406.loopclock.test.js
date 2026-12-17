@@ -204,6 +204,8 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
     w.at(M0 + 2); assert.strictEqual(await a.look(), '', 'the look returns at once: the run goes on by itself');
     await until(() => a.began.length === 1);
     assert.deepStrictEqual(a.clock.runs().map(r => [r.hashtag, r.began > 0]), [['Morning', true]]);
+    // (each says which post it is the run of: a server that stops tells by it whose answers the run made again will ask, server.js)
+    assert.deepStrictEqual(a.clock.runs().map(r => r.post), [1]);
     w.at(M0 + 32); await a.look(); await until(() => a.began.length === 2);
     assert.deepStrictEqual(a.began, ['Morning 2', 'Hourly 32'], 'half an hour on, the other loop runs though the first has not ended');
     assert.strictEqual(a.clock.looked(), w.now, 'and Test Cases is told the loops were looked at');

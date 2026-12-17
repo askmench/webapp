@@ -603,6 +603,39 @@ function ownAddress(who) {
   return svc;
 }
 
+/* An answer a restart cut off (Shervin, 16 December 2026, 12:16 pm: "6. Ask again after deploy. An AI answer cut off by a
+   restart is asked once more by the next server"). What the server that stops leaves at the post of an answer still with
+   its maker is the last word of a @FailedAnswer link's value, as every kind of trouble is:
+     `again`      it is asked once more by the server that follows (cutRuns, askAgain, in the module below);
+     `againloop`  the same, for an answer a loop's run asked for: it is asked again as that loop asks it (server.js, answersDue);
+     `restart`    it is not asked again.
+   These two rules need no ledger, so they stand here, where a test reads them (ai.again.test.js). */
+const CUT = { again: 'again', loop: 'againloop', over: 'restart' }, CUT_ASKED_WITHIN = 1800000;      // one not taken up within half an hour is not asked again: its writer has moved on
+// Which of the three one answer under way gets. a: { me, post, once, plain } as answer() keeps it; rerun: the posts of the
+// loops whose run this stop cut off.
+//   An answer of its own to a post is asked again, once. The orders of a ranking, the parts of a team, the steps of a
+//   workflow, an answer on its way to a batch or back from one, and one that stood in for another belong to a run that is
+//   not taken up in the middle; a post written through a key is its program's to send again; and an answer already asked
+//   again is not asked a third time.
+//   An answer a loop asked for is asked again where the loop's run had ended. Where the run itself is cut off, the server
+//   that follows makes the whole run again, and that run asks; and one whose run told its agent what cannot be told a
+//   second time (me.loopOnce) is left.
+const cutModel = m => String(m || '').replace(/\s+/g, '');      // a model as its note names it: without a space (failedAt)
+const cutKind = (a, rerun = new Set()) => a.once || !a.plain ? CUT.over : !a.me.viaLoop ? CUT.again : a.me.loopOnce || !a.me.loopTag || rerun.has(N(a.post.id)) ? CUT.over : CUT.loop;
+// The notes to take up, as runs: one for a member, a post and a kind (a loop's post published by hand is answered as any
+// post is, so one post can have a run of each). rows: { id, member, post, app, value, domain, time, hashtag }, oldest first.
+// → [{ member, site, post, hashtag, loop, asks: [{ link, app, model, late }], twice: [the links that note one of them a second time] }]
+const cutGroups = (rows, now = Date.now()) => {
+  const runs = new Map();
+  for (const r of rows) { const v = String(r.value || ''), i = v.lastIndexOf(' '), kind = v.slice(i + 1), model = i > 0 ? v.slice(0, i) : '';
+    if ((kind !== CUT.again && kind !== CUT.loop) || !model || model === '-') continue;      // (a note that names no model is no answer to ask)
+    const loop = kind === CUT.loop, k = r.member + ':' + r.post + ':' + loop;
+    if (!runs.has(k)) runs.set(k, { member: N(r.member), site: N(r.domain), post: N(r.post), hashtag: r.hashtag, loop, asks: [] });
+    const run = runs.get(k);
+    if (!run.asks.some(a => a.app === N(r.app) && a.model === model)) run.asks.push({ link: N(r.id), app: N(r.app), model, late: now - new Date(r.time).getTime() > CUT_ASKED_WITHIN });
+    else run.twice = [...(run.twice || []), N(r.id)]; }
+  return [...runs.values()];
+};
 module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, openBody = async row => row.body, acts = null, pms = null, freeHandle, scores = null, admins = () => [], log = () => {}, alert = null, writePool = null }) => {      // alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
   const { Say } = pub;
   class Refuse extends Say {}
@@ -1975,7 +2008,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (unasked.length) all.held = unasked;
     return all;
   }
-  async function wakeApps(site, me, post) {
+  async function wakeApps(site, me, post, opts = {}) {      // opts.again: [{ app, model }], the answers a restart cut off: only they are asked (askAgain)
     const t = await pub.types(q), kinds = t.kinds.find(k => k.key === MENTION_KIND).types.map(x => x.id), all = await apps();
     // An edited post (Shervin, 13 December 2026, 11:36 pm) asks only what the edit added: `post.added`, the users and posts it
     // did not reference before (publish.js). A new post has no `added` and asks everything it references, as before.
@@ -2129,7 +2162,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       log('[ai] nothing was asked for #' + p.hashtag + ': member ' + me.id + ' has spent their AI budget for ' + (b.which === 'day' ? '24 hours' : b.which === 'week' ? '7 days' : '30 days'));
       return [];
     }
-    const may = turnOf(me);                                  // this post's turn among its writer's questions of the hour: one, whatever it sets off
+    const may = opts.again ? () => true : turnOf(me);        // this post's turn among its writer's questions of the hour: one, whatever it sets off (asked again after a restart, it is the question it was)
     let tree = null;
     const shape = async () => {
       tree = await treeOf(me, p, keep.length > 0);
@@ -2141,6 +2174,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       if (boxApp) s.need.code = true;                         // the post asks for the sandbox: kept to the models that can run code, where one can
       return s;
     };
+    // Asked again (askAgain): only an answer of its own to this post was noted as one to ask again. A post that sets off a
+    // workflow, a team or a ranking has none, and none of those is started a second time; nor is a picture or a video made again.
+    if (opts.again && ((flowApp && (refs.includes(flowApp.id) || above)) || (teamApp && parts.length) || (ranksNamed && !me.viaKey && !me.viaLoop))) return out0([]);
+    if (opts.again) makers.length = 0;
     // a workflow: the post itself is one (it references @AIWorkflow and leads to its steps), or it replies to one of its writer's
     { const isFlow = flowApp && refs.includes(flowApp.id), w = isFlow ? p : above, steps = w ? await teamParts(me, w) : [];
       if (w && steps.length && b.state !== 'spent') {
@@ -2170,12 +2207,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       if (!r) last.set(me.id + ':' + auto.id, { ok: false, at: Date.now(), error: harness.noneSays(auto.handle) });
       else if (!r.pick) {      // every model would cost more than the member allows for one answer (@AIBudgetAnswer)
         last.set(me.id + ':' + auto.id, { ok: false, at: Date.now(), error: harness.capNoneSays(r.capped.cap, r.capped.least, (await titles([harness.BORN.answerCap]))[harness.BORN.answerCap] || ''), guard: true });
-        await failedAt(site, me, p.id, auto.id, '', harness.BORN.answerCap);
+        if (!opts.again) await failedAt(site, me, p.id, auto.id, '', harness.BORN.answerCap);      // (asked again, what is left is noted once, by askAgain)
       } else {
         last.set(me.id + ':' + auto.id, { ok: true, at: Date.now(), post: p.hashtag });
         const label = (await titles([POLICY[r.policy]]))[POLICY[r.policy]], via = { auto: harness.autoSays(r, s.w, r.pick.name, s.tree, label) }, same = ready.find(x => x.app.id === r.pick.app && x.h.model === r.pick.h.model);
         if (same) { same.via = via; same.direct = true; } else ready.push({ app: r.pick.the, h: r.pick.h, via, direct: true });
-        log('[ai] @' + auto.handle + ' chose ' + r.pick.name + ' for #' + p.hashtag + ' (' + r.policy + ', ' + s.w.weight + ', ' + r.within + ' of ' + r.among + '), asked by member ' + me.id);
+        if (!opts.again) log('[ai] @' + auto.handle + ' chose ' + r.pick.name + ' for #' + p.hashtag + ' (' + r.policy + ', ' + s.w.weight + ', ' + r.within + ' of ' + r.among + '), asked by member ' + me.id);
       }
     }
     if (!ready.length && !makers.length) return out0([]);
@@ -2207,10 +2244,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
           .catch(e => { last.set(me.id + ':' + rankApp.id, { ok: false, at: Date.now(), error: Sx('SayTheAnswerCouldNotBeWritten', "The answer could not be written") }); log('[ai] the ranking of #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
       }
     }
+    // asked again: of those this post asks, only the ones a restart cut off, each as it was asked then (the same app and
+    // model; what @Auto chose then is what its rules choose now). One that is no longer among them is not asked.
+    if (opts.again) { const cut = new Set(opts.again.map(a => N(a.app) + ':' + cutModel(a.model))), these = ready.filter(r => cut.has(r.app.id + ':' + cutModel(r.h.model)));
+      ready.length = 0; for (const r of these) ready.push({ ...r, via: { ...(r.via || {}), again: true } }); }
     if (!ranked && (ready.length || makers.length) && !may()) log('[ai] nothing was asked for #' + p.hashtag + ': member ' + me.id + ' has asked 60 questions within the hour');
+    let went = 0;
     for (const r of ranked ? [] : ready) {
       if (!may()) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: manySays() }); continue; }
       { const no = await sharedStop(r.h, f); if (no) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: no, budget: true }); await failedAt(site, me, p.id, r.app.id, r.h.model, harness.BORN.spent); continue; } }
+      went++;
       answer(site, me, p, r.app, r.h, { m, keep, tree, via: { ...(r.via || {}), fallback: set.fallback && !!r.direct, policy: r.policy || set.policy, together } }).catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayTheAnswerCouldNotBeWritten', "The answer could not be written") }); log('[ai] answering #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
     }
     for (const r of makers) {
@@ -2220,6 +2263,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     }
     const out = [...new Set([...(ranked ? [rankApp.handle] : []), ...[...ready, ...makers].map(r => r.app.handle)])];
     out.batched = [...new Set(batched)];                    // those of them whose answer comes when its batch does
+    if (opts.again) { out.again = ready.map(r => r.app.id + ':' + cutModel(r.h.model)); out.went = went; }      // which of the answers cut off were taken up (asked again, or noted here with what kept them from it), and how many were asked
     return out0(out);
   }
 
@@ -2887,28 +2931,71 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // and the posts they write are written two at a time, through connections kept for that (server.js), so the pages keep
   // theirs. Nothing is held while a model answers: the turn to read is given back before it is asked. An answer in line
   // is under way like any other, so a server asked to stop waits for it or notes it (cutShort).
+  // (what a restart leaves at the post of an answer it cut off, and which answer gets what: CUT and cutKind, above the module)
   const READ_AT_ONCE = 6, WRITE_AT_ONCE = 2;
   const reading = harness.turns(READ_AT_ONCE), writing = harness.turns(WRITE_AT_ONCE);
   const wpool = writePool || pool, wq = writePool && writePool !== pool ? async (sql, args) => (await writePool.query(sql, args)).rows : q;
   const turnsNow = () => ({ reading: { busy: reading.busy(), waiting: reading.waiting(), longest: reading.longest() }, writing: { busy: writing.busy(), waiting: writing.waiting(), longest: writing.longest() } });
-  const cutShort = async () => {
-    const seen = new Set(), left = [...underWay].filter(a => { const k = a.post.id + ':' + a.app.id + ':' + a.model; if (seen.has(k)) return false; seen.add(k); return true; });
-    await Promise.all(left.map(a => failedAt(a.site, a.me, a.post.id, a.app.id, a.model, 'restart')));
+  // Nothing is both written and noted: an answer noted here is asked again, so one that came back while its note was being
+  // written would be answered twice. From the moment a server begins to note, no answer writes a post (writeOne); a post
+  // being written at that moment is let through first, a second and a half at the most; and an answer whose own post is on
+  // the ledger (air.written) stands, whatever of its bookkeeping the stop cuts.
+  const halt = { at: 0, writing: 0 };
+  const cutShort = async ({ loops = [] } = {}) => {      // loops: the posts of the loops whose run this stop cut off (server.js)
+    halt.at = Date.now();
+    for (let i = 0; i < 30 && halt.writing > 0; i++) await new Promise(r => setTimeout(r, 50));
+    const seen = new Set(), left = [...underWay].filter(a => { if (a.air && a.air.written) return false; const k = a.post.id + ':' + a.app.id + ':' + a.model; if (seen.has(k)) return false; seen.add(k); return true; });
+    const rerun = new Set(loops.map(N));
+    await Promise.all(left.map(a => failedAt(a.site, a.me, a.post.id, a.app.id, a.model, cutKind(a, rerun))));
     return left.length;
   };
   async function answer(site, me, p, app, h, opts) {
-    const air = { cost: 0, ids: [me.id] }, mine = { site, me, post: p, app, model: h.model };
+    const via = (opts && opts.via) || {};
+    const air = { cost: 0, ids: [me.id] }, mine = { site, me, post: p, app, model: h.model, air, once: !!via.again, plain: !(via.rank || via.flow || via.team || via.teamSaid || via.batch || via.got || via.fell || via.tried || me.viaKey) };      // (a post written through a key is its program's to send again)
     underWay.add(mine);
     // the member's own wait between a post and its answer (@AIResponseDelay): 5, 10 or 30 seconds, or none. Once for a
-    // post: an app that stands in for one that could not answer, and the further parts of a team or a workflow, do not wait again
-    const via = (opts && opts.via) || {};
-    if (!via.fell && !via.tried && !via.flow && !via.team && !via.teamSaid) { const set = await harnessOf(me).catch(() => null); if (set && set.delay > 0) await new Promise(r => setTimeout(r, Math.min(30, set.delay) * 1000)); }
+    // post: an app that stands in for one that could not answer, the further parts of a team or a workflow, and an answer
+    // asked again after a restart do not wait again
+    if (!via.fell && !via.tried && !via.flow && !via.team && !via.teamSaid && !via.again) { const set = await harnessOf(me).catch(() => null); if (set && set.delay > 0) await new Promise(r => setTimeout(r, Math.min(30, set.delay) * 1000)); }
     air.read = await reading.take();      // its turn to read what it is told: given back in answerNow before its model is asked, or here where it ends sooner
     try { return await answerNow(site, me, p, app, h, opts, air); }
     // an answer that could not be prepared or written (the ledger was busy, say) is noted at its post as one its maker
     // did not give is, so its writer sees which of those asked is missing; what the member is told otherwise is its own note
     catch (e) { if (!(e instanceof Say)) await failedAt(site, me, p.id, app.id, h.model, 'error'); throw e; }
     finally { air.read(); underWay.delete(mine); for (const id of air.ids) { if (air.cost) { const left = (flying.get(id) || 0) - air.cost; if (left > 1e-9) flying.set(id, left); else flying.delete(id); } for (const k of [...paid.keys()]) if (k === id || String(k).startsWith(id + ':')) paid.delete(k); } }
+  }
+  /* Asked again after a restart (Shervin, 16 December 2026, 12:16 pm: "6. Ask again after deploy. An AI answer cut off by a
+     restart is asked once more by the next server"). A deploy stops the old server; an answer still with its maker after the
+     22 seconds it waits is noted at its post (cutShort). Until now that note was all: the answer was never asked again, and
+     main is pushed to dozens of times a day. Now a note that ends in `again` is taken up by the server that follows, within
+     the minute (server.js, the background job @JobAnswersAgain): the note is taken back and the answer is asked once more,
+     with its member's own key, as the post asks it today. Asked once: cut off a second time, it is noted as `restart` and left.
+     An answer a loop asked for is asked again too, where the loop's run had ended: `againloop` (a run that was itself cut off
+     is made again whole by the loop clock, as since 12 December, and asks its answers then). No email is sent a second time. */
+  // the answers to ask again, one run for a member and a post: { member, site, post, hashtag, loop, asks: [{ link, app, model, late }] }
+  // (loop: a loop's run asked for them. A loop's post published by hand is answered as any post is, so one post can have a run of each)
+  async function cutRuns() {
+    const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!type) return [];
+    const rows = await q(`SELECT l.id, l.user_in AS member, l.post_out AS post, l.num AS app, l.value, c.domain, c.time, p.hashtag FROM mench.links l JOIN mench.chains c ON c.id = l.id JOIN mench.posts p ON p.id = l.post_out
+      WHERE l.type = $1 AND (l.value LIKE $2 OR l.value LIKE $3) AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_in IS NULL ORDER BY l.id LIMIT 400`, [type, '% ' + CUT.again, '% ' + CUT.loop]);
+    return cutGroups(rows);
+  }
+  // One run of them. Each note is taken back first, so nothing is asked twice whatever happens next. Then what was cut off
+  // is asked once more (wakeApps, `again`). One that came too late, or that the post no longer asks (its app is no longer
+  // connected, its key no longer has the model, a budget is spent meanwhile), is noted as a restart left it: `restart`.
+  // A loop's answers are asked as its run asked them: `me` is the loop's writer as that run made it (server.js, answersDue).
+  // leave: nothing of this run is asked (its loop is paused or is no longer a loop): each is noted as a restart left it.
+  async function askAgain(site, me, run, { leave = '' } = {}) {
+    for (const link of [...run.asks.map(a => a.link), ...(run.twice || [])]) await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, link]);
+    const now = leave ? [] : run.asks.filter(a => !a.late);
+    let taken = new Set(), went = 0;
+    if (now.length) try { const out = await wakeApps(site, me, { id: run.post, hashtag: run.hashtag }, { again: now.map(a => ({ app: a.app, model: a.model })) }); taken = new Set(out.again || []); went = out.went || 0; }
+      catch (e) { log('[ai] the answers to #' + run.hashtag + ' that a restart cut off were not asked again: ' + String(e && e.message || e).slice(0, 160)); }
+    const left = run.asks.filter(a => !taken.has(a.app + ':' + cutModel(a.model))), not = run.asks.length - went;
+    for (const a of left) await failedAt(site, me, run.post, a.app, a.model, CUT.over);
+    log('[ai] #' + run.hashtag + ', cut off by a restart: ' + (went ? went + (went === 1 ? ' answer is' : ' answers are') + ' asked again' : 'nothing is asked again')
+      + (not ? '; ' + not + (not === 1 ? ' is' : ' are') + ' left as not answered' + (leave ? ' (' + leave + ')' : now.length < run.asks.length ? ' (noted more than half an hour ago)' : '') : '') + ', for member ' + me.id);
+    return { asked: went, left: not };
   }
   /* Thread Memory (threadmemory.js; Shervin chose it on 15 December 2026 and greenlit it on 16 December): what a member keeps
      of one conversation, told to the answers their AI writes in it. Theirs to turn on in AI Settings (an AI feature,
@@ -3233,7 +3320,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       // the one that finds it taken by the time it writes looks again.
       const base = pub.intentTag(head + '\n' + body, head).base;
       for (let turn = 0; ; turn++) {
-        try { return await writing.run(async () => pub.publish(wpool, wq, { site, me: { id: by.id, admin: false }, text: full, hashtag: limited ? undefined : await pub.freeTag(wq, base), language: plan.language || undefined })); }      // a limited answer is named at random, as a limited post is: a hashtag made from its title would tell what was asked      // its language is referenced when it is not English
+        try { return await writing.run(async () => {
+          if (halt.at) return new Promise(() => {});      // the server is stopping and has begun to note what is still out (cutShort): this answer is noted with the rest and asked again, never written as well
+          halt.writing++;
+          try { return await pub.publish(wpool, wq, { site, me: { id: by.id, admin: false }, text: full, hashtag: limited ? undefined : await pub.freeTag(wq, base), language: plan.language || undefined }); } finally { halt.writing--; } }); }      // a limited answer is named at random, as a limited post is: a hashtag made from its title would tell what was asked      // its language is referenced when it is not English
         catch (e) { if (!(e instanceof Say) || !e.taken || turn >= 5) throw e; }
       }
     };
@@ -3330,6 +3420,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       }
     } catch (e) { log('[ai] what the harness decided for an answer to #' + p.hashtag + ' could not be said: ' + String(e && e.message).slice(0, 160)); }
     const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, tail, [picsOf(-1), ...proposes, ...rankLines, ...took, ...said].filter(Boolean).join('\n'));
+    air.written = true;      // the answer stands on the ledger: a server that stops from here on does not note it as cut off (cutShort)
     // what it was told is noted at each of those posts, with the characters told and what they cost at this model's input
     // price where that is in US dollars: what Context Hub adds up (apps/7694814.js). An answer stands whether or not this is written.
     try { const usd = f.usd && textPrice && textPrice.input !== undefined && textPrice.currency === N(f.usd.id); await hub.toldAt(site, me, done, tmUsed.length ? { ...told, used: { ...(told.used || {}), thread: tmUsed } } : told, usd ? textPrice.input : null); }
@@ -3792,10 +3883,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; commandsAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
   return { tagDraft, tagger, hub, agents, threadList, threadShown, threadSave, defaultOf: me => features.defaultOf(me), readAs, chainUp,
     resolveModel: async (me, typed) => features.resolve(me, typed ? await features.choiceId(me, typed) : 0), modelChoices: me => features.choices(me),      // who answers for a member: the app or version they name, else their Default AI (apps/7694817.js)
-    setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, turnsNow, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+    setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)
 module.exports.drawModel = drawModel;
 module.exports.why = why;
 module.exports.connsOf = connsOf;
+module.exports.CUT = CUT; module.exports.cutKind = cutKind; module.exports.cutGroups = cutGroups;      // an answer a restart cut off (ai.again.test.js)

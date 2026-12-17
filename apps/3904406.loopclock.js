@@ -128,8 +128,8 @@ module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => S
     if (state.did.length > 200) state.did.splice(0, state.did.length - 200);
   }
   return { due, looked: () => state.looked, counts: () => ({ cut: state.cut, madeUp: state.madeUp }),
-    // the runs this server is making now, and the ones it found and has not begun: [{ hashtag, found, began }]
-    runs: () => [...runs.values()].map(r => ({ ...r })),
+    // the runs this server is making now, and the ones it found and has not begun: [{ post, hashtag, found, began }]
+    runs: () => [...runs.entries()].map(([post, r]) => ({ post: Number(post), ...r })),
     idle: () => Promise.all([...going]) };                   // settles when every round begun so far has ended (a test waits for it)
 };
 Object.assign(module.exports, { CATCHUP, AGAIN, keyOf, at });

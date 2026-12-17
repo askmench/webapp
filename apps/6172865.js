@@ -48,7 +48,9 @@ const JOBS = [
   ['JobAdministrators', 'Read Administrators', 'far fa-user-shield', 'Every minute each server reads from the ledger who is an administrator, so a right given or taken back holds within the minute.'],
   ['JobFileStore', 'Read the File Store', 'far fa-hard-drive', 'Every minute each server reads from the ledger which connection keeps the site\'s photos and videos.'],
   ['JobHomePages', 'Warm Home Pages', 'far fa-house', 'Every few seconds each server makes again the home pages read in the last hour whose content changed, so the next visitor is answered at once.'],
-  ['JobServerStart', 'Start the Server', 'far fa-power-off', 'Each time a server starts: which code it runs and how long its start took. A new server starts with every change to the code; one that starts again and again on the same code is stopping by itself.']];
+  ['JobServerStart', 'Start the Server', 'far fa-power-off', 'Each time a server starts: which code it runs and how long its start took. A new server starts with every change to the code; one that starts again and again on the same code is stopping by itself.'],
+  // Shervin, 16 December 2026, 12:16 pm: "Ask again after deploy. An AI answer cut off by a restart is asked once more by the next server" (it is listed last, so the jobs before it keep their places)
+  ['JobAnswersAgain', 'Ask Cut-Off Answers Again', 'far fa-rotate-right', 'Twice a minute the server looks for an AI answer that a restart cut off, and asks it once more, with its member\'s own key. An answer that is cut off a second time is not asked a third time: it is noted at its post as not answered.']];
 // What registry.model() takes: the app, the list of its jobs, the two hidden types and the three buttons. Written once, as @Shervin.
 function spec() {
   return { users: [

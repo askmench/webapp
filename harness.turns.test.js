@@ -62,7 +62,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const now = src.slice(src.indexOf('async function answerNow('));
     const asks = now.indexOf('await app.service.ask('), gives = now.indexOf('air.read();');
     assert.ok(gives > 0 && asks > 0 && gives < asks, 'the turn to read is given back before the model is asked');
-    assert.ok(/writing\.run\(async \(\) => pub\.publish\(wpool, wq, /.test(now), 'each post of an answer is written in its turn, through the connections answers are written with');
+    assert.ok(/writing\.run\(async \(\) => \{[\s\S]{0,400}?pub\.publish\(wpool, wq, /.test(now), 'each post of an answer is written in its turn, through the connections answers are written with');
   });
   if (!process.exitCode) console.log('harness.turns: ' + passed + ' tests passed');
 })();
