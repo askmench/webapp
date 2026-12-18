@@ -5588,3 +5588,6 @@ dialog.cxtdlg .fl small { display: block; }
 .wshold { display: grid; gap: 6px; margin-top: 6px; }
 .wshold[hidden] { display: none; }
 .wshold > .wsets.wsin { margin: 0; padding: 6px 10px 8px; }
+.cvk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 220px); align-items: center; gap: 10px; } .cvk .field { width: 100%; }
+.cvaddr { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; } .cvaddr code { overflow-wrap: anywhere; font: 500 13.5px var(--mono); }
+.cvh { margin: 12px 0 4px; font-size: 14px; } .cvi { padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; } .cvi p { margin: 2px 0 0; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }

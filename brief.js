@@ -209,12 +209,12 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
   // What the AI that answers a post is told beyond it. p: { id, body }; text: its words as they read; names: the posts it references.
   // { text (to put before the question's last line), ids (the posts it may point to), used: { instructions: [...], ... }, chars }
   // `skip` (a guardrail, guard.js): a test of a post's words; one it holds true for is not told
-  async function gather({ site, me, p, text, skip = null, agent = 0 }) {      // agent: the custom agent that answers, where one does (apps/7694826.js)
+  async function gather({ site, me, p, text, skip = null, agent = 0, alone = false }) {      // agent: the custom agent that answers, where one does (apps/7694826.js); alone: what is gathered is for its member alone, as for a post limited to them (apps/7694841.js)
     const empty = { text: '', ids: [], used: {}, chars: 0 }, K = await kinds();
     if (!Object.keys(K).length) return empty;
     const handles = Object.values(K).map(k => k.handle);
     const own = await limitsOf([N(p.id)]), mine = own.get(N(p.id)) || '';
-    const ask = { limits: mine, alone: mine === ANY + ':' + me.id + ':' };          // limited to its writer alone: only they read the answer
+    const ask = { limits: mine, alone: alone === true || mine === ANY + ':' + me.id + ':' };          // limited to its writer alone: only they read the answer
     // the projects this post names, of those its writer belongs to: their context is told too
     const theirs = await projects(me).catch(() => []), inPost = theirs.length ? new Set((await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [p.id, theirs.map(x => N(x.id))])).map(r => N(r.user_in))) : new Set();
     const workspaces = await workspacesOf(p.id), where = { site, workspaces, projects: theirs.filter(x => inPost.has(N(x.id))) };
