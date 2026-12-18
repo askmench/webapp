@@ -5604,3 +5604,12 @@ dialog.cxtdlg .fl small { display: block; }
 .aedlg textarea.field { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; line-height: 1.5; }
 .aedlg .aetext { min-height: 220px; }
 .aedlg .say .err { display: block; margin-top: 4px; }
+
+/* Sources on an answer (apps/7694814.page.js): what one answer was told, a row each */
+.asxl { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+.asxr { display: grid; grid-template-columns: minmax(96px, auto) 1fr auto auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line, #e3e3e3); border-radius: 10px; }
+.asxr.off .asxt { text-decoration: line-through; opacity: .6; }
+.asxk { display: inline-flex; gap: 6px; align-items: center; font-size: .86em; white-space: nowrap; }
+.asxt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asxn, .asxfix { font-size: .84em; white-space: nowrap; }
+@media (max-width: 560px) { .asxr { grid-template-columns: 1fr auto; } .asxk { grid-column: 1 / -1; } .asxn { grid-column: 1; } }

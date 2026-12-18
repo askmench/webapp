@@ -1291,6 +1291,18 @@ Greenlit on 16 December 2026: the fourth of the twelve context features (`thread
 - **Theirs to rewrite:** in Context Hub, under Thread Memory, each conversation opens in a window with what is kept and what is pinned. Their own words become a post of theirs, limited to them, and stand until the next summary is due, which starts from them. Emptied, nothing is kept.
 - A memory is one member's own. Two members in one conversation each keep theirs, and neither is told the other's.
 
+### Sources on an answer
+
+Picked by Shervin on 18 December 2026 from the context control list: "Each answer links the context items it was told, with 'don't use this again' in one press." Part of Context Hub (`apps/7694814.js`, `apps/7694814.page.js`).
+
+- **Where:** the dropdown of a post, on an answer an AI wrote for the reader. `@AISources` is a user placed under the post's dropdown (11047), so the entry carries the ledger's name and picture.
+- **What it shows:** the posts that answer was told beyond the post it answered and the conversation above it, each by its kind and name, with about how many tokens of it were told and what that cost at the answering model's input price.
+- **The switch:** a post of the member's own (theirs, saved from others, from a pack they use) has Context Hub's own switch, `@AIContextOff`. Off, it is told to no answer of theirs again. What the site or a project sets has no switch.
+- **Who sees it:** only the member the answer was written for. It reads their own `@AITold` links at that answer, which are hidden; nobody else has any. `present()` in `server.js` says which posts are answers written for the reader (`answered`), so the entry is offered only there. Never through a key or a loop.
+- **What is not named:** a source that is no longer among what the member's AIs are told (removed since, no longer theirs to read, the memory of a conversation) is counted and not named.
+- Nothing new is written for an answer, and no model is asked.
+- Answers written before 16 December 2026, when `@AITold` began, have no sources to show.
+
 ### Context Server
 
 Greenlit on 16 December 2026: the last of the twelve context features (`apps/7694841.js`). At `/contextserver`.

@@ -6,8 +6,8 @@ let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
 test('everything is a user: two hidden types of view, and the app placed among the apps', () => {
-  assert.deepStrictEqual(H.SPEC.users.map(u => u.handle), ['AITold', 'AIContextOff']);
-  for (const u of H.SPEC.users) { assert.deepStrictEqual(u.under, [['Views'], ['HiddenTransaction']], u.handle + ' is a hidden type of link from a member to a post'); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover)); }
+  assert.deepStrictEqual(H.SPEC.users.map(u => u.handle), ['AITold', 'AIContextOff', 'AISources']);
+  for (const u of H.SPEC.users.slice(0, 2)) { assert.deepStrictEqual(u.under, [['Views'], ['HiddenTransaction']], u.handle + ' is a hidden type of link from a member to a post'); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover)); }
   assert.ok(H.SPEC.place.some(([list, who]) => list === 'apps' && who === 'ContextHub'), 'Context Hub is an app');
   assert.deepStrictEqual([H.BORN.told, H.BORN.off], ['aitold', 'aicontextoff']);
 });
@@ -50,5 +50,23 @@ test('it is wired where it must be', () => {
   assert.ok(/projects: async me => \(pms && pms\.projectsOf \? pms\.projectsOf\(me\) : \[\]\)/.test(ai));
   assert.ok(/composer\(\{ edit: row\.post, addLine: '@' \+ to\.dataset\.cxto \}\)/.test(read('apps/7694814.page.js')), 'sharing opens the post to change: nothing is written until its writer publishes');
   assert.ok(/contexthub: 'ContextHub'/.test(read('page/start.js')));
+});
+// Sources on an answer (18 December)
+test('Sources: an entry of a post\'s dropdown, read from the asker\'s own hidden links, and shown on an answer written for the reader', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), hub = read('apps/7694814.js'), server = read('server.js'), page = read('apps/7694814.page.js');
+  assert.deepStrictEqual([H.SOURCES.handle, H.SOURCES.under, H.BORN.sources], ['AISources', [[11047, null]], 'aisources']); assert.ok(/Only you are shown them\.$/.test(H.SOURCES.bio));
+  // only the member's own links at that answer are read, and never through a key or a loop
+  assert.ok(/async function sources\(site, me, tag\) \{\n\s+if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(hub));
+  assert.ok(/WHERE l\.type = \$1 AND l\.user_in = \$2 AND l\.num = \$3 AND l\.post_out IS NOT NULL/.test(hub) && /\[type, me\.id, N\(p\.id\)\]/.test(hub));
+  // a source that is no longer among what their AIs are told is counted, never named
+  assert.ok(/if \(!x\) \{ out\.more\+\+; continue; \}/.test(hub) && /const mine = brief\.SWITCHED\.has\(x\.from\);/.test(hub));
+  // the server says which posts are answers written for the reader, and the page offers the entry only there
+  assert.ok(/const forReader = asker && asker\.id && !asker\.viaKey && ids\.length \? await ai\.answeredFor\(asker, ids\.map\(Number\)\)/.test(server) && /answered: forReader\.has\(Number\(r\.id\)\) \|\| undefined,/.test(server));
+  assert.ok(/arg\('sources'\) \? ai\.hub\.sources\(site, me, arg\('sources'\)\)/.test(server) && /name === 'contexthub' \? \(!me \|\| me\.viaKey \? \{ signin: true \}/.test(server));
+  assert.ok(/does === 'aiSources' \? !!c\.post && !!c\.told && !ME\.viaKey/.test(read('page/managing.js')) && /aisources: 'aiSources'/.test(read('manage.js')) && /if \(does === 'aiSources'\) return aiSourcesOpen\(/.test(read('page/act.js')));
+  assert.ok(/\.\.\.\(p\.answered \? \{ told: 1 \} : \{\}\)/.test(read('page/posts.js')) && /\.\.\.\(p\.answered \? \{ told: 1 \} : \{\}\)/.test(read('page/screens.js')));
+  // the switch is the Hub's own, and the window is shown at once, before anything is read
+  assert.ok(/await post\('\/api\/contexthub', \{ post: x\.post, on \}\)/.test(page));
+  assert.ok(/async function aiSourcesOpen\(tag, entry\) \{\n[^\n]+\n\s+const d = dialog\([^\n]+\n[^\n]+\n\s+const r = await get\('\/api\/contexthub\?sources='/.test(page), 'the window stands before the server is asked');
 });
 if (!process.exitCode) console.log('contexthub: ' + passed + ' tests passed');

@@ -28,7 +28,7 @@
       const more = l.more ? moreAt('/api/post/' + encodeURIComponent(p.hashtag) + '?links=' + encodeURIComponent(l.tab) + (l.only ? '&type=' + l.only : '') + '&before=' + l.more) : '';
       const refs = menuOf(p.menu, l.tab, l.first, key => base + (key ? '?links=' + encodeURIComponent(key) : ''), true)
         + noteOf(cur, p.mine ? '' : '@' + p.author.handle) + (cur ? chipsOf(l.types, l.only, cur.count, base + '?links=' + encodeURIComponent(l.tab), l.shape === 'views') : '') + linkRows(l) + more;
-      const tools = (p.follow ? tagFollowBtn(p.hashtag, p.follow.on, p.follow.count) : '') + dd('post', { post: p.hashtag, mine: p.mine, page: true });      // (its sheet, document and presentation stand under the post: driveBar)
+      const tools = (p.follow ? tagFollowBtn(p.hashtag, p.follow.on, p.follow.count) : '') + dd('post', { post: p.hashtag, mine: p.mine, page: true, ...(p.answered ? { told: 1 } : {}) });      // (its sheet, document and presentation stand under the post: driveBar)
       views.backHref = p.previous ? '/' + p.previous : '/';
       // the conversation above it, oldest first, joined by a line down the side as on X; the page opens on the post itself
       const up = p.above || [], upRow = x => x.locked

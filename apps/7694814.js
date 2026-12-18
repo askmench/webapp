@@ -27,10 +27,17 @@ const TOLD = { handle: 'AITold', name: 'AI Told', cover: 'far fa-comment-dots', 
   bio: 'A post an AI answer was told beyond the post it answered: a link from the member who asked, at that post. Its number is the answer, its value the characters told and what they are taken to have cost at the answering model\'s input price. Context Hub adds these up. One of the hidden types.' };
 const OFF = { handle: 'AIContextOff', name: 'AI Context Off', cover: 'far fa-toggle-off', under: [['Views'], ['HiddenTransaction']],
   bio: 'A post of AI context its member switched off in Context Hub: a link from the member at that post. While it stands, the post is told to no AI that answers them. One of the hidden types.' };
-const BORN = { hub: 'contexthub', costs: 'contextcosts', told: 'aitold', off: 'aicontextoff', building: 'contextbeingbuilt', thread: 'threadmemory' };
+const BORN = { hub: 'contexthub', costs: 'contextcosts', told: 'aitold', off: 'aicontextoff', building: 'contextbeingbuilt', thread: 'threadmemory', sources: 'aisources' };
 // what the ledger is asked to hold, in the shape registry.model() takes: written once, as @Shervin. (The app and the part
 // that counts are users already: they are placed where an app belongs.)
-const SPEC = { users: [{ ...TOLD }, { ...OFF }],
+// Sources on every answer (Shervin, 18 December 2026, picked from the context control list: "Each answer links the context
+// items it was told, with 'don't use this again' in one press"). An entry of a post's dropdown (11047), shown on an answer
+// an AI wrote for the reader. It reads the @AITold links above, which are the asker's own and hidden, so nobody else is
+// shown them; the switch is @AIContextOff, the one Context Hub has. Nothing is written for an answer but those links.
+const POST_DROPDOWN = 11047;
+const SOURCES = { handle: 'AISources', name: 'Sources', cover: 'far fa-list-check', under: [[POST_DROPDOWN, null]],
+  bio: 'On an answer an AI wrote for you: the posts it was told beyond the post it answered, each with how much of it was told and what that cost, and a switch that keeps a post of yours from being told to any answer again. Only you are shown them.' };
+const SPEC = { users: [{ ...TOLD }, { ...OFF }, { ...SOURCES }],
   place: [['apps', 'ContextHub', null, null], ['InputsNothing', 'ContextHub', null, null], ['RequireMemberApps', 'ContextHub', null, null]] };
 const CHARS_A_TOKEN = 4;                                     // a size in tokens is said as about this many characters each: no model is asked to count
 const DAYS = 30;                                             // what was told is added up over the last thirty days
@@ -156,6 +163,28 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, ANY = 27984, VOID = 443
       return { ok: true, chains: had.length + (on ? 0 : 1), post: item.hashtag, on };
     });
   }
+  // Sources on an answer: what one answer written for this member was told, from the links noted as it was written. Each
+  // source that is still among what their AIs are told comes with its name and, where it is theirs to switch, its switch.
+  // One that is not (removed since, no longer theirs to read, a conversation's own memory) is counted and not named.
+  async function sources(site, me, tag) {
+    if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const at = await ids(), type = at[BORN.told], hub = await named(at[BORN.hub]);
+    const [p] = await q(`SELECT id, hashtag FROM mench.posts WHERE lower(hashtag) = lower($1)`, [String(tag || '').replace(/^#/, '').slice(0, 80)]);
+    if (!p || !type) throw new Say(Sx('SayThereIsNoSuchAnswer', "There is no such answer"));
+    const told = await q(`SELECT l.post_out AS post, l.value FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.num = $3 AND l.post_out IS NOT NULL AND l.user_out IS NULL AND l.post_in IS NULL ORDER BY l.id`, [type, me.id, N(p.id)]);
+    const out = { ok: true, post: p.hashtag, hub: hub ? { handle: hub.handle, name: hub.name } : null, sources: [], more: 0 };
+    if (!told.length) return out;
+    const items = new Map((await itemsOf(site, me, await brief.projects(me).catch(() => []))).map(x => [N(x.id), x])), off = await brief.offFor(me), seen = new Set();
+    for (const r of told) {
+      const id = N(r.post); if (seen.has(id)) continue; seen.add(id);
+      const x = items.get(id), v = toldRead(r.value);
+      if (!x) { out.more++; continue; }
+      const mine = brief.SWITCHED.has(x.from);
+      out.sources.push({ post: x.hashtag, title: x.title || x.hashtag, kind: { handle: x.kindUser.handle, name: x.kindUser.name || x.kindUser.handle, cover: x.kindUser.cover || '' }, from: x.from,
+        project: x.project ? { handle: x.project.handle, name: x.project.name } : undefined, tokens: tokensOf(v.chars), cost: v.cost === null ? null : Math.round(v.cost * 1e6) / 1e6, mine, on: !(mine && off.has(id)) });
+    }
+    return out;
+  }
   // how many items a member's AIs are told today: the number beside the app in the menu
   async function count(me) { if (!me) return 0; const off = await brief.offFor(me), K = await brief.kinds(), projects = await brief.projects(me).catch(() => []); let n = 0;
     for (const k of Object.values(K)) n += (await brief.postsOf(me, k, { site: null, workspaces: [], projects }, 300)).filter(r => !(off.has(r.id) && brief.SWITCHED.has(r.from))).length;
@@ -170,7 +199,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, ANY = 27984, VOID = 443
     return { ok: true, thread: { ...one, memory: one.memory ? memory : null } };
   }
   const threadSet = (site, me, body) => { if (!threads) throw new Say(Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this ledger yet")); return threads.save(site, me, { post: body.thread, text: body.text, pins: body.pins }); };
-  return { toldAt, page, set, count, thread, threadSet };
+  return { toldAt, page, set, count, thread, threadSet, sources };
 };
 
-module.exports = Object.assign(hubOf, { SPEC, BORN, TOLD, OFF, DAYS, UNUSED_AFTER, CHARS_A_TOKEN, tokensOf, toldValue, toldRead, flagsOf, sameKey });
+module.exports = Object.assign(hubOf, { SPEC, BORN, TOLD, OFF, SOURCES, POST_DROPDOWN, DAYS, UNUSED_AFTER, CHARS_A_TOKEN, tokensOf, toldValue, toldRead, flagsOf, sameKey });

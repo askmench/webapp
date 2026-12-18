@@ -2125,6 +2125,8 @@ async function present(rows, { embeds = false } = {}) {      // embeds: each pos
   // what an AI app proposed through a connection, on the answer that carries it (acts.js): shown to the member who made that
   // connection, signed in on the site, and to nobody else. Connectors is open to administrators for now, so nobody else is asked about
   const asker = readerNow(), asks = asker && !asker.viaKey && isAdmin(asker) && ids.length ? await acts.asked(asker, ids).catch(() => new Map()) : new Map();
+  // which of these are answers an AI wrote for the reader: such a post's dropdown offers its sources (apps/7694814.js; Shervin, 18 December 2026)
+  const forReader = asker && asker.id && !asker.viaKey && ids.length ? await ai.answeredFor(asker, ids.map(Number)).catch(() => new Set()) : new Set();
   // the posts by others each one quotes: referenced on a line of their own (it leads on to them), shown beneath its words
   const quoting = new Map();
   if (ids.length) for (const x of await q(`SELECT l.post_in, p.hashtag, ${TITLE('p.body')} AS title, u.handle, u.name, u.cover FROM mench.links l JOIN mench.posts p ON p.id = l.post_out
@@ -2150,6 +2152,7 @@ async function present(rows, { embeds = false } = {}) {      // embeds: each pos
       link: r.said !== undefined && r.link ? String(r.link) : undefined,                                    // the link this card is listed by, where it can carry a value
       said: said ? String(said) : undefined, hidden: r.said && !said ? true : undefined,
       secret: secret || undefined, closed: secret && !opened.has(String(r.id)) ? true : undefined, starts: starts.has(String(r.id)) || undefined,
+      answered: forReader.has(Number(r.id)) || undefined,
       embeds: inside.has(String(r.id)) ? inside.get(String(r.id)).list : undefined, embedsCut: inside.has(String(r.id)) && inside.get(String(r.id)).cut || undefined };
   });
 }
@@ -7651,7 +7654,7 @@ http.createServer(async (req, res) => {
  : name === 'distill' ? (!me || me.viaKey ? { signin: true } : await distillApp.page(site, me, arg('post')).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))      // Distill: a member's distillations, or one of them with its pieces (apps/7694817.js)
  : name === 'knowledgesources' ? (!me || me.viaKey ? { signin: true } : await knowledge.page(site, me))      // Knowledge Sources: the documents a member keeps as knowledge (apps/7694820.js)
  : name === 'customagents' ? (!me || me.viaKey ? { signin: true } : await ai.agents.page(site, me))      // Custom Agents: the agents a member made (apps/7694826.js)
-        : name === 'contexthub' ? (!me || me.viaKey ? { signin: true } : await (arg('thread') ? ai.hub.thread(me, arg('thread')) : ai.hub.page(site, me)))      // Context Hub: everything a member's AIs are told, with what was told and what it cost (apps/7694814.js)
+        : name === 'contexthub' ? (!me || me.viaKey ? { signin: true } : await (arg('sources') ? ai.hub.sources(site, me, arg('sources')) : arg('thread') ? ai.hub.thread(me, arg('thread')) : ai.hub.page(site, me)))      // Context Hub: everything a member's AIs are told, with what was told and what it cost (apps/7694814.js)
         : name === 'duplicatecontacts' ? (!me || me.viaKey ? { signin: true } : await dupes.page(site, me, { later: arg('later') }))      // Duplicate Contacts: ten groups of users that share an email or a phone number (apps/7704966.js)
         : name === 'supplyorders' ? (!me || me.viaKey ? { signin: true } : await supplyOrders.page(me, { project: arg('project') }))
         : name === 'genieai' ? (!me || me.viaKey ? { signin: true } : await (rest[0] === 'stays' ? genie.stays(me, { listing: arg('listing') }) : rest[0] === 'facts' ? genie.known(me, { listing: arg('listing'), stay: arg('stay') }) : rest[0] === 'tells' ? genie.tells(site, me, { project: arg('project') }) : genie.page(me, { project: arg('project'), chat: arg('chat') })).catch(e => { if (e instanceof pub.Say || e instanceof pms.Refuse) return { ok: false, error: e.message }; throw e; }))

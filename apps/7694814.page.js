@@ -5,6 +5,47 @@
      of their own off: it is then told to no AI that answers them, at once, and on again with the same press. The names of
      the app, of the part that counts and of each kind are the ledger's. Sizes in tokens are the characters divided by four. */
   const cx = { data: null, show: 'all', busy: new Set() };
+  /* Sources on an answer (Shervin, 18 December 2026: "Each answer links the context items it was told, with 'don't use this
+     again' in one press"). From the dropdown of an answer an AI wrote for the reader: the posts that answer was told beyond
+     the post it answered, each by its kind and name, with how much of it was told and what that cost. A post of theirs
+     has the Hub's own switch: off, it is told to no answer again. Only the member who asked is shown any of it. */
+  const asx = { tag: '', entry: null, data: null, busy: new Set(), said: '' };
+  const asxTitle = () => (asx.entry && asx.entry.name) || W('AISources') || Tx('SaySources', "Sources");
+  function asxDraw() {
+    const r = asx.data, tagLink = '<a class="u" href="/' + esc(asx.tag) + '">#' + esc(asx.tag) + '</a>', hub = r.hub ? '<a class="u" href="/' + esc(String(r.hub.handle).toLowerCase()) + '">' + esc(r.hub.name) + '</a>' : '';
+    const row = x => '<li class="asxr' + (x.on ? '' : ' off') + '"><span class="asxk" title="' + esc(x.kind.name) + '">' + coverIcon(x.kind.cover, 'book-open') + '<span>' + esc(x.kind.name) + '</span></span>'
+      + '<a class="asxt" href="/' + esc(x.post) + '">' + esc(x.title) + '</a>'
+      + '<span class="asxn dim">' + Hx('SayTokens9dz0', "~{} tokens", cxTokens(x.tokens)) + (x.cost !== null && x.cost !== undefined ? ' · ' + cxCost(x.cost) : '') + '</span>'
+      + (x.mine ? '<button type="button" class="lmesw" role="switch" aria-checked="' + x.on + '" data-asxsw="' + esc(x.post) + '"' + (asx.busy.has(x.post) ? ' disabled' : '') + ' aria-label="' + Hx('SayTellMyAIs3kk9', "Tell my AIs: {}", esc(x.title)) + '"><i></i></button>'
+        : '<span class="asxfix dim" title="' + Hx('SayWhatThisSiteOrAProjectSetsIsToldToEveryAnswe3hor', "What this site or a project sets is told to every answer here: it is not yours to switch off") + '">' + esc(x.project ? x.project.name : Tx('SaySetByThisSite', "Set by this site")) + '</span>') + '</li>';
+    const body = '<p class="say dim">' + (r.sources.length || r.more ? Hx('SayBeyondThePostItAnswersAndTheConversationAbov54ul', "Beyond the post it answers and the conversation above it, {} was told these. Switch one of yours off and no answer is told it again.", tagLink) : Hx('SayWasToldNothingBeyondThePostItAnswersAndTheCo76xl', "{} was told nothing beyond the post it answers and the conversation above it.", tagLink)) + '</p>'
+      + (r.sources.length ? '<ul class="asxl">' + r.sources.map(row).join('') + '</ul>' : '')
+      + (r.more ? '<p class="dim small">' + Hx('SayMoreThatAreNotAmongWhatYourAIsAreToldTodayRe5t54', "{} more that are not among what your AIs are told today: removed since, no longer yours to read, or the memory of a conversation.", n(r.more)) + '</p>' : '')
+      + '<p class="err" data-msg role="alert">' + esc(asx.said) + '</p>'
+      + (hub ? '<p class="dim small">' + Hx('SayEverythingYourAIsAreToldIsIn67xo', "Everything your AIs are told is in {}.", hub) + '</p>' : '') + dlgEnd('');
+    const d = dialog(asxTitle(), coverIcon(asx.entry && asx.entry.cover, 'list-ul'), body, {});
+    d.classList.add('wide', 'asxdlg');
+    return d;
+  }
+  async function aiSourcesOpen(tag, entry) {
+    Object.assign(asx, { tag, entry, data: null, said: '' }); asx.busy.clear();
+    const d = dialog(asxTitle(), coverIcon(entry && entry.cover, 'list-ul'), '<p class="say dim">' + Hx('SayReading8m1r', "Reading #{}…", esc(tag)) + '</p>' + dlgEnd(''), {});
+    d.addEventListener('close', () => { d.classList.remove('wide', 'asxdlg'); asx.data = null; }, { once: true });      // the next window opens at its own width
+    const r = await get('/api/contexthub?sources=' + encodeURIComponent(tag)).catch(e => ({ ok: false, error: e.message }));
+    if (!d.open || asx.tag !== tag) return;
+    if (!r || !r.ok) { const say = d.querySelector('.say'); if (say) say.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
+    asx.data = r; asxDraw();
+  }
+  document.addEventListener('click', async e => {
+    const sw = e.target.closest('[data-asxsw]'); if (!sw || !asx.data || sw.disabled) return;
+    e.preventDefault();
+    const x = asx.data.sources.find(v => v.post === sw.dataset.asxsw); if (!x) return;
+    const on = !x.on; asx.busy.add(x.post); sw.disabled = true; asx.said = '';
+    const r = await post('/api/contexthub', { post: x.post, on }).catch(() => null);
+    asx.busy.delete(x.post);
+    if (r && r.ok) x.on = on; else asx.said = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again");
+    if (asx.data) asxDraw();
+  });
   const cxTokens = t => (t >= 10000 ? Math.round(t / 1000) + 'K' : t >= 1000 ? (Math.round(t / 100) / 10) + 'K' : n(t));
   const cxCost = c => c === null || c === undefined ? '' : c >= 1 ? '$' + c.toFixed(2) : c >= 0.01 ? '$' + c.toFixed(3) : c > 0 ? '$' + c.toFixed(4) : '$0';
   const cxLayers = () => [['site', Tx('SaySetByThisSite', "Set by this site")], ['project', Tx('SaySetByYourProjects', "Set by your projects")], ['own', Tx('SayYours', "Yours")], ['saved', Tx('SaySavedFromOthers', "Saved from others")], ['pack', Tx('SayFromPacksYouUse', "From packs you use")]];
