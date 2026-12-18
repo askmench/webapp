@@ -5462,8 +5462,8 @@ dialog.cxtdlg .fl small { display: block; }
 .wdrop [data-private] .wsel svg, .wdrop [data-private] .wsel i { width: 16px; height: 16px; font-size: 15px; }
 .wdrop [data-private].on > span:not(.wic):not(.wsel) { flex: 0 1 auto; font-weight: 600; }
 /* the two panels above the bar: a form's settings, and the options of an AI reply, whose entries wear their own pictures */
-.write.wmenu .wsets .wslist, .write.wmenu .wsets .wsval { display: none; }      /* while a menu of the bar is open they are their first line: the menu has the room */
-.write.wmenu .wsets { padding-bottom: 8px; cursor: pointer; }
+.write.wmenu .wsets:not(.wsin) .wslist, .write.wmenu .wsets:not(.wsin) .wsval { display: none; }      /* while a menu of the bar is open they are their first line: the menu has the room */
+.write.wmenu .wsets:not(.wsin) { padding-bottom: 8px; cursor: pointer; }
 .write.wmenu .wsets .wshead .dim { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wsets + .wsets { margin-top: 6px; }
 .wsets .wslist .wic { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; color: var(--muted); }
@@ -5511,7 +5511,7 @@ dialog.cxtdlg .fl small { display: block; }
 .wsets .wslist [role="menuitem"] { min-height: 26px; padding: 2px 10px; font-size: 12.5px; }
 .wsets .winfo { width: 22px; height: 22px; }
 .wsets .winfo svg, .wsets .winfo i { width: 11px; height: 11px; font-size: 11px; }
-.write.wmenu .wsets { padding-bottom: 6px; }
+.write.wmenu .wsets:not(.wsin) { padding-bottom: 6px; }
 
 /* ---------- Mench for Chrome (14 December 2026): the app's page, and the window a browser is connected in ---------- */
 .mfc { padding: 4px 16px 40px; display: grid; gap: 22px; }
@@ -5578,3 +5578,13 @@ dialog.cxtdlg .fl small { display: block; }
 @media (max-width: 690px) { .wdrop .wfind input { font-size: 16px; } }      /* a phone does not zoom into a field of 16px */
 .csbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; } .csfind { flex: 1 1 220px; max-width: 340px; min-width: 0; width: auto; }
 .csabout { margin: 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+
+/* A form's settings inside the form's line of the list of references (Shervin, 18 December 2026, 2:17 am): under the
+   reference's own words, with no box and no X of their own. Until the list names the form they wait right under it. */
+.refl li > .wsets.wsin { grid-column: 2 / -1; display: block; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.refl li > .wsets.wsin > .wslist, .refl li > .wsets.wsin > .wsval { width: 100%; box-sizing: border-box; }
+.wsets.wsin .wslist { margin-top: 2px; }
+.wsets.wsin .wsval { margin-top: 6px; }
+.wshold { display: grid; gap: 6px; margin-top: 6px; }
+.wshold[hidden] { display: none; }
+.wshold > .wsets.wsin { margin: 0; padding: 6px 10px 8px; }

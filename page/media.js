@@ -49,24 +49,18 @@
     UP.busy = 0; if ($('pub')) $('pub').disabled = false;
     say(failed, true);
   }
-  // under the text: every photo and video the post references, as it will be shown, each with a way to take it out again
+  // Under the text: every photo, video and voice note the post references, as it will be shown, in the order the words
+  // reference them (the server names the references in that order). None has a button to take it out (Shervin, 18 December
+  // 2026, 2:17 am: "if someone references a user that has an image, then the image has no X on that"; it had one until
+  // then): it is there for as long as its reference is in the words, and leaves when the reference is deleted.
   function upPreview(refs) {
     const box = $('uppre');
     if (!box) return;
-    const files = (refs || []).filter(x => x.file), key = files.map(x => x.name + ' ' + x.value).join('\n');
+    const seen = new Set(), files = (refs || []).filter(x => x.file && !seen.has(String(x.name).toLowerCase()) && seen.add(String(x.name).toLowerCase())), key = files.map(x => x.name + ' ' + x.value).join('\n');
     if (box.dataset.key === key) return;
     box.dataset.key = key;
-    box.innerHTML = files.map(x => '<figure' + (x.file.kind === 'audio' ? ' class="voice"' : '') + '>' + (x.file.kind === 'audio' ? '<audio controls preload="metadata" src="' + esc(x.file.url) + '"></audio>' : x.file.kind === 'video' ? '<video src="' + esc(x.file.url) + '#t=0.1" muted playsinline preload="metadata"></video>' : '<img src="' + esc(x.file.url) + '" alt="" loading="lazy">')
-      + '<button type="button" data-unup="' + esc(x.name) + '" aria-label="' + Hx('SayTakeThisOutOfThePost64lm', "Take this {} out of the post", (x.file.kind === 'audio' ? Hx('SayVoiceNote1rqx', "voice note") : x.file.kind === 'video' ? Hx('SayVideo4m90', "video") : Hx('SayPhoto793q', "photo"))) + '">' + icon('times') + '</button></figure>').join('');
+    box.innerHTML = files.map(x => '<figure' + (x.file.kind === 'audio' ? ' class="voice"' : '') + ' title="@' + esc(x.name) + '">' + (x.file.kind === 'audio' ? '<audio controls preload="metadata" src="' + esc(x.file.url) + '"></audio>' : x.file.kind === 'video' ? '<video src="' + esc(x.file.url) + '#t=0.1" muted playsinline preload="metadata"></video>' : '<img src="' + esc(x.file.url) + '" alt="@' + esc(x.name) + '" loading="lazy">') + '</figure>').join('');
   }
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-unup]'), ta = $('ta');
-    if (!b || !ta) return;
-    const line = new RegExp('^\\s*@' + b.dataset.unup + '(?![A-Za-z0-9])', 'i'); let done = false;
-    ta.value = ta.value.split('\n').filter(l => done || !(done = line.test(l))).join('\n');
-    ta.dispatchEvent(new Event('input', { bubbles: true }));
-    plan();
-  });
   document.addEventListener('change', e => { if (e.target.id === 'upfile') { upload(e.target.files); e.target.value = ''; } });
   document.addEventListener('click', e => { if (e.target.closest('[data-upload]')) { e.preventDefault(); const f = $('upfile'); if (f) f.click(); } });
   document.addEventListener('paste', e => { if (e.target.id !== 'ta' || !SITE.uploads) return; const files = [...(e.clipboardData ? e.clipboardData.files : [])].filter(f => /^(image|video)\//.test(f.type)); if (files.length) { e.preventDefault(); upload(files); } });

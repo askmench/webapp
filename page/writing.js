@@ -46,11 +46,11 @@
     const box = $('plan'), ta = $('ta');
     if (!box || !ta) return;
     const c = $('count'); if (c) c.textContent = ta.value.length > 15000 ? n(ta.value.length) + ' / 20,000' : '';
-    if (!ta.value.trim()) { planSeq++; box.innerHTML = ''; upPreview([]); $('tag').placeholder = Tx('SayChosenFromYourFirstLine0o38', "chosen from your first line"); lockSeen = []; lockSync(''); return; }
+    if (!ta.value.trim()) { planSeq++; setsHold(); box.innerHTML = ''; setsSync(); upPreview([]); $('tag').placeholder = Tx('SayChosenFromYourFirstLine0o38', "chosen from your first line"); lockSeen = []; lockSync(''); return; }
     const mine = ++planSeq;
     let r; try { r = await post('/api/preview', { text: fullText(ta.value), edit: draft.edit }); } catch (e) { return; }
     if (mine !== planSeq || !$('plan')) return;
-    if (!r.ok) { box.innerHTML = '<p class="warn">' + esc(r.error || Tx('SayThePreviewDidNotLoad', "The preview did not load")) + '</p>'; return; }
+    if (!r.ok) { setsHold(); box.innerHTML = '<p class="warn">' + esc(r.error || Tx('SayThePreviewDidNotLoad', "The preview did not load")) + '</p>'; return; }
     $('tag').placeholder = r.hashtag || Tx('SayChosenFromYourFirstLine0o38', "chosen from your first line");
     lockSeen = r.refs.filter(x => x.limit).map(x => ({ mark: x.prefix + x.sign + x.name, type: x.type })); lockSync(ta.value);
     upPreview(r.refs);
@@ -58,15 +58,17 @@
     const added = r.refs.filter(x => x.state === 'new').length, s = (k, word) => '<b>' + k + ' ' + word + (k === 1 ? '' : 's') + '</b>';
     const line = r.editing ? Tx('SaySavingWritesANewVersionOfThePost29yk', "Saving writes a new version of the post{}.", (added || r.removes.length ? ', ' + [added ? 'adds ' + s(added, 'link') : '', r.removes.length ? 'removes ' + s(r.removes.length, 'link') : ''].filter(Boolean).join(' and ') : ' and leaves its ' + s(links, 'link') + ' as they are'))
       : Mx('SayPublishingWrites1PostToTheLedger1ls0', "Publishing writes <b>1 post</b>{} to the ledger{}.", (links ? ' ' + Hx('SayAnd6w2e', "and {}", s(links, 'link')) : ''), (made ? Hx('SayAndStarts3ghx', ", and starts {}", s(made, 'new post')) : ''));
-    const item = (x, gone) => '<li' + (gone ? ' class="gone"' : '') + '><code class="mk">' + esc(x.prefix + x.sign) + '</code><div>'
+    const item = (x, gone) => '<li' + (gone ? ' class="gone"' : x.sign === '@' && !x.creates ? ' data-ref="' + esc(String(x.name).toLowerCase()) + '"' : '') + '><code class="mk">' + esc(x.prefix + x.sign) + '</code><div>'
       + (x.creates || gone ? '<b>' + esc(x.sign + x.name) + '</b>' : '<a href="/' + (x.sign === '@' ? '@' : '') + esc(x.name) + '" target="_blank" rel="noopener"><b>' + esc(x.sign + x.name) + '</b></a>') + ' <span class="dim">' + esc(x.type) + '</span>'
       + (gone ? '<em class="out">' + Hx('SayRemoved99zp', "removed") + '</em>' : x.creates ? '<em>' + Hx('SayNewPost1gwa', "new post") + '</em>' : x.state === 'new' ? '<em>' + Hx('SayNewLink5kxp', "new link") + '</em>' : '')
       + (x.value ? '<br><span class="val">' + esc(x.value) + '</span>' : x.title && x.title !== x.name ? '<br><span class="dim">' + esc(x.title) + '</span>' : '') + '</div>'
       + (x.id ? '<code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the ledger stores it") + '">' + esc(x.sign + x.id) + '</code>' : '') + '</li>';
+    setsHold();                                              // a form's settings stand inside its line of the list: kept aside while the list is written again
     box.innerHTML = '<p class="sum">' + line + '</p>' + (links || r.removes.length ? '<ul class="refl">' + r.refs.map(x => item(x)).join('') + r.removes.map(x => item(x, true)).join('') + '</ul>' : '')
       + r.problems.map(p => '<p class="warn">' + esc(p) + '</p>').join('')
       + (r.language ? '<p class="hint" data-lang>' + Hx('SayThisReadsAsSoIsReferencedWhenItIsPublishedIf9tzn', "This reads as {}, so {} is referenced when it is published. If that is wrong, reference the right language yourself, or @English.", esc(r.language.name), '<b>@' + esc(r.language.handle) + '</b>') + '</p>' : '')
       + (r.refs.some(x => x.sign === '@' && x.value) ? '<p class="hint">' + Hx('SayAfterAnReferenceThatOpensALineTheRestOfThatL99du', "After an @ reference that opens a line, the rest of that line is kept with the link as well as shown in the post.") + '</p>' : '');
+    setsSync();
   }
   /* What the menus of the writing window's bar list (its buttons and menus: "The bar of the writing window", below).
      From 9 December to 17 December 2026 the bar was four buttons beside the upload, each with one short menu under it:
@@ -522,34 +524,44 @@
   const wsetRow = (x, pic) => { const kind = x.kind ? x.kind.name.replace(/^Data\s+/i, '') : '';
     return wrow('data-wset="' + esc(x.handle) + '"', (pic ? wic(x.cover) : '') + '<span>' + esc(x.name) + '</span>' + wsel() + '<small data-kind="' + esc(kind) + '">' + esc(kind) + '</small>', x.handle); };
   const wsetsX = () => '<button type="button" class="ins" data-wsetsx aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button>';
-  function refSets(id) {
-    const box = $('wsets'), u = formsOf().find(x => String(x.id) === String(id)), list = u ? setsOf(id) : [];
-    if (!box) return;
-    if (!u || !list.length) { box.hidden = true; box.dataset.form = ''; return; }
-    box.dataset.form = String(u.id);
-    box.innerHTML = '<div class="wshead">' + coverIcon(u.cover, '') + '<b>' + esc(u.name) + '</b><span class="dim">' + Hx('SayItsSettingsAddTheOnesYouWant4i55', "Its settings: add the ones you want.") + '</span>' + wsetsX() + '</div><div class="wslist">'
-      + list.map(x => wsetRow(x)).join('') + '</div><div class="wsval" hidden></div>';
-    box.hidden = false; const ta = $('ta'); if (ta) setsSync(aiRefs(ta.value), ta.value);
-    if (($('wdrop') || {}).hidden !== false) box.scrollIntoView({ block: 'nearest' });
+  /* A form's settings stand inside the form's own line of the list of references under the words (Shervin, 18 December
+     2026, 2:17 am: "show the settings for that form within the reference box that you already show ... There should not be
+     an X ... Settings are kind of a fixed package of the reference, and if they delete the reference ... the whole thing
+     goes away. Other than that, it's going to be there"). Until then they were one panel above the bar, for one form at
+     a time, closed by an X. Now every form the post references that has settings shows them, for as long as it is
+     referenced, with nothing to close.
+       kept             the list of references is written again each time the server reads the words (plan), so a
+                        form's settings are one element kept between those times: set aside as the list is written
+                        (setsHold) and put back into its form's line after (setsSync), with a value being typed still
+                        in it and the keyboard where it was
+       before the list  says the form (the server has not answered yet, or could not): right under the list (#wsets) */
+  const formSets = new Map();                                 // a form's id → the element of its settings
+  let setsTyping = null;                                      // where the keyboard was in a form's settings, as they were set aside
+  function setsHold() { const hold = $('wsets'), a = document.activeElement; if (!hold) return;
+    if (a && a.closest && a.closest('.wsets.wsin')) setsTyping = a;
+    for (const el of formSets.values()) if (el.parentNode !== hold && document.contains(el)) hold.appendChild(el); }
+  function setsSync(on, text) {
+    const hold = $('wsets'), ta = $('ta'); if (!hold || !ta) return;
+    if (!on) { on = aiRefs(ta.value); text = ta.value; }
+    const want = formsOf().filter(x => on.has(x.handle.toLowerCase()) && setsOf(x.id).length), keep = new Set(want.map(u => String(u.id)));
+    const a = document.activeElement, typing = setsTyping || (a && a.closest && a.closest('.wsets.wsin') ? a : null); setsTyping = null;
+    for (const [id, el] of formSets) if (!keep.has(id) || !document.contains(el)) { el.remove(); formSets.delete(id); }      // its form left the post (or the window was closed): gone with it
+    for (const u of want) {
+      let el = formSets.get(String(u.id));
+      if (!el) { el = document.createElement('div'); el.className = 'wsets wsin'; el.dataset.form = String(u.id); el.setAttribute('role', 'group'); el.setAttribute('aria-label', Tx('SayTheSettingsOf6er6', "The settings of {}", u.name));
+        el.innerHTML = '<div class="wslist">' + setsOf(u.id).map(x => wsetRow(x)).join('') + '</div><div class="wsval" hidden></div>'; formSets.set(String(u.id), el); }
+      const home = document.querySelector('#plan .refl li[data-ref="' + u.handle.toLowerCase().replace(/[^a-z0-9_]/g, '') + '"]') || hold;
+      if (el.parentNode !== home) home.appendChild(el);
+      wsetTicks(el, on, text);
+    }
+    const was = hold.hidden; hold.hidden = !hold.children.length;
+    if (typing && document.activeElement !== typing && document.contains(typing)) typing.focus({ preventScroll: true });
+    if (was !== hold.hidden) wdropFit();
   }
-  // a form the post references that has settings: the one named last in its words
-  const formWithSets = (on, text) => { const order = [...String(text).matchAll(/(^|[^A-Za-z0-9_@])@([A-Za-z0-9_]+)/g)].map(m => m[2].toLowerCase());
-    return formsOf().filter(x => on.has(x.handle.toLowerCase()) && setsOf(x.id).length).sort((a, b) => order.lastIndexOf(b.handle.toLowerCase()) - order.lastIndexOf(a.handle.toLowerCase()))[0] || null; };
   // the ticks of one panel as the words now stand, each with its value where it has one
   const wsetTicks = (box, on, text) => box.querySelectorAll('[data-wset]').forEach(b => { const is = on.has(b.dataset.wset.toLowerCase()), v = is ? lineOf(text, b.dataset.wset) : null, sm = b.querySelector('small');
     b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is;
     if (sm) { sm.textContent = is && v ? v : sm.dataset.kind; sm.classList.toggle('val', !!(is && v)); } });
-  // the panel as the words now stand
-  function setsSync(on, text) {
-    const box = $('wsets'); if (!box || box.hidden || !box.dataset.form) return;
-    const u = formsOf().find(x => String(x.id) === box.dataset.form);
-    if (!u || !on.has(u.handle.toLowerCase())) {            // its form left the post: another the post references, or nothing
-      const next = formWithSets(on, text);
-      if (next) return refSets(next.id);
-      box.hidden = true; box.dataset.form = ''; box.innerHTML = ''; wdropFit(); return;
-    }
-    wsetTicks(box, on, text);
-  }
   /* The options of an AI reply (Shervin, 17 December 2026, 1:51 pm: "The AI commands need to be reformatted so it becomes in
      the form of a dynamic profile, and it gets suggested after a user selects an AI app ... if they select one of the AI
      app replies, we give them additional options ... such as AI rankings, AI team, or AI workflow, which would become
@@ -576,12 +588,11 @@
     if (!asksAI(on)) { box.hidden = true; box.innerHTML = ''; wdropFit(); return; }      // the post asks no AI any more
     wsetTicks(box, on, ta.value);
   }
-  // the panels of what the post asks already, shown again where they were closed: as the Reply menu opens
+  // the options of the AI reply the post asks for already, shown again where they were closed: as the Reply menu opens
+  // (a form's settings are never closed: they stand with the form's reference, setsSync)
   function panelsShow() {
-    const ta = $('ta'), fbox = $('wsets'), abox = $('wsai'); if (!ta) return;
-    const on = aiRefs(ta.value);
-    if (fbox && fbox.hidden) { const u = formWithSets(on, ta.value); if (u) refSets(u.id); }
-    if (abox && abox.hidden && asksAI(on)) aiSets();
+    const ta = $('ta'), abox = $('wsai'); if (!ta) return;
+    if (abox && abox.hidden && asksAI(aiRefs(ta.value))) aiSets();
   }
   const setsIn = box => !box ? [] : box.id === 'wsai' ? aiSetsOf() : setsOf(box.dataset.form);
   // what a setting takes, by the data type it is placed under: how it is asked for, and whether what was typed will do
@@ -650,8 +661,7 @@
     // a post asks to pick one, or any that apply, never both: the other one leaves the post
     const PICKS = ['6684', '7231'], twin = u && PICKS.includes(String(u.id)) ? formsOf().find(x => x !== u && PICKS.includes(String(x.id)) && on.has(x.handle.toLowerCase())) : null;
     if (twin) refTake([twin.handle]);
-    insLine('@' + h);
-    if (u) refSets(u.id);
+    insLine('@' + h);                                       // (its settings show with it: setsSync, as the words change)
     if (twin) aiNote(Tx('SayAPostAsksToPickOneOrToPickSeveralNotBothSoLe3iz4', "A post asks to pick one or to pick several, not both. So {} left your post.", twin.name));
   }
   // an AI app's versions open under it, from the number at its right

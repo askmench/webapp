@@ -120,4 +120,15 @@ test('Reply is two lists side by side at every width; Project has no headline, a
   assert.ok(writing.includes("if (e.target.id === 'wprojq') projFind();"), 'what is typed in the search no longer filters the projects');
 });
 
+test('a form\'s settings stand inside its reference, with no X; a previewed photo has no X either', () => {
+  // Shervin, 18 December 2026, 2:17 am
+  const sync = piece(writing, 'function setsSync(on, text) {', '\n  }\n');
+  assert.ok(sync.includes("'#plan .refl li[data-ref=\"'") && sync.includes('home.appendChild(el)'), 'a form\'s settings are no longer put into its line of the list of references');
+  assert.ok(!sync.includes('wsetsX()') && !sync.includes('wshead'), 'a form\'s settings have an X or a headline again');
+  assert.ok(sync.includes('formSets.delete(id)') && sync.includes('!keep.has(id)'), 'the settings no longer leave with their form\'s reference');
+  assert.ok(writing.includes('setsHold();') && /function setsHold\(\)/.test(writing), 'the settings are not set aside while the list is written again');
+  const media = read('page/media.js'), pre = piece(media, 'function upPreview(refs) {', '\n  }\n');
+  assert.ok(!pre.includes('<button') && !media.includes('data-unup'), 'a previewed photo has a button to take it out again');
+});
+
 console.log('writing.bar: ' + passed + ' tests passed');
