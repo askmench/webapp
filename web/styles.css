@@ -5543,3 +5543,36 @@ dialog.cxtdlg .fl small { display: block; }
 .mfcold { border-color: var(--ink); } .mfcstate.mfcold > .ic, .mfcstate.mfcold > i { color: var(--ink); }
 
 .srck { display: flex; align-items: center; gap: 8px; font-size: 14.5px; cursor: pointer; } .srck input { width: 16px; height: 16px; margin: 0; }
+
+/* The Reply menu's two lists stand side by side at every width, a phone too (Shervin, 18 December 2026, 2:15 am: "even in
+   the mobile view, when they click on the reply, make sure that both columns are side by side"). Where the menu is narrow
+   the lines give up their spare room: smaller gaps, no information button on a line (the headlines keep theirs), and a
+   name that is still too long is cut with an ellipsis. */
+.wdrop .wcols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 0; align-items: start; }
+.wdrop .wcol + .wcol { padding-top: 0; border-top: 0; padding-left: 14px; border-left: 1px solid var(--line); }
+.wdrop .wcols > .wcol:first-child:not(:last-child) { padding-right: 14px; }
+.wdrop .wcols > .wcol:only-child { grid-column: 1 / -1; }
+.wdrop .wcols .wnote.wpp { padding: 6px 8px; }
+@container (max-width: 459px) {
+  .wdrop .wcols > .wcol:first-child:not(:last-child) { padding-right: 4px; }
+  .wdrop .wcol + .wcol { padding-left: 4px; }
+  .wdrop.wide [role^="menuitem"] { padding: 2px 4px; gap: 5px; font-size: 12.5px; }
+  .wdrop.wide .whead { padding-left: 4px; }
+  .wdrop.wide .whead .wht { gap: 5px; font-size: 11px; }
+  .wdrop.wide .wline:not(.whead) > .winfo { display: none; }      /* a name is worth more than its information button here: the two headlines keep theirs */
+  .wdrop.wide .winfo { width: 18px; }
+  .wdrop.wide .gcount { padding: 0 2px 0 4px; }
+  .wdrop.wide .gsub { margin-left: 6px; padding-left: 4px; }
+  .wdrop.wide .wline > .wage { display: none; }
+  .wdrop .wcols .wnote.wpp { font-size: 11.5px; }
+}
+/* The projects, searched (the same message: more than 13 of them are searched from a field above the list). The field
+   stays at the top of the menu while the list scrolls under it. */
+.wdrop .wfind { position: sticky; top: -4px; z-index: 1; display: flex; align-items: center; gap: 6px; margin: -4px -4px 4px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--bg); border-radius: 12px 12px 0 0; }
+.wdrop .wfind > svg, .wdrop .wfind > i { flex: none; width: 13px; height: 13px; font-size: 12px; color: var(--muted); }
+.wdrop .wfind input { flex: 1; min-width: 0; height: 26px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; }
+.wdrop .wfind input::-webkit-search-cancel-button { cursor: pointer; }
+.wdrop .wfind:focus-within { border-bottom-color: var(--blue); }
+.wdrop .wline[hidden] { display: none; }
+.wdrop .wnote.wnone { margin: 2px 0; background: none; color: var(--muted); }
+@media (max-width: 690px) { .wdrop .wfind input { font-size: 16px; } }      /* a phone does not zoom into a field of 16px */

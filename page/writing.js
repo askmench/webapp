@@ -397,8 +397,9 @@
     + wsubOf('user', Tx('SayToAUser', "To a user")) + wsubOf('post', Tx('SayToAPost', "To a post"))
     + wline('data-emoji', icon('face-smile'), Tx('SayEmoji', "Emoji")) + '</div>';
   // The replies a post asks for, side by side: from people on the left (the forms, under the name the ledger gives their
-  // list), from AI on the right (the AI apps, each with its versions under it). Where the window is too narrow for two,
-  // the second stands under the first (styles.css, .wcols).
+  // list), from AI on the right (the AI apps, each with its versions under it). Side by side on a phone too (Shervin,
+  // 18 December 2026, 2:15 am: "even in the mobile view ... make sure that both columns are side by side"; until then the
+  // second stood under the first where the window was narrow): styles.css, .wcols.
   function replyMenu() {
     const L = wLists(), pollH = H('Poll'), pay = u => [26560, 43758].includes(Number(u.id));
     const forms = L.forms && L.forms.items.length ? wcol(L.forms, 'wgrpf', L.forms.items.filter(u => u.handle !== pollH && (SITE.paypal || !pay(u)))      // (Poll is not a form of its own since 13 December: Single Choice and Multiple Choice have its answers)
@@ -412,8 +413,26 @@
         + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map(v => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>' + wsel(), v.handle, wage(v))).join('') + '</div>' : ''); }).join('')) : '';
     return '<p class="wnote" id="wnote" role="status" hidden></p><div class="wcols">' + forms + ai + '</div>';
   }
-  const projMenu = mine => !mine ? '<p class="wnote">' + Hx('SayYourProjectsCouldNotBeReadTryAgain4m7s', "Your projects could not be read. Try again.") + '</p>'
-    : wcol(wLists().projects, 'wgrpp', mine.map(w => wrow('data-insline="@' + esc(w.handle) + '"', wic(w.cover) + '<span>' + esc(w.name) + '</span>' + wsel(), w.handle)).join(''));
+  // The projects, one list with no headline (Shervin, 18 December 2026, 2:15 am: "remove the headline because it's only one
+  // column, so there's no point in repeating ourselves": the button above it already says Project). With more projects
+  // than PROJMANY, a field above the list searches them by name and handle as it is typed in (the same message: "If there
+  // are more than 13 projects, then upgrade the menu to kind of an advanced search where they can even search their
+  // projects"): the list scrolls under it, the one chosen stands first, and Enter takes the first one found.
+  const PROJMANY = 13;
+  const projWords = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const projMenu = mine => { if (!mine) return '<p class="wnote">' + Hx('SayYourProjectsCouldNotBeReadTryAgain4m7s', "Your projects could not be read. Try again.") + '</p>';
+    const ta = $('ta'), on = ta ? aiRefs(ta.value) : new Set(), many = mine.length > PROJMANY, say = Tx('SaySearchYourProjects0pvv', "Search your {} projects", n(mine.length));
+    const list = many ? [...mine].sort((a, b) => Number(on.has(b.handle.toLowerCase())) - Number(on.has(a.handle.toLowerCase()))) : mine;
+    return (many ? '<div class="wfind">' + icon('magnifying-glass') + '<input type="search" id="wprojq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wgrpp"></div>'
+        + '<p class="wnote wnone" id="wprojnone" role="status" hidden></p>' : '')
+      + '<div class="wcol" id="wgrpp" role="group" aria-label="' + esc((wLists().projects || {}).name || Tx('SayProjects', "Projects")) + '">'
+      + list.map(w => wrow('data-insline="@' + esc(w.handle) + '" data-find="' + esc(projWords(w.name + ' ' + w.handle)) + '"', wic(w.cover) + '<span>' + esc(w.name) + '</span>' + wsel(), w.handle)).join('') + '</div>'; };
+  // what is typed in the field leaves the projects that hold every word of it, in their name or their handle
+  const projFind = () => { const q = $('wprojq'), box = $('wgrpp'), none = $('wprojnone'); if (!q || !box) return;
+    const words = projWords(q.value).split(/\s+/).filter(Boolean); let left = 0;
+    box.querySelectorAll('[data-find]').forEach(b => { const is = words.every(w => b.dataset.find.includes(w)); (b.closest('.wline') || b).hidden = !is; if (is) left++; });
+    if (none) { none.hidden = left > 0; none.textContent = left ? '' : Tx('SayNoProjectOfYoursIsNamedLike79ck', "No project of yours is named like \u201c{}\u201d.", q.value.trim()); } };
+  document.addEventListener('input', e => { if (e.target.id === 'wprojq') projFind(); });
   async function refDrop(btn, keyed) {
     const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
     if (!box.hidden && box.dataset.kind === kind) return refShut();
@@ -431,7 +450,11 @@
     aiSync(); wdropFit();
     document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', String(b === btn)));
     wplace(btn); wkeep('open');
-    if (keyed) { const first = box.querySelector('[role^="menuitem"]'); if (first) first.focus(); }      // opened from the keyboard: the keyboard goes on inside it
+    // opened from the keyboard: the keyboard goes on inside it. Where the projects are searched, the field takes the
+    // keyboard on a screen with a pointer; on a phone it waits for a press, so its keyboard does not cover the list.
+    const q = kind === 'project' && $('wprojq');
+    if (q && (keyed || matchMedia('(hover: hover) and (pointer: fine)').matches)) q.focus({ preventScroll: true });
+    else if (keyed) { const first = box.querySelector('[role^="menuitem"]'); if (first) first.focus(); }
   }
   // the menu stands right under its button, as far as the row lets it
   const wplace = btn => { const box = $('wdrop'), row = btn && btn.closest('.row'); if (!box || !row) return; box.style.marginLeft = '0px';
@@ -667,6 +690,11 @@
     const sub = e.target.closest('.wsub'), par = e.target.closest('[data-wsub]');
     if (e.key === 'ArrowRight' && par) { e.preventDefault(); return subOpen(par.dataset.wsub, true); }
     if (e.key === 'ArrowLeft' && sub) { e.preventDefault(); const p = box.querySelector('[aria-controls="' + sub.id + '"]'); subOpen(''); if (p) p.focus(); return; }
+    if (e.target.id === 'wprojq') {                           // in the search of the projects: down goes into the list, Enter takes the first one found
+      const found = [...box.querySelectorAll('#wgrpp [data-find]')].filter(x => x.offsetParent !== null);
+      if (e.key === 'Enter') { e.preventDefault(); if (found[0]) projPick(found[0]); }
+      else if (e.key === 'ArrowDown' && found[0]) { e.preventDefault(); found[0].focus(); }
+      return; }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const items = [...(sub || box).querySelectorAll('[role^="menuitem"]')].filter(x => x.offsetParent !== null && (sub || !x.closest('.wsub')));
     const at = items.indexOf(e.target.closest('[role^="menuitem"]')); if (at < 0 || !items.length) return;

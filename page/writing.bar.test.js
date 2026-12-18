@@ -110,4 +110,14 @@ test('the bar keeps its place while a menu is open', () => {
   assert.ok(composer.includes('wwatch();') && /d\.addEventListener\('close', \(\) => \{ wfree\(\);/.test(composer), 'the window is not watched as it opens, or is left held as it closes');
 });
 
+test('Reply is two lists side by side at every width; Project has no headline, and more than 13 projects are searched', () => {
+  // Shervin, 18 December 2026, 2:15 am
+  const last = css.lastIndexOf('.wdrop .wcols {'), rule = css.slice(last, css.indexOf('}', last));
+  assert.ok(rule.includes('grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)') && !/@(container|media)[^{]*\{\s*\.wdrop \.wcols \{ grid-template-columns: minmax\(0, 1fr\); \}/.test(css.slice(last)), 'the two lists of Reply stand one under the other again somewhere');
+  const menu = piece(writing, 'const projMenu = mine =>', '</div>\'; };');
+  assert.ok(!menu.includes('wcol(') && !menu.includes('whead'), 'the projects have a headline again');
+  assert.ok(writing.includes('const PROJMANY = 13;') && menu.includes('many = mine.length > PROJMANY') && menu.includes('id="wprojq"'), 'more than 13 projects are no longer searched');
+  assert.ok(writing.includes("if (e.target.id === 'wprojq') projFind();"), 'what is typed in the search no longer filters the projects');
+});
+
 console.log('writing.bar: ' + passed + ' tests passed');
