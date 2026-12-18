@@ -2872,8 +2872,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const out = { names: {} }, ids = [...new Set(posts.map(x => N(x)).filter(Boolean))], cmds = ids.length ? (await apps()).filter(a => a.asks) : [];
     if (!cmds.length) return out;
     for (const r of await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [ids, cmds.map(a => a.id)])) {
-      const c = cmds.find(a => a.id === N(r.user_in)); if (c) { out[c.asks] = true; out.names[c.asks] = c.name; } }
+      const c = cmds.find(a => a.id === N(r.user_in)); if (c) { out[c.asks] = true; out.names[c.asks] = c.name; (out.handles = out.handles || {})[c.asks] = c.handle; } }
     return out;
+  }
+  // Off the Record (@OffTheRecord; harness.js, 18 December 2026): which of these posts reference the command. A post that
+  // asks this way does, and so does each answer to it (it says so on itself), so both are found by the one link.
+  async function offRecordAmong(ids) {
+    const list = [...new Set((ids || []).map(N).filter(Boolean))], cmd = list.length ? (await apps()).find(a => a.asks === 'offrecord') : null;
+    return new Set(cmd ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = $2 AND user_out IS NULL AND post_out IS NULL`, [list, cmd.id])).map(r => N(r.post_in)) : []);
   }
   // What a post is told beyond itself, read once for the choosing and the answering of one post (brief.js): kept twenty seconds.
   // A guardrail's words never sent (guard.js) leave out what holds one.
@@ -2882,7 +2888,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const k = me.id + ':' + p.id + ':' + (agent || 0), had = toldMemo.get(k);
     if (had && Date.now() - had.at < 20000) return had.told;
     const never = g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null;
-    const told = await brief.gather({ site, me, p, text, skip: never, agent }).catch(e => { log('[ai] what #' + p.hashtag + ' is told beyond itself could not be read: ' + String(e && e.message).slice(0, 160)); return { text: '', ids: [], used: {}, chars: 0 }; });
+    const bare = !!(await askedBy(p.id).catch(() => ({}))).offrecord;      // asked off the record: nothing that is the member's own is told
+    const told = await brief.gather({ site, me, p, text, skip: never, agent, bare }).catch(e => { log('[ai] what #' + p.hashtag + ' is told beyond itself could not be read: ' + String(e && e.message).slice(0, 160)); return { text: '', ids: [], used: {}, chars: 0 }; });
     if (toldMemo.size > 500) toldMemo.clear();
     toldMemo.set(k, { at: Date.now(), told });
     return told;
@@ -3100,7 +3107,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const alone = await forAlone(me), [fu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [t.at[threads.BORN.feature] || 0]);
     if (!alone || !fu) return null;
     const rows = await q(`SELECT b.id, b.hashtag, b.body, b.creator, u.handle FROM mench.posts b JOIN mench.users u ON u.id = b.creator WHERE b.id = ANY($1::bigint[]) ORDER BY b.id`, [fresh.slice(0, threads.MOST.posts)]), posts = [];
-    for (const r of rows) { const text = await readAs(r, me); if (text !== null) posts.push({ by: r.handle, text }); }
+    const quiet = await offRecordAmong(rows.map(r => r.id)).catch(() => new Set());      // a post asked off the record, and each answer to it, is left out of the summary
+    for (const r of rows) { if (quiet.has(N(r.id))) continue; const text = await readAs(r, me); if (text !== null) posts.push({ by: r.handle, text }); }
     if (!posts.length) return null;
     const [first] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE id = $1`, [t.root]), top = await readAs(first, me), name = (top || (first ? first.hashtag : '')).split('\n')[0].replace(/[@#]/g, '').trim().slice(0, 80);
     const made = await aside(site, me, { app: d.app.handle, model: d.h.model, may: () => within(threadsKept, me.id, 40), system: threads.RULE,
@@ -3190,8 +3198,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     }
     // Thread Memory (above): where its member turned it on, what they keep of this conversation is told too: the summary once the
     // conversation is longer than the posts told whole, and the posts they pinned to it. A post written through a key or by a loop is told neither.
+    // Off the Record: nothing the member keeps of the conversation is told, no agent's notebook is told or kept, and no
+    // summary is written after this answer. The answer says so on itself (below), which is how it is found again.
+    const offAsk = await askedBy(p.id).catch(() => ({})), offRecord = !!offAsk.offrecord;
     let tm = null, tmDoer = null, tmSaid = '', tmUsed = [];
-    if (!me.viaKey && !me.viaLoop) try { tmDoer = await featureDoer(me, threads.BORN.feature); if (tmDoer) tm = await threadOf(me, p.id); } catch (e) { log('[ai] the thread memory of #' + p.hashtag + ' could not be read: ' + String(e && e.message).slice(0, 160)); tm = null; }
+    if (!me.viaKey && !me.viaLoop && !offRecord) try { tmDoer = await featureDoer(me, threads.BORN.feature); if (tmDoer) tm = await threadOf(me, p.id); } catch (e) { log('[ai] the thread memory of #' + p.hashtag + ' could not be read: ' + String(e && e.message).slice(0, 160)); tm = null; }
     if (tm) {
       const memory = tm.memory && tm.chain.length > threads.MOST.window + 1 ? tm.memory : null, pins = tm.pins.filter(x => !threadIds.has(x.id));
       tmSaid = threads.toldText({ memory, pins, member: me.handle });
@@ -3215,11 +3226,19 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       } }
     // (the sum-up of a ranking is sent no photo or video: each model read what the post shows for its own order)
     const files = via.rank && via.rank.step === 'sum' ? [] : [...(await filesOf(p.id)).slice(0, 12), ...tree.files], shown = await seeable(app.service, h.key, files, 12 + TREE_FILES);
-    const around = await aroundOf(site, me, say(p.body), p.id);
+    let around = await aroundOf(site, me, say(p.body), p.id);
+    // Off the Record: the posts Mench finds near a post by its words are anyone's open posts, and stay. A post of context
+    // among them (one that names a kind, or is a pack) does not: found this way it would be told all the same.
+    if (offRecord && around.posts.length) try {
+      const K = await brief.kinds(), pack = await brief.packUser().catch(() => null), kindIds = [...Object.values(K).map(k => N(k.id)), ...(pack ? [N(pack.id)] : [])];
+      const ctx = new Set((await q(`SELECT DISTINCT lower(b.hashtag) AS h FROM mench.posts b JOIN mench.links k ON k.post_in = b.id AND k.user_in = ANY($2::bigint[]) AND k.user_out IS NULL AND k.post_out IS NULL AND coalesce(k.value, '') = ''
+        WHERE lower(b.hashtag) = ANY($1)`, [around.posts.map(x => String(x.hashtag).toLowerCase()), kindIds])).map(r => r.h));
+      around = { ...around, posts: around.posts.filter(x => !ctx.has(String(x.hashtag).toLowerCase())) };
+    } catch (e) { around = { ...around, posts: [] }; log('[ai] the posts near #' + p.hashtag + ' could not be told apart from context, so none is told: ' + String(e && e.message).slice(0, 160)); }
     if (g.set.never.length) { around.users = around.users.filter(u => !never(u.handle + ' ' + u.name + ' ' + (u.about || ''))); around.posts = around.posts.filter(x => !never(x.hashtag + ' ' + x.title)); }      // nor is anything around it that holds one
     // the harness's context (brief.js): the instructions, skills, memory and knowledge of its member that apply to this post, found by fixed rules
     // answered as a custom agent (apps/7694826.js): what it is for and its notebook go before the post, and the context that names it is told
-    const agent = via.agent || null, notebook = agent ? await agents.notebookOf(me, agent).catch(() => null) : null, role = agent ? agentRules.roleText(agent, notebook) : '';
+    const agent = via.agent || null, notebook = agent && !offRecord ? await agents.notebookOf(me, agent).catch(() => null) : null, role = agent ? agentRules.roleText(agent, notebook) : '';
     // Model Arena (apps/7694832.js): a post that references @AIReview or @AIConsensus is told what that asks, and for a consensus the answers to weigh
     const arenaSaid = await arenaTold(me, p).catch(e => { log('[ai] what a review or a consensus is told could not be read: ' + String(e && e.message).slice(0, 160)); return ''; });
     if (arenaSaid && !via.got) { const word = never(arenaSaid); if (word) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, word, g.field('never')), guard: true }); await failedAt(site, me, p.id, app.id, h.model, g.born('never')); return; } }
@@ -3476,6 +3495,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       if (via.code && !code && f.sandbox) said.push('@' + f.sandbox.handle + ' ' + (via.batch ? harness.sandboxBatchSays() : harness.sandboxNoneSays(app.service.who || app.name)));
       said.push(...brief.lines(told));
       if (agent) said.push('@' + agent.handle + ' ' + Sx('SayAnsweredAsThisAgentWhichMade3v03', "answered as this agent, which @{} made", me.handle));      // an answer written as a custom agent names it: a reply to it is answered as the agent again
+      if (offRecord && offAsk.handles && offAsk.handles.offrecord) said.push('@' + offAsk.handles.offrecord + ' ' + harness.offRecordSays());      // asked off the record: said on the answer, as every choice made for it is
       if (tmUsed.length && tm && tm.at[threads.BORN.feature]) { const [tu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [tm.at[threads.BORN.feature]]);      // what it was told of its conversation, said as every kind told is
         if (tu) said.push('@' + tu.handle + ' ' + Sx('SayToldWhatItsMemberKeepsOfThisConversation2q9f', "told what its member keeps of this conversation: {}", [tm.memory && tmUsed.some(x => x.id === tm.memory.id) ? Sx('SayItsSummary1c1e', "its summary") : '', tmUsed.length - (tm.memory && tmUsed.some(x => x.id === tm.memory.id) ? 1 : 0) > 0 ? Sx('SayPinnedPosts2gdw', "{} pinned posts", tmUsed.length - (tm.memory && tmUsed.some(x => x.id === tm.memory.id) ? 1 : 0)) : ''].filter(Boolean).join(', '))); }
       for (const u of billed) said.push('@' + u.handle + ' ' + BILLED);      // who this answer is for: what AI Usage splits costs by
@@ -3974,7 +3994,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       const told = await brief.gather({ site, me, p: { id: 0, body: String(text || '') }, text: String(text || ''), skip: never, alone: alone === true }); return { used: told.used || {}, mask: t => g.mask.out(String(t || '')) }; },
     answeredFor: async (me, ids) => new Set(ids.length ? (await q(`SELECT DISTINCT k.post_in FROM mench.links k WHERE k.post_in = ANY($1::bigint[]) AND k.user_in = $2 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($3)`, [ids, me.id, ASKS])).map(r => N(r.post_in)) : []),      // which of these posts are answers an AI wrote for this member (apps/7694844.js)
     resolveModel: async (me, typed) => features.resolve(me, typed ? await features.choiceId(me, typed) : 0), modelChoices: me => features.choices(me),      // who answers for a member: the app or version they name, else their Default AI (apps/7694817.js)
-    hiddenCounts, setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+    hiddenCounts, offRecordAmong, setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

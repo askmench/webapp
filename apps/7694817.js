@@ -117,8 +117,11 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) 
       for (const k of kids) { const id = N(k.x); if (!seen.has(id) && order.length < MOST.posts) { seen.add(id); order.push(id); } }
     }
     const rows = await q(`SELECT b.id, b.hashtag, b.body, b.creator, u.handle FROM mench.posts b JOIN mench.users u ON u.id = b.creator WHERE b.id = ANY($1::bigint[])`, [order]), by = new Map(rows.map(r => [N(r.id), r]));
+    // a post asked off the record (@OffTheRecord, harness.js), and each answer to it, is not read: its member asked that nothing be kept of it
+    const quiet = ai.offRecordAmong ? await ai.offRecordAmong(order).catch(() => new Set()) : new Set();
+    if (quiet.has(N(p.id))) throw new Say(Sx('SayWasAskedOffTheRecordSoNothingIsDistilledFrom4ejg', "#{} was asked off the record, so nothing is distilled from it", at.tag));
     const lim = await limitedAmong(order), parts = []; let size = 0, cut = 0, read = 0, limited = false, title = '';
-    for (const id of order) { const r = by.get(id), words = r ? await ai.readAs(r, me) : null; if (words === null) continue;       // (a post its member may not read is not read for them)
+    for (const id of order) { if (quiet.has(id)) continue; const r = by.get(id), words = r ? await ai.readAs(r, me) : null; if (words === null) continue;       // (a post its member may not read is not read for them)
       if (!title) title = oneLine(String(words).split('\n')[0].replace(/[@#]/g, ''), MOST.title);
       const piece = '#' + r.hashtag + ' by @' + r.handle + ':\n' + String(words).slice(0, MOST.each);
       if (size + piece.length > MOST.read) { cut++; continue; }

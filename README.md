@@ -1317,6 +1317,17 @@ Picked by Shervin on 18 December 2026 from the context control list: "One press 
 - **A pin** is written at the press, to the conversation the post is in (`@ThreadPin`, through `threadmemory.js`): six a conversation. Taking it off is asked once more. Pins are told to answers in that conversation once Thread Memory is turned on.
 - A post the member cannot open is refused. Never through a key, an agent or a loop. No model is asked.
 
+### Off the Record
+
+Picked by Shervin on 18 December 2026 from the context control list: "A command referenced in a post: answered with none of the member's stored context, and nothing of it goes into thread memory or a distillation." `@OffTheRecord` is a user under `@AICommands` (`harness.js`), referenced in a post beside the AI apps it asks. No word of a post asks for it.
+
+- **Not told:** what is the member's own to switch in Context Hub: their instructions, skills, memories and documents, what they saved from others and what their packs lead to (`brief.gather`, `bare`); an agent's own context and its notebook; the summary and the pins they keep of the conversation (Thread Memory). A post of context that Mench finds near the post by its words is left out too.
+- **Still told:** the post, the conversation above it, what it shows, the users and the other posts Mench finds near it, and what a site, a workspace or a project sets for every answer, which is not a member's to switch off.
+- **Not kept:** no thread memory is written after the answer, and a later summary of the conversation passes the post and its answers over. Distill reads neither, and refuses a post asked this way. An agent's notebook is not written.
+- **The answer says so on itself**, by a line that references `@OffTheRecord`. That reference is how the post and its answers are found again (`offRecordAmong` in `ai.js`).
+- The post and its answer are posts like any other: who reads them is said by the post's own limits, as always. Off the record is about what an AI is told and what is kept as context, not about who may read.
+- No model is asked anything more, and nothing is decided by a token.
+
 ### Context Server
 
 Greenlit on 16 December 2026: the last of the twelve context features (`apps/7694841.js`). At `/contextserver`.

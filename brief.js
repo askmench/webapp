@@ -209,7 +209,7 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
   // What the AI that answers a post is told beyond it. p: { id, body }; text: its words as they read; names: the posts it references.
   // { text (to put before the question's last line), ids (the posts it may point to), used: { instructions: [...], ... }, chars }
   // `skip` (a guardrail, guard.js): a test of a post's words; one it holds true for is not told
-  async function gather({ site, me, p, text, skip = null, agent = 0, alone = false }) {      // agent: the custom agent that answers, where one does (apps/7694826.js); alone: what is gathered is for its member alone, as for a post limited to them (apps/7694841.js)
+  async function gather({ site, me, p, text, skip = null, agent = 0, alone = false, bare = false }) {      // bare: asked off the record (@OffTheRecord, ai.js): nothing that is its member's own to switch is told, as if each were switched off      // agent: the custom agent that answers, where one does (apps/7694826.js); alone: what is gathered is for its member alone, as for a post limited to them (apps/7694841.js)
     const empty = { text: '', ids: [], used: {}, chars: 0 }, K = await kinds();
     if (!Object.keys(K).length) return empty;
     const handles = Object.values(K).map(k => k.handle);
@@ -224,7 +224,7 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
     const made = (await agents(me).catch(() => [])).map(a => N(a.id)).filter(Boolean);
     const forAgent = async rows => { const at = new Map(); if (made.length && rows.length) for (const r of await q(`SELECT DISTINCT post_in, user_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [rows.map(r => r.id), made])) at.set(N(r.post_in), [...(at.get(N(r.post_in)) || []), N(r.user_in)]);
       return rows.filter(r => !at.has(r.id) || (agent && at.get(r.id).includes(N(agent)))).map(r => (at.has(r.id) ? { ...r, agent: true } : r)); };
-    const usable = async (kind, most) => { const rows = await forAgent((await postsOf(me, kind, where, most)).filter(r => r.id !== N(p.id) && !(off.has(r.id) && SWITCHED.has(r.from)))), lim = await limitsOf(rows.map(r => r.id)); return (await read(me, rows.filter(r => fits(lim.get(r.id) || '', ask)), handles, lim)).filter(x => !skip || !skip(x.text)); };
+    const usable = async (kind, most) => { const rows = await forAgent((await postsOf(me, kind, where, most)).filter(r => r.id !== N(p.id) && !(off.has(r.id) && SWITCHED.has(r.from)) && !(bare && SWITCHED.has(r.from)))), lim = await limitsOf(rows.map(r => r.id)); return (await read(me, rows.filter(r => fits(lim.get(r.id) || '', ask)), handles, lim)).filter(x => !skip || !skip(x.text)); };
     const used = {}, parts = [], ids = new Set();
     const cut = (t, n) => t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + ' …' : t;
     // 1. instructions: all that apply, the member's own first

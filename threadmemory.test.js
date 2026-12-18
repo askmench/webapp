@@ -40,7 +40,7 @@ test('pins as a member types them, and what an answer is told', () => {
 test('it is wired where it must be', () => {
   const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), ai = read('ai.js'), feats = read('apps/3895805.js');
   assert.ok(/FEATURES\.push\(\{ handle: 'ThreadMemory'[^\n]*optIn: true/.test(feats), 'it spends tokens, so it is off until its member turns it on');
-  assert.ok(/if \(!me\.viaKey && !me\.viaLoop\) try \{ tmDoer = await featureDoer\(me, threads\.BORN\.feature\); if \(tmDoer\) tm = await threadOf\(me, p\.id\); \}/.test(ai), 'read only where the feature is on, and never for a post written through a key or by a loop');
+  assert.ok(/if \(!me\.viaKey && !me\.viaLoop && !offRecord\) try \{ tmDoer = await featureDoer\(me, threads\.BORN\.feature\); if \(tmDoer\) tm = await threadOf\(me, p\.id\); \}/.test(ai), 'read only where the feature is on, and never for a post written through a key or by a loop');
   assert.ok(/if \(tm && tmDoer\) threadKeep\(site, me, done, tm, tmDoer\)\.catch\(/.test(ai), 'written after the answer, which does not wait for it');
   assert.ok(/made = await aside\(site, me, \{ app: d\.app\.handle, model: d\.h\.model, may: \(\) => within\(threadsKept, me\.id, 40\), system: threads\.RULE/.test(ai), 'each summary is one use of the feature, kept as a post with what it took');
   assert.ok(/limits: \[alone\], reshape: threads\.clean/.test(ai), 'limited to its member');

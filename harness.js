@@ -309,6 +309,16 @@ const COMMANDS_MORE = [
     bio: 'Reference it beside @Auto and the model chosen is one that can make video, so its answer can come with one. No word of a post asks for this: only this reference does. To have every AI app you connected make a video, reference All Video Agents instead.' },
   { handle: 'EmailAnswer', name: 'Email the Answer', cover: 'far fa-envelope',
     bio: 'Reference it in a loop and what its AI answers at each run is emailed: to the members the post is limited to, and to you alone when it has no limit. The first line of the answer is the subject. You must have made each list the post is limited to, or be an administrator. No word of a post, such as email, sends anything: only this reference does.' }];
+// Off the Record (Shervin, 18 December 2026, picked from the context control list: "A command referenced in a post:
+// answered with none of the member's stored context, and nothing of it goes into thread memory or a distillation").
+// One more command, after the ones above and the two the arena brought (apps/7694832.js). What it leaves out is what is
+// the member's own to switch: their instructions, skills, memories and documents, what they saved from others, their
+// packs, an agent's own context and notebook, and what they keep of the conversation. What a site, a workspace or a
+// project sets for every answer is not theirs to switch off (Context Hub says so), and is told as always.
+const OFF_RECORD = { handle: 'OffTheRecord', name: 'Off the Record', cover: 'far fa-user-secret', asks: 'offrecord',
+  bio: 'Reference it beside the AI apps you ask and the post is answered with none of your stored context: no instruction, skill, memory or document of yours, nothing you saved or take from a pack, no agent\'s notebook, and nothing you keep of the conversation. What this site, a workspace or a project sets for every answer is still told. The post and its answers are left out of thread memory and of what Distill reads. The answer says it was asked this way. No word of a post asks for this: only this reference does.' };
+const OFF_RECORD_PLACE = 14;      // after the eleven above (5 and 6) and @AIReview and @AIConsensus at 12 and 13
+const offRecordSays = () => Sx('SayAnsweredOffTheRecordToldNoneOfYourStoredCont6w1r', "Answered off the record: told none of your stored context, and left out of thread memory and of what Distill reads.");
 // which of a member\'s AI apps goes first: a field of @AIHarness, a choice of one. What it offers is a choice for every AI app that answers (leadOptions), written when the server starts (server.js)
 const LEAD = ['AIOrchestrator', 'AI Orchestrator', 'far fa-wand-magic-sparkles', 'Which of your AI apps goes first when a post asks several of them to rank the same things: it lists the things, each a user on Mench, and sums the rankings up at the end. It goes first when it is one of the apps the post asks. An AI app the post names itself goes first instead. With nothing chosen here, the best scored model of those asked does.'];
 // The choices @AIOrchestrator offers: one for each AI app that answers, a user of its own placed under the field and
@@ -411,6 +421,7 @@ function spec() {
   COMMANDS_FIRST.forEach((h, i) => placed.push([COMMANDS.handle, h, i + 1]));
   // and the six that stand where a test on words stood, after them
   COMMANDS_MORE.forEach(({ asks, ...u }, i) => users.push({ ...u, under: [[COMMANDS.handle, COMMANDS_FIRST.length + i + 1]] }));
+  { const { asks, ...u } = OFF_RECORD; users.push({ ...u, under: [[COMMANDS.handle, OFF_RECORD_PLACE]] }); }      // Off the Record (18 December)
   return { users, place: placed };
 }
 // every handle above, as it was born: what ai.js looks up
@@ -443,7 +454,7 @@ const turns = most => {
   return { take, run, most, busy: () => busy, waiting: () => line.length, longest: () => { const ms = longest; longest = 0; return ms; } };      // longest: the longest wait for a turn since it was last asked
 };
 // what a post asks of the model that answers it, by the command it references: the handle a command was born with → what apps/5705432.js is told
-const ASKS = Object.fromEntries(COMMANDS_MORE.filter(c => c.asks).map(c => [c.handle.toLowerCase(), c.asks]));
+const ASKS = Object.fromEntries([...COMMANDS_MORE, OFF_RECORD].filter(c => c.asks).map(c => [c.handle.toLowerCase(), c.asks]));
 
 /* ---------- what an answer says of a choice made for its member: each the value of a mention on its lead ---------- */
 const money = x => 'US$' + (x >= 1 ? (Math.round(x * 100) / 100).toFixed(2) : x >= 0.01 ? (Math.round(x * 1000) / 1000).toFixed(3) : (Math.round(x * 100000) / 100000).toFixed(5).replace(/0+$/, '').replace(/\.$/, '.0'));
@@ -586,4 +597,4 @@ const askedBySays = (field, loop) => (loop ? Sx('SayNotAskedInYourProfileSaysARu
 const quietSays = (field, hours) => Sx('SayNotAskedItIsInsideYourWhenOnlyAPostYouWriteY7edy', "Not asked: it is inside your {} ({}), when only a post you write yourself asks an AI app.", plainName(field), String(hours || '')).slice(0, 300);
 const mostSays = (field, asked, of) => Sx('SayOfTheModelsThisPostAsksAnsweredTheBestScored8g2x', "{} of the {} models this post asks answered, the best scored among them: {} in your profile says so.", asked, of, plainName(field)).slice(0, 300);
 const mediaSays = (field, video) => (video ? Sx('SayNoVideoWasMadeInYourProfileSaysNoneIs89p0', "No video was made: {} in your profile says none is.", plainName(field)) : Sx('SayNoPictureWasMadeInYourProfileSaysNoneIs5b63', "No picture was made: {} in your profile says none is.", plainName(field))).slice(0, 300);
-module.exports = { answerMailTitle, answerMailFoot, COUNTS, WORDS, LATER, quietOf, asking, lengthRule, retries, RETRY_WAIT, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, ROOM, turn, turns, ALERTS, LIMITS, ORDER_WAS, BEFORE, limitSays, alertTitle, alertLine, alertFoot, stretch, REWORD, RANKING, RANKED, COMMANDS, COMMANDS_FIRST, COMMANDS_MORE, ASKS, LEAD, leadOptions, leadHandle, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankFewSays, rankLeftSays, SANDBOX, SANDBOX_APPS, CODE_RUNS, sandboxNoneSays, sandboxBatchSays, FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { OFF_RECORD, OFF_RECORD_PLACE, offRecordSays, answerMailTitle, answerMailFoot, COUNTS, WORDS, LATER, quietOf, asking, lengthRule, retries, RETRY_WAIT, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, ROOM, turn, turns, ALERTS, LIMITS, ORDER_WAS, BEFORE, limitSays, alertTitle, alertLine, alertFoot, stretch, REWORD, RANKING, RANKED, COMMANDS, COMMANDS_FIRST, COMMANDS_MORE, ASKS, LEAD, leadOptions, leadHandle, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankFewSays, rankLeftSays, SANDBOX, SANDBOX_APPS, CODE_RUNS, sandboxNoneSays, sandboxBatchSays, FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };

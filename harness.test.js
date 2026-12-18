@@ -10,9 +10,9 @@ const under = (u, parent) => (u.under || []).find(x => x[0] === parent);
 const SECRETISH_OF = () => eval(/const SECRETISH = (\/.+?\/i);/.exec(fs.readFileSync(path.join(__dirname, 'profiles.js'), 'utf8'))[1]);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 120);      // (77, and the thirteen settings of 18 December with their 30 choices)
-  assert.strictEqual(spec.users.length - 43, 77);      // (58, @AIResponseDelay with its four choices, the list @AICommands, and the six commands that stand where a test on words stood, 13 December; @AIBudgetWeekly, @AISpendAlerts with its three choices, @AIAppBudget and @AIModelBudget, 15 December)
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 120, 'no handle twice');
+  assert.strictEqual(spec.users.length, 121);      // (77, the thirteen settings of 18 December with their 30 choices, and @OffTheRecord)
+  assert.strictEqual(spec.users.length - 44, 77);      // (58, @AIResponseDelay with its four choices, the list @AICommands, and the six commands that stand where a test on words stood, 13 December; @AIBudgetWeekly, @AISpendAlerts with its three choices, @AIAppBudget and @AIModelBudget, 15 December)
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 121, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');
@@ -200,7 +200,7 @@ test('six commands stand where a test on the words of a post stood: each a user 
     assert.ok(/[Oo]nly this reference does/.test(u.bio) && !/\n/.test(u.bio) && u.bio.length < 520, c.handle + ' says no word asks for it');
     assert.ok(/^far fa-[a-z-]+$/.test(u.cover) && /^[A-Za-z0-9]+$/.test(u.handle) && !/versions$|models$/i.test(u.handle));
   });
-  assert.deepStrictEqual(harness.ASKS, { deepthinking: 'deep', quickanswer: 'quick', websearch: 'web', makepicture: 'draws', makevideo: 'films' });
+  assert.deepStrictEqual(harness.ASKS, { deepthinking: 'deep', quickanswer: 'quick', websearch: 'web', makepicture: 'draws', makevideo: 'films', offtherecord: 'offrecord' });
   assert.strictEqual(harness.BORN.emails, 'emailanswer');
   // what the rules are told is what a reference says, and nothing a word could
   assert.deepStrictEqual(route.weigh({ text: 'Analyze and compare these', deep: false }).weight, 'light');
@@ -317,5 +317,22 @@ test('an answer is emailed once for a post, to a member who chose so, and the co
   assert.ok(/if \(!me \|\| \(await harnessOf\(me\)\)\.showCost\) return undefined;/.test(src) && /hides: await ai\.hiddenCounts\(me\)\.catch\(\(\) => undefined\)/.test(server));
   assert.ok(/const hides = ME && Array\.isArray\(ME\.hides\) && ME\.hides\.length \? new Set\(ME\.hides\) : null;/.test(posts) && /if \(hides && m && hides\.has\(m\[1\]\.toLowerCase\(\)\)\) continue;/.test(posts));
   assert.ok(/answered your post/.test(harness.answerMailTitle('Claude Fable 5.2')) && harness.answerMailFoot('AI Answer Notifications', 'AI Settings', 'https://mench.com/aisettings').includes('https://mench.com/aisettings'));
+});
+// Off the Record (18 December)
+test('Off the Record: a command under @AICommands, and what is the member\'s own is left out wherever an answer would be told or kept it', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), src = read('ai.js'), brief = read('brief.js'), distill = read('apps/7694817.js');
+  const u = by.get('OffTheRecord'); assert.deepStrictEqual(u.under, [['AICommands', 14]]); assert.ok(!('asks' in u) && /[Oo]nly this reference does/.test(u.bio) && /is still told/.test(u.bio) && !/\n/.test(u.bio));
+  assert.strictEqual(harness.OFF_RECORD.asks, 'offrecord'); assert.ok(/off the record/.test(harness.offRecordSays()));
+  // what is theirs to switch is not told; what a site, a workspace or a project sets still is
+  assert.ok(/&& !\(bare && SWITCHED\.has\(r\.from\)\)\)/.test(brief) && /const SWITCHED = new Set\(\['own', 'saved', 'pack'\]\);/.test(brief));
+  assert.ok(/const bare = !!\(await askedBy\(p\.id\)\.catch\(\(\) => \(\{\}\)\)\)\.offrecord;/.test(src) && /brief\.gather\(\{ site, me, p, text, skip: never, agent, bare \}\)/.test(src));
+  // nothing kept of the conversation is told, no summary is written after it, and no notebook is told or kept
+  assert.ok(/if \(!me\.viaKey && !me\.viaLoop && !offRecord\) try \{ tmDoer = /.test(src) && /notebook = agent && !offRecord \? await agents\.notebookOf\(me, agent\)/.test(src));
+  assert.ok(/if \(tm && tmDoer\) threadKeep\(/.test(src) && /if \(agent && notebook && notebook\.on && plan\.notebook\) agents\.noteKeep\(/.test(src), 'both follow from what was not read');
+  // a post of context found near the post by its words is not told either; should that not be read, no post near it is told
+  assert.ok(/if \(offRecord && around\.posts\.length\) try \{/.test(src) && /around = \{ \.\.\.around, posts: around\.posts\.filter\(x => !ctx\.has\(/.test(src) && /\} catch \(e\) \{ around = \{ \.\.\.around, posts: \[\] \};/.test(src));
+  // the answer says so on itself, and that reference is how a later summary and Distill pass both posts over
+  assert.ok(/if \(offRecord && offAsk\.handles && offAsk\.handles\.offrecord\) said\.push\('@' \+ offAsk\.handles\.offrecord \+ ' ' \+ harness\.offRecordSays\(\)\);/.test(src));
+  assert.ok(/for \(const r of rows\) \{ if \(quiet\.has\(N\(r\.id\)\)\) continue; const text = await readAs\(r, me\);/.test(src) && /for \(const id of order\) \{ if \(quiet\.has\(id\)\) continue;/.test(distill) && /if \(quiet\.has\(N\(p\.id\)\)\) throw new Say/.test(distill));
 });
 if (!process.exitCode) console.log('harness: ' + passed + ' tests passed');
