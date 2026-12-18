@@ -33,7 +33,7 @@ test('a notebook as it is kept, and a name as it is taken', () => {
 });
 test('it is wired where it must be', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ai = read('ai.js'), brief = read('brief.js'), server = read('server.js');
-  assert.ok(/const ag = await agents\.asked\(me, post\.id, refs\)/.test(ai) && /add\(d\.app\.id, d\.model \|\| LATEST\); agentAsked = \{ agent: ag/.test(ai), 'a post that references an agent asks the agent\'s model');
+  assert.ok(/const ag0 = await agents\.asked\(me, post\.id, refs\)/.test(ai) && /const ag = ag0 && \(followUps \|\| refs\.includes\(ag0\.id\)\) \? ag0 : null;/.test(ai) && /add\(d\.app\.id, d\.model \|\| LATEST\); agentAsked = \{ agent: ag/.test(ai), 'a post that references an agent asks the agent\'s model');
   assert.ok(/r\.via = \{ \.\.\.\(r\.via \|\| \{\}\), agent: agentAsked\.agent \}/.test(ai), 'and that model is told it answers as the agent');
   assert.ok(/replied\.length = 0;/.test(ai), 'a reply to an agent\'s answer is the agent\'s alone to answer');
   assert.ok(/const question = \(role \? role \+ '\\n\\n' : ''\) \+ [^\n]*'The post, #'/.test(ai));

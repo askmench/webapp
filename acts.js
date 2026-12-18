@@ -102,16 +102,17 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
 
   // One answer's dealings with the connections its post names: what the model is told, what it asked for and found, and
   // what it proposed. `signs` is said on what it proposes at a service that keeps a message (a commit, a pull request).
-  async function acting(me, post, { model = '', signs = '' } = {}) {
+  async function acting(me, post, { model = '', signs = '', readOnly = false } = {}) {      // readOnly: its member's AI Settings say an AI reads through a connection and proposes nothing (@AIActions)
     const conns = await named(me, post.id);
     if (!conns.length) return null;
+    const offer = c => offered(c).filter(a => !readOnly || !a.changes);      // what it may do through a connection: what the connection is given and, read only, nothing that changes anything
     const told = [], found = [], proposed = [];
     for (const c of conns) {
       if (!c.acts) c.acts = await actsNow(c);
       if (c.failed) { told.push('@' + c.conn.handle + ', a connection to ' + (c.adapter.whoIn || c.adapter.who) + '. It could not be asked just now (' + String(c.failed).slice(0, 200) + '), so nothing can be done through it for this answer. Say so in your answer.'); continue; }
       let holds = [];
       try { holds = c.adapter.holds ? await c.adapter.holds(await pms.clientFor(c.conn.id), { only: c.only || [] }) : []; } catch (e) { holds = ['(it could not be read just now: ' + String(e.message).slice(0, 160) + ')']; }
-      const can = offered(c);
+      const can = offer(c);
       told.push('@' + c.conn.handle + ', a connection to ' + (c.adapter.whoIn || c.adapter.who) + '. It holds:\n' + (holds.length ? holds.map(h => '  ' + h).join('\n') : '  (nothing yet)') + '\nThrough it you may:\n'
         + can.map(a => '  ' + a.key + (a.changes ? ' [changes something: proposed, not done]' : '') + ': ' + a.tells + ' with: {' + Object.entries(a.takes).map(([k, v]) => '"' + k.replace(/\?$/, '') + '": ' + (k.endsWith('?') ? 'optional, ' : '') + v).join('; ') + '}').join('\n')
         + ((c.acts || []).some(a => a.changes) && !can.some(a => a.changes) ? '\n  (@' + me.handle + ' gave this connection Read: you may read through it and may not propose a change. Say so if a change is asked for.)' : ''));
@@ -143,7 +144,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
       async round(wants) {
         round++;
         for (const w of wants) {
-          const c = byHandle(w.on), act = c ? offered(c).find(a => a.key === w.do) : null, note = { round, do: w.do, on: c ? c.conn.handle : w.on || '?', with: w.with };
+          const c = byHandle(w.on), act = c ? offer(c).find(a => a.key === w.do) : null, note = { round, do: w.do, on: c ? c.conn.handle : w.on || '?', with: w.with };
           if (!c) { found.push({ ...note, found: JSON.stringify({ problem: 'The post names no connection of @' + me.handle + ' called @' + (w.on || '') + '. The connections are: ' + conns.map(x => '@' + x.conn.handle).join(', ') }) }); continue; }
           if (!act) { const known = (c.acts || []).find(a => a.key === w.do); found.push({ ...note, found: JSON.stringify({ problem: known ? '@' + me.handle + ' gave this connection Read for that: a change cannot be proposed through it. Say so in your answer.' : 'There is no such action. The actions are: ' + offered(c).map(a => a.key).join(', ') }) }); continue; }
           try {

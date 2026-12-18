@@ -117,6 +117,65 @@ const NUMBERS = [
   ['AIBudgetAnswer', 'AI Budget for One Answer', 'far fa-coins', 'The most one answer may be taken to cost before it is asked, in US dollars at list price, worked out from the size of the post. @Auto chooses among the models that stay under it; a model asked by name that would cost more is not asked, and you are told. Left empty, there is no limit. A model with no price on the ledger cannot be checked.', 'US dollars, such as 0.25'],
   ['AILoopEvery', 'Least Minutes Between Runs of a Loop', 'far fa-hourglass-start', 'The least time between two runs of any one of your loops, in minutes, whatever its schedule says. A loop asks your AI apps with your own keys each time it runs. Left empty, a loop runs as often as its schedule says.', 'Minutes, such as 60']];
 // Any model, one key (10 December)
+// The settings of AI Settings (Shervin, 13 December 2026, 2:35 pm, chosen from a list; greenlit 16 December; written 18
+// December). Each is a field of this profile like the ones above, so AI Settings draws it by itself and a member answers
+// it in the editor that draws every profile. Where nothing is chosen, each does what Mench did before it existed.
+//   @AIAnswerLength       how long an answer is asked to be: what the model is told, and for Long the room it is given
+//   @AIReasoningEffort    how hard a model that thinks is asked to think, where its maker lets that be chosen
+//   @AIAnswerTimeout      how long a service is waited for (only ever less than before)
+//   @AIRetry              the same model asked once more before @AIFallback applies
+//   @AIFollowUps          whether a reply to a post an AI wrote asks that AI when it references none
+//   @AIAskedBy            which of a member's own ways of posting ask their AI apps: the site, loops, keys and agents
+//   @AIMaxModels          the most models one post is answered by
+//   @AIQuietHours         hours in which only the member, signed in on the site, asks their AI apps
+//   @AIActions            what an AI app may do through a connection a post names
+//   @AIMedia              whether pictures and video are made
+//   @AIPreferBatch        a loop's posts through the makers' batch services
+// What an AI is told because of one (the length) is in this file, in English, as every instruction to a model is.
+CHOICES.push(
+  ['AIAnswerLength', 'AI Answer Length', 'far fa-ruler-horizontal', 'How long your AI apps are asked to make their answers.', [
+    ['AnswerLengthShort', 'Short', 'far fa-compress', 'Each AI app is told to answer in a few sentences and to leave out what was not asked for.'],
+    ['AnswerLengthStandard', 'Standard', 'far fa-equals', 'As long as the post calls for, within 6,000 tokens. Chosen where nothing is.'],
+    ['AnswerLengthLong', 'Long', 'far fa-expand', 'Each AI app is told it may answer at length, and is given room for 12,000 tokens in place of 6,000. A longer answer costs more.']]],
+  ['AIReasoningEffort', 'AI Reasoning Effort', 'far fa-brain', 'How hard a model that thinks before it answers is asked to think, where its maker lets that be chosen: Claude, ChatGPT, Gemini and the services spoken to as ChatGPT is. A model that takes no such choice answers as it always does.', [
+    ['EffortOfTheModel', 'Each Model\'s Own', 'far fa-circle-dot', 'Nothing is asked of the model: it thinks as much as its maker has it think. Chosen where nothing is.'],
+    ['EffortLow', 'Low', 'far fa-gauge-simple', 'Less thinking: a faster answer at a lower cost.'],
+    ['EffortMedium', 'Medium', 'far fa-gauge', 'A middle amount of thinking.'],
+    ['EffortHigh', 'High', 'far fa-gauge-high', 'More thinking: a slower answer at a higher cost. The model is given room for 12,000 tokens in place of 6,000, since what it thinks is counted with what it writes.']]],
+  ['AIAnswerTimeout', 'AI Answer Timeout', 'far fa-stopwatch', 'How long an AI app is waited for before it is taken as not answering. What happens then is what AI Fallback says. An answer given up on may still be charged by its maker, and Mench cannot count what it never received.', [
+    ['TimeoutUsual', 'Up to 4 Minutes', 'far fa-hourglass', 'As long as each service is given: 3 to 4 minutes. Chosen where nothing is.'],
+    ['Timeout2Minutes', '2 Minutes', 'far fa-hourglass-half', 'An AI app that has not answered after 2 minutes is taken as not answering.'],
+    ['Timeout1Minute', '1 Minute', 'far fa-hourglass-start', 'An AI app that has not answered after 1 minute is taken as not answering.'],
+    ['Timeout30Seconds', '30 Seconds', 'far fa-bolt', 'An AI app that has not answered after 30 seconds is taken as not answering. Too short for a model that thinks.']]],
+  ['AIRetry', 'AI Retry', 'far fa-rotate-right', 'What happens first when an AI app cannot be reached, takes too long or takes no more requests just then.', [
+    ['RetryOff', 'Do Not Ask Again', 'far fa-ban', 'What AI Fallback says happens at once. Chosen where nothing is.'],
+    ['RetryOnce', 'Ask Once More', 'far fa-rotate-right', 'The same model is asked once more after 5 seconds, and only then does AI Fallback apply. Never after a key was refused, an account was out of credit, or something was read through a connection.']]],
+  ['AIFollowUps', 'AI Follow-Up Answers', 'far fa-reply', 'Whether a reply you write to a post an AI wrote is answered by that AI when your reply references no AI app.', [
+    ['FollowUpsOn', 'Answer My Replies', 'far fa-comments', 'The AI that wrote the post you reply to answers your reply. Chosen where nothing is.'],
+    ['FollowUpsOff', 'Only When I Reference an AI App', 'far fa-at', 'A reply is answered only by the AI apps it references, as any post is.']]],
+  ['AIAskedBy', 'What May Ask My AI', 'far fa-user-shield', 'Which of your own ways of posting may ask your AI apps. Other people never ask them: only the people of a workspace you share a key with do, on posts that name it.', [
+    ['AskedByAll', 'My Posts, Loops, Keys and Agents', 'far fa-users-gear', 'A post of yours asks the AI apps it references however it was written, and so does each run of a loop. Chosen where nothing is.'],
+    ['AskedBySiteAndLoops', 'My Posts and Loops', 'far fa-user-clock', 'A post written through one of your API keys or by an agent you connected asks no AI app.'],
+    ['AskedBySiteOnly', 'Only Posts I Write Myself', 'far fa-user-check', 'Only a post you write signed in on the site asks an AI app. A run of one of your loops asks none, and neither does a post written through a key or by an agent.']]],
+  ['AIActions', 'AI Actions Through Connections', 'far fa-plug', 'What an AI app may do through a connection of yours that a post names.', [
+    ['ActionsAsConnections', 'As Each Connection Allows', 'far fa-plug-circle-check', 'It reads through the connection and, where the connection is given that, proposes changes for you to approve. Chosen where nothing is.'],
+    ['ActionsReadOnly', 'Read Only', 'far fa-book-open-reader', 'It reads through every connection and proposes no change, whatever the connection is given.'],
+    ['ActionsOff', 'Nothing', 'far fa-plug-circle-xmark', 'It is told nothing of your connections and reads nothing through them.']]],
+  ['AIMedia', 'AI Pictures and Video', 'far fa-photo-film', 'Whether your AI apps may make pictures and video, which cost more than words. They see the pictures and video a post shows either way.', [
+    ['MediaAll', 'Pictures and Video', 'far fa-photo-film', 'Both are made where a post asks for them. Chosen where nothing is.'],
+    ['MediaPictures', 'Pictures Only', 'far fa-image', 'No video is made, whatever a post references.'],
+    ['MediaNone', 'Neither', 'far fa-ban', 'No picture and no video is made, whatever a post references.']]],
+  ['AIPreferBatch', 'AI Batch for Loops', 'far fa-layer-group', 'Whether what your loops ask at each run is answered through a maker\'s batch service, for about half the price, where the AI app asked has one.', [
+    ['BatchWhenReferenced', 'Only When a Post References Batch', 'far fa-hand-pointer', 'A post or a loop is answered through a batch only when it references Batch. Chosen where nothing is.'],
+    ['BatchForLoops', 'Every Run of My Loops', 'far fa-layer-group', 'What a loop of yours asks at each run is sent to the batch service of the AI app it asks, where there is one, and answered when the batch comes back: often within the hour, a day at the most. A loop that emails its answer is answered at once, as before.']]]);
+// [handle, name, cover, what it is, what the empty box says]: a number that is no amount of money
+const COUNTS = [
+  ['AIMaxModels', 'Most Models for One Post', 'far fa-arrow-down-short-wide', 'The most models one post of yours is answered by. Where a post asks more, such as one that references every version of an app, the best scored among them answer and the rest are not asked. Left empty, every model a post asks answers.', 'A number, such as 3']];
+// [handle, name, cover, what it is, what the empty box says]: words read by a fixed rule (quietOf)
+const WORDS = [
+  ['AIQuietHours', 'AI Quiet Hours', 'far fa-moon', 'Hours of the day in which nothing but you asks your AI apps: a run of one of your loops, and a post written through an API key or by an agent you connected, ask no AI app then. The rest of a loop still runs. Written as two times and a time zone, such as 22:00-07:00 America/Vancouver. Without a time zone the times are taken as UTC. Left empty, there are none.', '22:00-07:00 America/Vancouver']];
+// the place each takes in the profile: after the fields that were there, in this order
+const LATER = ['AIAnswerLength', 'AIReasoningEffort', 'AIAnswerTimeout', 'AIRetry', 'AIFollowUps', 'AIAskedBy', 'AIMaxModels', 'AIQuietHours', 'AIActions', 'AIMedia', 'AIPreferBatch'];
 const OPENROUTER = { handle: 'OpenRouter', name: 'OpenRouter', cover: 'far fa-shuffle',
   bio: 'The models of every maker through one key of your own, by OpenRouter. Connect it, choose the model it answers with among all your key can use, and reference it in a post. A model becomes a version here the first time it answers, with its prices from OpenRouter\'s own list, and each answer says what OpenRouter charged for it.' };
 const COMPATIBLE = { handle: 'OpenAICompatible', name: 'OpenAI Compatible', cover: 'far fa-plug',
@@ -281,12 +340,14 @@ for (const [u, from, to] of [[AUTO, 'Set how it chooses under AI Harness in your
 
 // What the ledger is asked to hold, in the shape registry.model() takes.
 function spec() {
-  const place = h => ORDER_WAS.indexOf(BEFORE[h] || h) + 1, users = [{ ...AUTO, under: [['AIApps', 8]] }, { ...PROFILE, under: [[PROFILES, 8]] }], placed = [];
+  const place = h => LATER.includes(h) ? ORDER_WAS.length + 1 + LATER.indexOf(h) : ORDER_WAS.indexOf(BEFORE[h] || h) + 1, users = [{ ...AUTO, under: [['AIApps', 8]] }, { ...PROFILE, under: [[PROFILES, 8]] }], placed = [];
   for (const [handle, name, cover, bio, options] of CHOICES) {
     users.push({ handle, name, cover, bio, under: [[PROFILE.handle, place(handle)], [FORM], [SINGLE]] });
     options.forEach(([h, n, c, b], i) => users.push({ handle: h, name: n, cover: c, bio: b, under: [[handle, i + 1]] }));
   }
   for (const [handle, name, cover, bio, hint] of NUMBERS) { users.push({ handle, name, cover, bio, under: [[PROFILE.handle, place(handle)], [FORM]] }); placed.push([DECIMAL, handle, null, hint]); }
+  for (const [handle, name, cover, bio, hint] of COUNTS) { users.push({ handle, name, cover, bio, under: [[PROFILE.handle, place(handle)], [FORM]] }); placed.push([DECIMAL, handle, null, hint]); }
+  for (const [handle, name, cover, bio, hint] of WORDS) { users.push({ handle, name, cover, bio, under: [[PROFILE.handle, place(handle)], [FORM]] }); placed.push([TEXT, handle, null, hint]); }
   { const [handle, name, cover, bio, options] = ALERTS;
     users.push({ handle, name, cover, bio, under: [[PROFILE.handle, place(handle)], [FORM], [MULTI]] });
     options.forEach(([h, n, c, b], i) => users.push({ handle: h, name: n, cover: c, bio: b, under: [[handle, i + 1]] })); }
@@ -345,6 +406,9 @@ function spec() {
 // every handle above, as it was born: what ai.js looks up
 const BORN = { auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', picks: 'routemypicks', seconds: 'answerseconds', rounds: 'actionrounds', failed: 'failedanswer', bestAnswer: 'bestanswer', fallback: 'aifallback', fallbackOff: 'fallbackoff',
   day: 'aibudgetdaily', week: 'aibudgetweekly', month: 'aibudgetmonthly', alerts: 'aispendalerts', alertHalf: 'alertathalf', alert80: 'alertat80', alertSpent: 'alertatspent', appBudget: 'aiappbudget', modelBudget: 'aimodelbudget', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun',
+  lengthShort: 'answerlengthshort', lengthLong: 'answerlengthlong', effortLow: 'effortlow', effortMedium: 'effortmedium', effortHigh: 'efforthigh', timeout2: 'timeout2minutes', timeout1: 'timeout1minute', timeout30: 'timeout30seconds',
+  retryOnce: 'retryonce', followUpsOff: 'followupsoff', askedByLoops: 'askedbysiteandloops', askedBySite: 'askedbysiteonly', askedBy: 'aiaskedby', maxModels: 'aimaxmodels', quiet: 'aiquiethours',
+  actionsRead: 'actionsreadonly', actionsOff: 'actionsoff', mediaPictures: 'mediapictures', mediaNone: 'medianone', media: 'aimedia', batchLoops: 'batchforloops',
   answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', delay5: 'delay5seconds', delay10: 'delay10seconds', delay30: 'delay30seconds', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun', sandbox: 'codesandbox', runs: 'coderuns', rank: 'airanking', things: 'rankedthings', lead: 'aiorchestrator', commands: 'aicommands', emails: 'emailanswer' };
 // One question's turn among its member's questions of the hour (ai.js; Shervin, 15 December 2026). `take` counts a
 // question against the hour and says whether there was room. It is called the first time the turn is asked for, and what
@@ -459,4 +523,53 @@ const alertLine = r => Sx('SayOfInPast73m6', "{}: {} of {} in {}, past {}.", pla
 const alertFoot = (app, at) => Sx('SayYouGetThisEmailBecauseYouChoseAISpendAlertsO54rn', "You get this email because you chose AI Spend Alerts on {}: {}. Choose none there and nothing more is sent.", plainName(app), at);
 const noneSays = handle => Sx('SayConnectAnAIAppWithYourOwnKeyFirstChoosesAmon8tjb', "Connect an AI app with your own key first: @{} chooses among the apps you have connected", handle);
 
-module.exports = { turn, turns, ALERTS, LIMITS, ORDER_WAS, BEFORE, limitSays, alertTitle, alertLine, alertFoot, stretch, REWORD, RANKING, RANKED, COMMANDS, COMMANDS_FIRST, COMMANDS_MORE, ASKS, LEAD, leadOptions, leadHandle, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankFewSays, rankLeftSays, SANDBOX, SANDBOX_APPS, CODE_RUNS, sandboxNoneSays, sandboxBatchSays, FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+// ---- the settings of 18 December: the fixed rules behind them (ai.js reads a member's choices and asks these) ----
+// Quiet hours, as their member wrote them: "22:00-07:00 America/Vancouver". Two times of the day and, after them, the
+// name of a time zone (UTC where there is none, or where it names none this server knows). `now` says whether the moment
+// asked about is inside them: from the first time up to the second, over midnight where the second is the earlier.
+// Words that are not two times are no quiet hours at all: null.
+const zoneOk = z => { try { new Intl.DateTimeFormat('en-US', { timeZone: z }); return true; } catch (e) { return false; } };
+function quietOf(value, at = new Date()) {
+  const m = /^\s*(\d{1,2})(?::(\d{2}))?\s*(?:-|–|to)\s*(\d{1,2})(?::(\d{2}))?(?:\s+([A-Za-z][A-Za-z0-9_+\-/]{1,60}))?\s*$/.exec(String(value ?? ''));
+  if (!m) return null;
+  const from = Number(m[1]) * 60 + Number(m[2] || 0), until = Number(m[3]) * 60 + Number(m[4] || 0);
+  if (Number(m[1]) > 24 || Number(m[3]) > 24 || Number(m[2] || 0) > 59 || Number(m[4] || 0) > 59 || from > 1440 || until > 1440 || from === until) return null;
+  const zone = m[5] && zoneOk(m[5]) ? m[5] : 'UTC';
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at);
+  const minute = (Number((parts.find(x => x.type === 'hour') || {}).value) % 24) * 60 + Number((parts.find(x => x.type === 'minute') || {}).value);
+  const two = n => String(Math.floor(n / 60) % 24).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+  return { from, until, zone, now: from < until ? minute >= from && minute < until : minute >= from || minute < until, says: two(from) + '\u2013' + two(until) + ' ' + zone };
+}
+// What a model is asked with, from what its member chose: the room for its answer (in tokens; a model that thinks hard is
+// given the room a long answer is, since its thinking is counted with its words), how hard it is asked to think, and how
+// long it is waited for. Only what was chosen is here: with nothing chosen it is {}, and every service asks as it did.
+const ROOM = 12000, WAITS = { 120: 120000, 60: 60000, 30: 30000 };
+const asking = set => { const s = set || {}, out = {};
+  if (s.length === 'long' || s.effort === 'high') out.most = ROOM;
+  if (['low', 'medium', 'high'].includes(s.effort)) out.effort = s.effort;
+  if (WAITS[s.timeout]) out.ms = WAITS[s.timeout];
+  return out; };
+// What a model is told of the length its member asked for, after the rules every answer is told
+const lengthRule = length => length === 'short' ? '\n\nLength: the member you answer asked for short answers. Answer in a few sentences, leave out what was not asked for, and write at most two idea posts, or none.'
+  : length === 'long' ? '\n\nLength: the member you answer asked for long answers. Where the post calls for it you may answer at length and in depth: you have room for it.' : '';
+// Whether an app that did not answer is worth asking once more (@AIRetry): it could not be reached, took too long, took no
+// more requests just then, or its service failed. Never a refused key, an account out of credit or a model it does not offer.
+const retries = got => !!got && !!got.error && (got.trouble === 'busy' || (!got.trouble && (got.how === 'no reply in time' || /^status 5\d\d$/.test(String(got.how || '')))));
+const RETRY_WAIT = 5000;
+// The most models one post is answered by (@AIMaxModels): the best scored among those asked, in the order they were asked
+// among equals; one with no score after every one that has one. `scoreOf(item)` is a number or null.
+const most = (list, n, scoreOf) => { const cap = Math.floor(Number(n)); if (!(cap >= 1) || list.length <= cap) return { kept: list, left: [] };
+  const ranked = list.map((x, i) => ({ x, i, s: scoreOf(x) })).sort((a, b) => (b.s === null || b.s === undefined ? -Infinity : Number(b.s)) - (a.s === null || a.s === undefined ? -Infinity : Number(a.s)) || a.i - b.i);
+  const keep = new Set(ranked.slice(0, cap).map(r => r.i)); return { kept: list.filter((x, i) => keep.has(i)), left: list.filter((x, i) => !keep.has(i)) }; };
+// Whether a post asks its member's AI apps at all, by how it was written (@AIAskedBy; a loop asks with its own post at
+// each run, ai.js is handed `viaLoop` for it) and by their quiet hours:
+// '' where it does, else the handle, as it was born, of the field that says it does not
+const mayAsk = (set, me, at = new Date()) => { const s = set || {}, key = !!(me && me.viaKey), loop = !!(me && me.viaLoop);
+  if ((key && (s.askedBy === 'loops' || s.askedBy === 'site')) || (loop && s.askedBy === 'site')) return BORN.askedBy;
+  if (key || loop) { const quiet = quietOf(s.quiet, at); if (quiet && quiet.now) return BORN.quiet; }
+  return ''; };
+const askedBySays = (field, loop) => (loop ? Sx('SayNotAskedInYourProfileSaysARunOfALoopAsksNoAI93rx', "Not asked: {} in your profile says a run of a loop asks no AI app.", plainName(field)) : Sx('SayNotAskedInYourProfileSaysAPostWrittenThrough8o7d', "Not asked: {} in your profile says a post written through a key or by an agent asks no AI app.", plainName(field))).slice(0, 300);
+const quietSays = (field, hours) => Sx('SayNotAskedItIsInsideYourWhenOnlyAPostYouWriteY7edy', "Not asked: it is inside your {} ({}), when only a post you write yourself asks an AI app.", plainName(field), String(hours || '')).slice(0, 300);
+const mostSays = (field, asked, of) => Sx('SayOfTheModelsThisPostAsksAnsweredTheBestScored8g2x', "{} of the {} models this post asks answered, the best scored among them: {} in your profile says so.", asked, of, plainName(field)).slice(0, 300);
+const mediaSays = (field, video) => (video ? Sx('SayNoVideoWasMadeInYourProfileSaysNoneIs89p0', "No video was made: {} in your profile says none is.", plainName(field)) : Sx('SayNoPictureWasMadeInYourProfileSaysNoneIs5b63', "No picture was made: {} in your profile says none is.", plainName(field))).slice(0, 300);
+module.exports = { COUNTS, WORDS, LATER, quietOf, asking, lengthRule, retries, RETRY_WAIT, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, ROOM, turn, turns, ALERTS, LIMITS, ORDER_WAS, BEFORE, limitSays, alertTitle, alertLine, alertFoot, stretch, REWORD, RANKING, RANKED, COMMANDS, COMMANDS_FIRST, COMMANDS_MORE, ASKS, LEAD, leadOptions, leadHandle, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankFewSays, rankLeftSays, SANDBOX, SANDBOX_APPS, CODE_RUNS, sandboxNoneSays, sandboxBatchSays, FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };

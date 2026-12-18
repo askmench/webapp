@@ -316,11 +316,13 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: cal
       const u = body.usage || {}, d = u.prompt_tokens_details || u.input_tokens_details || {};
       return { text, used: used(u.prompt_tokens ?? u.input_tokens, u.completion_tokens ?? u.output_tokens, { cached: d.cached_tokens, wrote: d.cache_write_tokens ?? d.cache_creation_tokens }) };
     } } } : {}),
-  async ask(key, model, system, parts) {
+  async ask(key, model, system, parts, opts = {}) {      // opts: what its member chose (harness.asking): most, the room for the answer in tokens; effort; ms, how long it is waited for
     const content = parts.map(p => p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image_url', image_url: { url: p.b64 ? b64url(p) : p.url } });
-    const body = { model, messages: [{ role: 'system', content: system }, { role: 'user', content }], [tokens]: 6000, response_format: { type: 'json_object' } };      // room for a model that thinks before it writes: its thinking is counted against the same number
-    let r = await call(base(env, url) + '/chat/completions', { method: 'POST', ms: 180000, headers: { authorization: 'Bearer ' + key }, body });
-    if (r.status === 400) { delete body.response_format; r = await call(base(env, url) + '/chat/completions', { method: 'POST', ms: 180000, headers: { authorization: 'Bearer ' + key }, body }); }      // a model without a JSON mode: asked again, in words alone
+    const body = { model, messages: [{ role: 'system', content: system }, { role: 'user', content }], [tokens]: opts.most || 6000, response_format: { type: 'json_object' }, ...(opts.effort ? { reasoning_effort: opts.effort } : {}) };      // room for a model that thinks before it writes: its thinking is counted against the same number
+    const ms = opts.ms || 180000;
+    let r = await call(base(env, url) + '/chat/completions', { method: 'POST', ms, headers: { authorization: 'Bearer ' + key }, body });
+    if (r.status === 400 && body.reasoning_effort) { delete body.reasoning_effort; r = await call(base(env, url) + '/chat/completions', { method: 'POST', ms, headers: { authorization: 'Bearer ' + key }, body }); }      // a model that takes no such choice: asked again without it, and it thinks as it always does
+    if (r.status === 400) { delete body.response_format; r = await call(base(env, url) + '/chat/completions', { method: 'POST', ms, headers: { authorization: 'Bearer ' + key }, body }); }      // a model without a JSON mode: asked again, in words alone
     const text = r.status === 200 && r.data && r.data.choices && r.data.choices[0] && r.data.choices[0].message ? String(r.data.choices[0].message.content || '') : '';
     const u = (r.data && r.data.usage) || {};               // prompt_tokens and completion_tokens (the reasoning is counted in the second)
     // what was read from the maker's cache is part of prompt_tokens, and so is what was written to it, where a maker charges for that
@@ -387,9 +389,13 @@ const SERVICES = {
       if (opts.cache) parts.forEach((p, i) => { if (p.cache && content[i]) content[i].cache_control = { type: 'ephemeral' }; });
       const sys = opts.cache ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] : system;
       const messages = [{ role: 'user', content }], sum = { input: 0, output: 0, searches: 0, cached: 0, wrote: 0, runs: 0 };
-      let r = null, blocks = [], container = '';
+      let r = null, blocks = [], container = '', effort = opts.effort || '';
       for (let turn = 0; turn < (tools.length ? WEB.turns : 1); turn++) {
-        r = await call(base('AI_BASE_CLAUDE', 'https://api.anthropic.com/v1') + '/messages', { method: 'POST', ms: 240000, headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' }, body: { model, max_tokens: 6000, system: sys, messages, ...(tools.length ? { tools } : {}), ...(container ? { container } : {}) } });
+        // what its member chose (harness.asking): the room for the answer, how long it is waited for, and how hard it is asked to
+        // think (output_config.effort). A model that takes no such choice refuses the request: it is asked again without it
+        const send = () => call(base('AI_BASE_CLAUDE', 'https://api.anthropic.com/v1') + '/messages', { method: 'POST', ms: opts.ms || 240000, headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' }, body: { model, max_tokens: opts.most || 6000, system: sys, messages, ...(tools.length ? { tools } : {}), ...(container ? { container } : {}), ...(effort ? { output_config: { effort } } : {}) } });
+        r = await send();
+        if (r.status === 400 && effort) { effort = ''; r = await send(); }
         const u = (r.data && r.data.usage) || {};           // input_tokens leaves out what was written to or read from the cache: all three are input
         sum.input += N(u.input_tokens || 0) + N(u.cache_creation_input_tokens || 0) + N(u.cache_read_input_tokens || 0); sum.output += N(u.output_tokens || 0);
         sum.cached += N(u.cache_read_input_tokens || 0); sum.wrote += N(u.cache_creation_input_tokens || 0);
@@ -524,8 +530,13 @@ const SERVICES = {
       // With code execution (Shervin, 10 December) Google runs the code the model writes and hands it the result, inside the one
       // request: the parts then hold the code and what it printed between the words. A JSON-only reply is not asked for
       // beside a tool, so the protocol's JSON is read out of the words, as for every service that has no such setting.
-      const r = await call(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models/' + encodeURIComponent(model) + ':generateContent', { method: 'POST', ms: 240000, headers: { 'x-goog-api-key': key },
-        body: { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: content }], ...(opts.code ? { tools: [{ codeExecution: {} }], generationConfig: { maxOutputTokens: 8000 } } : { generationConfig: { maxOutputTokens: 8000, responseMimeType: 'application/json' } }) } });
+      // what its member chose (harness.asking): the room for the answer, how long it is waited for, and how hard it is asked to
+      // think (thinkingConfig.thinkingLevel). A model that takes no such choice refuses the request: it is asked again without it
+      const send = effort => call(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models/' + encodeURIComponent(model) + ':generateContent', { method: 'POST', ms: opts.ms || 240000, headers: { 'x-goog-api-key': key },
+        body: { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: content }], ...(opts.code ? { tools: [{ codeExecution: {} }] } : {}),
+          generationConfig: { maxOutputTokens: Math.max(8000, opts.most || 0), ...(opts.code ? {} : { responseMimeType: 'application/json' }), ...(effort ? { thinkingConfig: { thinkingLevel: effort } } : {}) } } });
+      let r = await send(opts.effort || '');
+      if (r.status === 400 && opts.effort) r = await send('');
       const got = r.status === 200 && r.data && r.data.candidates && r.data.candidates[0] && r.data.candidates[0].content ? r.data.candidates[0].content.parts || [] : [];
       const ran = p => !!(p.codeExecutionResult || p.code_execution_result);
       let after = -1; got.forEach((p, i) => { if (ran(p)) after = i; });      // what it said before its last run is not the answer
@@ -2022,6 +2033,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const replied = [];
     for (const r of await q(`SELECT DISTINCT o.creator FROM mench.links l JOIN mench.posts o ON o.id = l.post_out WHERE l.post_in = $1 AND l.type = ANY($2) AND l.user_in IS NULL AND l.user_out IS NULL AND ($3::bigint[] IS NULL OR l.post_out = ANY($3::bigint[]))`, [post.id, [31834, 42337, 1734047], only ? only.posts : null]))
       if (!refs.includes(N(r.creator))) { refs.push(N(r.creator)); replied.push(N(r.creator)); }
+    // @AIFollowUps (harness.js, 18 December): where the member chose so, a reply asks only what it references, as any post
+    // does. Their choices are read only where a reply is in play. (An answer asked again after a restart is the question it was.)
+    let followUps = true;
+    if (replied.length && !opts.again) { const c = await harnessOf(me).catch(() => null);
+      if (c && !c.followUps) { followUps = false; for (const id of replied) { const i = refs.indexOf(id); if (i >= 0) refs.splice(i, 1); } replied.length = 0; } }
     // @AIWorkflow: a reply its writer writes to a workflow of theirs sets off a run on that reply (flowRun); an edit, only where it made the post that reply
     const flowApp = all.find(a => a.flow), above0 = flowApp && (!only || only.posts.length) ? await flowAbove(me, post.id, flowApp.id) : null, above = above0 && (!only || only.posts.includes(N(above0.id))) ? above0 : null;
     if (!refs.length && !above) return [];
@@ -2064,7 +2080,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // Custom Agents (apps/7694826.js): a post that references an agent of its writer's, or replies to an answer written as one, is
     // answered by the agent's model, as the agent: told what it is for, the context that names it, and its notebook
     let agentAsked = null;
-    { const ag = await agents.asked(me, post.id, refs).catch(e => { log('[ai] the agents of member ' + me.id + ' could not be read: ' + String(e && e.message).slice(0, 160)); return null; });
+    { const ag0 = await agents.asked(me, post.id, refs).catch(e => { log('[ai] the agents of member ' + me.id + ' could not be read: ' + String(e && e.message).slice(0, 160)); return null; });
+      const ag = ag0 && (followUps || refs.includes(ag0.id)) ? ag0 : null;      // (a reply to an agent's answer is a follow-up too)
       if (ag) { const d = await agents.modelOf(me, ag).catch(() => null);
         // a reply to an answer written as the agent is the agent's to answer: the version that wrote that answer is not asked beside it
         if (!refs.includes(ag.id) || replied.length) { for (const v of named) if (replied.includes(N(v.id))) { const set = want.get(N(v.app)); if (set) { set.delete(String(v.name)); if (!set.size) want.delete(N(v.app)); } } replied.length = 0; }
@@ -2157,6 +2174,38 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
        they chose so, the lowest cost model answers alone. Then @Auto: the rules choose one model among every version the
        member's keys can use. What is decided here is handed to the answer, which says it on its own post. */
     const set = await harnessOf(me), f = await fields(), b = await budgetOf(me, f, set);
+    // What the member chose for every post of theirs (harness.js, 18 December)
+    if (!opts.again) {
+      // @AIAskedBy and @AIQuietHours: a post written by a loop, through a key or by an agent asks nothing where its member
+      // chose so, or inside the hours they keep quiet. Said on each app it names, and noted at the post like any rule of theirs.
+      const no = harness.mayAsk(set, me);
+      if (no) {
+        const field = (await titles([no]))[no] || '', why = no === harness.BORN.quiet ? harness.quietSays(field, (harness.quietOf(set.quiet) || {}).says) : harness.askedBySays(field, !!me.viaLoop);
+        const stopped = [...ready, ...makers, ...(auto ? [{ app: auto, h: { model: '' } }] : []), ...(teamApp && parts.length ? [{ app: teamApp, h: { model: '' } }] : []), ...(flowApp && (refs.includes(flowApp.id) || above) ? [{ app: flowApp, h: { model: '' } }] : [])];
+        for (const r of stopped) last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: why, guard: true });
+        for (const r of stopped.slice(0, 6)) await failedAt(site, me, p.id, r.app.id, (r.h && r.h.model) || '', no);
+        log('[ai] nothing was asked for #' + p.hashtag + ': member ' + me.id + ' chose that a post written this way, or at this hour, asks no AI app');
+        return [];
+      }
+      // @AIMedia: no video, or neither picture nor video, is made, whatever the post references. Whoever published is told.
+      if (set.media !== 'all' && makers.length) {
+        const field = (await titles([harness.BORN.media]))[harness.BORN.media] || '';
+        for (let i = makers.length - 1; i >= 0; i--) { const k = makers[i]; if (k.kind !== 'video' && set.media !== 'none') continue;
+          makers.splice(i, 1); const who = k.agent || k.app; last.set(me.id + ':' + who.id, { ok: false, at: Date.now(), error: harness.mediaSays(field, k.kind === 'video'), guard: true });
+          if (!unasked.some(x => x.handle === who.handle)) unasked.push({ handle: who.handle, why: harness.mediaSays(field, k.kind === 'video') }); }
+      }
+      // @AIMaxModels: the most models one post is answered by. The best scored among those it asks answer (the score All
+      // Models gives each version); the rest are not asked, and whoever published is told how many were.
+      if (set.maxModels && ready.length > set.maxModels) {
+        const scores = new Map(); try { for (const c of await candidates(me, f, new Set(), shared)) scores.set(c.the.id + ':' + c.h.model, c.score === undefined ? null : c.score); } catch (e) { /* unscored: the order they were asked in */ }
+        const cut = harness.most(ready, set.maxModels, r => scores.has(r.app.id + ':' + r.h.model) ? scores.get(r.app.id + ':' + r.h.model) : null), of = ready.length;
+        ready.length = 0; ready.push(...cut.kept);
+        const field = (await titles([harness.BORN.maxModels]))[harness.BORN.maxModels] || '', f0 = (await idsOf(q, [harness.BORN.maxModels]))[harness.BORN.maxModels], [u] = f0 ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [f0]) : [];
+        unasked.push({ handle: u ? u.handle : 'AIMaxModels', why: harness.mostSays(field, cut.kept.length, of) });
+        log('[ai] #' + p.hashtag + ' asks ' + of + ' models and ' + cut.kept.length + ' answer: the most member ' + me.id + ' chose for one post');
+      }
+      if (!ready.length && !makers.length && !auto && !(teamApp && parts.length) && !(flowApp && (refs.includes(flowApp.id) || above))) return out0([]);
+    }
     if (b.state === 'spent' && set.over === 'stop') {
       for (const r of [...ready, ...makers, ...(auto ? [{ app: auto }] : [])]) last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: await spentSays(b), budget: true });
       log('[ai] nothing was asked for #' + p.hashtag + ': member ' + me.id + ' has spent their AI budget for ' + (b.which === 'day' ? '24 hours' : b.which === 'week' ? '7 days' : '30 days'));
@@ -2218,7 +2267,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (!ready.length && !makers.length) return out0([]);
     // @Batch (Shervin, 10 December): a post that can wait is sent to the batch service of each maker that has one, for less,
     // and answered when the batch comes back (batchLook). An app whose maker has none is asked now, as always.
-    const batchApp = all.find(a => a.batch && refs.includes(a.id)), shares = batchApp ? await batchOf() : new Map(), batched = [];
+    // @AIPreferBatch (18 December): where the member chose so, what a loop of theirs asks at each run goes through a batch as
+    // if the loop referenced @Batch. Not a loop that emails its answer (@EmailAnswer): its email is sent as the run ends.
+    const batchLoop = !!(set.batchLoops && me.viaLoop && !opts.again) && !refs.includes((await idsOf(q, ['emailanswer']).catch(() => ({}))).emailanswer || -1);
+    const batchApp = all.find(a => a.batch && refs.includes(a.id)) || (batchLoop ? all.find(a => a.batch) : undefined), shares = batchApp ? await batchOf() : new Map(), batched = [];
     // @AIRanking (rank.js; Shervin, 11 December): a post that references it is answered in order: one model lists the
     // things as users, every model ranks those same users, and the one that listed sums up (rankRun). The reference is
     // what asks, and nothing else does: no word of the post is read for it (13 December). Not a limited post, one written
@@ -2455,7 +2507,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       .map(r => { const v = String(r.value || ''), i = v.lastIndexOf(' '), app = all.find(a => a.id === N(r.app)) || {}; return { question: r.hashtag, at: r.time, app: app.handle || '', appName: app.name || '', model: i > 0 && v.slice(0, i) !== '-' ? v.slice(0, i) : '', why: i > 0 ? v.slice(i + 1) : v }; }) : [];
     return { answers, failed };
   }
-  const RULE_STOPS = [guardRules.BORN.never, harness.BORN.answerCap, harness.BORN.spent];      // a post one of its member's own rules stopped: noted like an app that did not answer, and not a failure of a model
+  const RULE_STOPS = [guardRules.BORN.never, harness.BORN.answerCap, harness.BORN.spent, harness.BORN.askedBy, harness.BORN.quiet];      // a post one of its member's own rules stopped: noted like an app that did not answer, and not a failure of a model
   // The split (shared keys, and who an answer is billed to): what this member's keys paid for over a stretch of time, added
   // up by each user an answer says it is billed to (a workspace, a listing, an owner) and, where somebody else asked with
   // a key this member shares, by who asked. { billed: [{ handle, name, cover, answers, cost: { cost user's handle: sum } }], askers: [...] }
@@ -2545,7 +2597,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
      said on the answer it was decided for. Nothing below asks an AI anything. */
   // What a member chose: { policy: balanced | lowest | best, fallback, day, month (US dollars, or null), over: stop | cheapest }
   async function harnessOf(me) {
-    const B = harness.BORN, at = await idsOf(q, [B.lowest, B.best, B.picks, B.fallbackOff, B.day, B.week, B.month, B.cheapest, B.answerCap, B.loopEvery, B.lead, B.delay5, B.delay10, B.delay30, B.alertHalf, B.alert80, B.alertSpent]), ids = Object.values(at).filter(id => id !== at[B.lead]);
+    const B = harness.BORN, at = await idsOf(q, [B.lowest, B.best, B.picks, B.fallbackOff, B.day, B.week, B.month, B.cheapest, B.answerCap, B.loopEvery, B.lead, B.delay5, B.delay10, B.delay30, B.alertHalf, B.alert80, B.alertSpent,
+      B.lengthShort, B.lengthLong, B.effortLow, B.effortMedium, B.effortHigh, B.timeout2, B.timeout1, B.timeout30, B.retryOnce, B.followUpsOff, B.askedByLoops, B.askedBySite, B.maxModels, B.quiet, B.actionsRead, B.actionsOff, B.mediaPictures, B.mediaNone, B.batchLoops]), ids = Object.values(at).filter(id => id !== at[B.lead]);
     // the AI app chosen to go first in a ranking (@AIOrchestrator): this user is placed under one of the field's choices (the
     // newest, should there be two), and that choice is placed under its AI app (harness.leadOptions)
     const [lead] = at[B.lead] ? await q(`SELECT a.user_in AS app FROM mench.links l JOIN mench.links o ON o.user_in = $2 AND o.user_out = l.user_in AND o.type = ANY($3) AND o.post_in IS NULL AND o.post_out IS NULL
@@ -2554,10 +2607,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const rows = ids.length ? await q(`SELECT l.user_in, l.value FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = ANY($3) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id`, [me.id, ids, PLACED]) : [];
     const on = h => !!at[h] && rows.some(r => N(r.user_in) === at[h]);
     const amount = h => { const r = rows.filter(x => N(x.user_in) === at[h]).pop(), v = r ? Number(String(r.value || '').replace(/[$,\s]/g, '')) : NaN; return Number.isFinite(v) && v > 0 ? v : null; };
+    const text = h => { const r = rows.filter(x => N(x.user_in) === at[h]).pop(); return r ? String(r.value || '').replace(/\s+/g, ' ').trim().slice(0, 120) : ''; };
     return { policy: on(B.lowest) ? 'lowest' : on(B.best) ? 'best' : on(B.picks) ? 'picks' : 'balanced', fallback: !on(B.fallbackOff), day: amount(B.day), week: amount(B.week), month: amount(B.month),
       alerts: [[0.5, B.alertHalf], [0.8, B.alert80], [1, B.alertSpent]].filter(([, h]) => on(h)).map(([share]) => share),      // the shares of a budget an email is sent at (@AISpendAlerts; 15 December)
       over: on(B.cheapest) ? 'cheapest' : 'stop', answer: amount(B.answerCap), loopEvery: amount(B.loopEvery), lead: lead ? N(lead.app) : null,
-      delay: on(B.delay30) ? 30 : on(B.delay10) ? 10 : on(B.delay5) ? 5 : 0 };      // seconds between a post and its answer (@AIResponseDelay; 13 December)
+      delay: on(B.delay30) ? 30 : on(B.delay10) ? 10 : on(B.delay5) ? 5 : 0,      // seconds between a post and its answer (@AIResponseDelay; 13 December)
+      // the settings of 18 December (harness.js): with nothing chosen, each says what Mench did before it existed
+      length: on(B.lengthShort) ? 'short' : on(B.lengthLong) ? 'long' : 'standard', effort: on(B.effortHigh) ? 'high' : on(B.effortMedium) ? 'medium' : on(B.effortLow) ? 'low' : '',
+      timeout: on(B.timeout30) ? 30 : on(B.timeout1) ? 60 : on(B.timeout2) ? 120 : 0, retry: on(B.retryOnce), followUps: !on(B.followUpsOff),
+      askedBy: on(B.askedBySite) ? 'site' : on(B.askedByLoops) ? 'loops' : 'all', maxModels: (n => n && n >= 1 ? Math.floor(n) : null)(amount(B.maxModels)), quiet: text(B.quiet),
+      actions: on(B.actionsOff) ? 'off' : on(B.actionsRead) ? 'read' : 'connections', media: on(B.mediaNone) ? 'none' : on(B.mediaPictures) ? 'pictures' : 'all', batchLoops: on(B.batchLoops) };
   }
   // What a member's answers cost in the last 24 hours and the last 30 days, in US dollars: the @AICostUSD values on the
   // posts an AI's own users wrote (a version, a picture or video model, an app) that name the member as the one who
@@ -3180,7 +3239,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // its maker's own sandbox, where the post references @CodeSandbox and the ledger places the app under it (Shervin, 10 December): any member's, at their own key's cost
     const code = !!(via.code && app.service && app.service.code && !via.batch && (await sandboxOf()).has(app.id));
     let through = null;
-    if (acts && !me.viaKey && !me.viaLoop && !via.batch) { try { through = await acts.acting(me, via.actPost || p, { model: by.handle, signs: 'Proposed by @' + by.handle + ' on Mench, asked by @' + me.handle + '.' }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
+    // what the member chose for every answer (harness.js, 18 December): how long, how hard a model thinks, how long it is
+    // waited for, whether it is asked once more, and what it may do through a connection (@AIActions)
+    const chose = await harnessOf(me).catch(() => ({})), asking = harness.asking(chose);
+    if (acts && !me.viaKey && !me.viaLoop && !via.batch && chose.actions !== 'off') { try { through = await acts.acting(me, via.actPost || p, { model: by.handle, signs: 'Proposed by @' + by.handle + ' on Mench, asked by @' + me.handle + '.', readOnly: chose.actions === 'read' }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
     // what this answer is taken to cost, at this version's price, counts against the member's budgets until it is written
     const f = await fields(), shape = shapeOf(me, say(p.body), { tree, files, thread: thread.length, through: !!through, extra: Math.min(told.chars, 60000), asks: await askedBy(p.id) });
     // the member's limit on this app or this model (AI Settings): past it, neither is asked, and they are told (their own key: a shared one answers under its workspace's budgets)
@@ -3213,7 +3275,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       log('[ai] #' + p.hashtag + ' was sent to the batch service of ' + app.service.who + ' (' + h.model + '), for member ' + me.id);
       return;
     }
-    let got = null, spent = null, rounds = 0;
+    let got = null, spent = null, rounds = 0, retried = false;
     air.read();      // what it is told is read: its turn goes to the next answer in line, and none is held while its maker answers
     const began = Date.now();
     for (;;) {
@@ -3221,7 +3283,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       // maker's cache (where it keeps one on request), and what its actions found so far follows as a part of its own
       const said = through ? g.mask.out(through.said()) : '', fixed = [{ text: sending }, ...shown.parts];
       if (through) fixed[fixed.length - 1] = { ...fixed[fixed.length - 1], cache: true };      // the mark goes on the last part that stays the same, so what the post shows is kept with it
-      got = via.got ? via.got : await app.service.ask(h.key, h.model, rules(app, h.model, me, m) + (web ? WEB_RULE : '') + (code ? CODE_RULE : '') + (via.rank && !via.got ? RANK_RULE[via.rank.step](via.rank) : '') + (through ? g.mask.out(through.rules) : ''), said ? [...fixed, { text: said }] : fixed, { web, cache: !!through, code });
+      const askIt = () => app.service.ask(h.key, h.model, rules(app, h.model, me, m) + (web ? WEB_RULE : '') + (code ? CODE_RULE : '') + (via.rank && !via.got ? RANK_RULE[via.rank.step](via.rank) : '') + (via.rank ? '' : harness.lengthRule(chose.length)) + (through ? g.mask.out(through.rules) : ''), said ? [...fixed, { text: said }] : fixed, { web, cache: !!through, code, ...asking });
+      got = via.got ? via.got : await askIt();
+      // @AIRetry: an app that could not be reached, took too long or took no more requests just then is asked once more,
+      // once for an answer, and never once something was read through a connection
+      if (!via.got && chose.retry && !retried && !spent && !rounds && harness.retries(got)) {
+        retried = true; log('[ai] @' + app.handle + ' is asked once more for #' + p.hashtag + ', for member ' + me.id + ': ' + (got.how || 'no answer'));
+        await wait(harness.RETRY_WAIT); got = await askIt();
+      }
       if (!through) break;
       if (got.error) {      // it stopped part way: what the rounds before it took is still said, on an answer that says so
         if (spent) got = { text: JSON.stringify({ title: Sx('SayStoppedAnsweringBeforeItHadFinished995z', "{} stopped answering before it had finished", app.service.who), summary: Sx('SayItReadThroughYourConnectionForRoundsAndThenS42mm', "It read through your connection for {} rounds and then stopped answering: {}. Nothing was changed. Ask again.", rounds, String(got.error).slice(0, 300)) }), used: null };
@@ -3340,8 +3409,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const many = plan.ideas.length > 1, pics = new Map(), drawn = [], spentOn = [], missed = [];      // pics: idea index (-1 the lead) → the lines that reference its pictures and video
     const wanted = [...plan.pictures.map(x => ({ ...x, kind: 'image' })), ...(plan.videos || []).map(x => ({ ...x, kind: 'video' }))], chosen = {};
     const go = [];
+    // @AIMedia: where the member chose that no video, or neither, is made, what the answer asked for is not made, and it says so
+    const mediaField = chose.media && chose.media !== 'all' && wanted.length ? (await titles([harness.BORN.media]).catch(() => ({})))[harness.BORN.media] || '' : '';
     for (const x of wanted) {
       const can = x.kind === 'video' ? app.service.films : app.service.draws, what = x.kind === 'video' ? 'video' : 'pictures';
+      if (chose.media === 'none' || (chose.media === 'pictures' && x.kind === 'video')) { missed.push(harness.mediaSays(mediaField, x.kind === 'video').replace(/\.$/, '')); continue; }
       if (!can || !keepFile) { missed.push(app.service.who + ' does not make ' + what + ' here'); continue; }
       if (!chosen[x.kind]) {
         const list = await mediaOf(app, x.kind);

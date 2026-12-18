@@ -10,8 +10,9 @@ const under = (u, parent) => (u.under || []).find(x => x[0] === parent);
 const SECRETISH_OF = () => eval(/const SECRETISH = (\/.+?\/i);/.exec(fs.readFileSync(path.join(__dirname, 'profiles.js'), 'utf8'))[1]);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 77);      // (58, @AIResponseDelay with its four choices, the list @AICommands, and the six commands that stand where a test on words stood, 13 December; @AIBudgetWeekly, @AISpendAlerts with its three choices, @AIAppBudget and @AIModelBudget, 15 December)
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 77, 'no handle twice');
+  assert.strictEqual(spec.users.length, 114);      // (77, and the eleven settings of 18 December with their 26 choices)
+  assert.strictEqual(spec.users.length - 37, 77);      // (58, @AIResponseDelay with its four choices, the list @AICommands, and the six commands that stand where a test on words stood, 13 December; @AIBudgetWeekly, @AISpendAlerts with its three choices, @AIAppBudget and @AIModelBudget, 15 December)
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 114, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');
@@ -34,7 +35,8 @@ test('no field reads like a credential, which profiles.js would lock', () => {
   assert.ok(m, 'profiles.js still says what reads like a credential');
   const secretish = eval(m[1]);
   const fields = spec.users.filter(u => under(u, FORM));
-  assert.strictEqual(fields.length, 17);      // five of the harness and two more, the response delay, who goes first in a ranking, two of an AI app, four of the guardrails; the weekly budget and the spend alerts (15 December)
+  assert.strictEqual(fields.length, 28);      // (17, and the eleven settings of 18 December)
+  assert.ok(fields.length - 11 === 17);      // five of the harness and two more, the response delay, who goes first in a ranking, two of an AI app, four of the guardrails; the weekly budget and the spend alerts (15 December)
   for (const u of fields) assert.ok(!secretish.test(u.name + ' ' + u.handle), u.handle + ' would be locked');
 });
 test('any service that speaks Chat Completions is an AI app by an address on the ledger', () => {
@@ -241,6 +243,70 @@ test('every setting harnessOf reads is one it hands back, with none behind a com
   assert.ok(from > 0 && body.length > 500);
   const code = body.split('\n').map(l => l.replace(/\s\/\/ .*$/, '')).join('\n'), handed = code.slice(code.lastIndexOf('return {'));
   const keys = new Set([...handed.matchAll(/(?:\{|,)\s*([A-Za-z]+):/g)].map(m => m[1]));
-  for (const k of ['policy', 'fallback', 'day', 'week', 'month', 'alerts', 'over', 'answer', 'loopEvery', 'lead', 'delay']) assert.ok(keys.has(k), 'harnessOf hands back "' + k + '"');
+  for (const k of ['policy', 'fallback', 'day', 'week', 'month', 'alerts', 'over', 'answer', 'loopEvery', 'lead', 'delay', 'length', 'effort', 'timeout', 'retry', 'followUps', 'askedBy', 'maxModels', 'quiet', 'actions', 'media', 'batchLoops']) assert.ok(keys.has(k), 'harnessOf hands back "' + k + '"');
+});
+// ---- the settings of AI Settings (chosen 13 December, written 18 December) ----
+test('the eleven settings are fields of the profile, after the fields that were there, and nothing that was there moved', () => {
+  assert.deepStrictEqual(harness.LATER, ['AIAnswerLength', 'AIReasoningEffort', 'AIAnswerTimeout', 'AIRetry', 'AIFollowUps', 'AIAskedBy', 'AIMaxModels', 'AIQuietHours', 'AIActions', 'AIMedia', 'AIPreferBatch']);
+  harness.LATER.forEach((h, i) => { const f = by.get(h); assert.ok(f && under(f, FORM), h + ' is a field'); assert.deepStrictEqual(under(f, 'AIHarness'), ['AIHarness', harness.ORDER_WAS.length + 1 + i]); });
+  harness.ORDER.forEach(h => assert.deepStrictEqual(under(by.get(h), 'AIHarness'), ['AIHarness', harness.ORDER_WAS.indexOf(harness.BEFORE[h] || h) + 1], h + ' stays where it was'));
+  for (const [h, , , , hint] of harness.COUNTS) assert.ok(!under(by.get(h), SINGLE) && spec.place.some(p => p[0] === DECIMAL && p[1] === h && p[3] === hint), h + ' is a number');
+  for (const [h, , , , hint] of harness.WORDS) assert.ok(!under(by.get(h), SINGLE) && spec.place.some(p => p[0] === 4255 && p[1] === h && p[3] === hint), h + ' is words');
+  // each choice says which of its options holds where nothing is chosen, and it is the one that changes nothing
+  for (const h of harness.LATER.filter(x => under(by.get(x), SINGLE))) { const options = harness.CHOICES.find(c => c[0] === h)[4]; assert.strictEqual(options.filter(o => /Chosen where nothing is\.$/.test(o[3])).length, 1, h); }
+  // every option the code reads is one the ledger is asked to hold
+  for (const k of ['lengthShort', 'lengthLong', 'effortLow', 'effortMedium', 'effortHigh', 'timeout2', 'timeout1', 'timeout30', 'retryOnce', 'followUpsOff', 'askedByLoops', 'askedBySite', 'askedBy', 'maxModels', 'quiet', 'actionsRead', 'actionsOff', 'mediaPictures', 'mediaNone', 'media', 'batchLoops'])
+    assert.ok(spec.users.some(u => u.handle.toLowerCase() === harness.BORN[k]), k + ' is a user: ' + harness.BORN[k]);
+});
+test('quiet hours: two times and a time zone, over midnight, and words that are not two times are no quiet hours', () => {
+  const at = iso => new Date(iso), v = '22:00-07:00 America/Vancouver';
+  assert.strictEqual(harness.quietOf(v, at('2026-12-18T09:30:00Z')).now, true, '1:30 am in Vancouver');
+  assert.strictEqual(harness.quietOf(v, at('2026-12-18T20:00:00Z')).now, false, 'noon in Vancouver');
+  assert.strictEqual(harness.quietOf(v, at('2026-12-18T15:00:00Z')).now, false, '7:00 am sharp is outside');
+  assert.strictEqual(harness.quietOf(v, at('2026-07-01T05:00:00Z')).now, true, '10 pm in summer: the zone keeps its own clock');
+  assert.deepStrictEqual([harness.quietOf('9-17', at('2026-12-18T09:30:00Z')).zone, harness.quietOf('9-17', at('2026-12-18T09:30:00Z')).now, harness.quietOf('9 to 17', at('2026-12-18T17:00:00Z')).now], ['UTC', true, false]);
+  assert.strictEqual(harness.quietOf('22:00-07:00 Nowhere/Land').zone, 'UTC', 'a zone this server does not know is UTC');
+  assert.strictEqual(harness.quietOf(v).says, '22:00\u201307:00 America/Vancouver');
+  for (const bad of ['', 'at night', '25:00-07:00', '22:61-07:00', '8-8', '22:00', null, undefined]) assert.strictEqual(harness.quietOf(bad), null, String(bad));
+});
+test('what may ask: a loop and a key are held by What May Ask My AI and by quiet hours, a post written signed in never is', () => {
+  const night = new Date('2026-12-18T09:30:00Z'), day = new Date('2026-12-18T20:00:00Z'), quiet = '22:00-07:00 America/Vancouver', B = harness.BORN;
+  assert.strictEqual(harness.mayAsk({ askedBy: 'all' }, { viaLoop: true }), ''); assert.strictEqual(harness.mayAsk({}, { viaKey: true }), '');
+  assert.strictEqual(harness.mayAsk({ askedBy: 'loops' }, { viaLoop: true }), ''); assert.strictEqual(harness.mayAsk({ askedBy: 'loops' }, { viaKey: true }), B.askedBy);
+  assert.strictEqual(harness.mayAsk({ askedBy: 'site' }, { viaLoop: true }), B.askedBy); assert.strictEqual(harness.mayAsk({ askedBy: 'site' }, { viaKey: true }), B.askedBy);
+  assert.strictEqual(harness.mayAsk({ askedBy: 'site', quiet }, { id: 1 }, night), '', 'the member, signed in, always asks');
+  assert.strictEqual(harness.mayAsk({ quiet }, { viaLoop: true }, night), B.quiet); assert.strictEqual(harness.mayAsk({ quiet }, { viaKey: true }, night), B.quiet);
+  assert.strictEqual(harness.mayAsk({ quiet }, { viaLoop: true }, day), ''); assert.strictEqual(harness.mayAsk({ quiet: 'whenever' }, { viaLoop: true }, night), '');
+});
+test('what a model is asked with: nothing where nothing is chosen, room for a long answer or hard thinking, and a wait that is only ever shorter', () => {
+  assert.deepStrictEqual(harness.asking({}), {}); assert.deepStrictEqual(harness.asking(null), {}); assert.deepStrictEqual(harness.asking({ length: 'standard', effort: '', timeout: 0 }), {});
+  assert.deepStrictEqual(harness.asking({ length: 'short' }), {}, 'a short answer is asked for in words: the room stays, since a model\'s thinking is counted in it');
+  assert.deepStrictEqual(harness.asking({ length: 'long' }), { most: 12000 }); assert.deepStrictEqual(harness.asking({ effort: 'high' }), { most: 12000, effort: 'high' });
+  assert.deepStrictEqual(harness.asking({ effort: 'low', timeout: 30 }), { effort: 'low', ms: 30000 }); assert.deepStrictEqual(harness.asking({ effort: 'extreme', timeout: 999 }), {});
+  for (const ms of Object.values({ a: harness.asking({ timeout: 120 }).ms, b: harness.asking({ timeout: 60 }).ms })) assert.ok(ms < 180000, 'shorter than any service is given');
+  assert.strictEqual(harness.lengthRule('standard'), ''); assert.strictEqual(harness.lengthRule(undefined), ''); assert.ok(/short answers/.test(harness.lengthRule('short')) && /at length/.test(harness.lengthRule('long')));
+});
+test('asked once more only where waiting can help, and the most models are the best scored among those asked', () => {
+  assert.ok(harness.retries({ error: 'x', trouble: 'busy' }) && harness.retries({ error: 'x', how: 'no reply in time' }) && harness.retries({ error: 'x', how: 'status 503' }));
+  for (const no of [{ error: 'x', trouble: 'key' }, { error: 'x', trouble: 'credit' }, { error: 'x', how: 'status 404' }, { error: 'x', how: 'status 400' }, { error: 'x', how: 'a reply with no words' }, { text: 'fine' }, null]) assert.ok(!harness.retries(no), JSON.stringify(no));
+  const score = { a: 1, b: null, c: 9, d: 9, e: 5 }, of = x => score[x];
+  assert.deepStrictEqual(harness.most(['a', 'b', 'c', 'd', 'e'], 2, of), { kept: ['c', 'd'], left: ['a', 'b', 'e'] }); assert.deepStrictEqual(harness.most(['a', 'b', 'c', 'd', 'e'], 3, of).kept, ['c', 'd', 'e'], 'kept in the order they were asked');
+  assert.deepStrictEqual(harness.most(['b', 'a'], 1, of).kept, ['a'], 'one with no score comes after every one that has one');
+  assert.deepStrictEqual(harness.most(['a', 'b'], 5, of), { kept: ['a', 'b'], left: [] }); assert.deepStrictEqual(harness.most(['a', 'b'], 0, of).kept, ['a', 'b']); assert.deepStrictEqual(harness.most(['a', 'b'], null, of).kept, ['a', 'b']);
+});
+test('the answering code keeps each setting where it says it does', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'ai.js'), 'utf8'), acts = fs.readFileSync(path.join(__dirname, 'acts.js'), 'utf8');
+  assert.strictEqual((src.match(/\[tokens\]: opts\.most \|\| 6000/g) || []).length, 1); assert.ok(/max_tokens: opts\.most \|\| 6000/.test(src) && /maxOutputTokens: Math\.max\(8000, opts\.most \|\| 0\)/.test(src), 'the room for an answer, at each maker');
+  assert.ok(/reasoning_effort: opts\.effort/.test(src) && /output_config: \{ effort \}/.test(src) && /thinkingConfig: \{ thinkingLevel: effort \}/.test(src), 'how hard to think, in each maker\'s own words');
+  assert.ok(/if \(r\.status === 400 && body\.reasoning_effort\) \{ delete body\.reasoning_effort;/.test(src) && /if \(r\.status === 400 && effort\) \{ effort = ''; r = await send\(\); \}/.test(src) && /if \(r\.status === 400 && opts\.effort\) r = await send\(''\);/.test(src), 'a model that takes no such choice is asked again without it');
+  assert.ok(/const ms = opts\.ms \|\| 180000;/.test(src) && (src.match(/ms: opts\.ms \|\| 240000/g) || []).length === 2, 'how long it is waited for');
+  assert.ok(/\{ web, cache: !!through, code, \.\.\.asking \}/.test(src) && /\(via\.rank \? '' : harness\.lengthRule\(chose\.length\)\)/.test(src));
+  assert.ok(/if \(!via\.got && chose\.retry && !retried && !spent && !rounds && harness\.retries\(got\)\)/.test(src), 'once, and never after something was read through a connection');
+  assert.ok(/if \(replied\.length && !opts\.again\) \{ const c = await harnessOf\(me\)\.catch\(\(\) => null\);\n\s+if \(c && !c\.followUps\) \{ followUps = false;/.test(src) && /const ag = ag0 && \(followUps \|\| refs\.includes\(ag0\.id\)\) \? ag0 : null;/.test(src));
+  assert.ok(/const no = harness\.mayAsk\(set, me\);/.test(src) && /harness\.BORN\.askedBy, harness\.BORN\.quiet\];/.test(src), 'a post a setting stopped is no failure of a model');
+  assert.ok(/chose\.actions !== 'off'\) \{ try \{ through = await acts\.acting\([^\n]+readOnly: chose\.actions === 'read' \}\)/.test(src) && /const offer = c => offered\(c\)\.filter\(a => !readOnly \|\| !a\.changes\);/.test(acts) && !/[^.]offered\(c\)\.find/.test(acts.replace(/const offer = [^\n]+/, '')));
+  assert.ok(/if \(chose\.media === 'none' \|\| \(chose\.media === 'pictures' && x\.kind === 'video'\)\)/.test(src) && /if \(k\.kind !== 'video' && set\.media !== 'none'\) continue;/.test(src));
+  assert.ok(/const batchLoop = !!\(set\.batchLoops && me\.viaLoop && !opts\.again\) && !refs\.includes\(/.test(src));
+  assert.ok(/harness\.most\(ready, set\.maxModels,/.test(src));
 });
 if (!process.exitCode) console.log('harness: ' + passed + ' tests passed');

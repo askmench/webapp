@@ -1398,6 +1398,28 @@ Asked by Shervin on 15 December 2026, 11:18 am: "In the AI settings, we should h
 
 Asked by Shervin on 13 December 2026, as the first setting of AI Settings. `@AIResponseDelay` is a field of the `@AIHarness` profile with four choices: Instant (where nothing is chosen), 5 Seconds, 10 Seconds, 30 Seconds. A member chooses it where they edit their AI Harness (AI Usage, Edit). An answer to their post is asked for that long after the post; an app that stands in for one that could not answer, and the further parts of a team or a workflow, do not wait again.
 
+### The settings of AI Settings
+
+Chosen by Shervin on 13 December 2026 from a list, greenlit on 16 December, written on 18 December. Eleven fields of the `@AIHarness` profile (`harness.js`), so AI Settings draws each by itself and a member answers it there. Where nothing is chosen, each does what Mench did before it existed. `harnessOf` in `ai.js` reads a member's choices; the fixed rules are in `harness.js` (`asking`, `lengthRule`, `retries`, `most`, `mayAsk`, `quietOf`).
+
+| Field | Choices | What it changes |
+|---|---|---|
+| `@AIAnswerLength` | Short, Standard, Long | What the model is told about length. Long also gives it room for 12,000 tokens in place of 6,000. Short leaves the room as it is, since a model's thinking is counted in it. |
+| `@AIReasoningEffort` | Each Model's Own, Low, Medium, High | Sent to the maker in its own words: `output_config.effort` (Claude), `reasoning_effort` (ChatGPT and services spoken to as it is), `thinkingConfig.thinkingLevel` (Gemini). A model that refuses the request is asked again without it. High gives room for 12,000 tokens. |
+| `@AIAnswerTimeout` | Up to 4 Minutes, 2 Minutes, 1 Minute, 30 Seconds | How long a service is waited for. Only ever shorter than before. An answer given up on may still be charged by its maker, and Mench cannot count what it never received. |
+| `@AIRetry` | Do Not Ask Again, Ask Once More | The same model is asked once more after 5 seconds when it could not be reached, took too long, took no more requests or its service failed. Then `@AIFallback` applies. Never after a refused key, an account out of credit, or once something was read through a connection. |
+| `@AIFollowUps` | Answer My Replies, Only When I Reference an AI App | Whether a reply to a post an AI (or an agent) wrote asks it when the reply references none. |
+| `@AIAskedBy` | My Posts, Loops, Keys and Agents; My Posts and Loops; Only Posts I Write Myself | Which of a member's own ways of posting ask their AI apps. Other people never did: only a workspace a key is shared with does. |
+| `@AIMaxModels` | a number | The most models one post is answered by: the best scored among those it asks. Whoever published is told how many answered. |
+| `@AIQuietHours` | words, such as `22:00-07:00 America/Vancouver` | Inside them, a run of a loop and a post through a key or by an agent ask no AI app. The rest of a loop still runs. Without a time zone, UTC. Words that are not two times are no quiet hours. |
+| `@AIActions` | As Each Connection Allows, Read Only, Nothing | What an AI may do through a connection a post names. |
+| `@AIMedia` | Pictures and Video, Pictures Only, Neither | Whether pictures and video are made, whatever a post references. |
+| `@AIPreferBatch` | Only When a Post References Batch, Every Run of My Loops | A loop's runs go through the maker's batch service as if the loop referenced `@Batch`. Not a loop that emails its answer. |
+
+- A post stopped by `@AIAskedBy` or `@AIQuietHours` is noted at the post with a `@FailedAnswer` link that names the field, like any rule of the member's own, and is not counted as a model's failure.
+- No setting spends a token to decide anything. Long answers, high effort and asking once more cost more on the member's own key, within their budgets.
+- **Not built of the fifteen chosen:** answer notifications and show cost on answers (next); streaming (an answer is one post, written whole when the model has finished; showing words before they are on the ledger needs a design of its own); background suggestions (AI Features, on the same page, already has a tick for each thing an AI does by itself).
+
 ### One model, several services
 
 Asked by Shervin on 13 December 2026. A model is one user on the ledger, whoever serves it. Its maker is the app whose list of versions holds it. A service that is a route to other makers' models (`@OpenRouter`) **follows** each maker's model it answers with: a Follow from the route to the model's user, its value the id the route knows the model by (`meta/muse-ember-1.1:free`), written by the route the first time the model answers through it (`ai.js`, `routeFollows`). A model the route once made a second user for is taken off the route's list at the start, as @Shervin, and followed instead (`oneUserEach`); that user stays on the ledger with what it wrote. All Models lists the model once and says who offers it ("Offered by Meta, OpenRouter"), and it is found under each of them in the page's filter.
