@@ -1947,6 +1947,10 @@ const patient = (fn, { tries = 40, wait = Number(process.env.REGISTRY_WAIT_MS) |
 
 // The window a note is written in is New Note (Shervin, 18 December 2026, 5:20 am: "the new post model, which should now be
 // named 'new note'"). Its name only, and only while it still reads New Post.
+// Teams under teams (Shervin, 18 December 2026, 5:39 am; apps/3900164.js): the type of the link that puts one team under another.
+WANT.push({ handle: 'SubTeam', name: 'Subteam', cover: 'far fa-sitemap', by: 'Shervin',
+  bio: 'A team under another team: a link from the team above to the team under it. The newest stands. Teams go five levels deep at most, and a team under another is still a team, with members of its own.',
+  under: ['Follows'] });
 RENAME.push(['NewIdea', 'New Post', 'New Note', 'Shervin'], ['NewPost', 'New Post', 'New Note', 'Shervin']);      // (found by the handle it wears: NewPost on mench.com, NewIdea where it was never changed)
 // Projects are Teams (Shervin, 18 December 2026, 5:15 am: "go ahead and deploy Teams consistently"): one word for a
 // project, a workspace and a task group. Each name is changed only while it still reads as this registry wrote it.

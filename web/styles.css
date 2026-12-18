@@ -6101,3 +6101,57 @@ dialog.cxtdlg .fl small { display: block; }
 .sk .sksec b { font-size: 13px; font-weight: 500; color: var(--muted); }
 .sk .sksec svg, .sk .sksec img, .sk .sksec > i { width: 16px; height: 16px; font-size: 15px; }
 @media (max-width: 690px) { .sk .skgroup { margin-left: 0; flex: 0 0 100%; } }
+
+/* Teams as a tree (Shervin, 18 December 2026, 5:39 am): "Make each team line a little bit more compact so it takes less height
+   and more teams can be shown ... up to, let's say, 5 levels of hierarchy". A line is drawn in by its level (--d). Who runs
+   a team has a grip at its left, and a plus and a pen at its right; a line that is carried says which team would take it. */
+.wstree .wsr { border-bottom: 1px solid var(--line); }
+.wstree .wsl1 { min-height: 36px; padding: 2px 0 2px calc(var(--d, 0) * 22px); gap: 6px; }
+.wstree .wsic { width: 24px; height: 24px; }
+.wstree .wsic img { width: 24px; height: 24px; }
+.wstree .wsic svg, .wstree .wsic .ic, .wstree .wsic i { width: 12px; height: 12px; font-size: 12px; }
+.wstree .wsic .cve { font-size: 14px; line-height: 1; }
+.wstree .wst { font-size: 14.5px; }
+.wstree .wst small { font-size: 12.5px; }
+.wstree .pmsib { width: 28px; height: 28px; font-size: 13px; }
+.wstree .pmsib svg.ic { width: 13px; height: 13px; }
+.wstree .wsl1 span.wsct { width: 28px; }
+.wstree .wsdo { opacity: 0; }
+.wstree .wsl1:hover .wsdo, .wstree .wsdo:focus-visible, .wstree .wsr.open > .wsl1 .wsdo { opacity: 1; }
+.wstree .wsdo:hover { background: var(--hover); color: var(--ink); }
+.wstw { flex: none; display: inline-grid; place-items: center; width: 20px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+button.wstw { cursor: pointer; }
+button.wstw:hover { background: var(--hover); color: var(--ink); }
+.wstw svg, .wstw i { width: 10px; height: 10px; font-size: 10px; }
+.wsgrip { flex: none; position: relative; width: 14px; height: 24px; padding: 0; border: 0; background: none; color: var(--muted); }
+button.wsgrip { cursor: grab; opacity: 0; touch-action: none; -webkit-touch-callout: none; }
+button.wsgrip::before { content: ""; position: absolute; left: 3px; top: 50%; width: 8px; height: 12px; margin-top: -6px; background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 4px 4px; }
+.wstree .wsl1:hover button.wsgrip, button.wsgrip:focus-visible { opacity: .8; }
+.wstree .wsmine > .wsl1 { cursor: grab; }
+.wstree .wsbody { padding: 0 0 12px calc(var(--d, 0) * 22px + 44px); }
+.wstree .wsheld > .wsl1 { opacity: .4; }
+.wstree .wsdrop > .wsl1 { background: var(--soft); box-shadow: inset 0 0 0 2px var(--ink); border-radius: 8px; }
+.wstree .wsno > .wsl1 { opacity: .45; cursor: not-allowed; }
+.wstree .wsghost { opacity: .55; }
+.wscarry, .wscarry * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.wstag { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; max-width: 240px; padding: 5px 11px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wstop { position: fixed; left: 50%; bottom: 84px; z-index: 999; transform: translateX(-50%); padding: 10px 18px; border: 2px dashed var(--muted); border-radius: 999px; background: var(--bg); color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.wstop[hidden] { display: none; }
+.wstop.wsdrop { border-color: var(--ink); border-style: solid; color: var(--ink); }
+.wsquick { display: flex; align-items: center; gap: 6px; padding: 2px 0 2px calc(var(--d, 0) * 22px + 40px); }
+.wsquick.wsqtop { padding: 8px 16px 6px 56px; }
+.wsquick .wsic { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--soft); }
+.wsquick .wsic svg, .wsquick .wsic i { width: 11px; height: 11px; font-size: 11px; }
+.wsquick input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 14.5px; }
+.wsquick input:focus { border-color: var(--ink); outline: none; }
+.gcount[hidden] { display: none; }
+@media (hover: none) { button.wsgrip { opacity: .55; } .wstree .wsdo { opacity: 1; } }
+/* on a phone the plus and the pen show on the line that is open, so a name keeps its room */
+@media (max-width: 560px) {
+  .wstree .wsl1 { padding-left: calc(var(--d, 0) * 14px); gap: 4px; }
+  .wstree .wsbody { padding-left: 0; }
+  .wstree .wsdo { display: none; }
+  .wstree .wsr.open > .wsl1 .wsdo { display: inline-grid; }
+  .wsquick { padding-left: calc(var(--d, 0) * 14px + 34px); }
+  .wsquick.wsqtop { padding-left: 50px; }
+}

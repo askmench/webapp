@@ -367,17 +367,17 @@
   const pmsCompanyField = () => '<div class="pmsco" data-pmsco><span class="pmscolabel">' + esc(W('PMSCompanyOf')) + '</span><input type="hidden" name="company" data-pmscoval>'
     + '<div class="pmscochosen" data-pmscochosen hidden></div>'
     + '<input class="field" type="search" data-pmscoq placeholder="' + Hx('SaySearchForTheTeamByItsName', "Search for the team by its name") + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SaySearchForTheTeamByItsName', "Search for the team by its name") + '">'
-    + '<div class="pmscol" data-pmscolist aria-live="polite"></div><small>' + Hx('SayWhatThisConnectionBringsInIsReadByTheMembers9tz2', "What this connection brings in is read by the members of this team too. Choose Personal to keep it to yourself; share it with more teams in Teams.") + '</small></div>';
+    + '<div class="pmscol" data-pmscolist aria-live="polite"></div><small>' + Hx('SayWhatThisConnectionBringsInIsReadByTheMembers8iix', "What this connection brings in is read by the members of this team too. Choose Personal to keep it to yourself.") + '</small></div>';
   // A new connection goes to one or more projects, or to none (Shervin, 12 December 2026, 2:57 pm: "the user gets to select
   // one or more of the projects, or none of the projects (which is their personal)"). The ones the member belongs to, each
   // a box to tick; none ticked is their own. The home site's project stands for the whole platform, and says so.
   const pmsProjectsField = () => '<fieldset class="pmspj" data-pmspj><legend>' + esc(W('Workspaces')) + '</legend><div class="pmspjl" data-pmspjlist><span class="dim">' + Hx('SayReadingYours3907', "Reading yours…") + '</span></div>'
-    + '<small>' + Hx('SayTickOneOrMoreOrNoneWithNoneTickedTheConnecti9gct', "Tick one or more, or none. With none ticked the connection is yours alone. What it brings in is read by the members of what you tick, and you can change this later in {}.", esc(W('Workspaces'))) + '</small></fieldset>';
+    + '<small>' + Hx('SayTickOneOrMoreOrNoneWithNoneTickedTheConnecti80s7', "Tick one or more, or none. With none ticked the connection is yours alone. What it brings in is read by the members of what you tick.") + '</small></fieldset>';
   async function pmsProjectsFill() {
     const at = document.querySelector('#dlg [data-pmspjlist]'); if (!at) return;
     const r = await get('/api/workspaces').catch(() => null), list = r && r.ok ? r.list.filter(w => !w.personal) : null;
     if (!document.body.contains(at)) return;
-    at.innerHTML = !list ? '<span class="dim">' + Hx('SayTheyCouldNotBeReadTheConnectionWillBeYoursAl6irn', "They could not be read. The connection will be yours alone; share it afterwards in {}.", esc(W('Workspaces'))) + '</span>'
+    at.innerHTML = !list ? '<span class="dim">' + Hx('SayTheyCouldNotBeReadTheConnectionWillBeYoursAl9aq4', "They could not be read. The connection will be yours alone.") + '</span>'
       : !list.length ? '<span class="dim">' + Hx('SayYouBelongToNoneYetSoTheConnectionWillBeYours92lu', "You belong to none yet, so the connection will be yours alone.") + '</span>'
       : list.map(w => '<label class="pmspji"><input type="checkbox" name="project" value="' + esc(w.handle) + '">' + (coverIcon(w.cover, '') || avatar({ cover: w.cover, name: w.name })) + '<b>' + esc(w.name) + '</b>'
         + (w.everywhere ? '<small class="pmspjall">' + icon('globe') + ' ' + Hx('SayTheWholePlatformUsesIt3rqu', "the whole platform uses it") + '</small>' : '') + '</label>').join('');

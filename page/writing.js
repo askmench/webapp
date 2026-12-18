@@ -420,6 +420,8 @@
   // what is typed in the field leaves the projects that hold every word of it, in their name or their handle
   const projFind = () => { const q = $('wprojq'), box = $('wgrpp'), none = $('wprojnone'); if (!q || !box) return;
     const words = projWords(q.value).split(/\s+/).filter(Boolean); let left = 0;
+    box.querySelectorAll('.gsub').forEach(g => { const b = box.querySelector('[data-gopen="' + g.id + '"]'); g.hidden = !words.length && !(b && b.getAttribute('aria-expanded') === 'true'); });      // while something is typed, the teams under teams are searched too
+    box.querySelectorAll('.gcount').forEach(b => { b.hidden = words.length > 0; });
     box.querySelectorAll('[data-find]').forEach(b => { const is = words.every(w => b.dataset.find.includes(w)); (b.closest('.wline') || b).hidden = !is; if (is) left++; });
     if (none) { none.hidden = left > 0; none.textContent = left ? '' : Tx('SayNoTeamOfYoursIsNamedLike73u0', "No team of yours is named like \u201c{}\u201d.", q.value.trim()); } };
   document.addEventListener('input', e => { if (e.target.id === 'wprojq') projFind(); });
@@ -430,13 +432,21 @@
   function whoMenu(mine) {
     const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], many = list.length > PROJMANY, say = Tx('SaySearchYourTeams43er', "Search your {} teams", n(list.length));
     const lim = w.others.length > 0, on = new Set(w.ps.map(x => x.handle.toLowerCase()));
+    // A team that has teams under it says how many at its right, and opens them under it from there, level by level
+    // (Shervin, 18 December 2026, 5:41 am: "First step, they select the team. They can see if a team has subteams ... and
+    // then they get to expand that, and so on"). The way down to the team the note is kept to now stands open.
+    const kidsOf = x => x.id ? list.filter(k => k.under === x.id) : [], holds = x => kidsOf(x).some(k => on.has(k.handle.toLowerCase()) || holds(k));
+    const team = x => { const kids = kidsOf(x), id = 'wteam' + x.id, open = kids.length > 0 && !lim && holds(x);
+      const row = whoRow('@' + x.handle, coverIcon(x.cover, ''), x.name, Tx('SayItBelongsToAndOnlyItsMembersCanReadIt4ogi', "It belongs to {}, and only its members can read it", x.name), !lim && on.has(x.handle.toLowerCase()), projWords(x.name + ' ' + x.handle));
+      return !kids.length ? row : '<div class="wai">' + row + '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="' + open + '" aria-controls="' + id + '" aria-label="' + Hx('SayTheTeamsUnder4iyw', "The teams under {}", esc(x.name)) + '">' + n(kids.length) + icon('chevron-down') + '</button></div>'
+        + '<div class="gsub" id="' + id + '"' + (open ? '' : ' hidden') + '>' + kids.map(team).join('') + '</div>'; };
     return (lim ? '<p class="wnote">' + Hx('SayAlsoLimitedByWrittenInThePostPublicRemovesIt5tqx', "Also limited by {}, written in the post. Public removes it.", esc(whoMarks(w))) + '</p>' : '')
       + (many ? '<div class="wfind">' + icon('magnifying-glass') + '<input type="search" id="wprojq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wgrpp"></div>'
         + '<p class="wnote wnone" id="wprojnone" role="status" hidden></p>' : '')
       + '<div class="wcol" id="wgrpp" role="group" aria-label="' + Hx('SayWhoCanReadThisPost', "Who can read this post") + '">'
       + whoRow('public', icon('globe'), Tx('SayPublic', "Public"), Tx('SayEveryoneCanReadIt', "Everyone can read it"), !lim && !w.mine && !w.ps.length, projWords(Tx('SayPublic', "Public")))
       + whoRow('me', icon('lock'), Tx('SayJustMe', "Just me"), Tx('SayOnlyYouCanReadIt', "Only you can read it"), !lim && w.mine && !w.ps.length, projWords(Tx('SayJustMe', "Just me")))
-      + list.map(x => whoRow('@' + x.handle, coverIcon(x.cover, ''), x.name, Tx('SayItBelongsToAndOnlyItsMembersCanReadIt4ogi', "It belongs to {}, and only its members can read it", x.name), !lim && on.has(x.handle.toLowerCase()), projWords(x.name + ' ' + x.handle))).join('') + '</div>';
+      + list.filter(x => !x.under || !list.some(y => y.id === x.under)).map(team).join('') + '</div>';
   }
   async function refDrop(btn, keyed) {
     const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
@@ -669,7 +679,7 @@
   }
   // an AI app's versions open under it, from the number at its right
   const gOpen = (b, open) => { const list = $(b.getAttribute('aria-controls')); if (!list) return;
-    if (open && b.closest('#wdrop')) for (const o of b.closest('#wdrop').querySelectorAll('[data-gopen][aria-expanded="true"]')) if (o !== b) gOpen(o, false);      // in the writing window's menu, one at a time
+    if (open && b.closest('#wdrop')) for (const o of b.closest('#wdrop').querySelectorAll('[data-gopen][aria-expanded="true"]')) if (o !== b && !($(o.getAttribute('aria-controls')) || o).contains(b)) gOpen(o, false);      // in the writing window's menu, one at a time
     list.hidden = !open; b.setAttribute('aria-expanded', String(open));
     if (b.closest('#wdrop')) { wdropFit(); wkeep('grow'); }
     if (open && b.closest('#wdrop')) list.scrollIntoView({ block: 'nearest' }); };

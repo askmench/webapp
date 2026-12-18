@@ -56,7 +56,10 @@ test('who can read a post is a third button: Public by default, Just me, or a pr
   assert.ok(rising(order(bar, ['data-wdrop="add"', 'replyBtn()', 'whoBtn()'])), 'the bar is no longer the plus, Reply and who can read it');
   assert.ok(/const whoBtn = \(\) => ME \? wpick\('who', 'wwhol', Tx\('[A-Za-z0-9]*', "Public"\)/.test(writing), 'the button no longer says Public until the post is limited');
   const menu = piece(writing, 'function whoMenu(mine) {', '\n  }\n');
-  assert.ok(rising(order(menu, ["whoRow('public'", "whoRow('me'", "whoRow('@' + x.handle"])), 'the menu is no longer Public, Just me, then the projects');
+  assert.ok(rising(order(menu, ["whoRow('public'", "whoRow('me'", "list.filter(x => !x.under"])), 'the menu is no longer Public, Just me, then the projects');
+  // Shervin, 18 December 2026, 5:41 am: a team shows that it has teams under it, and opens them level by level
+  assert.ok(menu.includes("list.filter(x => !x.under || !list.some(y => y.id === x.under)).map(team)") && menu.includes('data-gopen="\' + id + \'"') && menu.includes("kids.map(team).join('')"), 'a team no longer opens the teams under it');
+  assert.ok(writing.includes("if (o !== b && !($(o.getAttribute('aria-controls')) || o).contains(b)) gOpen(o, false);"), 'opening a team under a team closes the team above it');
   const pick = piece(composer, 'async function whoPick(to) {', '\n  }\n');
   assert.ok(/if \(to === 'public' && w\.others\.length\) \{[\s\S]*await sure\(/.test(pick) && pick.includes("if (!ok || !$('ta')) return;"), 'Public removes limits the writer typed without asking first');
   assert.ok(pick.includes("...(to === 'public' ? w.others.map(x => x.mark) : [])"), 'Just me or a project takes out a limit the writer typed');

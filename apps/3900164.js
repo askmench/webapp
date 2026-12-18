@@ -79,7 +79,7 @@ const N = Number;
 const INCLUDE = 4230, VOID = 44395, USER = 12274, FOLLOW = 3453406;
 const NEXT = 4228, CHOOSE = 7712;                            // what a post leads to, and what a member picked of it: a task that is a form is read by these
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
-const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'Workspaces', 'WorkspaceNow', 'ProjectCurrency', 'ProjectLanguage', 'PMSCallsWaiting'];
+const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'Workspaces', 'WorkspaceNow', 'ProjectCurrency', 'ProjectLanguage', 'PMSCallsWaiting', 'SubTeam'];
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');      // a name a PMS goes by, brought to its letters: how a pricing tool's word for a PMS meets the ledger's
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const PLAIN = /(id|username|domain|scope)$/;                 // a field born with such a handle is typed in the open (an account's number, a sign-in name, an address); every other one as a password. All are kept alike, as private values
@@ -452,6 +452,25 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const [w] = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${SITE('u.id')} AS site FROM mench.users u WHERE lower(u.handle) = lower($3) AND u.id IN ${STANDS}`, [at.workspaces || 0, at.pmscompanyof || 0, want]);
     return w ? { id: N(w.id), handle: w.handle, name: w.name, cover: w.cover, creator: N(w.creator), site: w.site === true } : null;
   }
+  /* Teams under teams (Shervin, 18 December 2026, 5:39 am: "a user can hierarchically manage the Teams by dropping them into
+     one another ... up to, let's say, 5 levels of hierarchy ... and they're also going to still be teams"). A team is under
+     another by a link of the type @SubTeam from the team above to it; the newest stands, and a team moved has the old one
+     voided. Nothing else changes for a team under another: it has its own members, and membership spreads nowhere. */
+  const DEEPEST = 5;
+  async function treeOf(at, stands = null) {
+    const up = new Map(), kids = new Map();
+    if (!at.subteam) return { up, kids, depth: () => 1, height: () => 1, under: () => false };
+    const ok = stands || new Set((await q(`SELECT u.id FROM mench.users u WHERE u.id IN ${STANDS}`, [at.workspaces || 0, at.pmscompanyof || 0])).map(r => N(r.id)));
+    for (const l of await q(`SELECT l.user_in, l.user_out FROM mench.links l WHERE l.type = $1 AND l.user_in IS NOT NULL AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [at.subteam])) {
+      const a = N(l.user_in), b = N(l.user_out); if (a !== b && ok.has(a) && ok.has(b)) up.set(b, a); }
+    // a ring could only come from links written past this app: whatever closes one is read as standing at the top
+    for (const id of [...up.keys()]) { const seen = new Set([id]); for (let x = up.get(id); x; x = up.get(x)) { if (seen.has(x)) { up.delete(id); break; } seen.add(x); } }
+    for (const [b, a] of up) { if (!kids.has(a)) kids.set(a, []); kids.get(a).push(b); }
+    const depth = id => { let d = 1; for (let x = up.get(id); x; x = up.get(x)) d++; return d; };
+    const height = id => 1 + Math.max(0, ...(kids.get(id) || []).map(height));
+    const under = (id, top) => { for (let x = up.get(id); x; x = up.get(x)) if (x === top) return true; return false; };
+    return { up, kids, depth, height, under };
+  }
   const runsIt = (me, w) => admins.has(me.id) || (!w.site && w.creator === me.id);      // a site's project is run by administrators alone
   // Workspaces: the member's own first, then each they belong to; what they asked to join; and the connections they made,
   // with the workspaces each is shared with. (No workspace is "in use" any more: Shervin, 14 December 2026, 1:37 am.)
@@ -463,17 +482,26 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = u.id AND a.user_out = $3 AND a.creator = $3 AND a.type = ${INCLUDE} AND a.value = 'join' AND ${LIVE('a')}) AS asked
       FROM mench.users u WHERE u.id IN ${STANDS} AND u.id <> $3 ORDER BY u.id`, [at.workspaces || 0, at.pmscompanyof || 0, me.id, [...admins]]);
     const list = [{ handle: 'personal', name: Sx('SayPersonal', "Personal"), cover: self ? self.cover : '', personal: true, connections: inWorkspace(conns, me.id, me).length, members: 1 }];
+    const tree = await treeOf(at, new Set(rows.map(r => N(r.id)))), inIt = new Set(rows.filter(r => r.belongs === true).map(r => N(r.id))), flat = [];
     for (const r of rows.filter(r => r.belongs === true)) {
       const w = { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, creator: N(r.creator), site: r.site === true }, runs = await runs$(me, w), p = await peopleOf(at, w);
       // (the home site's own project stands for the whole platform: what an administrator shares with it, the platform itself uses)
-      list.push({ id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs, ...(w.id === N(home) ? { everywhere: true } : {}), connections: conns.filter(c => (c.workspaces || []).includes(w.id)).length, members: p.members.length, people: p.members.slice(0, 40), asking: runs ? p.asking.slice(0, 40) : undefined });
+      // (`runs`: this member runs it, so may rename it, put it under another and add teams under it; `under`: the
+      // nearest team above it that this member belongs to; `level` and `below`: where it stands in the whole tree, so the
+      // page knows what may still be put under what)
+      let above = tree.up.get(w.id) || 0; while (above && !inIt.has(above)) above = tree.up.get(above) || 0;
+      flat.push({ id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs, under: above, level: tree.depth(w.id), below: tree.height(w.id) - 1, ...(w.id === N(home) ? { everywhere: true } : {}), connections: conns.filter(c => (c.workspaces || []).includes(w.id)).length, members: p.members.length, people: p.members.slice(0, 40), asking: runs ? p.asking.slice(0, 40) : undefined });
     }
+    // as a tree: each team, then the teams under it; `depth` is how far in it is drawn (a team whose team above the member
+    // is not in is drawn at the top)
+    { const at0 = flat.filter(x => !x.under), kidsOf = id => flat.filter(x => x.under === id), walk = (x, d) => { list.push({ ...x, depth: d, kids: kidsOf(x.id).length }); for (const k of kidsOf(x.id)) walk(k, d + 1); };
+      for (const x of at0) walk(x, 0); }
     const asked = rows.filter(r => r.belongs !== true && r.asked === true).map(r => ({ handle: r.handle, name: r.name, cover: r.cover }));
     // to ask to join: workspaces found by their name
     const typed = oneLine(String(query.find || '').replace(/^@/, ''), 60).toLowerCase(), found = typed.length < 2 ? [] : rows.filter(r => r.belongs !== true && (r.name.toLowerCase().includes(typed) || r.handle.toLowerCase().includes(typed))).slice(0, 10).map(r => ({ handle: r.handle, name: r.name, cover: r.cover, asked: r.asked === true }));
     const named = new Map([[me.id, { handle: 'personal', name: Sx('SayPersonal', "Personal") }], ...rows.map(r => [N(r.id), { handle: r.handle, name: r.name }])]);
     const mine = conns.filter(c => c.own).map(c => ({ handle: c.handle, name: c.name, cover: c.cover, app: c.app ? c.app.name : '', workspaces: ((c.workspaces || []).length ? c.workspaces : [me.id]).map(id => named.get(id) || { handle: '', name: '' }).filter(x => x.handle) }));
-    return { ok: true, list, asked, found, connections: mine, canShare: await allowed(me, at) };
+    return { ok: true, list, asked, found, connections: mine, canShare: await allowed(me, at), deepest: DEEPEST };
   }
   // Which of these users are projects: placed under the Workspaces list, or what a connection imports for. Skills asks
   // (apps/7704290.js): a skill belongs to the projects its post names.
@@ -493,6 +521,14 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     for (const r of rows) { const w = { id: N(r.id), creator: N(r.creator), site: r.site === true }, runners = new Set([...(w.site ? [] : [w.creator]), ...admins, ...(await adminsOf(w))].map(N).filter(Boolean));
       out.push({ id: w.id, handle: r.handle, name: r.name, cover: r.cover, runs: runners.has(N(me.id)), runners: [...runners] }); }
     return out;
+  }
+  // Whether this member runs the team this user is (manage.js asks: who runs a team changes its name, its handle and its
+  // picture, as whoever made it always could; Shervin, 18 December 2026, 5:41 am: "when the user is the admin of the team,
+  // they get to reorganize and rename ... just a member ... can just see the teams")
+  async function runsTeam(me, u) {
+    if (!me || !u || !u.handle) return false;
+    const w = await workspaceRow(await ids(), u.handle);
+    return !!w && w.id === N(u.id) && w.id !== me.id && await runs$(me, w);
   }
   // how many workspaces a member belongs to, their own included: the number beside Workspaces in the menu
   async function workspaceCount(me) {
@@ -515,6 +551,18 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const at = await ids(), act = String(body.do || '');
     if (!at.workspaces || !at.workspacenow || !at.pmscompanyof) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
     // (`use` chose the project a member was in; there is none any more: Shervin, 14 December 2026, 1:37 am)
+    // the team a new one is made under, or an existing user is made a team under: one this member runs, with room under it
+    const aboveOf = async handle => {
+      if (!handle) return null;
+      if (!at.subteam) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
+      const p = await workspaceRow(at, handle);
+      if (!p) throw new Say(Sx('SayThatIsNotATeam', "That is not a team"));
+      if (!(await runs$(me, p))) throw new Refuse(Sx('SayOnlyWhoRunsPutsATeamUnderIt21ta', "Only who runs {} puts a team under it", p.name));
+      return p;
+    };
+    const roomUnder = async (p, tall) => { if (p && (await treeOf(at)).depth(p.id) + tall > DEEPEST) throw new Say(Sx('SayTeamsGoLevelsDeepAtMost45uc', "Teams go {} levels deep at most", DEEPEST)); };
+    const above = act === 'new' || act === 'adopt' ? await aboveOf(body.under) : null;
+    if (above) await roomUnder(above, 1);
     if (act === 'new') {
       const name = oneLine(String(body.name || ''), 60);
       if (name.length < 2) throw new Say(Sx('SayGiveTheTeamAName', "Give the team a name"));
@@ -524,13 +572,54 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         const id = await add(run, site, me.id, USER, { value: '@' + handle + '\nfar fa-building\n' + name + '\nA project on Mench. Its members read what the connections that belong to it bring in.' });
         await add(run, site, me.id, INCLUDE, { user_in: at.workspaces, user_out: id });
         await add(run, site, me.id, INCLUDE, { user_in: id, user_out: me.id });      // its first member: whoever made it
+        if (above) await add(run, site, me.id, at.subteam, { user_in: above.id, user_out: id });
         return { id, handle };
       });
-      log('[workspaces] member ' + me.id + ' made workspace ' + made.id);
-      return { ok: true, workspace: made.handle };
+      nows.clear(); changed();
+      log('[workspaces] member ' + me.id + ' made workspace ' + made.id + (above ? ' under ' + above.id : ''));
+      return { ok: true, workspace: made.handle, id: made.id };
+    }
+    // An existing user made a team (Shervin, 18 December 2026, 5:41 am: "make an existing user into a team by just
+    // referencing and using the @ sign"): placed under the list of teams by whoever made it, or by an administrator. It
+    // keeps its name, its picture and everything it holds; what is already placed under it are its members from then on,
+    // which is asked once more when there are some.
+    if (act === 'adopt') {
+      const h = String(body.user || '').replace(/^@/, '').trim(), [u] = h ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, creator FROM mench.users WHERE lower(handle) = lower($1)`, [h]) : [];
+      if (!u) throw new Say(Sx('SayNoSourceHasTheHandle8m8h', "No source has the handle @{}", h.slice(0, 55)));
+      const uid = N(u.id);
+      if (uid === me.id || await isMember(uid)) throw new Say(Sx('SayAMemberIsNotMadeATeamMakeATeamAndAddThemToIt088v', "A member is not made a team. Make a team and add them to it"));
+      if (!admins.has(me.id) && N(u.creator) !== me.id) throw new Refuse(Sx('SayOnlyWhoeverMadeOrAnAdministratorMakesItATeam72fe', "Only whoever made @{}, or an administrator, makes it a team", u.handle));
+      if ((await projectsAmong([uid])).has(uid)) throw new Say(Sx('SayIsATeamAlready9fpm', "{} is a team already", u.name));
+      const [holds] = await q(`SELECT count(DISTINCT m.user_out) AS n FROM mench.links m WHERE m.user_in = $1 AND m.type = ${INCLUDE} AND m.user_out IS NOT NULL AND m.user_out <> $1 AND ${LIVE('m')}`, [uid]);
+      if (N(holds.n) && body.confirmed !== true) return { ok: false, ask: Sx('SayAlreadyHoldsSourcesAsATeamTheOnesItsMakerOrA6ve8', "{} already holds {} sources. As a team, the ones its maker or an administrator placed there are its members.", u.name, N(holds.n)) };
+      await write(async run => {
+        await add(run, site, me.id, INCLUDE, { user_in: at.workspaces, user_out: uid });
+        if (N(u.creator) !== me.id && !(await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND ${LIVE('mench.links')} LIMIT 1`, [uid, me.id, INCLUDE])).length) await add(run, site, me.id, INCLUDE, { user_in: uid, user_out: me.id });
+        if (above) await add(run, site, me.id, at.subteam, { user_in: above.id, user_out: uid });
+      });
+      nows.clear(); changed();
+      log('[workspaces] member ' + me.id + ' made user ' + uid + ' a workspace' + (above ? ' under ' + above.id : ''));
+      return { ok: true, workspace: u.handle, id: uid };
     }
     const w = await workspaceRow(at, body.workspace);
     if (!w) throw new Say(Sx('SayThatIsNotATeam', "That is not a team"));
+    // A team put under another, or back at the top (`under` empty): by who runs it, and who runs the team it goes under.
+    // Never under itself or a team under it, and never past DEEPEST levels with the teams it brings along.
+    if (act === 'move') {
+      if (!at.subteam) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
+      if (!(await runs$(me, w))) throw new Refuse(Sx('SayOnlyWhoeverMadeThisTeamOrAnAdministratorDoes8bgg', "Only whoever made this team, or an administrator, does that"));
+      const p = await aboveOf(body.under), tree = await treeOf(at);
+      if (p && (p.id === w.id || tree.under(p.id, w.id))) throw new Say(Sx('SayATeamDoesNotGoUnderItselfOrATeamUnderIt', "A team does not go under itself or a team under it"));
+      if ((tree.up.get(w.id) || 0) === (p ? p.id : 0)) return { ok: true, already: true };
+      if (p && tree.depth(p.id) + tree.height(w.id) > DEEPEST) throw new Say(Sx('SayTeamsGoLevelsDeepAtMost45uc', "Teams go {} levels deep at most", DEEPEST));
+      await write(async run => {
+        for (const l of await run(`SELECT id FROM mench.links WHERE type = $1 AND user_out = $2 AND user_in IS NOT NULL AND ${LIVE('mench.links')} ORDER BY id`, [at.subteam, w.id])) await add(run, site, me.id, VOID, { voids: N(l.id) });
+        if (p) await add(run, site, me.id, at.subteam, { user_in: p.id, user_out: w.id });
+      });
+      nows.clear(); changed();
+      log('[workspaces] member ' + me.id + ' put workspace ' + w.id + (p ? ' under ' + p.id : ' at the top'));
+      return { ok: true };
+    }
     if (act === 'join') {
       if (w.id === me.id || await belongs(me, w.id)) return { ok: true, already: true };
       // asking: the member places themself under it, saying so (a link a member writes on signing up to a site says nothing)
@@ -2616,7 +2705,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     return out;
   }
-  return { isPms, customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, projectsAmong, projectsOf, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
+  return { isPms, customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, runsTeam, projectsAmong, projectsOf, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;
