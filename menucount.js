@@ -41,6 +41,7 @@ const KINDS = {
   customfields: 'total',    // Custom Fields: the custom fields that hold a value on a listing Genie is on for (Shervin, 15 December 2026, 8:04 am)
   taskmapper: 'total',      // Task Mapper: the checkouts of the next 14 days and the changed cleaning tasks that need a look (Shervin, 15 December 2026, 7:39 am)
   licenses: 'total',        // Licenses: the share of the listings that count (Genie on, active and listed in the PMS) with a license, in percent (Shervin, 14 December 2026)
+  contextstore: 'total', // Context Store: the open packs and skills on the shelf (Shervin, 16 December 2026)
   shareresults: 'total', // Share Results: the copies the member shared (Shervin, 16 December 2026)
   modelarena: 'total', // Model Arena: the posts several models answered for the member (Shervin, 16 December 2026)
   distill: 'total', // Distill: the distillations on the member's list (Shervin, 16 December 2026)
@@ -95,6 +96,7 @@ const MEANS = {
   customfields: () => Sx('SayCustomFieldsThatHoldAValueOnAListingGenieIsO9c20', "Custom fields that hold a value on a listing Genie is on for"),
   taskmapper: () => Sx('SayCheckoutsOfTheNext14DaysAndCleaningTasksThat3t8i', "Checkouts of the next 14 days, and cleaning tasks that were cancelled or moved, that need a look"),
   licenses: () => Sx('SayOfYourGenieListingsThatAreActiveAndListedInT5ryz', "Of your Genie listings that are active and listed in the PMS, the share with a license, in percent"),
+  contextstore: () => Sx('SayPacksAndSkillsOnTheShelf', "Packs and skills on the shelf"),
   shareresults: () => Sx('SayCopiesYouShared', "Copies you shared"),
   modelarena: () => Sx('SayPostsSeveralModelsAnsweredForYou', "Posts several models answered for you"),
   distill: () => Sx('SayDistillationsOnYourList', "Distillations on your list"),

@@ -5576,3 +5576,5 @@ dialog.cxtdlg .fl small { display: block; }
 .wdrop .wline[hidden] { display: none; }
 .wdrop .wnote.wnone { margin: 2px 0; background: none; color: var(--muted); }
 @media (max-width: 690px) { .wdrop .wfind input { font-size: 16px; } }      /* a phone does not zoom into a field of 16px */
+.csbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; } .csfind { flex: 1 1 220px; max-width: 340px; min-width: 0; width: auto; }
+.csabout { margin: 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }

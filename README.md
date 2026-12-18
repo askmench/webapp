@@ -1279,6 +1279,18 @@ Greenlit on 16 December 2026: the fourth of the twelve context features (`thread
 - **Theirs to rewrite:** in Context Hub, under Thread Memory, each conversation opens in a window with what is kept and what is pinned. Their own words become a post of theirs, limited to them, and stand until the next summary is due, which starts from them. Emptied, nothing is kept.
 - A memory is one member's own. Two members in one conversation each keep theirs, and neither is told the other's.
 
+### Context Store
+
+Greenlit on 16 December 2026: the eleventh of the twelve context features (`apps/7694847.js`). At `/contextstore`.
+
+- **A shelf over what the ledger holds**, with nothing of its own: every pack (a post that references `@AIPacks`) and every skill (`@AISkills`) that is open to everyone. A post with a limit on it is never on it; neither is a copy somebody made of another post (the original is), nor a post by somebody the member muted or blocked. Nobody curates it.
+- **Each card** says what it is, who made it, what a pack holds (the open posts it leads to), its size in tokens and how many members follow it. Filters for packs and skills, and Find.
+- **Following** is the Save press every post has (`/api/act`). The member's AIs then draw on a saved skill, and on everything a saved pack leads to, as its maker keeps it today (`brief.js`, the layers "saved" and "pack"). Context Hub lists what is followed and switches any of it off.
+- **Copying** a pack is the copy every pack has (`/api/packs/copy`), asked first. Copying a skill opens the writing window with its words and a copy line, for the member to read and publish as their own.
+- A member's own open pack or skill is on the shelf by itself, and off it when they limit or remove it.
+- The store asks no model and writes nothing.
+- **Not built**, and the page says so: agents on the shelf. An agent answers only its maker today.
+
 ### Share Results
 
 Greenlit on 16 December 2026: the tenth of the twelve context features (`apps/7694844.js`). At `/shareresults`.
