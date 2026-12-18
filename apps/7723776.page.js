@@ -22,6 +22,8 @@
       + (kind ? '<span class="ctxk" title="' + esc(kind.name) + '">' + coverIcon(kind.cover, 'book-open') + '</span>' : '')
       + '<span class="ctxt"><a class="u" href="/' + encodeURIComponent(r.post) + '">' + esc(r.title) + '</a>'
       + '<small class="dim">' + (kind ? esc(kind.name) + ' · ' : '') + (r.mine ? Hx('SayYours1xm1', "yours") : '@' + esc(r.by.handle)) + ' · ' + Hx('SayTokens9dz0', "~{} tokens", ctxTokens(r.tokens))
+        + (r.reads === 'me' ? ' · <span>' + icon('lock') + ' ' + Hx('SayOnlyYouReadIt1ctm', "only you read it") + '</span>' : r.reads === 'some' ? ' · <span>' + icon('lock') + ' ' + Hx('SayLimitedToSomeReaders0ixx', "limited to some readers") + '</span>' : r.fact ? ' · <span>' + Hx('SayAFactAnyoneMayRead701a', "a fact anyone may read") + '</span>' : '')
+        + (r.source && r.source.url ? ' · <span>' + Hx('SayFrom9tdq', "from") + ' <a class="u" href="' + esc(r.source.url) + '" target="_blank" rel="noopener nofollow">' + esc(String(r.source.url).replace(/^https:\/\//, '').split('/')[0]) + '</a></span>' : r.source && r.source.post ? ' · <span>' + Hx('SayFrom9tdq', "from") + ' <a class="u" href="/' + encodeURIComponent(r.source.post) + '">#' + esc(r.source.post) + '</a></span>' : '')
         + (r.forMembers ? ' · <span title="' + Hx('SayWrittenByOneOfThoseWhoRunItItIsToldToEveryMe3p3b', "Written by one of those who run it: it is told to every member's AI for a post that names it") + '">' + icon('users') + ' ' + Hx('SayToldToItsMembers6jf3', "told to its members") + '</span>' : '') + '</small>'
       + '<span class="ctxx">' + esc(r.text) + '</span></span></li>';
   }
@@ -65,10 +67,14 @@
     const tile = (big, label, tip) => '<div class="cxtile"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><b>' + big + '</b><span>' + esc(label) + '</span></div>';
     const told = '<section class="ctxtold"><h2 class="sec"><span>' + Hx('SayWhatAnAIIsToldWhenAPostNamesIt5y0l', "What an AI is told when a post names it") + '</span></h2>'
       + (t.machine ? '<p class="hint">' + Hx('SayItIsAPartOfTheSiteItselfSoItsContextIsNotTol7b17', "It is a part of the site itself, so its context is not told.") + '</p>'
-        : '<pre class="ctxcard">' + esc(t.card) + '</pre><p class="hint">' + Hx('SayThenUpToOfItsOpenPostsBelowThatShareWordsWit8u0l', "Then up to {} of its open posts below that share words with that post, each cut to {} characters. A post limited to some readers is never told.", n(d.most.told.posts), n(d.most.told.each)) + '</p>'
+        : '<pre class="ctxcard">' + esc(t.card) + '</pre><p class="hint">' + Hx('SayFirstTheFactsAboutItThatTheReadersOfThatPost5a2a', "First the facts about it that the readers of that post may read, up to {}. Then up to {} of its open posts below that share words with that post, each cut to {} characters. A post limited to some readers is told only to a post the same people read.", (esc(n(d.most.told.facts))), (esc(n(d.most.told.posts))), (esc(n(d.most.told.each)))) + '</p>'
           + (t.on === null ? '' : '<p class="ctxsw"><button type="button" class="lmesw" role="switch" aria-checked="' + t.on + '" data-ctxtell aria-label="' + Hx('SayTellMyAIs3kk9', "Tell my AIs: {}", '@' + esc(u.handle)) + '"><i></i></button> ' + (t.on ? Hx('SayYourAIsAreToldItWhenAPostOfYoursNamesIt8f8d', "Your AIs are told it when a post of yours names it.") : Hx('SayYourAIsAreNotToldIt24gy', "Your AIs are not told it.")) + '</p>'))
       + '</section>';
-    const kinds = d.context.length ? '<section><h2 class="sec"><span>' + Hx('SayContextThatNamesIt', "Context that names it") + '</span><b>' + n(d.context.length) + '</b></h2><ul class="ctxl">' + d.context.map(r => ctxRow(r, r.kind)).join('') + '</ul></section>' : '';
+    // Shared entity pages (Shervin, 18 December 2026): a fact is added by writing a post that names the user and the kind
+    // of a memory. The press opens the writing window with those two lines; nothing is written until its writer publishes
+    const factBar = d.fact ? '<div class="ctxfact"><button type="button" class="btn small" data-ctxfact>' + icon('plus') + ' <span>' + Hx('SayAddAFact', "Add a fact") + '</span></button>'
+      + '<p class="hint">' + Hx('SayAFactIsAPostThatNamesAndWhoeverMayReadItHasI0n6g', "A fact is a post that names {} and {}. Whoever may read it has it told to their AI when a post of theirs names {}, up to {} facts an answer. Say where it is from on a line of its own: a web address, or the post it came from. Who reads it is yours to choose in the writing window, before you publish.", '<b>' + esc(d.fact.names) + '</b>', '<b>' + esc(d.fact.kindName) + '</b>', esc(d.fact.names), (esc(n(d.fact.most)))) + '</p></div>' : '';
+    const kinds = d.context.length || factBar ? '<section><h2 class="sec"><span>' + Hx('SayContextThatNamesIt', "Context that names it") + '</span><b>' + n(d.context.length) + '</b></h2>' + factBar + (d.context.length ? '<ul class="ctxl">' + d.context.map(r => ctxRow(r, r.kind)).join('') + '</ul>' : '') + '</section>' : '';
     const group = (label, list, more) => list.length ? '<div class="ctxg"><span class="dim">' + esc(label) + '</span>' + list.join('') + (more > 0 ? '<span class="dim">' + Hx('SayMore7un8', "+{} more", n(more)) + '</span>' : '') + '</div>' : '';
     const linked = (L.above.length || L.below.length || L.co.length) ? '<section><h2 class="sec"><span>' + Hx('SayLinkedUsers', "Linked users") + '</span></h2>'
       + group(Tx('SayPlacedUnder', "Placed under"), L.above.map(x => ctxChip(x)), 0)
@@ -146,6 +152,7 @@
     if (e.target.closest('[data-ctxgo]')) { ctxKeepInputs(); return ctxRun(); }
     if (e.target.closest('[data-ctxstop]')) { ctx.stop = true; return; }
     if (e.target.closest('[data-ctxsave]')) return ctxSave();
+    if (e.target.closest('[data-ctxfact]') && ctx.data.fact) return composer({ text: '\n' + ctx.data.fact.names + '\n' + ctx.data.fact.kind, atStart: true });
     if (e.target.closest('[data-ctxdrop]')) { if (!ctx.made.some(m => !m.saved && !m.error) || await sure(Tx('SayPutTheseNewVersionsAsideTheirDraftsStayForYo7wv2', "Put these new versions aside? Their drafts stay, for you alone."), Tx('SayPutThemAside', "Put them aside"))) { ctx.made = []; ctx.keep.clear(); ctxDraw(); } return; }
     if (e.target.closest('[data-ctxtell]')) {
       const d = ctx.data, on = !d.told.on, b = e.target.closest('[data-ctxtell]'); b.disabled = true;

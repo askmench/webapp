@@ -6171,3 +6171,6 @@ button.wsgrip::before { content: ""; position: absolute; left: 3px; top: 50%; wi
 .wdrop .wcnt svg, .wdrop .wcnt i { width: 9px; height: 9px; font-size: 9px; }
 .spvline { margin: 6px 0 10px; }
 .spvline .asxr { margin: 0 0 4px; }
+/* Context (apps/7723776.page.js): adding a fact about a user */
+.ctxfact { display: grid; gap: 6px; margin: 4px 0 12px; justify-items: start; }
+.ctxfact .hint { margin: 0; }

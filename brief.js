@@ -281,7 +281,7 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
     // they fit any asker; never off the record; never a user the member switched off in Context
     let toldKinds = K;
     { const already = Object.values(used).flatMap(list => list.map(x => x.id));
-      const got = await named({ me, p, text, skip, bare, already, drafted: draft ? (draft.users || []).map(N) : null, limits: ask.limits }).catch(e => { log('[context] what #' + (p.hashtag || p.id) + ' names could not be read: ' + String(e && e.message).slice(0, 160)); return null; });
+      const got = await named({ me, p, text, skip, bare, already, drafted: draft ? (draft.users || []).map(N) : null, limits: ask.limits, alone: ask.alone }).catch(e => { log('[context] what #' + (p.hashtag || p.id) + ' names could not be read: ' + String(e && e.message).slice(0, 160)); return null; });
       if (got && got.text) { parts.push(got.text); toldKinds = { ...K, context: got.kind }; if (got.list.length) used.context = got.list; } }
     // 6. the connections line (Shervin, 18 December 2026, 5:14 am): what its member has connected and what an AI may do
     // through each, a line a connection; the connections of a team the post names first. Not off the record

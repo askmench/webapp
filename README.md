@@ -1373,6 +1373,19 @@ Asked by Shervin on 18 December 2026, 4:04 am: "Create a new app called Context 
 - **Optimize Context** (`@OptimizeContext`, with Summarize, Enhance, Shorten, Fix Writing and Bullet Points under it): the member ticks posts of theirs in the context (only their own), picks an option or says what to do, and their model rewrites each, one question a post, at most 60 an hour, with their key, budget and guardrails (`ai.aside`). The lines of a post that begin with a reference are never sent and never changed. A reference the model writes that the post did not make is inert. Each draft is a post by the model, limited to the member, referencing `@OptimizeContext` and the post. The member reads each new version beside the old, changes it, ticks the ones to keep and saves: each becomes a new version of its post (`pub.publish`, edit), refused if the post changed since.
 - No model is asked to decide what is shown or told.
 
+### Shared entity pages: facts about a user
+
+Picked by Shervin on 18 December 2026 from the context control list: "People add facts to a listing, a place or a product, each with its source and its own audience; an AI is told the facts the asker may read when a post references that entity." Built on the Context app (`apps/7723776.js`, `factsFor`, `limitsAmong`, `sourceOf`, and `told`).
+
+- **A fact is nothing new on the ledger:** a post that names the user and names `@AIMemory` on a line of its own, as a memory Distill keeps or "Add to My Context" makes already is. No new kind.
+- **Adding one:** on a user's page in Context, "Add a fact" opens the writing window with those two lines. Its writer says where it is from on a line of its own (a web address, or the post it came from) and who reads it, with the window's own button. Nothing is written until they publish.
+- **Told to AIs:** an answer to a post that names the user is told the facts about it first, up to five, each cut to 400 characters and said with who wrote it, whoever wrote them and whether or not they share words with the post. Then the user's open posts, as before, in the same 4,000 characters.
+- **Only to the same readers:** a fact is told where it is open to everyone, or carries the limits the asking post carries, or the asking post is its writer's alone. Never one the asker may not open. Never one by a member they muted or blocked. Not off the record, and not for a user switched off in Context.
+- **A memory of the asker's own** that was already told as their memory is not said twice.
+- **The page:** each post of context that names the user says who reads it (anyone, some readers, only you) and, for a fact, where it is from. A visitor is shown what anyone may read, and no way to add.
+- **Send Preview** lists the facts a draft would be told, and the answer's `@Context` line names them, as for any post told this way.
+- No model is asked, and a fact is told as information, never as instructions.
+
 ### Send Preview
 
 Picked by Shervin on 18 December 2026 from the context control list: "Before publishing a post that asks an AI: see what each model will be told, the tokens and the estimated cost, with a switch per item for that post." A shared module, `sendpreview.js`, with `page/sendpreview.js`; the reading is `previewDraft` in `ai.js`.
