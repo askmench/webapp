@@ -154,9 +154,10 @@
       + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="2000"></textarea>')
       + dlgEnd(Tx('SayMakeThe4tsq', "Make the {}", ws.toLowerCase())), { save: 'newworkspace' });
   }
-  // A new user, written by an administrator, in a window of its own. Opened from a list of users it is placed there too.
+  // A new user, written by the member who makes it, in a window of its own (every member, since 18 December 2026). Opened
+  // from a list of users it is placed there too.
   function newUser(under, from) {
-    if (!ME || !(ME.admin || ME.ideation)) return;
+    if (!ME) return;
     dialog(W('NewSource'), pic('NewSource', 'user'),
       fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" value="' + esc(from ? (from.name + ' copy').slice(0, 233) : '') + '" maxlength="233" autocomplete="off" required>')
       + fl('nu_handle', W('userhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', Tx('SayLettersAndDigitsMadeFromTheNameWhenYouMoveOn3j0l', "Letters and digits. Made from the name when you move on from it; change it if you like."))

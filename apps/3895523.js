@@ -80,6 +80,7 @@ module.exports = ({ about, T }) => {
         lead: '',
         points: [
           point(Sx('SayAdministratorsAreNamedOnTheLedger', "Administrators are named on the ledger"), Sx('SayAnAdministratorIsAMemberWhoHoldsAndIsAnActiv51kh', "An administrator is a member who holds {} and is an active human. Who holds it is a link on the ledger, read again every minute, so taking the link back ends the rights within that minute.", h('SuperpowerOfIdeation'))),
+          point(Sx('SayEveryMemberMakesUsers', "Every member makes users"), Sx('SayAMemberWhoIsSignedInMakesAUserWithAsAPhotoOr4oyv', "A member who is signed in makes a user with {}, as a photo or a video sent with a post becomes a user already. Duplicate, which copies a user with its links to other users, stays with administrators.", called('NewSource'))),
           point(Sx('SayWhatActsByItselfHasNoMoreRightsThanItsMember', "What acts by itself has no more rights than its member"), Sx('SayALoopAnAIAgentAndAnAPIKeyDoOnlyWhatTheirMemb0osb', "A loop, an AI agent and an API key do only what their member may do. None of them opens the vault of credentials: its member opens one credential at a time, signed in.")),
           point(Sx('SayTakingBackAsksTwice', "Taking back asks twice"), Sx('SayRemovingAPostAUserOrALinkIsConfirmedInASecon8936', "Removing a post, a user or a link is confirmed in a second step, and what was removed stays on the ledger as a voided chain."))] },
       { id: 'addresses', title: Sx('SayAddressesAProgramCanAsk', "Addresses a program can ask"),

@@ -16,7 +16,9 @@
 //     profile    it stands for the member's own profile: shown under their own name, leading to their own page
 //     button     it is the big button under the menu, for a member (New Prompt)
 //     visitor    with button: the big button a visitor sees instead (Log in)
-//     admin      with button: a second button, for administrators (New User)
+//     admin      with button: the second button (New User), shown to every member who may open its app: every signed-in
+//                member, or only the holders of a superpower the ledger places the app under (until 18 December 2026,
+//                New User was under @SuperpowerOfIdeation)
 //     fold       it is the control that folds the menu to its icons
 //     foot       it is listed at the foot of the menu (Who to Follow)
 //     site       only on a site that follows it: a site adopts it by following it on the ledger, and a member's own
@@ -35,7 +37,7 @@ const N = Number, INCLUDE = 4230;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 
 const LIST = { handle: 'LeftMenu', name: 'Left Menu', cover: 'far fa-bars',
-  bio: 'The menu at the left of every page: its entries and its buttons, in order. What the link that places one says: nothing, it is in the menu of everyone who can open it; follow, of a member who follows it and of everyone on a site that follows it; no bar, left out of the bar at the bottom of a phone; profile, the member\'s own profile; button, the big button under the menu (with visitor, the one a visitor sees; with admin, an administrator\'s second one); fold, the control that folds the menu; foot, listed at its foot.' };
+  bio: 'The menu at the left of every page: its entries and its buttons, in order. What the link that places one says: nothing, it is in the menu of everyone who can open it; follow, of a member who follows it and of everyone on a site that follows it; no bar, left out of the bar at the bottom of a phone; profile, the member\'s own profile; button, the big button under the menu (with visitor, the one a visitor sees; with admin, the second one, for every member who may open its app); fold, the control that folds the menu; foot, listed at its foot.' };
 // The two entries that are no app: [the handle it is born with, name, cover, what it is]
 const OWN = [
   ['MyProfile', 'My Profile', 'far fa-user', 'Your own profile, as an entry of the left menu: it is shown there under your own name and leads to your own page.'],
@@ -273,4 +275,7 @@ async function setOrder(run, { domain, by, siteId, siteName, order, widgets, wid
   return made;
 }
 
-module.exports = { LIST, OWN, BASE, TAIL, REVALUE, ADOPT, SITE_MENUS, SITE_SPEC, MENU_TYPE, SITE_KIND, WIDGETS_FROM, spec, says, list, adopt, checklist, setChecklist, siteHolder, siteDefault, siteWidgets, setOrder };
+// What the list said of itself before 18 December 2026, when New User became every member's: changed only while the
+// ledger still reads exactly so (registry.reword).
+const REWORD = [[LIST.handle, LIST.bio.replace('with admin, the second one, for every member who may open its app);', "with admin, an administrator's second one);"), LIST.bio]];
+module.exports = { REWORD, LIST, OWN, BASE, TAIL, REVALUE, ADOPT, SITE_MENUS, SITE_SPEC, MENU_TYPE, SITE_KIND, WIDGETS_FROM, spec, says, list, adopt, checklist, setChecklist, siteHolder, siteDefault, siteWidgets, setOrder };

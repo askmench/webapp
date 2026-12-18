@@ -1722,7 +1722,7 @@ What the link that places an entry says (its value) decides whose menu it is in 
 | `follow` | is in the menu of a member who follows it, and of everyone on a site that follows it. Every other app that is a page of its own is listed this way (All Agents, Connectors, Feed, AI Usage and the rest), so the list holds every entry a menu can have |
 | `no bar` | changes nothing since 13 December 2026: the bar at the foot of a phone holds the whole menu and scrolls (until then it left the entry out of that bar, which showed six: Saved) |
 | `profile` | stands for the member's own profile (`@MyProfile`): shown under their own name, leading to their own page |
-| `button` | is the big button under the menu, for a member (`@NewPost`, born `@NewIdea`); with `visitor`, the one a visitor sees (`@login`); with `admin`, an administrator's second one (`@NewUser`, born `@NewSource`) |
+| `button` | is the big button under the menu, for a member (`@NewPost`, born `@NewIdea`); with `visitor`, the one a visitor sees (`@login`); with `admin`, the second one (`@NewUser`, born `@NewSource`), for every member who may open its app: every signed-in member since 18 December 2026, when Shervin took New User out from under `@SuperpowerOfIdeation` ("All the users should be able to upload files when they're posting, which means they should be able to add users"); an app the ledger places under a superpower is shown to its holders alone |
 | `fold` | is the control that folds the menu to its icons (`@FoldMenu`) |
 | `foot` | is listed at the foot of the menu (`@WhoToFollow`) |
 

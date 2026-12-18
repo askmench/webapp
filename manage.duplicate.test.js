@@ -1,4 +1,4 @@
-// manage.js, Duplicate for a user (Shervin, 16 December 2026, 4:04 am): the copy takes the original's links to other users
+// manage.js, a new user: who may make one (every member, 18 December 2026), and Duplicate for a user (Shervin, 16 December 2026, 4:04 am): the copy takes the original's links to other users
 // with their values, written by the administrator who duplicates (Shervin's choice, 16 December 2026); not its views, its email and phone, private values, or links to a
 // user that is gone. The ledger is stood in for: every query and every chain written is seen here.
 'use strict';
@@ -62,6 +62,15 @@ const waits = [(async () => {
   wrote.length = 0;
   const plain = await manage.createUser({ id: 3 }, { id: 2, ideation: true }, { name: 'New one' });
   assert.deepStrictEqual([plain.copied, wrote.filter(w => w.type).length], [undefined, 0]);
+  n++;
+
+  // who makes a user (Shervin, 18 December 2026, 2:29 am): any member while the ledger keeps New User under no superpower
+  // (the server says so as `makesUsers`), written as that member; otherwise only the holders of Ideation, as before
+  wrote.length = 0;
+  const member = await manage.createUser({ id: 3 }, { id: 4, makesUsers: true }, { name: 'Made by a member' });
+  assert.deepStrictEqual([member.ok, wrote.filter(w => w.user).map(w => w.by)], [true, [4]]);
+  await assert.rejects(manage.createUser({ id: 3 }, { id: 4 }, { name: 'Not while it is kept' }), e => e instanceof Say);
+  await assert.rejects(manage.createUser({ id: 3 }, { id: 4, makesUsers: true }, { name: 'Ana copy', copyOf: 'ana' }), e => e instanceof Say, 'Duplicate stays with administrators');
   n++;
 })().catch(e => { console.error(e); process.exitCode = 1; })];
 Promise.all(waits).then(() => { if (!process.exitCode) console.log('manage, duplicate a user: ' + n + ' tests passed'); });

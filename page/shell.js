@@ -261,12 +261,14 @@
     $('postbtn').title = ME ? bigName + ' (N)' : '';      // the key that does the same
     $('postbtn').hidden = (!ME && name === 'login') || (ledgers && !big);      // a ledger that lists the menu and no button has none
     document.body.classList.toggle('bare', name === 'login' && !ME);      // the sign-in page stands alone: no menu, no tabs
-    let ub = $('userbtn');                                   // an administrator's second button: a new user, in a window
-    // the New User button is for a member who holds the superpower of Ideation (placed under or following @SuperpowerOfIdeation;
-    // Shervin, 12 December): everyone else has New Post alone
-    if (ME && ME.ideation && !ub) { ub = document.createElement('button'); ub.type = 'button'; ub.id = 'userbtn'; ub.className = 'btn line big'; ub.setAttribute('data-newuser', ''); $('postbtn').after(ub); }
+    let ub = $('userbtn');                                   // the second button: a new user, in a window
+    // The New User button is every signed-in member's (Shervin, 18 December 2026, 2:29 am: "All the users should be able to
+    // upload files when they're posting, which means they should be able to add users"). It was for holders of the
+    // superpower of Ideation from 12 December: an app the ledger places under a superpower is still its holders' alone.
     const second = ledgers ? button('admin') : null, secondName = second ? second.name : W('NewSource');
-    if (ub) { ub.hidden = !(ME && ME.ideation) || (ledgers && !second); ub.innerHTML = (second ? coverIcon(second.cover, 'user') : pic('NewSource', 'user')) + '<span>' + esc(secondName) + '</span>'; ub.setAttribute('aria-label', secondName); ub.title = secondName + ' (U)'; }          // on the sign-in page itself the button would lead nowhere new
+    const makes = !!ME && (!second || !second.gated || !!ME.ideation);
+    if (makes && !ub) { ub = document.createElement('button'); ub.type = 'button'; ub.id = 'userbtn'; ub.className = 'btn line big'; ub.setAttribute('data-newuser', ''); $('postbtn').after(ub); }
+    if (ub) { ub.hidden = !makes || (ledgers && !second); ub.innerHTML = (second ? coverIcon(second.cover, 'user') : pic('NewSource', 'user')) + '<span>' + esc(secondName) + '</span>'; ub.setAttribute('aria-label', secondName); ub.title = secondName + ' (U)'; }          // on the sign-in page itself the button would lead nowhere new
     for (const el of [$('brand'), $('mbrand')]) {            // every site wears its own name and logo
       el.innerHTML = avatar({ cover: SITE.logo, name: SITE.name }, 'b') + '<span>' + esc(SITE.name) + '</span>';
       el.classList.toggle('long', String(SITE.name).length > (el.id === 'brand' ? 9 : 11));      // in the menu, a tenth narrower since 13 December, a name of ten letters is set smaller too, so it stays on one line (Atlas Camp)

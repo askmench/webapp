@@ -158,7 +158,7 @@
       const box = $('xq');
       if (box) { box.focus(); box.select(); } else go(urlOf('explore'));
     } else if (bare && e.key === '/') { e.preventDefault(); if (route()[0] !== 'apps') go(urlOf('apps')); }
-    // N: a new post, for anyone signed in. U: a new user, for an administrator. Each does what its button in the menu does (Shervin, 9 December)
+    // N: a new post, for anyone signed in. U: a new user, where the New User button is shown (every member since 18 December 2026). Each does what its button in the menu does (Shervin, 9 December)
     else if (bare && !e.repeat && !document.activeElement.isContentEditable && ME && e.key.toLowerCase() === 'n') { e.preventDefault(); composer(); }
-    else if (bare && !e.repeat && !document.activeElement.isContentEditable && ME && ME.ideation && e.key.toLowerCase() === 'u') { e.preventDefault(); newUser(null); }
+    else if (bare && !e.repeat && !document.activeElement.isContentEditable && ME && $('userbtn') && !$('userbtn').hidden && e.key.toLowerCase() === 'u') { e.preventDefault(); newUser(null); }
   });

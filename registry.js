@@ -1177,7 +1177,10 @@ const PLACE = [...KINDED, ...PRIVATE, ...DONE_STATES, ...['Listings', 'Reservati
   // users under @LeftMenuWidgets alone and were on no shelf). Each still opens at its address, which is where its widget's
   // title leads; Saved stays in the menu, where the ledger's own list has it. Unlinked on the ledger, one is on the shelf again.
   ['HiddenApp', 'AIChats', 'Shervin'], ['HiddenApp', 'RecentlyCreated', 'Shervin'], ['HiddenApp', 'WhoToFollow', 'Shervin'], ['HiddenApp', 'saved', 'Shervin'], ['HiddenApp', 'AIUsage', 'Shervin'],      // (AI Usage left the list again on 15 December, renamed AI Settings: server.js)
-  ['apps', 'NewSource', 'Shervin'], ['RequireMemberApps', 'NewSource', 'Shervin'], ['InputsNothing', 'NewSource', 'Shervin'], ['SuperpowerOfIdeation', 'NewSource', 'Shervin'],
+  // New User (@NewSource) was placed under @SuperpowerOfIdeation as well until 18 December 2026 (Shervin, 2:29 am: "All the
+  // users should be able to upload files when they're posting, which means they should be able to add users"): it is the
+  // window of every member now, still under @RequireMemberApps, and taken off the superpower once (UNLIST, below).
+  ['apps', 'NewSource', 'Shervin'], ['RequireMemberApps', 'NewSource', 'Shervin'], ['InputsNothing', 'NewSource', 'Shervin'],
   ['apps', 'IdeaEditor', 'Shervin'], ['apps', 'SourceEditor', 'Shervin'],
   ['chaintype', 'AppViewed', 'Shervin'], ['Follows', 'AppViewed', 'Shervin'], ['HiddenTransaction', 'AppViewed', 'Shervin'],
   ['apps', 'AllModels', 'Shervin'], ['InputsNothing', 'AllModels', 'Shervin'],      // the index of every model: a page of its own, open to everyone (9 December, 11:09 pm)
@@ -1501,6 +1504,8 @@ REWORD.push(      // no project is in use any more, and a group of tasks is a ta
 REWORD.push(      // the windows that write a post or a user are apps (Shervin, 12 December 2026): each says what it is, not which button opens it
   ['NewIdea', 'The button that opens the window to write a post.', 'The window a post is written in: its words, the users and posts it references, and who may read it. A reply is written here too.'],
   ['NewSource', 'The button that creates a user.', 'The window a new user is made in: its name, its handle, its picture and what it is. For members who hold the superpower of Ideation.']);
+REWORD.push(      // New User for every member (Shervin, 18 December 2026, 2:29 am)
+  ['NewSource', 'The window a new user is made in: its name, its handle, its picture and what it is. For members who hold the superpower of Ideation.', 'The window a new user is made in: its name, its handle, its picture and what it is. For every member who is signed in.']);
 REWORD.push(      // every run of a loop is a view, written by who started it (Shervin, 11 December 2026)
   ['LoopRun', 'One run of a loop: a link at the post, written as its writer when its time came, that says who was asked. One of the hidden types.', 'One run of a loop, as a view of its post. Who wrote it is who started that run: Loops when its time came, or the member who ran it by hand. A blank one looked and found nothing to add or change; otherwise its value says what was added or changed, or why the run was not done. One of the hidden types.']);
 REWORD.push(
@@ -1810,17 +1815,23 @@ const UNLIST = [['apps', ['memory', 'CacheAppSeconds', 'CronJobs', 'SyncPosts', 
   // (PLACE): signing out is still logged as a view of its app, and what the agents write in the background still names theirs.
   ['apps', ['slide', 'TimeLimit', 'ResetDiscoveries', 'Contacts', 'SourceSearchReplace', 'Reports', 'Communities', 'EmailImporter', 'ReceivedSMS', 'PaypalWebhook', 'NotificationLevel',
     'MonthlyTokens', 'FlattenTree', 'DiscoveryTreeInfo', 'IdeaOrphaned', 'SourceOrphaned'], 'Shervin'],
-  ['FeaturedApps', ['AllAIAgents'], 'Shervin']];      // hidden, so no longer featured on the shelf
+  ['FeaturedApps', ['AllAIAgents'], 'Shervin'],      // hidden, so no longer featured on the shelf
+  // New User for every member (Shervin, 18 December 2026, 2:29 am; see PLACE): its placement under the superpower is taken
+  // back once. A placement written after he asked stands: the ledger's later word.
+  ['SuperpowerOfIdeation', ['NewSource'], 'Shervin', '2026-12-18T09:29:00Z']];
+// [list, handles, who asked, before]: with `before`, only a placement written before that time is taken off, so it is
+// done once, and the list may hold the user again afterwards.
 async function unlist(pool, { domain, creator, lists = UNLIST, log = () => {} }) {
   const made = [];
-  for (const [list, handles, by] of lists) {
+  for (const [list, handles, by, before] of lists) {
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
     try {
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(64167)');
       const [who] = by ? await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [by]) : [];
       const rows = await run(`SELECT l.id, u.handle FROM mench.links l JOIN mench.users g ON g.id = l.user_in JOIN mench.users u ON u.id = l.user_out
-        WHERE ${BORN('g')} = lower($1) AND ${BORN('u')} = ANY($2) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id`, [list, handles.map(h => h.toLowerCase()), INCLUDE]);
+        WHERE ${BORN('g')} = lower($1) AND ${BORN('u')} = ANY($2) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL
+          AND ($4::timestamptz IS NULL OR EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = l.id AND c.time < $4::timestamptz)) ORDER BY l.id`, [list, handles.map(h => h.toLowerCase()), INCLUDE, before || null]);
       for (const r of rows) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [domain, who ? Number(who.id) : creator, VOID, r.id]);
       await client.query('COMMIT');
       if (rows.length) { made.push(...rows.map(r => r.handle)); log(rows.map(r => '@' + r.handle).join(', ') + ' taken off @' + list + (who ? ', as @' + by : '')); }

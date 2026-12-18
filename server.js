@@ -1785,6 +1785,12 @@ async function appearanceOf(uid) {
     AND ${born.BORN('o')} IN ('appearancelight', 'appearancedark', 'appearancedevice') ORDER BY l.id DESC LIMIT 1`, [uid, [pub.INCLUDE, 41011]]);
   return r ? (r.b === 'appearancelight' ? 'light' : r.b === 'appearancedark' ? 'dark' : '') : '';
 }
+// Whether the ledger keeps an app (by the handle it was born with) under a superpower: then only its holders open it.
+// An app the ledger does not hold counts as kept, so nothing opens by default.
+async function underPower(app) {
+  const id = Number(await born.idOf(q, app).catch(() => 0)) || 0;
+  return !id || (await q(`SELECT 1 FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = $1 AND x.type = $2 AND x.post_in IS NULL AND x.post_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' LIMIT 1`, [id, pub.INCLUDE])).length > 0;
+}
 const gateMemo = { key: '', data: null };
 async function gates() {
   const key = await pulse();
@@ -6062,7 +6068,7 @@ async function start() {
     await registry.rehandle(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).then(made => { if (made.length) { beat.at = 0; menuMemo.clear(); } }).catch(e => console.error('[registry] a handle was not given: ' + e.message));
     await registry.describe(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a description was not written: ' + e.message));
     // descriptions the code wrote and has since changed (a review's ratings are from 1 to 10 now): brought up to date where nobody changed them on the ledger
-    await registry.reword(pool, { domain: HOME.id, creator: HOME.id, said: [...registry.REWORD, ...require('./apps/3900164.pmsmodel').REWORD, ...require('./apps/3900164.connectors').REWORD, ...fontsOf.REWORD, ...require('./apps/3904955').REWORD, ...require('./harness').REWORD], log: line => console.log('[registry] ' + line.slice(0, 300)) })
+    await registry.reword(pool, { domain: HOME.id, creator: HOME.id, said: [...registry.REWORD, ...require('./apps/3900164.pmsmodel').REWORD, ...require('./apps/3900164.connectors').REWORD, ...fontsOf.REWORD, ...require('./apps/3904955').REWORD, ...require('./harness').REWORD, ...require('./leftmenu').REWORD], log: line => console.log('[registry] ' + line.slice(0, 300)) })
       .then(made => { if (made.length) beat.at = 0; }, e => console.error('[registry] a description was not brought up to date: ' + e.message));
     await registry.arrange(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not put in order: ' + e.message));
     await registry.place(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
@@ -7419,7 +7425,7 @@ http.createServer(async (req, res) => {
           const [, , , what, id, verb] = url.split('/');
           if (!me.admin && !mayEdit(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later") });
           try {
-            const done = what === 'user' && !id ? await manage.createUser(site, { ...me, ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) }, body)      // the superpower of Ideation makes users (placing one under another is still an administrator's)
+            const done = what === 'user' && !id ? await manage.createUser(site, { ...me, ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), makesUsers: !(await underPower('NewSource')) }, body)      // every member makes users while the ledger keeps New User under no superpower (Shervin, 18 December 2026); placing one under another is still an administrator's
               : what === 'user' && id && !verb ? await manage.saveUser(site, me, id, body)
               : what === 'user' && verb === 'remove' ? await manage.removeUser(site, me, id, body)
               : what === 'post' && verb === 'remove' ? await manage.removePost(site, me, id, body)

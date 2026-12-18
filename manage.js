@@ -143,10 +143,14 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     return out;
   }
 
-  // A new user, written by an administrator: a name, and a handle, cover and description if they are given. With no handle
-  // one is made from the name. `under` places it at once above or under another user, as the box on a profile does.
+  // A new user, written by the member who makes it: a name, and a handle, cover and description if they are given. With no
+  // handle one is made from the name. `under` places it at once above or under another user, as the box on a profile does.
+  // Who may: every signed-in member, while the ledger keeps New User (@NewSource) under no superpower (`makesUsers`, read
+  // by the server; Shervin, 18 December 2026, 2:29 am: "All the users should be able to upload files when they're
+  // posting, which means they should be able to add users"), as an upload already makes a user of its file. Placed back
+  // under the superpower, it is its holders' again, as from 12 December.
   async function createUser(site, me, body) {
-    if (!me || !me.ideation) admin(me);                     // a member who holds the superpower of Ideation makes users, as an administrator does (Shervin, 12 December)
+    if (!me || !(me.ideation || me.makesUsers)) admin(me);
     const copyOf = String(body.copyOf ?? '').trim().replace(/^@/, '');
     if (copyOf) admin(me);                                  // a copy carries other members' links (their follows): an administrator's, as Duplicate is
     const views = copyOf ? new Set(((await pub.types(q)).kinds.find(k => k.key === 'views') || { types: [] }).types.map(t => N(t.id))) : null;
