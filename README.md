@@ -1715,6 +1715,7 @@ Every property Genie is on for, one calendar each, side by side (Shervin, 13 Dec
 - **Each confirmed reservation is a bar** from its check-in to its check-out. Green: the guest is staying now. Blue: still to come. Gray: checked out. A cancelled, declined or expired one is not drawn.
 - **Pressed, a bar opens the reservation**: its dates, property, status and every field its profile holds, with its shortcuts: the guest's chat (the newest conversation brought in that names the reservation, or else its guest; `apps/3541686.js about()` looks only among the conversations the member reads), the property's window, the guest's window, the editor and Duplicate.
 - **Its number** in the menu is the guests staying now: confirmed reservations of Genie properties checked in on or before the member's today and leaving after it.
+- **The same calendar in three places** (Shervin, 18 December 2026, 5:55 am): under its own name; in Calendar as the tab Multi Calendar beside My Calendar (`/calendar?tab=multi`; the tabs are the users under `@CalendarKinds`, shown to a member with a property Genie is on for, which `GET /api/calendar` says as `multi`); and in Reservations as a view beside the list (`/reservations?view=multi`; Reservations opens on the list). One piece of code draws all three (`mcView`, `mcBox` in `apps/7664904.page.js`).
 
 `GET /api/multicalendar?from=YYYY-MM-DD&days=30` the calendar (`portfolio.reservations` with `view: 'calendar'`); `GET /api/reservations/one?booking=<handle>` one reservation, now with `chats: [{ tag, time, names, done }]`.
 

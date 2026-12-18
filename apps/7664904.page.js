@@ -8,16 +8,20 @@
   const mc = { from: '', days: 30, shut: new Set(), last: null, seq: 0 };
   const mcFrom = () => mc.from || pfShift(pfToday(), -3), mcQuery = () => 'from=' + encodeURIComponent(mcFrom()) + '&days=' + mc.days;
   const mcKey = () => '<p class="mckey" aria-label="' + Hx('SayWhatTheColorsSay', "What the colors say") + '"><span class="pfbar2 now"><span>' + Hx('SayStayingNow', "Staying now") + '</span></span><span class="pfbar2 ahead"><span>' + Hx('SayStillToCome', "Still to come") + '</span></span><span class="pfbar2 past"><span>' + Hx('SayCheckedOut', "Checked out") + '</span></span></p>';
-  views.multicalendar = async () => {
-    document.title = W('MultiCalendar') + ' | ' + SITE.name;
+  views.multicalendar = async () => { document.title = W('MultiCalendar') + ' | ' + SITE.name; return mcView('MultiCalendar', 'multicalendar', ''); };
+  // The same calendar wherever it is shown (Shervin, 18 December 2026, 5:55 am: "The same Multi Calendar app can load in the
+  // Calendar app, also in the Reservations app"): under its own name, under Calendar's as a tab, and in Reservations as a view.
+  // `handle` and `view` are the app it is shown in; `tabs` is what that app puts between its name and the calendar.
+  const mcBox = inner => '<div class="pf mcal">' + mcKey() + '<div id="mcout">' + inner + '</div></div>';
+  async function mcView(handle, view, tabs) {
     if (!ME) return signInFirst();
     const r = await get('/api/multicalendar?' + mcQuery());
-    if (r && r.loading) return pfLoading('MultiCalendar', 'multicalendar', r);
-    if (!r || r.none) return pfNone('MultiCalendar');
-    if (!r.ok) return appHead('MultiCalendar') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), r.error || '');
+    if (r && r.loading) return pfLoading(handle, view, r);
+    if (!r || r.none) return pfNone(handle);
+    if (!r.ok) return appHead(handle) + tabs + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), r.error || '');
     mc.last = r;
-    return appHead('MultiCalendar') + '<div class="pf mcal">' + mcKey() + '<div id="mcout">' + pfCal(r, mc, 'mc') + '</div></div>';
-  };
+    return appHead(handle) + tabs + mcBox(pfCal(r, mc, 'mc'));
+  }
   async function mcLoad() {
     const seq = ++mc.seq, r = await ask('/api/multicalendar?' + mcQuery());
     if (seq !== mc.seq || !r || !$('mcout')) return;

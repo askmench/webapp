@@ -138,7 +138,7 @@
   document.addEventListener('submit', e => { if (e.target.id === 'pfrf') { e.preventDefault(); pfResLoad(false); } });
   document.addEventListener('click', e => {
     const v = e.target.closest('[data-pfrview]'), more = e.target.closest('[data-pfrmore]'), book = e.target.closest('[data-pfbook]'), shift = e.target.closest('[data-pfrshift]'), today = e.target.closest('[data-pfrtoday]'), clear = e.target.closest('[data-pfrclear]'), quick = e.target.closest('[data-pfrquick]'), edit = e.target.closest('[data-pfredit]'), drop = e.target.closest('[data-pfrdrop]');
-    if (v) { pf.r.view = v.dataset.pfrview; return pfResRedraw(); }
+    if (v) { pf.r.view = v.dataset.pfrview; history.replaceState(null, '', urlOf('reservations') + (pf.r.view === 'multi' ? '?view=multi' : '')); return pfResRedraw(); }
     if (more) { more.disabled = true; return pfResLoad(true); }
     if (book) return pfBookOpen(book.dataset.pfbook);
     if (shift) { pf.r.from = pfShift(pf.r.from || pfToday(), Number(shift.dataset.pfrshift) * Math.max(7, Math.round(pf.r.days / 2))); return pfResLoad(false); }

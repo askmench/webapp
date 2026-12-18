@@ -3066,7 +3066,7 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pfbar2.now:hover { background: color-mix(in srgb, var(--green) 30%, var(--bg)); }
 .pfbar2.past { background: color-mix(in srgb, var(--muted) 14%, var(--bg)); box-shadow: inset 3px 0 0 color-mix(in srgb, var(--muted) 60%, var(--bg)); color: var(--muted); }
 .pfbar2.past:hover { background: color-mix(in srgb, var(--muted) 22%, var(--bg)); }
-.mckey { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.mckey { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 16px 12px; }
 .mckey .pfbar2 { position: static; display: inline-flex; align-items: center; height: 24px; cursor: default; }
 .pfbar2 span { display: block; overflow: hidden; text-overflow: ellipsis; }
 .pfcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; list-style: none; margin: 0; padding: 12px 16px; }
@@ -4146,6 +4146,10 @@ dialog.sheet.choose .col { display: grid; gap: 10px; margin-top: 18px; } dialog.
 
 /* Calendar (13 December, 2:34 pm): upcoming, past or all, each with its number */
 .cshow { border-bottom: 1px solid var(--line); }
+/* My Calendar and Multi Calendar, Calendar's two tabs; and Multi Calendar as a view of Reservations (18 December, 5:55 am) */
+.ckinds { border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+.pfrow .pffind[hidden] { display: none; }
+.pfrow .pffind[hidden] + .pfchips { margin-right: auto; }
 
 /* ---------- the Left Menu Editor (Shervin, 13 December 2026) ----------
    1:44 pm: everything in the menu in short rows. 2:49 pm: what is in the menu beside what can be added, the search on

@@ -1835,6 +1835,9 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     }
     // Multi Calendar (Shervin, 13 December, 7:23 pm): the guests staying now, checked in on or before today and leaving after it,
     // in a confirmed reservation of a listing Genie is on for
+    // the listings Genie is on for, among those this member reads: with one, Calendar and Reservations offer Multi Calendar
+    // (Shervin, 18 December 2026, 5:55 am). null while the listings are still being read
+    if (what === 'genie') { if (!(await ensure(st, ['listings'], 2500))) return null; return (await genieOf(st)).size; }
     if (what === 'staying') {
       if (!(await ensure(st, ['listings', 'bookings'], 3000))) return null;
       const today = day(opts.day) || vancouverDay(), live = liveOf(st, await genieOf(st));

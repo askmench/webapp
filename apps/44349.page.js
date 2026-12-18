@@ -6,6 +6,9 @@
     if (!ME) return signInFirst();
     document.title = W('calendar') + ' | ' + SITE.name;
     const sp = new URLSearchParams(location.search), today = ymd(new Date());
+    // My Calendar and Multi Calendar (Shervin, 18 December 2026, 5:55 am): two tabs, for a member with a property Genie is on
+    // for. The tabs are the users under @CalendarKinds, in their followers' order, by their own names.
+    if (sp.get('tab') === 'multi') return mcView('calendar', 'calendar', calKinds('MultiCalendar'));
     // Upcoming, past or all (Shervin, 13 December, 2:34 pm), and since 14 December, 4:54 pm, every event is drawn whichever
     // is chosen: what the choice leaves aside is light gray (or left out, as the member's settings say). The number on each
     // choice is how many events it holds; Upcoming's is the number beside Calendar in the left menu.
@@ -91,10 +94,13 @@
     const views_ = '<span class="cviews" role="group" aria-label="' + esc(W('CalendarViews')) + '">' + inOrder('CalendarViews', VIEWS, x => x[1]).map(([v, h]) => '<a data-keep class="pfchip' + (view === v ? ' on' : '') + '" href="' + esc(at({ v, d: focus })) + '"' + (view === v ? ' aria-current="page"' : '') + '>' + esc(W(h)) + '</a>').join('') + '</span>';
     const nav = '<span class="cnav"><a class="btn line small" data-keep href="' + esc(at({ d: step(-1) })) + '" aria-label="' + Hx('SayEarlier', "Earlier") + '">' + icon('chevron-left') + '</a><a class="btn line small" data-keep href="' + esc(at({ d: today })) + '">' + Hx('SayToday', "Today") + '</a><a class="btn line small" data-keep href="' + esc(at({ d: step(1) })) + '" aria-label="' + Hx('SayLater', "Later") + '">' + icon('chevron-right') + '</a>'
       + '<button type="button" class="btn line small" data-calset aria-expanded="' + !!cal.open + '" aria-label="' + esc(W('CalendarSettings')) + '" title="' + esc(W('CalendarSettings')) + '">' + icon('gear') + '</button></span>';
-    return appHead('calendar', nav) + shows + (cal.open ? calSettings() : '') + '<div class="cbar"><h2 class="ctitle">' + esc(title) + '</h2>' + views_ + '</div>' + body;
+    if (r.multi !== undefined) cal.multi = !!r.multi;
+    return appHead('calendar', nav) + (cal.multi ? calKinds('MyCalendar') : '') + shows + (cal.open ? calSettings() : '') + '<div class="cbar"><h2 class="ctitle">' + esc(title) + '</h2>' + views_ + '</div>' + body;
   };
   // the member's calendar settings: each setting under @CalendarSettings, its choices under it, in their followers' order
-  const cal = { set: null, open: false };
+  const cal = { set: null, open: false, multi: false };
+  const calKinds = on => '<nav class="tabs ckinds" aria-label="' + esc(W('CalendarKinds')) + '">' + inOrder('CalendarKinds', [['MyCalendar', urlOf('calendar')], ['MultiCalendar', urlOf('calendar') + '?tab=multi']], x => x[0])
+    .map(([h, href]) => '<a href="' + esc(href) + '"' + (on === h ? ' aria-current="page"' : '') + '><span>' + esc(W(h)) + '</span></a>').join('') + '</nav>';
   const CAL_SETTINGS = [['CalendarWeekStarts', ['CalendarWeekStartsSunday', 'CalendarWeekStartsMonday', 'CalendarWeekStartsSaturday']], ['CalendarOpensOn', ['CalendarOpensMonth', 'CalendarOpensWeek', 'CalendarOpensDay']],
     ['CalendarTimeFormat', ['CalendarTime12Hour', 'CalendarTime24Hour']], ['CalendarWeekends', ['CalendarWeekendsShown', 'CalendarWeekendsHidden']], ['CalendarDayStartsAt', ['CalendarDayFromMidnight', 'CalendarDayFrom6', 'CalendarDayFrom7', 'CalendarDayFrom8', 'CalendarDayFrom9']],
     ['CalendarPastEvents', ['CalendarPastGray', 'CalendarPastHidden']], ['CalendarWrittenPosts', ['CalendarWrittenShown', 'CalendarWrittenHidden']], ['CalendarWeekNumbers', ['CalendarWeekNumbersHidden', 'CalendarWeekNumbersShown']]];

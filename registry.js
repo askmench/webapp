@@ -520,6 +520,11 @@ WANT.push(
   { handle: 'CalendarUpcoming', name: 'Upcoming', cover: 'far fa-forward', by: 'Shervin', bio: 'The events still to come, and today\'s.', under: [['CalendarShow', 1]] },
   { handle: 'CalendarPast', name: 'Past', cover: 'far fa-backward', by: 'Shervin', bio: 'The events that have gone by.', under: [['CalendarShow', 2]] },
   { handle: 'CalendarAll', name: 'All', cover: 'far fa-calendar', by: 'Shervin', bio: 'Every event, gone by and to come.', under: [['CalendarShow', 3]] },
+  // Shervin, 18 December 2026, 5:55 am: "show a new tab under the Calendar app, which differentiates between My Calendar and
+  // Multi Calendar". The two calendars Calendar holds, for a member with a property Genie is on for: their own, and the
+  // Multi Calendar app (placed here too, below), in this list's order.
+  { handle: 'CalendarKinds', name: 'Which calendar', cover: 'far fa-calendars', by: 'Shervin', bio: 'The calendars Calendar holds: your own, and Multi Calendar where Genie is on for a property you read.', under: [['calendar', 4]] },
+  { handle: 'MyCalendar', name: 'My Calendar', cover: 'far fa-calendar-user', by: 'Shervin', bio: 'Every date on the ledger that bears on you: your tasks, the dates your posts carry, the days you wrote.', under: [['CalendarKinds', 1]] },
   { handle: 'LoopViewKinds', name: 'Which views to show', cover: 'far fa-filter', by: 'Shervin', bio: 'The filters of a loop\'s views in Loops: what each run of it came to.', under: [['Loops', 8]] },
   { handle: 'LoopViewsAll', name: 'All', cover: 'far fa-list', by: 'Shervin', bio: 'Every run of the loop.', under: [['LoopViewKinds', 1]] },
   { handle: 'LoopViewsSaid', name: 'Said something', cover: 'far fa-comment', by: 'Shervin', bio: 'The runs that said something: what they added or changed, or why they were not done.', under: [['LoopViewKinds', 2]] },
@@ -1175,6 +1180,7 @@ const PLACE = [...KINDED, ...PRIVATE, ...DONE_STATES, ...['Listings', 'Reservati
   // menu. Hidden, each is still an app and what is written in it still says so. (New Post was born @NewIdea, New User
   // @NewSource, Discovery Tree @tree.)
   ['HiddenApp', 'Profile', 'Shervin'], ['HiddenApp', 'tree', 'Shervin'], ['HiddenApp', 'NewIdea', 'Shervin'], ['HiddenApp', 'NewSource', 'Shervin'],
+  ['CalendarKinds', 'MultiCalendar', 'Shervin'],      // Multi Calendar as a tab of Calendar, after My Calendar (Shervin, 18 December 2026, 5:55 am)
   ['HiddenApp', 'Expenses', 'Shervin'],      // folded into Payroll's Reimbursements (Shervin, 16 December 2026, 4:29 am); /expenses opens them      // off the App Store's shelf, and still apps (12 December, 4:43 pm)      // the one report the store listed with no superpower: every report reads the whole ledger (12 December, 3:48 pm)
   // Shervin, 13 December 2026, 3:54 pm: "All the left menu widgets should be hidden as apps and not shown in the App Store."
   // The five widgets that are apps (the other four, Trending Posts, My Tasks Due, Recently Viewed and Upcoming Events, are
