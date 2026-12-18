@@ -141,7 +141,7 @@ test('wired as the rules ask: no key or loop, the post\'s readers kept, brief.js
   assert.ok(!/UPDATE |DELETE /.test(own));
   assert.ok(/if \(url === '\/api\/context'\) \{[^\n]*\n\s*if \(!me \|\| me\.viaKey \|\| me\.viaLoop\)/.test(srv), 'the route is open to a key or a loop');
   assert.ok(srv.includes("usersContext: o => contextApp.told(o)") && read('ai.js').includes('named: o => usersContext(o)'));
-  assert.ok(/const got = await named\(\{ me, p, text, skip, bare, already \}\)/.test(br), 'brief.js does not pass off the record on');
+  assert.ok(/const got = await named\(\{ me, p, text, skip, bare, already[,}]/.test(br), 'brief.js does not pass off the record on');      // (then, for a draft, the users its words name: Send Preview)
   assert.ok(srv.includes("context: ['live', 'self',") && read('page/start.js').includes("context: 'Context'") && JSON.parse(read('page/order.json')).includes('apps/7723776.page.js'));
   assert.ok(/OPEN\('l\.post_in'\)/.test(own) && /x\.type = ANY\(\$LIMITS/.test(own), 'the open posts are those with no limit');
 });

@@ -5685,3 +5685,18 @@ dialog.cxtdlg .fl small { display: block; }
   .ctx .cxtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ctxgo .btn:last-child { margin-left: 0; }
 }
+/* Send Preview (page/sendpreview.js): the line under the words of the writing window, and its window */
+.spvgo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 8px 0 0; font-size: .9em; }
+.spvgo .linkish { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.spvt { margin: 16px 0 6px; font-size: .95em; }
+.spvl, .spvp, .spvh { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
+.spvm { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line, #e3e3e3); border-radius: 10px; }
+.spvm.off { opacity: .85; }
+.spvn, .spvc { display: grid; gap: 2px; min-width: 0; }
+.spvc { text-align: right; font-size: .9em; }
+.spvc.warn { text-align: left; max-width: 340px; }
+.spvp li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 2px; border-bottom: 1px solid var(--line, #e3e3e3); }
+.spvp li.sum { border-bottom: 0; }
+.spvh li { font-size: .92em; }
+.spvoff { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0; }
+@media (max-width: 560px) { .spvm { grid-template-columns: auto 1fr; } .spvc { grid-column: 1 / -1; text-align: left; } }

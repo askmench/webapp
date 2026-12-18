@@ -1360,6 +1360,22 @@ Asked by Shervin on 18 December 2026, 4:04 am: "Create a new app called Context 
 - **Optimize Context** (`@OptimizeContext`, with Summarize, Enhance, Shorten, Fix Writing and Bullet Points under it): the member ticks posts of theirs in the context (only their own), picks an option or says what to do, and their model rewrites each, one question a post, at most 60 an hour, with their key, budget and guardrails (`ai.aside`). The lines of a post that begin with a reference are never sent and never changed. A reference the model writes that the post did not make is inert. Each draft is a post by the model, limited to the member, referencing `@OptimizeContext` and the post. The member reads each new version beside the old, changes it, ticks the ones to keep and saves: each becomes a new version of its post (`pub.publish`, edit), refused if the post changed since.
 - No model is asked to decide what is shown or told.
 
+### Send Preview
+
+Picked by Shervin on 18 December 2026 from the context control list: "Before publishing a post that asks an AI: see what each model will be told, the tokens and the estimated cost, with a switch per item for that post." A shared module, `sendpreview.js`, with `page/sendpreview.js`; the reading is `previewDraft` in `ai.js`.
+
+- **Where:** in the writing window, a line under the words once the post references something or is a reply. Its window opens over the writing window, which stays open.
+- **Who answers:** chosen as publishing chooses for a post written signed in on the site. The AI apps and versions the post references, every app where it asks for all, the member's Default AI, the model `@Auto` would choose, an agent of theirs, and the AI whose post it replies to. Then what the member's own rules hold back: a spent budget, the most models for one post, a limit on an app or a model, the most one answer may cost, a word they never send. An app the post names that is not connected is said not to be asked.
+- **Not costed:** a team, a workflow and a ranking choose their models as they run. The window says the post sets them off and lists no model for it. A picture, a video, a batch, a review and the sandbox are named as not counted.
+- **What each is sent:** the protocol's rules, the post, the agent's role and notebook, Thread Memory, the conversation above a reply, the posts it leads to, what it shows, the users and posts found near its words, and the member's context. Each with its size.
+- **Sizes and cost:** a token is four characters, as everywhere on Mench. The cost is that count at the list price the ledger holds for the model, with an answer taken at its longest (`route.estimate`, `route.costOf`). A model with no list price says so. What an answer did cost is on the answer.
+- **A switch per item, for that post:** a post of the member's own context (theirs, saved, from a pack) has a switch. Off, it is left out of this one post. The page keeps the ids with the draft and sends them as `without` when the post is published; the server writes them before any AI is asked.
+- **On the ledger:** `@SendPreview`, the feature, under Assemble Context, so About lists it. `@AIContextLeftOut`, a hidden view from the member at the post of context, its number the post it is left out for (`brief.leftOutFor`). It is not a reference in the post: a post that named what it leaves out would publish the names of its writer's memories.
+- **Off the Record** is offered in the window as the way to tell one post none of the member's own context at once.
+- **Nearby posts:** what a member switched off in Context Hub, or left out of a post, is no longer named among the posts Mench finds near a post either. Until this day an open memory could still reach a model by its title there.
+- **Looking asks no model and writes nothing.** Only the member signed in on the site previews, never a key, an agent or a loop. A test holds `previewDraft` to that: it may not call anything that asks, writes or notes.
+- **What it cannot know:** the posts found near the words are found again at publishing and can differ; what a connection adds when a model acts through it is not counted.
+
 ### Context Server
 
 Greenlit on 16 December 2026: the last of the twelve context features (`apps/7694841.js`). At `/contextserver`.

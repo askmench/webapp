@@ -44,7 +44,7 @@
       const add = draft.reply ? { lines: [] } : await readLines();
       if (add.error) { msg.textContent = add.error; btn.disabled = false; return; }
       const words = add.lines.length ? String(f.text.value).replace(/\s+$/, '') + '\n' + add.lines.join('\n') : f.text.value;
-      const r = await post('/api/posts', { text: fullText(words), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(options ? { options, multi: !!draft.poll.multi } : {}) });
+      const r = await post('/api/posts', { text: fullText(words), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(options ? { options, multi: !!draft.poll.multi } : {}), ...(Array.isArray(draft.without) && draft.without.length ? { without: draft.without } : {}) });      // without: the posts of their context left out of this one post (Send Preview)
       if (!r.ok) { msg.textContent = r.error || Tx('SayThatWasNotPublished', "That was not published"); btn.disabled = false; return; }
       const saved = !!draft.edit, replied = draft.reply, was = draft.tag || '', win = $('wr'); draft = BLANK();
       // an agent the post names that was not sent it (apps/5707369.a2aout.js), and why: its connection may only be read, say

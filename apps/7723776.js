@@ -194,10 +194,10 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, projects = async _me => [],
     return cut('@' + u.handle + (u.name && u.name !== u.handle ? ' (' + inert(oneLine(u.name, 80)) + ')' : '') + (about ? ': ' + about : '') + (above.length ? ' Placed under ' + above.join(', ') + '.' : ''), MOST.told.card + 120);
   }
   // { text, list: [{ id, hashtag, title, text, sent }], users: [handles], kind: { id, handle, name } } or null when nothing applies
-  async function told({ me, p, text, skip = null, bare = false, already = [] }) {
-    if (!me || !p || !N(p.id) || bare) return null;
+  async function told({ me, p, text, skip = null, bare = false, already = [], drafted = null }) {      // drafted: for a post not yet published, which has no links, the users its words reference, in their order (Send Preview, sendpreview.js)
+    if (!me || !p || (!N(p.id) && !drafted) || bare) return null;
     const k = await known(); if (!k.app) return null;
-    const named = await q(`SELECT l.user_in, min(l.id) AS first FROM mench.links l WHERE l.post_in = $1 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL
+    const named = drafted ? drafted.slice(0, 24).map(id => ({ user_in: N(id) })) : await q(`SELECT l.user_in, min(l.id) AS first FROM mench.links l WHERE l.post_in = $1 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL
       GROUP BY l.user_in ORDER BY min(l.id) LIMIT 24`, [N(p.id)]);
     if (named.some(r => N(r.user_in) === k.record)) return null;      // asked off the record
     const s = home(), skipIds = new Set([N(me.id), s ? N(s.id) : 0, k.app]);

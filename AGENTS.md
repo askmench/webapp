@@ -104,6 +104,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `ai.js` AI apps: a member's own key, and the reply an AI app writes when a post references it.
 - `harness.js` the harness as the ledger holds it: routing, budgets, fallbacks.
 - `brief.js` what an AI is told beyond the post it answers: instructions, skills, memory, knowledge.
+- `sendpreview.js` Send Preview: before a post that asks an AI is published, who would answer, what each would be sent and what that is taken to cost; and what its writer leaves out of that one post.
 - `threadmemory.js` Thread Memory: the running summary a member keeps of a long conversation, and the posts they pinned to it.
 - `guard.js` guardrails: what is masked before a model sees a post, and what an answer is held back for.
 - `rank.js` a ranking: several models rank the same things.
