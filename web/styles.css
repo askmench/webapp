@@ -5591,3 +5591,16 @@ dialog.cxtdlg .fl small { display: block; }
 .cvk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 220px); align-items: center; gap: 10px; } .cvk .field { width: 100%; }
 .cvaddr { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; } .cvaddr code { overflow-wrap: anywhere; font: 500 13.5px var(--mono); }
 .cvh { margin: 12px 0 4px; font-size: 14px; } .cvi { padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; } .cvi p { margin: 2px 0 0; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* AI Edit (Shervin, 18 December 2026, 3:26 am): the window from a post's dropdown. What can be asked, one press each;
+   words of the member's own; then the new version, theirs to read and change before it is published as a reply. */
+.aedlg .aeopts { display: flex; flex-wrap: wrap; gap: 6px; }
+.aeopt { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13.5px; cursor: pointer; }
+.aeopt:hover { background: var(--soft); }
+.aeopt.on { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.aeopt:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.aeopt svg, .aeopt i { width: 14px; height: 14px; font-size: 13px; }
+.aeopt img { width: 16px; height: 16px; border-radius: 50%; object-fit: cover; }
+.aedlg textarea.field { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; line-height: 1.5; }
+.aedlg .aetext { min-height: 220px; }
+.aedlg .say .err { display: block; margin-top: 4px; }

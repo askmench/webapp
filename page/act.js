@@ -37,6 +37,7 @@
     if (does === 'verifyWebsite') return websiteAsk();
     if (does === 'loginAs') return loginAsAsk(String(c.user).replace(/^@/, ''));
     if (does === 'linkValues') return linkValuesOpen(String(c.user).replace(/^@/, ''), entryOf(c.k, does));
+    if (does === 'aiEdit') return aiEditOpen(String(c.post).replace(/^#/, ''), entryOf(c.k, does));
     if (does === 'mergeUsers') return mergeOpen(String(c.user).replace(/^@/, ''), entryOf(c.k, does));
     if (does === 'inviteLink') return copyText(location.origin + urlOf('login') + '?invite=' + encodeURIComponent(ME.handle));
     if (does === 'downloadData') {

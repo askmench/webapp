@@ -5242,6 +5242,8 @@ const myData = require('./apps/7663199')({ pool, q, pub, keys: async () => { awa
 const knowledge = require('./apps/7694820')({ pool, q, pub, manage, outbound: require('./outbound'), LIMITS, most: { docs: require('./brief').MOST.knowledge.roots, parts: require('./brief').MOST.knowledge.parts }, log: line => console.log('[knowledge] ' + line) });
 // Distill (apps/7694817.js): one of a member's models reads what they point at and breaks it into pieces to keep. `ai` is made further down, so it is read when it is used
 const distillApp = require('./apps/7694817')({ pool, q, pub, ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), chainUp: (...a) => ai.chainUp(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, knowledge, LIMITS, log: line => console.log('[distill] ' + line) });
+// AI Edit (aiedit.js): from a post's dropdown, one of a member's models writes a new version of the post, which the member publishes as their reply
+const aiEdit = require('./aiedit')({ q, pub, under: id => under(id), ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[aiedit] ' + line) });
 // Model Arena (apps/7694832.js): the posts several models answered for a member, side by side. It reads what the ledger holds and asks no model
 const arenaApp = require('./apps/7694832')({ q, pub, ai: { traces: (...a) => ai.traces(...a), readAs: (...a) => ai.readAs(...a) }, log: line => console.log('[arena] ' + line) });
 // Share Results (apps/7694844.js): a copy of a chat, an answer or a run, limited to whom its member chooses. `ai` and `pms` are made further down, so they are read when they are used
@@ -5990,6 +5992,8 @@ async function start() {
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', spec: require('./apps/7694817').SPEC, log: line => console.log('[distill] ' + line) })      // Distill: its hidden type of link, and the app placed among the apps
       .then(m => { if (m && (m.users || m.links)) { lists.clear(); beat.at = 0; console.log('[distill] ' + m.users + ' users and ' + m.links + ' links written'); } }, e => console.error('[distill] not set up: ' + e.message));
     await registry.reword(pool, { domain: HOME.id, creator: HOME.id, said: require('./apps/7694817').REWORD, log: line => console.log('[distill] ' + line) }).catch(e => console.error('[distill] not reworded: ' + e.message));      // what it says of itself, now that it is built
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', spec: require('./aiedit').SPEC, log: line => console.log('[aiedit] ' + line) })      // AI Edit: the entry of a post's dropdown, and what can be asked with one press
+      .then(m => { if (m && (m.users || m.links)) { lists.clear(); beat.at = 0; console.log('[aiedit] ' + m.users + ' users and ' + m.links + ' links written'); } }, e => console.error('[aiedit] not set up: ' + quiet(e)));
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', spec: require('./apps/7694832').SPEC, log: line => console.log('[arena] ' + line) })      // Model Arena: its two commands under @AICommands, and the app placed among the apps
       .then(m => { if (m && (m.users || m.links)) { lists.clear(); beat.at = 0; console.log('[arena] ' + m.users + ' users and ' + m.links + ' links written'); } }, e => console.error('[arena] not set up: ' + e.message));
     await registry.reword(pool, { domain: HOME.id, creator: HOME.id, said: require('./apps/7694832').REWORD, log: line => console.log('[arena] ' + line) }).catch(e => console.error('[arena] not reworded: ' + e.message));      // what it says of itself, now that it is built
@@ -7163,6 +7167,12 @@ http.createServer(async (req, res) => {
           if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
           try { const done = await shareApp.act(site, me, body); if (done.ok && body.do !== 'read') { beat.at = 0; menuCount.forget(me); } return json(res, 200, done); }
           catch (e) { if (e instanceof manage.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+        }
+        if (url === '/api/aiedit') {                                                    // AI Edit: the window as it opens, and a new version asked of the member's own model (aiedit.js); the reply itself is published through /api/posts
+          if (!me || me.viaKey || me.viaLoop) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
+          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
+          try { const done = await aiEdit.act(site, me, body); if (done.ok && body.do === 'make') beat.at = 0; return json(res, 200, done); }
+          catch (e) { if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
         }
         if (url === '/api/distill') {                                                   // Distill: what would be read, a distillation asked of the member's own model, the pieces they tick kept, one taken off their list (apps/7694817.js)
           if (!me || me.viaKey || me.viaLoop) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });

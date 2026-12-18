@@ -16,6 +16,7 @@
  "page/act.js",
  "page/merge.js",
  "page/masseditlinks.js",
+ "page/aiedit.js",
  "page/appask.js",
  "page/cover.js",
  "page/rowsorter.js",

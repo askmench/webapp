@@ -108,6 +108,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `guard.js` guardrails: what is masked before a model sees a post, and what an answer is held back for.
 - `rank.js` a ranking: several models rank the same things.
 - `replies.js` who answers a reply to a post an AI wrote.
+- `aiedit.js` AI Edit, from a post's dropdown: one of a member's models writes a new version of the post, which the member publishes as their reply.
 - `acts.js` AI actions: an AI app acts through the apps its member connected.
 - `outbound.js` a request to an address somebody typed: https and a public host only.
 - `oauth.js` signing an AI agent in (OAuth 2.1, as the Model Context Protocol asks).

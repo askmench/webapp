@@ -1224,6 +1224,17 @@ Asked by Shervin on 13 December 2026. In the AI menu of the writing window, what
 - **The reverse is asked.** Choosing an app while one of those two is in the post, or a model while the second is, opens a question with two choices: remove the wider one and add this one, or keep the wider one, which includes it. Leaving the question changes nothing.
 - What each entry is (an app that answers, all agents, every model) is said by the legend (`role`), from the ledger's own list of AI apps.
 
+### AI Edit: a new version of a post, as a reply
+
+Shervin, 18 December 2026, 3:26 am: "On a given post, as a user who has at least one AI connected, I should be able to see an AI editing tool where I get a range of options, like 'Summarize this post' or 'Expand upon this post,' or others. I can type and tell the AI ... Then the AI would go and generate an updated version, where I get to review and decide that that becomes a reply to that ... It keeps that intact."
+
+- **Where.** An entry of a post's dropdown, `@AIEdit` (placed under the post dropdown, 11047; `manage.js` names what it does, `page/managing.js` offers it to a member with an AI app connected, signed in on the site).
+- **What can be asked.** The users the ledger places under `@AIEdit`, in its order, each under its own name, picture and description: Summarize, Expand, Shorten, Simplify, Fix Writing, More Formal, More Casual, Bullet Points, Action Items. Renaming or sorting them on the ledger changes the window. What a model is told for each is said in the code (`TELL` in `aiedit.js`), as everything an AI is told is. Words of the member's own can be added to an option, or stand alone.
+- **One question, with the member's own key**, on the model they choose (their Default AI unless they say another), within their budget and guardrails (`ai.aside`). Nothing is asked until they press, and at most 30 times an hour. What came back is kept as a post by the exact version that wrote it, limited to the member, referencing `@AIEdit` and ending with what it took: their draft.
+- **Reviewed, then a reply.** The window shows the new version in a box to read and change. Publish writes it as the member's own reply to the post through `/api/posts`, as any reply: its words, a line that references `@AIEdit` and says what was asked and which model wrote it, and the post it answers. The post itself is never changed.
+- **What a model writes references nothing**: an `@` or `#` in it is plain text (`versionOf`). A reference the member types before publishing is theirs.
+- Files: `aiedit.js` (the server), `page/aiedit.js` (the window), `aiedit.test.js`.
+
 ### The forms menu of New Post, and a form's settings
 
 Asked by Shervin on 13 December 2026. The forms menu ticks what the post references, as the AI menu does, and stays open so several forms can be chosen. A ticked form pressed again leaves the post, with the settings that were only its own. Choosing to pick one while the post asks to pick several (or the reverse) takes the other out and says so.
