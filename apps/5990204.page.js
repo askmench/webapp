@@ -7,7 +7,7 @@
     const on = list.filter(a => a.on), off = list.filter(a => !a.on);
     return '<div class="drvbar" aria-label="' + esc(W('Drive')) + '">' + on.map(a => '<a class="drvchip on" href="' + driveHref(a, p.hashtag) + '">' + coverIcon(a.cover, 'file') + '<span>' + esc(a.name) + '</span></a>').join('')
       + off.map(a => '<a class="drvchip" href="' + driveHref(a, p.hashtag) + '" title="' + Hx('SayOpenThisPostAs9b7v', "Open this post as {}", esc(a.name)) + '">' + icon('plus') + '<span>' + esc(a.name) + '</span></a>').join('') + '</div>'; };
-  const drv = { tab: '' };
+  const drv = { tab: '', tabs: [] };
   const drvRow = x => x.kind === 'user'
     ? '<li class="duser"><a class="drvmain" href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '"><span class="drvth">' + (/^https?:\/\/|^\//.test(x.cover || '') ? '<img class="drvth" src="' + esc(x.cover) + '" alt="" loading="lazy">' : coverIcon(x.cover, 'user')) + '</span><span class="drvn"><b>' + esc(x.name) + '</b><small class="dim">@' + esc(x.handle) + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time></li>'
     : x.kind === 'post'
@@ -23,18 +23,26 @@
     const want = new URLSearchParams(location.search).get('tab') || '';
     const r = await get('/api/drive?n=40' + (want ? '&tab=' + encodeURIComponent(want) : ''));
     if (!r || !r.rows) return appHead('Drive') + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    drv.tab = r.tab;
+    drv.tab = r.tab; drv.tabs = r.tabs || [];
     const vault = r.tab === 'credentials' ? await get('/api/vault').catch(() => null) : null;
     if (vault && vault.rows) vaultRows = vault.rows;
     // Files and folders (Shervin, 12 December, 4:43 pm): the Drive opens on its folders, each with how many it holds, and
     // the newest of everything under them; inside a folder, the way back and that folder's own list in the same rows.
     // The folders are the followers of @Drive, in their order, each with its own name and picture as the ledger gives them
     // (7:33 pm: no folder drawn behind it, no picture of this code's own)
-    const nameOf = t => t.name || t.key, apps = r.tabs.filter(t => !['users', 'posts', 'files'].includes(t.key)), here = r.tabs.find(t => t.key === r.tab);
+    const nameOf = t => t.name || t.key, apps = r.tabs.filter(t => !['users', 'posts', 'files', 'credentials'].includes(t.key)), here = r.tabs.find(t => t.key === r.tab);
     // (14 December 2026, 3:35 am: the name across the whole box, never cut; under it the folder's icon, then how many it holds)
     const folder = t => '<a class="drvfold" href="' + urlOf('drive') + '?tab=' + encodeURIComponent(t.key) + '"><b class="drvfn">' + esc(nameOf(t)) + '</b><span class="drvfc"><span class="drvfi">' + coverIcon(t.cover, 'file') + '</span><small class="dim">' + n(t.n) + '</small></span></a>';
-    return appHead('Drive', '<b class="hnum">' + n(r.total) + '</b>')
+    // All nine kinds, always (Shervin, 18 December 2026, 6:09 am: "they should be able to see all nine types"): the folders on
+    // Drive's first page, and inside a folder the same nine as a row under the way back, the one open marked. The plus beside
+    // the count adds one of them (drvMake below), from a menu of those same users.
+    const kind = t => '<a class="drvtab' + (t.key === r.tab ? ' on" aria-current="page' : '') + '" href="' + urlOf('drive') + '?tab=' + encodeURIComponent(t.key) + '">' + coverIcon(t.cover, 'file') + '<span>' + esc(nameOf(t)) + '</span><b>' + n(t.n) + '</b></a>';
+    if (here) setTimeout(() => { const on = document.querySelector('.drvkinds .drvtab.on'), row = on && on.parentNode;      // the open one in view, on a phone too
+      if (row) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2; }, 0);
+    const add = '<button type="button" class="drvadd" data-drvadd aria-haspopup="menu" aria-expanded="false" aria-label="' + Hx('SayAddToDrive1tr6', "Add to Drive") + '" title="' + Hx('SayAddToDrive1tr6', "Add to Drive") + '">' + icon('plus') + '</button>';
+    return appHead('Drive', '<b class="hnum">' + n(r.total) + '</b>' + add)
       + (here ? '<nav class="drvpath" aria-label="' + esc(W('Drive')) + '"><a href="' + urlOf('drive') + '">' + icon('arrow-left') + '<span>' + esc(W('Drive')) + '</span></a><span class="dim">/</span><b>' + esc(nameOf(here)) + '</b><span class="dim">' + n(here.n) + '</span></nav>'
+          + '<nav class="drvtabs drvkinds" aria-label="' + Hx('SayFolders', "Folders") + '">' + r.tabs.map(kind).join('') + '</nav>'
         : '<nav class="drvfolds" aria-label="' + Hx('SayFolders', "Folders") + '">' + r.tabs.map(folder).join('') + '</nav>')
       // one line (3:35 am): a post's hashtag, then the kind of file to open it as, chosen from a menu, or files to upload
       + '<form class="drvnew" id="drvnew" autocomplete="off"><label for="drvtag">' + Hx('SayOpenAPostAs', "Open a post as") + '</label><input class="field" id="drvtag" placeholder="' + Hx('SayHashtag003z', "#hashtag") + '" aria-label="' + Hx('SayTheHashtagOfAPost', "The hashtag of a post") + '" maxlength="60">'
@@ -50,6 +58,58 @@
     if (!by) { if (say) say.textContent = Tx('SayChooseWhatToOpenItAs299d', "Choose what to open it as."); as.focus(); return; }
     go('/' + by.toLowerCase() + '/' + tag); };
   document.addEventListener('submit', e => { if (e.target.id !== 'drvnew') return; e.preventDefault(); drvOpen(); });
+  /* Adding to Drive (Shervin, 18 December 2026, 6:09 am: "with a plus icon, they should be able to add any of those nine
+     items"): the menu is the folders, the followers of @Drive in their order with the names and pictures the ledger gives them,
+     and each starts what makes one of its kind, where that is already made elsewhere on the site:
+       a user          New User
+       a post          New Post
+       a file          the file chooser of Drive's own Upload files
+       a credential    the vault's Add a credential, and the Drive is drawn again when it closes
+       a form          New Post with a line that references @Start (a post that references it is a form), the title above it
+       an agreement    New Post with a line that references @AgreementSign, as its form in New Post writes it
+       a sheet, a document, a presentation    New Post
+     and a form, an agreement, a sheet, a document or a presentation opens as that kind as soon as it is published, which is
+     what keeps it in that folder. A folder the ledger adds later starts New Post. Nothing is written until Publish (or Save). */
+  const drvMake = t => {
+    const at = '/' + String(t.handle || '').toLowerCase() + '/';
+    if (t.key === 'users') return newUser(null);
+    if (t.key === 'files') { const f = $('drvfile'); if (f) f.click(); return; }
+    if (t.key === 'credentials') { vaultAdd(); const d = document.querySelector('dialog.vdlg[open]');
+      if (d) d.addEventListener('close', () => { if (location.pathname === urlOf('drive')) render(); }); return; }
+    if (t.key === 'forms') return composer({ text: '\n@' + H('start'), atStart: true, open: at });
+    if (t.key === 'agreements') return composer({ text: '\n@' + H('AgreementSign'), atStart: true, open: at });
+    if (['sheet', 'doc', 'presentation'].includes(t.key)) return composer({ open: at });
+    return composer();
+  };
+  let drvMenu = null;
+  const drvClose = () => { if (!drvMenu) return; drvMenu.menu.remove(); drvMenu.btn.setAttribute('aria-expanded', 'false'); drvMenu = null; };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-drvadd]'), it = e.target.closest('.drvmenu [data-drvmk]');
+    if (it) { e.preventDefault(); e.stopPropagation(); const t = drv.tabs.find(x => x.key === it.dataset.drvmk); drvClose(); if (t) drvMake(t); return; }
+    if (!b) { if (drvMenu && !e.target.closest('.drvmenu')) drvClose(); return; }
+    e.preventDefault(); e.stopPropagation();
+    if (drvMenu && drvMenu.btn === b) return drvClose();
+    drvClose();
+    const menu = document.createElement('div');
+    menu.className = 'ddmenu drvmenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', Tx('SayAddToDrive1tr6', "Add to Drive"));
+    menu.innerHTML = drv.tabs.map(t => '<button type="button" role="menuitem" data-drvmk="' + esc(t.key) + '">' + coverIcon(t.cover, 'file') + '<span>' + esc(t.name || t.key) + '</span></button>').join('');
+    document.body.appendChild(menu);
+    const r = b.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+    menu.style.top = (r.bottom + h + 8 > innerHeight && r.top - h - 6 > 0 ? r.top - h - 6 : Math.min(r.bottom + 6, Math.max(8, innerHeight - h - 8))) + 'px';
+    b.setAttribute('aria-expanded', 'true'); drvMenu = { btn: b, menu };
+    (menu.querySelector('[data-drvmk="' + drv.tab + '"]') || menu.querySelector('button')).focus({ preventScroll: true });      // inside a folder, its own kind first
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (!drvMenu) return;
+    if (e.key === 'Escape') { e.preventDefault(); const b = drvMenu.btn; drvClose(); b.focus(); return; }
+    if (e.key === 'Tab') return drvClose();
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const all = [...drvMenu.menu.querySelectorAll('button')], i = all.indexOf(document.activeElement);
+    all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus();
+  }, true);
+  window.addEventListener('scroll', () => drvClose(), { passive: true });
   document.addEventListener('change', e => { if (e.target.id === 'drvas') drvOpen(); });
   document.addEventListener('click', async e => {
     const x = e.target.closest('[data-drvx]');
