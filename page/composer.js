@@ -19,6 +19,8 @@
   const limitIn = (text, mark) => new RegExp('(^|[\\s(\\[{"\'])' + mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])', 'i').test(text);
   // who reads the post as its words now stand: { mine, ps: [the member's projects it is limited to], others: [limits typed by hand] }
   function whoOf(text) {
+    if (!String(text || '').trim() && whoWaits()) { const to = draft.who;      // nothing written yet: what was chosen last time, which the first words will carry (whoDue)
+      return { mine: to === 'me', ps: to[0] === '@' ? (proj.list || []).filter(x => x.handle.toLowerCase() === to.slice(1).toLowerCase()) : [], others: [] }; }
     const t = String(text || ''), me = privLine().toLowerCase(), mine = !!ME && limitIn(t, privLine()), ps = (proj.list || []).filter(w => limitIn(t, ';@' + w.handle));
     const own = new Set([me, ...ps.map(w => (';@' + w.handle).toLowerCase())]);
     return { mine, ps, others: lockSeen.filter(x => !own.has(x.mark.toLowerCase()) && limitIn(t, x.mark)) };
@@ -28,6 +30,31 @@
   const whoWord = w => w.others.length ? Tx('SayLimited', "Limited") : w.ps.length ? w.ps.map(x => x.name || x.handle).join(', ') : w.mine ? Tx('SayJustMe', "Just me") : Tx('SayPublic', "Public");
   const whoSays = w => w.others.length ? Tx('SayWhoCanReadThisPostYouAndWhoever51rn', "Who can read this post: you and whoever {} {}", whoMarks(w), w.others.length === 1 ? Tx('SayNames5w1t', "names") : Tx('SayName2dvu', "name"))
     : w.ps.length ? Tx('SayWhoCanReadThisPostTheMembersOf61r4', "Who can read this post: the members of {}", whoList(w.ps.map(x => x.name || x.handle))) : w.mine ? Tx('SayWhoCanReadThisPostOnlyYou8ft3', "Who can read this post: only you") : Tx('SayWhoCanReadThisPostEveryone8bs7', "Who can read this post: everyone");
+  /* What was chosen is remembered for the next new note (Shervin, 18 December 2026, 5:20 am: "whatever they choose from this
+     list, you should remember for the future post. For example, if restricted to a certain team, then the next time that
+     user clicks on 'new post,' that restriction should also apply ... It should not be the case for the reply").
+       kept       in this browser, for this member (mench.who.<their id>): 'me', a team by its handle, or nothing for Public.
+                  Written when they choose in a new note; never from a reply or from a change to a note
+       applied    to a new note only. The button says it as the window opens, and the limit is written under the first
+                  words they type (whoDue): an empty note holds no line of its own, so closing it asks nothing
+       a team they have left is not applied, and is forgotten */
+  const whoKey = () => 'mench.who.' + (ME ? ME.id : 0);
+  const whoKept = () => { try { const v = localStorage.getItem(whoKey()) || ''; return v === 'me' || /^@[A-Za-z0-9_]{1,80}$/.test(v) ? v : ''; } catch (e) { return ''; } };
+  const whoKeep = to => { try { if (to && to !== 'public') localStorage.setItem(whoKey(), to); else localStorage.removeItem(whoKey()); } catch (e) { /* a browser that keeps nothing starts each note Public */ } };
+  const whoFresh = () => !draft.edit && !draft.reply;
+  const whoWaits = () => !!draft.who && whoFresh();
+  function whoDue() {
+    const ta = $('ta'); if (!ta || !whoWaits() || !ta.value.trim()) return;
+    const to = draft.who; if (to[0] === '@' && !proj.list) return;      // their teams are not read yet: once they are (composer)
+    draft.who = '';
+    const team = to[0] === '@' ? proj.list.find(x => x.handle.toLowerCase() === to.slice(1).toLowerCase()) : null;
+    if (to[0] === '@' && !team) return whoKeep('');
+    const line = to === 'me' ? privLine() : ';@' + team.handle;
+    if (lockSeen.some(x => limitIn(ta.value, x.mark)) || limitIn(ta.value, line) || limitIn(ta.value, privLine())) return;      // it says who reads it already
+    const a = ta.selectionStart, b = ta.selectionEnd;
+    ta.value = ta.value + '\n' + line; ta.setSelectionRange(a, b);      // under the words, the caret where it was
+    draft.text = ta.value; grow(ta); planSoon();
+  }
   // the button as the words now stand; true while the post carries any limit
   function lockSync(text) {
     const w = whoOf(text), on = w.mine || w.ps.length > 0 || w.others.length > 0, l = $('wwhol'), b = l && l.closest('button');
@@ -38,10 +65,14 @@
   async function whoPick(to) {
     const ta = $('ta'); if (!ta) return;
     const w = whoOf(ta.value), keep = to === 'me' ? privLine() : to[0] === '@' ? ';@' + to.slice(1) : '';
+    const fresh = whoFresh();
     if (to === 'public' && w.others.length) {                 // limits the writer typed: asked first, each named
       const ok = await sure(Tx('SayMakeThisPostPublic7au0', "Make this post public?"), Tx('SayRemoveAndMakePublic', "Remove and make public"), Tx('SayToBePublicTheOtherLimitsOnThisPostHaveToBeRe79m6', "To be public, the other limits on this post have to be removed: {}. Everyone will then be able to read it.", whoMarks(w)));
       if (!ok || !$('ta')) return;
     }
+    if (fresh) whoKeep(to);                                   // remembered for their next new note
+    if (fresh && !ta.value.trim()) { draft.who = to === 'public' ? '' : to; lockSync(''); ta.focus(); return; }      // nothing written yet: the first words carry it
+    draft.who = '';
     // what leaves the words: the writer's own limit and their projects', and for Public every other limit too
     const out = [privLine(), ...(proj.list || []).map(x => ';@' + x.handle), ...(to === 'public' ? w.others.map(x => x.mark) : [])].filter(m => m.toLowerCase() !== keep.toLowerCase());
     const low = new Set(out.map(m => m.toLowerCase())), inLine = out.map(m => new RegExp('(^|[\\s(\\[{"\'])' + m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])[ \\t]?', 'gi'));
@@ -53,7 +84,7 @@
     draft.text = ta.value; grow(ta); planSoon(); lockSync(ta.value); clearTimeout(sg.timer); closeSug(); if (ta.form.dataset.named === '1') { const f = ta.form, box = $('tag'); f.dataset.named = ''; $('naming').hidden = true; if (box.value === f.dataset.auto) { box.value = ''; draft.hashtag = ''; } const p = $('pub'); p.textContent = pubWord(); p.disabled = false; } ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);      // not an input event: no list of names opens over the bar
     aiSync();                                                // what the buttons of the bar say follows, as after any change of the words
   }
-  document.addEventListener('input', e => { if (e.target.id === 'ta') lockSync(e.target.value); });
+  document.addEventListener('input', e => { if (e.target.id === 'ta') { whoDue(); lockSync(e.target.value); } });
   const fullText = text => draft.reply ? String(text).replace(/\s+$/, '') + '\n' + replyMark() + draft.reply : text;      // a reply is a post that names the post it answers
   function composeForm() {
     return '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
@@ -252,6 +283,7 @@
     } else if (o.reply) { if (draft.reply !== o.reply) draft = { ...BLANK(), reply: o.reply }; }
     else if (draft.edit || draft.reply) draft = BLANK();
     if (o.text && !draft.edit && !String(draft.text || '').trim()) draft.text = o.text;      // opened with words to start from (an AI app asked about a post)
+    draft.who = whoFresh() && !/(^|[\s(\[{"'])[;:_]@[A-Za-z0-9_]/.test(draft.text || '') ? whoKept() : '';      // a new note starts with who read the last one: Just me or a team (whoDue)
     let d = $('wr');
     if (!d) {
       d = document.createElement('dialog'); d.id = 'wr'; d.className = 'dlg wr'; document.body.appendChild(d);
@@ -276,7 +308,8 @@
     const ta = $('ta'); grow(ta); ta.focus(); const at = o.atStart ? 0 : ta.value.length; ta.setSelectionRange(at, at); plan();
     pickSync(aiRefs(ta.value));      // what Reply and Project say, where the words reference some already (a post being changed)
     wwatch();                        // the bar is kept where it is while one of its menus is open, and in view while its writer works from it (writing.js)
-    if (ME && (LEDGER.lists || {}).projects) projData().then(projSlot, () => {});      // the member's projects: the Project button is theirs who has one
+    { const t = $('ta'); if (t) { whoDue(); lockSync(t.value); } }
+    if (ME && (LEDGER.lists || {}).projects) projData().then(() => { const t = $('ta'); if (t) { whoDue(); lockSync(t.value); } }, () => {});      // the member's teams: the button that says who reads the note names one of them
     refData();      // the kinds of link the plus menu lists, read while the member starts to write, so they open at once
 
   }

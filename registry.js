@@ -1945,6 +1945,9 @@ const patient = (fn, { tries = 40, wait = Number(process.env.REGISTRY_WAIT_MS) |
 };
 [seed, rename, reword, revalue, describe, retire, model, move] = [seed, rename, reword, revalue, describe, retire, model, move].map(f => patient(f));
 
+// The window a note is written in is New Note (Shervin, 18 December 2026, 5:20 am: "the new post model, which should now be
+// named 'new note'"). Its name only, and only while it still reads New Post.
+RENAME.push(['NewIdea', 'New Post', 'New Note', 'Shervin']);
 // Projects are Teams (Shervin, 18 December 2026, 5:15 am: "go ahead and deploy Teams consistently"): one word for a
 // project, a workspace and a task group. Each name is changed only while it still reads as this registry wrote it.
 RENAME.push(['Projects', 'Projects', 'Teams', 'Shervin'], ['Workspaces', 'Projects', 'Teams', 'Shervin'], ['ProjectTeamUser', 'Project Team User', 'Team Member', 'Shervin'],

@@ -1224,6 +1224,17 @@ Asked by Shervin on 13 December 2026. In the AI menu of the writing window, what
 - **The reverse is asked.** Choosing an app while one of those two is in the post, or a model while the second is, opens a question with two choices: remove the wider one and add this one, or keep the wider one, which includes it. Leaving the question changes nothing.
 - What each entry is (an app that answers, all agents, every model) is said by the legend (`role`), from the ledger's own list of AI apps.
 
+### Who can read a note: the third button of the bar, which remembers
+
+Shervin, 18 December 2026, 5:20 am: "In the new post model, which should now be named 'new note,' merge the project, which should also be called 'team,' into public. Initially, it's public or everyone, but then they can select only themselves or they can select the team. If they do that, whatever they choose from this list, you should remember for the future post ... It should not be the case for the reply."
+
+- **The Team button is gone from the bar** (it was Project until 5:15 am): the bar is the plus, **Reply**, and the button that says who reads the note. A team is chosen in that button's menu: Public, Just me, then the member's teams. A team chosen keeps the note to its members (`;@` and the team's handle), which also makes it the team's.
+- **What was chosen is remembered for the next new note**, in the browser, for that member (`mench.who.<id>`, `whoKeep`/`whoKept` in `page/composer.js`). A new note opens with the button saying it; the limit is written under the first words typed (`whoDue`), so an empty note holds nothing and closes without a question. Public chosen is remembered too. A team the member has left is not applied.
+- **Not a reply, not a change to a note**: neither is given the remembered choice, and what is chosen in one is not remembered (`whoFresh`). What Reply asks for is never remembered.
+- **The window is named New Note** on the ledger: `@NewIdea` renamed from New Post, once, as `@Shervin` (`RENAME` in `registry.js`).
+
+What follows is the button as it was first built, an hour earlier, when Project still stood beside it.
+
 ### Who can read a post: the fourth button of the bar
 
 Shervin, 18 December 2026, 4:32 am: "I want to add a third one that says 'public,' which posts by default public, and that drop-down would make it more clear. We remove it from the plus drop-down ... If they have other restrictions manually added and then they want to make it public, it's going to give them a warning ... They can say 'just me,' or they can select a project."
