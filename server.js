@@ -3378,7 +3378,7 @@ const api = {
     // the page says the handle and the name each has today.
     try {
       data.appList = apps.map(x => ({ id: x.id, handle: x.handle, name: x.name, about: x.about, href: x.href, cover: x.cover }));
-      const BORN_NAMED = ['apps', 'Words', 'todo', 'tasks', 'Loops', 'EmailAnswer', 'SuperpowerOfIdeation', 'MyData', 'PMSImporter', 'ConnectorGroups', 'CustomAgents', 'KnowledgeSources', 'Distill', 'ModelArena', 'AIReview', 'AIConsensus', 'ShareResults', 'ContextStore', 'ContextServer', 'OffTheRecord'];
+      const BORN_NAMED = ['apps', 'Words', 'todo', 'tasks', 'Loops', 'EmailAnswer', 'SuperpowerOfIdeation', 'MyData', 'PMSImporter', 'ConnectorGroups', 'CustomAgents', 'KnowledgeSources', 'Distill', 'ModelArena', 'AIReview', 'AIConsensus', 'ShareResults', 'ContextStore', 'ContextServer', 'OffTheRecord', 'NewSource'];
       const ids = await born.idsOf(q, BORN_NAMED), byId = new Map((await q(`SELECT id, handle, name FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(ids)])).map(u => [Number(u.id), u]));
       data.named = Object.fromEntries(Object.entries(ids).filter(([, id]) => byId.has(Number(id))).map(([was, id]) => [was, { handle: byId.get(Number(id)).handle, name: byId.get(Number(id)).name || byId.get(Number(id)).handle }]));
       data.connectorGroups = !ids.connectorgroups ? [] : (await q(`SELECT g.handle, g.name, (SELECT count(*) FROM mench.links x WHERE x.user_in = g.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS apps
