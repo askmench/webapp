@@ -651,7 +651,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   const { Say } = pub;
   class Refuse extends Say {}
   // what an AI is told beyond the post it answers: its member's instructions, skills, memory and knowledge, each a post (brief.js)
-  const brief = require('./brief')({ q, pub, idsOf, LIMITS, openBody, admins, log, projects: async me => (pms && pms.projectsOf ? pms.projectsOf(me) : []), agents: me => agents.mine(me), named: o => usersContext(o) });
+  const brief = require('./brief')({ q, pub, idsOf, LIMITS, openBody, admins, log, projects: async me => (pms && pms.projectsOf ? pms.projectsOf(me) : []), agents: me => agents.mine(me), named: o => usersContext(o), connections: o => connectionsLine(o) });
   // AI Features (apps/3895805.js; Shervin, 15 December 2026): what a member's connected AI does for them by itself, each a
   // user under @AIFeatures and a hidden type of link from the member to whoever does it for them, or to @AIFeatureOff
   // Context Hub (apps/7694814.js): what an answer was told is noted at each of those posts, and a member switches a post of context off
@@ -2608,7 +2608,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // What a member chose: { policy: balanced | lowest | best, fallback, day, month (US dollars, or null), over: stop | cheapest }
   async function harnessOf(me) {
     const B = harness.BORN, at = await idsOf(q, [B.lowest, B.best, B.picks, B.fallbackOff, B.day, B.week, B.month, B.cheapest, B.answerCap, B.loopEvery, B.lead, B.delay5, B.delay10, B.delay30, B.alertHalf, B.alert80, B.alertSpent,
-      B.lengthShort, B.lengthLong, B.effortLow, B.effortMedium, B.effortHigh, B.timeout2, B.timeout1, B.timeout30, B.retryOnce, B.followUpsOff, B.askedByLoops, B.askedBySite, B.maxModels, B.quiet, B.actionsRead, B.actionsOff, B.mediaPictures, B.mediaNone, B.batchLoops, B.answerEmail, B.costHidden]), ids = Object.values(at).filter(id => id !== at[B.lead]);
+      B.lengthShort, B.lengthLong, B.effortLow, B.effortMedium, B.effortHigh, B.timeout2, B.timeout1, B.timeout30, B.retryOnce, B.followUpsOff, B.askedByLoops, B.askedBySite, B.maxModels, B.quiet, B.actionsRead, B.actionsOff, B.mediaPictures, B.mediaNone, B.batchLoops, B.answerEmail, B.costHidden, B.lineOff]), ids = Object.values(at).filter(id => id !== at[B.lead]);
     // the AI app chosen to go first in a ranking (@AIOrchestrator): this user is placed under one of the field's choices (the
     // newest, should there be two), and that choice is placed under its AI app (harness.leadOptions)
     const [lead] = at[B.lead] ? await q(`SELECT a.user_in AS app FROM mench.links l JOIN mench.links o ON o.user_in = $2 AND o.user_out = l.user_in AND o.type = ANY($3) AND o.post_in IS NULL AND o.post_out IS NULL
@@ -2626,7 +2626,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       length: on(B.lengthShort) ? 'short' : on(B.lengthLong) ? 'long' : 'standard', effort: on(B.effortHigh) ? 'high' : on(B.effortMedium) ? 'medium' : on(B.effortLow) ? 'low' : '',
       timeout: on(B.timeout30) ? 30 : on(B.timeout1) ? 60 : on(B.timeout2) ? 120 : 0, retry: on(B.retryOnce), followUps: !on(B.followUpsOff),
       askedBy: on(B.askedBySite) ? 'site' : on(B.askedByLoops) ? 'loops' : 'all', maxModels: (n => n && n >= 1 ? Math.floor(n) : null)(amount(B.maxModels)), quiet: text(B.quiet),
-      actions: on(B.actionsOff) ? 'off' : on(B.actionsRead) ? 'read' : 'connections', media: on(B.mediaNone) ? 'none' : on(B.mediaPictures) ? 'pictures' : 'all', batchLoops: on(B.batchLoops), email: on(B.answerEmail), showCost: !on(B.costHidden) };
+      actions: on(B.actionsOff) ? 'off' : on(B.actionsRead) ? 'read' : 'connections', media: on(B.mediaNone) ? 'none' : on(B.mediaPictures) ? 'pictures' : 'all', batchLoops: on(B.batchLoops), email: on(B.answerEmail), showCost: !on(B.costHidden),
+      line: !on(B.lineOff) };      // whether every answer is told their connections (@AIConnectionsLine; 18 December 2026): told where nothing is chosen
   }
   // What a member's answers cost in the last 24 hours and the last 30 days, in US dollars: the @AICostUSD values on the
   // posts an AI's own users wrote (a version, a picture or video model, an app) that name the member as the one who
@@ -3282,9 +3283,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // what the member chose for every answer (harness.js, 18 December): how long, how hard a model thinks, how long it is
     // waited for, whether it is asked once more, and what it may do through a connection (@AIActions)
     const chose = await harnessOf(me).catch(() => ({})), asking = harness.asking(chose);
-    if (acts && !me.viaKey && !me.viaLoop && !via.batch && chose.actions !== 'off') { try { through = await acts.acting(me, via.actPost || p, { model: by.handle, signs: 'Proposed by @' + by.handle + ' on Mench, asked by @' + me.handle + '.', readOnly: chose.actions === 'read' }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
+    // (told their connections, @AIConnectionsLine: in a post its writer alone reads, a connection it does not name may be opened)
+    if (acts && !me.viaKey && !me.viaLoop && !via.batch && chose.actions !== 'off') { try { through = await acts.acting(me, via.actPost || p, { model: by.handle, signs: 'Proposed by @' + by.handle + ' on Mench, asked by @' + me.handle + '.', readOnly: chose.actions === 'read',
+        open: chose.line && told.line && !offRecord ? { reads: ((await brief.limitsOf([N(p.id)])).get(N(p.id)) || '') === '27984:' + me.id + ':' } : null }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
     // what this answer is taken to cost, at this version's price, counts against the member's budgets until it is written
-    const f = await fields(), shape = shapeOf(me, say(p.body), { tree, files, thread: thread.length, through: !!through, extra: Math.min(told.chars, 60000), asks: await askedBy(p.id) });
+    const f = await fields(), shape = shapeOf(me, say(p.body), { tree, files, thread: thread.length, through: !!(through && through.conns), extra: Math.min(told.chars, 60000), asks: await askedBy(p.id) });      // (how heavy a post is, is said by the connections it names: one a model may open besides does not make it heavier)
     // the member's limit on this app or this model (AI Settings): past it, neither is asked, and they are told (their own key: a shared one answers under its workspace's budgets)
     if (!via.got && !h.shared) { const over = await overLimit(me, f, app.id, by.id);
       if (over) { const B = harness.BORN, born = over.kind === 'app' ? B.appBudget : B.modelBudget;
@@ -3506,6 +3509,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       if (got.used && got.used.runs && f.runs) said.push('@' + f.runs.handle + ' ' + got.used.runs);      // how many times it ran code in its maker's sandbox
       if (via.code && !code && f.sandbox) said.push('@' + f.sandbox.handle + ' ' + (via.batch ? harness.sandboxBatchSays() : harness.sandboxNoneSays(app.service.who || app.name)));
       said.push(...brief.lines(told));
+      if (told.line && told.line.n) { const lf = (await idsOf(q, [harness.BORN.line]))[harness.BORN.line], [lu] = lf ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [lf]) : []; if (lu) said.push('@' + lu.handle + ' ' + told.line.n); }      // told its member's connections, in a line for each: how many, said as every kind told is (which ones is theirs to see, in Sources)
       if (agent) said.push('@' + agent.handle + ' ' + Sx('SayAnsweredAsThisAgentWhichMade3v03', "answered as this agent, which @{} made", me.handle));      // an answer written as a custom agent names it: a reply to it is answered as the agent again
       if (offRecord && offAsk.handles && offAsk.handles.offrecord) said.push('@' + offAsk.handles.offrecord + ' ' + harness.offRecordSays());      // asked off the record: said on the answer, as every choice made for it is
       if (tmUsed.length && tm && tm.at[threads.BORN.feature]) { const [tu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [tm.at[threads.BORN.feature]]);      // what it was told of its conversation, said as every kind told is
@@ -3963,6 +3967,39 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return { ok: true, handles: [...new Set(handles)], made: done.made };
   }
 
+  /* ---------- the connections line (acts.js, lineFor; Shervin, 18 December 2026, 5:14 am) ----------
+     "Every time I send an AI a message, how can I make sure that, in maybe a one-liner overview, they know all the
+     connections that I have and what they can do with it (given the permission settings that they have)? ... The context
+     provider has to make sure those are included." He then chose, in a form: the line on every answer to a post he writes
+     signed in; that an answer may act through a connection the post does not name; that it says what is missing; the
+     same line for apps outside Mench; a team's connections and AI keys marked as the team's; a switch in AI Settings.
+       when        a post its member wrote signed in on the site: never a loop's run, a key's or an agent's post (they act
+                   through no connection either). Not where they chose Nothing for @AIActions, nor with the line switched
+                   off (@AIConnectionsLine), nor off the record (brief.js)
+       teams       the teams the post names, of those its writer belongs to: their connections stand first, marked, and
+                   the AI keys shared with them are said
+       alone       the post is its writer's alone to read: only then may a connection it does not name be opened
+       outside     for an app outside Mench (Context Server), which decides by its own switch: said as what is connected
+     { text, n, chars, list } or null. No model is asked, and nothing of a credential is read. */
+  const linesKept = new Map();                               // member, teams, who reads, what their settings say → the line, kept twenty seconds: a post asked of forty versions reads it once
+  async function connectionsLine({ me, teams = [], alone = false, outside = false }) {
+    if (!acts || typeof acts.lineFor !== 'function' || !me || !me.id) return null;
+    if (!outside && (me.viaKey || me.viaLoop)) return null;
+    const set = await harnessOf(me);
+    if (!outside && (!set.line || set.actions === 'off')) return null;
+    const key = [me.id, teams.map(t => N(t.id)).sort().join('.'), alone ? 1 : 0, outside ? 1 : 0, set.actions].join(':'), had = linesKept.get(key);
+    if (had && Date.now() - had.at < 20000) return had.line;
+    const keep = line => { if (linesKept.size > 2000) linesKept.clear(); linesKept.set(key, { at: Date.now(), line }); return line; };
+    const line = await acts.lineFor(me, { teams, readOnly: set.actions === 'read', reads: !!alone, outside });
+    // the AI keys shared with a team the post names: an answer for the team may be paid by one of them
+    const keys = [];
+    if (teams.length) try { for (const [, c] of await sharedFor(me, teams.map(t => ({ id: N(t.id), handle: t.handle, name: t.name || t.handle })))) { const app = (await apps()).find(a => a.id === N(c.app !== undefined ? c.app : 0)) || null; keys.push((app ? app.name : c.name) + ' (shared by @' + c.shared.owner.handle + ' with the team @' + c.shared.workspace.handle + ')'); } } catch (e) { /* said without them */ }
+    if (!line && !keys.length) return keep(null);
+    const more = keys.length ? '\nAI keys shared with a team this post names, which answer for that team: ' + keys.join('; ') + '.' : '';
+    const text = (line ? line.text : '') + (line ? more : more.trim());
+    return keep({ text, n: (line ? line.n : 0) + keys.length, chars: text.length, list: line ? line.list.map(c => ({ handle: c.handle, name: c.name, service: c.service, team: c.team || undefined, own: c.own, reads: c.reads.length, proposes: c.proposes.length })) : [], keys: keys.length });
+  }
+
   /* ---------- Send Preview (sendpreview.js; Shervin, 18 December 2026) ----------
      Picked from the context control list: "Before publishing a post that asks an AI: see what each model will be told,
      the tokens and the estimated cost, with a switch per item for that post". What follows reads the ledger as
@@ -4148,7 +4185,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const left = [], gone = new Set(without);
     for (const k of Object.keys(base.used || {})) for (const x of base.used[k]) { const at = x.root && x.root.id ? x.root : x; if (gone.has(N(at.id)) && !toldIds.has(N(x.id)) && !left.some(y => y.id === N(at.id))) left.push({ ...item(at, k, true), post: at.hashtag, doc: undefined, kindName: K[k] ? K[k].name : k }); }
     const total = previewRules.sumOf(parts);
-    return { ...out, asks: list, held: unasked, note, parts, context, left, total: { tokens: est.input, output: est.output, chars: total.chars }, weight: s.w.weight,
+    // the connections line, where it is told: how many, how large, and which (theirs to see)
+    const lineSaid = told.line ? { n: told.line.n, tokens: previewRules.tokensOf(told.line.chars), list: told.line.list, keys: told.line.keys, opens: d.limits === '27984:' + me.id + ':' } : null;
+    return { ...out, line: lineSaid, asks: list, held: unasked, note, parts, context, left, total: { tokens: est.input, output: est.output, chars: total.chars }, weight: s.w.weight,
       hub: await (async () => { const id = (await idsOf(q, ['contexthub'])).contexthub, [u] = id ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [id]) : []; return u ? { handle: u.handle, name: u.name } : null; })(),
       offName: offRecord ? asks.names.offrecord : (all.find(a => a.asks === 'offrecord') || {}).name || '', offHandle: (all.find(a => a.asks === 'offrecord') || {}).handle || '' };
   }
@@ -4193,7 +4232,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // What Mench would tell a model for these words, with no post behind them (apps/7694841.js): gathered as for an answer everyone
     // reads, or (alone) one only its member reads; what their guardrails never tell is left out, and `mask` is what they mask
     contextFor: async (site, me, text, alone) => { const g = await guardOf(me, []), never = g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null;
-      const told = await brief.gather({ site, me, p: { id: 0, body: String(text || '') }, text: String(text || ''), skip: never, alone: alone === true }); return { used: told.used || {}, mask: t => g.mask.out(String(t || '')) }; },
+      const told = await brief.gather({ site, me, p: { id: 0, body: String(text || '') }, text: String(text || ''), skip: never, alone: alone === true, line: false }); return { used: told.used || {}, mask: t => g.mask.out(String(t || '')) }; },
+    connectionsFor: me => connectionsLine({ me, outside: true }),      // the connections line as an app outside Mench is given it (apps/7694841.js)
     answeredFor: async (me, ids) => new Set(ids.length ? (await q(`SELECT DISTINCT k.post_in FROM mench.links k WHERE k.post_in = ANY($1::bigint[]) AND k.user_in = $2 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($3)`, [ids, me.id, ASKS])).map(r => N(r.post_in)) : []),      // which of these posts are answers an AI wrote for this member (apps/7694844.js)
     resolveModel: async (me, typed) => features.resolve(me, typed ? await features.choiceId(me, typed) : 0), modelChoices: me => features.choices(me),      // who answers for a member: the app or version they name, else their Default AI (apps/7694817.js)
     hiddenCounts, offRecordAmong, setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };

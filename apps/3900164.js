@@ -240,6 +240,22 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       out.push({ id: c.id, handle: c.handle, name: c.name, cover: c.cover, creator: c.creator, site: c.site, own: c.creator === me.id, company: N(c.company) || 0, workspaces: c.workspaces || [], app: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover, group: c.pms.group || '', born: (c.pms.adapter && c.pms.adapter.born) || '', lines: (c.pms.adapter && c.pms.adapter.lines) || undefined } : null, kin: await kinOf({ id: c.creator }, at, c) });
     return out;
   }
+  // Every connection a member may read, with what each is given, for the line an AI is told of them (acts.js, lineFor;
+  // Shervin, 18 December 2026, 5:14 am: "in maybe a one-liner overview, they know all the connections that I have and
+  // what they can do with it (given the permission settings that they have)"). Nothing of a credential, an account or an
+  // address is read here: the name the member gave it, the service, the teams it imports for, and the permission on each
+  // kind. [{ id, handle, name, creator, own, teams, ready, adapter, kinds: Map(born → 'none' | 'read' | 'write'), names: Map(born → name) }]
+  async function overview(me) {
+    const at = await ids();
+    if (!me || !at.pmsconnections) return [];
+    const all = await pmss(at), named = await kindsNamed(at), names = new Map(named.map(u => [kindBorn(u), u.name || u.handle])), out = [];
+    for (const c of [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)].slice(0, 60)) {
+      const adapter = (c.pms && c.pms.adapter) || null, perms = adapter ? await permsOf(at, c).catch(() => new Map()) : new Map();
+      out.push({ id: c.id, handle: c.handle, name: c.name, creator: c.creator, own: c.creator === me.id, teams: (c.workspaces || []).filter(w => w !== c.creator), ready: !!(adapter && c.company), service: c.pms ? c.pms.name : '', adapter,
+        kinds: new Map([...perms].map(([born, v]) => [born, v.perm])), names });
+    }
+    return out;
+  }
   // The PMS connections a pricing tool's connection writes on: every connection still on the list that imports for the
   // same company through an adapter that makes its own objects, whoever in the company made it. Each with its PMS, the
   // names that PMS goes by, and the account it signs in to there. One whose account cannot be opened is passed over.
@@ -2734,7 +2750,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     return out;
   }
-  return { isPms, customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, runsTeam, teamsReady: ids, projectsAmong, projectsOf, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
+  return { isPms, customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, runsTeam, teamsReady: ids, projectsAmong, projectsOf, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, overview, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

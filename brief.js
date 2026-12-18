@@ -117,7 +117,7 @@ const told = list => { const names = list.map(x => saidName(x.title)).filter(Boo
   return shown.join('; ') + (names.length > shown.length ? ' (+' + (names.length - shown.length) + ')' : ''); };
 
 /* ---------- the ledger ---------- */
-module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228, SAVE = 12896, ANY = 27984, COPY = 32247, admins = () => [], projects = async _me => [], agents = async _me => [], named = async _o => null, log = _line => {} }) => {      // projects(me): the projects a member belongs to, each with who runs it (apps/3900164.js)
+module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228, SAVE = 12896, ANY = 27984, COPY = 32247, admins = () => [], projects = async _me => [], agents = async _me => [], named = async _o => null, connections = async _o => null, log = _line => {} }) => {      // connections(o): the line an answer is told of its member's connections (ai.js, connectionsLine)      // projects(me): the projects a member belongs to, each with who runs it (apps/3900164.js)
   // the user a pack mentions: { id, handle, name, cover }, or null on a ledger that does not hold it
   async function packUser() {
     const id = (await idsOf(q, [PACK]))[PACK]; if (!id) return null;
@@ -227,7 +227,7 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
   // What the AI that answers a post is told beyond it. p: { id, body }; text: its words as they read; names: the posts it references.
   // { text (to put before the question's last line), ids (the posts it may point to), used: { instructions: [...], ... }, chars }
   // `skip` (a guardrail, guard.js): a test of a post's words; one it holds true for is not told
-  async function gather({ site, me, p, text, skip = null, agent = 0, alone = false, bare = false, draft = null, without = null }) {      // draft: { users, posts, limits }, what a post not yet published references, read from its words since it has no links (sendpreview.js); without: posts of context left out for this one post, before that is written      // bare: asked off the record (@OffTheRecord, ai.js): nothing that is its member's own to switch is told, as if each were switched off      // agent: the custom agent that answers, where one does (apps/7694826.js); alone: what is gathered is for its member alone, as for a post limited to them (apps/7694841.js)
+  async function gather({ site, me, p, text, skip = null, agent = 0, alone = false, bare = false, draft = null, without = null, line = true }) {      // line: false where the connections line is not for whoever is given this (Context Server asks for it apart)      // draft: { users, posts, limits }, what a post not yet published references, read from its words since it has no links (sendpreview.js); without: posts of context left out for this one post, before that is written      // bare: asked off the record (@OffTheRecord, ai.js): nothing that is its member's own to switch is told, as if each were switched off      // agent: the custom agent that answers, where one does (apps/7694826.js); alone: what is gathered is for its member alone, as for a post limited to them (apps/7694841.js)
     const empty = { text: '', ids: [], used: {}, chars: 0 }, K = await kinds();
     if (!Object.keys(K).length) return empty;
     const handles = Object.values(K).map(k => k.handle);
@@ -281,11 +281,16 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
     // they fit any asker; never off the record; never a user the member switched off in Context
     let toldKinds = K;
     { const already = Object.values(used).flatMap(list => list.map(x => x.id));
-      const got = await named({ me, p, text, skip, bare, already, drafted: draft ? (draft.users || []).map(N) : null }).catch(e => { log('[context] what #' + (p.hashtag || p.id) + ' names could not be read: ' + String(e && e.message).slice(0, 160)); return null; });
+      const got = await named({ me, p, text, skip, bare, already, drafted: draft ? (draft.users || []).map(N) : null, limits: ask.limits }).catch(e => { log('[context] what #' + (p.hashtag || p.id) + ' names could not be read: ' + String(e && e.message).slice(0, 160)); return null; });
       if (got && got.text) { parts.push(got.text); toldKinds = { ...K, context: got.kind }; if (got.list.length) used.context = got.list; } }
+    // 6. the connections line (Shervin, 18 December 2026, 5:14 am): what its member has connected and what an AI may do
+    // through each, a line a connection; the connections of a team the post names first. Not off the record
+    let told6 = null;
+    if (line && !bare) { const got = await connections({ me, teams: where.projects.map(x => ({ id: N(x.id), handle: x.handle, name: x.name })), alone: ask.alone }).catch(e => { log('[connections] the line for #' + (p.hashtag || p.id) + ' could not be made: ' + String(e && e.message).slice(0, 160)); return null; });
+      if (got && got.text && !(skip && skip(got.text))) { parts.push(got.text); told6 = { n: got.n, chars: got.chars, list: got.list || [], keys: got.keys || 0 }; } }
     for (const list of Object.values(used)) for (const x of list) ids.add(x.id);
     const out = parts.join('\n\n');
-    return { text: out, ids: [...ids], used, chars: out.length, kinds: toldKinds };
+    return { text: out, ids: [...ids], used, chars: out.length, kinds: toldKinds, line: told6 };
   }
   // the lines an answer says of what it was told: one for each kind, the kind's user and the names of the posts
   const lines = got => Object.entries(got.used || {}).filter(([k, list]) => list.length && got.kinds[k]).map(([k, list]) => '@' + got.kinds[k].handle + ' ' + told(list));

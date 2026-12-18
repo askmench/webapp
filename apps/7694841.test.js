@@ -71,7 +71,7 @@ test('it is wired where it must be: two endpoints of the API, two tools of /mcp,
   assert.ok(/url === '\/api\/contextserver'\) \{[^\n]*\n\s*if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) return json\(res, 401/.test(server), 'turning it on, the try and the file: only the member signed in on the site');
   assert.ok(/arg\('give'\) \? await ctxServer\.give\(site, me, \{ for: arg\('for'\) \|\| '' \}\)/.test(server) && /: me\.viaKey \? \{ signin: true \} : await ctxServer\.page\(site, me\)/.test(server), 'a key is given context, never the page');
   assert.ok(/\['ContextBeingBuilt', \[[^\]]*'ContextServer'[^\]]*\], 'Shervin'\]/.test(server));
-  assert.ok(/const ask = \{ limits: mine, alone: alone === true \|\| mine === ANY/.test(brief) && /brief\.gather\(\{ site, me, p: \{ id: 0, body: String\(text \|\| ''\) \}, text: String\(text \|\| ''\), skip: never, alone: alone === true \}\)/.test(ai), 'gathered by the same rules as for an answer, with the member\'s guardrails');
+  assert.ok(/const ask = \{ limits: mine, alone: alone === true \|\| mine === ANY/.test(brief) && /brief\.gather\(\{ site, me, p: \{ id: 0, body: String\(text \|\| ''\) \}, text: String\(text \|\| ''\), skip: never, alone: alone === true, line: false \}\)/.test(ai), 'gathered by the same rules as for an answer, with the member\'s guardrails');
   assert.ok(JSON.parse(read('page/order.json')).includes('apps/7694841.page.js') && /contextserver: 'ContextServer'/.test(read('page/start.js')));
   assert.ok(/if \(to === 'all' && !\(await sure\(/.test(read('apps/7694841.page.js')), 'giving what only the member reads is asked once more');
 });

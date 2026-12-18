@@ -157,7 +157,7 @@ CHOICES.push(
     ['AskedByAll', 'My Posts, Loops, Keys and Agents', 'far fa-users-gear', 'A post of yours asks the AI apps it references however it was written, and so does each run of a loop. Chosen where nothing is.'],
     ['AskedBySiteAndLoops', 'My Posts and Loops', 'far fa-user-clock', 'A post written through one of your API keys or by an agent you connected asks no AI app.'],
     ['AskedBySiteOnly', 'Only Posts I Write Myself', 'far fa-user-check', 'Only a post you write signed in on the site asks an AI app. A run of one of your loops asks none, and neither does a post written through a key or by an agent.']]],
-  ['AIActions', 'AI Actions Through Connections', 'far fa-plug', 'What an AI app may do through a connection of yours that a post names.', [
+  ['AIActions', 'AI Actions Through Connections', 'far fa-plug', 'What an AI app may do through a connection of yours.', [
     ['ActionsAsConnections', 'As Each Connection Allows', 'far fa-plug-circle-check', 'It reads through the connection and, where the connection is given that, proposes changes for you to approve. Chosen where nothing is.'],
     ['ActionsReadOnly', 'Read Only', 'far fa-book-open-reader', 'It reads through every connection and proposes no change, whatever the connection is given.'],
     ['ActionsOff', 'Nothing', 'far fa-plug-circle-xmark', 'It is told nothing of your connections and reads nothing through them.']]],
@@ -168,6 +168,14 @@ CHOICES.push(
   ['AIPreferBatch', 'AI Batch for Loops', 'far fa-layer-group', 'Whether what your loops ask at each run is answered through a maker\'s batch service, for about half the price, where the AI app asked has one.', [
     ['BatchWhenReferenced', 'Only When a Post References Batch', 'far fa-hand-pointer', 'A post or a loop is answered through a batch only when it references Batch. Chosen where nothing is.'],
     ['BatchForLoops', 'Every Run of My Loops', 'far fa-layer-group', 'What a loop of yours asks at each run is sent to the batch service of the AI app it asks, where there is one, and answered when the batch comes back: often within the hour, a day at the most. A loop that emails its answer is answered at once, as before.']]]);
+// The connections line (Shervin, 18 December 2026, 5:14 am: "Every time I send an AI a message ... in maybe a one-liner
+// overview, they know all the connections that I have and what they can do with it (given the permission settings that
+// they have)"; he chose a switch for it in AI Settings, told for every post he writes signed in).
+//   @AIConnectionsLine    whether every answer is told, in a line for each, the connections its member has
+CHOICES.push(
+  ['AIConnectionsLine', 'AI Connections Line', 'far fa-list-check', 'Whether each AI app that answers a post you write is told the connections you have, in a line for each: the service, and what your permissions let an AI read or propose there. Never a key, an account or an address.', [
+    ['ConnectionsLineOn', 'Tell Every Answer', 'far fa-plug-circle-check', 'Every answer to a post you write signed in on the site knows what you have connected and what it may do there. In a post only you read it may open a connection the post does not name; in any other post it says which connection to reference. A change still waits for your approval. Chosen where nothing is.'],
+    ['ConnectionsLineOff', 'Only What a Post Names', 'far fa-at', 'An answer is told of a connection only when your post names it, and acts through no other.']]]);
 // Two more of the fifteen (18 December): what a member is sent and shown of an answer. Neither changes what is asked.
 //   @AIAnswerEmail        an email when a post of theirs has been answered
 //   @AIShowCost           whether the lines an answer says of what it took are shown to them on posts
@@ -185,7 +193,7 @@ const COUNTS = [
 const WORDS = [
   ['AIQuietHours', 'AI Quiet Hours', 'far fa-moon', 'Hours of the day in which nothing but you asks your AI apps: a run of one of your loops, and a post written through an API key or by an agent you connected, ask no AI app then. The rest of a loop still runs. Written as two times and a time zone, such as 22:00-07:00 America/Vancouver. Without a time zone the times are taken as UTC. Left empty, there are none.', '22:00-07:00 America/Vancouver']];
 // the place each takes in the profile: after the fields that were there, in this order
-const LATER = ['AIAnswerLength', 'AIReasoningEffort', 'AIAnswerTimeout', 'AIRetry', 'AIFollowUps', 'AIAskedBy', 'AIMaxModels', 'AIQuietHours', 'AIActions', 'AIMedia', 'AIPreferBatch', 'AIAnswerEmail', 'AIShowCost'];
+const LATER = ['AIAnswerLength', 'AIReasoningEffort', 'AIAnswerTimeout', 'AIRetry', 'AIFollowUps', 'AIAskedBy', 'AIMaxModels', 'AIQuietHours', 'AIActions', 'AIMedia', 'AIPreferBatch', 'AIAnswerEmail', 'AIShowCost', 'AIConnectionsLine'];      // (a field added later goes last: the places of the others stand)
 const OPENROUTER = { handle: 'OpenRouter', name: 'OpenRouter', cover: 'far fa-shuffle',
   bio: 'The models of every maker through one key of your own, by OpenRouter. Connect it, choose the model it answers with among all your key can use, and reference it in a post. A model becomes a version here the first time it answers, with its prices from OpenRouter\'s own list, and each answer says what OpenRouter charged for it.' };
 const COMPATIBLE = { handle: 'OpenAICompatible', name: 'OpenAI Compatible', cover: 'far fa-plug',
@@ -358,6 +366,8 @@ for (const [u, from, to] of [[AUTO, 'Set how it chooses under AI Harness in your
   const was = u.bio; u.bio = was.replace(from, to); REWORD.push([u.handle, was, u.bio]);
 }
 
+// @AIActions said "a connection of yours that a post names" until 18 December 2026: an answer may now open one the post does not name
+REWORD.push(['AIActions', 'What an AI app may do through a connection of yours that a post names.', 'What an AI app may do through a connection of yours.']);
 // What the ledger is asked to hold, in the shape registry.model() takes.
 function spec() {
   const place = h => LATER.includes(h) ? ORDER_WAS.length + 1 + LATER.indexOf(h) : ORDER_WAS.indexOf(BEFORE[h] || h) + 1, users = [{ ...AUTO, under: [['AIApps', 8]] }, { ...PROFILE, under: [[PROFILES, 8]] }], placed = [];
@@ -430,7 +440,7 @@ const BORN = { auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost
   lengthShort: 'answerlengthshort', lengthLong: 'answerlengthlong', effortLow: 'effortlow', effortMedium: 'effortmedium', effortHigh: 'efforthigh', timeout2: 'timeout2minutes', timeout1: 'timeout1minute', timeout30: 'timeout30seconds',
   answerEmail: 'answeremailon', answerEmailField: 'aiansweremail', costHidden: 'costhidden',
   retryOnce: 'retryonce', followUpsOff: 'followupsoff', askedByLoops: 'askedbysiteandloops', askedBySite: 'askedbysiteonly', askedBy: 'aiaskedby', maxModels: 'aimaxmodels', quiet: 'aiquiethours',
-  actionsRead: 'actionsreadonly', actionsOff: 'actionsoff', mediaPictures: 'mediapictures', mediaNone: 'medianone', media: 'aimedia', batchLoops: 'batchforloops',
+  actionsRead: 'actionsreadonly', actionsOff: 'actionsoff', line: 'aiconnectionsline', lineOff: 'connectionslineoff', mediaPictures: 'mediapictures', mediaNone: 'medianone', media: 'aimedia', batchLoops: 'batchforloops',
   answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', delay5: 'delay5seconds', delay10: 'delay10seconds', delay30: 'delay30seconds', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun', sandbox: 'codesandbox', runs: 'coderuns', rank: 'airanking', things: 'rankedthings', lead: 'aiorchestrator', commands: 'aicommands', emails: 'emailanswer' };
 // One question's turn among its member's questions of the hour (ai.js; Shervin, 15 December 2026). `take` counts a
 // question against the hour and says whether there was room. It is called the first time the turn is asked for, and what

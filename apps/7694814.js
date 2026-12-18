@@ -235,6 +235,11 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
     if (!p || !type) throw new Say(Sx('SayThereIsNoSuchAnswer', "There is no such answer"));
     const told = await q(`SELECT l.post_out AS post, l.value FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.num = $3 AND l.post_out IS NOT NULL AND l.user_out IS NULL AND l.post_in IS NULL ORDER BY l.id`, [type, me.id, N(p.id)]);
     const out = { ok: true, post: p.hashtag, hub: hub ? { handle: hub.handle, name: hub.name } : null, sources: [], more: 0 };
+    // told its member's connections, in a line for each (acts.js; Shervin, 18 December 2026): the answer says how many on
+    // itself, as a reference to the field of AI Settings that switches the line
+    { const lf = (await idsOf(q, ['aiconnectionsline'])).aiconnectionsline, [l] = lf ? await q(`SELECT l.value, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.links l JOIN mench.users u ON u.id = l.user_in
+        WHERE l.post_in = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id LIMIT 1`, [N(p.id), lf]) : [];
+      if (l && N(String(l.value || '').trim()) > 0) out.line = { n: N(String(l.value).trim()), name: l.name, handle: l.handle }; }
     if (!told.length) return out;
     const items = new Map((await itemsOf(site, me, await brief.projects(me).catch(() => []))).map(x => [N(x.id), x])), off = await brief.offFor(me), seen = new Set();
     for (const r of told) {

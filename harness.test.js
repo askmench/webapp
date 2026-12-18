@@ -10,9 +10,9 @@ const under = (u, parent) => (u.under || []).find(x => x[0] === parent);
 const SECRETISH_OF = () => eval(/const SECRETISH = (\/.+?\/i);/.exec(fs.readFileSync(path.join(__dirname, 'profiles.js'), 'utf8'))[1]);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 121);      // (77, the thirteen settings of 18 December with their 30 choices, and @OffTheRecord)
-  assert.strictEqual(spec.users.length - 44, 77);      // (58, @AIResponseDelay with its four choices, the list @AICommands, and the six commands that stand where a test on words stood, 13 December; @AIBudgetWeekly, @AISpendAlerts with its three choices, @AIAppBudget and @AIModelBudget, 15 December)
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 121, 'no handle twice');
+  assert.strictEqual(spec.users.length, 124);      // (77, the thirteen settings of 18 December with their 30 choices, @OffTheRecord, and @AIConnectionsLine with its two choices)
+  assert.strictEqual(spec.users.length - 47, 77);      // (58, @AIResponseDelay with its four choices, the list @AICommands, and the six commands that stand where a test on words stood, 13 December; @AIBudgetWeekly, @AISpendAlerts with its three choices, @AIAppBudget and @AIModelBudget, 15 December)
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 124, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');
@@ -35,8 +35,8 @@ test('no field reads like a credential, which profiles.js would lock', () => {
   assert.ok(m, 'profiles.js still says what reads like a credential');
   const secretish = eval(m[1]);
   const fields = spec.users.filter(u => under(u, FORM));
-  assert.strictEqual(fields.length, 30);      // (17, and the thirteen settings of 18 December)
-  assert.ok(fields.length - 13 === 17);      // five of the harness and two more, the response delay, who goes first in a ranking, two of an AI app, four of the guardrails; the weekly budget and the spend alerts (15 December)
+  assert.strictEqual(fields.length, 31);      // (17, the thirteen settings of 18 December, and the connections line)
+  assert.ok(fields.length - 14 === 17);      // five of the harness and two more, the response delay, who goes first in a ranking, two of an AI app, four of the guardrails; the weekly budget and the spend alerts (15 December)
   for (const u of fields) assert.ok(!secretish.test(u.name + ' ' + u.handle), u.handle + ' would be locked');
 });
 test('any service that speaks Chat Completions is an AI app by an address on the ledger', () => {
@@ -247,7 +247,7 @@ test('every setting harnessOf reads is one it hands back, with none behind a com
 });
 // ---- the settings of AI Settings (chosen 13 December, written 18 December) ----
 test('the thirteen settings are fields of the profile, after the fields that were there, and nothing that was there moved', () => {
-  assert.deepStrictEqual(harness.LATER, ['AIAnswerLength', 'AIReasoningEffort', 'AIAnswerTimeout', 'AIRetry', 'AIFollowUps', 'AIAskedBy', 'AIMaxModels', 'AIQuietHours', 'AIActions', 'AIMedia', 'AIPreferBatch', 'AIAnswerEmail', 'AIShowCost']);
+  assert.deepStrictEqual(harness.LATER, ['AIAnswerLength', 'AIReasoningEffort', 'AIAnswerTimeout', 'AIRetry', 'AIFollowUps', 'AIAskedBy', 'AIMaxModels', 'AIQuietHours', 'AIActions', 'AIMedia', 'AIPreferBatch', 'AIAnswerEmail', 'AIShowCost', 'AIConnectionsLine']);
   harness.LATER.forEach((h, i) => { const f = by.get(h); assert.ok(f && under(f, FORM), h + ' is a field'); assert.deepStrictEqual(under(f, 'AIHarness'), ['AIHarness', harness.ORDER_WAS.length + 1 + i]); });
   harness.ORDER.forEach(h => assert.deepStrictEqual(under(by.get(h), 'AIHarness'), ['AIHarness', harness.ORDER_WAS.indexOf(harness.BEFORE[h] || h) + 1], h + ' stays where it was'));
   for (const [h, , , , hint] of harness.COUNTS) assert.ok(!under(by.get(h), SINGLE) && spec.place.some(p => p[0] === DECIMAL && p[1] === h && p[3] === hint), h + ' is a number');
@@ -304,7 +304,7 @@ test('the answering code keeps each setting where it says it does', () => {
   assert.ok(/if \(!via\.got && chose\.retry && !retried && !spent && !rounds && harness\.retries\(got\)\)/.test(src), 'once, and never after something was read through a connection');
   assert.ok(/if \(replied\.length && !opts\.again\) \{ const c = await harnessOf\(me\)\.catch\(\(\) => null\);\n\s+if \(c && !c\.followUps\) \{ followUps = false;/.test(src) && /const ag = ag0 && \(followUps \|\| refs\.includes\(ag0\.id\)\) \? ag0 : null;/.test(src));
   assert.ok(/const no = harness\.mayAsk\(set, me\);/.test(src) && /harness\.BORN\.askedBy, harness\.BORN\.quiet\];/.test(src), 'a post a setting stopped is no failure of a model');
-  assert.ok(/chose\.actions !== 'off'\) \{ try \{ through = await acts\.acting\([^\n]+readOnly: chose\.actions === 'read' \}\)/.test(src) && /const offer = c => offered\(c\)\.filter\(a => !readOnly \|\| !a\.changes\);/.test(acts) && !/[^.]offered\(c\)\.find/.test(acts.replace(/const offer = [^\n]+/, '')));
+  assert.ok(/chose\.actions !== 'off'\) \{ try \{ through = await acts\.acting\([^\n]+readOnly: chose\.actions === 'read',/.test(src) && /const offer = c => offered\(c\)\.filter\(a => !readOnly \|\| !a\.changes\);/.test(acts) && !/[^.]offered\(c\)\.find/.test(acts.replace(/const offer = [^\n]+/, '')));
   assert.ok(/if \(chose\.media === 'none' \|\| \(chose\.media === 'pictures' && x\.kind === 'video'\)\)/.test(src) && /if \(k\.kind !== 'video' && set\.media !== 'none'\) continue;/.test(src));
   assert.ok(/const batchLoop = !!\(set\.batchLoops && me\.viaLoop && !opts\.again\) && !refs\.includes\(/.test(src));
   assert.ok(/harness\.most\(ready, set\.maxModels,/.test(src));

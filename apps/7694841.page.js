@@ -3,13 +3,14 @@
      member turns on here, and can send back a memory. It is off until they turn it on, kind by kind. "Try it" shows what
      such an app would be given for some words, and a file of their own instructions and skills can be taken away. */
   const cv = { data: null, tried: null, ask: '' };
+  const cvLineOn = () => Tx('SayGivenWhatYouConnectedAndWhatAnAIOnMenchMayDo8de5', "Given: what you connected, and what an AI on Mench may do there");
   const cvLevel = l => l === 'all' ? Tx('SayEverythingOfYours', "Everything of yours") : l === 'open' ? Tx('SayOpenPostsOnly', "Open posts only") : Tx('SayOff', "Off");
   function cvHtml(d) {
     const mcp = location.origin + '/mcp', t = cv.tried;
     return appHead('ContextServer') + '<div class="ags">' + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '')
       + '<div class="agnew"><h2 class="sec"><span>' + Hx('SayWhatYourConnectedAppsAreGiven', "What your connected apps are given") + '</span></h2>'
         + '<p class="hint">' + (d.on ? Hx('SayOnForTheKindsBelowAnAppYouConnectedCanAskFor8lgo', "On for the kinds below. An app you connected can ask for the context that bears on what you ask it.") : Hx('SayOffNoAppYouConnectedIsGivenAnyOfYourContextT6x5l', "Off: no app you connected is given any of your context. Turn a kind on to share it.")) + '</p>'
-        + d.kinds.map(k => '<div class="agr cvk"><label for="cv-' + k.kind + '"><b>' + esc(k.name) + '</b></label><select class="field" id="cv-' + k.kind + '" data-cvkind="' + k.kind + '">' + ['off', 'open', 'all'].map(l => '<option value="' + l + '"' + (k.level === l ? ' selected' : '') + '>' + esc(cvLevel(l)) + '</option>').join('') + '</select></div>').join('')
+        + d.kinds.map(k => '<div class="agr cvk"><label for="cv-' + k.kind + '"><b>' + esc(k.name) + '</b></label><select class="field" id="cv-' + k.kind + '" data-cvkind="' + k.kind + '">' + (k.levels || ['off', 'open', 'all']).map(l => '<option value="' + l + '"' + (k.level === l ? ' selected' : '') + '>' + esc(k.levels && l === 'open' ? cvLineOn() : cvLevel(l)) + '</option>').join('') + '</select></div>').join('')
         + '<p class="hint">' + Hx('SayOpenPostsOnlyWhatEveryoneCanReadAlreadyEvery6vw0', "Open posts only: what everyone can read already. Everything of yours: also what only you can read. What your guardrails mask is masked here too, and what you switched off in {} is not given.", '<a class="u" href="' + urlOf('contexthub') + '">' + esc(W('ContextHub')) + '</a>') + '</p>'
         + '<p class="hint">' + icon('triangle-exclamation') + ' ' + Hx('SayAnAppOutsideMenchIsNotRunByMenchWhatItDoesWi8mb5', "An app outside Mench is not run by Mench: what it does with what it is given is its own. With memory on, an app whose key may write can also send back memories, each kept as a post only you read.") + '</p></div>'
       + '<div class="agnew"><h2 class="sec"><span>' + Hx('SayConnectAnApp', "Connect an app") + '</span></h2>'

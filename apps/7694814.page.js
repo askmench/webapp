@@ -70,6 +70,7 @@
     const body = '<p class="say dim">' + (r.sources.length || r.more ? Hx('SayBeyondThePostItAnswersAndTheConversationAbov54ul', "Beyond the post it answers and the conversation above it, {} was told these. Switch one of yours off and no answer is told it again.", tagLink) : Hx('SayWasToldNothingBeyondThePostItAnswersAndTheCo76xl', "{} was told nothing beyond the post it answers and the conversation above it.", tagLink)) + '</p>'
       + (r.sources.length ? '<ul class="asxl">' + r.sources.map(row).join('') + '</ul>' : '')
       + (r.more ? '<p class="dim small">' + Hx('SayMoreThatAreNotAmongWhatYourAIsAreToldTodayRe5t54', "{} more that are not among what your AIs are told today: removed since, no longer yours to read, or the memory of a conversation.", n(r.more)) + '</p>' : '')
+      + (r.line ? '<p class="say dim">' + Hx('SayItWasAlsoToldOfYourConnectionsInALineForEach0saz', "{}: it was also told {} of your connections, in a line for each: the service, and what your permissions allow an AI there. You switch that in AI Settings.", '<b>' + esc(r.line.name) + '</b>', (esc(n(r.line.n)))) + '</p>' : '')
       + '<p class="err" data-msg role="alert">' + esc(asx.said) + '</p>'
       + (hub ? '<p class="dim small">' + Hx('SayEverythingYourAIsAreToldIsIn67xo', "Everything your AIs are told is in {}.", hub) + '</p>' : '') + dlgEnd('');
     const d = dialog(asxTitle(), coverIcon(asx.entry && asx.entry.cover, 'list-ul'), body, {});

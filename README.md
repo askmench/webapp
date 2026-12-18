@@ -1389,6 +1389,21 @@ Picked by Shervin on 18 December 2026 from the context control list: "Before pub
 - **Looking asks no model and writes nothing.** Only the member signed in on the site previews, never a key, an agent or a loop. A test holds `previewDraft` to that: it may not call anything that asks, writes or notes.
 - **What it cannot know:** the posts found near the words are found again at publishing and can differ; what a connection adds when a model acts through it is not counted.
 
+### The connections line
+
+Asked by Shervin on 18 December 2026, 5:14 am: "Every time I send an AI a message, how can I make sure that, in maybe a one-liner overview, they know all the connections that I have and what they can do with it (given the permission settings that they have)? ... The context provider has to make sure those are included. Or ... if I choose a team and I reference that, then the context of that team would also be included." He then ticked what to build in a form. In `acts.js` (`lineFor`, `lineOf`, `lineText`, `openable`, `acting`), `ai.js` (`connectionsLine`), `brief.js` (part 6 of `gather`) and `apps/3900164.js` (`overview`).
+
+- **The line:** every answer to a post its member wrote signed in on the site is told the apps they connected, a line each: the name they gave the connection, the service, and what an AI may do there, read from the permission on each kind (read, propose changes, not allowed). A connection whose app has no actions says that what it brings in is on Mench. At most 24 lines, then "and N more". Kept twenty seconds a member.
+- **Never in it:** a key, a token, an account or an address. `overview` reads none of them.
+- **Not told:** to a run of a loop, a post written through a key or by an agent (none of them acts through a connection either), off the record, where `@AIActions` is Nothing, or with the line switched off.
+- **Saying what is missing:** the line ends by telling the model what to say when something asked for cannot be done: the connection and the permission that is missing and that it is changed in Connectors, or that the app is not connected. And never to say something was done that it did not do.
+- **Acting without naming it:** in a post only its writer reads (limited to them alone), a model may open a connection the post does not name: `{"actions": [{"do": "open", "on": "@Connection"}]}`. It is then told what the connection holds and what may be done through it, as for a named one, and acts from the next round. Three connections an answer at the most, and only the member's own. In any other post nothing is opened: an answer others read is never built on what a model chose to read through a connection its writer did not name. There the line tells the model to say which connection would do it, and that its member can reference it in a reply. A change is still a proposal the member approves, signed in.
+- **A team's:** a connection that imports for a team the post names stands first, marked "of the team @Team". One that somebody else made is listed only then, and says only its maker's posts act through it. The AI keys shared with that team are said after the lines.
+- **Posts limited to a team** (`apps/7723776.js`, `teamPosts`): a post limited to one team, and to nobody else, is told to an answer whose own post is limited to that same team, so the same people read it. A post everyone reads is told open posts only, as before.
+- **The switch:** `@AIConnectionsLine`, a field of AI Settings: Tell Every Answer (chosen where nothing is) or Only What a Post Names. `@AIActions` no longer says "that a post names".
+- **Where it shows:** Send Preview lists it with its size and says whether an AI may open a connection for this post. The answer says `@AIConnectionsLine N` on itself, and Sources says so to whoever asked. Context Server gives it to an app outside Mench as a fifth thing its member turns on, worded as what is connected and with nothing that app could do through it.
+- **Cost:** about 190 tokens for its fixed words and about 25 to 30 a connection, on every answer (a token counted as four characters). No model is asked to build it.
+
 ### Context Server
 
 Greenlit on 16 December 2026: the last of the twelve context features (`apps/7694841.js`). At `/contextserver`.

@@ -6169,3 +6169,5 @@ button.wsgrip::before { content: ""; position: absolute; left: 3px; top: 50%; wi
 .wssubs .pfchip img { width: 16px; height: 16px; border-radius: 50%; object-fit: cover; }
 .wdrop .wcnt { flex: none; display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 11.5px; font-weight: 400; }
 .wdrop .wcnt svg, .wdrop .wcnt i { width: 9px; height: 9px; font-size: 9px; }
+.spvline { margin: 6px 0 10px; }
+.spvline .asxr { margin: 0 0 4px; }

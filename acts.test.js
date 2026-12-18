@@ -14,7 +14,7 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
 // member 2 made connection 60. Post 900 names all three, and thing 70, which connection 50 keeps.
 // Connection 52 (@Tools, member 1's) is to an app that reads its actions from its service for each connection, as an
 // MCP server's tools are (apps/5707023.js): post 902 names it, and post 903 names thing 71, a tool it keeps.
-function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, down = false } = {}) {
+function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, down = false, overview = null } = {}) {      // overview(conns): what the connections module says of a member's connections (the connections line)
   const ran = [], notes = [], logs = [], asked = []; let link = 1000;
   const TOOLS = [{ key: 'peek', name: 'peek', kind: 'PMSTools', takes: { 'at?': 'what to look at' }, tells: 'Look, and change nothing.', run: async (client, given) => { ran.push(['peek', given]); return { answered: 'saw ' + (given.at || 'it') }; } },
     { key: 'poke', name: 'poke', kind: 'PMSTools', changes: true, takes: { at: 'what to poke' }, tells: 'Poke something.', plan: async (client, given) => ({ on: 'Poke', with: { args: given }, says: 'Call Poke with ' + JSON.stringify(given), shows: [{ path: 'poke', what: 'given', lines: ['{}'] }] }), run: async (client, w) => { ran.push(['poke', w]); return { said: 'Poked' }; } }];
@@ -37,6 +37,7 @@ function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, do
   const pms = {
     reach: async id => (conns[id] ? { conn: conns[id], own: { id: conns[id].site }, at: { pmsactions: 4000 }, me: { id: conns[id].creator } } : null),
     adapterOf: c => c.adapter, permOf: async id => may[id] || 'none', clientFor: async id => ({ of: id }),
+    ...(overview ? { overview: async () => overview(conns) } : {}),
     note: async (own, by, conn, list, mark, text, swap = 0) => { if (swap) { const i = notes.findIndex(n => n.link === swap); assert.ok(i >= 0, 'the note it takes the place of is there'); notes.splice(i, 1); } notes.push({ link: ++link, conn, by, at: 1, mark, text, list, own }); return link; },
     notesOf: async (list, marks) => notes.filter(n => n.list === list && marks.includes(n.mark)).map(n => ({ ...n })),
     engine: { pmsIdOf: async (connId, kind, objId) => (connId === 52 && kind === 'PMSTools' && objId === 71 ? 'peek' : '') }
@@ -205,6 +206,71 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
     const kept = world(), tk = await kept.A.acting(me, { id: 902 }); await tk.round([{ do: 'poke', on: 'tools', with: { at: 'x' } }]); await tk.keep(by, { id: 961 });
     const gone = acts({ q: async () => [], pms: { ...kept.pmsOf, reach: async () => null, notesOf: async () => [] }, pub: { Say } });
     await refused(() => gone.decide(me, { post: 961, n: 1, approve: true }), /That proposal is not there/);
+  });
+
+  // The connections line (Shervin, 18 December 2026, 5:14 am)
+  const seen = (c, more = {}) => ({ id: c.id, handle: c.handle, name: more.name || c.handle, creator: c.creator, own: c.creator === 1, teams: more.teams || [], ready: more.ready !== false, service: c.adapter.who, adapter: more.bare ? { who: c.adapter.who, born: c.adapter.born } : c.adapter,
+    kinds: new Map(more.kinds || [['Things', 'write'], ['PMSTools', 'write']]), names: new Map([['Things', 'Things'], ['PMSTools', 'Tools']]) });
+  await test('one connection in a line: what may be read and proposed through it, and nothing else of it', () => {
+    const c = { handle: 'Code', name: 'My code', service: 'GitHub', reads: ['Repositories'], proposes: ['Repositories'], held: ['Secrets'], team: '', own: true, ready: true, acts: true };
+    assert.strictEqual(acts.lineOf(c), '@Code (My code), GitHub: you may read Repositories; you may propose changes to Repositories; not allowed: Secrets.');
+    assert.strictEqual(acts.lineOf({ ...c, proposes: [], held: [], name: 'Code' }), '@Code, GitHub: you may read Repositories; you may change nothing.');
+    assert.strictEqual(acts.lineOf({ ...c, reads: [], proposes: [], held: ['Repositories'] }), '@Code (My code), GitHub: not allowed: Repositories.');
+    assert.ok(/of the team @Ops: /.test(acts.lineOf({ ...c, team: 'Ops' })));
+    assert.ok(/it is another member's: only its maker's posts act through it\.$/.test(acts.lineOf({ ...c, own: false })));
+    assert.ok(/you cannot act through it\.$/.test(acts.lineOf({ ...c, acts: false })));
+    assert.ok(/not set up yet/.test(acts.lineOf({ ...c, ready: false })));
+    const out = acts.lineOf(c, { outside: true });
+    assert.ok(!/you may/.test(out) && /an AI on Mench may read Repositories; it may propose changes to Repositories/.test(out), 'an app outside Mench is not told it may do anything');
+  });
+  await test('the whole line says what to do when something cannot be done, and differs by who reads the post', () => {
+    const list = [{ handle: 'Code', name: 'Code', service: 'GitHub', reads: ['Repositories'], proposes: [], held: [], team: '', own: true, ready: true, acts: true }];
+    const open = acts.lineText('Shervin', list, { reads: true }), shut = acts.lineText('Shervin', list, { reads: false, more: 3 });
+    assert.ok(/^The apps @Shervin connected, and what you may do through each/.test(open) && /do not list it in your answer unless asked/.test(open));
+    assert.ok(/act through it as the rules for acting say \(one the post does not name is opened first\)/.test(open) && !/can be read by others/.test(open));
+    assert.ok(/act through it only where the post names it: this post can be read by others/.test(shut) && /@Shervin can reference it in a reply for you to act/.test(shut) && /\n- and 3 more\./.test(shut));
+    for (const t of [open, shut]) assert.ok(/name the connection and the permission that is missing/.test(t) && /say that it is not connected/.test(t) && /Never say that something was done that you did not do\.$/.test(t));
+    const out = acts.lineText('Shervin', list, { outside: true });
+    assert.ok(/connected on Mench/.test(out) && /from here nothing can be done through them/.test(out) && !/When @Shervin asks/.test(out));
+  });
+  await test('the line is read from what each connection is given: his own, a team\'s only where the post names the team, and no proposal where he chose read only', async () => {
+    const over = cs => [seen(cs[50], { teams: [77] }), seen(cs[51], { kinds: [['Things', 'read']] }), seen(cs[60], { teams: [77] }), seen(cs[52]), seen({ id: 53, handle: 'Guests', creator: 1, adapter: { who: 'Guesty', born: 'Guesty' } }, { bare: true })];
+    const { A } = world({ overview: over });
+    const plain = await A.lineFor(me), handles = l => l.list.map(x => x.handle);
+    assert.deepStrictEqual(handles(plain), ['Host', 'Code', 'Tools', 'Guests'], 'somebody else\'s connection is not listed for a post that names no team of it');
+    assert.strictEqual(plain.n, 4); assert.strictEqual(plain.chars, plain.text.length);
+    assert.ok(/- @Host, Render: you may read Things; you may propose changes to Things\./.test(plain.text) && /- @Code, GitHub: you may read Things; you may change nothing\./.test(plain.text) && /- @Guests, Guesty: what it brings in is on Mench/.test(plain.text) && /- @Tools, The MCP server: you may read Tools; you may propose changes to Tools\./.test(plain.text), plain.text);
+    const team = await A.lineFor(me, { teams: [{ id: 77, handle: 'Ops' }] });
+    assert.deepStrictEqual(handles(team).slice(0, 2), ['Host', 'Theirs'], 'the team\'s stand first');
+    assert.ok(/- @Host, Render, of the team @Ops: you may read/.test(team.text) && /- @Theirs, Render, of the team @Ops: it is another member's/.test(team.text));
+    const ro = await A.lineFor(me, { readOnly: true });
+    assert.ok(!/you may propose/.test(ro.text) && /- @Host, Render: you may read Things; you may change nothing\./.test(ro.text));
+    assert.ok(!/secret|token|password|https?:/i.test(plain.text.replace(/Never write one[^\n]*/g, '')), 'nothing of a credential or an address');
+    assert.strictEqual(await world().A.lineFor(me), null, 'a ledger whose connections cannot be listed tells no line');
+    assert.strictEqual(await A.lineFor(null), null);
+  });
+  await test('a connection the post does not name is opened only in a post its writer alone reads, then told and acted through', async () => {
+    const over = cs => [seen(cs[50]), seen(cs[51], { kinds: [['Things', 'read']] }), seen(cs[60]), seen(cs[52])];
+    const w = world({ overview: over }), bare = { id: 905 };            // post 905 names nothing
+    assert.strictEqual(await w.A.acting(me, bare), null, 'with no line told, a post that names nothing is not acted for');
+    assert.strictEqual(await w.A.acting(me, bare, { open: { reads: false } }), null, 'nor one others read, whatever the line says');
+    const t = await w.A.acting(me, bare, { open: { reads: true } });
+    assert.ok(t && t.conns === 0 && t.opens === 3, 'his own three that an AI can act through');
+    assert.ok(/The post names no connection of @Shervin/.test(t.rules) && /you may open a connection the post does not name/.test(t.rules) && /Those you may open: @Host, @Code, @Tools\./.test(t.rules) && !/@Theirs/.test(t.rules) && !/It holds:/.test(t.rules), t.rules);
+    await t.round([{ do: 'look', on: 'host', with: { what: 'a' } }]);
+    assert.ok(/That connection is not open yet\. Open it first/.test(t.said()) && !w.ran.length, 'nothing is done through a connection before it is opened');
+    await t.round([{ do: 'open', on: 'theirs', with: {} }, { do: 'open', on: 'host', with: {} }]);
+    assert.ok(/There is no connection of @Shervin called @theirs for you to open/.test(t.said()) && /@Host, a connection to Render\. It holds:\n  Render thing \(id-1\)\nThrough it you may:\n  look: /.test(t.said()), t.said());
+    await t.round([{ do: 'look', on: 'host', with: { what: 'a' } }, { do: 'change', on: 'host', with: { to: 'b' } }, { do: 'open', on: 'host', with: {} }]);
+    assert.deepStrictEqual(w.ran.map(r => r[0]), ['look', 'plan'], 'read at once; a change is planned and proposed, never run');
+    assert.strictEqual(t.proposed(), 1); assert.ok(/That connection is open already/.test(t.said()));
+    const ro = await w.A.acting(me, bare, { open: { reads: true }, readOnly: true }); await ro.round([{ do: 'open', on: 'host', with: {} }]);
+    assert.ok(!/change \[changes something/.test(ro.said()), 'read only: an opened connection offers no change');
+    const many = await world({ overview: cs => [50, 51, 52].map(id => seen(cs[id])) }).A.acting(me, bare, { open: { reads: true } });
+    await many.round([{ do: 'open', on: 'host', with: {} }, { do: 'open', on: 'code', with: {} }, { do: 'open', on: 'tools', with: {} }]);
+    assert.ok(!/more than 3 connections opened/.test(many.said()));
+    const named = await w.A.acting(me, { id: 902 }, { open: { reads: true } });
+    assert.ok(named.conns === 1 && named.opens === 2 && /The post names a connection of @Shervin/.test(named.rules) && /Those you may open: @Host, @Code\./.test(named.rules), 'a named connection is told at once, the rest may be opened');
   });
 
   console.log(process.exitCode ? 'acts: some tests failed' : 'acts: ' + passed + ' tests passed');
