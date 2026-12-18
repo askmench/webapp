@@ -81,6 +81,42 @@
     if (heard) heard.push(path + ' ' + text);
     return JSON.parse(text);
   };
+  // The address a profile is read at, from the page's own address (views.user) or from a link's.
+  const userPath = (handle, sp) => '/api/user/' + encodeURIComponent(handle) + '?tab=' + encodeURIComponent(sp.get('tab') || '') + (/^(\d+|all)$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '');
+  // A profile asked early (Shervin, 18 December 2026, 5:28 am: "it takes a few seconds for the page to load ... try to
+  // speed it up as much as you can"): as the pointer comes to rest on a link to one, or a finger touches it, so the page
+  // that opens a moment later has its answer already, or has it on the way. Taken once, within ten seconds, for that very
+  // address; otherwise the page asks as ever. Never on a connection that asks to save data.
+  const early = new Map();
+  const earlyAsk = path => {
+    if (early.has(path) || (navigator.connection && navigator.connection.saveData)) return;
+    if (early.size > 8) early.clear();
+    early.set(path, { at: Date.now(), answer: fetch(path, { headers: { accept: 'application/json', 'x-mench-app': 'Profile' } }).then(async r => ({ status: r.status, ok: r.ok, text: await r.text() })).catch(() => null) });
+  };
+  // the answer asked early, as get() would give it (null: no such user), or undefined when there is none to take
+  const earlyTake = async path => {
+    const e = early.get(path); early.delete(path);
+    if (!e || Date.now() - e.at > 10000) return undefined;
+    const got = await e.answer;
+    if (!got || (!got.ok && got.status !== 404)) return undefined;
+    if (got.status === 404) { if (heard) heard.push(path + ' 404'); return null; }
+    if (heard) heard.push(path + ' ' + got.text);
+    return JSON.parse(got.text);
+  };
+  const earlyOf = a => {
+    if (!a || a.target === '_blank' || a.hasAttribute('download')) return '';
+    let url; try { url = new URL(a.href, location.href); } catch (e) { return ''; }
+    if (url.origin !== location.origin) return '';
+    let p = ''; try { p = decodeURIComponent(url.pathname).replace(/^\/+|\/+$/g, ''); } catch (e) { return ''; }
+    return p.startsWith('@') && p.length > 1 && url.pathname + url.search !== location.pathname + location.search ? userPath(p.slice(1), url.searchParams) : '';
+  };
+  let earlyWait = 0;
+  document.addEventListener('mouseover', e => {
+    const a = e.target.closest && e.target.closest('a[href]'), path = earlyOf(a);
+    clearTimeout(earlyWait);
+    if (path) earlyWait = setTimeout(() => { if (a.matches(':hover')) earlyAsk(path); }, 80);      // resting on it, not passing over it
+  });
+  document.addEventListener('touchstart', e => { const path = earlyOf(e.target.closest && e.target.closest('a[href]')); if (path) earlyAsk(path); }, { passive: true });
   const ask = async path => { try { const r = await fetch(path, { headers: asked({ accept: 'application/json' }) }); return r.ok ? await r.json() : null; } catch (e) { return null; } };   // a plain question that is never part of a view's reading
   const n = x => Number(x || 0).toLocaleString();
 

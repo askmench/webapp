@@ -141,6 +141,14 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const rows = at.connectorgroups ? await q(`SELECT ${WORD('u')} FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [at.connectorgroups, INCLUDE]) : [];
     return rows.length ? rows : at.pmsapps ? await q(`SELECT ${WORD('u')} FROM mench.users u WHERE u.id = $1`, [at.pmsapps]) : [];
   }
+  // Whether a user is one of the apps the groups list: its own page lists the member's connections to it (the profile
+  // says so, so the page asks for them there alone; Shervin, 18 December 2026, 5:28 am, pages that took seconds).
+  async function isPms(id) {
+    const at = await ids();
+    if (!at.pmsapps) return false;
+    const lists = (await groups(at)).map(g => N(g.id));
+    return lists.length > 0 && (await q(`SELECT 1 FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [lists, N(id), INCLUDE])).length > 0;
+  }
   // The apps as the ledger lists them, group by group, each with the fields it asks for and whether this code can
   // speak to it. An app two groups list is the first one's.
   async function pmss(at) {
@@ -2608,7 +2616,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     return out;
   }
-  return { customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, projectsAmong, projectsOf, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
+  return { isPms, customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, projectsAmong, projectsOf, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

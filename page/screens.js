@@ -59,8 +59,9 @@
         + refs + (up.length ? '<div id="uproom" aria-hidden="true"></div>' : '');
     },
     async user(handle) {
-      const sp = new URLSearchParams(location.search), type = sp.get('type') || '';
-      const u = await get('/api/user/' + encodeURIComponent(handle) + '?tab=' + encodeURIComponent(sp.get('tab') || '') + (/^(\d+|all)$/.test(type) ? '&type=' + type : ''));
+      const path = userPath(handle, new URLSearchParams(location.search));
+      let u = await earlyTake(path);                         // asked already, as the pointer came to rest on the link that led here
+      if (u === undefined) u = await get(path);
       if (u && u.moved) { history.replaceState(null, '', '/@' + u.moved + location.search + location.hash); return views.user(u.moved); }      // an old handle leads to the one it has now
       if (!u) return head('@' + handle, true) + empty(Tx('SayDoesNotExist6qwo', "@{} does not exist", handle), Tx('SayTheHandleMayHaveChanged5ded', "The handle may have changed."));
       if (u.handle !== handle && u.handle.toLowerCase() === handle.toLowerCase()) history.replaceState(null, '', '/@' + u.handle + location.search + location.hash);      // the address is spelled as the ledger spells the handle
@@ -80,7 +81,7 @@
         : ai.following ? '<span class="dim">' + Hx('SayFollowingConnectYourOwnKeyAndAnswersThePosts89d8', "Following. Connect your own {} key and @{} answers the posts where you reference it.", esc(ai.who), esc(u.handle)) + '</span><button type="button" class="btn small" data-aiopen="' + esc(u.handle) + '">' + Hx('SayConnect', "Connect") + '</button>'
         : '<span class="dim">' + Hx('SayFollowToConnectItWithYourOwnKey45aa', "Follow @{} to connect it with your own {} key.", esc(u.handle), esc(ai.who)) + '</span>')
         + (ai.last && !ai.last.ok ? '<p class="warn">' + Hx('SayTheLastAnswerDidNotArrive9zjd', "The last answer did not arrive: {}.", esc(ai.last.error)) + '</p>' : '') + '</div>';
-      const connected = ME ? await pmsOf(u.handle) : '';      // a PMS's own page lists the member's connections to it
+      const connected = ME && u.pms ? await pmsOf(u.handle) : '';      // a PMS's own page lists the member's connections to it (the profile says it is one: no other page asks)
       return head(u.name || u.handle, true) + connected + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own, made: !!u.made, page: true, sortable: u.sortable || undefined, lv: u.linkValues || undefined, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null })
         + (u.own ? '<button type="button" class="btn small line" data-editme="' + esc(u.handle) + '">' + pic('EditProfile', 'feather') + '<span>' + esc(W('EditProfile')) + '</span></button>' : '') + follow + (u.own ? leave() : '') + '</span></div>'
         + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span>'

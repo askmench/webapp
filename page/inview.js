@@ -78,6 +78,23 @@
     if (msgSide.main !== msgSide.shown) { cols.querySelector('.mmain').innerHTML = msgSide.shown = msgSide.main; }
     return true;
   }
+  // The bar at the very top while a page is read (Shervin, 18 December 2026, 5:28 am: "there's no loading bar
+  // indicator"): when the reader goes somewhere, a page or a tab of one. It shows after a tenth of a second, so a page that
+  // comes at once shows none, and fills and fades when the page is drawn. A page drawn again as the ledger moves shows none.
+  let barAt = 0;
+  function pageBar(on) {
+    let b = document.getElementById('pagebar');
+    if (!b) { b = document.createElement('div'); b.id = 'pagebar'; b.className = 'pagebar'; b.setAttribute('aria-hidden', 'true'); b.innerHTML = '<i></i>'; document.body.appendChild(b); }
+    const i = b.firstChild;
+    if (on) { barAt = Date.now(); b.classList.remove('done', 'on'); i.style.width = ''; void b.offsetWidth; b.classList.add('on'); return; }
+    if (!b.classList.contains('on')) return;
+    const seen = Date.now() - barAt > 120;
+    if (seen) i.style.width = getComputedStyle(i).width;      // it fills from where it stood
+    b.classList.remove('on');
+    if (!seen) return;
+    void i.offsetWidth; b.classList.add('done'); i.style.width = '100%';
+    setTimeout(() => { if (!b.classList.contains('on')) { b.classList.remove('done'); i.style.width = ''; } }, 500);
+  }
   async function render() {
     const [name, arg] = route(), mine = ++turn, said = heard = [];
     closeDd();
@@ -98,6 +115,8 @@
     // another conversation in Messages: only the right column is drawn again, and the list beside it stays as it is (Shervin, 14 December 2026, 3:26 am)
     if (name === 'messages' && drawnPage && page !== drawnPage && drawnPage.startsWith('messages/') && document.querySelector('#main .mcols .mside')) { heard = null; return msgOpen(arg, mine, page); }
     if (drawnPage && page !== drawnPage && $('main')) $('main').innerHTML = '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>';
+    const where = location.pathname + location.search, going = where !== render.where;      // the reader went somewhere: a page, or a tab of it
+    if (going) pageBar(true);
     try {
       const html = await (views[name] || views.home)(arg);
       if (heard === said) heard = null;
@@ -108,5 +127,6 @@
       watchMore();
       if (location.hash.length > 1) { const part = document.getElementById(location.hash.slice(1)); if (part) part.scrollIntoView({ block: 'start' }); }   // an address that names a part of the page goes to that part
     } catch (e) { if (heard === said) heard = null; if (mine === turn) { drawnPage = page; $('main').innerHTML = head(SITE.name) + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment60t2', "{}. Try again in a moment.", e.message)); read = ''; } }
+    finally { if (mine === turn) { render.where = where; if (going) pageBar(false); } }
   }
 

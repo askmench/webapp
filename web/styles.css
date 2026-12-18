@@ -5319,6 +5319,17 @@ dialog.winwait::backdrop { background: rgba(0, 0, 0, .46); }
 dialog.winwait p { margin: 14px 0 0; }
 .winbar { height: 5px; background: var(--line); overflow: hidden; }
 .winbar i { display: block; width: 40%; height: 100%; background: var(--ink); border-radius: 4px; animation: winbar 1.1s ease-in-out infinite; }
+/* The bar at the very top while a page is read (18 December 2026): it runs on as the page is asked, slower and slower,
+   and fills and fades when the page is drawn (page/inview.js, pageBar) */
+.pagebar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 10000; pointer-events: none; opacity: 0; transition: opacity .2s ease-out; }
+.pagebar i { display: block; width: 0; height: 100%; background: var(--ink); border-radius: 0 3px 3px 0; }
+.pagebar.on { opacity: 1; transition: opacity .15s ease-out .1s; }
+.pagebar.on i { animation: pagebar 12s cubic-bezier(.08, .7, .2, 1) forwards; }
+.pagebar.done { opacity: 0; transition: opacity .25s ease-out .2s; }
+.pagebar.done i { transition: width .2s ease-out; }
+body.lit .pagebar i { background: #fff; }
+@keyframes pagebar { from { width: 0; } 6% { width: 30%; } 30% { width: 65%; } to { width: 92%; } }
+@media (prefers-reduced-motion: reduce) { .pagebar.on i { animation: none; width: 100%; opacity: .45; } .pagebar.done i { transition: none; } }
 @keyframes winbar { from { transform: translateX(-60%); } to { transform: translateX(210%); } }
 @media (prefers-reduced-motion: reduce) { .winbar i { animation: none; width: 100%; opacity: .5; } }
 

@@ -3234,7 +3234,9 @@ const api = {
     let counts = (profileCounts.get(memoKey) || {}).counts;
     if (!counts || Date.now() - profileCounts.get(memoKey).at > 60000) {
       counts = {};
-      for (const e of menu) counts[e.id] = Number((await q(`SELECT count(*) AS n FROM ${KNOWN[e.id].from}`, e.args))[0].n);
+      // four at a time: a profile is counted in the time of its slowest few entries, not of all of them one after another
+      const todo = menu.slice(), counting = async () => { for (let e; (e = todo.shift());) counts[e.id] = Number((await q(`SELECT count(*) AS n FROM ${KNOWN[e.id].from}`, e.args))[0].n); };
+      await Promise.all([counting(), counting(), counting(), counting()]);
       if (profileCounts.size > 500) profileCounts.clear();
       profileCounts.set(memoKey, { at: Date.now(), counts });
     }
@@ -3251,19 +3253,32 @@ const api = {
     const first = order.map(id => tabs.find(t => t.id === id && t.count > 0)).find(Boolean) || tabs.find(t => t.count > 0) || tabs[0] || null;
     const now = tabs.find(isAsked) || (paging ? menu.map(e => ({ key: e.handle, id: e.id })).find(isAsked) : null) || first;
     const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, admin, tab: now ? now.key : '', first: first ? first.key : '', tabs, shape: '', posts: [], rows: [], more: null, only: null };
-    if (own && !paging) out.contact = await ownContact(Number(u.id));                // opened for the member themselves, never for anyone else
-    if (!paging) out.made = !!mine && Number(u.creator) === mine && !own;                 // the reader wrote this user (a photo they sent): they are offered to remove it
-    if (!paging) out.file = (await filesAmong([Number(u.id)])).get(Number(u.id)) || null;      // a user that stands for a photo or a video shows it
-    if (!paging) { const mine = await ai.stateOf(me, u.id); if (mine) out.ai = mine; }      // an AI app: whether this member is connected to it. Never the key
-    if (!paging) out.social = await social.around(me, u.id);
-    if (!paging) out.website = (await websiteOf(Number(u.id)).catch(() => '')) || undefined;      // a website it has proven is its own
-    if (!paging && mine) out.linkValues = (await linkValues.any(me, u).catch(() => false)) || undefined;      // Mass Edit Links: this member may change the user and a post that references it
+    if (!paging) {                                                                    // what the page shows beside the list, asked all at once
+      const [contact, files, aiState, around, website, lv, isPms] = await Promise.all([
+        own ? ownContact(Number(u.id)) : null,                                        // opened for the member themselves, never for anyone else
+        filesAmong([Number(u.id)]),                                                   // a user that stands for a photo or a video shows it
+        ai.stateOf(me, u.id),                                                         // an AI app: whether this member is connected to it. Never the key
+        social.around(me, u.id),
+        websiteOf(Number(u.id)).catch(() => ''),                                      // a website it has proven is its own
+        mine ? linkValues.any(me, u).catch(() => false) : false,                      // Mass Edit Links: this member may change the user and a post that references it
+        mine ? pms.isPms(Number(u.id)).catch(() => false) : false]);                  // a PMS: its page lists the member's connections to it, asked only there
+      if (own) out.contact = contact;
+      out.made = !!mine && Number(u.creator) === mine && !own;                        // the reader wrote this user (a photo they sent): they are offered to remove it
+      out.file = files.get(Number(u.id)) || null;
+      if (aiState) out.ai = aiState;
+      out.social = around;
+      out.website = website || undefined;
+      if (mine) out.linkValues = lv || undefined;
+      if (isPms) out.pms = true;
+    }
     if (!paging && mine && (admin || own || Number(u.creator) === mine)) { const n = counts[LEDGER.followers] || 0; if (n > 1 && n <= ORDER_MOST) out.sortable = n; }      // who follows it can be put in order by hand                         // how many follow and are followed, and what this reader has pressed
     if (!now) return out;
     const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
     out.shape = k.shape;
     // an administrator can add to the users above and under this one: which side this list is, and the types a link there may have
     if (admin && !paging && (k.shape === 'up' || k.shape === 'down')) out.adds = { side: k.shape === 'up' ? 'above' : 'under', of: Number(u.id), types: e.types.map(id => ({ id, ...(viaOf(id) || { name: '' }) })).filter(t => t.name) };
+    // the totals by type (the chips above the list): asked now, beside the page of the list, and read at the end
+    const typesAsk = !paging && e.types.length ? q(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args).catch(err => err) : null;
     const startFirst = k.shape === 'views' && !paging && only !== 'all' && e.types.includes(T.start) && (await q(`SELECT 1 FROM ${k.from} AND l.type = ${T.start} LIMIT 1`, e.args)).length > 0;      // views open on Start when there are any
     const pick = /^\d{1,18}$/.test(only || '') && e.types.includes(Number(only)) ? Number(only) : startFirst ? T.start : null;
     out.only = pick;
@@ -3311,13 +3326,13 @@ const api = {
     }
     if (['users', 'up', 'down', 'between'].includes(k.shape)) {
       // what a connection brought in is listed by what it is called (a listing's title, a guest's name) for a reader who may read it
-      const objs = out.rows.filter(r => IMPORTED.test(r.handle)).map(r => ({ id: r.uid, handle: r.handle }));
-      if (objs.length) { await importedNames(objs, me, admin).catch(() => {}); const t = new Map(objs.filter(o => o.title).map(o => [o.id, o.title])); out.rows = out.rows.map(r => t.has(r.uid) ? { ...r, name: t.get(r.uid) } : r); }
-      const cs = await countsOf(out.rows.map(r => r.uid), admin), people = await realPeople(out.rows.map(r => r.uid), mine);
+      const objs = out.rows.filter(r => IMPORTED.test(r.handle)).map(r => ({ id: r.uid, handle: r.handle })), uids = out.rows.map(r => r.uid);
+      const [, cs, people] = await Promise.all([objs.length ? importedNames(objs, me, admin).catch(() => {}) : null, countsOf(uids, admin), realPeople(uids, mine)]);
+      if (objs.length) { const t = new Map(objs.filter(o => o.title).map(o => [o.id, o.title])); out.rows = out.rows.map(r => t.has(r.uid) ? { ...r, name: t.get(r.uid) } : r); }
       // a real person the reader does not follow yet is offered to be followed right in the list (Shervin, 9 December)
       out.rows = out.rows.map(r => ({ ...r, counts: cs.get(r.uid), human: people.human.has(r.uid) || undefined, followed: people.followed.has(r.uid) || undefined }));
     }
-    if (!paging && e.types.length) out.types = (await q(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args)).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
+    if (typesAsk) { const rows = await typesAsk; if (rows instanceof Error) throw rows; out.types = rows.map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) })); }
     return out;
   },
   // What the About page reads. Its words are in the app; every number, every name of a kind or a type, the newest chains
@@ -6631,7 +6646,11 @@ http.createServer(async (req, res) => {
   vitals.count(req, res);                                    // how many answers, and how many of them errors: for Test Cases and Background View
   try {
     const u = new URL(req.url || '/', 'http://x'), url = decodeURIComponent(u.pathname);
-    if (url === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
+    // Up once the start has done its work (Shervin, 18 December 2026, 5:28 am: "it takes a few seconds for the page to
+    // load"): a new server spends two to four minutes on it after each deploy, and every page it answered meanwhile took
+    // seconds, up to seventeen. With Render's health check on this address, the server before it answers until then.
+    // Five minutes at the most, so a start that stumbles never keeps a deploy waiting, nor a server down.
+    if (url === '/healthz') { const up = !pool || !!state.whole || Date.now() - STARTED > 300000; res.writeHead(up ? 200 : 503, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end(up ? 'ok' : 'starting'); }
     const asset = /\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(url);
     if (!asset) await fresh();                                                     // a page or an answer: first see whether the ledger has moved
     if (url === '/api/pulse') return json(res, 200, { v: beat.v });                // what an open page asks every few seconds
