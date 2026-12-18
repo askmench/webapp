@@ -12,7 +12,7 @@
   // first: whether each task was closed when the page first read it. A task closed since then stays in the list of what
   // is to do, checked and struck through, so a press takes the check back; one taken back stays among the done ones the
   // same way. Loading the page again is what lets them go.
-  const tk = { view: '', ws: '', data: null, cur: null, open: '', draft: new Map(), menu: null, pop: null, focusAdd: false, noOpen: false, first: new Map(), add: { text: '', priv: false, row: '', me: null } };      // add.me: whether a task being written is given to its writer (null: as the list it is written in has it)
+  const tk = { cal: { n: NaN, at: 0, busy: false }, view: '', ws: '', data: null, cur: null, open: '', draft: new Map(), menu: null, pop: null, focusAdd: false, noOpen: false, first: new Map(), add: { text: '', priv: false, row: '', me: null } };      // add.me: whether a task being written is given to its writer (null: as the list it is written in has it)
   const dayOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   // A task is done when its status is one of the statuses placed under @CompletedTasks (DONE) on the ledger: Finished and
   // Cancelled (Shervin, 13 December 2026, 7:00 pm: "map the done to those two statuses and use that user as your logical
@@ -169,7 +169,7 @@
         ['ArchivedTasks', myStored.length || wsAway.size || shelf ? '<a href="' + esc(listHref('', 'archived')) + '"' + (!ws && shelf ? ' aria-current="page"' : '') + '>' + pic('ArchivedTasks', 'box-archive') + '<span>' + esc(W('ArchivedTasks') || Tx('SayArchived', "Archived")) + '</span><b>' + myStored.length + '</b></a>' : ''],
         // Calendar (Shervin, 18 December 2026, 11:11 am): the member's Calendar with only their tasks, those still to come, and
         // how many they are. It leads to another app, so it is never the list shown here, and it is always offered.
-        ['TaskCalendar', '<a class="tcal" href="' + esc(urlOf('calendar') + '?only=tasks') + '" title="' + esc((word('TaskCalendar') || {}).about || W('TaskCalendar')) + '">' + pic('TaskCalendar', 'calendar') + '<span>' + esc(W('TaskCalendar')) + '</span><b>' + (Number.isFinite(r.calendar) ? n(r.calendar) : '') + '</b></a>']
+        ['TaskCalendar', '<a class="tcal" href="' + esc(urlOf('calendar') + '?only=tasks') + '" title="' + esc((word('TaskCalendar') || {}).about || W('TaskCalendar')) + '">' + pic('TaskCalendar', 'calendar') + '<span>' + esc(W('TaskCalendar')) + '</span><b data-tcaln>' + (Number.isFinite(tk.cal.n) ? n(tk.cal.n) : '') + '</b></a>']
       ], x => x[0]).map(x => x[1]).join('')
       + '<div class="twshd"><h2>' + esc(name) + '</h2><button type="button" class="twsplus" data-twsnew title="' + Hx('SayNew7rbo', "New {}", (esc(name.toLowerCase()))) + '" aria-label="' + Hx('SayNew7rbo', "New {}", (esc(name.toLowerCase()))) + '">' + icon('plus') + Hx('SayNew', "New") + '</button></div>'
       + r.workspaces.filter(w => shelf ? w.archived : !w.archived).map(w => '<div class="tsrow"><a href="' + esc(listHref(w.handle, shelf ? 'archived' : '')) + '" title="' + esc(w.name) + '"' + (ws === w.handle.toLowerCase() ? ' aria-current="page"' : '') + '>' + wsIcon(w)
@@ -206,6 +206,18 @@
       : empty(cur ? Tx('SayNoTasksInYet9ood', "No tasks in {} yet", cur.name) : Tx('SayNoTasksYet', "No tasks yet"), Tx('SayWriteOneAboveATaskIsAPostThatReferencesItIsL2cvs', "Write one above. A task is a post that references @{}: it is listed here when you wrote it, when it names you, or when it is in one of your {}s.", H('todo'), name.toLowerCase()));
     return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + (shown.length ? finder : '') + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + (groups || '<p class="hint pad">' + Hx('SayNoTaskHereHoldsThat2vip', "No task here holds that.") + '</p>') : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest tasks are shown.") + '</p>' : '') + '</div></div>';
   }
+  // The number beside Calendar: the member's tasks still to come on their own day, read after the list is drawn so the list
+  // never waits for it, at most every 20 seconds, and the last one known shown meanwhile
+  async function taskCalCount() {
+    if (tk.cal.busy || Date.now() - tk.cal.at < 20000) return;
+    const now = new Date(), day = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    tk.cal.busy = true;
+    const r = await get('/api/calendar/count?only=tasks&today=' + day).catch(() => null);
+    tk.cal.busy = false; tk.cal.at = Date.now();
+    if (!r || !Number.isFinite(r.upcoming)) return;
+    tk.cal.n = r.upcoming;
+    for (const b of document.querySelectorAll('[data-tcaln]')) b.textContent = n(r.upcoming);
+  }
   async function tasksView() {
     if (!ME) return signInFirst();
     document.title = W('tasks') + ' | ' + SITE.name;
@@ -213,14 +225,14 @@
     if (!(tk.pop && tk.pop.busy)) taskPopClose();
     const sp = new URLSearchParams(location.search), open = sp.get('task');
     tk.ws = sp.get('ws') || ''; tk.view = sp.get('view') === 'done' ? 'done' : sp.get('view') === 'archived' ? 'archived' : sp.get('view') === 'free' ? 'free' : '';      // free: the tasks nobody has taken
-    const now = new Date(), day = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
-    const r = await get('/api/tasks?day=' + day);      // the member's own day: what is still to come on their calendar is counted by it
+    const r = await get('/api/tasks');
     if (!r || r.preparing) return appHead('tasks') + empty(Tx('SayTasksAreBeingPrepared', "Tasks are being prepared"), Tx('SayTryAgainInAMinute2ogv', "Try again in a minute."));
     for (const t of r.tasks) if (!tk.first.has(t.hashtag)) tk.first.set(t.hashtag, taskClosed(t));
     // a workspace that was renamed, or is no longer one of theirs: the whole list in its place
     if (tk.ws && !r.workspaces.some(w => w.handle.toLowerCase() === tk.ws.toLowerCase())) { tk.ws = ''; sp.delete('ws'); history.replaceState(null, '', urlOf('tasks') + (sp.toString() ? '?' + sp : '')); }
     tk.data = r;
     ready = () => {
+      taskCalCount();
       if (open) { if (!tk.noOpen) taskOpen(open); } else if ($('tdlg') && $('tdlg').open) $('tdlg').close();
       const ta = $('tadd');
       if (ta) { ta.value = tk.add.text; taskAddSync(true); if (tk.focusAdd) { ta.focus(); tk.focusAdd = false; } }

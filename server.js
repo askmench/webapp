@@ -7702,10 +7702,7 @@ http.createServer(async (req, res) => {
             : rest[0] && /^in:/i.test(decodeURIComponent(rest[0])) ? await inbox.thread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before')).then(async t => t && t.ok ? { ...t, genie: (await Promise.race([genie.ofThread(me, t.tag).catch(() => null), new Promise(r => setTimeout(() => r(null), 2500))])) || undefined } : t)      // a thread a connection brought in, with what Genie AI made of it (never waited for long: a conversation opens without it)
             : rest[0] ? await api.conversation(site, me, rest[0], arg('before')) : await api.conversations(site, me)) : { signin: true })
         : name === 'tasks' && rest[0] === 'checkoutsetup' ? (arg('listing') ? await listingCustom(site, me, arg('listing')) : await checkoutSetup(me))      // every Genie listing and its cleaning fields (checkout.js; Shervin, 14 December 2026, 11:04 pm)
-        : name === 'tasks' ? (rest[0] ? await tasks.one(site, me, decodeURIComponent(rest[0]))
-          // with the member's day: the number beside Calendar at the foot of Tasks' list, their tasks still to come on the calendar (Shervin, 18 December 2026, 11:11 am)
-          : await Promise.all([tasks.list(site, me), me && /^\d{4}-\d{2}-\d{2}$/.test(arg('day') || '') ? calendar.counts(site, me, arg('day'), 'tasks').catch(() => null) : null])
-            .then(([r, c]) => r && c && !r.preparing ? { ...r, calendar: c.upcoming } : r))
+        : name === 'tasks' ? (rest[0] ? await tasks.one(site, me, decodeURIComponent(rest[0])) : await tasks.list(site, me))
         : name === 'firststeps' ? (me ? await firstSteps(site, me) : { signin: true })
         : name === 'drafts' ? (me ? await drafts(me) : { signin: true })
         : name === 'loginas' ? (!me ? { signin: true } : await loginAsList(me, arg('q')).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; }))      // Login As: the members one may sign in as
@@ -7740,6 +7737,9 @@ http.createServer(async (req, res) => {
         : name === 'testcases' ? await testCases(me, arg('fresh') === '1')
         : name === 'background' ? await backgroundOf(me)
         // (`multi`: Genie is on for a property this member reads, so Calendar offers Multi Calendar beside their own; Shervin, 18 December 2026, 5:55 am)
+        // how many events are still to come on the member's day, of one kind only (only=tasks: the number beside Calendar at the
+        // foot of Tasks' list, asked for after the list is drawn; Shervin, 18 December 2026, 11:11 am)
+        : name === 'calendar' && rest[0] === 'count' ? (me ? { upcoming: (await calendar.counts(site, me, arg('today'), arg('only'))).upcoming } : { upcoming: 0 })
         : name === 'calendar' ? (me ? { ...(await calendar.range(site, me, arg('from'), arg('to'), arg('show'), arg('today'), arg('mark') === '1', arg('only')).catch(e => ({ error: e.message }))), multi: !me.viaKey && (await portfolio.counts(me, 'genie').catch(() => 0)) > 0 } : { signin: true })
         : name === 'notifications' ? (me ? (rest[0] === 'count' ? await notify.count(me) : await notify.list(site, me)) : { signin: true })
         : name === 'formsettings' ? await formSettings()

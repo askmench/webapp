@@ -56,9 +56,10 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born }) => {
     if (only === 'tasks' && !todo) return { all: 0, upcoming: 0, past: 0 };
     // read from the dated links, which are few, and only then asked whether each post bears on the member: the other way
     // round every post of a member who wrote tens of thousands is looked at
-    const [c] = await q(`WITH d AS (SELECT l.post_in AS id, max(left(l.value, 10)) AS last FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in IS NOT NULL AND ${DATED} GROUP BY l.post_in)
+    // (only tasks: the dated links are kept to those of tasks before they are grouped, which is most of what it costs)
+    const [c] = await q(`WITH d AS (SELECT l.post_in AS id, max(left(l.value, 10)) AS last FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in IS NOT NULL AND ${DATED}${todo ? ' AND ' + taskOf('l.post_in', '$5') : ''} GROUP BY l.post_in)
       SELECT count(*)::int AS all, count(*) FILTER (WHERE d.last >= $4)::int AS upcoming FROM d JOIN mench.posts p ON p.id = d.id
-      WHERE (p.creator = $1 OR (EXISTS (SELECT 1 FROM mench.links m WHERE m.post_in = p.id AND m.user_in = $1 AND m.type = ANY($2::bigint[]) AND m.user_out IS NULL AND m.post_out IS NULL) AND ((${isOpen('$3')}) OR ${GRANTED('p', '$1')})))${todo ? ' AND ' + taskOf('p.id', '$5') : ''}`, [me.id, MARKS, LIMITS, dayOf(today), ...(todo ? [todo] : [])]);
+      WHERE (p.creator = $1 OR (EXISTS (SELECT 1 FROM mench.links m WHERE m.post_in = p.id AND m.user_in = $1 AND m.type = ANY($2::bigint[]) AND m.user_out IS NULL AND m.post_out IS NULL) AND ((${isOpen('$3')}) OR ${GRANTED('p', '$1')})))`, [me.id, MARKS, LIMITS, dayOf(today), ...(todo ? [todo] : [])]);
     return { all: c.all, upcoming: c.upcoming, past: c.all - c.upcoming };
   }
 
