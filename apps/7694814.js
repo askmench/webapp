@@ -50,6 +50,7 @@ const SOURCES = { handle: 'AISources', name: 'Sources', cover: 'far fa-list-chec
 const ADD = { handle: 'AddToContext', name: 'Add to My Context', cover: 'far fa-square-plus', under: [[POST_DROPDOWN, null]],
   bio: 'On any post you can open: keep it as a memory or as knowledge for your AIs, or pin it to the conversation it is in. A post of yours opens to change with the line that makes it one; somebody else\'s opens as a new post of your own that you read first. Nothing is published until you press Publish.' };
 const PINS_MOST = require('../threadmemory').MOST.pins;      // as many posts as one conversation holds pinned
+const { wordsOf } = require('./7694832');      // a post's own words, without the lines at its foot that reference what it answers, who asked and what it took
 const COPY_MOST = 600;      // as many characters as one memory is told (brief.js): a copy longer than that would be cut when told
 // what a new memory of one's own says of somebody else's post: its words with no sign in them referencing anything, then the kind, the post it came from, and its limit
 const WJ = '\u2060';
@@ -224,11 +225,12 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
       log('member ' + me.id + (on ? ' pinned a post to a conversation' : ' took a pin off a conversation'));
       return { ok: true, chains: done.chains, pinned: on, root: thread.root };
     }
+    const said = mine ? words : wordsOf(words) || words;      // somebody else's post by its own words: an answer without the lines that say what it replies to and what it took (apps/7694832.js)
     const kindOf = (key, k) => !k ? null : { key, handle: k.handle, name: k.name || k.handle, cover: k.cover || '', is: named.has(N(k.id)),
       // a post of theirs: the line that makes it one. Somebody else's: the new post of their own, to read before it is published
-      line: mine ? '@' + k.handle : undefined, text: mine ? undefined : key === 'memory' ? copyText({ words, kind: k.handle, source: row.hashtag, alone }) : leadText({ title: words, kind: k.handle, source: row.hashtag, alone }) };
+      line: mine ? '@' + k.handle : undefined, text: mine ? undefined : key === 'memory' ? copyText({ words: said, kind: k.handle, source: row.hashtag, alone }) : leadText({ title: words, kind: k.handle, source: row.hashtag, alone }) };
     const at = await ids(), pinUser = await named$(at[BORN.pin]);
-    return { ok: true, post: { hashtag: row.hashtag, title: String(words).split('\n')[0].replace(/[@#]/g, '').trim().slice(0, 120) || row.hashtag, mine, limited: !!limits, long: !mine && String(words).length > COPY_MOST },
+    return { ok: true, post: { hashtag: row.hashtag, title: String(words).split('\n')[0].replace(/[@#]/g, '').trim().slice(0, 120) || row.hashtag, mine, limited: !!limits, long: !mine && String(said).length > COPY_MOST },
       kinds: [kindOf('memory', K.memory), kindOf('knowledge', K.knowledge)].filter(Boolean), most: { copy: COPY_MOST },
       pin: thread ? { name: pinUser ? pinUser.name : '', cover: pinUser ? pinUser.cover : '', root: thread.root, title: thread.title, pinned: thread.pins.some(x => x.post.toLowerCase() === row.hashtag.toLowerCase()), pins: thread.pins.length, most: PINS_MOST, on: await threads.on(me).catch(() => false) } : null };
   }

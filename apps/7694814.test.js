@@ -87,6 +87,7 @@ test('Add to My Context is wired where it must be: signed in on the site, a post
   assert.ok(/line: mine \? '@' \+ k\.handle : undefined, text: mine \? undefined : key === 'memory' \? copyText\(/.test(hub), 'their own post is changed by them; somebody else\'s never is');
   assert.ok(/body && body\.add \? await ai\.hub\.add\(site, me, \{ post: body\.post, do: body\.add, on: body\.on \}\)/.test(server) && /readAs: \(row, me\) => readAs\(row, me\)/.test(read('ai.js')));
   assert.ok(/does === 'addContext' \? !!c\.post && !!ME && !ME\.viaKey/.test(read('page/managing.js')) && /addtocontext: 'addContext'/.test(read('manage.js')) && /if \(does === 'addContext'\) return addContextOpen\(/.test(read('page/act.js')));
+  assert.ok(/const said = mine \? words : wordsOf\(words\) \|\| words;/.test(hub) && /copyText\(\{ words: said,/.test(hub), 'an answer is kept by its own words, not by the lines that say what it took');
   assert.ok(/return mine \? composer\(\{ edit: tag, addLine: k\.line \}\) : composer\(\{ text: k\.text, atStart: true \}\);/.test(page), 'nothing is written until they press Publish');
   assert.ok(/if \(on\) return go\(\);\n\s+if \(await sure\(/.test(page), 'taking a pin off is asked once more');
 });
