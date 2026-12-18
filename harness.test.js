@@ -10,9 +10,9 @@ const under = (u, parent) => (u.under || []).find(x => x[0] === parent);
 const SECRETISH_OF = () => eval(/const SECRETISH = (\/.+?\/i);/.exec(fs.readFileSync(path.join(__dirname, 'profiles.js'), 'utf8'))[1]);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 114);      // (77, and the eleven settings of 18 December with their 26 choices)
-  assert.strictEqual(spec.users.length - 37, 77);      // (58, @AIResponseDelay with its four choices, the list @AICommands, and the six commands that stand where a test on words stood, 13 December; @AIBudgetWeekly, @AISpendAlerts with its three choices, @AIAppBudget and @AIModelBudget, 15 December)
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 114, 'no handle twice');
+  assert.strictEqual(spec.users.length, 120);      // (77, and the thirteen settings of 18 December with their 30 choices)
+  assert.strictEqual(spec.users.length - 43, 77);      // (58, @AIResponseDelay with its four choices, the list @AICommands, and the six commands that stand where a test on words stood, 13 December; @AIBudgetWeekly, @AISpendAlerts with its three choices, @AIAppBudget and @AIModelBudget, 15 December)
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 120, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');
@@ -35,8 +35,8 @@ test('no field reads like a credential, which profiles.js would lock', () => {
   assert.ok(m, 'profiles.js still says what reads like a credential');
   const secretish = eval(m[1]);
   const fields = spec.users.filter(u => under(u, FORM));
-  assert.strictEqual(fields.length, 28);      // (17, and the eleven settings of 18 December)
-  assert.ok(fields.length - 11 === 17);      // five of the harness and two more, the response delay, who goes first in a ranking, two of an AI app, four of the guardrails; the weekly budget and the spend alerts (15 December)
+  assert.strictEqual(fields.length, 30);      // (17, and the thirteen settings of 18 December)
+  assert.ok(fields.length - 13 === 17);      // five of the harness and two more, the response delay, who goes first in a ranking, two of an AI app, four of the guardrails; the weekly budget and the spend alerts (15 December)
   for (const u of fields) assert.ok(!secretish.test(u.name + ' ' + u.handle), u.handle + ' would be locked');
 });
 test('any service that speaks Chat Completions is an AI app by an address on the ledger', () => {
@@ -243,11 +243,11 @@ test('every setting harnessOf reads is one it hands back, with none behind a com
   assert.ok(from > 0 && body.length > 500);
   const code = body.split('\n').map(l => l.replace(/\s\/\/ .*$/, '')).join('\n'), handed = code.slice(code.lastIndexOf('return {'));
   const keys = new Set([...handed.matchAll(/(?:\{|,)\s*([A-Za-z]+):/g)].map(m => m[1]));
-  for (const k of ['policy', 'fallback', 'day', 'week', 'month', 'alerts', 'over', 'answer', 'loopEvery', 'lead', 'delay', 'length', 'effort', 'timeout', 'retry', 'followUps', 'askedBy', 'maxModels', 'quiet', 'actions', 'media', 'batchLoops']) assert.ok(keys.has(k), 'harnessOf hands back "' + k + '"');
+  for (const k of ['policy', 'fallback', 'day', 'week', 'month', 'alerts', 'over', 'answer', 'loopEvery', 'lead', 'delay', 'length', 'effort', 'timeout', 'retry', 'followUps', 'askedBy', 'maxModels', 'quiet', 'actions', 'media', 'batchLoops', 'email', 'showCost']) assert.ok(keys.has(k), 'harnessOf hands back "' + k + '"');
 });
 // ---- the settings of AI Settings (chosen 13 December, written 18 December) ----
-test('the eleven settings are fields of the profile, after the fields that were there, and nothing that was there moved', () => {
-  assert.deepStrictEqual(harness.LATER, ['AIAnswerLength', 'AIReasoningEffort', 'AIAnswerTimeout', 'AIRetry', 'AIFollowUps', 'AIAskedBy', 'AIMaxModels', 'AIQuietHours', 'AIActions', 'AIMedia', 'AIPreferBatch']);
+test('the thirteen settings are fields of the profile, after the fields that were there, and nothing that was there moved', () => {
+  assert.deepStrictEqual(harness.LATER, ['AIAnswerLength', 'AIReasoningEffort', 'AIAnswerTimeout', 'AIRetry', 'AIFollowUps', 'AIAskedBy', 'AIMaxModels', 'AIQuietHours', 'AIActions', 'AIMedia', 'AIPreferBatch', 'AIAnswerEmail', 'AIShowCost']);
   harness.LATER.forEach((h, i) => { const f = by.get(h); assert.ok(f && under(f, FORM), h + ' is a field'); assert.deepStrictEqual(under(f, 'AIHarness'), ['AIHarness', harness.ORDER_WAS.length + 1 + i]); });
   harness.ORDER.forEach(h => assert.deepStrictEqual(under(by.get(h), 'AIHarness'), ['AIHarness', harness.ORDER_WAS.indexOf(harness.BEFORE[h] || h) + 1], h + ' stays where it was'));
   for (const [h, , , , hint] of harness.COUNTS) assert.ok(!under(by.get(h), SINGLE) && spec.place.some(p => p[0] === DECIMAL && p[1] === h && p[3] === hint), h + ' is a number');
@@ -255,7 +255,7 @@ test('the eleven settings are fields of the profile, after the fields that were 
   // each choice says which of its options holds where nothing is chosen, and it is the one that changes nothing
   for (const h of harness.LATER.filter(x => under(by.get(x), SINGLE))) { const options = harness.CHOICES.find(c => c[0] === h)[4]; assert.strictEqual(options.filter(o => /Chosen where nothing is\.$/.test(o[3])).length, 1, h); }
   // every option the code reads is one the ledger is asked to hold
-  for (const k of ['lengthShort', 'lengthLong', 'effortLow', 'effortMedium', 'effortHigh', 'timeout2', 'timeout1', 'timeout30', 'retryOnce', 'followUpsOff', 'askedByLoops', 'askedBySite', 'askedBy', 'maxModels', 'quiet', 'actionsRead', 'actionsOff', 'mediaPictures', 'mediaNone', 'media', 'batchLoops'])
+  for (const k of ['lengthShort', 'lengthLong', 'effortLow', 'effortMedium', 'effortHigh', 'timeout2', 'timeout1', 'timeout30', 'retryOnce', 'followUpsOff', 'askedByLoops', 'askedBySite', 'askedBy', 'maxModels', 'quiet', 'actionsRead', 'actionsOff', 'mediaPictures', 'mediaNone', 'media', 'batchLoops', 'answerEmail', 'answerEmailField', 'costHidden'])
     assert.ok(spec.users.some(u => u.handle.toLowerCase() === harness.BORN[k]), k + ' is a user: ' + harness.BORN[k]);
 });
 test('quiet hours: two times and a time zone, over midnight, and words that are not two times are no quiet hours', () => {
@@ -308,5 +308,14 @@ test('the answering code keeps each setting where it says it does', () => {
   assert.ok(/if \(chose\.media === 'none' \|\| \(chose\.media === 'pictures' && x\.kind === 'video'\)\)/.test(src) && /if \(k\.kind !== 'video' && set\.media !== 'none'\) continue;/.test(src));
   assert.ok(/const batchLoop = !!\(set\.batchLoops && me\.viaLoop && !opts\.again\) && !refs\.includes\(/.test(src));
   assert.ok(/harness\.most\(ready, set\.maxModels,/.test(src));
+});
+test('an answer is emailed once for a post, to a member who chose so, and the count lines are left off posts only for a member who chose that', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), src = read('ai.js'), server = read('server.js'), posts = read('page/posts.js');
+  assert.ok(/if \(chose\.email && answered && !me\.viaLoop && !via\.rank && !via\.flow && !via\.team && !via\.teamSaid && onceMailed\(p\.id\)\)/.test(src), 'not a loop, a team, a workflow or a ranking, and once for a post');
+  assert.ok(/answered: async \(site, me, x\) => \{/.test(server) && /if \(await quietNow\(me\.id\)\.catch\(\(\) => false\)\) return console\.log\('\[ai\] an answer was not emailed/.test(server), 'never to a member whose notifications are off');
+  assert.ok(!/console\.log\([^\n]*x\.title/.test(server), 'the log never holds the answer\'s words');
+  assert.ok(/if \(!me \|\| \(await harnessOf\(me\)\)\.showCost\) return undefined;/.test(src) && /hides: await ai\.hiddenCounts\(me\)\.catch\(\(\) => undefined\)/.test(server));
+  assert.ok(/const hides = ME && Array\.isArray\(ME\.hides\) && ME\.hides\.length \? new Set\(ME\.hides\) : null;/.test(posts) && /if \(hides && m && hides\.has\(m\[1\]\.toLowerCase\(\)\)\) continue;/.test(posts));
+  assert.ok(/answered your post/.test(harness.answerMailTitle('Claude Fable 5.2')) && harness.answerMailFoot('AI Answer Notifications', 'AI Settings', 'https://mench.com/aisettings').includes('https://mench.com/aisettings'));
 });
 if (!process.exitCode) console.log('harness: ' + passed + ' tests passed');

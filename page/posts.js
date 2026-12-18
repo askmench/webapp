@@ -166,9 +166,11 @@
   function rich(text, known, files, minimal, drop, E, at) {           // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos. E: the posts shown inside it (embedsOf)
     const real = known ? new Set(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [], embedded = new Set();
     let group = [], firstIn = -1;
+    const hides = ME && Array.isArray(ME.hides) && ME.hides.length ? new Set(ME.hides) : null;
     const flush = () => { if (group.length) { out.push(mediaBlock(group)); group = []; } };
     for (const line of String(text || '').split('\n')) {
       const t = line.trim(), m = /^@([A-Za-z0-9]{1,80})(?:\s|$)/.exec(t), f = m && byHandle.get(m[1].toLowerCase());
+      if (hides && m && hides.has(m[1].toLowerCase())) continue;      // what an answer took, for a member who chose not to be shown it (AI Settings, @AIShowCost): the line stays on the ledger
       if (f && f.handle && !placed.has(f.handle)) { placed.add(f.handle); group.push(minimal === 'chat' ? { ...f, handle: '' } : f); continue; }      // in a chat a photo is shown without the user that stands for it
       if (MEDIA.test(t)) { group.push({ url: t, kind: isVideo(t) ? 'video' : 'photo', handle: '', says: '' }); continue; }
       if (!t && group.length) continue;                      // a blank line between two of them keeps them together

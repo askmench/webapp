@@ -5165,6 +5165,19 @@ const ai = require('./ai')({ pool, q, pub, LIMITS, OPEN, acts, pms, freeHandle, 
     if (DEV) return console.log('[dev] spend alert for member ' + me.id + ': ' + subject + '\n' + text);
     await sendEmail(address, subject, text, site); console.log('[ai] a spend alert went to member ' + me.id + ': ' + rows.map(r => Math.round(r.share * 100) + '% of ' + r.which).join(', '));
   },
+  // an answer, emailed to the member who asked (AI Settings, @AIAnswerEmail; Shervin chose it 13 December 2026, written 18 December):
+  // who answered, the answer's title and its address. Not to a member whose notifications are snoozed. The log says who, never the words
+  answered: async (site, me, x) => {
+    const address = await contactOf(me.id, EMAIL).catch(() => '');
+    if (!address) return console.log('[ai] an answer was not emailed to member ' + me.id + ': no email address');
+    if (await quietNow(me.id).catch(() => false)) return console.log('[ai] an answer was not emailed to member ' + me.id + ': notifications are off');
+    const harness = require('./harness'), app = (await q(`SELECT u.handle, u.name FROM mench.users u WHERE ${born.BORN('u')} = 'aiusage' LIMIT 1`).catch(() => []))[0] || { handle: 'AISettings', name: 'AI Settings' };
+    const field = (await q(`SELECT u.name FROM mench.users u WHERE ${born.BORN('u')} = $1 LIMIT 1`, [harness.BORN.answerEmailField]).catch(() => []))[0] || { name: 'AI Answer Notifications' };
+    const at = 'https://' + site.host + '/' + x.answer, settings = 'https://' + site.host + '/' + String(app.handle).toLowerCase(), subject = harness.answerMailTitle(x.by);
+    const text = (x.title ? x.title + '\n\n' : '') + at + '\n\n' + harness.answerMailFoot(field.name, app.name || app.handle, settings);
+    if (DEV) return console.log('[dev] answer email for member ' + me.id + ': ' + subject + ' | ' + at);
+    await sendEmail(address, subject, text, site); console.log('[ai] member ' + me.id + ' was emailed that #' + x.answer + ' answers their post');
+  },
   media: { read: (...a) => media.read(...a), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
   // a picture an AI made: kept like a member's, and written as a file user by the AI version that made it
   keepFile: async (site, by, bytes, sealed) => { if (sealed) await keys(); const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media'), sealed ? { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) } : null), as = await fileUser(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind }; },
@@ -7480,7 +7493,7 @@ http.createServer(async (req, res) => {
         if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
         return exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
       }
-      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})) } : me });
+      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined), ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})) } : me });
       if (url === '/api/legend') return json(res, 200, await legend());
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim())) return json(res, 429, { error: Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute") });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);

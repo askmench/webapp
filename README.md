@@ -1400,7 +1400,7 @@ Asked by Shervin on 13 December 2026, as the first setting of AI Settings. `@AIR
 
 ### The settings of AI Settings
 
-Chosen by Shervin on 13 December 2026 from a list, greenlit on 16 December, written on 18 December. Eleven fields of the `@AIHarness` profile (`harness.js`), so AI Settings draws each by itself and a member answers it there. Where nothing is chosen, each does what Mench did before it existed. `harnessOf` in `ai.js` reads a member's choices; the fixed rules are in `harness.js` (`asking`, `lengthRule`, `retries`, `most`, `mayAsk`, `quietOf`).
+Chosen by Shervin on 13 December 2026 from a list, greenlit on 16 December, written on 18 December. Thirteen fields of the `@AIHarness` profile (`harness.js`), so AI Settings draws each by itself and a member answers it there. Where nothing is chosen, each does what Mench did before it existed. `harnessOf` in `ai.js` reads a member's choices; the fixed rules are in `harness.js` (`asking`, `lengthRule`, `retries`, `most`, `mayAsk`, `quietOf`).
 
 | Field | Choices | What it changes |
 |---|---|---|
@@ -1415,10 +1415,12 @@ Chosen by Shervin on 13 December 2026 from a list, greenlit on 16 December, writ
 | `@AIActions` | As Each Connection Allows, Read Only, Nothing | What an AI may do through a connection a post names. |
 | `@AIMedia` | Pictures and Video, Pictures Only, Neither | Whether pictures and video are made, whatever a post references. |
 | `@AIPreferBatch` | Only When a Post References Batch, Every Run of My Loops | A loop's runs go through the maker's batch service as if the loop referenced `@Batch`. Not a loop that emails its answer. |
+| `@AIAnswerEmail` | No Email, Email Me | One email for each post of the member's that is answered: who answered, the first answer's title and its address. Not a run of a loop, a part of a team or a workflow, or a ranking; not while their notifications are snoozed. |
+| `@AIShowCost` | Show What Each Answer Took, Hide It From Me | Whether the lines an answer says of what it took (tokens, seconds, pictures, cost) are shown to that member on posts. They stay on the ledger, for everyone else, and in AI Settings. |
 
 - A post stopped by `@AIAskedBy` or `@AIQuietHours` is noted at the post with a `@FailedAnswer` link that names the field, like any rule of the member's own, and is not counted as a model's failure.
 - No setting spends a token to decide anything. Long answers, high effort and asking once more cost more on the member's own key, within their budgets.
-- **Not built of the fifteen chosen:** answer notifications and show cost on answers (next); streaming (an answer is one post, written whole when the model has finished; showing words before they are on the ledger needs a design of its own); background suggestions (AI Features, on the same page, already has a tick for each thing an AI does by itself).
+- **Not built of the fifteen chosen:** streaming (an answer is one post, written whole when the model has finished; showing words before they are on the ledger needs a design of its own); background suggestions (AI Features, on the same page, already has a tick for each thing an AI does by itself).
 
 ### One model, several services
 
