@@ -5622,3 +5622,17 @@ dialog.cxtdlg .fl small { display: block; }
 .axlim { white-space: nowrap; }
 .axdone { color: var(--ok, #1a7f37); }
 @media (max-width: 560px) { .axr { grid-template-columns: 1fr auto; } .axs { grid-column: 1 / -1; grid-row: 2; } }
+
+/* Who can read the post, the fourth of the bar (Shervin, 18 December 2026, 4:32 am): Public until the post is limited. It
+   keeps its word whole where the row is narrow: Reply and then Project give way first. */
+.compose .row .wpick[data-wdrop="who"] { flex-shrink: 1; min-width: 64px; }
+.compose .row .wpick[data-wdrop="project"] { flex-shrink: 2; }
+.wdrop [data-who] .wsel { flex: none; display: inline-flex; align-items: center; margin-left: -2px; margin-right: auto; color: var(--green); }
+.wdrop [data-who] .wsel[hidden] { display: none; }
+.wdrop [data-who].on > span:not(.wic):not(.wsel) { font-weight: 600; flex: 0 1 auto; }
+@media (max-width: 690px) {      /* a phone: four in the row, so each is as narrow as its word */
+  .compose .row .wbar { gap: 0; flex-basis: 100%; }
+  .compose .row .wpick { gap: 3px; min-width: 44px; padding: 0 6px 0 8px; font-size: 14px; }
+  .compose .row .wpick[data-wdrop="reply"], .compose .row .wpick[data-wdrop="project"] { min-width: 62px; }
+  .compose .row .wpick[data-wdrop="who"] { min-width: 56px; flex-shrink: 6; }      /* a long project's name gives way before Reply and Project lose their word */
+}

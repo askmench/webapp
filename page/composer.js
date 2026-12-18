@@ -2,47 +2,57 @@
      A new post, a reply and a change to a post are all written in a window that opens over the page the reader is on,
      and closes back onto it: the page underneath is not left. The composer has no address of its own. */
   const replyMark = () => { const mark = ((word('PublicReply') || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#'; };
-  // The lock makes a post private (Shervin, 8 December): shut, it writes ;@ and the writer's own handle on a line of its
-  // own, which limits the post and leaves it to its author (and to anyone else it names with ;@). It is shut whenever the
-  // post carries any limit (the writer named, or any other user or post that limits who reads it), as the preview of the
-  // post finds them, and its hover says which. Opened, it takes away every line that is only limits.
-  // Since 17 December 2026 (1:51 pm: "Right underneath upload, you can tuck in the locked, locked to you. Once they click
-  // that, it would lock it to them by referencing it") it is a line of the plus menu, Locked to you, ticked while the post
-  // is locked: lockSync works out whether it is whether or not the menu is open, and draws the line when it is.
+  // Who can read a post is said by a button of the bar (Shervin, 18 December 2026, 4:32 am: "I want to add a third one that
+  // says 'public,' which posts by default public, and that drop-down would make it more clear. We remove it from the plus
+  // drop-down ... They can say 'just me,' or they can select a project"). Until then it was a lock: a button of the row
+  // from 8 December, and from 17 December a line of the plus menu, Locked to you.
+  //   Public        no limit on the post: everyone reads it. What a new post is.
+  //   Just me       ;@ and the writer's own handle on a line of its own, which limits the post to its author
+  //   a project     ;@ and the project's handle: the post belongs to the project and is kept to its members
+  // One of them at a time: choosing one takes out the others. A limit the writer typed themselves (another user named
+  // with ;@, a post that limits) is not the button's to take out quietly: the button then says Limited, and Public asks
+  // first, naming what it has to remove ("it's going to give them a warning"). What limits a post is found by the
+  // preview of the post, as the server reads it (lockSeen).
   const privLine = () => ';@' + (ME ? ME.handle : '');
   const privOn = text => !!ME && String(text || '').split('\n').some(l => l.trim().toLowerCase() === privLine().toLowerCase());
   let lockSeen = [];                                        // the limits the last preview found: { mark, type }
   const limitIn = (text, mark) => new RegExp('(^|[\\s(\\[{"\'])' + mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])', 'i').test(text);
+  // who reads the post as its words now stand: { mine, ps: [the member's projects it is limited to], others: [limits typed by hand] }
+  function whoOf(text) {
+    const t = String(text || ''), me = privLine().toLowerCase(), mine = !!ME && limitIn(t, privLine()), ps = (proj.list || []).filter(w => limitIn(t, ';@' + w.handle));
+    const own = new Set([me, ...ps.map(w => (';@' + w.handle).toLowerCase())]);
+    return { mine, ps, others: lockSeen.filter(x => !own.has(x.mark.toLowerCase()) && limitIn(t, x.mark)) };
+  }
+  const whoList = xs => xs.length < 2 ? xs[0] || '' : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
+  const whoMarks = w => whoList(w.others.map(x => x.mark + (x.type ? ' (' + x.type + ')' : '')));
+  const whoWord = w => w.others.length ? Tx('SayLimited', "Limited") : w.ps.length ? w.ps.map(x => x.name || x.handle).join(', ') : w.mine ? Tx('SayJustMe', "Just me") : Tx('SayPublic', "Public");
+  const whoSays = w => w.others.length ? Tx('SayWhoCanReadThisPostYouAndWhoever51rn', "Who can read this post: you and whoever {} {}", whoMarks(w), w.others.length === 1 ? Tx('SayNames5w1t', "names") : Tx('SayName2dvu', "name"))
+    : w.ps.length ? Tx('SayWhoCanReadThisPostTheMembersOf61r4', "Who can read this post: the members of {}", whoList(w.ps.map(x => x.name || x.handle))) : w.mine ? Tx('SayWhoCanReadThisPostOnlyYou8ft3', "Who can read this post: only you") : Tx('SayWhoCanReadThisPostEveryone8bs7', "Who can read this post: everyone");
+  // the button as the words now stand; true while the post carries any limit
   function lockSync(text) {
-    const b = document.querySelector('#wdrop [data-private]');
-    const mine = privLine().toLowerCase(), by = lockSeen.filter(x => limitIn(text, x.mark));
-    if (privOn(text) && !by.some(x => x.mark.toLowerCase() === mine)) by.unshift({ mark: privLine(), type: '' });
-    const on = by.length > 0, others = by.filter(x => x.mark.toLowerCase() !== mine);
-    const list = xs => xs.length < 2 ? xs[0] : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
-    const why = !on ? lockSay(false) : !others.length ? Tx('SayLockedToYouOnlyYouCanReadItPressToUnlockIt9b36', "Locked to you ({}): only you can read it. Press to unlock it.", privLine())
-      : Tx('SayLockedByOnlyYouAndWhoeverCanReadItPressToUnl8m62', "Locked by {}: only you and whoever {} can read it. Press to unlock it.", (list(by.map(x => x.mark + (x.type ? ' (' + x.type + ')' : '')))), (by.length === 1 ? 'it names' : 'these name'));
-    if (b) { b.setAttribute('aria-checked', String(on)); b.title = why; b.classList.toggle('on', on);
-      const m = b.querySelector('.wsel'), ic = b.querySelector('.wic'); if (m) m.hidden = !on;
-      if (ic && b.dataset.on !== String(on)) { b.dataset.on = String(on); ic.innerHTML = icon(on ? 'lock' : 'unlock'); } }
+    const w = whoOf(text), on = w.mine || w.ps.length > 0 || w.others.length > 0, l = $('wwhol'), b = l && l.closest('button');
+    if (l) { const word = whoWord(w); if (l.textContent !== word) l.textContent = word; b.classList.toggle('has', on); b.title = whoSays(w); }
     return on;
   }
-  document.addEventListener('click', e => {
-    const b = e.target.closest('#wdrop [data-private]'), ta = b && $('ta');
-    if (!ta) return;
-    e.preventDefault();
-    const was = lockSync(ta.value);
-    if (was) {
-      // unlocking: every line that holds limits and nothing else goes
-      const marks = new Set([privLine(), ...lockSeen.map(x => x.mark)].map(x => x.toLowerCase()));
-      ta.value = ta.value.split('\n').filter(l => { const w = l.trim().toLowerCase().split(/\s+/).filter(Boolean); return !w.length || !w.every(x => marks.has(x)); }).join('\n').replace(/\n+$/, '');
-    } else ta.value = ta.value.replace(/\s+$/, '') + (ta.value.trim() ? '\n' : '') + privLine();
+  // One chosen in the button's menu: 'public', 'me', or a project by its handle ('@Handle')
+  async function whoPick(to) {
+    const ta = $('ta'); if (!ta) return;
+    const w = whoOf(ta.value), keep = to === 'me' ? privLine() : to[0] === '@' ? ';@' + to.slice(1) : '';
+    if (to === 'public' && w.others.length) {                 // limits the writer typed: asked first, each named
+      const ok = await sure(Tx('SayMakeThisPostPublic7au0', "Make this post public?"), Tx('SayRemoveAndMakePublic', "Remove and make public"), Tx('SayToBePublicTheOtherLimitsOnThisPostHaveToBeRe79m6', "To be public, the other limits on this post have to be removed: {}. Everyone will then be able to read it.", whoMarks(w)));
+      if (!ok || !$('ta')) return;
+    }
+    // what leaves the words: the writer's own limit and their projects', and for Public every other limit too
+    const out = [privLine(), ...(proj.list || []).map(x => ';@' + x.handle), ...(to === 'public' ? w.others.map(x => x.mark) : [])].filter(m => m.toLowerCase() !== keep.toLowerCase());
+    const low = new Set(out.map(m => m.toLowerCase())), inLine = out.map(m => new RegExp('(^|[\\s(\\[{"\'])' + m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])[ \\t]?', 'gi'));
+    let text = ta.value.split('\n').filter(l => { const ws = l.trim().toLowerCase().split(/\s+/).filter(Boolean); return !ws.length || !ws.every(x => low.has(x)); })      // a line that is only such limits goes whole
+      .map(l => inLine.reduce((a, re) => a.replace(re, '$1'), l)).join('\n').replace(/\n+$/, '');                                                                       // one inside a line leaves the line
+    if (keep && !limitIn(text, keep)) text = text.replace(/\s+$/, '') + (text.trim() ? '\n' : '') + keep;
+    if (text === ta.value) return lockSync(text);
+    ta.value = text;
     draft.text = ta.value; grow(ta); planSoon(); lockSync(ta.value); clearTimeout(sg.timer); closeSug(); if (ta.form.dataset.named === '1') { const f = ta.form, box = $('tag'); f.dataset.named = ''; $('naming').hidden = true; if (box.value === f.dataset.auto) { box.value = ''; draft.hashtag = ''; } const p = $('pub'); p.textContent = pubWord(); p.disabled = false; } ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);      // not an input event: no list of names opens over the bar
     aiSync();                                                // what the buttons of the bar say follows, as after any change of the words
-    if (lockSync(ta.value) && was && !privOn(ta.value) && e.isTrusted !== false) {
-      const left = lockSeen.filter(x => limitIn(ta.value, x.mark)).map(x => x.mark);
-      if (left.length) toast(Tx('SayStillLockedInsideALineTakeOutToUnlockIt5q77', "Still locked: {} {} inside a line. Take {} out to unlock it.", left.join(', '), (left.length === 1 ? Tx('SayIs3rzp', "is") : Tx('SayAre90sa', "are")), (left.length === 1 ? Tx('SayIt0208', "it") : Tx('SayThem5n8j', "them"))));
-    }
-  });
+  }
   document.addEventListener('input', e => { if (e.target.id === 'ta') lockSync(e.target.value); });
   const fullText = text => draft.reply ? String(text).replace(/\s+$/, '') + '\n' + replyMark() + draft.reply : text;      // a reply is a post that names the post it answers
   function composeForm() {

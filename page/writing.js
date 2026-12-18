@@ -128,10 +128,20 @@
   // One project (17 December 2026, 1:51 pm: "they get to only select one if they want"): pressed, it is referenced on a line
   // of its own and any other project of theirs leaves the post; pressed again it leaves the post. The menu closes, and the
   // button says the project by its name.
+  // the projects a post names as plain references: one it is limited to with ;@ is said by the button of who reads it
+  const projRefs = text => new Set((String(text || '').match(/(^|[\s(\[{"'])@[A-Za-z0-9_]+/g) || []).map(m => m.slice(m.indexOf('@') + 1).toLowerCase()));
+  // (taken out as a plain reference only: a post limited to a project with ;@ stays limited to it, and so stays that
+  // project's. Who reads a post is changed by the button that says it, never by this one: composer.js, whoPick)
+  const projTake = handles => { const ta = $('ta'); if (!ta || !handles.length) return;
+    let lines = ta.value.split('\n');
+    for (const h of handles) { const re = new RegExp('(^|[\\s(\\[{"\'])@' + h.replace(/[^A-Za-z0-9_]/g, '') + '(?![A-Za-z0-9_])', 'gi');
+      lines = lines.map(l => { re.lastIndex = 0; if (!re.test(l)) return l; re.lastIndex = 0; const out = l.replace(re, '$1').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+$/, ''); return out.trim() === '' ? null : out; }).filter(l => l !== null); }
+    const text = lines.join('\n'); if (text === ta.value) return;
+    ta.value = text; ta.dispatchEvent(new Event('input', { bubbles: true })); clearTimeout(sg.timer); closeSug(); };
   function projPick(b) {
     const ta = $('ta'), h = b.dataset.insline.slice(1).trim(), low = h.toLowerCase(); if (!ta) return;
-    const on = aiRefs(ta.value), others = (proj.list || []).filter(w => w.handle.toLowerCase() !== low && on.has(w.handle.toLowerCase())).map(w => w.handle);
-    if (on.has(low)) refTake([h]); else { if (others.length) refTake(others); insLine('@' + h); }
+    const on = projRefs(ta.value), others = (proj.list || []).filter(w => w.handle.toLowerCase() !== low && on.has(w.handle.toLowerCase())).map(w => w.handle);
+    if (on.has(low)) projTake([h]); else { if (others.length) projTake(others); insLine('@' + h); }
     refShut(); const btn = document.querySelector('[data-wdrop="project"]'); if (btn) btn.focus();
   }
   // a button of the bar that says what is chosen, with a downwards arrow: Reply and Project
@@ -140,9 +150,11 @@
   const projSays = names => names && names.length ? Tx('SayTheProjectThisPostBelongsTo4z3n', "The project this post belongs to: {}", names.join(', ')) : Tx('SayTheProjectThisPostBelongsTo', "The project this post belongs to");
   const replyBtn = () => { const L = wLists(); return (L.forms && L.forms.items.length) || (L.ai && L.ai.items.length) ? wpick('reply', 'wreplyl', Tx('SayReply', "Reply"), replySays()) : ''; };
   const projBtn = () => ME && proj.list && proj.list.length ? wpick('project', 'wprojl', Tx('SayProject', "Project"), projSays()) : '';      // only for a member who is in a project
-  // (the three stand together and give way to one another: what Reply and Project say is cut short with an ellipsis before Publish is pushed to a line of its own)
+  // who can read the post: Public until it is limited (composer.js, lockSync says it as the words change)
+  const whoBtn = () => ME ? wpick('who', 'wwhol', Tx('SayPublic', "Public"), Tx('SayWhoCanReadThisPostEveryone8bs7', "Who can read this post: everyone")) : '';
+  // (the four stand together and give way to one another: what Reply and Project say is cut short with an ellipsis before Publish is pushed to a line of its own)
   const barBtns = () => '<span class="wbar"><button type="button" class="ins wplus" data-wdrop="add" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" aria-label="' + Hx('SayAddToYourPost', "Add to your post") + '" title="' + Hx('SayAddToYourPost', "Add to your post") + '">' + icon('plus') + '</button>'
-    + replyBtn() + '<span class="wslot" id="wprojslot">' + projBtn() + '</span></span>';
+    + replyBtn() + '<span class="wslot" id="wprojslot">' + projBtn() + '</span>' + whoBtn() + '</span>';
   // the Project button, once the member's projects are known: they are asked for as the window opens
   const projSlot = () => { const slot = $('wprojslot'); if (!slot) return; const want = projBtn(); if (!!want !== !!slot.firstChild) { slot.innerHTML = want; const ta = $('ta'); if (ta) pickSync(aiRefs(ta.value)); } };
   // what the two buttons say: the names of what the post references, as the words now stand, or the word for nothing chosen
@@ -153,7 +165,7 @@
       if (l.textContent !== (text || none)) l.textContent = text || none;
       b.classList.toggle('has', names.length > 0); b.title = tip(names); };
     say('wreplyl', [...pickedOf(formsOf(), on), ...pickedOf(aiEntries(), on)], Tx('SayReply', "Reply"), replySays);
-    say('wprojl', pickedOf(proj.list || [], on), Tx('SayProject', "Project"), projSays);
+    { const ta = $('ta'); say('wprojl', pickedOf(proj.list || [], ta ? projRefs(ta.value) : on), Tx('SayProject', "Project"), projSays); }
   }
   const wic = cover => '<span class="wic">' + coverIcon(cover, '') + '</span>';       // an entry's own picture where it can be drawn, in a place of its own so the names line up
   // An entry of the writing bar's menus (Shervin, 12 December): pointing at it opens nothing. What it is waits behind the
@@ -305,8 +317,8 @@
   const aiRefs = text => new Set((String(text || '').match(/(^|[^A-Za-z0-9_@])@[A-Za-z0-9_]+/g) || []).map(m => m.slice(m.indexOf('@') + 1).toLowerCase()));
   const aiSync = () => { const box = $('wdrop'), ta = $('ta'); if (!ta) return;
     const on = aiRefs(ta.value);
-    if (box && !box.hidden && (box.dataset.kind === 'reply' || box.dataset.kind === 'project')) {
-      box.querySelectorAll('[data-insline]').forEach(b => { const is = on.has(b.dataset.insline.slice(1).trim().toLowerCase()); b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is; });
+    if (box && !box.hidden && (box.dataset.kind === 'reply' || box.dataset.kind === 'project')) { const pon = box.dataset.kind === 'project' ? projRefs(ta.value) : on;
+      box.querySelectorAll('[data-insline]').forEach(b => { const is = pon.has(b.dataset.insline.slice(1).trim().toLowerCase()); b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is; });
       box.querySelectorAll('.wai').forEach(w => { const g = w.querySelector('.gcount'), sub = w.nextElementSibling; if (g) g.classList.toggle('has', !!sub && sub.classList.contains('gsub') && !!sub.querySelector('[data-insline].on')); });
     }
     setsSync(on, ta.value); aiSetsSync(on); choiceSync(on); pickSync(on); };
@@ -395,7 +407,6 @@
     + '<div class="wsub" id="wsub' + kind + '" role="menu" aria-label="' + esc(name) + '" hidden></div>';
   const addMenu = () => '<div class="wadd" id="wadd">'
     + (SITE.uploads ? wline('data-upload title="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '"', pic('FileUpload', 'image'), Tx('SayUpload', "Upload")) : '')
-    + '<button type="button" role="menuitemcheckbox" aria-checked="false" data-private><span class="wic">' + icon('unlock') + '</span><span>' + Hx('SayLockedToYou', "Locked to you") + '</span>' + wsel() + '</button>'
     + wsubOf('user', Tx('SayToAUser', "To a user")) + wsubOf('post', Tx('SayToAPost', "To a post"))
     + wline('data-emoji', icon('face-smile'), Tx('SayEmoji', "Emoji")) + '</div>';
   // The replies a post asks for, side by side: from people on the left (the forms, under the name the ledger gives their
@@ -423,7 +434,7 @@
   const PROJMANY = 13;
   const projWords = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const projMenu = mine => { if (!mine) return '<p class="wnote">' + Hx('SayYourProjectsCouldNotBeReadTryAgain4m7s', "Your projects could not be read. Try again.") + '</p>';
-    const ta = $('ta'), on = ta ? aiRefs(ta.value) : new Set(), many = mine.length > PROJMANY, say = Tx('SaySearchYourProjects0pvv', "Search your {} projects", n(mine.length));
+    const ta = $('ta'), on = ta ? projRefs(ta.value) : new Set(), many = mine.length > PROJMANY, say = Tx('SaySearchYourProjects0pvv', "Search your {} projects", n(mine.length));
     const list = many ? [...mine].sort((a, b) => Number(on.has(b.handle.toLowerCase())) - Number(on.has(a.handle.toLowerCase()))) : mine;
     return (many ? '<div class="wfind">' + icon('magnifying-glass') + '<input type="search" id="wprojq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wgrpp"></div>'
         + '<p class="wnote wnone" id="wprojnone" role="status" hidden></p>' : '')
@@ -435,17 +446,32 @@
     box.querySelectorAll('[data-find]').forEach(b => { const is = words.every(w => b.dataset.find.includes(w)); (b.closest('.wline') || b).hidden = !is; if (is) left++; });
     if (none) { none.hidden = left > 0; none.textContent = left ? '' : Tx('SayNoProjectOfYoursIsNamedLike79ck', "No project of yours is named like \u201c{}\u201d.", q.value.trim()); } };
   document.addEventListener('input', e => { if (e.target.id === 'wprojq') projFind(); });
+  // Who can read the post, one of: Public, Just me, or one of the member's projects (its members). The one the words say
+  // now is ticked. A limit typed by hand is said above them. More than PROJMANY projects are searched, as in Project.
+  const whoRow = (to, ic, name, tip, on, find) => '<button type="button" role="menuitemradio" aria-checked="' + on + '" data-who="' + esc(to) + '" data-find="' + esc(find) + '" title="' + esc(tip) + '"' + (on ? ' class="on"' : '') + '><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>'
+    + '<span class="wsel"' + (on ? '' : ' hidden') + '>' + icon('check') + '</span></button>';
+  function whoMenu(mine) {
+    const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], many = list.length > PROJMANY, say = Tx('SaySearchYourProjects0pvv', "Search your {} projects", n(list.length));
+    const lim = w.others.length > 0, on = new Set(w.ps.map(x => x.handle.toLowerCase()));
+    return (lim ? '<p class="wnote">' + Hx('SayAlsoLimitedByWrittenInThePostPublicRemovesIt5tqx', "Also limited by {}, written in the post. Public removes it.", esc(whoMarks(w))) + '</p>' : '')
+      + (many ? '<div class="wfind">' + icon('magnifying-glass') + '<input type="search" id="wprojq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wgrpp"></div>'
+        + '<p class="wnote wnone" id="wprojnone" role="status" hidden></p>' : '')
+      + '<div class="wcol" id="wgrpp" role="group" aria-label="' + Hx('SayWhoCanReadThisPost', "Who can read this post") + '">'
+      + whoRow('public', icon('globe'), Tx('SayPublic', "Public"), Tx('SayEveryoneCanReadIt', "Everyone can read it"), !lim && !w.mine && !w.ps.length, projWords(Tx('SayPublic', "Public")))
+      + whoRow('me', icon('lock'), Tx('SayJustMe', "Just me"), Tx('SayOnlyYouCanReadIt', "Only you can read it"), !lim && w.mine && !w.ps.length, projWords(Tx('SayJustMe', "Just me")))
+      + list.map(x => whoRow('@' + x.handle, coverIcon(x.cover, ''), x.name, Tx('SayItBelongsToAndOnlyItsMembersCanReadIt4ogi', "It belongs to {}, and only its members can read it", x.name), !lim && on.has(x.handle.toLowerCase()), projWords(x.name + ' ' + x.handle))).join('') + '</div>';
+  }
   async function refDrop(btn, keyed) {
     const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
     if (!box.hidden && box.dataset.kind === kind) return refShut();
-    const mine = kind === 'project' ? await projData() : null;
+    const mine = kind === 'project' || kind === 'who' ? await projData() : null;
     if (!$('wdrop') || !document.contains(btn)) return;
     const emo = $('emo'); if (emo) emo.hidden = true;        // one menu at a time
     clearTimeout(wsub.t); wsub.open = '';
     if (box.hidden) wkeep0();                                // the window stands where it stood before the menu opened
     box.classList.toggle('wide', kind === 'reply');          // the Reply menu takes the whole width of the window: two lists side by side (wcol)
     box.classList.toggle('fit', kind === 'add');             // the plus menu is as wide as its lines, and as those beside them once a second level is open
-    box.innerHTML = kind === 'add' ? addMenu() : kind === 'reply' ? replyMenu() : projMenu(mine);
+    box.innerHTML = kind === 'add' ? addMenu() : kind === 'reply' ? replyMenu() : kind === 'who' ? whoMenu(mine) : projMenu(mine);
     box.dataset.kind = kind; box.hidden = false; setsShut(); { const f = box.closest('.write'); if (f) f.classList.add('wmenu'); }
     const ta = $('ta'); if (kind === 'add' && ta) lockSync(ta.value);
     if (kind === 'reply') panelsShow();                      // what the post asks already shows its options again, where they were closed
@@ -454,7 +480,7 @@
     wplace(btn); wkeep('open');
     // opened from the keyboard: the keyboard goes on inside it. Where the projects are searched, the field takes the
     // keyboard on a screen with a pointer; on a phone it waits for a press, so its keyboard does not cover the list.
-    const q = kind === 'project' && $('wprojq');
+    const q = (kind === 'project' || kind === 'who') && $('wprojq');
     if (q && (keyed || matchMedia('(hover: hover) and (pointer: fine)').matches)) q.focus({ preventScroll: true });
     else if (keyed) { const first = box.querySelector('[role^="menuitem"]'); if (first) first.focus(); }
   }
@@ -680,13 +706,14 @@
     const box = $('wdrop'); if (!box || box.hidden) return;
     const head = e.target.closest('.wsets .wshead');         // a panel that is its first line while a menu is open: a press on it closes the menu, and the panel opens whole
     if (head) { const s = head.closest('.wsets'); refShut(); if (s) s.scrollIntoView({ block: 'nearest' }); return; }
+    const who = e.target.closest('#wdrop [data-who]');       // who can read the post: chosen, the menu closes and the button says it
+    if (who) { e.preventDefault(); const to = who.dataset.who; refShut(); whoPick(to); return; }
     const par = e.target.closest('#wdrop [data-wsub]');      // a line of the plus menu that opens a second level: a press opens it, and closes it
     if (par) { e.preventDefault(); clearTimeout(wsub.t); return subOpen(par.getAttribute('aria-expanded') === 'true' ? '' : par.dataset.wsub, e.detail === 0); }
     const item = e.target.closest('#wdrop [role^="menuitem"]');
     // a press anywhere else closes the menu (the Reply menu stays open over the words of the post, so a reference taken out
     // there is seen unticked here)        (what was pressed and is gone already was inside)
     if (!item) { if (document.contains(e.target) && !e.target.closest('#wdrop') && !e.target.closest('dialog.sheet') && !(box.dataset.kind === 'reply' && e.target.id === 'ta')) refShut(); return; }
-    if (item.matches('[data-private]')) return;              // the lock is pressed and seen ticked: the menu stays
     if (box.dataset.kind !== 'reply' && box.dataset.kind !== 'project') refShut();      // the replies stay open: several can be chosen, one after another, each ticked while the post references it (a project closes its own menu, projPick)
   });
   // The keyboard in a menu of the bar: the arrows go up and down its lines, right opens a second level and left leaves it,
@@ -702,7 +729,7 @@
     if (e.key === 'ArrowLeft' && sub) { e.preventDefault(); const p = box.querySelector('[aria-controls="' + sub.id + '"]'); subOpen(''); if (p) p.focus(); return; }
     if (e.target.id === 'wprojq') {                           // in the search of the projects: down goes into the list, Enter takes the first one found
       const found = [...box.querySelectorAll('#wgrpp [data-find]')].filter(x => x.offsetParent !== null);
-      if (e.key === 'Enter') { e.preventDefault(); if (found[0]) projPick(found[0]); }
+      if (e.key === 'Enter') { e.preventDefault(); if (found[0]) found[0].click(); }
       else if (e.key === 'ArrowDown' && found[0]) { e.preventDefault(); found[0].focus(); }
       return; }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;

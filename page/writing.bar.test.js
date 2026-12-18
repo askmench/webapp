@@ -19,7 +19,7 @@ test('the row holds the bar and Publish, and nothing else to press', () => {
   assert.ok(row.includes('+ barBtns()'), 'the row no longer draws the bar');
   assert.strictEqual((row.match(/<button/g) || []).length, 1, 'a button was put back into the row beside the bar: only Publish stands there');
   assert.ok(/<input type="file" id="upfile"[^>]* hidden>/.test(row), 'the file chooser an upload opens is gone, or is shown');
-  for (const gone of ['data-upload', 'data-emoji', 'data-private', 'privBtn(', 'refBtns(']) assert.ok(!row.includes(gone), gone + ' is in the row again: it is a line of the plus menu');
+  for (const gone of ['data-upload', 'data-emoji', 'data-private', 'privBtn(', 'refBtns(', 'data-who']) assert.ok(!row.includes(gone), gone + ' is in the row again: it is a line of the plus menu');
 });
 
 test('the bar is the plus, then Reply, then Project', () => {
@@ -31,11 +31,11 @@ test('the bar is the plus, then Reply, then Project', () => {
   assert.ok(/const projBtn = \(\) => ME && proj\.list && proj\.list\.length \?/.test(writing), 'Project is shown to a member who is in no project');
 });
 
-test('the plus menu is five lines in his order: an upload, the lock, to a user, to a post, an emoji', () => {
+test('the plus menu is four lines in his order: an upload, to a user, to a post, an emoji (the lock left it on 18 December)', () => {
   const menu = piece(writing, 'const addMenu = () =>');
-  assert.ok(rising(order(menu, ['data-upload', 'data-private', "wsubOf('user'", "wsubOf('post'", 'data-emoji'])), 'the lines of the plus menu changed their order');
+  assert.ok(rising(order(menu, ['data-upload', "wsubOf('user'", "wsubOf('post'", 'data-emoji'])), 'the lines of the plus menu changed their order');
   assert.ok(/\(SITE\.uploads \? wline\('data-upload/.test(menu), 'Upload is offered where the site keeps no files');
-  assert.ok(menu.includes('role="menuitemcheckbox"') && menu.includes('"Locked to you"'), 'the lock is no longer a line that is ticked');
+  assert.ok(!menu.includes('menuitemcheckbox') && !menu.includes('"Locked to you"'), 'the lock is a line of the plus menu again: who can read a post is its own button');
   const sub = piece(writing, 'const wsubOf = (kind, name) =>');
   assert.ok(sub.includes('aria-haspopup="true"') && sub.includes('aria-expanded="false"') && sub.includes('class="wsub"'), 'a link no longer opens a second level');
 });
@@ -48,11 +48,20 @@ test('a second level opens on the pointer resting on its line, and on a press; o
   assert.ok(open.includes("k.key === (kind === 'user' ? 'mentions' : 'ideas')"), 'the kinds of link are no longer the ledger\'s own');
 });
 
-test('the lock is the writer referenced with a limit, ticked while the post is locked', () => {
+test('who can read a post is a third button: Public by default, Just me, or a project; Public asks before removing other limits', () => {
+  // Shervin, 18 December 2026, 4:32 am
   assert.ok(composer.includes("const privLine = () => ';@' + (ME ? ME.handle : '');"));
-  const sync = piece(composer, 'function lockSync(text) {', '\n  }\n');
-  assert.ok(sync.includes("b.setAttribute('aria-checked', String(on))") && sync.includes('m.hidden = !on'), 'the line no longer says whether the post is locked');
-  assert.ok(writing.includes("if (item.matches('[data-private]')) return;"), 'the menu closes when the lock is pressed: its tick is not seen');
+  assert.ok(!writing.includes('data-private') && !composer.includes('data-private'), 'the lock is a line of the plus menu again');
+  const bar = piece(writing, 'const barBtns = () =>');
+  assert.ok(rising(order(bar, ['data-wdrop="add"', 'replyBtn()', 'projBtn()', 'whoBtn()'])), 'the bar is no longer the plus, Reply, Project and who can read it');
+  assert.ok(/const whoBtn = \(\) => ME \? wpick\('who', 'wwhol', Tx\('[A-Za-z0-9]*', "Public"\)/.test(writing), 'the button no longer says Public until the post is limited');
+  const menu = piece(writing, 'function whoMenu(mine) {', '\n  }\n');
+  assert.ok(rising(order(menu, ["whoRow('public'", "whoRow('me'", "whoRow('@' + x.handle"])), 'the menu is no longer Public, Just me, then the projects');
+  const pick = piece(composer, 'async function whoPick(to) {', '\n  }\n');
+  assert.ok(/if \(to === 'public' && w\.others\.length\) \{[\s\S]*await sure\(/.test(pick) && pick.includes("if (!ok || !$('ta')) return;"), 'Public removes limits the writer typed without asking first');
+  assert.ok(pick.includes("...(to === 'public' ? w.others.map(x => x.mark) : [])"), 'Just me or a project takes out a limit the writer typed');
+  assert.ok(composer.includes("ps = (proj.list || []).filter(w => limitIn(t, ';@' + w.handle))"), 'a project no longer limits a post with ;@');
+  assert.ok(piece(writing, 'const projTake = handles =>', 'closeSug(); };').includes("new RegExp('(^|[\\\\s(\\\\[{\"\\'])@' + h"), 'the Project button takes out a limit: who reads a post is the other button\'s to change');
 });
 
 test('the emoji list opens from its line, and closes by a button of its own', () => {
@@ -76,7 +85,7 @@ test('the list of forms is named Human Replies on the ledger, as him', () => {
 test('what is chosen is said on the buttons: replies with commas between, a project by its name', () => {
   const sync = piece(writing, 'function pickSync(on) {', '\n  }\n');
   assert.ok(sync.includes("names.join(', ')") && sync.includes("[...pickedOf(formsOf(), on), ...pickedOf(aiEntries(), on)]"), 'Reply no longer says the forms and the AI the post references');
-  assert.ok(sync.includes("say('wprojl', pickedOf(proj.list || [], on)"), 'Project no longer says the project the post references');
+  assert.ok(sync.includes("say('wprojl', pickedOf(proj.list || [], ta ? projRefs(ta.value) : on)"), 'Project no longer says the project the post references');
   // the one rule that needs nothing of the page: the names of what the words reference, in the list's own order, whatever the case
   const pickedOf = new Function('return ' + /const pickedOf = ([^\n]+);\n/.exec(writing)[1])();
   const list = [{ handle: 'SingleChoice', name: 'Single Choice' }, { handle: 'ChatGPT', name: 'ChatGPT' }, { handle: 'Claude', name: '' }];
@@ -88,7 +97,7 @@ test('what is chosen is said on the buttons: replies with commas between, a proj
 test('a reply pressed in the menu is a form or an AI; a project is one of them only', () => {
   assert.ok(typing.includes("if (whole.closest('#wdrop[data-kind=\"reply\"]')) { if (whole.dataset.wform) formPick(whole); else aiPick(whole); }"));
   const pick = piece(writing, 'function projPick(b) {', '\n  }\n');
-  assert.ok(pick.includes('if (others.length) refTake(others);') && pick.includes('refShut();'), 'a second project no longer takes the place of the first, or the menu stays open');
+  assert.ok(pick.includes('if (others.length) projTake(others);') && pick.includes('refShut();'), 'a second project no longer takes the place of the first, or the menu stays open');
 });
 
 test('the AI commands are the options of an AI reply: offered once the post asks an AI, read as a form\'s settings are', () => {

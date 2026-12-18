@@ -1224,6 +1224,16 @@ Asked by Shervin on 13 December 2026. In the AI menu of the writing window, what
 - **The reverse is asked.** Choosing an app while one of those two is in the post, or a model while the second is, opens a question with two choices: remove the wider one and add this one, or keep the wider one, which includes it. Leaving the question changes nothing.
 - What each entry is (an app that answers, all agents, every model) is said by the legend (`role`), from the ledger's own list of AI apps.
 
+### Who can read a post: the fourth button of the bar
+
+Shervin, 18 December 2026, 4:32 am: "I want to add a third one that says 'public,' which posts by default public, and that drop-down would make it more clear. We remove it from the plus drop-down ... If they have other restrictions manually added and then they want to make it public, it's going to give them a warning ... They can say 'just me,' or they can select a project."
+
+- After the plus, **Reply** and **Project** stands a button that says who can read the post: **Public** until the post is limited. Its menu is one choice of: **Public** (no limit), **Just me** (`;@` and the writer's handle on a line of its own), or one of the member's projects (`;@` and the project's handle: the post belongs to the project and is kept to its members, as the apps that write a project's posts do). Choosing one takes out the others. More than 13 projects are searched.
+- **A limit typed by hand** (another user named with `;@`, a post that limits) makes the button say **Limited**, and the menu names it. Just me and a project leave it alone. **Public asks first**, naming each limit it has to remove; only then are they taken out, a line that is only limits whole and a limit inside a line by itself.
+- **Locked to you left the plus menu**, which is four lines now: Upload, To a user, To a post, Emoji.
+- **Project** counts and takes out plain references only (`projRefs`, `projTake`), so it never opens a post that is limited to a project.
+- In the code: `whoOf`, `lockSync`, `whoPick` in `page/composer.js`; `whoBtn`, `whoMenu` in `page/writing.js`.
+
 ### AI Edit: a new version of a post, as a reply
 
 Shervin, 18 December 2026, 3:26 am: "On a given post, as a user who has at least one AI connected, I should be able to see an AI editing tool where I get a range of options, like 'Summarize this post' or 'Expand upon this post,' or others. I can type and tell the AI ... Then the AI would go and generate an updated version, where I get to review and decide that that becomes a reply to that ... It keeps that intact."
