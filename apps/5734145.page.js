@@ -35,16 +35,25 @@
     const takeOut = (attr, x) => can ? '<button type="button" class="btn small line" ' + attr + ' data-ws="' + h + '" data-name="' + esc(x.name) + '" data-wname="' + esc(p.project.name) + '">' + Hx('SayTakeOut', "Take out") + '</button>' : '';
     const from = t => t.how === 'added' || !t.via.length ? '' : '<small class="dim">' + Hx('SayFrom372w', "from {}", esc(t.via.map(v => '@' + v).join(', '))) + '</small>';
     const label = t => esc(t.name) + (p.others.filter(o => o.name.toLowerCase() === t.name.toLowerCase()).length > 1 ? ' @' + esc(t.handle) : '');
-    const members = '<div class="wsgrp"><h3>' + Hx('SayMembers', "Members") + ' <small class="dim">' + n(p.members.length + p.team.length) + '</small></h3><ul class="wspeople">'
+    // The teams under it, each with how many it holds; and with its own members, those of the teams under it, each said
+    // with the team they are in (Shervin, 18 December 2026, 5:50 am: "show both the subteams and the members within that
+    // team ... If they're only belonging to a subteam, they would still show up as a member of the parent team"). Those
+    // are added and taken out in their own team, so their rows have no controls here.
+    const below = p.below || [], kids = p.subteams || [];
+    const subs = !kids.length ? '' : '<div class="wsgrp"><h3>' + Hx('SayTeamsUnderIt', "Teams under it") + ' <small class="dim">' + n(kids.length) + '</small></h3><div class="wssubs">'
+      + kids.map(t => '<button type="button" class="pfchip" data-wsgoto="' + t.id + '">' + coverIcon(t.cover, 'building') + '<b>' + esc(t.name) + '</b><small class="dim">' + n(t.members) + '</small></button>').join('') + '</div></div>';
+    const members = subs + '<div class="wsgrp"><h3>' + Hx('SayMembers', "Members") + ' <small class="dim">' + n(p.members.length + p.team.length + below.length) + '</small></h3><ul class="wspeople">'
       + p.members.map(m => '<li><span class="wsic">' + coverIcon(m.cover, 'user') + '</span><a href="/@' + esc(m.handle) + '">' + esc(m.name) + '</a><small class="dim">@' + esc(m.handle) + '</small><span class="wsgrow"></span>' + roleOf(m)
         + (m.role !== 'maker' ? takeOut('data-wsremove="' + esc(m.handle) + '"', m) : '') + '</li>').join('')
       + p.team.map(t => '<li><span class="wsic">' + icon('user') + '</span><a href="/@' + esc(t.handle) + '">' + esc(t.name) + '</a>' + (t.job ? '<small class="dim">' + esc(t.job) + '</small>' : '') + '<span class="wsgrow"></span>' + from(t)
-        + takeOut('data-wsteam="' + esc(t.handle) + '" data-on="false"', t) + '</li>').join('') + '</ul>'
+        + takeOut('data-wsteam="' + esc(t.handle) + '" data-on="false"', t) + '</li>').join('')
+      + below.map(m => '<li><span class="wsic">' + coverIcon(m.cover, 'user') + '</span><a href="/@' + esc(m.handle) + '">' + esc(m.name) + '</a><small class="dim">@' + esc(m.handle) + '</small><span class="wsgrow"></span><small class="dim">' + Hx('SayIn2tg4', "in {}", esc(m.via.name)) + '</small></li>').join('') + '</ul>'
       + (p.reading ? '<p class="dim">' + Hx('SayReadingYourTeamFromYourConnections37aq', "Reading your team from your connections…") + '</p>' : '')
       + (can ? '<form class="wsform wsaddm" data-wsadd="' + h + '" autocomplete="off"><input name="member" maxlength="80" required list="wsdl-' + h + '" placeholder="' + Hx('SayAddAMemberANameOrAHandle797s', "Add a member: a name or a handle") + '" aria-label="' + Hx('SayNameOrHandleOfTheMemberToAdd', "Name or handle of the member to add") + '">'
         + '<datalist id="wsdl-' + h + '">' + p.others.map(t => '<option value="' + label(t) + '">' + esc([t.job, t.via.map(v => '@' + v).join(', ')].filter(Boolean).join(' · ')) + '</option>').join('') + '</datalist><button class="btn small">' + Hx('SayAdd', "Add") + '</button></form>' : '')
       + '<p class="hint">' + Hx('SayEveryoneHereSeesWhatThisTeamsConnectionsBrin7hy8', "Everyone here sees what this team's connections bring in and is on its payroll. The staff of a connection shared with it join by themselves once Genie is on for them.")
       + (p.off ? ' ' + Hx('SayMoreHaveGenieOffTurnItOnIn1ad5', "{} more have Genie off: turn it on in {}.", n(p.off), '<a class="at" href="' + urlOf('people') + '">' + esc(W('People')) + '</a>') : '')
+      + (kids.length ? ' ' + Hx('SayWhoeverIsAddedHereOpensEveryTeamUnderItTheMe0p6e', "Whoever is added here opens every team under it. The members of the teams under it are listed here too, and open nothing of this team but the notes kept to it; payroll pays those added here.") : '')
       + (can ? ' ' + Hx('SayAdministratorsChangeTheTeamItsMembersAndItsP8xps', "Administrators change the team, its members and its payroll.") : '') + '</p></div>';
     return '<div class="wspanel">' + defaults + members + '</div>';
   }
@@ -133,7 +142,7 @@
     const quick = '<form class="wsquick wsqtop" data-wsnew autocomplete="off"><span class="wsic">' + icon('plus') + '</span><input name="name" maxlength="60" required autocapitalize="words" placeholder="' + esc(hint) + '" aria-label="' + esc(hint) + '"><button class="btn small">' + Hx('SayAdd', "Add") + '</button></form>';
     const runsAny = r.list.some(w => w.runs);
     const yours = quick + '<div class="wstop" data-wstop hidden>' + Hx('SayDropHereToPutItAtTheTop', "Drop here to put it at the top") + '</div><ul class="wsl wstree">' + r.list.map(row).join('') + '</ul>'
-      + '<p class="hint pad">' + (runsAny ? Hx('SayDragATeamYouRunOntoAnotherToPutItUnderItUpTo086h', "Drag a team you run onto another to put it under it, up to {} levels deep. A team under another is still a team, with its own members: only who runs a team moves it, renames it or adds teams under it.", n(r.deepest || 5))
+      + '<p class="hint pad">' + (runsAny ? Hx('SayDragATeamYouRunOntoAnotherToPutItUnderItUpTo2q6x', "Drag a team you run onto another to put it under it, up to {} levels deep. A team counts its own members and those of the teams under it, and whoever is added to a team opens every team under it. Only who runs a team moves it, renames it or adds teams under it.", n(r.deepest || 5))
         : Hx('SayWhoRunsATeamMovesItRenamesItAndAddsTeamsUnde0s9t', "Who runs a team moves it, renames it and adds teams under it.")) + '</p>';
     const join = '<h2 class="sec">' + Hx('SayJoinATeam', "Join a team") + '</h2><form class="wsform" data-wsfind autocomplete="off"><input name="find" maxlength="60" value="' + esc(ws.find) + '" placeholder="' + Hx('SaySearchTeamsByName', "Search teams by name") + '" aria-label="' + Hx('SaySearchTeamsByName', "Search teams by name") + '"><button class="btn small line">' + Hx('SaySearch', "Search") + '</button></form>'
       + (ws.find && !r.found.length ? '<p class="pad dim">' + Hx('SayNoTeamYouAreNotInYetIsCalledThat68qz', "No team you are not in yet is called that.") + '</p>' : '')
@@ -159,6 +168,7 @@
     if (fold) { e.preventDefault(); const id = Number(fold.dataset.wsfold); if (ws.shut.has(id)) ws.shut.delete(id); else ws.shut.add(id); return render(); }
     if (under) { e.preventDefault(); const id = Number(under.dataset.wsaddunder); ws.add = ws.add === id ? 0 : id; ws.shut.delete(id); await render(); const f = document.querySelector('.wsaddr input'); if (f) f.focus(); return; }
     if (addx) { e.preventDefault(); ws.add = 0; return render(); }
+    { const to = e.target.closest('[data-wsgoto]'); if (to) { e.preventDefault(); const id = Number(to.dataset.wsgoto); for (let x = teamsBy(id); x; x = teamsBy(x.under)) if (x.id !== id) ws.shut.delete(x.id); ws.open = id; return render(); } }      // a team under the one that is open: opened in its place
     // the pen: the team's own window, as for any source; what is saved there shows on its line (page/act.js)
     if (edit) { e.preventDefault(); proj.at = 0; return act('editUser', { k: 'user', user: edit.dataset.wsedit }); }
     const btn = join || letin || decline; if (!btn) return;

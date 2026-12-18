@@ -119,7 +119,13 @@ const GRANT = 3453361, NAMED = 27984;                         // NAMED: Includes
 // with ;@ (Includes Any), and a member placed under every user it names with :@ (Includes All). "Placed under" is an Include
 // link from the group to the member, which only the group's own side writes (an administrator), never a member's press.
 const ALL_OF = 43513, UNDER = 4230;
-const GRANTED = (alias, who) => { const w = typeof who === 'string' && who[0] === '$' ? who : Number(who) || 0, under = g => `EXISTS (SELECT 1 FROM mench.links gm WHERE gm.type = ${UNDER} AND gm.user_in = ${g} AND gm.user_out = ${w} AND gm.post_in IS NULL AND gm.post_out IS NULL)`;
+// A user a post names may be a team with teams above and under it (apps/3900164.js; Shervin, 18 December 2026, 5:50 am: "they get
+// to access all the subteams ... a parent ... would contain all the members of all the subteams"): a note kept to a team
+// opens to whoever is placed in it, in a team under it, or in a team above it. Until the ledger holds @SubTeam, as before.
+const teamTree = () => require('./apps/3900164');
+const GRANTED = (alias, who) => { const w = typeof who === 'string' && who[0] === '$' ? who : Number(who) || 0, TT = teamTree(), sub = TT.teamTree.sub,
+  under = g => `(EXISTS (SELECT 1 FROM mench.links gm WHERE gm.type = ${UNDER} AND gm.user_in = ${g} AND gm.user_out = ${w} AND gm.post_in IS NULL AND gm.post_out IS NULL)`
+    + (sub ? ` OR EXISTS (SELECT 1 FROM (${TT.TEAMS_UP(g, sub)} UNION ${TT.TEAMS_DOWN(g, sub)}) tt(id) JOIN mench.links gt ON gt.user_in = tt.id AND gt.user_out = ${w} AND gt.type = ${UNDER} AND gt.post_in IS NULL AND gt.post_out IS NULL WHERE tt.id <> ${g})` : '') + ')';
   return `EXISTS (SELECT 1 FROM mench.links gr WHERE gr.post_in = ${alias}.id AND gr.user_out IS NULL AND gr.post_out IS NULL AND (
     (gr.type IN (${GRANT}, ${NAMED}) AND gr.user_in = ${w}) OR (gr.type = ${NAMED} AND ${under('gr.user_in')})
     OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.post_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.user_out IS NULL AND ga.post_out IS NULL AND ga.user_in <> ${w} AND NOT ${under('ga.user_in')}))))`; };
@@ -5967,6 +5973,7 @@ async function start() {
     await registry.seed(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const m of made) console.log('[registry] wrote @' + m.handle + ' as user ' + m.id + (m.under.length ? ', under ' + m.under.map(g => '@' + g).join(', ') : '') + (m.holds && m.holds.length ? ', holding ' + m.holds.map(g => '@' + g).join(', ') : '')); if (made.length) beat.at = 0; },
         e => console.error('[registry] nothing was written: ' + e.message));
+    await pms.teamsReady().catch(e => console.error('[teams] the type that puts a team under a team was not read: ' + quiet(e)));      // (apps/3900164.js: teamTree, read by GRANTED above)
     // every text the site writes in its own words (words.js): a user for each, written once like the rest
     await seedWords().catch(e => console.error('[words] nothing was written: ' + e.message));
     // what a PMS import writes into (apps/3900164.pmsmodel.js): its profiles, fields and options, written once like the rest

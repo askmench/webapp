@@ -79,6 +79,14 @@ const N = Number;
 const INCLUDE = 4230, VOID = 44395, USER = 12274, FOLLOW = 3453406;
 const NEXT = 4228, CHOOSE = 7712;                            // what a post leads to, and what a member picked of it: a task that is a form is read by these
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
+// Teams under teams, in SQL (Shervin, 18 December 2026, 5:50 am: "whenever a user is added to a team, they get to access all
+// the subteams ... when you go to a parent, you can see all the members of all the teams"). A team and every team above
+// it (TEAMS_UP), or under it (TEAMS_DOWN), as a set of ids: `x` is the team (a column or a parameter), `sub` the id of the
+// type @SubTeam. `teamTree.sub` is that id once the ledger holds it (0 before: then nothing is under anything). server.js
+// reads these for who a note kept to a team opens to (GRANTED).
+const teamTree = { sub: 0 };
+const TEAMS_UP = (x, sub) => `(WITH RECURSIVE tu(id, n) AS (SELECT (${x})::bigint, 0 UNION ALL SELECT s.user_in, tu.n + 1 FROM tu JOIN mench.links s ON s.user_out = tu.id AND s.type = ${Number(sub)} AND s.user_in IS NOT NULL AND ${LIVE('s')} WHERE tu.n < 5) SELECT id FROM tu)`;
+const TEAMS_DOWN = (x, sub) => `(WITH RECURSIVE td(id, n) AS (SELECT (${x})::bigint, 0 UNION ALL SELECT s.user_out, td.n + 1 FROM td JOIN mench.links s ON s.user_in = td.id AND s.type = ${Number(sub)} AND s.user_out IS NOT NULL AND ${LIVE('s')} WHERE td.n < 5) SELECT id FROM td)`;
 const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'Workspaces', 'WorkspaceNow', 'ProjectCurrency', 'ProjectLanguage', 'PMSCallsWaiting', 'SubTeam'];
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');      // a name a PMS goes by, brought to its letters: how a pricing tool's word for a PMS meets the ledger's
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -127,7 +135,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const WORD = a => `${a}.id, ${a}.handle, ${BORN(a)} AS born, ${a}.name, coalesce(${a}.cover, '') AS cover, split_part(coalesce(${a}.bio, ''), E'\\n', 1) AS about`;
 
   // The users this file reads by the handles they were born with: { handle in lower case: id }. Empty until registry.js has written them.
-  const ids = () => idsOf(q, LISTS);
+  const ids = async () => { const at = await idsOf(q, LISTS); teamTree.sub = N(at.subteam) || 0; return at; };      // (and which type puts a team under a team, for BELONGS below and for server.js)
   // While the app sits under a superpower it is for administrators; the ledger says so, not this code.
   async function gated(app) {
     return !!app && (await q(`SELECT 1 FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = $1 AND x.type = $2 AND ${LIVE('x')} AND ${BORN('g')} LIKE 'superpowerof%' LIMIT 1`, [app, INCLUDE])).length > 0;
@@ -206,12 +214,15 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // active domain a project.)
   const SITE = co => N(domains) ? `(EXISTS (SELECT 1 FROM mench.links sd WHERE sd.user_in = ${N(domains)} AND sd.user_out = ${co} AND sd.value ~ '[.]')
       OR EXISTS (SELECT 1 FROM mench.chains sc WHERE sc.user_out = ${co} AND sc.user_in = ${N(domains)} AND sc.type = ${INCLUDE} AND sc.value ~ '[.]'))` : 'false';
-  const BELONGS = (co, who, adm) => `(EXISTS (SELECT 1 FROM mench.links bm JOIN mench.users bc ON bc.id = bm.user_in WHERE bm.user_in = ${co} AND bm.user_out = ${who} AND bm.type = ${INCLUDE} AND ${LIVE('bm')}
+  const BELONGS1 = (co, who, adm) => `(EXISTS (SELECT 1 FROM mench.links bm JOIN mench.users bc ON bc.id = bm.user_in WHERE bm.user_in = ${co} AND bm.user_out = ${who} AND bm.type = ${INCLUDE} AND ${LIVE('bm')}
       AND CASE WHEN ${SITE(co)} THEN bm.value IN ('member', 'admin') AND bm.creator = ANY(${adm}::bigint[]) ELSE (bm.creator = ANY(${adm}::bigint[]) OR bm.creator = bc.creator
         -- or placed there by one of its administrators, made one by whoever made it or a site administrator (14 December 2026)
         OR EXISTS (SELECT 1 FROM mench.links ba WHERE ba.user_in = ${co} AND ba.user_out = bm.creator AND ba.type = ${INCLUDE} AND ba.value = 'admin' AND ${LIVE('ba')} AND (ba.creator = bc.creator OR ba.creator = ANY(${adm}::bigint[])))) END)
     OR (NOT ${SITE(co)} AND EXISTS (SELECT 1 FROM mench.users bo WHERE bo.id = ${co} AND bo.creator = ${who})))`;
-  const belongs = async (me, company) => !!me && !!company && (await q(`SELECT ${BELONGS('$1', '$2', '$3')} AS yes`, [company, me.id, [...admins]]))[0].yes === true;
+  // Who belongs to a team: who was placed in it (BELONGS1), and who was placed in a team above it. Access goes down the
+  // tree, never up: a member placed only in a team under another reads nothing of the team above.
+  const BELONGS = (co, who, adm) => teamTree.sub ? `EXISTS (SELECT 1 FROM ${TEAMS_UP(co, teamTree.sub)} ta(id) WHERE ${BELONGS1('ta.id', who, adm)})` : BELONGS1(co, who, adm);
+  const belongs = async (me, company) => { if (!me || !company) return false; await ids(); return (await q(`SELECT ${BELONGS('$1', '$2', '$3')} AS yes`, [company, me.id, [...admins]]))[0].yes === true; };
   // The connections other members made that this member may read: those of the companies the member belongs to.
   async function sharedWith(me, at, all) {
     if (!me || !at.pmsconnections || !at.pmscompanyof || !all.length) return [];
@@ -490,8 +501,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       // nearest team above it that this member belongs to; `level` and `below`: where it stands in the whole tree, so the
       // page knows what may still be put under what)
       let above = tree.up.get(w.id) || 0; while (above && !inIt.has(above)) above = tree.up.get(above) || 0;
-      flat.push({ id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs, under: above, level: tree.depth(w.id), below: tree.height(w.id) - 1, ...(w.id === N(home) ? { everywhere: true } : {}), connections: conns.filter(c => (c.workspaces || []).includes(w.id)).length, members: p.members.length, people: p.members.slice(0, 40), asking: runs ? p.asking.slice(0, 40) : undefined });
+      flat.push({ id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs, under: above, level: tree.depth(w.id), below: tree.height(w.id) - 1, ...(w.id === N(home) ? { everywhere: true } : {}), connections: conns.filter(c => (c.workspaces || []).includes(w.id)).length, own: p.members, asking: runs ? p.asking.slice(0, 40) : undefined });
     }
+    // a team's members are its own and those of every team under it, each once (Shervin, 18 December 2026, 5:50 am: a parent
+    // "would contain all the members of all the subteams in its list and stat counts"). `direct`: placed in the team itself
+    { const by = new Map(flat.map(x => [x.id, x])), all = id => { const x = by.get(id), m = new Map(x ? x.own.map(u => [u.id, u]) : []); for (const k of tree.kids.get(id) || []) for (const [uid, u] of all(k)) if (!m.has(uid)) m.set(uid, u); return m; };
+      for (const x of flat) { const m = [...all(x.id).values()]; x.members = m.length; x.direct = x.own.length; x.people = m.slice(0, 40); }
+      for (const x of flat) delete x.own; }
     // as a tree: each team, then the teams under it; `depth` is how far in it is drawn (a team whose team above the member
     // is not in is drawn at the top)
     { const at0 = flat.filter(x => !x.under), kidsOf = id => flat.filter(x => x.under === id), walk = (x, d) => { list.push({ ...x, depth: d, kids: kidsOf(x.id).length }); for (const k of kidsOf(x.id)) walk(k, d + 1); };
@@ -738,7 +754,20 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!(await belongs(me, w.id)) && !runsIt(me, w)) throw new Say(Sx('SayYouDoNotBelongToThatTeam', "You do not belong to that team"));
     const p = await peopleOf(at, w), runs = await runs$(me, w), lists = await choiceLists(), conns = (await readable(me)).filter(c => (c.workspaces || []).includes(w.id));
     const setOf = async type => { if (!type) return null; const [l] = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.type = $1 AND l.user_in = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [type, w.id]); return l ? { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover } : null; };
-    return { ok: true, project: { id: w.id, handle: w.handle, name: w.name, cover: w.cover, creator: w.creator, site: w.site }, runs, members: p.members, asking: runs ? p.asking : [],
+    // the teams under it, and the members of those who are not placed in the team itself: each once, with the nearest team
+    // they are in (`members` stays who is placed in the team itself: its roles, and who its payroll pays)
+    const tree = await treeOf(at), subteams = [], below = [], seen = new Set(p.members.map(u => u.id));
+    const named = async id => { const [u] = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${SITE('u.id')} AS site FROM mench.users u WHERE u.id = $1`, [id]); return u ? { id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, creator: N(u.creator), site: u.site === true } : null; };
+    // (walk: everyone in the teams under `id`, by id; the first team a member is met in is the one said of them)
+    const walk = async (id, top) => { const all = new Set();
+      for (const k of tree.kids.get(id) || []) { const t = await named(k); if (!t) continue;
+        const mine = new Set((await peopleOf(at, t)).members.map(u => { if (!seen.has(u.id)) { seen.add(u.id); below.push({ id: u.id, handle: u.handle, name: u.name, cover: u.cover, via: { handle: t.handle, name: t.name } }); } return u.id; }));
+        for (const uid of await walk(k, false)) mine.add(uid);
+        if (top) subteams.push({ id: t.id, handle: t.handle, name: t.name, cover: t.cover, members: mine.size });
+        for (const uid of mine) all.add(uid); }
+      return all; };
+    await walk(w.id, true);
+    return { ok: true, project: { id: w.id, handle: w.handle, name: w.name, cover: w.cover, creator: w.creator, site: w.site }, runs, members: p.members, below, subteams, asking: runs ? p.asking : [],
       currency: await setOf(at.projectcurrency), language: await setOf(at.projectlanguage), currencies: lists.currencies.map(({ id, ...x }) => x), languages: lists.languages.map(({ id, ...x }) => x),
       connections: conns.map(c => ({ id: N(c.id), kin: (c.kin || []).map(N), handle: c.handle, name: c.name, app: c.app ? c.app.name : '' })) };
   }
@@ -2705,8 +2734,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     return out;
   }
-  return { isPms, customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, runsTeam, projectsAmong, projectsOf, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
+  return { isPms, customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, runsTeam, teamsReady: ids, projectsAmong, projectsOf, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;
 module.exports.LISTS = LISTS;
+module.exports.teamTree = teamTree;
+module.exports.TEAMS_UP = TEAMS_UP;
+module.exports.TEAMS_DOWN = TEAMS_DOWN;

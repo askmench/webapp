@@ -427,7 +427,10 @@
   document.addEventListener('input', e => { if (e.target.id === 'wprojq') projFind(); });
   // Who can read the post, one of: Public, Just me, or one of the member's projects (its members). The one the words say
   // now is ticked. A limit typed by hand is said above them. More than PROJMANY projects are searched, as in Project.
-  const whoRow = (to, ic, name, tip, on, find) => '<button type="button" role="menuitemradio" aria-checked="' + on + '" data-who="' + esc(to) + '" data-find="' + esc(find) + '" title="' + esc(tip) + '"' + (on ? ' class="on"' : '') + '><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>'
+  // (`count`, for a team: how many members it holds with the teams under it, so how many the note would reach there; Shervin,
+  // 18 December 2026, 5:50 am: "indicating how many active users would match within that team at each level of the hierarchy")
+  const whoRow = (to, ic, name, tip, on, find, count) => '<button type="button" role="menuitemradio" aria-checked="' + on + '" data-who="' + esc(to) + '" data-find="' + esc(find) + '" title="' + esc(tip) + '"' + (on ? ' class="on"' : '') + '><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>'
+    + (count ? '<small class="wcnt">' + icon('user') + n(count) + '</small>' : '')
     + '<span class="wsel"' + (on ? '' : ' hidden') + '>' + icon('check') + '</span></button>';
   function whoMenu(mine) {
     const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], many = list.length > PROJMANY, say = Tx('SaySearchYourTeams43er', "Search your {} teams", n(list.length));
@@ -437,8 +440,8 @@
     // then they get to expand that, and so on"). The way down to the team the note is kept to now stands open.
     const kidsOf = x => x.id ? list.filter(k => k.under === x.id) : [], holds = x => kidsOf(x).some(k => on.has(k.handle.toLowerCase()) || holds(k));
     const team = x => { const kids = kidsOf(x), id = 'wteam' + x.id, open = kids.length > 0 && !lim && holds(x);
-      const row = whoRow('@' + x.handle, coverIcon(x.cover, ''), x.name, Tx('SayItBelongsToAndOnlyItsMembersCanReadIt4ogi', "It belongs to {}, and only its members can read it", x.name), !lim && on.has(x.handle.toLowerCase()), projWords(x.name + ' ' + x.handle));
-      return !kids.length ? row : '<div class="wai">' + row + '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="' + open + '" aria-controls="' + id + '" aria-label="' + Hx('SayTheTeamsUnder4iyw', "The teams under {}", esc(x.name)) + '">' + n(kids.length) + icon('chevron-down') + '</button></div>'
+      const row = whoRow('@' + x.handle, coverIcon(x.cover, ''), x.name, x.members === 1 ? Tx('SayItBelongsToAndOnlyIts1MemberCanReadIt2jah', "It belongs to {}, and only its 1 member can read it", x.name) : x.members ? Tx('SayItBelongsToAndOnlyItsMembersCanReadItTheTeam0e3g', "It belongs to {}, and only its {} members can read it, the teams under it included", x.name, n(x.members)) : Tx('SayItBelongsToAndOnlyItsMembersCanReadIt4ogi', "It belongs to {}, and only its members can read it", x.name), !lim && on.has(x.handle.toLowerCase()), projWords(x.name + ' ' + x.handle), x.members);
+      return !kids.length ? row : '<div class="wai">' + row + '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="' + open + '" aria-controls="' + id + '" aria-label="' + Hx('SayTheTeamsUnder4iyw', "The teams under {}", esc(x.name)) + '">' + icon('chevron-down') + '</button></div>'
         + '<div class="gsub" id="' + id + '"' + (open ? '' : ' hidden') + '>' + kids.map(team).join('') + '</div>'; };
     return (lim ? '<p class="wnote">' + Hx('SayAlsoLimitedByWrittenInThePostPublicRemovesIt5tqx', "Also limited by {}, written in the post. Public removes it.", esc(whoMarks(w))) + '</p>' : '')
       + (many ? '<div class="wfind">' + icon('magnifying-glass') + '<input type="search" id="wprojq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wgrpp"></div>'
