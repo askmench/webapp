@@ -98,13 +98,13 @@ function scopeOf(named, listings) {
 }
 // is it a loop as well as a skill? (it references @Loops): never what Genie tells a guest
 const isLoop = (s, K) => !!(K && K.loops) && (s.names || []).includes(N(K.loops));
-/* A skill's tags: the users it references that say what it is about. Not the users it is limited to, the projects it
+/* A skill's tags: the users its words reference (a save or a like by a member is no reference) that say what it is about. Not the users it is limited to, the projects it
    belongs to, the properties it is for, or a field a connection writes a value in (its folder, its language, its part).
      s        { names, limits, projects, listings }
      fields   Set of the ids of the fields a connection writes */
 function tagsOf(s, fields = new Set()) {
   const not = new Set([...(s.limits || []), ...(s.readers || []), ...(s.projects || []), ...(s.listings || [])].map(N));
-  return (s.names || []).map(N).filter(id => !not.has(id) && !fields.has(id));
+  return (s.mentions || s.names || []).map(N).filter(id => !not.has(id) && !fields.has(id));
 }
 // does a skill apply to this property? (its scope, as scopeOf gives it)
 const appliesTo = (scope, listingId) => !!scope && (scope.every || scope.ids.includes(N(listingId)));
@@ -161,7 +161,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
       WHERE p.body IS NOT NULL AND p.id IN (SELECT k.post_in FROM mench.links k WHERE k.user_in = ANY($1::bigint[]) AND k.type = $2 AND k.post_in IS NOT NULL AND k.user_out IS NULL AND k.post_out IS NULL AND coalesce(k.value, '') = '')
       ORDER BY p.id DESC LIMIT ${MOST.posts}`, [K.ids, MENTION]);
     if (!rows.length) return [];
-    const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), hashtag: r.hashtag, body: String(r.body || ''), creator: N(r.creator), time: r.time, names: [], limits: [], readers: [], limited: false, plain: [], listings: [] }]));
+    const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), hashtag: r.hashtag, body: String(r.body || ''), creator: N(r.creator), time: r.time, names: [], mentions: [], limits: [], readers: [], limited: false, plain: [], listings: [] }]));
     for (const l of await q(`SELECT l.post_in, l.type, l.user_in, l.value FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id`, [[...by.keys()]])) {
       const s = by.get(N(l.post_in)), u = N(l.user_in), t = N(l.type);
       if (!s || K.ids.includes(u)) continue;
@@ -169,6 +169,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
       if (LIMITS.includes(t)) { s.limited = true; if (!s.readers.includes(u)) s.readers.push(u); }      // who may read it (any kind of limit): never a tag
       if (t === ONLY && !s.limits.includes(u)) s.limits.push(u);
       if (t === MENTION && (l.value === null || l.value === '') && !s.plain.includes(u)) s.plain.push(u);
+      if (t === MENTION && !s.mentions.includes(u)) s.mentions.push(u);      // what its words reference (a save, a like or a view by a member is no reference)
     }
     // which of the users referenced plainly are listings: what an import brought in under that name
     const plain = [...new Set([...by.values()].flatMap(s => s.plain))];

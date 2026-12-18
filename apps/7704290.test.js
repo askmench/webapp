@@ -191,6 +191,7 @@ t('what is refused: nobody signed in, a key, a project that is not theirs, no na
 t('tags (Shervin, 18 December 2026): what a skill is about, never its kind, project, properties, limits or a connection\'s fields; a saved reply\'s folder too', async () => {
   assert.deepStrictEqual(make.tagsOf({ names: [LOOPS, PAYROLL, 1, PROJECT, 3], limits: [1], projects: [PROJECT], listings: [3] }), [LOOPS, PAYROLL]);
   assert.deepStrictEqual(make.tagsOf({ names: [FOLDER, LANG, 700], limits: [CONN] }, new Set([FOLDER, LANG])), [700]);
+  assert.deepStrictEqual(make.tagsOf({ names: [LOOPS, 1], mentions: [LOOPS] }), [LOOPS], 'a member who saved or liked it is no tag');
   const { a } = app({ loop: true }), r = await a.page(ME, {}), by = Object.fromEntries(r.skills.map(s => [s.tag, s]));
   assert.deepStrictEqual(by.NextPayroll.tags, ['@Loops', '@Payroll']); assert.strictEqual(by.NextPayroll.loop, true);
   assert.ok(by.S3d19ce333b2a7e.tags.includes('f:Vancouver Rentals'), 'the folder the saved reply came in');
