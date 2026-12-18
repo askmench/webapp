@@ -137,7 +137,7 @@
     ? '≈ ' + [k.est.users ? n(k.est.users) + (k.est.users === 1 ? ' user' : ' users') : '', k.est.posts ? n(k.est.posts) + (k.est.posts === 1 ? ' post' : ' posts') : '', k.est.links ? n(k.est.links) + (k.est.links === 1 ? ' link' : ' links') + (pmsHeld(k.est.held, r) ? ' (' + pmsHeld(k.est.held, r) + ')' : '') : ''].filter(Boolean).join(', ')
     : k.have ? Tx('SayOnTheLedgerAlreadyOnlyWhatChangedIsWritten3dv1', "On the ledger already: only what changed is written") : Tx('SayNothingToWrite', "Nothing to write");
   // What a pricing tool holds that no PMS connection of its company has brought in: it is left out, and named here so it can be looked into.
-  const pmsLeft = k => !k.missing || !k.missing.length ? '' : '<p class="hint pmsfh">' + Hx('SayLeftOutNoPMSConnectionOfThisProjectHasBrough9uer', "{} left out: no PMS connection of this project has brought them in.", (n(k.left || k.missing.length))) + '</p><ul class="pmsf">'
+  const pmsLeft = k => !k.missing || !k.missing.length ? '' : '<p class="hint pmsfh">' + Hx('SayLeftOutNoPMSConnectionOfThisTeamHasBroughtTh93ob', "{} left out: no PMS connection of this team has brought them in.", (n(k.left || k.missing.length))) + '</p><ul class="pmsf">'
     + k.missing.map(m => '<li><b>' + esc(m.name || '—') + '</b><span>' + esc([m.where, m.pms].filter(Boolean).join(' · ')) + '</span></li>').join('') + ((k.left || 0) > k.missing.length ? '<li><span>' + Hx('SayAndMore9k2r', "and {} more", (n(k.left - k.missing.length))) + '</span></li>' : '') + '</ul>';
   const pmsTicked = (handle, r) => { const off = pmsOff.get(String(handle).toLowerCase()) || new Set(); return r.kinds.filter(k => k.can && k.state === 'read' && !off.has(k.handle)); };
   const pmsSum = (handle, r) => { const ks = pmsTicked(handle, r), sum = key => ks.reduce((t, k) => t + ((k.est || {})[key] || 0), 0);
@@ -227,7 +227,7 @@
         : '<p class="hint">' + Hx('SayOnTheLedgerAsWhatItIsCalledAndEveryValueAbov4wav', "On the ledger as {}: what it is called and every value above are private values there, shown here for you.", '<a href="/@' + esc(o.handle) + '">@' + esc(o.handle) + '</a>' + (o.under && o.under.length ? Hx('SayUnder5zep', ", under {}", (o.under.map(pmsAt).join(' and '))) : '')) + '</p></details>');
     const more = r.more ? '<button type="button" class="btn line small" data-pmsmore="' + esc(handle) + '" data-kind="' + esc(kind) + '" data-skip="' + ((skip || 0) + r.rows.length) + '">' + esc(W('SeeMore')) + '</button>' : '';
     if (into) { into.insertAdjacentHTML('beforebegin', r.rows.map(one).join('')); if (r.more) into.dataset.skip = (skip || 0) + r.rows.length; else into.remove(); return; }
-    dialog(r.kind.name, coverIcon(r.kind.cover, 'cube'), '<p class="hint">' + icon('lock') + ' ' + Hx('SayBroughtInByNewestFirstReadByWhoeverMadeTheCo27wf', "Brought in by @{}, newest first. Read by whoever made the connection and by the members of the project it imports for.", esc(handle)) + '</p><div class="pmsobjs">' + (r.rows.length ? r.rows.map(one).join('') + more : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayThisConnectionHasBroughtInNoneOfThese30c9', "This connection has brought in none of these."))) + '</div>' + dlgEnd(''));
+    dialog(r.kind.name, coverIcon(r.kind.cover, 'cube'), '<p class="hint">' + icon('lock') + ' ' + Hx('SayBroughtInByNewestFirstReadByWhoeverMadeTheCo6wka', "Brought in by @{}, newest first. Read by whoever made the connection and by the members of the team it imports for.", esc(handle)) + '</p><div class="pmsobjs">' + (r.rows.length ? r.rows.map(one).join('') + more : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayThisConnectionHasBroughtInNoneOfThese30c9', "This connection has brought in none of these."))) + '</div>' + dlgEnd(''));
   }
   // Test Cases: Run Again checks every case afresh; Copy What Failed puts the cases that did not pass, each with what it
   // found, on the clipboard as plain text, for whoever will put them right.
@@ -253,7 +253,7 @@
     const occ = '<span class="pmsoccn' + (x.occupancy !== null && x.market !== null && x.occupancy < x.market ? ' low' : '') + '">' + esc(pmsPct(x.occupancy)) + '</span>'
       + '<small>' + Hx('SayMarket9ovb', "market {}", esc(pmsPct(x.market))) + (x.mpi !== null ? ' ' + Hx('SayMPI0lgf', "· MPI {}", (esc(String(x.mpi)))) : '') + ' · ' + Hx('SayNext7Days807a', "next 7 days {}", esc(pmsPct(x.occupancy7))) + (x.adjusted ? ' · ' + Hx('SayAdjusted1fn7', "adjusted") : '') + '</small>';
     const who = x.listing ? '<a href="/@' + esc(x.listing.handle) + '" data-glance="@' + esc(x.listing.handle) + '"><b>' + esc(x.listing.title || x.name || '@' + x.listing.handle) + '</b></a> <small>@' + esc(x.listing.handle) + '</small>'
-      : '<b>' + esc(x.name || '—') + '</b> <small class="bad">' + Hx('SayNotOnTheLedgerNoPMSConnectionOfItsProjectBro7o8a', "not on the ledger: no PMS connection of its project brought it in") + '</small>';
+      : '<b>' + esc(x.name || '—') + '</b> <small class="bad">' + Hx('SayNotOnTheLedgerNoPMSConnectionOfItsTeamBrough15rm', "not on the ledger: no PMS connection of its team brought it in") + '</small>';
     const pms = x.listing && (x.listing.active || x.listing.listed) ? '<span>' + esc((r.fields.Active || {}).name || '') + ' ' + (yes(x.listing.active) || esc(x.listing.active || '—')) + ' · ' + esc((r.fields.Listed || {}).name || '') + ' ' + (yes(x.listing.listed) || esc(x.listing.listed || '—')) + '</span>' : '';
     const tool = '<span>' + esc(x.app) + ': ' + (x.syncing ? Hx('SaySyncing0wlz', "syncing") : '<b class="bad">' + Hx('SayNotSyncing9s7d', "not syncing") + '</b>') + (x.hidden ? ' · ' + Hx('SayHidden3ijj', "hidden") : '') + (x.pushedAt ? ' · ' + Hx('SayPricesSent113k', "prices sent {}", esc(pmsAgo(x.pushedAt))) : '') + '</span>';
     const prices = x.base !== null || x.min !== null || x.max !== null ? '<span>' + [[f('BasePrice'), x.base], [f('MinPrice'), x.min], [f('MaxPrice'), x.max], [f('RecommendedBasePrice'), x.recommended]].filter(p => p[1] !== null).map(p => esc(p[0]) + ' ' + esc(pmsMoney(p[1]))).join(' · ') + (x.currency ? ' ' + esc(x.currency) : '') + '</span>' : '';
@@ -366,8 +366,8 @@
   // member belongs to come first; an administrator may choose any other and is placed under it; anyone else may not.
   const pmsCompanyField = () => '<div class="pmsco" data-pmsco><span class="pmscolabel">' + esc(W('PMSCompanyOf')) + '</span><input type="hidden" name="company" data-pmscoval>'
     + '<div class="pmscochosen" data-pmscochosen hidden></div>'
-    + '<input class="field" type="search" data-pmscoq placeholder="' + Hx('SaySearchForTheProjectByItsName', "Search for the project by its name") + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SaySearchForTheProjectByItsName', "Search for the project by its name") + '">'
-    + '<div class="pmscol" data-pmscolist aria-live="polite"></div><small>' + Hx('SayWhatThisConnectionBringsInIsReadByTheMembers3zsb', "What this connection brings in is read by the members of this project too. Choose Personal to keep it to yourself; share it with more projects in Projects.") + '</small></div>';
+    + '<input class="field" type="search" data-pmscoq placeholder="' + Hx('SaySearchForTheTeamByItsName', "Search for the team by its name") + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SaySearchForTheTeamByItsName', "Search for the team by its name") + '">'
+    + '<div class="pmscol" data-pmscolist aria-live="polite"></div><small>' + Hx('SayWhatThisConnectionBringsInIsReadByTheMembers9tz2', "What this connection brings in is read by the members of this team too. Choose Personal to keep it to yourself; share it with more teams in Teams.") + '</small></div>';
   // A new connection goes to one or more projects, or to none (Shervin, 12 December 2026, 2:57 pm: "the user gets to select
   // one or more of the projects, or none of the projects (which is their personal)"). The ones the member belongs to, each
   // a box to tick; none ticked is their own. The home site's project stands for the whole platform, and says so.
@@ -387,10 +387,10 @@
     const input = box.querySelector('[data-pmscoq]'), list = box.querySelector('[data-pmscolist]'), asked = ++pmsCoAsked;
     const r = await get('/api/pms/companies?q=' + encodeURIComponent(input.value.trim())).catch(() => null);
     if (asked !== pmsCoAsked || !list.isConnected) return;      // a later search has been asked since
-    if (!r || !r.ok) { list.innerHTML = '<p class="hint">' + esc((r && r.error) || Tx('SayTheProjectsCouldNotBeRead', "The projects could not be read")) + '</p>'; return; }
+    if (!r || !r.ok) { list.innerHTML = '<p class="hint">' + esc((r && r.error) || Tx('SayTheTeamsCouldNotBeRead', "The teams could not be read")) + '</p>'; return; }
     list.innerHTML = r.companies.length ? r.companies.map(c => '<button type="button" class="pmscoi" data-pmscopick="' + esc(c.handle) + '" data-name="' + esc(c.name) + '" data-cover="' + esc(c.cover) + '" data-belongs="' + (c.belongs ? '1' : '') + '"' + (c.can ? '' : ' disabled') + '>'
         + '<span class="pmscoic">' + (coverIcon(c.cover, '') || avatar({ cover: c.cover, name: c.name })) + '</span><span><b>' + esc(c.name) + '</b> <small>@' + esc(c.handle) + '</small><small>' + (c.belongs ? Hx('SayYouBelongToIt', "You belong to it") : c.can ? Hx('SayYouAreNotUnderItYetChoosingItPlacesYouThere088v', "You are not under it yet: choosing it places you there") : Hx('SayYouDoNotBelongToItAnAdministratorPlacesYouUn7trb', "You do not belong to it: an administrator places you under it first")) + '</small></span></button>').join('')
-      : '<p class="hint">' + (r.typed ? Hx('SayNoProjectIsCalledThatMakeOneInProjectsOrChoo0qz6', "No project is called that. Make one in Projects, or choose Personal.") : Hx('SayTypeTheNameOfTheProjectTheOnesYouBelongToAre8i50', "Type the name of the project. The ones you belong to are offered first.")) + '</p>';
+      : '<p class="hint">' + (r.typed ? Hx('SayNoTeamIsCalledThatMakeOneInTeamsOrChoosePers43jg', "No team is called that. Make one in Teams, or choose Personal.") : Hx('SayTypeTheNameOfTheTeamTheOnesYouBelongToAreOff8mpp', "Type the name of the team. The ones you belong to are offered first.")) + '</p>';
   }
   document.addEventListener('input', e => {
     const input = e.target.closest && e.target.closest('[data-pmscoq]'); if (!input) return;
@@ -452,7 +452,7 @@
     const f = e.target; if (!f.matches('form[data-pmscoform]')) return;
     e.preventDefault();
     const go = f.querySelector('button[type=submit]'); if (go.disabled) return;
-    if (!f.company.value) return sayIn(f, Tx('SaySearchForTheProjectAndChooseIt', "Search for the project and choose it"));
+    if (!f.company.value) return sayIn(f, Tx('SaySearchForTheTeamAndChooseIt', "Search for the team and choose it"));
     sayIn(f, ''); go.disabled = true;
     const r = await post('/api/pms/company', { connection: f.dataset.pmscoform, company: f.company.value }).catch(() => null);
     if (!r || !r.ok) { sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); go.disabled = false; return; }

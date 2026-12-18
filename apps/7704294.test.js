@@ -217,7 +217,7 @@ t('no skill fits: the reading says so, nothing can be sent as it is, and it wait
   const w = world({ auto: '85', answer: { intent: 'Asks where to buy skis', skill: 0, confidence: 0, reply: '', person: '' } });
   await w.a.consider(EVENT);
   const [wait] = await w.a.waitingFor(ME, w.p);
-  assert.deepStrictEqual({ skill: wait.skill, reply: wait.reply, note: wait.note, confidence: wait.confidence }, { skill: null, reply: '', note: 'No skill of the project answers this.', confidence: 0 });
+  assert.deepStrictEqual({ skill: wait.skill, reply: wait.reply, note: wait.note, confidence: wait.confidence }, { skill: null, reply: '', note: 'No skill of the team answers this.', confidence: 0 });
   assert.deepStrictEqual(w.sent, []);
   await refused(w.a.act({ id: 3 }, ME, { do: 'send', reading: wait.reading }), /found no skill for this: write the answer yourself/);
   await w.a.act({ id: 3 }, ME, { do: 'send', reading: wait.reading, text: 'There is a shop on Main Street.' });
@@ -260,7 +260,7 @@ t('what the chat refuses: nobody signed in, no AI app, a property or a stay that
   const w = world(), ok = { project: 'Superhost', listing: 'S00000000000001', text: 'Hello?' };
   await refused(w.a.ask({ id: 3 }, null, ok), /Sign in first/);
   await refused(w.a.ask({ id: 3 }, ME, { ...ok, text: ' ' }), /Write what the guest asks/);
-  await refused(w.a.ask({ id: 3 }, ME, { ...ok, project: 'Nowhere' }), /Choose a project of yours/);
+  await refused(w.a.ask({ id: 3 }, ME, { ...ok, project: 'Nowhere' }), /Choose a team of yours/);
   await refused(w.a.ask({ id: 3 }, ME, { ...ok, listing: 'Sffffffffffffff' }), /Choose a property Genie is on for/);
   await refused(world({ connected: false }).a.ask({ id: 3 }, ME, ok), /connect one first/);
   await refused(world({ answer: 'I would say yes.' }).a.ask({ id: 3 }, ME, ok), /could not be read/);
@@ -278,7 +278,7 @@ t('whoever runs the project says who is told each custom field of its connection
   assert.deepStrictEqual(r.fields.map(f => [f.name, f.of, f.values, f.tier]), [['Instructions Checkin', 'Listings', 251, 'off'], ['Unit Lockbox Code', 'Listings', 73, 'off'], ['Purpose of your visit', 'Reservations', 700, 'off']], 'the fields of this project\'s connections, a listing\'s first');
   assert.strictEqual(r.can, true); assert.deepStrictEqual(await w.a.tellsFor(w.p), []);
   await refused(w.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'everyone' }), /Choose who is told/);
-  await refused(w.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldElsewhere', tier: 'near' }), /a custom field of this project's connections/);
+  await refused(w.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldElsewhere', tier: 'near' }), /a custom field of this team's connections/);
   await refused(w.a.setTell(SITE, ME, { project: 'Superhost', field: 'CustomFieldUnitLockboxCode', tier: 'anyone' }), /has to be confirmed/);
   await refused(w.a.setTell(SITE, { id: 1, viaKey: true }, { project: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'near' }), /Only a person signed in/);
   assert.deepStrictEqual(await w.a.act(SITE, ME, { do: 'tell', project: 'Superhost', field: '@CustomFieldInstructionsCheckin', tier: 'near' }), { ok: true, field: 'CustomFieldInstructionsCheckin', tier: 'near' });

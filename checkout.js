@@ -215,7 +215,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
         if (took) { report.adopted.push(took); dayTask.set(x.b.listing + ' ' + x.b.out, there); continue; }
         report.already.push({ hashtag: there, listing: l.title, day: x.b.out }); continue; } }
       if (!t) { report.skipped.push({ listing: l.title, day: x.b.out, why: Sx('SayItsTemplateIsNotAPostYouCanRead6hr0', "its template {} is not a post you can read", l.template) }); continue; }
-      if (!g) { report.skipped.push({ listing: l.title, day: x.b.out, why: l.group ? Sx('SayItsTaskGroupIsNotOnMench292w', "its task group {} is not on Mench", l.group) : Sx('SayItHasNoCleaningTaskGroup4ps2', "it has no Cleaning Task Group") }); continue; }
+      if (!g) { report.skipped.push({ listing: l.title, day: x.b.out, why: l.group ? Sx('SayItsTeamIsNotOnMench55y7', "its team {} is not on Mench", l.group) : Sx('SayItHasNoCleaningTaskGroup4ps2', "it has no Cleaning Task Group") }); continue; }
       const lines = copyLines(t.text, dueH, startH), words = [], refs = [];
       for (const ln of lines.slice(t.text.split('\n')[0].trim() === t.title.trim() ? 1 : 0)) (REF_LINE.test(ln) ? refs : words).push(ln);
       const text = [titleOf(x, l), ...words,

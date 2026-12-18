@@ -138,7 +138,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
   async function projectFor(me, handle) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     const p = await pms.project(me, handle);
-    if (!p.runs) throw new Say(Sx('SayOnlyWhoRunsThisProjectSeesItsPayroll', "Only who runs this project sees its payroll"));
+    if (!p.runs) throw new Say(Sx('SayOnlyWhoRunsThisTeamSeesItsPayroll', "Only who runs this team sees its payroll"));
     return p;
   }
   // who writes for a project: its maker, its administrators and the site's
@@ -419,12 +419,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
     }
     if (what === 'person' || what === 'team') {
       const h = String(body.person || '').replace(/^@/, '').trim(), [u] = h ? await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [h]) : [];
-      if (!u) throw new Say(Sx('SayThatPersonIsNotInThisProject', "That person is not in this project"));
+      if (!u) throw new Say(Sx('SayThatPersonIsNotInThisTeam', "That person is not in this team"));
       const uid = N(u.id);
       if (what === 'team') {
         const team = await portfolio.teamUsers(me, 30000);
         const t = (team || []).find(x => x.id === uid);
-        if (!t) throw new Say(Sx('SayThatIsNotATeamUserYourConnectionsBroughtIn', "That is not a team user your connections brought in"));
+        if (!t) throw new Say(Sx('SayThatIsNotAStaffMemberYourConnectionsBroughtI4132', "That is not a staff member your connections brought in"));
         const on = body.on === true || body.on === 'true';
         if (on && !t.genie) throw new Say(Sx('SayTurnGenieOnForThemInPeopleFirst0sb9', "Turn Genie on for them in People first"));
         if (!on && body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
@@ -434,7 +434,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
         return { ok: true };
       }
       const { people } = await peopleOf(me, k, p, by);
-      if (!people.some(x => x.id === uid)) throw new Say(Sx('SayThatPersonIsNotInThisProject', "That person is not in this project"));
+      if (!people.some(x => x.id === uid)) throw new Say(Sx('SayThatPersonIsNotInThisTeam', "That person is not in this team"));
       const one = v => { if (v === undefined) return undefined; const s = String(v ?? '').trim(); if (!s) return ''; const n = amountOf(s); if (n === null || n < 0 || n > 100000) throw new Say(Sx('SayAnAmountIsANumberSuchAs250usi', "An amount is a number, such as 25")); return String(n); };
       const rate = one(body.rate), rent = one(body.rent);
       await write(async run => {
@@ -452,7 +452,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
       const periods = await periodsOf(k, p, by), per = periods.find(x => x.hashtag.toLowerCase() === String(body.period || '').replace(/^#/, '').toLowerCase());
       if (!per) throw new Say(Sx('SayAddThisPayrollFirst', "Add this payroll first"));
       const { people } = await peopleOf(me, k, p, by), h = String(body.person || '').replace(/^@/, '').toLowerCase(), who = people.find(x => x.handle.toLowerCase() === h);
-      if (!who) throw new Say(Sx('SayThatPersonIsNotInThisProject', "That person is not in this project"));
+      if (!who) throw new Say(Sx('SayThatPersonIsNotInThisTeam', "That person is not in this team"));
       const kind = body.kind === 'adjustment' ? 'adjustment' : 'expense', amount = amountOf(body.amount);      // 'expense': a reimbursement (its name since 16 December 2026)
       if (amount === null || amount === 0 || Math.abs(amount) > 100000 || (kind === 'expense' && amount < 0)) throw new Say(Sx('SayAnAmountIsANumberSuchAs250usi', "An amount is a number, such as 25"));
       const note = String(body.note || '').replace(/\s+/g, ' ').trim().slice(0, 120) || (kind === 'expense' ? 'Reimbursement' : 'Adjustment');

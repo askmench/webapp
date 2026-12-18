@@ -33,10 +33,10 @@
       if (what === 'edit') return act('editUser', { k: 'user', user: w.handle });
       if (what === 'copyHandle') return copyText('@' + w.handle);
       if (what === 'duplicate' || what === 'archive' || what === 'unarchive' || what === 'delete') {
-        if (what === 'delete' && !(await sure(Tx('SayDelete9whx', "Delete {}?", w.name), Tx('SayDelete', "Delete"), Tx('SayTheTaskGroupIsTakenOffTheLedgersListsAndItsM03tb', "The task group is taken off the ledger's lists and its members are let go. Its tasks stay, without it. The ledger keeps the record.")))) return;
+        if (what === 'delete' && !(await sure(Tx('SayDelete9whx', "Delete {}?", w.name), Tx('SayDelete', "Delete"), Tx('SayTheTeamIsTakenOffTheLedgersListsAndItsMember1wlf', "The team is taken off the ledger's lists and its members are let go. Its tasks stay, without it. The ledger keeps the record.")))) return;
         const r = await post('/api/tasks/workspace/' + what, { workspace: w.handle }).catch(() => null);
         if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-        toast(what === 'duplicate' ? Tx('SayDuplicatedAs6t14', "Duplicated as @{}", r.handle) : what === 'archive' ? Tx('SayArchived', "Archived") : what === 'unarchive' ? Tx('SayBackInYourTaskGroups', "Back in your task groups") : Tx('SayDeleted', "Deleted"));
+        toast(what === 'duplicate' ? Tx('SayDuplicatedAs6t14', "Duplicated as @{}", r.handle) : what === 'archive' ? Tx('SayArchived', "Archived") : what === 'unarchive' ? Tx('SayBackInYourTeams', "Back in your teams") : Tx('SayDeleted', "Deleted"));
         return go(what === 'duplicate' ? listHref(r.handle, '') : listHref('', what === 'unarchive' ? '' : tk.view));
       }
     }

@@ -1,6 +1,6 @@
 // Unassign (apps/7703989.js; Shervin, 16 December 2026, 1:48 am): "reservations that are explicitly assigned to the parent of
 // multi-units ... put them in the unassigned, mapping them to unassigned ... create a new task ... assigned to the
-// administrator of that project to deal with that unassigned."
+// administrator of that team to deal with that unassigned."
 const assert = require('assert');
 const make = require('./7703989');
 let passed = 0; const waiting = [];

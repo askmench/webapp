@@ -40,7 +40,7 @@
       // connection with it or stops. A post that names a workspace it is shared with is answered with this key for that
       // workspace's people, who never see the key; the answer says whose key paid, and the cost is this member's.
       const shareDraw = () => get('/api/ai/shares?app=' + encodeURIComponent(u.handle)).then(r => { const box = d.querySelector('[data-aishare]'); if (!box || !r || !r.ok || !(r.workspaces || []).length) return;
-        box.innerHTML = '<h3>' + Hx('SayShareWithAProject', "Share with a project") + '</h3><p class="hint">' + Hx('SayItsPeopleAreAnsweredWithThisKeyOnThePostsTha4yms', "Its people are answered with this key on the posts that name the project. They never see the key. Each answer says who asked and that your key paid, and its cost counts against your budgets and the project's own.") + '</p>'
+        box.innerHTML = '<h3>' + Hx('SayShareWithATeam', "Share with a team") + '</h3><p class="hint">' + Hx('SayItsPeopleAreAnsweredWithThisKeyOnThePostsTha6l5s', "Its people are answered with this key on the posts that name the team. They never see the key. Each answer says who asked and that your key paid, and its cost counts against your budgets and the team's own.") + '</p>'
           + '<p class="aiws">' + r.workspaces.map(w => '<button type="button" class="pfchip" data-aishare-ws="' + esc(w.handle) + '" data-app="' + esc(u.handle) + '" aria-pressed="' + (w.shared ? 'true' : 'false') + '">' + coverIcon(w.cover, 'users') + '<span>' + esc(w.name) + '</span></button>').join('') + '</p>'; }).catch(() => {});
       shareDraw();
       get('/api/ai/models?app=' + encodeURIComponent(u.handle)).then(r => {

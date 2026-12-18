@@ -341,18 +341,18 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const out = rows.map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover, about: oneLine(u.about, 160), belongs: u.belongs === true, can: u.belongs === true || isAdmin }));
     // with nothing typed, the member's personal workspace first: a connection made for it is read by them alone
     const [self] = typed.length < 2 ? await q(`SELECT handle, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [me.id]) : [];
-    const personal = self ? [{ handle: self.handle, name: Sx('SayPersonalJustYou2egs', "Personal: just you"), cover: self.cover, about: Sx('SayYourOwnProjectWhatThisConnectionBringsInIsRe4due', "Your own project: what this connection brings in is read by you alone"), belongs: true, can: true, personal: true }] : [];
+    const personal = self ? [{ handle: self.handle, name: Sx('SayPersonalJustYou2egs', "Personal: just you"), cover: self.cover, about: Sx('SayYourOwnTeamWhatThisConnectionBringsInIsReadB437y', "Your own team: what this connection brings in is read by you alone"), belongs: true, can: true, personal: true }] : [];
     return { ok: true, typed, companies: [...personal, ...out.filter(c => c.belongs), ...out.filter(c => !c.belongs)].slice(0, 10) };
   }
   // The company a member asks for, checked: it is a user that can stand as one, and the member belongs to it. An
   // administrator who does not yet is placed under it when it is chosen (`place`), which is theirs to do for anyone.
   async function companyFor(me, at, handle) {
     const want = String(handle || '').replace(/^@/, '').trim();
-    if (!want) throw new Say(Sx('SayChooseTheProjectThisConnectionImportsFor', "Choose the project this connection imports for"));
+    if (!want) throw new Say(Sx('SayChooseTheTeamThisConnectionImportsFor', "Choose the team this connection imports for"));
     const [u] = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, ${COMPANY_OK('u', '$2', '$3')} AS fits, ${BELONGS('u.id', '$2', '$4')} AS belongs FROM mench.users u WHERE CASE WHEN lower($1) = 'personal' THEN u.id = $2 ELSE lower(u.handle) = lower($1) END`, [want, me.id, at.pmsconnections, [...admins]]);
     if (!u) throw new Say(Sx('SayNoUserIsCalled2wgl', "No user is called @{}", want.slice(0, 60)));
     if (N(u.id) === me.id) return { id: me.id, handle: u.handle, name: u.name || u.handle, cover: u.cover, personal: true, place: false };      // your personal workspace: read by you alone
-    if (!u.fits) throw new Say(Sx('SayCannotStandAsAProject8dbc', "@{} cannot stand as a project", u.handle));
+    if (!u.fits) throw new Say(Sx('SayCannotStandAsATeam0dvx', "@{} cannot stand as a team", u.handle));
     if (!u.belongs && !admins.has(me.id)) throw new Say(Sx('SayYouDoNotBelongToAnAdministratorPlacesYouUnde02f4', "You do not belong to @{}. An administrator places you under it first", u.handle));
     return { id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover, place: !u.belongs };
   }
@@ -374,7 +374,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (r && r.state === 'running') throw new Say(Sx('SayWaitForWhatIsUnderWayToFinishFirst', "Wait for what is under way to finish first"));
     const company = await companyFor(me, at, body.company);
     if (conn.company === company.id) return { ok: true, connection: conn.handle, company: { handle: company.handle, name: company.name, cover: company.cover } };
-    if (conn.company) { const t = await engine.totals(conn.id); if (Object.values(t.kinds).some(n => n > 0)) throw new Say(Sx('SayThisConnectionHasAlreadyImportedForItsProjec7lta', "This connection has already imported for its project. Share it with more projects in Projects")); }
+    if (conn.company) { const t = await engine.totals(conn.id); if (Object.values(t.kinds).some(n => n > 0)) throw new Say(Sx('SayThisConnectionHasAlreadyImportedForItsTeamSh17ba', "This connection has already imported for its team. Share it with more teams in Teams")); }
     await write(async run => {
       for (const l of await run(`SELECT l.id FROM mench.links l WHERE l.user_out = $1 AND l.type = $2 AND ${LIVE('l')} AND (l.user_in = $3 OR (l.user_in = $4 AND l.user_in <> $5)) ORDER BY l.id`, [conn.id, INCLUDE, at.pmscompanyof, conn.company || 0, conn.site])) await add(run, own, me.id, VOID, { voids: N(l.id) });
       await companyLinks(run, own, me, at, conn.id, company);
@@ -497,8 +497,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function usable(me, at, handle) {
     if (/^@?personal$/i.test(String(handle || '').trim())) return { id: me.id, handle: 'personal', personal: true };
     const w = await workspaceRow(at, handle);
-    if (!w) throw new Say(Sx('SayThatIsNotAProject', "That is not a project"));
-    if (w.id !== me.id && !(await belongs(me, w.id))) throw new Say(Sx('SayYouDoNotBelongToThatProject', "You do not belong to that project"));
+    if (!w) throw new Say(Sx('SayThatIsNotATeam', "That is not a team"));
+    if (w.id !== me.id && !(await belongs(me, w.id))) throw new Say(Sx('SayYouDoNotBelongToThatTeam', "You do not belong to that team"));
     return w;
   }
   // new | join | letin | decline | share | unshare
@@ -509,7 +509,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     // (`use` chose the project a member was in; there is none any more: Shervin, 14 December 2026, 1:37 am)
     if (act === 'new') {
       const name = oneLine(String(body.name || ''), 60);
-      if (name.length < 2) throw new Say(Sx('SayGiveTheProjectAName', "Give the project a name"));
+      if (name.length < 2) throw new Say(Sx('SayGiveTheTeamAName', "Give the team a name"));
       if (!within(searches, me.id, 900)) throw new Say(Sx('SayThatIsALotOfSearchesInOneHourTryAgainALittle6652', "That is a lot of searches in one hour. Try again a little later"));
       const made = await write(async run => {
         const handle = await freeHandle(run, name);
@@ -522,7 +522,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       return { ok: true, workspace: made.handle };
     }
     const w = await workspaceRow(at, body.workspace);
-    if (!w) throw new Say(Sx('SayThatIsNotAProject', "That is not a project"));
+    if (!w) throw new Say(Sx('SayThatIsNotATeam', "That is not a team"));
     if (act === 'join') {
       if (w.id === me.id || await belongs(me, w.id)) return { ok: true, already: true };
       // asking: the member places themself under it, saying so (a link a member writes on signing up to a site says nothing)
@@ -530,7 +530,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       return { ok: true, asked: w.handle };
     }
     if (act === 'letin' || act === 'decline') {
-      if (!(await runs$(me, w))) throw new Refuse(Sx('SayOnlyWhoeverMadeThisProjectOrAnAdministratorD4xpc', "Only whoever made this project, or an administrator, does that"));
+      if (!(await runs$(me, w))) throw new Refuse(Sx('SayOnlyWhoeverMadeThisTeamOrAnAdministratorDoes8bgg', "Only whoever made this team, or an administrator, does that"));
       const p = await peopleOf(at, w), who = p.asking.find(u => u.handle.toLowerCase() === String(body.member || '').replace(/^@/, '').toLowerCase());
       if (!who) throw new Say(Sx('SayThatMemberHasNotAskedToJoin', "That member has not asked to join"));
       const [u] = await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [who.handle]);
@@ -544,7 +544,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     if (act === 'share' || act === 'unshare') {
       const { conn, own } = await mine(me, body.connection);
-      if (w.id !== me.id && !(await belongs(me, w.id))) throw new Say(Sx('SayYouDoNotBelongToThatProject', "You do not belong to that project"));
+      if (w.id !== me.id && !(await belongs(me, w.id))) throw new Say(Sx('SayYouDoNotBelongToThatTeam', "You do not belong to that team"));
       if (act === 'unshare' && body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
       await write(async run => {
         const has = await run(`SELECT id, num FROM mench.links WHERE user_in = $1 AND user_out = $2 AND creator = $3 AND type = $4 AND ${LIVE('mench.links')} ORDER BY id`, [at.pmscompanyof, conn.id, conn.creator, INCLUDE]);
@@ -573,8 +573,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     //   remove    a member taken out, confirmed: { member, confirmed }
     //   settings  its default currency and language: { currency, language }, each the handle of a user under @Currency or @Languages, or '' for none
     if (act === 'add' || act === 'role' || act === 'remove' || act === 'settings') {
-      if (w.id === me.id) throw new Say(Sx('SayYourPersonalProjectHasNoOneElseInIt', "Your personal project has no one else in it"));
-      if (!(await runs$(me, w))) throw new Refuse(Sx('SayOnlyWhoeverMadeThisProjectOrAnAdministratorD4xpc', "Only whoever made this project, or an administrator, does that"));
+      if (w.id === me.id) throw new Say(Sx('SayPersonalHasNoOneElseInIt', "Personal has no one else in it"));
+      if (!(await runs$(me, w))) throw new Refuse(Sx('SayOnlyWhoeverMadeThisTeamOrAnAdministratorDoes8bgg', "Only whoever made this team, or an administrator, does that"));
       if (act === 'settings') {
         const pick = async (handle, list) => { const h = String(handle || '').replace(/^@/, '').trim(); if (!h) return null; const [u] = await q(`SELECT u.id FROM mench.users u WHERE lower(u.handle) = lower($1) AND u.id = ANY($2::bigint[]) LIMIT 1`, [h, list]); if (!u) throw new Say(Sx('SayThatIsNotOneOfTheChoices', "That is not one of the choices")); return N(u.id); };
         const lists = await choiceLists(), want = {};
@@ -596,7 +596,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const h = String(body.member || '').replace(/^@/, '').trim(), [u] = h ? await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [h]) : [];
       if (!u) throw new Say(Sx('SayNoMemberHasThatHandle', "No member has that handle"));
       const uid = N(u.id), role = body.role === 'admin' ? 'admin' : 'member';
-      if (!w.site && uid === w.creator) throw new Say(Sx('SayWhoeverMadeAProjectRunsItAlways4z4g', "Whoever made a project runs it, always"));
+      if (!w.site && uid === w.creator) throw new Say(Sx('SayWhoeverMadeATeamRunsItAlways2fje', "Whoever made a team runs it, always"));
       const placed = () => q(`SELECT id, value, creator FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = ${INCLUDE} AND post_in IS NULL AND post_out IS NULL AND ${LIVE('mench.links')} ORDER BY id`, [w.id, uid]);
       if (act === 'remove') {
         if (body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
@@ -606,8 +606,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         log('[workspaces] member ' + me.id + ' took member ' + uid + ' out of workspace ' + w.id);
         return { ok: true };
       }
-      if (act === 'add' && !(await isMember(uid))) throw new Say(Sx('SayOnlyAMemberOfMenchCanBeAddedToAProject4ohc', "Only a member of Mench can be added to a project"));
-      if (act === 'role' && !(await peopleOf(at, w)).members.some(x => x.handle.toLowerCase() === u.handle.toLowerCase())) throw new Say(Sx('SayThatMemberIsNotInThisProject', "That member is not in this project"));
+      if (act === 'add' && !(await isMember(uid))) throw new Say(Sx('SayOnlyAMemberOfMenchCanBeAddedToATeam2nkq', "Only a member of Mench can be added to a team"));
+      if (act === 'role' && !(await peopleOf(at, w)).members.some(x => x.handle.toLowerCase() === u.handle.toLowerCase())) throw new Say(Sx('SayThatMemberIsNotInThisTeam', "That member is not in this team"));
       await write(async run => {
         const now = await placed(), isAdmin = now.some(l => l.value === 'admin'), isIn = now.some(l => l.value === 'member' || l.value === 'admin');
         if (role === 'admin' && !isAdmin) await add(run, site, me.id, INCLUDE, { user_in: w.id, user_out: uid, value: 'admin' });
@@ -637,8 +637,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function project(me, handle) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids(), w = await workspaceRow(at, handle);
-    if (!w || w.id === me.id) throw new Say(Sx('SayThatIsNotAProject', "That is not a project"));
-    if (!(await belongs(me, w.id)) && !runsIt(me, w)) throw new Say(Sx('SayYouDoNotBelongToThatProject', "You do not belong to that project"));
+    if (!w || w.id === me.id) throw new Say(Sx('SayThatIsNotATeam', "That is not a team"));
+    if (!(await belongs(me, w.id)) && !runsIt(me, w)) throw new Say(Sx('SayYouDoNotBelongToThatTeam', "You do not belong to that team"));
     const p = await peopleOf(at, w), runs = await runs$(me, w), lists = await choiceLists(), conns = (await readable(me)).filter(c => (c.workspaces || []).includes(w.id));
     const setOf = async type => { if (!type) return null; const [l] = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.type = $1 AND l.user_in = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [type, w.id]); return l ? { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover } : null; };
     return { ok: true, project: { id: w.id, handle: w.handle, name: w.name, cover: w.cover, creator: w.creator, site: w.site }, runs, members: p.members, asking: runs ? p.asking : [],
@@ -1058,7 +1058,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const NOT = { refused: () => Sx('SayNotOfferedToThisAccount', "Not offered to this account"), missing: () => Sx('SayThisAccountHasNoSuchList', "This account has no such list"), busy: () => Sx('SayThePMSKeptRefusingForBeingAskedTooOften7l5h', "The PMS kept refusing for being asked too often"), network: () => Sx('SayThePMSDidNotAnswer22qm', "The PMS did not answer"), pair: () => Sx('SayThePMSNoLongerAcceptsThisConnection51u8', "The PMS no longer accepts this connection") };      // each read when it is said, so it follows the ledger
   // what an import creates is placed under its connection alone (Shervin, 9 December, 2:44 am); the connection is under its site, its company and its member
   const holdersOf = conn => [conn.id];
-  const NEEDS = () => Sx('SayChooseTheProjectThisConnectionImportsForFirs1num', "Choose the project this connection imports for first");
+  const NEEDS = () => Sx('SayChooseTheTeamThisConnectionImportsForFirst', "Choose the team this connection imports for first");
   async function preview(site, me, body) {
     const { at, conn, own } = await mine(me, body.connection);
     if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? Sx('SayCannotBeReadFromYetItsCredentialsAreKeptUnti22km', "{} cannot be read from yet: its credentials are kept until it can", conn.pms.name) : Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This connection's PMS cannot be asked yet"));
@@ -1103,7 +1103,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
               k.est = { users: 0, posts: 0, links: Math.round(per * Math.max(0, fit.matched - k.have)) + held.reduce((a, b) => a + b, 0), held };
               k.matched = fit.matched; k.left = fit.missing.length; k.missing = fit.missing.slice(0, 60);
               const through = from.filter(x => fit.through[x.id]).map(x => '@' + x.handle);
-              k.note = !from.length ? Sx('SayNoPMSConnectionOfThisProjectCanBeMatchedYetI5nbw', "No PMS connection of this project can be matched yet: import its PMS first, then preview again")
+              k.note = !from.length ? Sx('SayNoPMSConnectionOfThisTeamCanBeMatchedYetImpo3cdo', "No PMS connection of this team can be matched yet: import its PMS first, then preview again")
                 : (!fit.matched ? Sx('SayNoneOfTheIsAListingAlreadyOnTheLedger9jg7', "None of the {} is a listing already on the ledger", k.total)
                   : fit.matched === 1 ? Sx('Say1OfIsAListingAlreadyOnTheLedgerThrough8np5', "1 of {} is a listing already on the ledger, through {}", k.total, through.join(', '))
                   : Sx('SayOfAreListingsAlreadyOnTheLedgerThrough7mjb', "{} of {} are listings already on the ledger, through {}", fit.matched, k.total, through.join(', ')))
@@ -1432,7 +1432,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       if (!conn.pms || !conn.pms.adapter) why = Sx('SayItCannotBeReadFromYet2lj6', "it cannot be read from yet");
       else if (had && had.state === 'running') why = had.what === 'import' ? Sx('SayItIsBeingBroughtInRightNow3un0', "it is being brought in right now") : Sx('SayItsPreviewIsUnderWay40q7', "its preview is under way");
       else if (changing.has(conn.id)) why = Sx('SayAChangeIsBeingSentThroughItRightNow90oo', "a change is being sent through it right now");
-      else if (!conn.company) why = Sx('SayItHasNoProjectYet4wge', "it has no project yet");
+      else if (!conn.company) why = Sx('SayItHasNoTeamYet0a9z', "it has no team yet");
       const kinds = why ? [] : (await lastKinds(at, conn)).kinds;
       if (!why && !kinds.length) why = Sx('SayNothingWasImportedThroughItYet1jxf', "nothing was imported through it yet");
       if (!why && !within(starts, me.id, 60)) why = Sx('SayThatIsALotOfRunsInOneHour8kxf', "that is a lot of runs in one hour");

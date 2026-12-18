@@ -317,7 +317,7 @@ function markdown(d) {
     ('## ' + Sx('SayWhatItIsFor', "What it is for")), '',
     ('- ' + Sx('SaySequencesAPostThatNamesOtherPostsLeadsToThem9cec', "**Sequences.** A post that names other posts leads to them, and those lead on: a how-to in steps, a course, a decision with choices. A reader, or you, can walk it post by post or read it whole in one request.")),
     ('- ' + Sx('SayConversationRepliesRepostsLikesAndFollowsAre9njw', "**Conversation.** Replies, reposts, likes and follows are links like any other, so a discussion is part of the same ledger as what it discusses.")),
-    ('- ' + Sx('SayWorkATaskIsAPostAWorkspaceIsAUserAMessageIsA5zao', "**Work.** A task is a post, a workspace is a user, a message is a post limited to the members of a chat. They are read and written the same way as everything else.")),
+    ('- ' + Sx('SayWorkATaskIsAPostATeamIsAUserAMessageIsAPostL55um', "**Work.** A task is a post, a team is a user, a message is a post limited to the members of a chat. They are read and written the same way as everything else.")),
     ('- ' + Sx('SayAIInTheOpenAnAIModelIsAUserWhenAModelAnswers6ksd', "**AI in the open.** An AI model is a user. When a model answers on Mench, the answer is a post written by the user that stands for that exact model, naming who asked, so what an AI wrote can always be told from what a person wrote.")),
     ('- ' + Sx('SayNamesAHandleNamesOneUserAndAHashtagOnePostOn4dub', "**Names.** A handle names one user and a hashtag one post, on every site the ledger serves. The ledger keeps each reference by number, so a name can change without breaking a link, and the old name leads on to the new one.")), '',
     ('## ' + Sx('SayHowAPostIsWritten', "How a post is written")), '',

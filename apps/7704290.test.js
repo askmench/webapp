@@ -177,7 +177,7 @@ t('what is refused: nobody signed in, a key, a project that is not theirs, no na
   const { a, wrote } = app(), ok = { project: 'Superhost', name: 'Pets', how: 'No pets.' };
   await refused(a.add('site', null, ok), /Sign in first/);
   await refused(a.add('site', { id: 1, viaKey: true }, ok), /Only a person signed in/);
-  await refused(a.add('site', ME, { ...ok, project: 'Nowhere' }), /Choose a project of yours/);
+  await refused(a.add('site', ME, { ...ok, project: 'Nowhere' }), /Choose a team of yours/);
   await refused(a.add('site', ME, { ...ok, name: ' a ' }), /Give the skill a name/);
   await refused(a.add('site', ME, { ...ok, how: '' }), /Write what Genie says or does/);
   await refused(a.add('site', ME, { ...ok, name: 'x'.repeat(MOST.name + 1) }), /The name is too long/);

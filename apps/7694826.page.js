@@ -30,7 +30,7 @@
       + fl('agabout', Tx('SayWhatItIsFor', "What it is for"), '<textarea class="field" id="agabout" name="about" rows="4" maxlength="' + d.most.about + '" placeholder="' + Hx('SayWhoItIsWhatItDoesHowItAnswers000s', "Who it is, what it does, how it answers") + '"></textarea>', Hx('SayToldToTheModelAsItsRoleEachTimeItAnswersAsTh2vd6', "Told to the model as its role, each time it answers as this agent."))
       + (d.connected ? fl('agto', Tx('SayAnswersWith', "Answers with"), agModel('', d.choices, 'id="agto" name="to"')) : '<p class="hint">' + Hx('SayItAnswersOnceYouHaveConnectedAnAIAppWithYour9qdi', "It answers once you have connected an AI app with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
       + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button class="btn">' + Hx('SayMakeTheAgent', "Make the agent") + '</button></div></form>'
-      + '<p class="hint">' + Hx('SayNotBuiltYetTheConnectionsAnAgentMayUseALimit6hth', "Not built yet: the connections an agent may use, a limit of its own, and sharing one with a project.") + '</p></div>';
+      + '<p class="hint">' + Hx('SayNotBuiltYetTheConnectionsAnAgentMayUseALimit6ukk', "Not built yet: the connections an agent may use, a limit of its own, and sharing one with a team.") + '</p></div>';
   }
   views.customagents = async () => {
     if (!ME) return signInFirst();

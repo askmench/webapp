@@ -95,8 +95,8 @@ t('the custom order, written in, names nobody and leads to its step', async () =
   assert.strictEqual(inert('#3'), '#​3');
 });
 t('what is needed: a project of theirs, a Genie property, a delivery the form offers, and something to order', async () => {
-  await refused(app().a.add('site', ME, { ...good, project: 'Empty' }), /project/);
-  await refused(app().a.add('site', ME, { ...good, project: 'MENCH' }), /project/);
+  await refused(app().a.add('site', ME, { ...good, project: 'Empty' }), /team/);
+  await refused(app().a.add('site', ME, { ...good, project: 'MENCH' }), /team/);
   assert.deepStrictEqual((await app().a.projectsOf(ME)).map(p => p.handle), ['SuperhostManagement'], 'a project with no Genie property is not offered');
   await refused(app().a.add('site', ME, { ...good, listing: 'NotGenie' }), /property/);
   await refused(app().a.add('site', ME, { ...good, delivery: 'SupplyPillows' }), /delivered/);

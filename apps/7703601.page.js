@@ -15,7 +15,7 @@
     if (spo.listing) spo.listing = r.listings.find(l => l.h === spo.listing.h) || null;
     if (r.loading || (spo.listing && r.checkouts === false)) setTimeout(() => { if (route()[0] === 'supplyorders' && !spo.busy) render(); }, 4000);
     if (!r.projects.length) return appHead('SupplyOrders') + empty(Tx('SayNoTeamToOrderSuppliesForYet', "No team to order supplies for yet"),
-      Tx('SayAnOrderIsForAProjectYouBelongToWhoseConnecti2aww', "An order is for a project you belong to whose connections bring its listings in. Ask whoever runs your team to add you to it in Projects.")) + spoList(r, r.mine, Tx('SayYourOrders', "Your orders"));
+      Tx('SayAnOrderIsForATeamYouBelongToWhoseConnections5zsk', "An order is for a team you belong to whose connections bring its listings in. Ask whoever runs this team to add you to it in Teams.")) + spoList(r, r.mine, Tx('SayYourOrders', "Your orders"));
     return appHead('SupplyOrders') + '<div class="pf ex spo">' + spoForm(r) + spoList(r, r.mine, Tx('SayYourOrders', "Your orders"))
       + (r.all ? spoList(r, r.all, Tx('SayEveryOrderIn55ba', "Every order in {}", (r.projects.find(p => p.handle === r.project) || {}).name || '')) : '') + '</div>';
   };
@@ -26,7 +26,7 @@
     const steps = r.form, out = [];
     for (const s of steps) {
       if (s.kind === 'intro') out.push('<div class="spointro">' + (s.title && low(s.title) !== low(W('SupplyOrders')) ? '<h2>' + esc(s.title) + '</h2>' : '') + (s.text ? '<p>' + spoText(s.text) + '</p>' : '') + '</div>'
-        + (r.projects.length > 1 ? '<label class="spof"><span>' + Hx('SayProject', "Project") + '</span><select class="field" data-spoproj>' + r.projects.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.project ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>' : ''));
+        + (r.projects.length > 1 ? '<label class="spof"><span>' + Hx('SayTeam', "Team") + '</span><select class="field" data-spoproj>' + r.projects.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.project ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>' : ''));
       else if (s.kind === 'property') out.push('<div class="spof"><label for="spoq">' + esc(s.title) + '</label>' + (s.text ? '<small>' + esc(s.text) + '</small>' : '')
         + '<div class="excombo spocombo"' + (spo.listing ? ' hidden' : '') + '>' + icon('search') + '<input class="field" id="spoq" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="spolist" autocomplete="off" placeholder="' + esc(r.loading ? Tx('SayYourListingsAreBeingRead4hhx', "Your listings are being read…") : Tx('SayTypeItsNicknameOrAddress', "Type its nickname or address")) + '">'
         + '<ul id="spolist" class="exlist" role="listbox" hidden></ul></div>'

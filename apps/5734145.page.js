@@ -13,7 +13,7 @@
     const pick = (what, list, now, label) => '<label class="wsset"><span>' + esc(label) + '</span><select data-wssetting="' + what + '" data-ws="' + h + '"' + dis + '><option value="">' + Hx('SayNoneChosen', "None chosen") + '</option>'
       + list.map(x => '<option value="' + esc(x.handle) + '"' + (now && now.handle === x.handle ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>';
     const defaults = '<div class="wsgrp"><h3>' + Hx('SayDefaults', "Defaults") + '</h3><div class="wssets">' + pick('currency', p.currencies, p.currency, Tx('SayCurrency', "Currency")) + pick('language', p.languages, p.language, Tx('SayLanguage', "Language")) + '</div>'
-      + '<p class="hint">' + Hx('SayPayrollPaysThisProjectsPeopleInItsCurrency9o1p', "Payroll pays this project's people in its currency.") + '</p></div>';
+      + '<p class="hint">' + Hx('SayPayrollPaysThisTeamsPeopleInItsCurrency5kn0', "Payroll pays this team's people in its currency.") + '</p></div>';
     const roleOf = m => m.role === 'maker' ? '<span class="wsrole">' + Hx('SayMadeIt', "Made it") + '</span>'
       : can ? '<select data-wsrole="' + esc(m.handle) + '" data-ws="' + h + '" aria-label="' + Hx('SayRoleOf8h1x', "Role of {}", esc(m.name)) + '"><option value="admin"' + (m.role === 'admin' ? ' selected' : '') + '>' + Hx('SayAdministrator', "Administrator") + '</option><option value="member"' + (m.role === 'member' ? ' selected' : '') + '>' + Hx('SayMember', "Member") + '</option></select>'
       : '<span class="wsrole">' + (m.role === 'admin' ? Hx('SayAdministrator', "Administrator") : Hx('SayMember', "Member")) + '</span>';
@@ -32,9 +32,9 @@
       + (p.reading ? '<p class="dim">' + Hx('SayReadingYourTeamFromYourConnections37aq', "Reading your team from your connections…") + '</p>' : '')
       + (can ? '<form class="wsform wsaddm" data-wsadd="' + h + '" autocomplete="off"><input name="member" maxlength="80" required list="wsdl-' + h + '" placeholder="' + Hx('SayAddAMemberANameOrAHandle797s', "Add a member: a name or a handle") + '" aria-label="' + Hx('SayNameOrHandleOfTheMemberToAdd', "Name or handle of the member to add") + '">'
         + '<datalist id="wsdl-' + h + '">' + p.others.map(t => '<option value="' + label(t) + '">' + esc([t.job, t.via.map(v => '@' + v).join(', ')].filter(Boolean).join(' · ')) + '</option>').join('') + '</datalist><button class="btn small">' + Hx('SayAdd', "Add") + '</button></form>' : '')
-      + '<p class="hint">' + Hx('SayEveryoneHereSeesWhatThisProjectsConnectionsB0ifw', "Everyone here sees what this project's connections bring in and is on its payroll. The team users of a connection shared with it join by themselves once Genie is on for them.")
+      + '<p class="hint">' + Hx('SayEveryoneHereSeesWhatThisTeamsConnectionsBrin7hy8', "Everyone here sees what this team's connections bring in and is on its payroll. The staff of a connection shared with it join by themselves once Genie is on for them.")
       + (p.off ? ' ' + Hx('SayMoreHaveGenieOffTurnItOnIn1ad5', "{} more have Genie off: turn it on in {}.", n(p.off), '<a class="at" href="' + urlOf('people') + '">' + esc(W('People')) + '</a>') : '')
-      + (can ? ' ' + Hx('SayAdministratorsChangeTheProjectItsMembersAndI07fg', "Administrators change the project, its members and its payroll.") : '') + '</p></div>';
+      + (can ? ' ' + Hx('SayAdministratorsChangeTheTeamItsMembersAndItsP8xps', "Administrators change the team, its members and its payroll.") : '') + '</p></div>';
     return '<div class="wspanel">' + defaults + members + '</div>';
   }
   document.addEventListener('click', async e => {
@@ -43,7 +43,7 @@
     const rm = e.target.closest('[data-wsremove]'), out = e.target.closest('[data-wsteam]'), btn = rm || out; if (!btn) return;
     e.preventDefault();
     // taking someone out is asked once more
-    if (!(await sure(Tx('SayTakeOutOf6zo0', "Take {} out of {}?", btn.dataset.name, btn.dataset.wname), Tx('SayTakeThemOut', "Take them out"), rm ? Tx('SayTheyStopSeeingWhatItsConnectionsBringInAndLe9oep', "They stop seeing what its connections bring in, and leave its payroll.") : Tx('SayTheyLeaveThisProjectAndItsPayrollTheirConnec065n', "They leave this project and its payroll. Their connection stays shared.")))) return;
+    if (!(await sure(Tx('SayTakeOutOf6zo0', "Take {} out of {}?", btn.dataset.name, btn.dataset.wname), Tx('SayTakeThemOut', "Take them out"), rm ? Tx('SayTheyStopSeeingWhatItsConnectionsBringInAndLe9oep', "They stop seeing what its connections bring in, and leave its payroll.") : Tx('SayTheyLeaveThisTeamAndItsPayrollTheirConnectio0hrt', "They leave this team and its payroll. Their connection stays shared.")))) return;
     btn.disabled = true;
     const r = await post('/api/workspaces', rm ? { do: 'remove', workspace: btn.dataset.ws, member: btn.dataset.wsremove, confirmed: true } : { do: 'team', workspace: btn.dataset.ws, person: btn.dataset.wsteam, on: false, confirmed: true }).catch(() => null);
     if (!r || !r.ok) { btn.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
@@ -103,21 +103,21 @@
       return '<li class="wsr' + (on ? ' open' : '') + '">' + line + body
         + '</li>';
     };
-    const yours = '<h2 class="sec">' + Hx('SayYourProjects', "Your projects") + '</h2><ul class="wsl">' + r.list.map(row).join('') + '</ul>'
-      + '<p class="hint pad">' + Hx('SayAConnectionBelongsToTheProjectsItIsSharedWit42sk', "A connection belongs to the projects it is shared with, chosen when it is made or below. Everyone in a project reads what its connections bring in. Your personal project holds the connections you shared with no one.") + '</p>';
-    const make = '<h2 class="sec">' + Hx('SayNewProject', "New project") + '</h2><form class="wsform" data-wsnew autocomplete="off"><input name="name" maxlength="60" required placeholder="' + Hx('SayItsNameYourCompanyATeamOrAClient1wqf', "Its name: your company, a team or a client") + '" aria-label="' + Hx('SayNameOfTheNewProject', "Name of the new project") + '"><button class="btn small">' + icon('plus') + Hx('SayMakeIt', "Make it") + '</button></form>';
-    const join = '<h2 class="sec">' + Hx('SayJoinAProject', "Join a project") + '</h2><form class="wsform" data-wsfind autocomplete="off"><input name="find" maxlength="60" value="' + esc(ws.find) + '" placeholder="' + Hx('SaySearchProjectsByName', "Search projects by name") + '" aria-label="' + Hx('SaySearchProjectsByName', "Search projects by name") + '"><button class="btn small line">' + Hx('SaySearch', "Search") + '</button></form>'
-      + (ws.find && !r.found.length ? '<p class="pad dim">' + Hx('SayNoProjectYouAreNotInYetIsCalledThat2ilt', "No project you are not in yet is called that.") + '</p>' : '')
+    const yours = '<h2 class="sec">' + Hx('SayYourTeams', "Your teams") + '</h2><ul class="wsl">' + r.list.map(row).join('') + '</ul>'
+      + '<p class="hint pad">' + Hx('SayAConnectionBelongsToTheTeamsItIsSharedWithCh6mns', "A connection belongs to the teams it is shared with, chosen when it is made or below. Everyone in a team reads what its connections bring in. Your personal team holds the connections you shared with no one.") + '</p>';
+    const make = '<h2 class="sec">' + Hx('SayNewTeam', "New team") + '</h2><form class="wsform" data-wsnew autocomplete="off"><input name="name" maxlength="60" required placeholder="' + Hx('SayItsNameYourCompanyATeamOrAClient1wqf', "Its name: your company, a team or a client") + '" aria-label="' + Hx('SayNameOfTheNewTeam', "Name of the new team") + '"><button class="btn small">' + icon('plus') + Hx('SayMakeIt', "Make it") + '</button></form>';
+    const join = '<h2 class="sec">' + Hx('SayJoinATeam', "Join a team") + '</h2><form class="wsform" data-wsfind autocomplete="off"><input name="find" maxlength="60" value="' + esc(ws.find) + '" placeholder="' + Hx('SaySearchTeamsByName', "Search teams by name") + '" aria-label="' + Hx('SaySearchTeamsByName', "Search teams by name") + '"><button class="btn small line">' + Hx('SaySearch', "Search") + '</button></form>'
+      + (ws.find && !r.found.length ? '<p class="pad dim">' + Hx('SayNoTeamYouAreNotInYetIsCalledThat68qz', "No team you are not in yet is called that.") + '</p>' : '')
       + (r.found.length ? '<ul class="wslist found">' + r.found.map(w => '<li class="wsrow"><div class="wsname">' + icon('building') + '<b>' + esc(w.name) + '</b><small class="dim">@' + esc(w.handle) + '</small></div>' + (w.asked ? '<span class="wsin">' + Hx('SayAsked', "Asked") + '</span>' : '<button type="button" class="btn small" data-wsjoin="' + esc(w.handle) + '">' + Hx('SayAskToJoin', "Ask to join") + '</button>') + '</li>').join('') + '</ul>' : '')
       + (r.asked.length ? '<p class="pad dim">' + Hx('SayWaitingToBeLetIn8k14', "Waiting to be let in: {}", r.asked.map(w => esc(w.name)).join(', ')) + '</p>' : '')
-      + '<p class="hint pad">' + Hx('SayWhoeverMadeAProjectLetsInThoseWhoAsk1ez9', "Whoever made a project lets in those who ask.") + '</p>';
+      + '<p class="hint pad">' + Hx('SayWhoeverMadeATeamLetsInThoseWhoAsk97ic', "Whoever made a team lets in those who ask.") + '</p>';
     const shared = r.list.filter(w => !w.personal);
     const conns = r.canShare && r.connections.length ? '<h2 class="sec">' + Hx('SayYourConnections', "Your connections") + '</h2><table class="wsconns"><thead><tr><th scope="col">' + Hx('SayConnection', "Connection") + '</th><th scope="col">' + Hx('SaySharedWith', "Shared with") + '</th><th scope="col"><span class="sr">' + Hx('SayShare', "Share") + '</span></th></tr></thead><tbody>'
       + r.connections.map(c => {
         const inIt = new Set(c.workspaces.map(w => w.handle)), more = shared.filter(w => !inIt.has(w.handle));
         return '<tr><th scope="row">' + esc(c.name) + (c.app ? ' <small class="dim">' + esc(c.app) + '</small>' : '') + '</th><td>' + c.workspaces.map(w => '<span class="pfchip wsin">' + esc(w.name) + (w.handle === 'personal' ? '' : '<button type="button" data-wsunshare="' + esc(w.handle) + '" data-conn="' + esc(c.handle) + '" data-cname="' + esc(c.name) + '" data-wname="' + esc(w.name) + '" aria-label="' + Hx('SayTakeItOutOf0tpq', "Take it out of {}", esc(w.name)) + '">' + icon('circle-xmark') + '</button>') + '</span>').join(' ') + '</td>'
-          + '<td>' + (more.length ? '<select data-wsshare="' + esc(c.handle) + '" aria-label="' + Hx('SayShareWithAProject8j0b', "Share {} with a project", esc(c.name)) + '"><option value="">' + Hx('SayShareWith24qx', "Share with…") + '</option>' + more.map(w => '<option value="' + esc(w.handle) + '">' + esc(w.name) + '</option>').join('') + '</select>' : '') + '</td></tr>';
-      }).join('') + '</tbody></table><p class="hint pad">' + Hx('SayAConnectionSharedWithAProjectIsReadByAllItsM5w1c', "A connection shared with a project is read by all its members. Taken out of the last one, it is yours alone again.") + '</p>' : '';
+          + '<td>' + (more.length ? '<select data-wsshare="' + esc(c.handle) + '" aria-label="' + Hx('SayShareWithATeam2cnh', "Share {} with a team", esc(c.name)) + '"><option value="">' + Hx('SayShareWith24qx', "Share with…") + '</option>' + more.map(w => '<option value="' + esc(w.handle) + '">' + esc(w.name) + '</option>').join('') + '</select>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table><p class="hint pad">' + Hx('SayAConnectionSharedWithATeamIsReadByAllItsMemb5o6i', "A connection shared with a team is read by all its members. Taken out of the last one, it is yours alone again.") + '</p>' : '';
     return appHead('Workspaces') + '<div class="ws">' + yours + conns + make + join + '</div>';
   };
   document.addEventListener('click', async e => {
@@ -144,7 +144,7 @@
     const b = f.querySelector('button'); b.disabled = true;
     const r = await post('/api/workspaces', { do: 'new', name: f.elements.name.value }).catch(() => null);
     if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    toast(Tx('SayProjectMade', "Project made")); wsSeen = null; render();
+    toast(Tx('SayTeamMade', "Team made")); wsSeen = null; render();
   });
   document.addEventListener('change', async e => {
     const sel = e.target.closest && e.target.closest('[data-wsshare]'); if (!sel || !sel.value) return;

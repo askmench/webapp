@@ -14,7 +14,7 @@
       box.innerHTML = '<p class="dim pad">' + Hx('SayReadingYourListings35bt', "Reading your listings…") + '</p>';
       const r = await get('/api/payroll?view=form&project=' + encodeURIComponent(project)).catch(() => null);
       if (!r || !r.ok) { box.innerHTML = '<p class="exsay bad pad">' + esc((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")) + '</p>'; return; }
-      if (r.none) { box.innerHTML = '<p class="dim pad">' + Hx('SayAReimbursementIsForAProjectYouBelongToWhoseC7c3d', "A reimbursement is for a project you belong to whose currency is set. Ask whoever runs this one to set its currency in Projects.") + '</p>'; return; }
+      if (r.none) { box.innerHTML = '<p class="dim pad">' + Hx('SayAReimbursementIsForATeamYouBelongToWhoseCurr9dsb', "A reimbursement is for a team you belong to whose currency is set. Ask whoever runs this one to set its currency in Teams.") + '</p>'; return; }
       ex.data = r; ex.project = project;
       if (ex.listing && !r.listings.some(l => l.h === ex.listing.h)) ex.listing = null;
       if (r.loading) setTimeout(() => { if (ex.open && $('prrbform') && !ex.busy) exOpen(project); }, 4000);

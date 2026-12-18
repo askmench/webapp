@@ -178,7 +178,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
   // Which account the key opens: the workspaces its maker belongs to. It is known by the first of them, and called what they are called.
   async function account(client) {
     const all = (await client.owners()).slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
-    if (!all.length) throw new PmsError(Sx('SayRenderDidNotSayWhichWorkspaceThisKeyOpens', "Render did not say which workspace this key opens"), { kind: 'error' });
+    if (!all.length) throw new PmsError(Sx('SayRenderDidNotSayWhichTeamThisKeyOpens', "Render did not say which team this key opens"), { kind: 'error' });
     return { id: String(all[0].id), name: all.map(o => text(o.name)).filter(Boolean).slice(0, 3).join(', ') || String(all[0].id), email: text(all[0].email) || '', raw: { workspaces: all.length, type: text(all[0].type) || '' } };
   }
 
@@ -251,7 +251,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
   const holds = async client => (await client.services()).slice(0, 60).map(s => { const t = told(s); return t.name + ' (' + [t.id, t.type, t.suspended ? 'suspended' : '', t.repository ? 'built from ' + t.repository + (t.branch ? ' ' + t.branch : '') : ''].filter(Boolean).join(', ') + ')'; });
 
   return { born: 'Render', who: 'Render', asks, looksRight, issue, keyed: true, open, account, kinds, one, sends, acts, holds, pace: { PMSServices: 30 },      /* its services read whole every half hour: a request or two (apps/3900164.js, in step by itself) */
-    get where() { return Sx('SayInTheRenderDashboardAccountSettingsThenAPIKe5wmo', "In the Render Dashboard: Account Settings, then API Keys, then Create API Key. Copy the key here: Render shows it once. It opens every workspace you belong to. Connecting changes nothing at Render."); } };      // read when it is said, never at load
+    get where() { return Sx('SayInTheRenderDashboardAccountSettingsThenAPIKe9y4w', "In the Render Dashboard: Account Settings, then API Keys, then Create API Key. Copy the key here: Render shows it once. It opens every team you belong to. Connecting changes nothing at Render."); } };      // read when it is said, never at load
 };
 module.exports.service = service;
 module.exports.deploy = deploy;

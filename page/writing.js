@@ -147,9 +147,9 @@
   // a button of the bar that says what is chosen, with a downwards arrow: Reply and Project
   const wpick = (kind, id, word, tip) => '<button type="button" class="wpick" data-wdrop="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" title="' + esc(tip) + '"><span class="wpl" id="' + id + '">' + esc(word) + '</span>' + icon('chevron-down') + '</button>';
   const replySays = names => names && names.length ? Tx('SayTheRepliesThisPostAsksFor94a6', "The replies this post asks for: {}", names.join(', ')) : Tx('SayTheRepliesThisPostAsksForFromPeopleOrFromAI1qfr', "The replies this post asks for: from people or from AI");
-  const projSays = names => names && names.length ? Tx('SayTheProjectThisPostBelongsTo4z3n', "The project this post belongs to: {}", names.join(', ')) : Tx('SayTheProjectThisPostBelongsTo', "The project this post belongs to");
+  const projSays = names => names && names.length ? Tx('SayTheTeamThisPostBelongsTo4gip', "The team this post belongs to: {}", names.join(', ')) : Tx('SayTheTeamThisPostBelongsTo', "The team this post belongs to");
   const replyBtn = () => { const L = wLists(); return (L.forms && L.forms.items.length) || (L.ai && L.ai.items.length) ? wpick('reply', 'wreplyl', Tx('SayReply', "Reply"), replySays()) : ''; };
-  const projBtn = () => ME && proj.list && proj.list.length ? wpick('project', 'wprojl', Tx('SayProject', "Project"), projSays()) : '';      // only for a member who is in a project
+  const projBtn = () => ME && proj.list && proj.list.length ? wpick('project', 'wprojl', Tx('SayTeam', "Team"), projSays()) : '';      // only for a member who is in a project
   // who can read the post: Public until it is limited (composer.js, lockSync says it as the words change)
   const whoBtn = () => ME ? wpick('who', 'wwhol', Tx('SayPublic', "Public"), Tx('SayWhoCanReadThisPostEveryone8bs7', "Who can read this post: everyone")) : '';
   // (the four stand together and give way to one another: what Reply and Project say is cut short with an ellipsis before Publish is pushed to a line of its own)
@@ -165,7 +165,7 @@
       if (l.textContent !== (text || none)) l.textContent = text || none;
       b.classList.toggle('has', names.length > 0); b.title = tip(names); };
     say('wreplyl', [...pickedOf(formsOf(), on), ...pickedOf(aiEntries(), on)], Tx('SayReply', "Reply"), replySays);
-    { const ta = $('ta'); say('wprojl', pickedOf(proj.list || [], ta ? projRefs(ta.value) : on), Tx('SayProject', "Project"), projSays); }
+    { const ta = $('ta'); say('wprojl', pickedOf(proj.list || [], ta ? projRefs(ta.value) : on), Tx('SayTeam', "Team"), projSays); }
   }
   const wic = cover => '<span class="wic">' + coverIcon(cover, '') + '</span>';       // an entry's own picture where it can be drawn, in a place of its own so the names line up
   // An entry of the writing bar's menus (Shervin, 12 December): pointing at it opens nothing. What it is waits behind the
@@ -418,7 +418,7 @@
     const forms = L.forms && L.forms.items.length ? wcol(L.forms, 'wgrpf', L.forms.items.filter(u => u.handle !== pollH && (SITE.paypal || !pay(u)))      // (Poll is not a form of its own since 13 December: Single Choice and Multiple Choice have its answers)
         .map(u => wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')
       // the PayPal forms are offered on a domain that has a PayPal connection of its own (13 December, 1:37 pm); until then it says how
-      + (!SITE.paypal && L.forms.items.some(pay) ? '<p class="wnote wpp">' + Hx('SayThePayPalFormsAreOfferedOnceAPayPalConnectio2ym6', "The PayPal forms are offered once a PayPal connection is assigned to {} on the {} page.", esc(SITE.host || SITE.name || ''), '<a href="/projects">' + Hx('SayProjects', "Projects") + '</a>') + '</p>' : '')) : '';
+      + (!SITE.paypal && L.forms.items.some(pay) ? '<p class="wnote wpp">' + Hx('SayThePayPalFormsAreOfferedOnceAPayPalConnectio2ym6', "The PayPal forms are offered once a PayPal connection is assigned to {} on the {} page.", esc(SITE.host || SITE.name || ''), '<a href="/projects">' + Hx('SayTeams', "Teams") + '</a>') + '</p>' : '')) : '';
     const ai = L.ai && L.ai.items.length ? wcol({ ...L.ai, name: Tx('SayAIReplies3jtu', "AI Replies") }, 'wgrpa', L.ai.items.filter(u => u.role !== 'default' || (ME && ME.aiApps)).map((u, i) => {      // Default AI is listed once the member has one: an AI app connected
       const vs = u.versions || [], id = 'wsub' + i;
       return '<div class="wai">' + wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)
@@ -433,25 +433,25 @@
   // projects"): the list scrolls under it, the one chosen stands first, and Enter takes the first one found.
   const PROJMANY = 13;
   const projWords = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const projMenu = mine => { if (!mine) return '<p class="wnote">' + Hx('SayYourProjectsCouldNotBeReadTryAgain4m7s', "Your projects could not be read. Try again.") + '</p>';
-    const ta = $('ta'), on = ta ? projRefs(ta.value) : new Set(), many = mine.length > PROJMANY, say = Tx('SaySearchYourProjects0pvv', "Search your {} projects", n(mine.length));
+  const projMenu = mine => { if (!mine) return '<p class="wnote">' + Hx('SayYourTeamsCouldNotBeReadTryAgain8pp6', "Your teams could not be read. Try again.") + '</p>';
+    const ta = $('ta'), on = ta ? projRefs(ta.value) : new Set(), many = mine.length > PROJMANY, say = Tx('SaySearchYourTeams43er', "Search your {} teams", n(mine.length));
     const list = many ? [...mine].sort((a, b) => Number(on.has(b.handle.toLowerCase())) - Number(on.has(a.handle.toLowerCase()))) : mine;
     return (many ? '<div class="wfind">' + icon('magnifying-glass') + '<input type="search" id="wprojq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wgrpp"></div>'
         + '<p class="wnote wnone" id="wprojnone" role="status" hidden></p>' : '')
-      + '<div class="wcol" id="wgrpp" role="group" aria-label="' + esc((wLists().projects || {}).name || Tx('SayProjects', "Projects")) + '">'
+      + '<div class="wcol" id="wgrpp" role="group" aria-label="' + esc((wLists().projects || {}).name || Tx('SayTeams', "Teams")) + '">'
       + list.map(w => wrow('data-insline="@' + esc(w.handle) + '" data-find="' + esc(projWords(w.name + ' ' + w.handle)) + '"', wic(w.cover) + '<span>' + esc(w.name) + '</span>' + wsel(), w.handle)).join('') + '</div>'; };
   // what is typed in the field leaves the projects that hold every word of it, in their name or their handle
   const projFind = () => { const q = $('wprojq'), box = $('wgrpp'), none = $('wprojnone'); if (!q || !box) return;
     const words = projWords(q.value).split(/\s+/).filter(Boolean); let left = 0;
     box.querySelectorAll('[data-find]').forEach(b => { const is = words.every(w => b.dataset.find.includes(w)); (b.closest('.wline') || b).hidden = !is; if (is) left++; });
-    if (none) { none.hidden = left > 0; none.textContent = left ? '' : Tx('SayNoProjectOfYoursIsNamedLike79ck', "No project of yours is named like \u201c{}\u201d.", q.value.trim()); } };
+    if (none) { none.hidden = left > 0; none.textContent = left ? '' : Tx('SayNoTeamOfYoursIsNamedLike73u0', "No team of yours is named like \u201c{}\u201d.", q.value.trim()); } };
   document.addEventListener('input', e => { if (e.target.id === 'wprojq') projFind(); });
   // Who can read the post, one of: Public, Just me, or one of the member's projects (its members). The one the words say
   // now is ticked. A limit typed by hand is said above them. More than PROJMANY projects are searched, as in Project.
   const whoRow = (to, ic, name, tip, on, find) => '<button type="button" role="menuitemradio" aria-checked="' + on + '" data-who="' + esc(to) + '" data-find="' + esc(find) + '" title="' + esc(tip) + '"' + (on ? ' class="on"' : '') + '><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>'
     + '<span class="wsel"' + (on ? '' : ' hidden') + '>' + icon('check') + '</span></button>';
   function whoMenu(mine) {
-    const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], many = list.length > PROJMANY, say = Tx('SaySearchYourProjects0pvv', "Search your {} projects", n(list.length));
+    const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], many = list.length > PROJMANY, say = Tx('SaySearchYourTeams43er', "Search your {} teams", n(list.length));
     const lim = w.others.length > 0, on = new Set(w.ps.map(x => x.handle.toLowerCase()));
     return (lim ? '<p class="wnote">' + Hx('SayAlsoLimitedByWrittenInThePostPublicRemovesIt5tqx', "Also limited by {}, written in the post. Public removes it.", esc(whoMarks(w))) + '</p>' : '')
       + (many ? '<div class="wfind">' + icon('magnifying-glass') + '<input type="search" id="wprojq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wgrpp"></div>'

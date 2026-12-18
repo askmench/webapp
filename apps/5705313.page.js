@@ -44,7 +44,7 @@
       + '<p class="forkbtns"><a class="btn" href="' + esc(r && r.repo ? r.repo + '/fork' : 'https://github.com/askmench/webapp/fork') + '" target="_blank" rel="noopener">' + icon('code-fork') + '<span>' + Hx('SayForkTheCodeOnGitHub9oqz', "Fork the code on GitHub") + '</span></a></p>'
       + '<h2>' + Hx('Say2TheLedger3rgw', "2. The ledger") + '</h2>'
       + '<p>' + Hx('SayOneSQLFileTheSchemaAndTheUsersTheCodeFindsBy68td', "One SQL file: the schema, and the users the code finds by their ids and names, as they read here today: its words, its link types, its apps, menus, icons and settings.") + '</p>'
-      + '<p>' + Hx('SayNotInItNoMemberNoPostNoProjectNoOtherSiteNoP66lk', "Not in it: no member, no post, no project, no other site, no private value and no key. Your Mench's key is your own: you make it in step 3.") + '</p>'
+      + '<p>' + Hx('SayNotInItNoMemberNoPostNoTeamNoOtherSiteNoPriv6ddv', "Not in it: no member, no post, no team, no other site, no private value and no key. Your Mench's key is your own: you make it in step 3.") + '</p>'
       + '<p class="forkbtns"><a class="btn" href="/fork.sql" download="' + esc(file) + '">' + icon('download') + '<span>' + Hx('SayDownloadTheBasicMench9qql', "Download the basic Mench") + '</span></a></p>' + facts
       + '<h2>' + Hx('Say3StartIt7lt3', "3. Start it") + '</h2>'
       + '<p>' + Hx('SayLoadTheFileOnceIntoAnEmptyPostgreSQLDatabase1bxv', "Load the file once, into an empty PostgreSQL database (version 14 or later):") + '</p>'

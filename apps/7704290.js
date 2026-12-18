@@ -222,7 +222,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
     if (!K.own) throw new Say(Sx('SaySkillsIsNotReadyOnThisSiteYet', "Skills is not ready on this site yet"));
     forget(me);
     const projects = await projectsOf(me), want = String(body.project || '').replace(/^@/, '').toLowerCase(), p = projects.find(x => x.handle.toLowerCase() === want);
-    if (!p) throw new Say(Sx('SayChooseAProjectOfYours', "Choose a project of yours"));
+    if (!p) throw new Say(Sx('SayChooseATeamOfYours', "Choose a team of yours"));
     if (!p.runs) throw new Say(Sx('SayGenieAnswersGuestsByItsSkillsSoOnlyWhoeverRu6zp1', "Genie answers guests by its skills, so only whoever runs {} adds one", p.name));
     const name = String(body.name || '').replace(/\s+/g, ' ').trim(), when = String(body.when || '').replace(/\s+/g, ' ').trim(), how = String(body.how || '').replace(/\r\n?/g, '\n').trim();
     if (name.length < 3) throw new Say(Sx('SayGiveTheSkillAName', "Give the skill a name"));

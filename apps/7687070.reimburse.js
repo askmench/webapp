@@ -102,7 +102,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, present, codeOf, amount
     if (!k.expense) throw new Say(Sx('SayReimbursementsAreNotReadyOnThisSiteYet', "Reimbursements are not ready on this site yet"));
     const projects = await projectsOf(me), want = String(body.project || '').replace(/^@/, '').toLowerCase();
     const p = projects.find(x => x.handle.toLowerCase() === want);
-    if (!p) throw new Say(Sx('SayChooseAProjectOfYoursWhoseCurrencyIsSet', "Choose a project of yours whose currency is set"));
+    if (!p) throw new Say(Sx('SayChooseATeamOfYoursWhoseCurrencyIsSet', "Choose a team of yours whose currency is set"));
     const amount = amountOf(body.amount);
     if (amount === null || amount <= 0 || amount > MOST) throw new Say(Sx('SayAnAmountIsANumberAbove0SuchAs24503dib', "An amount is a number above 0, such as 24.50"));
     const title = inert(body.title).slice(0, 120);

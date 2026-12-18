@@ -111,7 +111,7 @@ test('a lapsed item is off wherever a switched-off one is, a review date leaves 
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), hub = read('apps/7694814.js'), brief = read('brief.js'), page = read('apps/7694814.page.js');
   assert.ok(/for \(const \[id, u\] of await untilFor\(me\)\.catch\(\(\) => new Map\(\)\)\) if \(u\.kind === 'expires' && hubRules\.untilPast\(u\)\) out\.add\(id\);/.test(brief), 'read from its date each time: nothing is written when the day comes');
   assert.ok(/if \(u\) out\.set\(N\(r\.post_out\), u\); else out\.delete\(N\(r\.post_out\)\);/.test(brief), 'the newest link at a post is the one that stands');
-  assert.ok(/async function until\(site, me, body\) \{\n\s+if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(hub) && /if \(!brief\.SWITCHED\.has\(item\.from\)\) throw new Say\(Sx\('[A-Za-z0-9]+', "What this site or a project sets is not yours to put a date on"\)\);/.test(hub));
+  assert.ok(/async function until\(site, me, body\) \{\n\s+if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(hub) && /if \(!brief\.SWITCHED\.has\(item\.from\)\) throw new Say\(Sx\('[A-Za-z0-9]+', "What this site or a team sets is not yours to put a date on"\)\);/.test(hub));
   assert.ok(/for \(const l of gone\) await run\(`SELECT mench\.append\(\$1, \$2, \$3, p_voids => \$4\)`/.test(hub), 'switched on again after it lapsed, it is kept and its date taken off');
   assert.ok(/body && body\.until \? await ai\.hub\.until\(site, me, body\)/.test(read('server.js')));
   assert.ok(/new Date\(Number\(m\[1\]\), Number\(m\[2\]\) - 1, Number\(m\[3\]\), 23, 59, 59, 999\)/.test(page), 'the day ends where the member is');

@@ -14,7 +14,7 @@
     return '<form class="ctxfind" data-ctxfind novalidate role="search"><label class="vh" for="ctxuser">' + Hx('SayAUsersHandle38h5', "A user's handle") + '</label>'
       + '<input class="field" id="ctxuser" name="user" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="61" placeholder="' + Hx('SayHandleOfAnyUser1b8z', "@Handle of any user") + '" value="' + esc(d.user ? '@' + d.user.handle : ctx.user ? '@' + ctx.user : '') + '">'
       + '<button class="btn">' + Hx('SayOpen', "Open") + '</button></form>'
-      + (s.length ? '<div class="ctxsug" role="group" aria-label="' + Hx('SaySuggested', "Suggested") + '">' + s.map(u => ctxChip(u, u.you ? ' <small class="dim">' + Hx('SayYou8pmq', "you") + '</small>' : u.project ? ' <small class="dim">' + Hx('SayProject8pnj', "project") + '</small>' : '')).join('') + '</div>' : '');
+      + (s.length ? '<div class="ctxsug" role="group" aria-label="' + Hx('SaySuggested', "Suggested") + '">' + s.map(u => ctxChip(u, u.you ? ' <small class="dim">' + Hx('SayYou8pmq', "you") + '</small>' : u.project ? ' <small class="dim">' + Hx('SayTeam211d', "team") + '</small>' : '')).join('') + '</div>' : '');
   }
   function ctxRow(r, kind) {
     const pick = r.mine && ctx.data && ctx.data.can ? '<input type="checkbox" class="ctxpk" data-ctxpick="' + esc(r.post) + '"' + (ctx.pick.has(r.post) ? ' checked' : '') + ' aria-label="' + Hx('SayRewriteWithOptimizeContext3k9l', "Rewrite {} with Optimize Context", esc(r.title)) + '">' : '<span class="ctxpk"></span>';
@@ -78,7 +78,7 @@
       + (d.posts.length ? '<ul class="ctxl" data-ctxposts>' + d.posts.map(r => ctxRow(r)).join('') + '</ul>' + (ctx.more ? '<button type="button" class="btn line small" data-ctxmore>' + Hx('SayLoadMore', "Load more") + '</button>' : '<p class="xend dim">' + Hx('SayAllShown5c9o', "All {} shown", n(d.posts.length)) + '</p>')
         : '<p class="hint">' + Hx('SayNoOpenPostReferencesItYet9950', "No open post references it yet.") + '</p>') + '</section>';
     return head + '<div class="ctx">' + ctxFind(d)
-      + '<div class="ctxhead">' + coverIcon(u.cover, 'user') + '<div><b><a class="u" href="/@' + encodeURIComponent(u.handle) + '">' + esc(u.name) + '</a></b> <span class="dim">@' + esc(u.handle) + (u.project ? ' · ' + Hx('SayAProjectYouBelongTo48jv', "a project you belong to") : '') + '</span>' + (u.about ? '<p class="dim">' + esc(u.about) + '</p>' : '') + '</div></div>'
+      + '<div class="ctxhead">' + coverIcon(u.cover, 'user') + '<div><b><a class="u" href="/@' + encodeURIComponent(u.handle) + '">' + esc(u.name) + '</a></b> <span class="dim">@' + esc(u.handle) + (u.project ? ' · ' + Hx('SayATeamYouBelongTo618g', "a team you belong to") : '') + '</span>' + (u.about ? '<p class="dim">' + esc(u.about) + '</p>' : '') + '</div></div>'
       + '<div class="cxtiles">' + tile(n(s.posts) + (s.more ? '+' : ''), Tx('SayOpenPosts', "Open posts")) + tile('~' + ctxTokens(s.tokens), Tx('SayTokensInThem', "Tokens in them"), Tx('SayTheirCharactersDividedByFour', "Their characters divided by four"))
         + tile(n(d.context.length), Tx('SayPostsOfContext', "Posts of context")) + (d.signedIn ? tile(n((d.mine || []).length), Tx('SayYours1xm1', "yours")) : '') + '</div>'
       + told + ctxOptimize(d) + kinds + linked + posts + '</div>';

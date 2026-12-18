@@ -192,7 +192,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
     const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80).toLowerCase(), on = !!(body && body.on);
     const item = (await itemsOf(site, me, await brief.projects(me).catch(() => []))).find(x => String(x.hashtag).toLowerCase() === tag);
     if (!item) throw new Say(Sx('SayThatIsNotAPostYourAIsAreTold7mru', "That is not a post your AIs are told"));
-    if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrAProjectSetsIsToldToEveryAnswe3hor', "What this site or a project sets is told to every answer here: it is not yours to switch off"));
+    if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrATeamSetsIsToldToEveryAnswerHe1qzw', "What this site or a team sets is told to every answer here: it is not yours to switch off"));
     return write(async run => {
       const had = await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [type, me.id, item.id]);
       // an item whose expiry has passed is off by its date: switching it on is keeping it, and takes the date off
@@ -213,7 +213,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
     const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80).toLowerCase(), kind = String(body && body.until || '');
     const item = (await itemsOf(site, me, await brief.projects(me).catch(() => []))).find(x => String(x.hashtag).toLowerCase() === tag);
     if (!item) throw new Say(Sx('SayThatIsNotAPostYourAIsAreTold7mru', "That is not a post your AIs are told"));
-    if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrAProjectSetsIsNotYoursToPutADa9404', "What this site or a project sets is not yours to put a date on"));
+    if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrATeamSetsIsNotYoursToPutADateO1j4s', "What this site or a team sets is not yours to put a date on"));
     const value = kind === 'none' ? '' : untilValue(kind, body.at);
     if (kind !== 'none' && !value) throw new Say(Sx('SayChooseADayAfterTodayTenYearsAheadAtTheMost1v47', "Choose a day after today, ten years ahead at the most"));
     return write(async run => {

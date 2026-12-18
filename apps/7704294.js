@@ -128,7 +128,7 @@ function readAnswer(raw, byNumber) {
   return { intent, skill, confidence, reply: skill ? reply : '', person };
 }
 // what a reading says where it has nothing to send
-const noReply = r => r.person ? r.person : r.skill ? Sx('SayTheSkillFitsAndNothingSureEnoughCanBeSaidFro9f06', "The skill {} fits, and nothing sure enough can be said from it.", one(r.skill.name, 120)) : Sx('SayNoSkillOfTheProjectAnswersThis7x28', "No skill of the project answers this.");
+const noReply = r => r.person ? r.person : r.skill ? Sx('SayTheSkillFitsAndNothingSureEnoughCanBeSaidFro9f06', "The skill {} fits, and nothing sure enough can be said from it.", one(r.skill.name, 120)) : Sx('SayNoSkillOfTheTeamAnswersThis9ydc', "No skill of the team answers this.");
 // the words of a reading's post: what follows its title, without the lines that only reference
 const replyOf = body => String(body || '').replace(/\r/g, '').split('\n').slice(1).filter(l => !REF_LINE.test(l)).join('\n').replace(/[​⁠]/g, '').replace(/\n{3,}/g, '\n\n').trim();
 // may Genie AI send this reading by itself? `auto`: { on, sure } of its project
@@ -211,7 +211,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     person(me);
     const U = await users(), projects = await skills.projectsOf(me), want = String(body.project || '').replace(/^@/, '').toLowerCase(), p = projects.find(x => x.handle.toLowerCase() === want);
     if (!U.auto) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "Genie AI is not ready on this site yet"));
-    if (!p) throw new Say(Sx('SayChooseAProjectOfYours', "Choose a project of yours"));
+    if (!p) throw new Say(Sx('SayChooseATeamOfYours', "Choose a team of yours"));
     if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhetherGenieAIAnswersB458h', "Only whoever runs {} decides whether Genie AI answers by itself", p.name));
     const on = body.on === true, sure = Math.round(N(body.sure)) || SURE.usual;
     if (on && (sure < SURE.least || sure > 100)) throw new Say(Sx('SayHowSureGenieAIMustBeIsANumberFromTo1006x7p', "How sure Genie AI must be is a number from {} to 100", SURE.least));
@@ -263,7 +263,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function tells(site, me, query = {}) {
     if (!me) return { signin: true };
     const p = await projectOf(me, query.project);
-    if (!p) throw new Say(Sx('SayChooseAProjectOfYours', "Choose a project of yours"));
+    if (!p) throw new Say(Sx('SayChooseATeamOfYours', "Choose a team of yours"));
     const chosen = await tellsOf(p), fields = p.runs ? await customOf(site, me, p) : [];
     const rows = p.runs ? fields.map(f => ({ handle: f.handle, name: f.name, of: f.of, values: f.values, tier: (chosen.get(f.id) || {}).tier || 'off' }))
       : (await tellsFor(p)).map(f => ({ name: f.name, of: f.of, tier: f.tier }));
@@ -274,11 +274,11 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     person(me);
     const U = await users(), p = await projectOf(me, body.project), tier = String(body.tier || ''), want = String(body.field || '').replace(/^@/, '').toLowerCase();
     if (!U.tells) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "Genie AI is not ready on this site yet"));
-    if (!p) throw new Say(Sx('SayChooseAProjectOfYours', "Choose a project of yours"));
+    if (!p) throw new Say(Sx('SayChooseATeamOfYours', "Choose a team of yours"));
     if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhatGenieAITellsAGuest5i01', "Only whoever runs {} decides what Genie AI tells a guest", p.name));
     if (tier !== 'off' && !TIERS.includes(tier)) throw new Say(Sx('SayChooseWhoIsTold', "Choose who is told"));
     const f = (await customOf(site, me, p)).find(x => x.handle.toLowerCase() === want);
-    if (!f) throw new Say(Sx('SayChooseACustomFieldOfThisProjectsConnections5sgj', "Choose a custom field of this project's connections"));
+    if (!f) throw new Say(Sx('SayChooseACustomFieldOfThisTeamsConnections36jh', "Choose a custom field of this team's connections"));
     if (tier === 'anyone' && body.confirmed !== true) throw new Say(Sx('SayTellingAFieldToAnyoneWhoAsksHasToBeConfirmed', "Telling a field to anyone who asks has to be confirmed"));
     await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, U.tells, f.id, p.id, tier === 'off' ? 'off' : tier + ':' + f.of]);
     toldKept.delete(p.id);
@@ -345,7 +345,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (text.length < 2) throw new Say(Sx('SayWriteWhatTheGuestAsks', "Write what the guest asks"));
     if (text.length > MOST.ask) throw new Say(Sx('SayAMessageIsCharactersAtMost94g8', "A message is {} characters at most", MOST.ask.toLocaleString('en-US')));
     const projects = await skills.projectsOf(me), want = String(body.project || '').replace(/^@/, '').toLowerCase(), p = projects.find(x => x.handle.toLowerCase() === want);
-    if (!p) throw new Say(Sx('SayChooseAProjectOfYours', "Choose a project of yours"));
+    if (!p) throw new Say(Sx('SayChooseATeamOfYours', "Choose a team of yours"));
     if (!(await ai.featureBy(me, BORN.feature, true))) throw new Say(Sx('SayGenieAIAnswersWithYourOwnAIAppConnectOneFirs35ww', "Genie AI answers with your own AI app: connect one first. If you turned Genie Guest Replies off in AI Settings, turn it back on"));
     const lh = String(body.listing || '').replace(/^@/, ''), sh = String(body.stay || '').replace(/^@/, '');
     if (lh && !(p.listings || []).some(l => l.h === lh)) throw new Say(Sx('SayChooseAPropertyGenieIsOnForIn9d75', "Choose a property Genie is on for in {}", p.name));

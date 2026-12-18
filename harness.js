@@ -498,7 +498,7 @@ const heldSays = (word, field) => Sx('SayItHoldsAndInYourProfileSaysAnAnswerToYo
 const heldLine = word => Sx('SayHeldBackTheAnswerHolds387n', "Held back: the answer holds \u201c{}\u201d.", plainName(word).slice(0, 80));
 const heldTalk = (word, field) => Sx('SayTheAnswerWasNotSentItHoldsAndInTheProfileOfT4x55', "The answer was not sent: it holds \u201c{}\u201d, and {} in the profile of the assistant's member says an answer never does.", plainName(word).slice(0, 80), plainName(field));
 // A key shared with a workspace does not answer once a budget is spent: the workspace's own, or that of the member whose key it is
-const sharedSpentSays = (workspace, b) => Sx('SayNotAskedHasSpentItsAIBudgetOfInItsMakerSetsI9sob', "Not asked: {} has spent its AI budget, {} of {} in {}. Its maker sets it in the workspace's profile.", plainName(workspace), money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which)).slice(0, 400);
+const sharedSpentSays = (workspace, b) => Sx('SayNotAskedHasSpentItsAIBudgetOfInItsMakerSetsI3475', "Not asked: {} has spent its AI budget, {} of {} in {}. Its maker sets it in the team's profile.", plainName(workspace), money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which)).slice(0, 400);
 const sharedOwnerSays = workspace => Sx('SayNotAskedTheMemberWhoseKeySharesHasSpentTheir79xg', "Not asked: the member whose key {} shares has spent their own AI budget.", plainName(workspace)).slice(0, 300);
 // The code sandbox: an app whose maker has none is asked without it, and its member is told
 const sandboxNoneSays = who => Sx('SayHasNoSandboxThisSiteCanAskForSoItAnsweredWit434a', "{} has no sandbox this site can ask for, so it answered without running code.", plainName(who));

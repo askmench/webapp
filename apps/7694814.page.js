@@ -66,7 +66,7 @@
       + '<a class="asxt" href="/' + esc(x.post) + '">' + esc(x.title) + '</a>'
       + '<span class="asxn dim">' + Hx('SayTokens9dz0', "~{} tokens", cxTokens(x.tokens)) + (x.cost !== null && x.cost !== undefined ? ' · ' + cxCost(x.cost) : '') + '</span>'
       + (x.mine ? '<button type="button" class="lmesw" role="switch" aria-checked="' + x.on + '" data-asxsw="' + esc(x.post) + '"' + (asx.busy.has(x.post) ? ' disabled' : '') + ' aria-label="' + Hx('SayTellMyAIs3kk9', "Tell my AIs: {}", esc(x.title)) + '"><i></i></button>'
-        : '<span class="asxfix dim" title="' + Hx('SayWhatThisSiteOrAProjectSetsIsToldToEveryAnswe3hor', "What this site or a project sets is told to every answer here: it is not yours to switch off") + '">' + esc(x.project ? x.project.name : Tx('SaySetByThisSite', "Set by this site")) + '</span>') + '</li>';
+        : '<span class="asxfix dim" title="' + Hx('SayWhatThisSiteOrATeamSetsIsToldToEveryAnswerHe1qzw', "What this site or a team sets is told to every answer here: it is not yours to switch off") + '">' + esc(x.project ? x.project.name : Tx('SaySetByThisSite', "Set by this site")) + '</span>') + '</li>';
     const body = '<p class="say dim">' + (r.sources.length || r.more ? Hx('SayBeyondThePostItAnswersAndTheConversationAbov54ul', "Beyond the post it answers and the conversation above it, {} was told these. Switch one of yours off and no answer is told it again.", tagLink) : Hx('SayWasToldNothingBeyondThePostItAnswersAndTheCo76xl', "{} was told nothing beyond the post it answers and the conversation above it.", tagLink)) + '</p>'
       + (r.sources.length ? '<ul class="asxl">' + r.sources.map(row).join('') + '</ul>' : '')
       + (r.more ? '<p class="dim small">' + Hx('SayMoreThatAreNotAmongWhatYourAIsAreToldTodayRe5t54', "{} more that are not among what your AIs are told today: removed since, no longer yours to read, or the memory of a conversation.", n(r.more)) + '</p>' : '')
@@ -97,7 +97,7 @@
   });
   const cxTokens = t => (t >= 10000 ? Math.round(t / 1000) + 'K' : t >= 1000 ? (Math.round(t / 100) / 10) + 'K' : n(t));
   const cxCost = c => c === null || c === undefined ? '' : c >= 1 ? '$' + c.toFixed(2) : c >= 0.01 ? '$' + c.toFixed(3) : c > 0 ? '$' + c.toFixed(4) : '$0';
-  const cxLayers = () => [['site', Tx('SaySetByThisSite', "Set by this site")], ['project', Tx('SaySetByYourProjects', "Set by your projects")], ['own', Tx('SayYours', "Yours")], ['saved', Tx('SaySavedFromOthers', "Saved from others")], ['pack', Tx('SayFromPacksYouUse', "From packs you use")]];
+  const cxLayers = () => [['site', Tx('SaySetByThisSite', "Set by this site")], ['project', Tx('SaySetByYourTeams', "Set by your teams")], ['own', Tx('SayYours', "Yours")], ['saved', Tx('SaySavedFromOthers', "Saved from others")], ['pack', Tx('SayFromPacksYouUse', "From packs you use")]];
   const cxReads = r => r.reads === 'me' ? [icon('lock'), Tx('SayOnlyYou', "Only you"), Tx('SayToldOnlyForAPostLimitedToYouSoNoAnswerOthers5nw4', "Told only for a post limited to you, so no answer others read is fed by it")]
     : r.reads === 'some' ? [icon('lock'), Tx('SayLimited', "Limited"), Tx('SayToldOnlyForAPostWithTheSameLimitsSoTheSamePe2r2g', "Told only for a post with the same limits, so the same people read the answer")]
     : ['', Tx('SayEveryone', "Everyone"), Tx('SayOpenToEveryoneSoItIsToldForAnyPostOfYours55n6', "Open to everyone, so it is told for any post of yours")];
@@ -113,8 +113,8 @@
   const cxCanShare = (r, d) => r.from !== 'own' ? [] : (d.projects || []).filter(p => p.runs && !(r.shared || []).some(x => x.handle === p.handle));
   function cxShare(row) {
     const d = cx.data, can = cxCanShare(row, d); if (!can.length) return;
-    const q = Tx('SayShareWithAProject2716', "Share \"{}\" with a project", row.title), dl = document.createElement('dialog'); dl.className = 'sheet cxshd'; dl.setAttribute('aria-label', q);
-    dl.innerHTML = '<p class="q">' + esc(q) + '</p><p class="dim">' + Hx('SayEveryMembersAIIsThenToldItForAPostOfTheirsTh6ohv', "Every member's AI is then told it for a post of theirs that names the project. It opens to change with the project on a line of its own: press Publish to share it. Who may read the post stays as it is, so one limited to you is still told to you alone.") + '</p>'
+    const q = Tx('SayShareWithATeam06si', "Share \"{}\" with a team", row.title), dl = document.createElement('dialog'); dl.className = 'sheet cxshd'; dl.setAttribute('aria-label', q);
+    dl.innerHTML = '<p class="q">' + esc(q) + '</p><p class="dim">' + Hx('SayEveryMembersAIIsThenToldItForAPostOfTheirsTh8rkh', "Every member's AI is then told it for a post of theirs that names the team. It opens to change with the team on a line of its own: press Publish to share it. Who may read the post stays as it is, so one limited to you is still told to you alone.") + '</p>'
       + '<div class="cxshl">' + can.map(p => '<button type="button" class="btn line" data-cxto="' + esc(p.handle) + '">' + coverIcon(p.cover, 'folder-open') + '<span>' + esc(p.name) + '</span></button>').join('') + '</div>'
       + '<div class="row"><button type="button" class="btn line" data-no>' + Hx('SayCancel', "Cancel") + '</button></div>';
     dl.addEventListener('close', () => dl.remove());
@@ -173,12 +173,12 @@
       + '<span class="cxk" data-glance="@' + esc(k.handle) + '" title="' + esc(k.name) + '">' + coverIcon(k.cover, 'book-open') + '</span>'
       + '<span class="cxt"><a class="u" href="/' + encodeURIComponent(r.post) + '">' + esc(r.title) + '</a><small class="dim">' + esc(k.name) + (r.project ? ' · ' + esc(r.project.name) : '') + (r.from !== 'own' && r.by ? ' · @' + esc(r.by) : '')
         + (r.agents || []).map(a => ' · <span title="' + Hx('SayItNamesYourAgentItIsToldWhenThatAgentAnswers89zy', "It names your agent {}: it is told when that agent answers, and to no other answer", esc(a.name)) + '">' + icon('user-gear') + Hx('SayFor6fw3', "For {}", esc(a.name)) + '</span>').join('')
-        + (r.shared || []).map(p => ' · <span title="' + (p.runs ? Hx('SayItNamesWhichYouRunItIsToldToEveryMembersAIFo4pxp', "It names {}, which you run: it is told to every member's AI for a post that names the project", esc(p.name)) : Hx('SayItNamesButOnlyThoseWhoRunAProjectSetItsConte457x', "It names {}, but only those who run a project set its context: for its other members this has no force", esc(p.name))) + '">' + icon('share-nodes') + (p.runs ? Hx('SaySharedWith0fms', "Shared with {}", esc(p.name)) : Hx('SayNames3dtl', "Names {}", esc(p.name))) + '</span>').join('')
+        + (r.shared || []).map(p => ' · <span title="' + (p.runs ? Hx('SayItNamesWhichYouRunItIsToldToEveryMembersAIFo63i3', "It names {}, which you run: it is told to every member's AI for a post that names the team", esc(p.name)) : Hx('SayItNamesButOnlyThoseWhoRunATeamSetItsContextF02w1', "It names {}, but only those who run a team set its context: for its other members this has no force", esc(p.name))) + '">' + icon('share-nodes') + (p.runs ? Hx('SaySharedWith0fms', "Shared with {}", esc(p.name)) : Hx('SayNames3dtl', "Names {}", esc(p.name))) + '</span>').join('')
         + ' · <span title="' + Hx('SayCharactersAboutTokens28w2', "{} characters, about {} tokens", n(r.chars), n(r.tokens)) + '">' + Hx('SayTokens9dz0', "~{} tokens", cxTokens(r.tokens)) + '</span>'
         + ' · <span class="cxrd" title="' + esc(reads[2]) + '">' + reads[0] + esc(reads[1]) + '</span>'
         + r.flags.map(f => { const [name, why] = cxFlag(f, r, d); return ' <span class="cxf" title="' + esc(why) + '">' + esc(name) + '</span>'; }).join('')
         + (r.mine ? ' <button type="button" class="cxsh cxun" data-cxuntil="' + esc(r.post) + '">' + icon('calendar') + (r.until ? cxUntilSays(r.until) : Hx('SaySetADate', "Set a date")) + '</button>' : '')
-        + (cxCanShare(r, d).length ? ' <button type="button" class="cxsh" data-cxshare="' + esc(r.post) + '">' + icon('share-nodes') + Hx('SayShareWithAProject', "Share with a project") + '</button>' : '') + '</small></span>'
+        + (cxCanShare(r, d).length ? ' <button type="button" class="cxsh" data-cxshare="' + esc(r.post) + '">' + icon('share-nodes') + Hx('SayShareWithATeam', "Share with a team") + '</button>' : '') + '</small></span>'
       + '<span class="cxc cxtd">' + told + '</span>'
       + '<span class="cxc cxla dim"' + (r.last ? ' title="' + esc(new Date(r.last).toLocaleString()) + '"' : '') + '>' + (r.last ? esc(ago(r.last)) : '–') + '</span></li>';
   }

@@ -773,7 +773,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     if (body.filter && typeof body.filter === 'object') picked = (await peopleFit(r, st, body.filter, now)).list.map(x => x.o);
     else { const want = new Set((Array.isArray(body.people) ? body.people : []).slice(0, 20000).map(h => low(String(h).replace(/^@/, '')))); picked = [...st.objs.values()].filter(o => PEOPLE.includes(o.kind) && want.has(low(o.handle))); }
     picked = picked.filter(o => ENROLLED.includes(o.kind));
-    if (!picked.length) throw new Say(Sx('SayNoneOfThoseIsATeamUserHomeOwnerOrVendorYouRe41eb', "None of those is a team user, home owner or vendor you read"));
+    if (!picked.length) throw new Say(Sx('SayNoneOfThoseIsAStaffMemberHomeOwnerOrVendorYo6ku0', "None of those is a staff member, home owner or vendor you read"));
     const mine = on ? [] : (await q(`SELECT id FROM mench.links WHERE user_in = $1 AND creator = $2 AND type = $3 AND user_out = ANY($4::bigint[]) AND ${LIVE('mench.links')}`, [id, me.id, INCLUDE, picked.map(o => o.id)])).map(x => N(x.id));
     const rows = on ? picked.filter(o => !now.has(o.id)).map(o => ({ t: INCLUDE, a: id, b: o.id })) : [...new Set([...picked.flatMap(o => (now.get(o.id) || { links: [] }).links), ...mine])].map(d => ({ t: VOID, d }));
     if (!rows.length) return { ok: true, changed: 0, on };

@@ -905,10 +905,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (body.due && !lines.some(lineFor(dueH))) add('@' + dueH + ' ' + dayOf(body.due, 'due'));
     // its workspace: any it names is one of the author's own, and when it names none it is in the one it was written in
     const said = handlesIn(lines.join('\n')), inText = [...said].filter(h => byHandle.has(h));
-    if (!parent) for (const h of inText) if (!usable(byHandle.get(h))) throw new Say(Sx('SayIsNotAProjectOfYours9b5f', "@{} is not a project of yours", (byHandle.get(h).handle)));
+    if (!parent) for (const h of inText) if (!usable(byHandle.get(h))) throw new Say(Sx('SayIsNotATeamOfYours7fgj', "@{} is not a team of yours", (byHandle.get(h).handle)));
     if (!inText.length && body.workspace) {
       const w = byHandle.get(handleOf(body.workspace).toLowerCase());
-      if (!usable(w)) throw new Say(Sx('SayIsNotAProjectOfYours9b5f', "@{} is not a project of yours", handleOf(body.workspace)));
+      if (!usable(w)) throw new Say(Sx('SayIsNotATeamOfYours7fgj', "@{} is not a team of yours", handleOf(body.workspace)));
       add(mark + w.handle);
     }
     if (priv) {
@@ -1033,7 +1033,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!(me.admin && body.bio && /^Monday board \d+$/.test(body.bio)) && !allowed('made', me.id, 200)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
     const k = await ready();
     const name = oneLine(body.name, 80);
-    if (name.length < 2) throw new Say(Sx('SayNameTheProject', "Name the project"));
+    if (name.length < 2) throw new Say(Sx('SayNameTheTeam', "Name the team"));
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
     try {
       await client.query('BEGIN');
@@ -1075,7 +1075,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       await client.query('SELECT pg_advisory_xact_lock(64167)');
       const [w] = await run(`SELECT u.id, u.handle, u.creator FROM mench.users u JOIN mench.links g ON g.user_out = u.id AND g.type = $2 AND g.user_in = $3 AND g.post_in IS NULL AND g.post_out IS NULL
         WHERE lower(u.handle) = lower($1)`, [handleOf(body.workspace), INCLUDE, k.workspace]);
-      if (!w) throw new Say(Sx('SayIsNotAProject4htp', "@{} is not a project", handleOf(body.workspace)));
+      if (!w) throw new Say(Sx('SayIsNotATeam2zk5', "@{} is not a team", handleOf(body.workspace)));
       if (N(w.creator) !== me.id && !me.admin) throw new Refuse(Sx('SayOnlyTheMakerOfAddsAndRemovesItsMembers2ixw', "Only the maker of @{} adds and removes its members", w.handle));
       const [u] = await run(`SELECT u.id, u.handle FROM mench.users u WHERE lower(u.handle) = lower($1)
         AND EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $2 AND a.user_in = ANY($3::bigint[]) AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)`, [handleOf(body.handle), INCLUDE, await members()]);
@@ -1083,7 +1083,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const had = await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, w.id, u.id]);
       let chains = 0;
       if (body.remove) {
-        if (N(u.id) === N(w.creator)) throw new Say(Sx('SayTheMakerOfAProjectStaysInIt', "The maker of a project stays in it"));
+        if (N(u.id) === N(w.creator)) throw new Say(Sx('SayTheMakerOfATeamStaysInIt', "The maker of a team stays in it"));
         for (const h of had) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, h.id]); chains++; }
       } else if (!had.length) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6)`, [site.id, me.id, INCLUDE, w.id, u.id, await social.nextNum(run, w.id)]); chains++; }
       await client.query('COMMIT');
@@ -1114,7 +1114,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (['start', 'due', 'workspace', 'addStep', 'title'].some(f => body[f] !== undefined)) {
       const stand = await standing(q, me, post, k);
       if (body.title !== undefined && !stand.may.edit) throw new Refuse(Sx('SayOnlyItsCreatorAndItsAdminsChangeItsTitle', "Only its creator and its admins change its title"));
-      if (stand.kept) throw new Say(Sx('SayThisTaskIsKeptByTheConnectionThatBroughtItIn8712', "This task is kept by the connection that brought it in: its dates, its project and its steps are changed where it came from"));
+      if (stand.kept) throw new Say(Sx('SayThisTaskIsKeptByTheConnectionThatBroughtItIn4nm7', "This task is kept by the connection that brought it in: its dates, its team and its steps are changed where it came from"));
       if (!stand.may.set) throw stand.who.length ? new Refuse(Sx('SayOnlyThePeopleThisTaskIsGivenToAndItsCreatorC2c6t', "Only the people this task is given to, and its creator, change it")) : await notYours(q, stand, Sx('SayChangeIt63cy', "change it"));
       const src = await read(site, post.hashtag, me);
       if (!src) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
@@ -1136,7 +1136,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       if (body.due !== undefined) setField(k.due, dayOf(body.due, 'due'), k.start && lineOf(k.start) >= 0 ? k.start : k.todo);
       if (body.workspace !== undefined) {
         const spaces = await workspaces(q, me, k), byHandle = new Map([...spaces.values()].map(w => [w.handle.toLowerCase(), w])), want = handleOf(body.workspace).toLowerCase(), w = byHandle.get(want);
-        if (want && (!w || !(w.mine || w.member || w.follows))) throw new Say(Sx('SayIsNotAProjectOfYours9b5f', "@{} is not a project of yours", handleOf(body.workspace)));
+        if (want && (!w || !(w.mine || w.member || w.follows))) throw new Say(Sx('SayIsNotATeamOfYours7fgj', "@{} is not a team of yours", handleOf(body.workspace)));
         lines = lines.filter(l => { const r = refOf(l); return !(r && byHandle.has(r.handle) && MARKS.includes(r.mark)); });
         const still = [...byHandle.keys()].find(h => named(lines.join('\n'), h));
         if (still && still !== want) throw new Say(Sx('SayIsNamedInTheWordsOfTheTaskItselfOpenEditToTa8x7j', "@{} is named in the words of the task itself. Open Edit to take it out", (byHandle.get(still).handle)));
@@ -1193,7 +1193,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       if (asked.length === nowH.length && asked.every(h => nowH.includes(h))) { await client.query('ROLLBACK'); return { ok: true, hashtag: post.hashtag, chains: 0, people: now.map(u => u.handle) }; }
       const self = !stand.who.length && asked.length === 1 && asked[0] === mine && stand.may.pick;
       if (!stand.may.give && !self) throw stand.who.length ? await notYours(run, stand, Sx('SayChangeWhoItIsGivenTo0f2s', "change who it is given to"))
-        : new Refuse(Sx('SayOnlyThePeopleOfItsProjectTakeThisTask', "Only the people of its project take this task"));
+        : new Refuse(Sx('SayOnlyTheMembersOfItsTeamTakeThisTask', "Only the members of its team take this task"));
       // a super admin who may only as one: whoever they add is one of the people of its task group (placed under it, or its maker)
       const added = asked.filter(h => !nowH.includes(h));
       if (stand.may.group && added.length) {
@@ -1204,7 +1204,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
           const inIt = new Set((await run(`SELECT lower(u.handle) AS h FROM mench.users u WHERE u.id = ANY($3::bigint[])
             OR u.id IN (SELECT m.user_out FROM mench.links m WHERE m.type = $1 AND m.user_in = ANY($2::bigint[]) AND m.post_in IS NULL AND m.post_out IS NULL)`, [INCLUDE, groups.map(g => g.id), groups.map(g => g.creator)])).map(r => r.h));
           const out = added.find(h => !inIt.has(h));
-          if (out) { const [u] = await run(`SELECT handle FROM mench.users WHERE lower(handle) = $1`, [out]); throw new Say(Sx('SayIsNotOneOfThePeopleOfItsTaskGroup2v4g', "@{} is not one of the people of its task group, @{}", u ? u.handle : out, groups[0].handle)); }
+          if (out) { const [u] = await run(`SELECT handle FROM mench.users WHERE lower(handle) = $1`, [out]); throw new Say(Sx('SayIsNotOneOfThePeopleOfItsTeam5oah', "@{} is not one of the people of its team, @{}", u ? u.handle : out, groups[0].handle)); }
         }
       }
       const found = asked.length ? await run(`SELECT u.id, u.handle FROM mench.users u WHERE lower(u.handle) = ANY($1) AND ${MEMBER}`, [asked]) : [];
@@ -1293,7 +1293,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!allowed('set', me.id, 900)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const k = await ready();
     const [w] = await q(`SELECT u.id, u.handle, u.name, u.cover, u.bio, u.creator, u.version FROM mench.users u JOIN mench.links l ON l.user_out = u.id AND l.user_in = $2 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL WHERE lower(u.handle) = lower($1) LIMIT 1`, [handleOf(body.workspace), k.workspace, INCLUDE]);
-    if (!w) throw new Say(Sx('SayThatIsNotAProject', "That is not a project"));
+    if (!w) throw new Say(Sx('SayThatIsNotATeam', "That is not a team"));
     if (N(w.creator) !== me.id && !me.admin) throw new Refuse(Sx('SayOnlyTheMemberWhoMadeChangesIt9h26', "Only the member who made {} changes it", w.name));
     if (verb === 'duplicate') {
       const made = await newWorkspace(site, me, { name: String(w.name).slice(0, 74) + ' copy', cover: w.cover || '', bio: String(w.bio || '').split('\n').slice(0, 20).join('\n') });
@@ -1306,7 +1306,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
           await client.query('COMMIT'); } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); } }
       return { ok: true, handle: made.handle, chains };
     }
-    if (!['archive', 'unarchive', 'delete'].includes(verb)) throw new Say(Sx('SayThatIsNotSomethingAProjectDoes', "That is not something a project does"));
+    if (!['archive', 'unarchive', 'delete'].includes(verb)) throw new Say(Sx('SayThatIsNotSomethingATeamDoes', "That is not something a team does"));
     if (verb !== 'delete' && !k.archive) throw new Say(Sx('SayArchivingIsBeingPreparedTryAgainInAMinute117y', "Archiving is being prepared. Try again in a minute"));
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
     try {

@@ -13,8 +13,8 @@
     if (!r.ready) return appHead('Skill') + empty(Tx('SaySkillsIsNotOnThisSiteYet', "Skills is not on this site yet"), Tx('SayItIsWrittenWhenTheServerStartsTryAgainInAMin9yhi', "It is written when the server starts. Try again in a minute."));
     sk.data = r; sk.project = r.project;
     if (r.loading) setTimeout(() => { if (route()[0] === 'skills' && !sk.busy && !sk.form) render(); }, 4000);
-    if (!r.projects.length) return appHead('Skill') + empty(Tx('SayNoProjectWithPropertiesYet', "No project with properties yet"),
-      Tx('SayASkillBelongsToAProjectWhoseConnectionsBring6yml', "A skill belongs to a project whose connections bring its listings in, and applies to the ones Genie is on for. Ask whoever runs your team to add you to it in Projects."));
+    if (!r.projects.length) return appHead('Skill') + empty(Tx('SayNoTeamWithPropertiesYet', "No team with properties yet"),
+      Tx('SayASkillBelongsToATeamWhoseConnectionsBringIts9rqy', "A skill belongs to a team whose connections bring its listings in, and applies to the ones Genie is on for. Ask whoever runs this team to add you to it in Teams."));
     if (sk.prop && !r.listings.some(l => l.h === sk.prop)) sk.prop = '';
     sk.only = sk.only.filter(h => r.listings.some(l => l.h === h));
     const add = r.can.add ? '<button class="btn small" type="button" data-sknew>' + icon('plus') + ' ' + Hx('SayNewSkill', "New skill") + '</button>' : '';
@@ -24,7 +24,7 @@
   const skTitle = h => { const l = sk.data && sk.data.listings.find(x => x.h === h); return l ? l.t : ''; };
   function skBar(r) {
     return '<div class="skbar">'
-      + (r.projects.length > 1 ? '<select class="field skproj" data-skproj aria-label="' + Hx('SayProject', "Project") + '">' + r.projects.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.project ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '')
+      + (r.projects.length > 1 ? '<select class="field skproj" data-skproj aria-label="' + Hx('SayTeam', "Team") + '">' + r.projects.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.project ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '')
       + '<div class="excombo skfind">' + icon('search') + '<input class="field" id="skq" type="search" autocomplete="off" value="' + esc(sk.q) + '" placeholder="' + Hx('SaySearchTheSkills', "Search the skills") + '" aria-label="' + Hx('SaySearchTheSkills', "Search the skills") + '"></div>'
       + (r.listings.length ? '<select class="field skprop" data-skprop aria-label="' + Hx('SayProperty', "Property") + '"><option value="">' + Hx('SayEveryProperty', "Every property") + '</option>' + r.listings.map(l => '<option value="' + esc(l.h) + '"' + (l.h === sk.prop ? ' selected' : '') + '>' + esc((l.parent && !l.multi ? l.parent + ' · ' : '') + l.t) + '</option>').join('') + '</select>' : '')
       + '</div>';
@@ -39,7 +39,7 @@
     const shown = skShown(r), brought = r.skills.filter(s => s.by.connection).length, written = r.skills.length - brought;
     const sum = '<p class="sksum"><span>' + (r.skills.length === 1 ? Hx('Say1Skill5q76', "1 skill") : Hx('SaySkills1hvu', "{} skills", n(r.skills.length))) + '</span>'
       + (written ? '<span>' + Hx('SayWrittenHere2baz', "{} written here", n(written)) + '</span>' : '') + (brought ? '<span>' + Hx('SayBroughtInByAConnection775v', "{} brought in by a connection", n(brought)) + '</span>' : '')
-      + (r.loading ? '<span>' + Hx('SayYourListingsAreBeingRead4hhx', "Your listings are being read…") + '</span>' : r.listings.length === 1 ? '<span>' + Hx('SayGenieIsOnFor1PropertyInThisProject39ni', "Genie is on for 1 property in this project") + '</span>' : '<span>' + Hx('SayGenieIsOnForPropertiesInThisProject0e8y', "Genie is on for {} properties in this project", n(r.listings.length)) + '</span>')
+      + (r.loading ? '<span>' + Hx('SayYourListingsAreBeingRead4hhx', "Your listings are being read…") + '</span>' : r.listings.length === 1 ? '<span>' + Hx('SayGenieIsOnFor1PropertyInThisTeam7ceo', "Genie is on for 1 property in this team") + '</span>' : '<span>' + Hx('SayGenieIsOnForPropertiesInThisTeam4ovp', "Genie is on for {} properties in this team", n(r.listings.length)) + '</span>')
       + (shown.length !== r.skills.length ? '<span>' + Hx('SayShown68e3', "{} shown", n(shown.length)) + '</span>' : '') + '</p>';
     if (!r.skills.length) return sum + '<div class="empty"><b>' + Hx('SayNoSkillYet', "No skill yet") + '</b><span>' + Hx('SayASkillIsAPostThatReferencesItsFirstLineTheNa032x', "A skill is a post that references @{}: its first line the name, then when it applies, an empty line, and what Genie says or does.", esc(r.kind.handle)) + '</span>' + (r.can.add ? ' <span>' + Hx('SayAddTheFirstOneWithNewSkill85of', "Add the first one with New skill.") + '</span>' : '') + '</div>';
     if (!shown.length) return sum + '<p class="pad dim">' + Hx('SayNoSkillFits5dii', "No skill fits.") + '</p>';
@@ -57,8 +57,8 @@
       : (s.listings || []).length === 1 ? '<i class="skchip">' + esc(skTitle(s.listings[0]) || Tx('SayOneProperty', "One property")) + '</i>'
       : (s.listings || []).length ? '<i class="skchip" title="' + esc(s.listings.map(skTitle).filter(Boolean).join(', ')) + '">' + Hx('SayProperties8ouj', "{} properties", n(s.listings.length)) + '</i>' : '';
     const from = s.by.connection ? '<i class="skchip soft">' + esc([s.by.connection, s.by.folder].filter(Boolean).join(' · ')) + '</i>' : '';
-    const flags = (s.off ? '<i class="skchip warn" title="' + Hx('SayItNamesAPropertyGenieIsNotOnForInThisProject5knm', "It names a property Genie is not on for in this project") + '">' + (s.off === 1 ? Hx('Say1PropertyWithoutGenie9cy2', "1 property without Genie") : Hx('SayPropertiesWithoutGenie0x07', "{} properties without Genie", n(s.off))) + '</i>' : '')
-      + (s.waits ? '<i class="skchip warn" title="' + Hx('SayGenieAnswersByTheSkillsOfWhoeverRunsTheProje1ea9', "Genie answers by the skills of whoever runs the project") + '">' + Hx('SayNotInForce', "Not in force") + '</i>' : '');
+    const flags = (s.off ? '<i class="skchip warn" title="' + Hx('SayItNamesAPropertyGenieIsNotOnForInThisTeam7pvf', "It names a property Genie is not on for in this team") + '">' + (s.off === 1 ? Hx('Say1PropertyWithoutGenie9cy2', "1 property without Genie") : Hx('SayPropertiesWithoutGenie0x07', "{} properties without Genie", n(s.off))) + '</i>' : '')
+      + (s.waits ? '<i class="skchip warn" title="' + Hx('SayGenieAnswersByTheSkillsOfWhoeverRunsTheTeam', "Genie answers by the skills of whoever runs the team") + '">' + Hx('SayNotInForce', "Not in force") + '</i>' : '');
     const first = (s.how || '').replace(/\s+/g, ' ').trim().slice(0, 220);      // the start of what it says, on one line
     return '<li class="skrow' + (open ? ' open' : '') + '" style="--skd:' + depth + '" data-skrow="' + esc(s.tag) + '">'
       + '<button type="button" class="skhead" data-sktoggle="' + esc(s.tag) + '" aria-expanded="' + open + '"><span class="skname"><b>' + esc(s.name || '#' + s.tag) + '</b>' + where + from + flags + '</span>'

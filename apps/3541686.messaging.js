@@ -336,7 +336,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     person(me);
     const { conn, own } = await pms.mine(me, body.connection), driver = wiredOf(conn), number = String(body.number || '').replace(/\s+/g, ''), what = String(body.what || ''), on = body.on !== false;
     if (!driver) throw new Say(Sx('SayThisConnectionHasNoPhoneNumbers', "This connection has no phone numbers"));
-    if (!conn.company) throw new Say(Sx('SayChooseTheProjectThisConnectionImportsForFirs1num', "Choose the project this connection imports for first"));
+    if (!conn.company) throw new Say(Sx('SayChooseTheTeamThisConnectionImportsForFirst', "Choose the team this connection imports for first"));
     if (!within(switched, me.id, 60)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     if (on) {
       const kind = threadKind(driver), said = await pms.permOf(conn.id, kind);

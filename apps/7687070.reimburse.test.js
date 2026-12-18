@@ -75,7 +75,7 @@ t('an amount is a number above 0, and no larger than Payroll takes', async () =>
   for (const amount of ['', '0', '-5', 'lots', String(MOST + 1)]) await refused(app().a.add('site', ME, { ...good, amount }), /amount/i);
   assert.strictEqual((await app().a.add('site', ME, { ...good, amount: '$1,250.00' })).amount, 1250);
 });
-t('the property is one of the listings Genie is on for in that project', async () => {
+t('the property is one of the listings Genie is on for in that team', async () => {
   await refused(app().a.add('site', ME, { ...good, listing: 'SomeoneElsesListing' }), /property/);
   await refused(app({ listings: null }).a.add('site', ME, good), /being read/);
 });

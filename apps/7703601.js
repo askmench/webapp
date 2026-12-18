@@ -225,7 +225,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
     if (!f) throw new Say(Sx('SaySupplyOrdersIsNotReadyOnThisSiteYet19jc', "Supply Orders is not ready on this site yet"));
     const projects = await projectsOf(me), want = String(body.project || '').replace(/^@/, '').toLowerCase();
     const p = projects.find(x => x.handle.toLowerCase() === want);
-    if (!p) throw new Say(Sx('SayChooseAProjectOfYours', "Choose a project of yours"));
+    if (!p) throw new Say(Sx('SayChooseATeamOfYours', "Choose a team of yours"));
     const list = await portfolio.genieChoices(me, p.conns, { next: true });
     if (list === null) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
     const lh = String(body.listing || '').replace(/^@/, '').toLowerCase(), l = (list.rows || []).find(x => x.h.toLowerCase() === lh);

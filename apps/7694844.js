@@ -99,7 +99,7 @@ module.exports = ({ pool, q, pub, manage, ai, projects = async () => [], LIMITS 
     if (kind === 'me') return { kind, limits: [me.id], names: [] };
     if (kind === 'everyone') return { kind, limits: [], names: [] };
     if (kind === 'project') { const mine = await projects(me), p = mine.find(x => String(x.handle).toLowerCase() === String(to.project || '').replace(/^@/, '').toLowerCase());
-      if (!p) throw new Say(Sx('SayChooseOneOfYourProjects', "Choose one of your projects")); return { kind, limits: [N(p.id)], names: [p.name] }; }
+      if (!p) throw new Say(Sx('SayChooseOneOfYourTeams', "Choose one of your teams")); return { kind, limits: [N(p.id)], names: [p.name] }; }
     const typed = [...new Set((Array.isArray(to.people) ? to.people : String(to.people || '').split(/[\s,;]+/)).map(h => String(h).trim().replace(/^@/, '').toLowerCase()).filter(Boolean))];
     if (!typed.length) throw new Say(Sx('SayNameThePeopleToShareItWithByTheirHandles7lzu', "Name the people to share it with, by their @handles"));
     if (typed.length > MOST.people) throw new Say(Sx('SayPeopleAtTheMost1cj0', "{} people at the most", MOST.people));

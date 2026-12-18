@@ -113,7 +113,7 @@ test('shared keys: who an answer is billed to is a list of lists, and a workspac
   for (const l of ['workspace', 'Listings', 'HomeOwners']) assert.ok(spec.place.some(p => p[0] === 'AIBilledTo' && p[1] === l), l + ' is a list costs are split by');
   for (const parent of [DYNAMIC_USERS, 'AIHarness', 'AIGuardrails']) assert.ok(spec.place.some(p => p[0] === parent && p[1] === 'workspace'), 'a workspace takes ' + parent);
   assert.strictEqual(harness.BORN.billedTo, 'aibilledto');
-  assert.strictEqual(harness.sharedSpentSays('@Clean Vancouver', { spent: { day: 2.61 }, caps: { day: 2.5 }, which: 'day' }), "Not asked: Clean Vancouver has spent its AI budget, US$2.61 of US$2.50 in the last 24 hours. Its maker sets it in the workspace's profile.");
+  assert.strictEqual(harness.sharedSpentSays('@Clean Vancouver', { spent: { day: 2.61 }, caps: { day: 2.5 }, which: 'day' }), "Not asked: Clean Vancouver has spent its AI budget, US$2.61 of US$2.50 in the last 24 hours. Its maker sets it in the team's profile.");
   assert.strictEqual(harness.sharedOwnerSays('Clean Vancouver'), 'Not asked: the member whose key Clean Vancouver shares has spent their own AI budget.');
 });
 test('a workflow is an AI app beside the team, a run of one a hidden view, and both say what they did', () => {
