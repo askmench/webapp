@@ -13,6 +13,9 @@
     // is chosen: what the choice leaves aside is light gray (or left out, as the member's settings say). The number on each
     // choice is how many events it holds; Upcoming's is the number beside Calendar in the left menu.
     const show = ['past', 'all'].includes(sp.get('show')) ? sp.get('show') : 'upcoming';
+    // only the member's tasks (Calendar at the foot of Tasks' list, @TaskCalendar; Shervin, 18 December 2026, 11:11 am): the
+    // choice stays as they move through the days, and Upcoming then says the number Tasks showed beside it
+    const only = sp.get('only') === 'tasks' ? 'tasks' : '';
     // the member's settings come with the events; the first time, the view they open on is asked for first
     let set = cal.set || { weekStart: 0, opens: 'month', hour12: true, weekends: true, dayFrom: 7, past: 'gray', written: true, weekNumbers: false, chosen: {} };
     const view = ['month', 'week', 'day'].includes(sp.get('v')) ? sp.get('v') : set.opens;
@@ -22,7 +25,7 @@
     const f = dayAt(focus), first = new Date(f.getFullYear(), f.getMonth(), 1);
     const from = view === 'month' ? weekOf(ymd(first)) : view === 'week' ? weekOf(focus) : focus;
     const count = view === 'month' ? 42 : view === 'week' ? 7 : 1, to = shift(from, count - 1);
-    const r = await get('/api/calendar?from=' + from + '&to=' + to + '&show=' + show + '&today=' + today + '&mark=1');
+    const r = await get('/api/calendar?from=' + from + '&to=' + to + '&show=' + show + '&today=' + today + '&mark=1' + (only ? '&only=' + only : ''));
     if (!r || !r.items) return appHead('calendar') + empty(Tx('SayTheCalendarCouldNotBeRead', "The calendar could not be read"), (r && r.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     // the member's own settings: read again only when they change the days asked for (the day weeks start on, or the view it opens on)
     if (r.settings && JSON.stringify(r.settings) !== JSON.stringify(set)) { const again = r.settings.weekStart !== set.weekStart || (!sp.get('v') && r.settings.opens !== view); cal.set = set = r.settings; if (again) return views.calendar(); }
@@ -34,7 +37,7 @@
     for (const v of byDay.values()) v.dates.sort((a, b) => (a.time || '').localeCompare(b.time || '') || (a.over - b.over));
     const pick = view === 'month' ? (/^\d{4}-\d{2}-\d{2}$/.test(sp.get('d') || '') ? sp.get('d') : focus) : focus;
     const at = (o = {}) => { const a = new URLSearchParams(); const v = o.v || view, d = o.d || focus, s = o.show === undefined ? show : o.show;
-      if (v !== set.opens || o.v) a.set('v', v); a.set('d', d); if (s !== 'upcoming') a.set('show', s); return urlOf('calendar') + '?' + a; };
+      if (v !== set.opens || o.v) a.set('v', v); a.set('d', d); if (s !== 'upcoming') a.set('show', s); if (only) a.set('only', only); return urlOf('calendar') + '?' + a; };
     const clock = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return set.hour12 ? ((h % 12) || 12) + (m ? ':' + pad(m) : '') + (h < 12 ? ' am' : ' pm') : pad(h) + ':' + pad(m); };
     const hourName = h => set.hour12 ? ((h % 12) || 12) + (h < 12 ? ' am' : ' pm') : pad(h) + ':00';
     const hrefOf = p => p.task ? urlOf('tasks') + '?task=' + encodeURIComponent(p.hashtag) : '/' + p.hashtag;
@@ -95,7 +98,8 @@
     const nav = '<span class="cnav"><a class="btn line small" data-keep href="' + esc(at({ d: step(-1) })) + '" aria-label="' + Hx('SayEarlier', "Earlier") + '">' + icon('chevron-left') + '</a><a class="btn line small" data-keep href="' + esc(at({ d: today })) + '">' + Hx('SayToday', "Today") + '</a><a class="btn line small" data-keep href="' + esc(at({ d: step(1) })) + '" aria-label="' + Hx('SayLater', "Later") + '">' + icon('chevron-right') + '</a>'
       + '<button type="button" class="btn line small" data-calset aria-expanded="' + !!cal.open + '" aria-label="' + esc(W('CalendarSettings')) + '" title="' + esc(W('CalendarSettings')) + '">' + icon('gear') + '</button></span>';
     if (r.multi !== undefined) cal.multi = !!r.multi;
-    return appHead('calendar', nav) + (cal.multi ? calKinds('MyCalendar') : '') + shows + (cal.open ? calSettings() : '') + '<div class="cbar"><h2 class="ctitle">' + esc(title) + '</h2>' + views_ + '</div>' + body;
+    const onlyBar = only ? '<p class="conly">' + pic('TaskCalendar', 'calendar') + '<span>' + Hx('SayOnlyYourTasks', "Only your tasks") + '</span><a data-keep href="' + esc(urlOf('calendar') + (location.search ? '?' + (a => { a.delete('only'); return a; })(new URLSearchParams(location.search)) : '')) + '">' + Hx('SayShowEverything', "Show everything") + '</a><a href="' + esc(urlOf('tasks')) + '">' + esc(W('tasks')) + '</a></p>' : '';
+    return appHead('calendar', nav) + (cal.multi ? calKinds('MyCalendar') : '') + onlyBar + shows + (cal.open ? calSettings() : '') + '<div class="cbar"><h2 class="ctitle">' + esc(title) + '</h2>' + views_ + '</div>' + body;
   };
   // the member's calendar settings: each setting under @CalendarSettings, its choices under it, in their followers' order
   const cal = { set: null, open: false, multi: false };

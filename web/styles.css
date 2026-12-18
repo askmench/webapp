@@ -3964,6 +3964,8 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .presnav .btn { display: inline-flex; align-items: center; } @media (prefers-reduced-motion: reduce) { .presbar i { transition: none; } }
 
 /* Drive as files and folders (12 December, 4:43 pm): six folders on its first page, and the way back inside one */
+.conly { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.conly > .cvi, .conly > .cve, .conly > svg { flex: none; width: 16px; height: 16px; object-fit: contain; } .conly > span { font-weight: 600; margin-right: auto; }
 .drvadd { margin-left: auto; flex: none; width: 36px; height: 36px; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; color: var(--ink); background: transparent; }
 .drvadd:hover, .drvadd:focus-visible, .drvadd[aria-expanded="true"] { background: var(--hover); outline: none; } .drvadd svg, .drvadd i { width: 16px; height: 16px; font-size: 16px; }
 .drvmenu { max-height: calc(100vh - 16px); overflow-y: auto; } .drvmenu button > svg, .drvmenu button > .cvi, .drvmenu button > .cve { flex: none; width: 18px; height: 18px; color: var(--muted); object-fit: contain; }

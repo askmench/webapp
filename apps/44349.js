@@ -42,14 +42,23 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born }) => {
         UNION SELECT l.post_in FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
           WHERE l.user_in = $1 AND l.type = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL AND ((${isOpen('$3')}) OR ${GRANTED('p', '$1')}))`;
   const DATED = `l.user_out IS NULL AND l.post_out IS NULL AND l.value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'`;
+  // Only tasks (Shervin, 18 December 2026, 11:11 am: "In the Tasks app, at the end of the list ... add another link for
+  // Calendar. That basically takes them to their Calendar view with all their future tasks that have been mapped on
+  // Calendar, showing in the counter"): `only` 'tasks' keeps the events that are tasks, the posts that reference @todo, as
+  // the calendar already marks them. The link is @TaskCalendar under @tasks; its number is this count's upcoming.
+  const ONLY = ['tasks'];
+  const taskOf = (col, at) => `EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = ${col} AND t.user_in = ${at} AND t.user_out IS NULL AND t.post_out IS NULL)`;
   // How many events the member has: all of them, those not yet over on their day, and those that are
-  async function counts(site, me, today) {
+  async function counts(site, me, today, only) {
     if (!me) return { all: 0, upcoming: 0, past: 0 };
+    only = ONLY.includes(only) ? only : '';
+    const todo = only === 'tasks' ? await born.idOf(q, 'todo') : 0;
+    if (only === 'tasks' && !todo) return { all: 0, upcoming: 0, past: 0 };
     // read from the dated links, which are few, and only then asked whether each post bears on the member: the other way
     // round every post of a member who wrote tens of thousands is looked at
     const [c] = await q(`WITH d AS (SELECT l.post_in AS id, max(left(l.value, 10)) AS last FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in IS NOT NULL AND ${DATED} GROUP BY l.post_in)
       SELECT count(*)::int AS all, count(*) FILTER (WHERE d.last >= $4)::int AS upcoming FROM d JOIN mench.posts p ON p.id = d.id
-      WHERE p.creator = $1 OR (EXISTS (SELECT 1 FROM mench.links m WHERE m.post_in = p.id AND m.user_in = $1 AND m.type = ANY($2::bigint[]) AND m.user_out IS NULL AND m.post_out IS NULL) AND ((${isOpen('$3')}) OR ${GRANTED('p', '$1')}))`, [me.id, MARKS, LIMITS, dayOf(today)]);
+      WHERE (p.creator = $1 OR (EXISTS (SELECT 1 FROM mench.links m WHERE m.post_in = p.id AND m.user_in = $1 AND m.type = ANY($2::bigint[]) AND m.user_out IS NULL AND m.post_out IS NULL) AND ((${isOpen('$3')}) OR ${GRANTED('p', '$1')})))${todo ? ' AND ' + taskOf('p.id', '$5') : ''}`, [me.id, MARKS, LIMITS, dayOf(today), ...(todo ? [todo] : [])]);
     return { all: c.all, upcoming: c.upcoming, past: c.all - c.upcoming };
   }
 
@@ -87,8 +96,9 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born }) => {
     return { ok: true, settings: await settings(me) };
   }
 
-  async function range(site, me, from, to, show, today, mark) {
+  async function range(site, me, from, to, show, today, mark, only) {
     if (!me) return null;
+    only = ONLY.includes(only) ? only : '';
     show = SHOWS.includes(show) ? show : 'all'; today = dayOf(today);
     if (!DAY.test(from || '') || !DAY.test(to || '') || from > to) throw new Error('A range is two dates, the first not after the second');
     if ((new Date(to) - new Date(from)) / 86400000 > 120) throw new Error('A calendar reads at most four months at a time');
@@ -96,7 +106,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born }) => {
     const mine = MINE;
     const plain = await q(`${mine}
       SELECT l.id, l.post_in, l.value, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mine ON mine.id = l.post_in JOIN mench.users u ON u.id = l.user_in
-      WHERE l.user_out IS NULL AND l.post_out IS NULL AND l.value >= $4 AND l.value < $5 AND l.value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'`, [me.id, MARKS, LIMITS, from, to + '~']);
+      WHERE l.user_out IS NULL AND l.post_out IS NULL AND l.value >= $4 AND l.value < $5 AND l.value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'${only === 'tasks' ? ' AND ' + taskOf('l.post_in', '$6') : ''}`,
+      [me.id, MARKS, LIMITS, from, to + '~', ...(only === 'tasks' ? [todo || 0] : [])]);
     // each event's last day, read over all its dates and not only those in this range: that is what says whether it is over
     const lastOf = new Map((plain.length ? await q(`SELECT l.post_in, max(left(l.value, 10)) AS last FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = ANY($1::bigint[]) AND ${DATED} GROUP BY l.post_in`, [[...new Set(plain.map(r => N(r.post_in)))]]) : []).map(r => [N(r.post_in), r.last]));
     const overOf = r => (lastOf.get(N(r.post_in)) || '') < today;
@@ -105,7 +116,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born }) => {
     for (const r of plain) { const d = dateOf(r.value); if (d && keeps(r)) dated.push({ ...r, ...d, over: overOf(r) }); }
     // the posts they wrote in the range, by the day they were written
     // (a post that was written is in the past by what it is: not shown among the upcoming)
-    const wrote = show === 'upcoming' && !mark ? [] : await q(`SELECT p.id, c.time AS at FROM mench.posts p JOIN mench.chains c ON c.id = p.id WHERE p.creator = $1 AND c.time >= $2::date - 1 AND c.time < $3::date + 2 ORDER BY p.id DESC LIMIT 600`, [me.id, from, to]);
+    // (and none when only tasks are asked for: a post written on a day is not a task on that day)
+    const wrote = (show === 'upcoming' && !mark) || only ? [] : await q(`SELECT p.id, c.time AS at FROM mench.posts p JOIN mench.chains c ON c.id = p.id WHERE p.creator = $1 AND c.time >= $2::date - 1 AND c.time < $3::date + 2 ORDER BY p.id DESC LIMIT 600`, [me.id, from, to]);
     const ids = [...new Set([...dated.map(r => N(r.post_in)), ...wrote.map(r => N(r.id))])];
     const cards = new Map((ids.length ? await present(await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($1::bigint[])`, [ids])) : []).map(c => [N(c.id), c]));
     const tasky = new Set(todo && ids.length ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = $2 AND user_out IS NULL AND post_out IS NULL`, [ids, todo])).map(r => N(r.post_in)) : []);
@@ -113,7 +125,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born }) => {
     const items = [];
     for (const r of dated) { const post = postOf(r.post_in); if (post) items.push({ kind: 'date', date: r.date, time: r.time, field: { handle: r.handle, name: r.name || r.handle, cover: r.cover }, post, over: r.over }); }
     for (const r of wrote) { const post = postOf(r.id), at = new Date(r.at); if (post) items.push({ kind: 'posted', at: at.toISOString(), post, over: true }); }
-    return { from, to, show, today, counts: await counts(site, me, today), items, ...(mark ? { marked: true, settings: await settings(me) } : {}) };
+    return { from, to, show, today, ...(only ? { only } : {}), counts: await counts(site, me, today, only), items, ...(mark ? { marked: true, settings: await settings(me) } : {}) };
   }
   return { range, counts, settings, choose, SETTINGS };
 };

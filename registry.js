@@ -189,6 +189,8 @@ const USAGE = [
   // and listed here for the people of its workspace to take. Tasks written before this user was keep the people they named.
   { handle: 'UnassignedTasks', name: 'Unassigned', cover: 'far fa-hand', by: 'Shervin', bio: 'The tasks nobody has taken yet. A task is given to the members it names with _@; one that names none waits here for someone in its workspace to assign it to themselves.', under: [['tasks', 4]] },
   { handle: 'ArchivedTasks', name: 'Archived', cover: 'far fa-box-archive', by: 'Shervin', bio: 'Tasks put away: no longer in TODO or DONE. A link of this type, from the member who put the task away, at the task; taken back, it is voided.', under: [['tasks', 3], ['Views', 25]] },
+  // Shervin, 18 December 2026, 11:11 am: "at the end of the list (To Do, Done, Archived, Unassigned), add another link for Calendar"
+  { handle: 'TaskCalendar', name: 'Calendar', cover: 'far fa-calendar', by: 'Shervin', bio: 'Your tasks still to come on your calendar: Calendar with only the tasks that bear on you and carry a date. Its number is how many of them are not over yet.', under: [['tasks', 5]] },
   { handle: 'Translation', name: 'Translation', cover: 'far fa-language',
     bio: 'A post put into another language by an AI, with the key of the member who asked for it. It replies to the post it translates and references this user; its own language is referenced as on any post.' },
   { handle: 'InputPrice', name: 'Input Price', cover: 'far fa-tag',
