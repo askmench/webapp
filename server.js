@@ -653,7 +653,7 @@ async function vaultDo(site, me, body = {}) {
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
 }
 // Every credential of a member, opened, for the server alone: Mench for Chrome asks whether what was just typed into a site
-// is kept already, changed or new (browserext.js check), and is told only that. Never sent to a page or a browser.
+// is kept already, changed or new (apps/7722704.js check), and is told only that. Never sent to a page or a browser.
 async function vaultEntries(me) {
   const { type, root } = await vaultFor(me), out = [];
   for (const r of await vaultRows(q, type, me)) try { const e = vault.open(root, me.id, r.value); out.push({ id: String(r.id), title: e.title, url: e.url, username: e.username, password: e.password }); } catch (e) { /* one that cannot be opened is no match */ }
@@ -6561,9 +6561,9 @@ async function connectAsk(req, site, me, word) {
   const mine = (await keyList(me)).keys.filter(k => k.via === 'agent').length, scopes = (await agents.scopes()).filter(s => a.scopes.includes(s.key));
   return { ok: true, name: a.client.name, known: a.client.document, agent: await agents.agentOf(a.back.uri), back: { host: a.back.host, local: a.back.loop }, scopes, left: a.left, address: oauth.resourceOf(whereOf(req)), full: mine >= agentsOf.MOST, most: agentsOf.MOST };
 }
-// Mench for Chrome (Shervin, 14 December 2026, 5:18 pm; browserext.js, extension/): a browser connected by its member, the
+// Mench for Chrome (Shervin, 14 December 2026, 5:18 pm; apps/7722704.js, extension/): a browser connected by its member, the
 // vault through it, and a page snapped to see what Mench holds that it speaks of
-const browserExt = require('./browserext')({ q, pool, pub, born, siteKey, reader, api, freeHandle, apiMay,
+const browserExt = require('./apps/7722704')({ q, pool, pub, born, siteKey, reader, api, freeHandle, apiMay,
   keys: () => keys(),
   vault: { list: me => vaultList(me), act: (site, me, body) => vaultDo(site, me, body), entries: me => vaultEntries(me) },
   enterApp: async () => applayer.enter(await appDir.find('ChromeExtension').catch(() => 0)),
@@ -6677,7 +6677,7 @@ http.createServer(async (req, res) => {
       res.writeHead(302, { location: (plain ? 'http://' : 'https://') + to + '/auth?ticket=' + ticket + '&state=' + st, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
       return res.end();
     }
-    // Mench for Chrome (browserext.js): the extension as a zip, at its app's address, to install
+    // Mench for Chrome (apps/7722704.js): the extension as a zip, at its app's address, to install
     if (pool && req.method === 'GET' && url.toLowerCase() === (await pathOf('ChromeExtension')) + '/download') {
       const z = browserExt.download(cameAt(req));
       res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="' + z.name + '"', 'content-length': z.data.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
@@ -6703,7 +6703,7 @@ http.createServer(async (req, res) => {
       // is the window's), or its address does; a request made with a key is the API's, or the app its ticket carries. It is
       // a note on what gets written, never a permission: what the member may do is decided below as it always was.
       applayer.enter(viaKey ? req.menchApp || await appDir.find('API').catch(() => 0) : await appDir.ofRequest(req, PAGE_APPS).catch(() => 0));
-      if (url.startsWith('/api/ext/')) return browserExt.handle(req, res, site, me, url, u, { json, readJson });      // Mench for Chrome: a browser's own key, or the site's cookie on the app's page (browserext.js)
+      if (url.startsWith('/api/ext/')) return browserExt.handle(req, res, site, me, url, u, { json, readJson });      // Mench for Chrome: a browser's own key, or the site's cookie on the app's page (apps/7722704.js)
       if (req.method === 'POST' && url === '/api/media') {                             // a photo or a video: the file itself is the body of the request
         const refuse = (code, error) => { req.resume(); return json(res, code, { ok: false, error }); };
         if (req.headers['x-mench'] !== 'upload' || req.headers['sec-fetch-site'] === 'cross-site') return refuse(400, Sx('SaySendTheFileFromThisSite', "Send the file from this site"));

@@ -4,7 +4,7 @@
 export const VERSION = chrome.runtime.getManifest().version;
 
 // Which site an address is: its host without www., and the name a person signs in to (example.co.uk, not shop.example.co.uk).
-// The same rule as the server's (browserext.js siteOf).
+// The same rule as the server's (apps/7722704.js siteOf).
 const SECOND = new Set(['co', 'com', 'net', 'org', 'gov', 'edu', 'ac', 'or', 'ne', 'go', 'gob', 'nic', 'mil', 'ltd', 'plc', 'sch', 'nom', 'gen', 'biz', 'info', 'id']);
 export function siteOf(address) {
   let s = String(address || '').trim(); if (!s) return null;

@@ -34,7 +34,7 @@ const fine = w => w.length >= 3 && w.length <= 32 && !STOP.has(w) && !/^\d+$/.te
 const sentencesOf = s => String(s || '').split(/(?<=[.!?…])\s+(?=[\p{Lu}\p{N}"“‘(])/u).map(x => x.trim()).filter(Boolean);
 const JUNK = /cookie|subscribe|sign up|log in|newsletter|all rights reserved|javascript|advertis|click here|terms of (use|service)|privacy policy|your browser|accept all/i;
 
-// the address a page or a link is kept by: no fragment, no tracking words (as the server keeps it: browserext.js canonical)
+// the address a page or a link is kept by: no fragment, no tracking words (as the server keeps it: apps/7722704.js canonical)
 export function canonical(address) {
   let u; try { u = new URL(String(address || '').trim()); } catch (e) { return ''; }
   if (!/^https?:$/.test(u.protocol) || !u.hostname || u.username || u.password) return '';

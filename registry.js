@@ -889,7 +889,7 @@ WANT.push({ handle: 'MergeUsers', name: 'Merge', cover: 'far fa-code-merge', by:
   bio: 'Merges this user into another one you type in: every link, post and user it has moves to that user, which keeps the details you choose, and this one ends. Its handle leads there from then on. For administrators.', under: [12887] });
 WANT.push({ handle: 'MergedInto', name: 'Merged Into', cover: 'far fa-code-merge', by: 'Shervin',
   bio: 'The type of a merge: a link from a user to the user it was merged into, which voids the first one. From then on everything the first user wrote reads as written by the second, and every link that named it names the second.' });
-// Mench for Chrome (Shervin, 14 December 2026, 5:18 pm; browserext.js, extension/): the app whose page hands out the
+// Mench for Chrome (Shervin, 14 December 2026, 5:18 pm; apps/7722704.js, extension/): the app whose page hands out the
 // extension and connects a browser to its member; the list a browser connection is a link of (a fingerprint of its key, a
 // private value, as an API key's); and the list every page brought on as a source is placed under.
 WANT.push(

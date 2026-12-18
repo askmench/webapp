@@ -1,4 +1,4 @@
-  /* Mench for Chrome (Shervin, 14 December 2026, 5:18 pm; browserext.js, extension/). The app's page hands out the
+  /* Mench for Chrome (Shervin, 14 December 2026, 5:18 pm; apps/7722704.js, extension/). The app's page hands out the
      extension, says how to install it, lists the browsers a member connected (each disconnected, asked first), and is where
      a browser is connected: the extension opens it with a word of its own (?pair=), the member presses Connect, and the key
      made for that browser is handed to the extension through the page itself (window.postMessage, answered by the

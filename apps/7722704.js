@@ -7,7 +7,8 @@
 // protocol: when they click on that button, it would open up a page that would start searching on all the references and
 // try to cross-reference with the Mench users and posts".
 //
-// The extension itself is in extension/; this is the server's half of it.
+// The extension itself is in extension/ at the root of the repository; this is the server's half of it (apps/7722704.js,
+// @ChromeExtension, born as such: until 18 December 2026 browserext.js).
 //
 //   a browser connection   A member signed in on the site presses Connect on the app's page (/chromeextension), which the
 //                          extension opened with a word of its own (?pair=); the page hands the browser a key of its own
@@ -22,7 +23,7 @@
 //   a page                 The search the site has, for the words a page is about, and the page itself as a source: a user
 //                          under @WebPages whose description opens with the page's address, written once per address.
 const crypto = require('crypto'), fs = require('fs'), path = require('path'), zlib = require('zlib');
-const Sx = require('./say');
+const Sx = require('../say');
 
 const TOKEN = /^menchx_[A-Za-z0-9_-]{43}$/, MOST = 10;                 // a member's browser connections at once
 const SOURCES_AN_HOUR = 120, CHECKS_AN_HOUR = 240, SEARCHES_A_MINUTE = 240, REFS_AT_ONCE = 20;
@@ -80,7 +81,7 @@ function zip(files) {                                    // [{ name, data: Buffe
   end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10); end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(at, 16);
   return Buffer.concat([...locals, dir, end]);
 }
-const FOLDER = path.join(__dirname, 'extension'), ZIP_NAME = 'mench-for-chrome';
+const FOLDER = path.join(__dirname, '..', 'extension'), ZIP_NAME = 'mench-for-chrome';
 function extensionFiles(dir = FOLDER, base = '') {
   const out = [];
   for (const f of fs.readdirSync(dir).sort()) {

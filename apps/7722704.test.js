@@ -1,7 +1,7 @@
-// Mench for Chrome (browserext.js, extension/). Run: node browserext.test.js
+// Mench for Chrome (apps/7722704.js, extension/). Run: node apps/7722704.test.js
 'use strict';
 const assert = require('assert'), zlib = require('zlib'), fs = require('fs'), path = require('path');
-const ext = require('./browserext');
+const ext = require('./7722704'), EXT = path.join(__dirname, '..', 'extension');
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; } };
@@ -46,17 +46,17 @@ function unzip(buf) {
     const back = unzip(z), m = back.find(f => f.name === 'mench-for-chrome/manifest.json');
     assert.strictEqual(back.length, files.length + 1);
     assert.strictEqual(JSON.parse(m.data).manifest_version, 3);
-    assert.deepStrictEqual(back.find(f => f.name === 'mench-for-chrome/icons/icon128.png').data, fs.readFileSync(path.join(__dirname, 'extension/icons/icon128.png')));
+    assert.deepStrictEqual(back.find(f => f.name === 'mench-for-chrome/icons/icon128.png').data, fs.readFileSync(path.join(EXT, 'icons/icon128.png')));
   });
   await test('the extension asks only for what it uses, and runs no code it was not shipped with', () => {
-    const m = JSON.parse(fs.readFileSync(path.join(__dirname, 'extension/manifest.json'), 'utf8'));
+    const m = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
     assert.deepStrictEqual(m.permissions.sort(), ['clipboardWrite', 'contextMenus', 'scripting', 'storage']);
     assert.ok(!m.content_scripts[0].all_frames, 'only the page itself, never a frame inside it');
-    for (const f of fs.readdirSync(path.join(__dirname, 'extension')).filter(f => /\.js$/.test(f))) {
-      const src = fs.readFileSync(path.join(__dirname, 'extension', f), 'utf8');
+    for (const f of fs.readdirSync(EXT).filter(f => /\.js$/.test(f))) {
+      const src = fs.readFileSync(path.join(EXT, f), 'utf8');
       assert.ok(!/\beval\(|new Function\(|innerHTML\s*=\s*[^'"`]*\bresponse\b/.test(src), f);
     }
-    const content = fs.readFileSync(path.join(__dirname, 'extension/content.js'), 'utf8');
+    const content = fs.readFileSync(path.join(EXT, 'content.js'), 'utf8');
     assert.ok(/attachShadow\(\{ mode: 'closed' \}\)/.test(content), 'what it draws in a page is closed to that page');
   });
 
@@ -75,7 +75,7 @@ function unzip(buf) {
   class Say extends Error {}
   const kept = { 1: [{ id: '7', title: 'example.com', url: 'https://example.com', username: 'ada@example.com', password: 'one' }] };
   const born = { idOf: async (_, h) => ({ browserconnections: 50, webpages: 51, auto: 0 })[h.toLowerCase()] || 0 };
-  const b = ext({ q, pool: null, pub: { Say, INCLUDE: 4230, VOID: 44395 }, born, keys: async () => ({ index: Buffer.alloc(32, 7) }), siteKey: require('./sitekey'), reader: { enterWith() {} },
+  const b = ext({ q, pool: null, pub: { Say, INCLUDE: 4230, VOID: 44395 }, born, keys: async () => ({ index: Buffer.alloc(32, 7) }), siteKey: require('../sitekey'), reader: { enterWith() {} },
     api: { search: async (site, t) => ({ users: [{ id: 9, handle: 'Found', name: 'Found ' + t, cover: '', bio: 'x\ny', posts: 2 }], posts: [] }) }, freeHandle: async () => 'X', apiMay: () => 0,
     vault: { list: async me => { if (me.id !== 1) throw new Say('The vault is for members who hold the superpower of Ideation'); return { ok: true, total: 1, rows: [] }; }, entries: async me => kept[me.id] || [], act: async () => ({ ok: true, password: 'one' }) } });
   const call = (method, url, { body, cookie, bearer, fetchSite } = {}) => new Promise(resolve => {
@@ -98,8 +98,8 @@ function unzip(buf) {
   });
   await test('anyone may ask which version the site hands out, so an older one installed is told to update', async () => {
     const v = await call('GET', '/api/ext/version'); assert.strictEqual(v.code, 200);
-    assert.strictEqual(v.data.version, JSON.parse(fs.readFileSync(path.join(__dirname, 'extension/manifest.json'), 'utf8')).version);
-    const shared = fs.readFileSync(path.join(__dirname, 'extension/shared.js'), 'utf8'), src = shared.slice(shared.indexOf('export function newer'), shared.indexOf('export async function server'));
+    assert.strictEqual(v.data.version, JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).version);
+    const shared = fs.readFileSync(path.join(EXT, 'shared.js'), 'utf8'), src = shared.slice(shared.indexOf('export function newer'), shared.indexOf('export async function server'));
     const { newer } = await import('data:text/javascript,' + encodeURIComponent(src));
     assert.ok(newer('1.0.10', '1.0.9')); assert.ok(newer('1.1', '1.0.9')); assert.ok(!newer('1.0.0', '1.0.0')); assert.ok(!newer('', '1.0.0')); assert.ok(!newer('1.0.0', '1.0.1'));
   });
@@ -126,7 +126,7 @@ function unzip(buf) {
     assert.strictEqual((await call('GET', '/api/ext/me', { bearer: token })).code, 401);
   });
   await test('the page reader finds what a page is about, its ideas and its sources', async () => {
-    const read = await import('./extension/read.js');
+    const read = await import('../extension/read.js');
     const paras = ['British Columbia now requires every short-term rental host to hold a provincial registration number, and Vancouver enforces its own business licence.', 'Since May, platforms like Airbnb must display a valid registration number on every listing in Vancouver, or remove the listing.', 'Several Vancouver hosts said dynamic pricing with PriceLabs kept occupancy above seventy percent through the winter months.'];
     const a = read.analyze({ url: 'https://citydesk.example/str?utm_source=x', title: "Vancouver's short-term rental rules | City Desk", siteName: 'City Desk', description: '', headings: ['What changed for hosts'], paras, text: paras.join(' '), words: 60,
       links: [{ href: 'https://www2.gov.bc.ca/registry', text: 'the registry' }, { href: 'https://twitter.com/intent/tweet?u=1', text: 'Share' }, { href: 'https://citydesk.example/other', text: 'More' }, { href: 'https://www.facebook.com/sharer/sharer.php?u=1', text: 'f' }, { href: 'https://news.example.org/login', text: 'Log in' }] });
@@ -135,12 +135,12 @@ function unzip(buf) {
     assert.strictEqual(a.terms.filter(t => /^short-term rental/i.test(t.q)).length, 1, 'rental and rentals are one');
     assert.deepStrictEqual(a.refs.map(r => r.url), ['https://www2.gov.bc.ca/registry'], 'not its own pages, sharing buttons or sign-in pages');
     assert.ok(a.ideas.length >= 2);
-    const shared = fs.readFileSync(path.join(__dirname, 'extension/shared.js'), 'utf8'), fitSrc = shared.slice(shared.indexOf('const SECOND'), shared.indexOf('export async function server'));
+    const shared = fs.readFileSync(path.join(EXT, 'shared.js'), 'utf8'), fitSrc = shared.slice(shared.indexOf('const SECOND'), shared.indexOf('export async function server'));
     const { fit } = await import('data:text/javascript,' + encodeURIComponent(fitSrc));
     assert.strictEqual(fit({ url: 'https://example.com' }, 'https://example.com/login'), 2); assert.strictEqual(fit({ url: 'https://example.com' }, 'https://id.example.com/'), 1);
     assert.strictEqual(fit({ url: 'https://example.com' }, 'http://example.com/login'), 0, 'a secure site\'s password is never offered on a plain page');
     assert.strictEqual(fit({ url: 'https://example.com' }, 'https://example.com.evil.net/'), 0); assert.strictEqual(fit({ url: '', title: 'airbnb.com' }, 'https://www.airbnb.com/'), 2);
     assert.strictEqual(read.postText({ title: 'T', page: 'Page', ideas: ['one', 'two'], refs: ['R'], auto: 'Auto' }), 'T\n@Page\n\n- one\n- two\n\n@R\n\n@Auto list the key ideas of this page, one a line');
   });
-  console.log('browserext: ' + passed + ' tests passed');
+  console.log('Mench for Chrome: ' + passed + ' tests passed');
 })();

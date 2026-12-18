@@ -1,5 +1,5 @@
 {
   "private": true,
   "type": "module",
-  "description": "Mench for Chrome: the extension the app @ChromeExtension hands out (browserext.js zips this folder, without this file). Node reads its files as modules in browserext.test.js."
+  "description": "Mench for Chrome: the extension the app @ChromeExtension hands out (apps/7722704.js zips this folder, without this file). Node reads its files as modules in browserext.test.js."
 }

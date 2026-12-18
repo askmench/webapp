@@ -90,7 +90,7 @@ function sources(root) {
 // The part of the site a source of the server answers for. Its texts are listed under "what the server answers", those
 // of a file with a subject of its own under that subject. A file of apps/ is named here as it is there: the id of its
 // app, and the part of the app it is when it is not the app's own module.
-const SERVER_ABOUT = { browserext: 'Mench for Chrome', publish: 'writing a post', manage: 'managing', '3897375': 'tasks', social: 'likes, saves and follows', ai: 'AI apps', '44328': 'focus', media: 'photos and videos', profiles: 'profiles',
+const SERVER_ABOUT = { '7722704': 'Mench for Chrome', publish: 'writing a post', manage: 'managing', '3897375': 'tasks', social: 'likes, saves and follows', ai: 'AI apps', '44328': 'focus', media: 'photos and videos', profiles: 'profiles',
   '3900164': 'connectors', '3900164.pmsimport': 'connectors', '43017': 'connectors', '3904545': 'connectors', '3900164.pmsmodel': 'connectors', '3900164.connectors': 'connectors', '3901682': 'the API', mcp: 'AI agents', oauth: 'AI agents', '3467947': 'AI agents',
   '3898351': 'notifications', '44349': 'the calendar', '3904955': 'test cases', '3904406.cron': 'loops', fonts: 'fonts and sizes', ranges: 'ranges of time', mail: 'email', leftmenu: 'the left menu' };
 const serverPart = file => { const about = SERVER_ABOUT[String(file).replace(/^.*\//, '').replace(/\.js$/, '')]; return 'what the server answers' + (about ? ' about ' + about : ''); };
