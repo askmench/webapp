@@ -83,4 +83,21 @@
 
   // The page is drawn once it knows who is reading (Shervin, 9 December). Drawn before, a member-only page showed the
   // sign-in screen for a moment to someone who was signed in. If the answer does not come, it is drawn for a visitor.
-  get('/api/me').then(r => { ME = (r && r.user) || null; }, () => {}).then(() => { started = true; render(); });
+  /* A post started somewhere else (Mench for Chrome's Snap, 14 December 2026): /#compose= and its words open the writing
+     window with them, to read, change and publish; nothing is published by the address itself. Signed out, the words wait
+     in this tab while the member signs in. The words travel after the #, which is never sent to the server. */
+  function composeWaiting() {
+    let text = ''; try { text = sessionStorage.getItem('menchCompose') || ''; } catch (e) { return; }
+    if (!text || !ME) return; try { sessionStorage.removeItem('menchCompose'); } catch (e) { /* kept, and offered again */ }
+    setTimeout(() => composer({ text: text.slice(0, 12000) }), 60);
+  }
+  function composeFromHash() {
+    const m = /^#compose=([\s\S]*)$/.exec(location.hash); if (!m) return;
+    let text = ''; try { text = decodeURIComponent(m[1]); } catch (e) { return; }
+    history.replaceState(history.state, '', location.pathname + location.search);
+    if (!text.trim()) return;
+    try { sessionStorage.setItem('menchCompose', text.slice(0, 12000)); } catch (e) { if (ME) composer({ text: text.slice(0, 12000) }); return; }
+    if (ME) composeWaiting(); else go(loginFor());
+  }
+  window.addEventListener('hashchange', composeFromHash);
+  get('/api/me').then(r => { ME = (r && r.user) || null; }, () => {}).then(() => { started = true; render(); composeFromHash(); });

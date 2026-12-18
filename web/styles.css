@@ -5512,3 +5512,32 @@ dialog.cxtdlg .fl small { display: block; }
 .wsets .winfo { width: 22px; height: 22px; }
 .wsets .winfo svg, .wsets .winfo i { width: 11px; height: 11px; font-size: 11px; }
 .write.wmenu .wsets { padding-bottom: 6px; }
+
+/* ---------- Mench for Chrome (14 December 2026): the app's page, and the window a browser is connected in ---------- */
+.mfc { padding: 4px 16px 40px; display: grid; gap: 22px; }
+.mfchero { display: flex; align-items: center; gap: 16px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--soft); }
+.mfchero h2 { margin: 0 0 4px; font-size: 22px; }
+.mfchero p { margin: 0; color: var(--muted); }
+.mfclogo { flex: none; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--ink); color: var(--bg); font-size: 28px; }
+.mfclogo.small { width: 36px; height: 36px; border-radius: 11px; font-size: 18px; }
+.mfclogo i, .mfclogo .ic { width: 1em; height: 1em; }
+.mfcfeat { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.mfcfeat li { display: flex; gap: 14px; align-items: flex-start; }
+.mfcfeat b { display: block; }
+.mfcfeat small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+.mfcfi { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); }
+.mfcstate { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); }
+.mfcstate > span { flex: 1; min-width: 200px; } .mfcstate > .ic, .mfcstate > i { color: var(--green); }
+.mfcsec { display: grid; gap: 10px; margin: 0; }
+.mfcsec h2 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+.mfcdl { width: fit-content; }
+.mfcsteps { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.mfcsteps b { font-weight: 600; }
+.mfclist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; }
+.mfcrow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.mfcrow + .mfcrow { border-top: 1px solid var(--line); }
+.mfcb { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); }
+.mfcw { flex: 1; min-width: 0; display: grid; } .mfcw b, .mfcw small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mfcname { display: grid; gap: 6px; font-weight: 500; }
+.mfcpair, .mfcdone { margin: 8px 16px 40px; }
+.mfcold { border-color: var(--ink); } .mfcstate.mfcold > .ic, .mfcstate.mfcold > i { color: var(--ink); }

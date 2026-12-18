@@ -1,0 +1,69 @@
+{
+  "manifest_version": 3,
+  "name": "Mench for Chrome",
+  "short_name": "Mench",
+  "version": "1.0.0",
+  "description": "Your Mench credentials where you sign in, saved and updated when you say so, and any page snapped to see what Mench holds of it.",
+  "homepage_url": "https://mench.com/chromeextension",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Mench",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "scripting",
+    "contextMenus",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/icon.svg"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "use_dynamic_url": true
+    }
+  ],
+  "commands": {
+    "snap": {
+      "suggested_key": {
+        "default": "Alt+Shift+M"
+      },
+      "description": "Snap this page to Mench"
+    }
+  }
+}

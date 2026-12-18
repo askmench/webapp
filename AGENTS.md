@@ -121,6 +121,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `cleaning.js` the studio cleaning template: a task tree a cleaner walks.
 - `cleantemplates.js` cleaning task templates by property type.
 - `domainform.js` the form that connects a member's own domain.
+- `browserext.js` Mench for Chrome's server side: a browser connected by its member, the vault through it, Snap. A working name
+  until the app's id is read on mench.com after its first deploy; then it moves to `apps/<id>.js` ("Adding a screen").
 
 **The page**
 

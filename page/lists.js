@@ -75,7 +75,7 @@
   };
   // the app a reader was on the way to, by the name the ledger gives it, for the line that says why they are asked to sign in
   const bound = () => { const next = onward(); if (!next || passing(next)) return null; const page = next.split(/[?#]/)[0].toLowerCase(); const k = Object.keys(APP_VIEWS).find(v => urlOf(v) === page); return k ? APP_VIEWS[k] : ''; };
-  const arrived = () => { const next = onward(); if (next && passing(next)) location.assign(next); else go(next || (ME ? '/@' + ME.handle : '/')); };
+  const arrived = () => { const next = onward(); if (next && passing(next)) location.assign(next); else { go(next || (ME ? '/@' + ME.handle : '/')); composeWaiting(); } };
   const joinForm = (contact, ticket, suggest) => '<form class="signin" data-join data-ticket="' + esc(ticket) + '"><h2>' + pic('NewSource') + ' ' + esc(W('NewSource')) + '</h2>'
     + '<p class="dim">' + Hx('SayIsConfirmedTellUsWhoYouAreAndYourAccountIsRe42j6', "{} is confirmed. Tell us who you are and your account is ready.", esc(contact)) + '</p>'
     + '<label for="jname">' + esc(W('username')) + '</label><input class="field" id="jname" name="name" required maxlength="233" autocomplete="name" value="' + esc(suggest || '') + '">'
