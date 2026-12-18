@@ -1303,6 +1303,20 @@ Picked by Shervin on 18 December 2026 from the context control list: "Each answe
 - Nothing new is written for an answer, and no model is asked.
 - Answers written before 16 December 2026, when `@AITold` began, have no sources to show.
 
+### Add to My Context
+
+Picked by Shervin on 18 December 2026 from the context control list: "One press on any post: keep as memory, as knowledge, or pin to this conversation." Part of Context Hub (`apps/7694814.js`, `apps/7694814.page.js`).
+
+- **Where:** the dropdown of any post, for a member signed in on the site. `@AddToContext` is a user under the post's dropdown (11047). Its window names the three choices by the ledger's own users: `@AIMemory`, `@AIKnowledge`, `@ThreadPin`.
+- **A post of the member's own** opens to change with the line that makes it a memory or a document (`@AIMemory`, `@AIKnowledge`). Nothing is written until they press Save.
+- **Somebody else's post** is never changed, and saving it would tell an AI nothing: `brief.js` reads a saved post only where the post itself names a kind. So:
+  - as a memory, a new post of the member's own opens with its words (600 characters at the most, as many as one memory is told), in which no `@` or `#` references anything, then the kind and the post it came from;
+  - as knowledge, a new post of theirs opens that leads to it, so it is read as a part of their document and no word of it is copied.
+  - Where the post is not open to everyone, what is kept of it is limited to the member.
+  - Either is published by the member, after reading it, through the window every post is published through.
+- **A pin** is written at the press, to the conversation the post is in (`@ThreadPin`, through `threadmemory.js`): six a conversation. Taking it off is asked once more. Pins are told to answers in that conversation once Thread Memory is turned on.
+- A post the member cannot open is refused. Never through a key, an agent or a loop. No model is asked.
+
 ### Context Server
 
 Greenlit on 16 December 2026: the last of the twelve context features (`apps/7694841.js`). At `/contextserver`.

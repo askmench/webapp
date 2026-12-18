@@ -656,7 +656,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // user under @AIFeatures and a hidden type of link from the member to whoever does it for them, or to @AIFeatureOff
   // Context Hub (apps/7694814.js): what an answer was told is noted at each of those posts, and a member switches a post of context off
   const threads = require('./threadmemory');                   // Thread Memory: the rules that need no ledger
-  const hub = require('./apps/7694814')({ q, idsOf, write: work => write(work), brief, VOID, Say, Refuse, log: line => log('[contexthub] ' + line),
+  const hub = require('./apps/7694814')({ q, idsOf, write: work => write(work), brief, VOID, Say, Refuse, log: line => log('[contexthub] ' + line), readAs: (row, me) => readAs(row, me),
     threads: { list: me => threadList(me), shown: (me, id) => threadShown(me, id), save: (site, me, body) => threadSave(site, me, body), on: async me => !!(await featureDoer(me, threads.BORN.feature).catch(() => null)) } });
   // Custom Agents with Agent Notebooks (apps/7694826.js): a user its member made answers as an agent, with a model, a context and a notebook of its own
   const agentRules = require('./apps/7694826');

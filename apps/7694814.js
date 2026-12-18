@@ -27,7 +27,7 @@ const TOLD = { handle: 'AITold', name: 'AI Told', cover: 'far fa-comment-dots', 
   bio: 'A post an AI answer was told beyond the post it answered: a link from the member who asked, at that post. Its number is the answer, its value the characters told and what they are taken to have cost at the answering model\'s input price. Context Hub adds these up. One of the hidden types.' };
 const OFF = { handle: 'AIContextOff', name: 'AI Context Off', cover: 'far fa-toggle-off', under: [['Views'], ['HiddenTransaction']],
   bio: 'A post of AI context its member switched off in Context Hub: a link from the member at that post. While it stands, the post is told to no AI that answers them. One of the hidden types.' };
-const BORN = { hub: 'contexthub', costs: 'contextcosts', told: 'aitold', off: 'aicontextoff', building: 'contextbeingbuilt', thread: 'threadmemory', sources: 'aisources' };
+const BORN = { hub: 'contexthub', costs: 'contextcosts', told: 'aitold', off: 'aicontextoff', building: 'contextbeingbuilt', thread: 'threadmemory', sources: 'aisources', add: 'addtocontext', pin: 'threadpin' };
 // what the ledger is asked to hold, in the shape registry.model() takes: written once, as @Shervin. (The app and the part
 // that counts are users already: they are placed where an app belongs.)
 // Sources on every answer (Shervin, 18 December 2026, picked from the context control list: "Each answer links the context
@@ -37,7 +37,27 @@ const BORN = { hub: 'contexthub', costs: 'contextcosts', told: 'aitold', off: 'a
 const POST_DROPDOWN = 11047;
 const SOURCES = { handle: 'AISources', name: 'Sources', cover: 'far fa-list-check', under: [[POST_DROPDOWN, null]],
   bio: 'On an answer an AI wrote for you: the posts it was told beyond the post it answered, each with how much of it was told and what that cost, and a switch that keeps a post of yours from being told to any answer again. Only you are shown them.' };
-const SPEC = { users: [{ ...TOLD }, { ...OFF }, { ...SOURCES }],
+// Add any post to your context (Shervin, 18 December 2026, picked from the context control list: "One press on any post:
+// keep as memory, as knowledge, or pin to this conversation"). A second entry of a post's dropdown. Nothing here is a
+// new kind of thing: a post is a memory or a document because it names @AIMemory or @AIKnowledge on a line of its own
+// (brief.js), and a pin is the member's @ThreadPin at the post (threadmemory.js). So:
+//   a post of the member's own   opens to change with that line added; nothing is written until they press Publish
+//   somebody else's post         cannot be changed, and saving it would tell their AIs nothing (brief.js reads a saved
+//                                post only where the post itself names a kind). As a memory, a new post of the member's
+//                                own opens with its words to read and change; as knowledge, a new post of theirs that
+//                                leads to it, so it is read as a part of their document without a word copied
+//   a pin                        written at the press, to the conversation the post is in; unpinned in a second step
+const ADD = { handle: 'AddToContext', name: 'Add to My Context', cover: 'far fa-square-plus', under: [[POST_DROPDOWN, null]],
+  bio: 'On any post you can open: keep it as a memory or as knowledge for your AIs, or pin it to the conversation it is in. A post of yours opens to change with the line that makes it one; somebody else\'s opens as a new post of your own that you read first. Nothing is published until you press Publish.' };
+const PINS_MOST = require('../threadmemory').MOST.pins;      // as many posts as one conversation holds pinned
+const COPY_MOST = 600;      // as many characters as one memory is told (brief.js): a copy longer than that would be cut when told
+// what a new memory of one's own says of somebody else's post: its words with no sign in them referencing anything, then the kind, the post it came from, and its limit
+const WJ = '\u2060';
+const inert = t => String(t === null || t === undefined ? '' : t).replace(/\r\n?/g, '\n').replace(/([@#;:=+!?|~^*_.,-])(?=[@#])/g, '$1' + WJ).replace(/([@#])(?=\S)/g, '$1' + WJ);
+const copyText = ({ words, kind, source, alone }) => { const w = inert(words).split('\n').map(l => l.trimEnd()).join('\n').trim();
+  return [w.length > COPY_MOST ? w.slice(0, COPY_MOST).replace(/\s+\S*$/, '') + ' …' : w, '@' + kind, '#' + source, alone || ''].filter(Boolean).join('\n'); };
+const leadText = ({ title, kind, source, alone }) => [inert(String(title || '').split('\n')[0]).slice(0, 120).trim() || source, '@' + kind, '#' + source, alone || ''].filter(Boolean).join('\n');
+const SPEC = { users: [{ ...TOLD }, { ...OFF }, { ...SOURCES }, { ...ADD }],
   place: [['apps', 'ContextHub', null, null], ['InputsNothing', 'ContextHub', null, null], ['RequireMemberApps', 'ContextHub', null, null]] };
 const CHARS_A_TOKEN = 4;                                     // a size in tokens is said as about this many characters each: no model is asked to count
 const DAYS = 30;                                             // what was told is added up over the last thirty days
@@ -67,9 +87,9 @@ const sameKey = text => String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+
      brief                  what an AI is told (brief.js): kinds, postsOf, read, limitsOf, offFor, MOST, SWITCHED
      ANY, VOID              the type that limits a post to one member, and the type that takes a chain back
      Say, Refuse            the two refusals */
-const hubOf = ({ q, idsOf, write, brief, threads = null, ANY = 27984, VOID = 44395, Say, Refuse, log = () => {} }) => {      // threads: Thread Memory as ai.js reads and writes it (threadmemory.js): { list, shown, save, on }
+const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27984, VOID = 44395, Say, Refuse, log = () => {} }) => {      // readAs(row, me): a post's words as this member may read them, or null (ai.js)      // threads: Thread Memory as ai.js reads and writes it (threadmemory.js): { list, shown, save, on }
   const ids = () => idsOf(q, Object.values(BORN));
-  const named = async id => id ? (await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.users WHERE id = $1`, [id]))[0] || null : null;
+  const named = async id => id ? (await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.users WHERE id = $1`, [id]))[0] || null : null, named$ = named;
 
   // What an answer was told, noted at each of those posts (ai.js, as the answer is written). `told`: what brief.gather
   // handed the answer; `perMillion`: the answering model's input price in US dollars a million tokens, or null.
@@ -185,6 +205,33 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, ANY = 27984, VOID = 443
     }
     return out;
   }
+  // Add any post to your context. `open`: what can be done with this post, for this member, with nothing written.
+  // `pin`: the post is pinned to the conversation it is in, or (on: false) taken off it. Signed in on the site only.
+  async function add(site, me, body) {
+    if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80), [row] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]);
+    const words = row && readAs ? await readAs(row, me) : null;
+    if (!row || words === null) throw new Say(Sx('SayThatPostIsNotOneYouCanOpen', "That post is not one you can open"));
+    const K = await brief.kinds(), mine = N(row.creator) === me.id, limits = (await brief.limitsOf([N(row.id)])).get(N(row.id)) || '', alone = limits ? ';@' + me.handle : '';
+    const named = new Set((await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL AND coalesce(value, '') = ''`, [N(row.id), [K.memory, K.knowledge].filter(Boolean).map(k => N(k.id))])).map(r => N(r.user_in)));
+    const thread = threads ? await threads.shown(me, N(row.id)).catch(() => null) : null;
+    if (body.do === 'pin') {
+      if (!thread) throw new Say(Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this ledger yet"));
+      const on = body.on !== false, had = thread.pins.map(x => x.post), has = had.some(h => h.toLowerCase() === row.hashtag.toLowerCase());
+      if (on === has) return { ok: true, chains: 0, pinned: has, root: thread.root };
+      if (on && had.length >= PINS_MOST) throw new Say(Sx('SayThisConversationHasPostsPinnedTheMostItHolds4nxd', "This conversation has {} posts pinned, the most it holds. Take one off first", PINS_MOST));
+      const done = await threads.save(site, me, { post: row.hashtag, pins: on ? [...had, row.hashtag] : had.filter(h => h.toLowerCase() !== row.hashtag.toLowerCase()) });
+      log('member ' + me.id + (on ? ' pinned a post to a conversation' : ' took a pin off a conversation'));
+      return { ok: true, chains: done.chains, pinned: on, root: thread.root };
+    }
+    const kindOf = (key, k) => !k ? null : { key, handle: k.handle, name: k.name || k.handle, cover: k.cover || '', is: named.has(N(k.id)),
+      // a post of theirs: the line that makes it one. Somebody else's: the new post of their own, to read before it is published
+      line: mine ? '@' + k.handle : undefined, text: mine ? undefined : key === 'memory' ? copyText({ words, kind: k.handle, source: row.hashtag, alone }) : leadText({ title: words, kind: k.handle, source: row.hashtag, alone }) };
+    const at = await ids(), pinUser = await named$(at[BORN.pin]);
+    return { ok: true, post: { hashtag: row.hashtag, title: String(words).split('\n')[0].replace(/[@#]/g, '').trim().slice(0, 120) || row.hashtag, mine, limited: !!limits, long: !mine && String(words).length > COPY_MOST },
+      kinds: [kindOf('memory', K.memory), kindOf('knowledge', K.knowledge)].filter(Boolean), most: { copy: COPY_MOST },
+      pin: thread ? { name: pinUser ? pinUser.name : '', cover: pinUser ? pinUser.cover : '', root: thread.root, title: thread.title, pinned: thread.pins.some(x => x.post.toLowerCase() === row.hashtag.toLowerCase()), pins: thread.pins.length, most: PINS_MOST, on: await threads.on(me).catch(() => false) } : null };
+  }
   // how many items a member's AIs are told today: the number beside the app in the menu
   async function count(me) { if (!me) return 0; const off = await brief.offFor(me), K = await brief.kinds(), projects = await brief.projects(me).catch(() => []); let n = 0;
     for (const k of Object.values(K)) n += (await brief.postsOf(me, k, { site: null, workspaces: [], projects }, 300)).filter(r => !(off.has(r.id) && brief.SWITCHED.has(r.from))).length;
@@ -199,7 +246,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, ANY = 27984, VOID = 443
     return { ok: true, thread: { ...one, memory: one.memory ? memory : null } };
   }
   const threadSet = (site, me, body) => { if (!threads) throw new Say(Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this ledger yet")); return threads.save(site, me, { post: body.thread, text: body.text, pins: body.pins }); };
-  return { toldAt, page, set, count, thread, threadSet, sources };
+  return { toldAt, page, set, count, thread, threadSet, sources, add };
 };
 
-module.exports = Object.assign(hubOf, { SPEC, BORN, TOLD, OFF, SOURCES, POST_DROPDOWN, DAYS, UNUSED_AFTER, CHARS_A_TOKEN, tokensOf, toldValue, toldRead, flagsOf, sameKey });
+module.exports = Object.assign(hubOf, { SPEC, BORN, TOLD, OFF, SOURCES, ADD, COPY_MOST, inert, copyText, leadText, POST_DROPDOWN, DAYS, UNUSED_AFTER, CHARS_A_TOKEN, tokensOf, toldValue, toldRead, flagsOf, sameKey });

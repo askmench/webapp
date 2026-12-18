@@ -5,6 +5,55 @@
      of their own off: it is then told to no AI that answers them, at once, and on again with the same press. The names of
      the app, of the part that counts and of each kind are the ledger's. Sizes in tokens are the characters divided by four. */
   const cx = { data: null, show: 'all', busy: new Set() };
+  /* Add any post to your context (Shervin, 18 December 2026: "One press on any post: keep as memory, as knowledge, or pin
+     to this conversation"). From a post's dropdown. A post of the reader's own opens to change with the line that makes it
+     a memory or a document; somebody else's opens as a new post of the reader's own, to read first. Either way nothing is
+     written until they press Publish. A pin is written at the press, and taken off in a second step. */
+  const ax = { tag: '', entry: null, data: null, busy: false, said: '' };
+  const axTitle = () => (ax.entry && ax.entry.name) || W('AddToContext') || Tx('SayAddToMyContext41o9', "Add to My Context");
+  function axDraw() {
+    const r = ax.data, tagLink = '<a class="u" href="/' + esc(ax.tag) + '">#' + esc(ax.tag) + '</a>';
+    const kind = k => '<li class="axr"><span class="axk">' + coverIcon(k.cover, 'book-open') + '<b>' + esc(k.name) + '</b></span>'
+      + '<span class="axs dim">' + (k.is ? Hx('SayThisPostIsOneAlready7dms', "This post is one already.") : r.post.mine ? Hx('SayItOpensToChangeWithOneLineAddedPressPublishT55g5', "It opens to change with one line added. Press Publish to keep it.")
+        : k.key === 'memory' ? Hx('SayANewPostOfYourOwnOpensWithItsWordsReadItChan1b00', "A new post of your own opens with its words{}. Read it, change it, and press Publish.", (r.post.long ? Hx('SayCutToTheCharactersOneMemoryIsTold51jt', ", cut to the {} characters one memory is told", n(r.most.copy)) : ''))
+        : Hx('SayANewPostOfYourOwnOpensThatLeadsToItSoYourAIs0d7j', "A new post of your own opens that leads to it, so your AIs read it as a part of your document. No word of it is copied.")) + '</span>'
+      + (k.is ? '<span class="axdone">' + icon('check') + '</span>' : '<button type="button" class="btn small" data-axkind="' + esc(k.key) + '"' + (ax.busy ? ' disabled' : '') + '>' + Hx('SayKeep', "Keep") + '</button>') + '</li>';
+    const p = r.pin, pin = !p ? '' : '<li class="axr"><span class="axk">' + coverIcon(p.cover, 'paperclip') + '<b>' + esc(p.name || Tx('SayPin', "Pin")) + '</b></span>'
+      + '<span class="axs dim">' + (p.pinned ? Hx('SayPinnedToTheConversationThatStartsAt', "Pinned to the conversation that starts at") + ' ' : Hx('SayPinItToTheConversationThatStartsAt', "Pin it to the conversation that starts at") + ' ') + '<a class="u" href="/' + esc(p.root) + '">#' + esc(p.root) + '</a>' + Hx('SayOfPinned6rtz', ": {} of {} pinned.", n(p.pins), n(p.most)) + (p.on ? ' ' + Hx('SayEachAnswerInItIsToldWhatIsPinned3j45', "Each answer in it is told what is pinned.") : ' ' + Hx('SayPinsAreToldOnceThreadMemoryIsTurnedOnIn61j0', "Pins are told once Thread Memory is turned on in {}.", (esc(W('AIUsage'))))) + '</span>'
+      + '<button type="button" class="btn small' + (p.pinned ? ' line' : '') + '" data-axpin="' + (p.pinned ? 'off' : 'on') + '"' + (ax.busy || (!p.pinned && p.pins >= p.most) ? ' disabled' : '') + '>' + (p.pinned ? Hx('SayUnpin', "Unpin") : Hx('SayPin', "Pin")) + '</button></li>';
+    const body = '<p class="say dim">' + tagLink + ' ' + esc(r.post.title) + (r.post.limited && !r.post.mine ? ' <span class="axlim">' + icon('lock') + ' ' + Hx('SayNotEveryoneCanReadItSoWhatYouKeepOfItIsLimit6r6z', "Not everyone can read it, so what you keep of it is limited to you.") + '</span>' : '') + '</p>'
+      + '<ul class="axl">' + r.kinds.map(kind).join('') + pin + '</ul><p class="err" data-msg role="alert">' + esc(ax.said) + '</p>' + dlgEnd('');
+    const d = dialog(axTitle(), coverIcon(ax.entry && ax.entry.cover, 'plus'), body, {});
+    d.classList.add('wide', 'axdlg');
+    return d;
+  }
+  async function addContextOpen(tag, entry) {
+    Object.assign(ax, { tag, entry, data: null, busy: false, said: '' });
+    const d = dialog(axTitle(), coverIcon(entry && entry.cover, 'plus'), '<p class="say dim">' + Hx('SayReading8m1r', "Reading #{}…", esc(tag)) + '</p>' + dlgEnd(''), {});
+    d.addEventListener('close', () => { d.classList.remove('wide', 'axdlg'); ax.data = null; }, { once: true });      // the next window opens at its own width
+    const r = await post('/api/contexthub', { add: 'open', post: tag }).catch(e => ({ ok: false, error: e.message }));
+    if (!d.open || ax.tag !== tag) return;
+    if (!r || !r.ok) { const say = d.querySelector('.say'); if (say) say.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
+    ax.data = r; axDraw();
+  }
+  document.addEventListener('click', async e => {
+    const keep = e.target.closest('[data-axkind]'), pin = e.target.closest('[data-axpin]');
+    if ((!keep && !pin) || !ax.data || ax.busy) return;
+    e.preventDefault();
+    if (keep) {      // the writing window takes it from here: their own post with the line added, or a new post of theirs
+      const k = ax.data.kinds.find(v => v.key === keep.dataset.axkind), mine = ax.data.post.mine, tag = ax.tag; if (!k || k.is) return;
+      const d = keep.closest('dialog'); if (d) d.close();
+      return mine ? composer({ edit: tag, addLine: k.line }) : composer({ text: k.text, atStart: true });
+    }
+    const on = pin.dataset.axpin === 'on';
+    const go = async () => { ax.busy = true; ax.said = ''; axDraw();
+      const r = await post('/api/contexthub', { add: 'pin', post: ax.tag, on }).catch(() => null);
+      ax.busy = false; if (!ax.data) return;
+      if (r && r.ok) { ax.data.pin.pins += (r.pinned ? 1 : -1) * (r.chains ? 1 : 0); ax.data.pin.pinned = r.pinned; } else ax.said = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again");
+      axDraw(); };
+    if (on) return go();
+    if (await sure(Tx('SayTakeThisPostOffTheConversationItIsPinnedTo4wrf', "Take this post off the conversation it is pinned to?"), Tx('SayUnpin', "Unpin"))) return go();      // taking back is asked once more
+  });
   /* Sources on an answer (Shervin, 18 December 2026: "Each answer links the context items it was told, with 'don't use this
      again' in one press"). From the dropdown of an answer an AI wrote for the reader: the posts that answer was told beyond
      the post it answered, each by its kind and name, with how much of it was told and what that cost. A post of theirs

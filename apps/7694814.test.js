@@ -6,7 +6,7 @@ let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
 test('everything is a user: two hidden types of view, and the app placed among the apps', () => {
-  assert.deepStrictEqual(H.SPEC.users.map(u => u.handle), ['AITold', 'AIContextOff', 'AISources']);
+  assert.deepStrictEqual(H.SPEC.users.map(u => u.handle), ['AITold', 'AIContextOff', 'AISources', 'AddToContext']);
   for (const u of H.SPEC.users.slice(0, 2)) { assert.deepStrictEqual(u.under, [['Views'], ['HiddenTransaction']], u.handle + ' is a hidden type of link from a member to a post'); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover)); }
   assert.ok(H.SPEC.place.some(([list, who]) => list === 'apps' && who === 'ContextHub'), 'Context Hub is an app');
   assert.deepStrictEqual([H.BORN.told, H.BORN.off], ['aitold', 'aicontextoff']);
@@ -68,5 +68,26 @@ test('Sources: an entry of a post\'s dropdown, read from the asker\'s own hidden
   // the switch is the Hub's own, and the window is shown at once, before anything is read
   assert.ok(/await post\('\/api\/contexthub', \{ post: x\.post, on \}\)/.test(page));
   assert.ok(/async function aiSourcesOpen\(tag, entry\) \{\n[^\n]+\n\s+const d = dialog\([^\n]+\n[^\n]+\n\s+const r = await get\('\/api\/contexthub\?sources='/.test(page), 'the window stands before the server is asked');
+});
+// Add any post to your context (18 December)
+test('Add to My Context: somebody else\'s post opens as a new post of one\'s own in which no sign references anything but the kind and the post it came from', () => {
+  assert.deepStrictEqual([H.ADD.handle, H.ADD.under, H.BORN.add, H.BORN.pin], ['AddToContext', [[11047, null]], 'addtocontext', 'threadpin']);
+  const t = H.copyText({ words: 'Call @Sam about #Rules\n;@Ann\n+#Above\n@AIInstructions\nthe gate code is by the door', kind: 'AIMemory', source: 'GateNote', alone: ';@Shervin' }).split('\n');
+  assert.deepStrictEqual(t.slice(-3), ['@AIMemory', '#GateNote', ';@Shervin'], 'the kind, the post it came from, and its limit: the only lines that reference');
+  for (const l of t.slice(0, -3)) assert.ok(!/(^|[^\u2060])[@#](?=[A-Za-z0-9])/.test(l) || /[@#]\u2060/.test(l), l);
+  assert.ok(!/[@#][A-Za-z0-9]/.test(t.slice(0, -3).join('\n')), 'no sign in the copied words is followed by a name');
+  assert.ok(H.copyText({ words: 'w '.repeat(900), kind: 'AIMemory', source: 'X' }).split('\n')[0].length <= H.COPY_MOST + 2, 'as long as one memory is told, and no longer');
+  assert.deepStrictEqual(H.copyText({ words: 'An open note', kind: 'AIMemory', source: 'N', alone: '' }).split('\n'), ['An open note', '@AIMemory', '#N'], 'an open post is kept open');
+  assert.deepStrictEqual(H.leadText({ title: 'House rules for @Guests\nline two', kind: 'AIKnowledge', source: 'Rules', alone: ';@Shervin' }).split('\n'), ['House rules for @\u2060Guests', '@AIKnowledge', '#Rules', ';@Shervin'], 'as knowledge it leads to the post: no word of it is copied but its first line as a title');
+});
+test('Add to My Context is wired where it must be: signed in on the site, a post the member can open, a pin through Thread Memory', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), hub = read('apps/7694814.js'), server = read('server.js'), page = read('apps/7694814.page.js');
+  assert.ok(/async function add\(site, me, body\) \{\n\s+if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(hub) && /if \(!row \|\| words === null\) throw new Say/.test(hub), 'never through a key or a loop, never a post they cannot open');
+  assert.ok(/const done = await threads\.save\(site, me, \{ post: row\.hashtag, pins: on \? \[\.\.\.had, row\.hashtag\] : had\.filter\(/.test(hub) && /if \(on && had\.length >= PINS_MOST\) throw new Say/.test(hub));
+  assert.ok(/line: mine \? '@' \+ k\.handle : undefined, text: mine \? undefined : key === 'memory' \? copyText\(/.test(hub), 'their own post is changed by them; somebody else\'s never is');
+  assert.ok(/body && body\.add \? await ai\.hub\.add\(site, me, \{ post: body\.post, do: body\.add, on: body\.on \}\)/.test(server) && /readAs: \(row, me\) => readAs\(row, me\)/.test(read('ai.js')));
+  assert.ok(/does === 'addContext' \? !!c\.post && !!ME && !ME\.viaKey/.test(read('page/managing.js')) && /addtocontext: 'addContext'/.test(read('manage.js')) && /if \(does === 'addContext'\) return addContextOpen\(/.test(read('page/act.js')));
+  assert.ok(/return mine \? composer\(\{ edit: tag, addLine: k\.line \}\) : composer\(\{ text: k\.text, atStart: true \}\);/.test(page), 'nothing is written until they press Publish');
+  assert.ok(/if \(on\) return go\(\);\n\s+if \(await sure\(/.test(page), 'taking a pin off is asked once more');
 });
 if (!process.exitCode) console.log('contexthub: ' + passed + ' tests passed');
