@@ -233,4 +233,14 @@ test('a post is one question of the hour, however many models it is asked of (15
   assert.ok(/const turnOf = me => harness\.turn\(\(\) => within\(asked, me\.id, 60\)\);/.test(src));
   assert.ok(/const may = async r => \{\s+if \(!turn\(\)\)/.test(src), 'a ranking asks through the post\'s turn');
 });
+// 18 December 2026: from 15 December (bc957aa) a comment at the end of a line of harnessOf had the next four settings behind
+// it on the same line, so "Stop Asking" when a budget is spent, the budget for one answer, the least minutes between runs
+// of a loop and who goes first in a ranking were read as nothing. What a member chose is read where no comment hides it.
+test('every setting harnessOf reads is one it hands back, with none behind a comment', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'ai.js'), 'utf8'), from = src.indexOf('  async function harnessOf(me) {'), body = src.slice(from, src.indexOf('\n  }\n', from));
+  assert.ok(from > 0 && body.length > 500);
+  const code = body.split('\n').map(l => l.replace(/\s\/\/ .*$/, '')).join('\n'), handed = code.slice(code.lastIndexOf('return {'));
+  const keys = new Set([...handed.matchAll(/(?:\{|,)\s*([A-Za-z]+):/g)].map(m => m[1]));
+  for (const k of ['policy', 'fallback', 'day', 'week', 'month', 'alerts', 'over', 'answer', 'loopEvery', 'lead', 'delay']) assert.ok(keys.has(k), 'harnessOf hands back "' + k + '"');
+});
 if (!process.exitCode) console.log('harness: ' + passed + ' tests passed');
