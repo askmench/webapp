@@ -29,7 +29,17 @@
                          else's post that names the project is not a skill of it, whatever it says
        a tree            a skill that leads to another skill (#hashtag on a line of its own) is shown above it
 
-   Who reads the list: the member, for the projects they belong to. Who adds a skill here: whoever runs the project. */
+   Who reads the list: the member, for the projects they belong to. Who adds a skill here: whoever runs the project.
+
+   Tags (Shervin, 18 December 2026, 5:26 am: "When someone opens up the skills, let them group the skills by different tags,
+   such as Loops or any other tags that they may have ... Not all the skills are Loops, and not necessarily all the Loops are
+   skills, but most of them could be"). A skill's tags are the users it references that say what it is about: not the
+   kind, the projects, the properties, the users it is limited to, or a field a connection writes a value in. A saved reply's
+   folder is a tag too. The page groups and narrows the skills by them.
+
+   A loop is a skill too when it references @Skill. Genie answers guests by the skills of a project, and a loop is work the
+   site runs on a schedule, never something to say to a guest: Genie leaves out every skill that references @Loops
+   (forProject). It is listed here like any other, under its tags. */
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const M = require('./3900164.pmsmodel');                       // the one shape every PMS is brought into: what a listing's user is called
@@ -86,6 +96,16 @@ function scopeOf(named, listings) {
   const ids = listings.filter(l => want.has(N(l.id)) || (l.pid && want.has(N(l.pid)))).map(l => N(l.id)), known = new Set(listings.map(l => N(l.id)));
   return { every: false, ids, off: [...want].filter(id => !known.has(id)).length };
 }
+// is it a loop as well as a skill? (it references @Loops): never what Genie tells a guest
+const isLoop = (s, K) => !!(K && K.loops) && (s.names || []).includes(N(K.loops));
+/* A skill's tags: the users it references that say what it is about. Not the users it is limited to, the projects it
+   belongs to, the properties it is for, or a field a connection writes a value in (its folder, its language, its part).
+     s        { names, limits, projects, listings }
+     fields   Set of the ids of the fields a connection writes */
+function tagsOf(s, fields = new Set()) {
+  const not = new Set([...(s.limits || []), ...(s.projects || []), ...(s.listings || [])].map(N));
+  return (s.names || []).map(N).filter(id => !not.has(id) && !fields.has(id));
+}
 // does a skill apply to this property? (its scope, as scopeOf gives it)
 const appliesTo = (scope, listingId) => !!scope && (scope.every || scope.ids.includes(N(listingId)));
 
@@ -96,9 +116,9 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
   let kindKept = null;
   async function kinds() {
     if (kindKept && now() - kindKept.at < 60000) return kindKept;
-    const at = await born.idsOf(q, BORN), ids = BORN.map(h => N(at[h.toLowerCase()]) || 0).filter(Boolean);
+    const at = await born.idsOf(q, [...BORN, 'Loops']), ids = BORN.map(h => N(at[h.toLowerCase()]) || 0).filter(Boolean);
     const [own] = at.skill ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about FROM mench.users WHERE id = $1`, [at.skill]) : [];
-    const out = { at: now(), ids, own: own ? { id: N(own.id), handle: own.handle, name: own.name, cover: own.cover, about: own.about } : null };
+    const out = { at: now(), ids, loops: N(at.loops) || 0, own: own ? { id: N(own.id), handle: own.handle, name: own.name, cover: own.cover, about: own.about } : null };
     if (out.own) kindKept = out;
     return out;
   }
@@ -169,7 +189,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
      This is what Genie AI answers by (apps/7704294.js): no reader is asked about, since the project's own rule says what
      counts. */
   async function forProject(p, listings, every = null) {
-    const rows = (every || await all()).filter(s => !inForce(s, p)), words = await wordsOf(rows);
+    const K = await kinds();
+    const rows = (every || await all()).filter(s => !inForce(s, p) && !isLoop(s, K)), words = await wordsOf(rows);
     return rows.map(s => ({ ...s, ...parse(words.get(s.id)), scope: scopeOf(s.listings, listings) }));
   }
 
@@ -203,15 +224,25 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
       const k = kept.get(N(l.post_in)) || {}; if (N(l.user_in) === fField) k.folder = String(l.value).slice(0, 80); else k.language = String(l.value).slice(0, 12); kept.set(N(l.post_in), k);
     }
     const tagOf = new Map(mine.map(s => [s.id, s.hashtag])), byId = new Map(listings.map(l => [N(l.id), l])), connName = new Map(p.list.flatMap(c => [[c.id, c.name], ...c.kin.map(k => [k, c.name])]));
+    // the tags: the users the skills reference that say what they are about, and the folders their connections kept them in
+    const fields = new Set(E && E.field ? [...E.field.values()].map(N).filter(Boolean) : []), tagIds = new Map(mine.map(s => [s.id, tagsOf(s, fields)]));
+    const tagUsers = new Map(tagIds.size ? (await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set([...tagIds.values()].flat())]])).map(u => [N(u.id), u]) : []);
+    const keysOf = s => { const k = kept.get(s.id); return [...(tagIds.get(s.id) || []).filter(id => tagUsers.has(id)).map(id => '@' + tagUsers.get(id).handle), ...(k && k.folder ? ['f:' + k.folder] : [])]; };
+    const tally = new Map();
+    for (const s of mine) for (const key of keysOf(s)) tally.set(key, (tally.get(key) || 0) + 1);
+    const tags = [...tally].map(([key, count]) => { const u = key.startsWith('@') ? [...tagUsers.values()].find(x => '@' + x.handle === key) : null;
+      return { key, name: u ? u.name : key.slice(2), cover: u ? u.cover : '', folder: !u || undefined, count }; })
+      .sort((a, b) => b.count - a.count || String(a.name).localeCompare(String(b.name)));
     const skills = mine.map(s => {
       const x = parse(words.get(s.id)), scope = scopeOf(s.listings, listings), why = inForce(s, scoped), u = who.get(s.creator), k = kept.get(s.id);
       return { tag: s.hashtag, name: x.name, when: x.when.slice(0, MOST.when * 2), how: x.how.slice(0, MOST.how * 2), time: s.time, mine: s.creator === me.id || undefined,
         by: p.conns.has(s.creator) ? { connection: connName.get(s.creator) || (u ? u.name : ''), folder: k && k.folder || undefined, language: k && k.language || undefined } : { handle: u ? u.handle : '', name: u ? u.name : '' },
         every: scope.every || undefined, listings: scope.every ? undefined : scope.ids.map(id => byId.get(id).h), off: scope.off || undefined, limited: s.limited || undefined,
-        waits: why === 'writer' ? true : undefined, under: up.has(s.id) ? tagOf.get(up.get(s.id)) : undefined };
+        waits: why === 'writer' ? true : undefined, under: up.has(s.id) ? tagOf.get(up.get(s.id)) : undefined, tags: keysOf(s), loop: isLoop(s, K) || undefined };
     });
     return { ok: true, ready: true, kind, projects: said, project: p.handle, loading: p.listings === null || undefined,
-      listings: listings.map(l => ({ h: l.h, t: l.t, parent: l.parent || undefined, multi: l.multi || undefined, address: l.address || undefined })), skills, can: { add: p.runs } };
+      listings: listings.map(l => ({ h: l.h, t: l.t, parent: l.parent || undefined, multi: l.multi || undefined, address: l.address || undefined })), skills, tags,
+      loopTag: K.loops && tagUsers.has(K.loops) ? '@' + tagUsers.get(K.loops).handle : undefined, can: { add: p.runs } };
   }
 
   // POST /api/skills { project, name, when, how, listings: [handles] }: one skill, written as the member, kept to the project
@@ -262,4 +293,4 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
 
   return { page, add, count, kinds, all, forProject, projectsOf, forget };
 };
-Object.assign(module.exports, { BORN, MOST, REF_LINE, parse, inert, compose, inForce, scopeOf, appliesTo });
+Object.assign(module.exports, { BORN, MOST, REF_LINE, parse, inert, compose, inForce, scopeOf, appliesTo, tagsOf, isLoop });

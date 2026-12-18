@@ -6085,3 +6085,15 @@ dialog.cxtdlg .fl small { display: block; }
 .rotate-358, .fa-rotate-358 { rotate: 358deg; }
 .rotate-359, .fa-rotate-359 { rotate: 359deg; }
 .rotate-360, .fa-rotate-360 { rotate: 360deg; }
+
+/* Skills by tag (apps/7704290.page.js; Shervin, 18 December 2026, 5:26 am): a row of the tags its skills carry, most used
+   first, that narrows the list, and the list drawn in a section a tag when it is grouped. */
+.sk .sktags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 16px 10px; }
+.sk .sktag b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+.sk .sktag[aria-pressed="true"] b { color: inherit; }
+.sk .sktag svg, .sk .sktag img, .sk .sktag > i { flex: none; width: 14px; height: 14px; font-size: 13px; border-radius: 3px; }
+.sk .skgroup { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 13px; color: var(--muted); cursor: pointer; }
+.sk .sksec { display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin: 0; padding: 16px 16px 6px; font-size: 16px; }
+.sk .sksec b { font-size: 13px; font-weight: 500; color: var(--muted); }
+.sk .sksec svg, .sk .sksec img, .sk .sksec > i { width: 16px; height: 16px; font-size: 15px; }
+@media (max-width: 690px) { .sk .skgroup { margin-left: 0; flex: 0 0 100%; } }

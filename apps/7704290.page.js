@@ -4,7 +4,12 @@
      a saved reply), and when it applies; pressed, it opens to what it says in full, with its post. Found by typing, and
      narrowed to the skills in force for one property. A skill another skill leads to is drawn under it. Whoever runs
      the project adds one here: its name, when it applies, what Genie says or does, and the properties it is for. */
-  const sk = { project: '', q: '', prop: '', open: new Set(), form: false, busy: false, data: null, only: [], scope: 'every', hot: -1, draft: { name: '', when: '', how: '' } };
+  /* Tags (Shervin, 18 December 2026, 5:26 am: "let them group the skills by different tags, such as Loops or any other tags
+     that they may have, so that they can further browse through their skills"). A row of the tags the project's skills
+     carry, most used first: one press narrows the list to that tag, another shows them all again. Grouped, the list is
+     drawn in sections, one a tag, each skill under every tag it carries. A loop that is a skill says so: Genie does not
+     answer guests by it. */
+  const sk = { project: '', q: '', prop: '', tag: '', grouped: false, open: new Set(), form: false, busy: false, data: null, only: [], scope: 'every', hot: -1, draft: { name: '', when: '', how: '' } };
   views.skills = async () => {
     document.title = W('Skill') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
@@ -16,9 +21,10 @@
     if (!r.projects.length) return appHead('Skill') + empty(Tx('SayNoTeamWithPropertiesYet', "No team with properties yet"),
       Tx('SayASkillBelongsToATeamWhoseConnectionsBringIts9rqy', "A skill belongs to a team whose connections bring its listings in, and applies to the ones Genie is on for. Ask whoever runs this team to add you to it in Teams."));
     if (sk.prop && !r.listings.some(l => l.h === sk.prop)) sk.prop = '';
+    if (sk.tag && !(r.tags || []).some(t => t.key === sk.tag)) sk.tag = '';
     sk.only = sk.only.filter(h => r.listings.some(l => l.h === h));
     const add = r.can.add ? '<button class="btn small" type="button" data-sknew>' + icon('plus') + ' ' + Hx('SayNewSkill', "New skill") + '</button>' : '';
-    return appHead('Skill', add) + '<div class="pf ex sk">' + skBar(r) + '<div id="skformat">' + (sk.form ? skForm(r) : '') + '</div><div id="sklistat">' + skList(r) + '</div></div>';
+    return appHead('Skill', add) + '<div class="pf ex sk">' + skBar(r) + '<div id="skformat">' + (sk.form ? skForm(r) : '') + '</div><div id="sktagsat">' + skTags(r) + '</div><div id="sklistat">' + skList(r) + '</div></div>';
   };
   const skText = t => esc(t || '').replace(/\n/g, '<br>');
   const skTitle = h => { const l = sk.data && sk.data.listings.find(x => x.h === h); return l ? l.t : ''; };
@@ -29,10 +35,19 @@
       + (r.listings.length ? '<select class="field skprop" data-skprop aria-label="' + Hx('SayProperty', "Property") + '"><option value="">' + Hx('SayEveryProperty', "Every property") + '</option>' + r.listings.map(l => '<option value="' + esc(l.h) + '"' + (l.h === sk.prop ? ' selected' : '') + '>' + esc((l.parent && !l.multi ? l.parent + ' · ' : '') + l.t) + '</option>').join('') + '</select>' : '')
       + '</div>';
   }
-  // the skills that pass what was typed and the property chosen, in the server's order (newest first)
+  // a tag as it is shown: a user by its own name and picture, a folder by its name
+  const skTagName = (r, key) => { const t = (r.tags || []).find(x => x.key === key); return t ? t.name : key.replace(/^(@|f:)/, ''); };
+  const skTagIcon = t => t.folder ? icon('folder') : coverIcon(t.cover, 'tag');
+  function skTags(r) {
+    const tags = r.tags || []; if (!tags.length) return '';
+    const chip = (key, label, count, pic) => '<button type="button" class="pfchip sktag" data-sktag="' + esc(key) + '" aria-pressed="' + (sk.tag === key) + '">' + (pic || '') + '<span>' + esc(label) + '</span> <b>' + n(count) + '</b></button>';
+    return '<div class="sktags" role="group" aria-label="' + Hx('SayTags', "Tags") + '">' + chip('', Tx('SayAll', "All"), r.skills.length) + tags.map(t => chip(t.key, t.name, t.count, skTagIcon(t))).join('')
+      + '<label class="skgroup"><input type="checkbox" data-skgroup' + (sk.grouped ? ' checked' : '') + '> ' + Hx('SayGroupByTag', "Group by tag") + '</label></div>';
+  }
+  // the skills that pass what was typed, the property chosen and the tag chosen, in the server's order (newest first)
   function skShown(r) {
     const words = low(sk.q).split(/\s+/).filter(Boolean);
-    return r.skills.filter(s => (!sk.prop || s.every || (s.listings || []).includes(sk.prop))
+    return r.skills.filter(s => (!sk.prop || s.every || (s.listings || []).includes(sk.prop)) && (!sk.tag || (s.tags || []).includes(sk.tag))
       && (!words.length || (hay => words.every(w => hay.includes(w)))(low([s.name, s.when, s.how, s.by.connection, s.by.folder, s.by.name].join(' ')))));
   }
   function skList(r) {
@@ -50,6 +65,12 @@
     const walk = (s, depth) => { if (seen.has(s.tag)) return; seen.add(s.tag); out.push(skRow(s, depth)); for (const k of kids.get(s.tag) || []) walk(k, Math.min(depth + 1, 4)); };
     for (const s of tops) walk(s, 0);
     for (const s of shown) walk(s, 0);      // (a ring of skills leading to each other has no top: drawn flat)
+    if (sk.grouped && !sk.tag) {      // a section a tag, most used first, each skill under every tag it carries; then the ones with none
+      const sections = (r.tags || []).map(t => [t, shown.filter(s => (s.tags || []).includes(t.key))]).filter(([, list]) => list.length);
+      const none = shown.filter(s => !(s.tags || []).length);
+      return sum + sections.map(([t, list]) => '<h2 class="sec sksec">' + skTagIcon(t) + ' <span>' + esc(t.name) + '</span> <b>' + n(list.length) + '</b></h2><ul class="sklist">' + list.map(s => skRow(s, 0)).join('') + '</ul>').join('')
+        + (none.length ? '<h2 class="sec sksec"><span>' + Hx('SayNoTag', "No tag") + '</span> <b>' + n(none.length) + '</b></h2><ul class="sklist">' + none.map(s => skRow(s, 0)).join('') + '</ul>' : '');
+    }
     return sum + '<ul class="sklist">' + out.join('') + '</ul>';
   }
   function skRow(s, depth) {
@@ -58,7 +79,9 @@
       : (s.listings || []).length ? '<i class="skchip" title="' + esc(s.listings.map(skTitle).filter(Boolean).join(', ')) + '">' + Hx('SayProperties8ouj', "{} properties", n(s.listings.length)) + '</i>' : '';
     const from = s.by.connection ? '<i class="skchip soft">' + esc([s.by.connection, s.by.folder].filter(Boolean).join(' · ')) + '</i>' : '';
     const flags = (s.off ? '<i class="skchip warn" title="' + Hx('SayItNamesAPropertyGenieIsNotOnForInThisTeam7pvf', "It names a property Genie is not on for in this team") + '">' + (s.off === 1 ? Hx('Say1PropertyWithoutGenie9cy2', "1 property without Genie") : Hx('SayPropertiesWithoutGenie0x07', "{} properties without Genie", n(s.off))) + '</i>' : '')
-      + (s.waits ? '<i class="skchip warn" title="' + Hx('SayGenieAnswersByTheSkillsOfWhoeverRunsTheTeam', "Genie answers by the skills of whoever runs the team") + '">' + Hx('SayNotInForce', "Not in force") + '</i>' : '');
+      + (s.waits ? '<i class="skchip warn" title="' + Hx('SayGenieAnswersByTheSkillsOfWhoeverRunsTheTeam', "Genie answers by the skills of whoever runs the team") + '">' + Hx('SayNotInForce', "Not in force") + '</i>' : '')
+      + (s.loop ? '<i class="skchip soft" title="' + Hx('SayALoopRunsOnAScheduleGenieDoesNotAnswerGuests29lh', "A loop runs on a schedule: Genie does not answer guests by it") + '">' + icon('arrows-rotate') + ' ' + esc(W('Loops') || Tx('SayLoops', "Loops")) + '</i>' : '')
+      + (s.tags || []).filter(k => k !== (sk.data && sk.data.loopTag) && k !== sk.tag).slice(0, 4).map(k => '<i class="skchip soft sktg">' + esc(skTagName(sk.data, k)) + '</i>').join('');
     const first = (s.how || '').replace(/\s+/g, ' ').trim().slice(0, 220);      // the start of what it says, on one line
     return '<li class="skrow' + (open ? ' open' : '') + '" style="--skd:' + depth + '" data-skrow="' + esc(s.tag) + '">'
       + '<button type="button" class="skhead" data-sktoggle="' + esc(s.tag) + '" aria-expanded="' + open + '"><span class="skname"><b>' + esc(s.name || '#' + s.tag) + '</b>' + where + from + flags + '</span>'
@@ -102,7 +125,7 @@
   }
   const skSay = (text, bad) => { const s = $('sksay'); if (!s) return; s.hidden = !text; s.className = 'exsay' + (bad ? ' bad' : ''); s.innerHTML = text; };
   const skKeep = () => { for (const k of ['name', 'when', 'how']) { const el = $('sk' + k); if (el) sk.draft[k] = el.value; } };
-  const skRedraw = () => { const at = $('sklistat'); if (at && sk.data) at.innerHTML = skList(sk.data); };
+  const skRedraw = () => { const at = $('sklistat'); if (at && sk.data) at.innerHTML = skList(sk.data); const tg = $('sktagsat'); if (tg && sk.data) tg.innerHTML = skTags(sk.data); };
   function skPick(h) {
     if (!sk.only.includes(h)) sk.only.push(h);
     const at = $('skonly'); if (at) { at.innerHTML = skOnly(sk.data); const q = $('skpq'); if (q) q.focus(); }
@@ -139,6 +162,8 @@
     if (!e.target.closest) return;
     if (e.target.closest('[data-sknew]')) { if (!sk.data) return; sk.form = true; const at = $('skformat'); if (at) { at.innerHTML = skForm(sk.data); const f = $('skname'); if (f) f.focus(); } return; }
     if (!document.querySelector('.pf.sk')) return;
+    const tagged = e.target.closest('[data-sktag]');
+    if (tagged) { sk.tag = sk.tag === tagged.dataset.sktag ? '' : tagged.dataset.sktag; return skRedraw(); }
     const toggle = e.target.closest('[data-sktoggle]');
     if (toggle) { const t = toggle.dataset.sktoggle; if (sk.open.has(t)) sk.open.delete(t); else sk.open.add(t); return skRedraw(); }
     if (e.target.closest('[data-skcancel]')) { skKeep(); sk.form = false; const at = $('skformat'); if (at) at.innerHTML = ''; return; }
@@ -150,8 +175,9 @@
   });
   document.addEventListener('change', e => {
     if (!e.target.matches) return;
-    if (e.target.matches('[data-skproj]')) { skKeep(); Object.assign(sk, { project: e.target.value, prop: '', only: [], q: '' }); sk.open.clear(); render(); }
+    if (e.target.matches('[data-skproj]')) { skKeep(); Object.assign(sk, { project: e.target.value, prop: '', only: [], q: '', tag: '' }); sk.open.clear(); render(); }
     else if (e.target.matches('[data-skprop]')) { sk.prop = e.target.value; skRedraw(); }
+    else if (e.target.matches('[data-skgroup]')) { sk.grouped = e.target.checked; skRedraw(); }
     else if (e.target.matches('input[name="skscope"]')) { sk.scope = e.target.value; const at = $('skonly'); if (at) at.hidden = sk.scope !== 'only'; skSay(''); }
   });
   document.addEventListener('submit', e => { if (e.target.id === 'skform') { e.preventDefault(); skSubmit(); } });

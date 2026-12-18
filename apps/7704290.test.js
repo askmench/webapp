@@ -66,9 +66,9 @@ t('its scope: every property where it names none, the ones it names, and the uni
 /* ---------- the ledger, as a small stand-in ---------- */
 class Say extends Error {}
 const ME = { id: 1 }, HELPER = { id: 99 };
-const SKILL = 7704290, OLD = 42496, PROJECT = 500, OTHER = 600, CONN = 10, MENTION = 31835, ONLY = 27984, NEXT = 4228, PART = 801, FOLDER = 802, LANG = 803;
+const SKILL = 7704290, OLD = 42496, PROJECT = 500, OTHER = 600, CONN = 10, MENTION = 31835, ONLY = 27984, NEXT = 4228, PART = 801, FOLDER = 802, LANG = 803, LOOPS = 3895, PAYROLL = 777;
 // posts: id → { hashtag, body, creator }, links: [post, type, user, value] and [post, NEXT, post]
-function ledger() {
+function ledger({ loop = false } = {}) {
   const posts = new Map(), links = [], leads = [];
   const add = (id, hashtag, creator, body, refs = [], next = []) => { posts.set(id, { id, hashtag, body, creator, time: '2026-12-16T09:00:00Z' }); for (const [type, user, value = null] of refs) links.push({ post_in: id, type, user_in: user, value }); for (const to of next) leads.push({ post_in: id, post_out: to }); };
   // written by who runs the project, for every property, and one for a property; the first leads to the second
@@ -84,7 +84,9 @@ function ledger() {
   add(108, 'NoteToAnn', 1, 'A note\n\nFor Ann.\n@Skill\n;@Ann', [[MENTION, SKILL], [ONLY, 42]]);
   // a post that references the old user with words after it is no skill
   add(109, 'Mention', 1, 'About skills\n@Skills are great', [[MENTION, OLD, 'are great']]);
-  const users = new Map([[1, { handle: 'Shervin', name: 'Shervin' }], [99, { handle: 'helper', name: 'Helper' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [SKILL, { handle: 'Skill', name: 'Skills', cover: 'far fa-book-sparkles', bio: 'A skill.' }]]);
+  // a loop that is a skill as well (Shervin, 18 December 2026): it runs on a schedule, is tagged Loops and Payroll, and Genie never answers a guest by it
+  if (loop) add(110, 'NextPayroll', 1, 'Add the next payroll period\n@Loops 7 8 * * *\n@Payroll\n;@Shervin\n@Skill', [[MENTION, LOOPS, '7 8 * * *'], [MENTION, PAYROLL], [ONLY, 1], [MENTION, SKILL]]);
+  const users = new Map([[LOOPS, { handle: 'Loops', name: 'Loops', cover: 'far fa-arrows-rotate' }], [PAYROLL, { handle: 'Payroll', name: 'Payroll', cover: '' }], [1, { handle: 'Shervin', name: 'Shervin' }], [99, { handle: 'helper', name: 'Helper' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [SKILL, { handle: 'Skill', name: 'Skills', cover: 'far fa-book-sparkles', bio: 'A skill.' }]]);
   const q = async (sql, args) => {
     if (/FROM mench\.users WHERE id = \$1/.test(sql)) { const u = users.get(Number(args[0])); return u ? [{ id: args[0], ...u, about: u.bio || '' }] : []; }
     if (/FROM mench\.posts p\s+WHERE p\.body IS NOT NULL AND p\.id IN/.test(sql)) return [...posts.values()].filter(p => links.some(l => l.post_in === p.id && args[0].includes(l.user_in) && l.type === args[1] && (l.value === null || l.value === ''))).sort((a, b) => b.id - a.id);
@@ -97,15 +99,15 @@ function ledger() {
   };
   return { q, posts };
 }
-function app({ runs = true, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
-  const { q } = ledger(), wrote = [];
+function app({ loop = false, runs = true, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
+  const { q } = ledger({ loop }), wrote = [];
   const pub = { Say, lookup: async () => new Map(), named: body => body, publish: async (pool, q2, o) => { wrote.push(o); return { hashtag: 'NewSkill', id: 900 }; } };
   const pms = { workspaces: async () => ({ list: [{ handle: 'personal', personal: true }, { handle: 'Superhost' }, { handle: 'Empty' }] }),
     project: async (m, h) => h === 'Superhost' ? { ok: true, project: { id: PROJECT, handle: h, name: 'Superhost Management', cover: '', creator: 1, site: true }, runs: runs && m.id === 1, members: [{ id: 1, role: 'admin' }, { id: 99, role: 'member' }], connections: [{ id: CONN, kin: [11], handle: 'GuestyCanada', name: 'Guesty Canada', app: 'Guesty' }] }
       : { ok: true, project: { id: 501, handle: h, name: h, creator: 1 }, runs: true, members: [], connections: [] },
     projectsAmong: async ids => new Set(ids.filter(id => [PROJECT, OTHER].includes(id))),
     engine: { ids: async () => ({ field: new Map([['PartNumber', PART], ['ReplyFolder', FOLDER], ['Language', LANG]]) }) } };
-  const born = { idsOf: async () => ({ skill: SKILL, skills: OLD }) };
+  const born = { idsOf: async () => ({ skill: SKILL, skills: OLD, loops: LOOPS }) };
   // what a limited post opens to: the people placed under the project (the stand-in's members), as the site's own rule would say
   const mayOpen = async (rows, m) => new Set(rows.filter(r => [1, 99].includes(m.id) && r.hashtag !== 'NoteToAnn').map(r => String(r.id)));
   const a = make({ q, pool: {}, pub, pms, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], admins: new Set() });
@@ -186,4 +188,21 @@ t('what is refused: nobody signed in, a key, a project that is not theirs, no na
   assert.deepStrictEqual(await a.page(null), { signin: true });
 });
 
+t('tags (Shervin, 18 December 2026): what a skill is about, never its kind, project, properties, limits or a connection\'s fields; a saved reply\'s folder too', async () => {
+  assert.deepStrictEqual(make.tagsOf({ names: [LOOPS, PAYROLL, 1, PROJECT, 3], limits: [1], projects: [PROJECT], listings: [3] }), [LOOPS, PAYROLL]);
+  assert.deepStrictEqual(make.tagsOf({ names: [FOLDER, LANG, 700], limits: [CONN] }, new Set([FOLDER, LANG])), [700]);
+  const { a } = app({ loop: true }), r = await a.page(ME, {}), by = Object.fromEntries(r.skills.map(s => [s.tag, s]));
+  assert.deepStrictEqual(by.NextPayroll.tags, ['@Loops', '@Payroll']); assert.strictEqual(by.NextPayroll.loop, true);
+  assert.ok(by.S3d19ce333b2a7e.tags.includes('f:Vancouver Rentals'), 'the folder the saved reply came in');
+  assert.ok(!by.LateCheckout.tags.length && !by.LateCheckout.loop, 'a skill that names only its project and its kind has no tag');
+  assert.deepStrictEqual(r.tags.map(x => [x.key, x.count]).filter(([k]) => ['@Loops', '@Payroll', 'f:Vancouver Rentals'].includes(k)), [['@Loops', 1], ['@Payroll', 1], ['f:Vancouver Rentals', 1]]);
+  assert.strictEqual(r.tags.find(x => x.key === '@Loops').name, 'Loops'); assert.strictEqual(r.tags.find(x => x.key === 'f:Vancouver Rentals').folder, true);
+  assert.strictEqual(r.loopTag, '@Loops');
+});
+t('a loop that is a skill is listed, and Genie never answers a guest by it', async () => {
+  const { a } = app({ loop: true }), [p] = await a.projectsOf(ME), list = await a.forProject(p, LISTINGS);
+  assert.ok(!list.some(s => s.hashtag === 'NextPayroll'), 'Genie leaves out a skill that references @Loops');
+  assert.deepStrictEqual(list.map(s => s.hashtag), ['S3d19ce333b2a7e', 'LateCheckoutRoom', 'LateCheckout']);
+  assert.ok((await a.page(ME, {})).skills.some(s => s.tag === 'NextPayroll'), 'the Skills page lists it');
+});
 Promise.all(waiting).then(() => console.log('skills: ' + passed + ' passed'));
