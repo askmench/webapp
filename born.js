@@ -2,13 +2,27 @@
 // Every handle on Mench can change. So the code never finds a user by the handle it has today: it finds it by its id, or,
 // for a user the code wrote itself or knows by name, by the handle it was born with, the first line of the chain that
 // created it. That chain never changes, whatever the user is called later, so renaming any user breaks nothing.
+//
+// A user merged into another (merge.js) is that other one from then on (Shervin, 18 December 2026, 5:32 am: "it's okay for
+// it to be renamed as an app as long as all the other things change as well ... It just merges everything into that new
+// user, and things should still function as expected"). So:
+//   - a handle the merged user was born with leads to the user it was merged into, followed to the one that is live
+//     (idsOf), and the registry, which reads births from the chains, never writes it again;
+//   - the user it was merged into answers to the birth the code knows it by (BORN), where its own birth is none the code
+//     looks for: an app merged into a field is that app to every query that asks which user is which. `settle` reads the
+//     merges once at a start and after each merge, and BORN says it in the SQL with the ids written in, so no query asks
+//     the chains for it row by row.
 'use strict';
 
+const USER = 12274;                                            // the type of the chain a user is written in
 // The handle a user was born with, in lower case and without its "@", as SQL: `alias` names a row of mench.users.
-const BORN = alias => `lower(substr(split_part((SELECT bc.value FROM mench.chains bc WHERE bc.id = ${alias}.id), E'\\n', 1), 2))`;
+const OWN = alias => `lower(substr(split_part((SELECT bc.value FROM mench.chains bc WHERE bc.id = ${alias}.id), E'\\n', 1), 2))`;
+/** @type {Map<number, string>} a live user that took in a user the code knows, and the birth it answers to */
+const heirs = new Map();
+const BORN = alias => heirs.size ? `(CASE ${alias}.id ${[...heirs].map(([id, b]) => `WHEN ${Number(id)} THEN '${String(b).replace(/[^a-z0-9_]/g, '')}'`).join(' ')} ELSE ${OWN(alias)} END)` : OWN(alias);
 
 // The ids of the users born with these handles: { handle (lower case): id }. A user's birth never changes, so an id once
-// found is kept for as long as the server runs.
+// found is kept for as long as the server runs, or until a merge (forget).
 const known = new Map();
 /**
  * @param {Mench.Query} q
@@ -19,10 +33,62 @@ async function idsOf(q, handles) {
   const want = [...new Set(handles.map(h => String(h).replace(/^@/, '').toLowerCase()))], out = {};
   const missing = want.filter(h => !known.has(h));
   if (missing.length) for (const r of await q(`SELECT min(u.id) AS id, ${BORN('u')} AS born FROM mench.users u WHERE ${BORN('u')} = ANY($1) GROUP BY 2`, [missing])) known.set(r.born, Number(r.id));
+  // one born so that is no user now: merged into another, which it leads to
+  const gone = missing.filter(h => !known.has(h) && /^[a-z0-9_.]{1,128}$/.test(h));
+  if (gone.length) {
+    try {
+      const births = await q(`SELECT lower(left(split_part(c.value, E'\\n', 1), 130)) AS line, min(c.id) AS id FROM mench.chains c
+        WHERE c.type IN (12273, 12274) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${USER} AND c.user_in = c.id AND c.voids IS NULL GROUP BY 1`, [gone.map(h => '@' + h)]);
+      for (const b of births) { const live = await heirOf(q, Number(b.id)); if (live) known.set(String(b.line).slice(1), live); }
+    } catch (e) { /* a ledger that cannot say it: the handle is not found, as before merges were followed */ }
+  }
   for (const h of want) if (known.has(h)) out[h] = known.get(h);
   return out;
 }
 /** @type {(q: Mench.Query, handle: string) => Promise<number | null>} */
 const idOf = async (q, handle) => (await idsOf(q, [handle]))[String(handle).replace(/^@/, '').toLowerCase()] || null;
 
-module.exports = { BORN, idsOf, idOf };
+// "A chain that merged one user into another" (merge.js, mench.project): a link from the user to another user and nothing
+// else, voiding the user's own version. `m` the merging chain, `v` the version it voids.
+const MERGE = (m, v) => `${m}.voids IS NOT NULL AND ${m}.user_out IS NOT NULL AND ${m}.post_in IS NULL AND ${m}.post_out IS NULL AND ${m}.user_out <> ${m}.user_in
+  AND ${v}.id = ${m}.voids AND ${v}.user_in = ${m}.user_in AND ${v}.user_out IS NULL AND ${v}.post_in IS NULL AND ${v}.post_out IS NULL`;
+// The live user an id is, followed through merges (five at the most): the id itself while it is live, or null
+async function heirOf(q, id) {
+  let at = Number(id);
+  for (let step = 0; step < 6 && at; step++) {
+    if ((await q(`SELECT 1 FROM mench.users WHERE id = $1`, [at])).length) return at;
+    const [m] = await q(`SELECT m.user_out AS into FROM mench.chains m JOIN mench.chains v ON v.id = m.voids WHERE m.user_in = $1 AND ${MERGE('m', 'v')} ORDER BY m.id DESC LIMIT 1`, [at]);
+    at = m ? Number(m.into) : 0;
+  }
+  return null;
+}
+/**
+ * Read the merges again: which live user answers to a birth the code knows. A user merged away whose birth is one of
+ * `keys` (the handles the code looks for: its apps and its words) makes the user it was merged into answer to that birth,
+ * unless that user's own birth is one of `apps` (an app merged into another app stays the one it was merged into).
+ * @param {Mench.Query} q
+ * @param {{ keys: string[], apps?: string[] }} o
+ * @returns {Promise<Map<number, string>>}
+ */
+async function settle(q, { keys, apps = [] }) {
+  const want = new Set(keys.map(k => String(k).toLowerCase())), isApp = new Set(apps.map(k => String(k).toLowerCase()));
+  const type = await idOf(q, 'MergedInto').catch(() => null), next = new Map();
+  if (type) {
+    const rows = await q(`SELECT m.user_in AS gone, lower(substr(split_part(b.value, E'\\n', 1), 2)) AS born FROM mench.chains m JOIN mench.chains v ON v.id = m.voids
+      JOIN mench.chains b ON b.id = m.user_in WHERE m.type = $1 AND ${MERGE('m', 'v')} ORDER BY m.id`, [type]);
+    for (const r of rows) {
+      if (!want.has(r.born)) continue;
+      const heir = await heirOf(q, Number(r.gone)); if (!heir) continue;
+      const [own] = await q(`SELECT ${OWN('u')} AS born FROM mench.users u WHERE u.id = $1`, [heir]);
+      if (own && isApp.has(own.born)) continue;                  // an app stays the app it is
+      if (!next.has(heir) || (isApp.has(r.born) && !isApp.has(String(next.get(heir))))) next.set(heir, r.born);
+    }
+  }
+  heirs.clear(); for (const [id, b] of next) heirs.set(id, b);
+  forget();
+  return new Map(heirs);
+}
+// What was found is found again: after a merge, a user born with a handle may be another one now
+function forget() { known.clear(); }
+
+module.exports = { BORN, OWN, idsOf, idOf, settle, forget, heirOf, heirs };

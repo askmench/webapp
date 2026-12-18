@@ -23,7 +23,7 @@
     : does === 'history' ? !!ME.admin && (!!c.link || !!c.post || !!c.user)
     : does === 'loginAs' ? !!c.user && !c.own && !!ME.ideation && !ME.viaKey           // Login As: a holder of the superpower of Ideation, on another user (the server asks again)
     : does === 'linkValues' ? !!c.user && !!c.lv && !!c.page && !ME.viaKey             // Mass Edit Links: the server says so on the user's page (it may change the user and a post that references it)
-    : does === 'mergeUsers' ? !!c.user && !!c.page && !c.own && !!ME.admin && !ME.viaKey  // Merge: an administrator, on another user's page (the server asks again)
+    : does === 'mergeUsers' ? !!c.user && !!c.page && !c.own && !!ME.ideation && !ME.viaKey  // Merge: a holder of the superpower of Ideation, on another user's page (the server asks again; Shervin, 18 December 2026)
     : does === 'addContext' ? !!c.post && !!ME && !ME.viaKey                             // Add to My Context: any member signed in on the site, on a post they can open (the server asks again)
     : does === 'aiSources' ? !!c.post && !!c.told && !ME.viaKey                        // Sources: on an answer an AI wrote for this reader (the server says which, and asks again)
     : does === 'aiEdit' ? !!c.post && !!ME.aiApps && !ME.viaKey                       // AI Edit: a member who connected an AI app, on any post they can open (the server asks again)

@@ -49,7 +49,7 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
 | `engine/mench.js` | The protocol engine, with no dependencies: the grammar of `#` and `@` references, publishing, the gates. |
 | `db/` | The schema (`schema.sql`) and the scripts that bring an older ledger up to it. |
-| `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. |
+| `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its user was merged into another (`node tools/appid.js <old id> <new id>`). |
 | `docs/` | The rules, and the index of working notes. |
 | `genie/` | A separate small service with its own `package.json`. Not part of `npm test`. |
 | `types.d.ts`, `jsconfig.json` | The shapes of the ledger for type notes, and what `npm run types` checks. |

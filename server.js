@@ -5317,7 +5317,25 @@ const merging = require('./merge')({ pool, q, pub, Refuse: manage.Refuse, born, 
   isAdmin: async id => ADMINS.has(Number(id)) || await holds(Number(id), 'SuperpowerOfIdeation').catch(() => true),
   extraNames: () => registry.ICONS.map(([name]) => registry.iconHandle(name)), hasApp: () => applayer.isReady(), ready: () => mergeState.ready,
   uniqueFields: () => uniq.fields(),
+  // who merges: a holder of the superpower of Ideation (Shervin, 18 December 2026, 5:32 am), apps and the users the code knows by name included
+  superAdmin: me => holds(Number(me.id), 'SuperpowerOfIdeation'),
+  // after a merge the site reads again which user each birth it knows is now, and every list and word it keeps
+  after: async () => { await settleBirths(); lists.clear(); legendMemo = { key: '', data: null }; beat.at = 0; },
   log: line => console.log('[merge] ' + line) });
+// Which live user answers to each birth the code knows (born.settle): an app merged into a user that is no app makes that
+// user the app. Read at a start and after each merge.
+async function settleBirths() {
+  const keys = [...Object.keys(APP_STATE), ...Object.keys(WORDS)].map(k => String(k).toLowerCase());
+  const heirs = await born.settle(q, { keys, apps: Object.keys(APP_STATE) });
+  if (heirs.size) console.log('[merge] ' + [...heirs].map(([id, b]) => 'user ' + id + ' answers to @' + b).join(', '));
+}
+// An app's files are named by the id of its user (apps/README.md). Merged into another user, the app has that user's id
+// now: tools/appid.js renames its files and the code that names its number (Shervin, 18 December 2026, 5:33 am)
+async function appFilesFollowMerges() {
+  const ids = [...new Set(require('fs').readdirSync(require('path').join(__dirname, 'apps')).map(f => (/^(\d+)\./.exec(f) || [])[1]).filter(Boolean).map(Number))];
+  const into = await merging.mergedInto(ids);
+  for (const [was, now] of into) console.log('[apps] the files apps/' + was + '.* are an app that was merged into user ' + now + ': run  node tools/appid.js ' + was + ' ' + now + '  and push');
+}
 // Duplicate Contacts (apps/7704966.js; Shervin, 16 December 2026, 4:07 am): the users that share an email address or a phone
 // number, ten groups a page; an administrator looks each group over and presses Merge (merge.js, unique.js)
 const dupes = require('./apps/7704966')({ q, pub, uniq, merging, Refuse: manage.Refuse, log: line => console.log('[duplicate contacts] ' + line) });
@@ -5942,6 +5960,9 @@ async function start() {
     // one superpower (Shervin, 13 December 2026): the others are folded into Ideation and leave the ledger, before anything is placed under one
     await registry.fold(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { if (made.length) { beat.at = 0; menuMemo.clear(); } }, e => console.error('[registry] a superpower was not folded: ' + e.message));
+    // which user each birth the code knows is now, merges followed (born.settle), before anything is looked for by its birth
+    await settleBirths().catch(e => console.error('[merge] the births merged users answer to were not read: ' + quiet(e)));
+    appFilesFollowMerges().catch(() => {});
     // the users the platform itself needs (registry.js): written once, by the site's own user, when the ledger has never held them
     await registry.seed(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const m of made) console.log('[registry] wrote @' + m.handle + ' as user ' + m.id + (m.under.length ? ', under ' + m.under.map(g => '@' + g).join(', ') : '') + (m.holds && m.holds.length ? ', holding ' + m.holds.map(g => '@' + g).join(', ') : '')); if (made.length) beat.at = 0; },

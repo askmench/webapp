@@ -13,9 +13,15 @@
 // link between the two (it would be a user linked to itself). Views are events and are never taken back. After it, the
 // kept user takes the details chosen in the window: each of name, handle, picture and description from either user.
 //
-// Who: an administrator, signed in on the site. Never merged away: the member doing it, a member who holds the
-// superpower of Ideation, or a user the site's code or the ledger's own chains know by name (a type, a site, an app).
-// Nothing is merged into another member who holds the superpower.
+// Who: a member who holds the superpower of Ideation, signed in on the site (Shervin, 18 December 2026, 5:32 am: "only add
+// super admins like me who can do this merger, including with apps or anything else, for that matter. It just merges
+// everything into that new user, and things should still function as expected with just new names and new references as
+// needed"). An app, and a user the site's code knows by the handle it was born with, are merged like any other: born.js
+// leads that handle to the user it was merged into, and an app merged into a user that is no app makes that user the app
+// (born.settle). Its files are named by its id; tools/appid.js renames them to the id it has now, and the server says so
+// at its start until it is done. Never merged away: the member doing it, a member who holds the superpower of Ideation,
+// a type of link (every link of that type names it as its type, which a merge does not change), or a site (every chain
+// written on it names it as its domain). Nothing is merged into another member who holds the superpower.
 'use strict';
 const fs = require('fs'), path = require('path');
 const Sx = require('./say');
@@ -92,8 +98,10 @@ function codeNames(dir = __dirname) {
 }
 
 module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () => false, extraNames = () => [], hasApp = () => false, ready = () => false,
-  uniqueFields = async () => new Set(), log = () => {} }) => {
+  uniqueFields = async () => new Set(), superAdmin = async _me => false, after = async _done => {}, log = () => {} }) => {
   const { Say } = pub;
+  // who may merge: a member who holds the superpower of Ideation, signed in on the site
+  const mayMerge = async me => { if (!me || me.viaKey || me.viaLoop || !(await superAdmin(me).catch(() => false))) throw new Refuse(Sx('SayOnlyAMemberWhoHoldsTheSuperpowerOfIdeationMe6qqz', "Only a member who holds the superpower of Ideation merges users")); };
   const typeId = async () => N(await born.idOf(q, 'MergedInto').catch(() => 0)) || 0;
   const valueOf = u => '@' + u.handle + '\n' + (u.cover || '') + '\n' + (u.name || '') + (u.bio ? '\n' + u.bio : '');
   const findUser = async (run, ref) => {
@@ -117,11 +125,14 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
     if (!k) return Sx('SayThatUserNoLongerExists', "That user no longer exists");
     if (k.type) return Sx('SayIsATypeOfLinkOnTheLedgerSoItIsNotMergedAway24wx', "@{} is a type of link on the ledger, so it is not merged away", a.handle);
     if (k.site) return Sx('SayIsASiteSoItIsNotMergedAway9k6p', "@{} is a site, so it is not merged away", a.handle);
-    if (k.app) return Sx('SayIsAnAppSoItIsNotMergedAway7ixf', "@{} is an app, so it is not merged away", a.handle);
-    const names = new Set([...codeNames(), ...extraNames().map(x => String(x).toLowerCase())]);
-    if (k.born && names.has(String(k.born).toLowerCase())) return Sx('SayTheSitesCodeKnowsByNameSoItIsNotMergedAwayMe8n1h', "The site's code knows @{} by name, so it is not merged away. Merge the other one into it instead", a.handle);
     if (aCount > MOST) return Sx('SayHasMoreThanLinksTooManyToMergeHere87ax', "@{} has more than {} links: too many to merge here", a.handle, MOST);
     return '';
+  }
+  // What the site knows the user merged away as: an app (chains were written through it), a user its code looks for by name
+  async function known(a) {
+    const [k] = await q(`SELECT ${hasApp() ? 'EXISTS (SELECT 1 FROM mench.chains WHERE app = $1)' : 'false'} AS app, ${born.BORN('u')} AS born FROM mench.users u WHERE u.id = $1`, [N(a.id)]);
+    const names = new Set([...codeNames(), ...extraNames().map(x => String(x).toLowerCase())]);
+    return { app: !!(k && k.app), code: !!(k && k.born && names.has(String(k.born).toLowerCase())) };
   }
   // Why nothing is merged into this user, or '' when something may be
   const takes = async (me, b) => (N(b.id) !== me.id && await isAdmin(N(b.id)) ? Sx('SayNothingIsMergedIntoWhoHoldsTheSuperpowerOfId3v6d', "Nothing is merged into @{}, who holds the superpower of Ideation", b.handle) : '');
@@ -136,7 +147,7 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
   // never merged away (`away`) and why nothing is merged into it (`into`), each '' when it may be. What Duplicate Contacts
   // (apps/7704966.js) says beside a user before a merge is offered, by the rules the merge itself goes by.
   async function standing(me, users) {
-    if (!me || !me.admin || me.viaKey || me.viaLoop) throw new Refuse(Sx('SayOnlyAnAdministratorCanDoThat', "Only an administrator can do that"));
+    await mayMerge(me);
     const out = new Map();
     for (const u of users) {
       const [{ n }] = await q(`SELECT count(*)::int AS n FROM (${LINKS}) x`, [N(u.id)]);
@@ -147,7 +158,7 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
 
   // What a merge of `from` into `into` would do: both users, what moves, what is taken back, and why not if it may not be done
   async function preview(site, me, from, into) {
-    if (!me || !me.admin || me.viaKey || me.viaLoop) throw new Refuse(Sx('SayOnlyAnAdministratorCanDoThat', "Only an administrator can do that"));
+    await mayMerge(me);
     const a = await findUser(q, from);
     if (!a) return null;
     const counts = async u => {
@@ -159,15 +170,16 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
     const b = await findUser(q, into);
     if (!b) return { ok: true, from: fromCard, refused: Sx('SayThereIsNoUser5pxg', "There is no user @{}", String(into).trim().replace(/^@/, '')) };
     const why = await refusal(q, me, a, b, aLinks.length);
-    const bLinks = await q(LINKS, [N(b.id)]);
+    const bLinks = await q(LINKS, [N(b.id)]), what = await known(a);
     const p = why ? { between: [], twice: [] } : plan(a.id, b.id, aLinks, bLinks, await events());
     return { ok: true, refused: why || undefined, from: fromCard, into: card(b, { links: bLinks.length, ...(await counts(b)) }),
-      moves: aLinks.length - p.between.length - p.twice.length, between: p.between.length, twice: p.twice.length };
+      moves: aLinks.length - p.between.length - p.twice.length, between: p.between.length, twice: p.twice.length,
+      app: what.app || undefined, code: what.code || undefined, files: what.app && fs.existsSync(path.join(__dirname, 'apps', N(a.id) + '.js')) ? N(a.id) : undefined };
   }
 
   // The merge itself: body { into, keep: { name, handle, cover, bio }: 'from' or 'into' each, confirmed: true }
   async function merge(site, me, from, body) {
-    if (!me || !me.admin || me.viaKey || me.viaLoop) throw new Refuse(Sx('SayOnlyAnAdministratorCanDoThat', "Only an administrator can do that"));
+    await mayMerge(me);
     if (!body || body.confirmed !== true) throw new Say(Sx('SayConfirmTheMergeFirst', "Confirm the merge first"));
     return one(site, me, from, body.into, body.keep || {});
   }
@@ -212,6 +224,7 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
       }
       await client.query('COMMIT');
       const out = { ok: true, into: next.handle, moved: aLinks.length - p.voids.length, between: p.between.length, twice: p.twice.length + same, posts: N(posts), made: N(made), chains };
+      await after({ from: N(a.id), into: N(b.id) }).catch(e => log('what follows a merge was not done: ' + (e && e.message)));      // born.settle: the births it answers to, read again
       log('member ' + me.id + ' merged @' + a.handle + ' (' + a.id + ') into @' + next.handle + ' (' + b.id + '): ' + out.moved + ' links moved, ' + (p.voids.length + same) + ' taken back, ' + out.posts + ' posts, ' + out.made + ' users it made');
       return out;
     } catch (e) {
@@ -224,7 +237,7 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
   // One merge asked by an app of the site that names both users itself (Duplicate Contacts, apps/7704966.js): the same merge
   // by the same rules, the kept user keeping its own details and taking the other's where it has none.
   async function into(site, me, from, to) {
-    if (!me || !me.admin || me.viaKey || me.viaLoop) throw new Refuse(Sx('SayOnlyAnAdministratorCanDoThat', "Only an administrator can do that"));
+    await mayMerge(me);
     return one(site, me, from, to, {});
   }
 
