@@ -5541,3 +5541,5 @@ dialog.cxtdlg .fl small { display: block; }
 .mfcname { display: grid; gap: 6px; font-weight: 500; }
 .mfcpair, .mfcdone { margin: 8px 16px 40px; }
 .mfcold { border-color: var(--ink); } .mfcstate.mfcold > .ic, .mfcstate.mfcold > i { color: var(--ink); }
+
+.srck { display: flex; align-items: center; gap: 8px; font-size: 14.5px; cursor: pointer; } .srck input { width: 16px; height: 16px; margin: 0; }

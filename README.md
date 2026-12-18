@@ -1279,6 +1279,20 @@ Greenlit on 16 December 2026: the fourth of the twelve context features (`thread
 - **Theirs to rewrite:** in Context Hub, under Thread Memory, each conversation opens in a window with what is kept and what is pinned. Their own words become a post of theirs, limited to them, and stand until the next summary is due, which starts from them. Emptied, nothing is kept.
 - A memory is one member's own. Two members in one conversation each keep theirs, and neither is told the other's.
 
+### Share Results
+
+Greenlit on 16 December 2026: the tenth of the twelve context features (`apps/7694844.js`). At `/shareresults`.
+
+- **What it does:** a member points at a post by its #hashtag and chooses how much (that post, the whole conversation it is in, or the post and everything under it), who can read it (only them, a project of theirs, named people, everyone) and whether the context behind it comes along. What would be shared is shown first; nothing is written until they press Share.
+- **A share is a copy**, a post of the member's own that references `@ShareResults`, limited to the audience chosen (`;@` each). The posts it was made from are never changed, so taking a share back is removing the copy.
+- **What is copied**, by fixed rules: the member's own posts, the answers AI models wrote for them, and what anyone wrote in the open. An answer is copied by its own words, without the lines that account for it. Every @ and # in copied words is made inert.
+- **What never is:** a post somebody else wrote for a few (a message to the member, a post limited to a project). It is counted, and the copy says how many were left out.
+- **With the context behind it:** the copy leads on to the context posts the answers were told (`@AITold`) that are open to everyone. A context post with a limit on it is never led to and never copied; how many were held back is said.
+- **Widening is asked once more:** when any of what is copied can be read only by the member or by a few today and the copy is for more than the member, Share asks before it writes. Taking a share back asks too.
+- `@SharedCopy`, a hidden view from the member at the copy: its number is the post the copy was made from, its value the audience and whether with context.
+- No model is asked anything. Never through a key, an agent or a loop.
+- **Not built**, and the page says so: sharing by a link with somebody who has no account, and a copy as a document or a PDF. A copy holds 18,000 characters; a longer conversation is shared from a later post.
+
 ### Model Arena, with AI Review and AI Consensus
 
 Greenlit on 16 December 2026: the ninth of the twelve context features (`apps/7694832.js`). At `/modelarena`.
