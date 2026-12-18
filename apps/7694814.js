@@ -27,7 +27,7 @@ const TOLD = { handle: 'AITold', name: 'AI Told', cover: 'far fa-comment-dots', 
   bio: 'A post an AI answer was told beyond the post it answered: a link from the member who asked, at that post. Its number is the answer, its value the characters told and what they are taken to have cost at the answering model\'s input price. Context Hub adds these up. One of the hidden types.' };
 const OFF = { handle: 'AIContextOff', name: 'AI Context Off', cover: 'far fa-toggle-off', under: [['Views'], ['HiddenTransaction']],
   bio: 'A post of AI context its member switched off in Context Hub: a link from the member at that post. While it stands, the post is told to no AI that answers them. One of the hidden types.' };
-const BORN = { hub: 'contexthub', costs: 'contextcosts', told: 'aitold', off: 'aicontextoff', building: 'contextbeingbuilt', thread: 'threadmemory', sources: 'aisources', add: 'addtocontext', pin: 'threadpin' };
+const BORN = { hub: 'contexthub', costs: 'contextcosts', told: 'aitold', off: 'aicontextoff', building: 'contextbeingbuilt', thread: 'threadmemory', sources: 'aisources', add: 'addtocontext', pin: 'threadpin', until: 'aicontextuntil' };
 // what the ledger is asked to hold, in the shape registry.model() takes: written once, as @Shervin. (The app and the part
 // that counts are users already: they are placed where an app belongs.)
 // Sources on every answer (Shervin, 18 December 2026, picked from the context control list: "Each answer links the context
@@ -58,7 +58,22 @@ const inert = t => String(t === null || t === undefined ? '' : t).replace(/\r\n?
 const copyText = ({ words, kind, source, alone }) => { const w = inert(words).split('\n').map(l => l.trimEnd()).join('\n').trim();
   return [w.length > COPY_MOST ? w.slice(0, COPY_MOST).replace(/\s+\S*$/, '') + ' …' : w, '@' + kind, '#' + source, alone || ''].filter(Boolean).join('\n'); };
 const leadText = ({ title, kind, source, alone }) => [inert(String(title || '').split('\n')[0]).slice(0, 120).trim() || source, '@' + kind, '#' + source, alone || ''].filter(Boolean).join('\n');
-const SPEC = { users: [{ ...TOLD }, { ...OFF }, { ...SOURCES }, { ...ADD }],
+// Expiry and review dates (Shervin, 18 December 2026, picked from the context control list: "A memory or document expires
+// or asks 'still true?' after a set time, and switches off when it lapses"). One hidden view from the member at the post,
+// its value what happens and when: "e:<instant>" (it expires: from then on it is told to no answer, as if switched off)
+// or "r:<instant>" (it is due a look: Context Hub says so, and it is told as before). The instant is the end of the day
+// the member chose, where they were when they chose it: the page sends it, since the ledger keeps no time zone for a member.
+// Nothing is written when a date passes: whether an item has lapsed is read from its date each time (brief.js, untilFor).
+const UNTIL = { handle: 'AIContextUntil', name: 'AI Context Until', cover: 'far fa-calendar-xmark', under: [['Views'], ['HiddenTransaction']],
+  bio: 'A date a member set on a post of their AI context: a link from the member at that post, its value whether the post expires then or is due a look, and when. Past an expiry the post is told to no AI that answers them, until they keep it again. One of the hidden types.' };
+const UNTIL_KINDS = { e: 'expires', r: 'review' }, UNTIL_FAR = 3660;      // a date is set ten years ahead at the most
+// a link's value → { kind: 'expires' | 'review', at: a Date } or null where it says neither
+const untilRead = value => { const m = /^([er]):(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z)$/.exec(String(value ?? '')), at = m ? new Date(m[2]) : null; return m && !Number.isNaN(at.getTime()) ? { kind: UNTIL_KINDS[m[1]], at } : null; };
+// what a member asked for → the value to keep, or '' for a date that cannot be kept: not a date, not ahead of now, or more than ten years away
+const untilValue = (kind, at, now = new Date()) => { const d = new Date(String(at ?? '')), k = kind === 'expires' ? 'e' : kind === 'review' ? 'r' : '';
+  return k && /^\d{4}-\d{2}-\d{2}T/.test(String(at ?? '')) && !Number.isNaN(d.getTime()) && d > now && d - now <= UNTIL_FAR * 86400000 ? k + ':' + d.toISOString() : ''; };
+const untilPast = (u, now = new Date()) => !!u && u.at <= now;      // its date has come
+const SPEC = { users: [{ ...TOLD }, { ...OFF }, { ...SOURCES }, { ...ADD }, { ...UNTIL }],
   place: [['apps', 'ContextHub', null, null], ['InputsNothing', 'ContextHub', null, null], ['RequireMemberApps', 'ContextHub', null, null]] };
 const CHARS_A_TOKEN = 4;                                     // a size in tokens is said as about this many characters each: no model is asked to count
 const DAYS = 30;                                             // what was told is added up over the last thirty days
@@ -77,6 +92,7 @@ function flagsOf(item, since) {
   const out = [];
   if (item.each && item.chars > item.each) out.push('cut');                 // longer than one answer is told of it: the rest is never sent
   if (item.same) out.push('repeated');
+  if (item.until && item.until.past) out.push(item.until.kind === 'expires' ? 'lapsed' : 'review');      // its date has come: it lapsed and is told no more, or it is due a look
   if (item.on && !item.told && since !== null && since >= UNUSED_AFTER && item.age >= UNUSED_AFTER) out.push('unused');
   return out;
 }
@@ -131,6 +147,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
   async function page(site, me) {
     const at = await ids(), hub = await named(at[BORN.hub]); if (!hub) return { ok: false, error: Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "Context Hub is not ready on this ledger yet") };
     const projects = await brief.projects(me).catch(() => []), items = await itemsOf(site, me, projects), off = await brief.offFor(me), told = await toldOf(me, at[BORN.told]);
+    const dates = await brief.untilFor(me).catch(() => new Map());      // post → the date its member set on it (the newest)
     // which of their own items name a project of theirs: shared with it where they run it (Project Context)
     const ownIds = items.filter(x => x.from === 'own').map(x => x.id), sharedAt = new Map();
     if (ownIds.length && projects.length) for (const r of await q(`SELECT DISTINCT post_in, user_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [ownIds, projects.map(p => N(p.id))])) {
@@ -144,10 +161,11 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
     const alone = ANY + ':' + me.id + ':';
     const rows = items.map(x => {
       const t = told.by.get(x.id) || { told: 0, chars: 0, cost: 0, priced: 0, last: null }, mine = brief.SWITCHED.has(x.from), on = !(mine && off.has(x.id)), each = (brief.MOST[x.kind] || {}).each || 0;
+      const u = mine ? dates.get(x.id) || null : null;      // the date they set on it, where it is theirs to switch
       const made = born.get(x.id), age = made ? Math.floor((Date.now() - new Date(made).getTime()) / 86400000) : 0;
       const row = { post: x.hashtag, title: x.title || x.hashtag, kind: x.kind, from: x.from, by: x.by, chars: x.text.length, tokens: tokensOf(x.text.length), each,
         reads: !x.limits ? 'everyone' : x.limits === alone ? 'me' : 'some',      // who may read an answer that was told it: a limited item is told only for a post as limited
-        on, mine, told: t.told, toldTokens: tokensOf(t.chars), cost: t.priced ? Math.round(t.cost * 1e6) / 1e6 : null, last: t.last, age,
+        on, mine, until: u ? { kind: u.kind, at: u.at.toISOString(), past: untilPast(u) } : undefined, told: t.told, toldTokens: tokensOf(t.chars), cost: t.priced ? Math.round(t.cost * 1e6) / 1e6 : null, last: t.last, age,
         same: (seen.get(x.kind + ':' + sameKey(x.text)) || 0) > 1,
         project: x.project ? { handle: x.project.handle, name: x.project.name } : undefined,      // set by this project, for its members
         shared: sharedAt.get(x.id) || undefined,
@@ -177,11 +195,34 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
     if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrAProjectSetsIsToldToEveryAnswe3hor', "What this site or a project sets is told to every answer here: it is not yours to switch off"));
     return write(async run => {
       const had = await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [type, me.id, item.id]);
-      if (on ? !had.length : had.length === 1) return { ok: true, chains: 0, post: item.hashtag, on };
+      // an item whose expiry has passed is off by its date: switching it on is keeping it, and takes the date off
+      const gone = on && at[BORN.until] ? (await run(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [at[BORN.until], me.id, item.id])).filter((l, i, all) => { const u = untilRead(all[all.length - 1].value); return !!u && u.kind === 'expires' && untilPast(u); }) : [];
+      if ((on ? !had.length : had.length === 1) && !gone.length) return { ok: true, chains: 0, post: item.hashtag, on };
       for (const l of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]);
       if (!on) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5)`, [site.id, me.id, type, me.id, item.id]);
+      for (const l of gone) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]);      // switched on again after it lapsed: kept, with no date
       log('member ' + me.id + ' switched a post of context ' + (on ? 'on' : 'off'));
-      return { ok: true, chains: had.length + (on ? 0 : 1), post: item.hashtag, on };
+      return { ok: true, chains: had.length + (on ? 0 : 1) + gone.length, post: item.hashtag, on };
+    });
+  }
+  // A date on an item of one's own: { post, until: 'expires' | 'review' | 'none', at: the instant, as the page sends the end of the chosen day }.
+  // A new date takes the place of the one before; 'none' takes it off. Signed in on the site only.
+  async function until(site, me, body) {
+    if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const at = await ids(), type = at[BORN.until]; if (!type) throw new Say(Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "Context Hub is not ready on this ledger yet"));
+    const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80).toLowerCase(), kind = String(body && body.until || '');
+    const item = (await itemsOf(site, me, await brief.projects(me).catch(() => []))).find(x => String(x.hashtag).toLowerCase() === tag);
+    if (!item) throw new Say(Sx('SayThatIsNotAPostYourAIsAreTold7mru', "That is not a post your AIs are told"));
+    if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrAProjectSetsIsNotYoursToPutADa9404', "What this site or a project sets is not yours to put a date on"));
+    const value = kind === 'none' ? '' : untilValue(kind, body.at);
+    if (kind !== 'none' && !value) throw new Say(Sx('SayChooseADayAfterTodayTenYearsAheadAtTheMost1v47', "Choose a day after today, ten years ahead at the most"));
+    return write(async run => {
+      const had = await run(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [type, me.id, item.id]);
+      if (value ? had.length === 1 && had[0].value === value : !had.length) return { ok: true, chains: 0, post: item.hashtag, until: value ? untilRead(value).kind : null };
+      for (const l of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]);
+      if (value) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_value => $6)`, [site.id, me.id, type, me.id, item.id, value]);
+      log('member ' + me.id + (value ? ' set a date on a post of context' : ' took the date off a post of context'));
+      return { ok: true, chains: had.length + (value ? 1 : 0), post: item.hashtag, until: value ? untilRead(value).kind : null, at: value ? untilRead(value).at.toISOString() : null };
     });
   }
   // Sources on an answer: what one answer written for this member was told, from the links noted as it was written. Each
@@ -248,7 +289,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
     return { ok: true, thread: { ...one, memory: one.memory ? memory : null } };
   }
   const threadSet = (site, me, body) => { if (!threads) throw new Say(Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this ledger yet")); return threads.save(site, me, { post: body.thread, text: body.text, pins: body.pins }); };
-  return { toldAt, page, set, count, thread, threadSet, sources, add };
+  return { toldAt, page, set, count, thread, threadSet, sources, add, until };
 };
 
-module.exports = Object.assign(hubOf, { SPEC, BORN, TOLD, OFF, SOURCES, ADD, COPY_MOST, inert, copyText, leadText, POST_DROPDOWN, DAYS, UNUSED_AFTER, CHARS_A_TOKEN, tokensOf, toldValue, toldRead, flagsOf, sameKey });
+module.exports = Object.assign(hubOf, { SPEC, BORN, TOLD, OFF, SOURCES, ADD, UNTIL, untilRead, untilValue, untilPast, COPY_MOST, inert, copyText, leadText, POST_DROPDOWN, DAYS, UNUSED_AFTER, CHARS_A_TOKEN, tokensOf, toldValue, toldRead, flagsOf, sameKey });

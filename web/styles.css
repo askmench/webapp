@@ -5636,3 +5636,8 @@ dialog.cxtdlg .fl small { display: block; }
   .compose .row .wpick[data-wdrop="reply"], .compose .row .wpick[data-wdrop="project"] { min-width: 62px; }
   .compose .row .wpick[data-wdrop="who"] { min-width: 56px; flex-shrink: 6; }      /* a long project's name gives way before Reply and Project lose their word */
 }
+/* a date on an item of context (apps/7694814.page.js): the window that sets it */
+.cxuk { display: grid; gap: 8px; margin: 10px 0; }
+.cxuk label { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line, #e3e3e3); border-radius: 10px; cursor: pointer; }
+.cxuk label span { display: grid; gap: 2px; }
+.cxuq { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }

@@ -34,9 +34,10 @@
 // On the chain. The answer says what it was told: a mention of each kind, with the names of the posts as its value.
 'use strict';
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const hubRules = require('./apps/7694814');          // Context Hub's rules that need no ledger: how a date on a post of context is read
 const N = Number;
 const BORN = { instructions: 'aiinstructions', skills: 'aiskills', memory: 'aimemory', knowledge: 'aiknowledge' };
-const PACK = 'aipacks', OFF = 'aicontextoff', COPY_MOST = 24;                      // the user a pack mentions, and how many posts one copy writes at most
+const PACK = 'aipacks', OFF = 'aicontextoff', UNTIL = 'aicontextuntil', COPY_MOST = 24;                      // the user a pack mentions, and how many posts one copy writes at most
 // how much of each kind one answer is told: how many posts, and how many characters of each
 const MOST = { instructions: { posts: 6, each: 4000 }, skills: { posts: 2, each: 6000, named: 3 }, memory: { posts: 6, each: 600 }, knowledge: { posts: 4, each: 2000, roots: 12, parts: 600 } };
 
@@ -172,7 +173,16 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
   // posts, those they saved, and what a pack leads to. What a workspace or the site sets is told whatever a member chose.
   async function offFor(me) {
     const type = (await idsOf(q, [OFF]))[OFF]; if (!type || !me) return new Set();
-    return new Set((await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out IS NOT NULL AND user_out IS NULL AND post_in IS NULL`, [type, me.id])).map(r => N(r.post_out)));
+    const out = new Set((await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out IS NOT NULL AND user_out IS NULL AND post_in IS NULL`, [type, me.id])).map(r => N(r.post_out)));
+    // a post whose expiry has passed is off as one switched off is (apps/7694814.js; Shervin, 18 December 2026): read from its date, nothing is written when the day comes
+    for (const [id, u] of await untilFor(me).catch(() => new Map())) if (u.kind === 'expires' && hubRules.untilPast(u)) out.add(id);
+    return out;
+  }
+  // the date a member set on each post of their context: post → { kind: 'expires' | 'review', at } (the newest link at a post is the one that stands)
+  async function untilFor(me) {
+    const type = (await idsOf(q, [UNTIL]))[UNTIL], out = new Map(); if (!type || !me) return out;
+    for (const r of await q(`SELECT post_out, value FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out IS NOT NULL AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [type, me.id])) { const u = hubRules.untilRead(r.value); if (u) out.set(N(r.post_out), u); else out.delete(N(r.post_out)); }
+    return out;
   }
   const SWITCHED = new Set(['own', 'saved', 'pack']);        // where a post came from that its member may switch off
   // a post's words as its reader reads them, with the names put back and the line that only names its kind taken out
@@ -336,6 +346,6 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
     return out;
   }
 
-  return { kinds, gather, lines, postsOf, limitsOf, read, offFor, projects, agents, MOST, SWITCHED, skillMd, skillPost, counts, pack, packCopy, packUser };
+  return { kinds, gather, lines, postsOf, limitsOf, read, offFor, untilFor, projects, agents, MOST, SWITCHED, skillMd, skillPost, counts, pack, packCopy, packUser };
 };
 Object.assign(module.exports, { BORN, PACK, COPY_MOST, MOST, wordsOf, rank, skillOf, toSkillMd, fromSkillMd, titleOf, told });

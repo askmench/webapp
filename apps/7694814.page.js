@@ -103,6 +103,8 @@
     : ['', Tx('SayEveryone', "Everyone"), Tx('SayOpenToEveryoneSoItIsToldForAnyPostOfYours55n6', "Open to everyone, so it is told for any post of yours")];
   const cxFlag = (f, r, d) => f === 'cut' ? [Tx('SayCutShort', "Cut short"), Tx('SayLongerThanOneAnswerIsToldOnlyItsFirstCharact676c', "Longer than one answer is told: only its first {} characters are sent", n(r.each))]
     : f === 'repeated' ? [Tx('SayRepeated', "Repeated"), Tx('SayAnotherItemOfTheSameKindSaysTheSameWords', "Another item of the same kind says the same words")]
+    : f === 'lapsed' ? [Tx('SayLapsed', "Lapsed"), Tx('SayItsExpiryDateHasPassedSoItIsToldToNoAnswerSt8moc', "Its expiry date has passed, so it is told to no answer. Still true? Switch it on to keep it, or set a new date")]
+    : f === 'review' ? [Tx('SayStillTrue4y7i', "Still true?"), Tx('SayItsReviewDateHasComeHaveALookThenSetANewDate51j4', "Its review date has come. Have a look, then set a new date or take the date off")]
     : [Tx('SayUnused', "Unused"), Tx('SayNotToldToAnyAnswerInTheLastDays110d', "Not told to any answer in the last {} days", d.days)];
   const cxShown = (r, show) => show === 'all' || (show === 'look' ? r.flags.length > 0 : show === 'off' ? !r.on : r.kind === show);
   // Project Context (Shervin, 15 December 2026): an item of the member's own is shared with a project they run by naming the
@@ -119,6 +121,49 @@
     dl.addEventListener('click', e => { const to = e.target.closest('[data-cxto]'); if (e.target === dl || e.target.closest('[data-no]')) return dl.close(); if (!to) return; dl.close(); composer({ edit: row.post, addLine: '@' + to.dataset.cxto }); });
     document.body.appendChild(dl); dl.showModal();
   }
+  /* Expiry and review dates (Shervin, 18 December 2026: "A memory or document expires or asks 'still true?' after a set
+     time, and switches off when it lapses"). A date on a row of the member's own: it expires then (told to no answer from
+     that day on), or it is due a look (the Hub asks, and it is told as before). The day ends where the member is. */
+  const cxDay = at => new Date(at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  const cxUntilSays = u => (u.kind === 'expires' ? (u.past ? Tx('SayLapsed', "Lapsed") + ' ' : Tx('SayExpires', "Expires") + ' ') : (u.past ? Tx('SayDueALookSince', "Due a look since") + ' ' : Tx('SayReview', "Review") + ' ')) + esc(cxDay(u.at));
+  const cxDayEnd = ymd => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '')); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59, 999) : null; };
+  const cxYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  function cxUntilWin(row) {
+    const u = row.until || null, kind = u ? u.kind : 'expires', tomorrow = new Date(Date.now() + 86400000), day = u && !u.past ? cxYmd(new Date(u.at)) : '';
+    const body = '<p class="say dim"><a class="u" href="/' + encodeURIComponent(row.post) + '">' + esc(row.title) + '</a>' + (u ? ' · ' + cxUntilSays(u) : '') + '</p>'
+      + '<div class="cxuk" role="radiogroup" aria-label="' + Hx('SayWhatHappensOnThatDay', "What happens on that day") + '">'
+      + '<label><input type="radio" name="kind" value="expires"' + (kind === 'expires' ? ' checked' : '') + '><span><b>' + Hx('SayItExpires', "It expires") + '</b><small class="dim">' + Hx('SayFromTheEndOfThatDayItIsToldToNoAnswerAsIfYou4uo3', "From the end of that day it is told to no answer, as if you had switched it off. It stays in this list as lapsed.") + '</small></span></label>'
+      + '<label><input type="radio" name="kind" value="review"' + (kind === 'review' ? ' checked' : '') + '><span><b>' + Hx('SayAskMeIfItIsStillTrue', "Ask me if it is still true") + '</b><small class="dim">' + Hx('SayItIsToldAsBeforeFromThatDayThisListMarksItFo13a4', "It is told as before. From that day this list marks it for a look.") + '</small></span></label></div>'
+      + '<label class="vh" for="cxuday">' + Hx('SayTheDay', "The day") + '</label><input class="field" type="date" id="cxuday" name="day" min="' + cxYmd(tomorrow) + '" value="' + esc(day) + '" required>'
+      + '<div class="cxuq">' + [30, 90, 180, 365].map(nd => '<button type="button" class="btn small line" data-cxudays="' + nd + '">' + Hx('SayInDays5wus', "In {} days", n(nd)) + '</button>').join('') + '</div>'
+      + '<p class="err" data-msg role="alert"></p><div class="dlgbtns">' + (u ? '<button type="button" class="btn line" data-cxunone="' + esc(row.post) + '">' + Hx('SayNoDate', "No date") + '</button>' : '') + '<button type="submit" class="btn">' + Hx('SaySave', "Save") + '</button></div>';
+    const d = dialog(u ? Tx('SayChangeTheDate', "Change the date") : 'Set a date', icon('calendar'), body, { cxuform: row.post });      // (the window is one form: it carries which post the date is for)
+    d.classList.add('cxudlg');
+    d.addEventListener('close', () => d.classList.remove('cxudlg'), { once: true });
+    return d;
+  }
+  const cxUntilSend = async (form, body) => {
+    const say = form.querySelector('[data-msg]'), btns = [...form.querySelectorAll('button')]; btns.forEach(b => { b.disabled = true; });
+    const r = await post('/api/contexthub', body).catch(() => null);
+    if (!r || !r.ok) { btns.forEach(b => { b.disabled = false; }); if (say) say.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
+    const d = form.closest('dialog'); if (d) d.close();
+    toast(body.until === 'none' ? Tx('SayTheDateIsOffItIsToldAsAnyItemOfYoursIs9wuw', "The date is off: it is told as any item of yours is") : body.until === 'expires' ? Tx('SayItExpiresAtTheEndOfThatDay', "It expires at the end of that day") : Tx('SayYouWillBeAskedOnThatDay', "You will be asked on that day"));
+    const fresh = await get('/api/contexthub').catch(() => null); if (fresh && fresh.ok) cx.data = fresh;
+    cxDraw();
+  };
+  document.addEventListener('click', e => {
+    const open = e.target.closest('[data-cxuntil]'), days = e.target.closest('[data-cxudays]'), none = e.target.closest('[data-cxunone]');
+    if (open && cx.data) { e.preventDefault(); const row = cx.data.rows.find(x => x.post === open.dataset.cxuntil); return row && row.mine ? cxUntilWin(row) : undefined; }
+    if (days) { e.preventDefault(); const f = days.closest('form'), inp = f && f.querySelector('#cxuday'); if (inp) inp.value = cxYmd(new Date(Date.now() + Number(days.dataset.cxudays) * 86400000)); return; }
+    if (none) { e.preventDefault(); return cxUntilSend(none.closest('form'), { until: 'none', post: none.dataset.cxunone }); }
+  });
+  document.addEventListener('submit', e => {
+    const f = e.target.closest('[data-cxuform]'); if (!f) return;
+    e.preventDefault();
+    const end = cxDayEnd(f.querySelector('#cxuday').value), kind = (f.querySelector('input[name=kind]:checked') || {}).value || 'expires', say = f.querySelector('[data-msg]');
+    if (!end || end <= new Date()) { if (say) say.textContent = Tx('SayChooseADayAfterToday', "Choose a day after today"); return; }
+    cxUntilSend(f, { until: kind, post: f.dataset.cxuform, at: end.toISOString() });
+  });
   function cxRow(r, d) {
     const k = d.kinds.find(x => x.kind === r.kind) || { name: r.kind, cover: '', handle: '' }, reads = cxReads(r), busy = cx.busy.has(r.post);
     const told = r.told ? '<b>' + n(r.told) + '×</b> <span class="dim">' + Hx('SayTokens9dz0', "~{} tokens", cxTokens(r.toldTokens)) + (r.cost !== null ? ' · ' + cxCost(r.cost) : '') + '</span>' : '<span class="dim">' + Hx('SayNotTold', "Not told") + '</span>';
@@ -132,6 +177,7 @@
         + ' · <span title="' + Hx('SayCharactersAboutTokens28w2', "{} characters, about {} tokens", n(r.chars), n(r.tokens)) + '">' + Hx('SayTokens9dz0', "~{} tokens", cxTokens(r.tokens)) + '</span>'
         + ' · <span class="cxrd" title="' + esc(reads[2]) + '">' + reads[0] + esc(reads[1]) + '</span>'
         + r.flags.map(f => { const [name, why] = cxFlag(f, r, d); return ' <span class="cxf" title="' + esc(why) + '">' + esc(name) + '</span>'; }).join('')
+        + (r.mine ? ' <button type="button" class="cxsh cxun" data-cxuntil="' + esc(r.post) + '">' + icon('calendar') + (r.until ? cxUntilSays(r.until) : Hx('SaySetADate', "Set a date")) + '</button>' : '')
         + (cxCanShare(r, d).length ? ' <button type="button" class="cxsh" data-cxshare="' + esc(r.post) + '">' + icon('share-nodes') + Hx('SayShareWithAProject', "Share with a project") + '</button>' : '') + '</small></span>'
       + '<span class="cxc cxtd">' + told + '</span>'
       + '<span class="cxc cxla dim"' + (r.last ? ' title="' + esc(new Date(r.last).toLocaleString()) + '"' : '') + '>' + (r.last ? esc(ago(r.last)) : '–') + '</span></li>';

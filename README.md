@@ -1338,6 +1338,18 @@ Picked by Shervin on 18 December 2026 from the context control list: "A command 
 - The post and its answer are posts like any other: who reads them is said by the post's own limits, as always. Off the record is about what an AI is told and what is kept as context, not about who may read.
 - No model is asked anything more, and nothing is decided by a token.
 
+### Expiry and review dates
+
+Picked by Shervin on 18 December 2026 from the context control list: "A memory or document expires or asks 'still true?' after a set time, and switches off when it lapses." Part of Context Hub (`apps/7694814.js`, `apps/7694814.page.js`, `brief.js`).
+
+- **Where:** each row of the member's own in Context Hub (theirs, saved from others, from a pack they use) has "Set a date". What a site or a project sets takes none.
+- **Two kinds:** it expires (from the end of that day it is told to no answer, as if switched off, and the list marks it Lapsed), or it is due a look (it is told as before, and the list marks it "Still true?"). Both show under "Worth a look".
+- **On the ledger:** `@AIContextUntil`, a hidden view from the member at the post. Its value is what happens and the instant: `e:<instant>` or `r:<instant>`. A new date voids the one before; "No date" voids it.
+- **Nothing is written when a day comes.** `brief.offFor` reads the dates each time and counts a post past its expiry as off, so every place that leaves out a switched-off item leaves it out too. No job, no email.
+- **Still true?** Switching a lapsed item on keeps it and takes its date off; or a new date is set.
+- **The day ends where the member is:** the page sends the end of the chosen day as an instant, since the ledger keeps no time zone for a member.
+- A day must be after today and ten years ahead at the most. Signed in on the site only: never through a key, an agent or a loop. No model is asked.
+
 ### Context Server
 
 Greenlit on 16 December 2026: the last of the twelve context features (`apps/7694841.js`). At `/contextserver`.

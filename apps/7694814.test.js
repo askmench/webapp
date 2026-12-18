@@ -6,7 +6,8 @@ let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
 test('everything is a user: two hidden types of view, and the app placed among the apps', () => {
-  assert.deepStrictEqual(H.SPEC.users.map(u => u.handle), ['AITold', 'AIContextOff', 'AISources', 'AddToContext']);
+  assert.deepStrictEqual(H.SPEC.users.map(u => u.handle), ['AITold', 'AIContextOff', 'AISources', 'AddToContext', 'AIContextUntil']);
+  assert.deepStrictEqual(H.UNTIL.under, [['Views'], ['HiddenTransaction']], 'a date is a hidden link from the member at the post');
   for (const u of H.SPEC.users.slice(0, 2)) { assert.deepStrictEqual(u.under, [['Views'], ['HiddenTransaction']], u.handle + ' is a hidden type of link from a member to a post'); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover)); }
   assert.ok(H.SPEC.place.some(([list, who]) => list === 'apps' && who === 'ContextHub'), 'Context Hub is an app');
   assert.deepStrictEqual([H.BORN.told, H.BORN.off], ['aitold', 'aicontextoff']);
@@ -90,5 +91,30 @@ test('Add to My Context is wired where it must be: signed in on the site, a post
   assert.ok(/const said = mine \? words : wordsOf\(words\) \|\| words;/.test(hub) && /copyText\(\{ words: said,/.test(hub), 'an answer is kept by its own words, not by the lines that say what it took');
   assert.ok(/return mine \? composer\(\{ edit: tag, addLine: k\.line \}\) : composer\(\{ text: k\.text, atStart: true \}\);/.test(page), 'nothing is written until they press Publish');
   assert.ok(/if \(on\) return go\(\);\n\s+if \(await sure\(/.test(page), 'taking a pin off is asked once more');
+});
+// Expiry and review dates (18 December)
+test('a date on an item: kept as what happens and the instant, read back, and past only once its instant has come', () => {
+  const now = new Date('2026-12-18T11:00:00.000Z'), end = '2026-12-19T07:59:59.999Z';      // the end of 18 December in Vancouver
+  assert.strictEqual(H.untilValue('expires', end, now), 'e:' + end); assert.strictEqual(H.untilValue('review', end, now), 'r:' + end);
+  for (const [kind, at] of [['expires', '2026-12-18T10:59:59.000Z'], ['expires', '2026-12-18T11:00:00.000Z'], ['expires', 'soon'], ['expires', ''], ['expires', null], ['expires', '2026-12-19'], ['forever', end], ['', end], ['expires', '2037-01-01T00:00:00.000Z']])
+    assert.strictEqual(H.untilValue(kind, at, now), '', kind + ' ' + at + ' is not a date to keep');
+  const u = H.untilRead('e:' + end); assert.deepStrictEqual([u.kind, u.at.toISOString()], ['expires', end]); assert.strictEqual(H.untilRead('r:' + end).kind, 'review');
+  for (const bad of ['', null, undefined, 'e:tomorrow', 'x:' + end, 'e:2026-13-45T99:99:99.999Z', end]) assert.strictEqual(H.untilRead(bad), null, String(bad));
+  // around midnight where the member is: one second before the day ends it stands, at its end it has come
+  assert.strictEqual(H.untilPast(u, new Date('2026-12-19T07:59:58.999Z')), false); assert.strictEqual(H.untilPast(u, new Date('2026-12-19T07:59:59.999Z')), true); assert.strictEqual(H.untilPast(u, new Date('2026-12-19T08:00:00.000Z')), true);
+  assert.strictEqual(H.untilPast(null), false);
+  // what the list says of it
+  assert.deepStrictEqual(H.flagsOf({ on: false, until: { kind: 'expires', past: true } }, null), ['lapsed']); assert.deepStrictEqual(H.flagsOf({ on: true, until: { kind: 'review', past: true } }, null), ['review']);
+  assert.deepStrictEqual(H.flagsOf({ on: true, until: { kind: 'expires', past: false } }, null), []); assert.deepStrictEqual(H.flagsOf({ on: true }, null), []);
+});
+test('a lapsed item is off wherever a switched-off one is, a review date leaves it told, and only one\'s own items take a date', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), hub = read('apps/7694814.js'), brief = read('brief.js'), page = read('apps/7694814.page.js');
+  assert.ok(/for \(const \[id, u\] of await untilFor\(me\)\.catch\(\(\) => new Map\(\)\)\) if \(u\.kind === 'expires' && hubRules\.untilPast\(u\)\) out\.add\(id\);/.test(brief), 'read from its date each time: nothing is written when the day comes');
+  assert.ok(/if \(u\) out\.set\(N\(r\.post_out\), u\); else out\.delete\(N\(r\.post_out\)\);/.test(brief), 'the newest link at a post is the one that stands');
+  assert.ok(/async function until\(site, me, body\) \{\n\s+if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(hub) && /if \(!brief\.SWITCHED\.has\(item\.from\)\) throw new Say\(Sx\('[A-Za-z0-9]+', "What this site or a project sets is not yours to put a date on"\)\);/.test(hub));
+  assert.ok(/for \(const l of gone\) await run\(`SELECT mench\.append\(\$1, \$2, \$3, p_voids => \$4\)`/.test(hub), 'switched on again after it lapsed, it is kept and its date taken off');
+  assert.ok(/body && body\.until \? await ai\.hub\.until\(site, me, body\)/.test(read('server.js')));
+  assert.ok(/new Date\(Number\(m\[1\]\), Number\(m\[2\]\) - 1, Number\(m\[3\]\), 23, 59, 59, 999\)/.test(page), 'the day ends where the member is');
+  assert.ok(/return row && row\.mine \? cxUntilWin\(row\) : undefined;/.test(page));
 });
 if (!process.exitCode) console.log('contexthub: ' + passed + ' tests passed');
