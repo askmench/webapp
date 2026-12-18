@@ -101,6 +101,7 @@ So:
 | 3904955 | **Test Cases** `@TestCases`<br>an app of the App Store | `3904955.js` everything that has to hold for Mench to work, checked each time the app is opened (was `health.js`)<br>tests: `3904955.test.js` |
 | 42935 | **Twilio** `@twilio`<br>a messaging app of Connectors | `42935.js` how Twilio is asked (was `twilio.js`)<br>tests: `42935.test.js` |
 | 20382 | **Whatsapp** `@Whatsapp`<br>a messaging app of Connectors | `20382.js` how WhatsApp is asked (was `whatsapp.js`)<br>tests: `20382.test.js` |
+| 7723776 | **Context** `@Context`<br>an app of the App Store, with Optimize Context `@OptimizeContext` | `7723776.js` any user's context: its card, the posts of context that name it, its open posts, the users linked to it; what an AI is told of it when a post names it (read by `brief.js`), the member's switch (`@ContextUntold`), and Optimize Context: a member's own posts in it rewritten by their model, read, and kept as new versions<br>`7723776.page.js` its page<br>`7723776.test.js` |
 
 ## Apps with no file of their own yet
 

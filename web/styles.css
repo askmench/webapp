@@ -5641,3 +5641,47 @@ dialog.cxtdlg .fl small { display: block; }
 .cxuk label { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line, #e3e3e3); border-radius: 10px; cursor: pointer; }
 .cxuk label span { display: grid; gap: 2px; }
 .cxuq { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+
+/* Context (apps/7723776.page.js; Shervin, 18 December 2026): any user's context. The find line and the users it suggests,
+   the user's head, what an AI is told of it (the card exactly as told), Optimize Context with the old and the new version
+   of each post side by side, the posts of context and the open posts as rows, and the linked users as chips. */
+.ctx { display: grid; gap: 4px; }
+.ctxfind { display: flex; gap: 8px; margin: 6px 0 2px; }
+.ctxfind .field { flex: 1; min-width: 0; }
+.ctxsug, .ctxg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
+.ctxg > .dim { font-size: 13px; margin-right: 2px; }
+.ctxu { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; padding: 3px 11px 3px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); font-size: 14px; text-decoration: none; }
+.ctxu:hover { background: var(--soft); }
+.ctxu > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctxu svg, .ctxu i, .ctxu img { flex: none; width: 16px; height: 16px; font-size: 15px; border-radius: 50%; }
+.ctxhead { display: flex; gap: 12px; align-items: flex-start; margin: 12px 0 2px; }
+.ctxhead > svg, .ctxhead > i, .ctxhead > img { flex: none; width: 40px; height: 40px; font-size: 32px; border-radius: 50%; }
+.ctxhead p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.ctxcard { margin: 6px 0 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ctxsw { display: flex; align-items: center; gap: 10px; margin: 8px 0 2px; font-size: 14px; }
+.ctxl { list-style: none; margin: 6px 0 8px; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.ctxr { display: grid; grid-template-columns: 22px auto minmax(0, 1fr); align-items: start; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.ctxr:first-child { border-top: 0; }
+.ctxr .ctxpk { width: 16px; height: 16px; margin: 3px 0 0; }
+.ctxk { display: inline-flex; color: var(--muted); padding-top: 2px; }
+.ctxt { display: grid; gap: 2px; min-width: 0; }
+.ctxt > a { font-weight: 600; overflow-wrap: anywhere; }
+.ctxx { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
+.ctxopt { margin: 14px 0 6px; padding: 14px 16px 10px; border: 1px solid var(--line); border-radius: 16px; }
+.ctxopt .sec { margin-top: 0; }
+.ctxopt textarea { width: 100%; margin: 8px 0 2px; }
+.ctxgo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 4px; }
+.ctxgo .btn:last-child { margin-left: auto; }
+.ctxrvs { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.ctxrv { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.ctxrv.done { opacity: .6; }
+.ctxkeep { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.ctxab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 8px; }
+.ctxab textarea { width: 100%; min-height: 150px; margin: 2px 0 0; font-size: 14px; }
+.ctxold { margin-top: 2px; padding: 8px 10px; min-height: 150px; max-height: 320px; overflow: auto; border-radius: 10px; background: var(--soft); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+@media (max-width: 690px) {
+  .ctxab { grid-template-columns: minmax(0, 1fr); }      /* on a phone the new version goes under the old */
+  .ctxfind .field { font-size: 16px; }
+  .ctx .cxtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ctxgo .btn:last-child { margin-left: 0; }
+}

@@ -1350,6 +1350,16 @@ Picked by Shervin on 18 December 2026 from the context control list: "A memory o
 - **The day ends where the member is:** the page sends the end of the chosen day as an instant, since the ledger keeps no time zone for a member.
 - A day must be after today and ten years ahead at the most. Signed in on the site only: never through a key, an agent or a loop. No model is asked.
 
+### Context
+
+Asked by Shervin on 18 December 2026, 4:04 am: "Create a new app called Context where I can go and see the context per project ... the input could be any user ... Optimize Context". At `/context` and `/context/<handle>` (`apps/7723776.js`, `apps/7723776.page.js`). Anyone may open it; Optimize Context and the switch are for a member signed in on the site.
+
+- **A user's context:** its card (name, description, the users it is placed under), the posts of the four kinds that name it (what a project sets for its members, what a member keeps about it), every open post that references it (no limit on it, so anyone may read it), newest first, a page at a time, and the users linked to it: placed under, under it, and named beside it most. The member's projects and themselves are suggested.
+- **Told to AIs:** an answer to a post is told, for each user the post names, at most three users a post: its card, and up to three of its open posts that share words with the post besides the user's own name, each cut to 500 characters, 4,000 characters in all (`brief.gather`, part 5, from `told()`). Never a limited post, never off the record, never the site's own parts (apps, AI apps and their versions, commands, the kinds, types of links, the fields of profiles and their options, the parts of forms), the asker or the site. The answer's line `@Context #…` says which posts, and Context Hub counts them with `@AITold`.
+- **The switch:** a member stops their own AIs being told a user's context with one press: a hidden link of the type `@ContextUntold` from them to the user.
+- **Optimize Context** (`@OptimizeContext`, with Summarize, Enhance, Shorten, Fix Writing and Bullet Points under it): the member ticks posts of theirs in the context (only their own), picks an option or says what to do, and their model rewrites each, one question a post, at most 60 an hour, with their key, budget and guardrails (`ai.aside`). The lines of a post that begin with a reference are never sent and never changed. A reference the model writes that the post did not make is inert. Each draft is a post by the model, limited to the member, referencing `@OptimizeContext` and the post. The member reads each new version beside the old, changes it, ticks the ones to keep and saves: each becomes a new version of its post (`pub.publish`, edit), refused if the post changed since.
+- No model is asked to decide what is shown or told.
+
 ### Context Server
 
 Greenlit on 16 December 2026: the last of the twelve context features (`apps/7694841.js`). At `/contextserver`.

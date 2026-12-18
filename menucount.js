@@ -63,6 +63,7 @@ const KINDS = {
   backgroundview: 'total',  // the background jobs the server runs (Shervin, 12 December, 4:47 pm). One that is late, stuck or failing fails a test case, and is an alert there
   whotofollow: null, moderation: null, history: null, stats: null, api: null, feed: null, about: null, aiusage: null,
   firststeps: null, fork: null,
+  context: null,          // Context: any user's context, so no one number of the member's own (Shervin, 18 December 2026)
   sourceduplicates: null, login: null, logout: null,
 };
 
