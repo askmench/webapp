@@ -512,6 +512,10 @@ WANT.push(
   // Which events Calendar shows, Loops' filters of a loop's views, and Tasks' groups by due day: menus that were drawn in the
   // code's own order until 16 December 2026 (Shervin, 12:10 pm, saying yes to "Move the remaining menus onto the ledger ...
   // starting with Tasks, Calendar and Loops"). Each is a user under its list, drawn in the list's followers' order by its own name.
+  // Context (Shervin, 18 December 2026, 4:04 am: "Create a new app called Context where I can go and see the context per project
+  // ... the input could be any user ... Optimize Context"). Written first on its own, so the app's files can be named by the id
+  // mench.com gives it; it is placed among the apps when they are pushed, and taken off @ContextBeingBuilt then.
+  { handle: 'Context', name: 'Context', cover: 'far fa-brain', by: 'Shervin', bio: 'Any user\'s context in one place: what AIs are told when a post names it, the open posts that reference it and the users linked to it. Optimize Context rewrites the posts of it you wrote, with your own AI: summarize, enhance or say what to do, then read and keep each new version.', under: [['ContextAssemble', 20], ['ContextBeingBuilt', 20]] },
   { handle: 'CalendarShow', name: 'Which events', cover: 'far fa-calendar-check', by: 'Shervin', bio: 'Which of its events Calendar shows: those to come, those gone by, or all of them.', under: [['calendar', 3]] },
   { handle: 'CalendarUpcoming', name: 'Upcoming', cover: 'far fa-forward', by: 'Shervin', bio: 'The events still to come, and today\'s.', under: [['CalendarShow', 1]] },
   { handle: 'CalendarPast', name: 'Past', cover: 'far fa-backward', by: 'Shervin', bio: 'The events that have gone by.', under: [['CalendarShow', 2]] },
