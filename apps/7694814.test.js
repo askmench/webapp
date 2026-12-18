@@ -117,4 +117,26 @@ test('a lapsed item is off wherever a switched-off one is, a review date leaves 
   assert.ok(/new Date\(Number\(m\[1\]\), Number\(m\[2\]\) - 1, Number\(m\[3\]\), 23, 59, 59, 999\)/.test(page), 'the day ends where the member is');
   assert.ok(/return row && row\.mine \? cxUntilWin\(row\) : undefined;/.test(page));
 });
+test('a page or a selection saved from the browser becomes a post to read: a memory, or a document when it is long, limited to its writer', () => {
+  const WJ = '\u2060', K = { me: 'Shervin', memory: 'AIMemory', knowledge: 'AIKnowledge' };
+  const short = H.keepText({ ...K, url: 'https://user:pw@example.com/a b?x=@1#frag', title: 'About #herons', text: 'Call @sam about #tide\r\n  second   line  ', description: 'unused' });
+  assert.deepStrictEqual(short, { text: 'Call @' + WJ + 'sam about #' + WJ + 'tide\nsecond line\nhttps://example.com/a%20b?x=%401\n@AIMemory\n;@Shervin', kind: 'memory', cut: false });
+  assert.ok(!/pw|frag|user:/.test(short.text), 'a name, a password and what follows the # are no part of where it is from');
+  const none = H.keepText({ ...K, url: 'https://example.com/p', title: '  A page   title ', description: 'What it says of itself' });
+  assert.strictEqual(none.text, 'A page title\nWhat it says of itself\nhttps://example.com/p\n@AIMemory\n;@Shervin'); assert.strictEqual(none.kind, 'memory');
+  const long = H.keepText({ ...K, url: 'https://example.com/p', title: 'A report', text: 'word '.repeat(300) });
+  assert.strictEqual(long.kind, 'knowledge'); assert.ok(long.text.startsWith('A report\n\nword word') && long.text.endsWith('\nhttps://example.com/p\n@AIKnowledge\n;@Shervin') && long.cut === false);
+  const huge = H.keepText({ ...K, url: 'https://example.com/p', title: 'A report', text: 'word '.repeat(4000) });
+  assert.ok(huge.cut === true && huge.text.length < H.KEEP_MOST.knowledge + 200 && / …\nhttps:/.test(huge.text), 'a selection longer than is kept is cut, and says so');
+  const noDocs = H.keepText({ me: 'S', memory: 'AIMemory', knowledge: '', url: 'https://example.com/p', title: 't', text: 'word '.repeat(300) });
+  assert.ok(noDocs.kind === 'memory' && noDocs.cut === true, 'on a ledger without documents a long selection is a memory, cut');
+  for (const bad of ['javascript:alert(1)', 'file:///etc/passwd', 'chrome://settings', '', 'not an address', 'https://example.com/' + 'a'.repeat(700)]) assert.strictEqual(H.keepText({ ...K, url: bad, title: 't', text: 'x' }), null, bad);
+  assert.strictEqual(H.keepText({ ...K, url: 'https://example.com/p' }), null, 'with neither a title nor a selection there is nothing to keep');
+  assert.strictEqual(H.addressOf('http://example.com/x y#z'), 'http://example.com/x%20y');
+  // every line that could reference is inert, and the only lines of the ledger's are the three the draft ends with
+  const lines = short.text.split('\n'); assert.ok(lines.slice(0, -3).every(l => !/(^|[^\u2060])[@#][A-Za-z0-9]/.test(l.replace(/[@#]\u2060/g, ''))));
+  const src = fs.readFileSync(path.join(__dirname, '7694814.js'), 'utf8'), keep = src.slice(src.indexOf('  async function keep(site, me, body)'), src.indexOf('  return { toldAt, page'));
+  assert.ok(/me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(keep) && !/append|outbound|fetch\(/.test(keep), 'the draft is made for a member signed in, and nothing is written or asked');
+  assert.ok(/body && body\.keep \? await ai\.hub\.keep\(site, me, body\.keep\)/.test(fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8')));
+});
 if (!process.exitCode) console.log('contexthub: ' + passed + ' tests passed');

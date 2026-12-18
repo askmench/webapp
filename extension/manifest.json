@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Mench for Chrome",
   "short_name": "Mench",
-  "version": "1.0.0",
-  "description": "Your Mench credentials where you sign in, saved and updated when you say so, and any page snapped to see what Mench holds of it.",
+  "version": "1.1.0",
+  "description": "Your Mench credentials where you sign in, any page snapped to see what Mench holds of it, and any page or selection saved to your context.",
   "homepage_url": "https://mench.com/chromeextension",
   "minimum_chrome_version": "116",
   "icons": {

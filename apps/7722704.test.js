@@ -103,6 +103,23 @@ function unzip(buf) {
     const { newer } = await import('data:text/javascript,' + encodeURIComponent(src));
     assert.ok(newer('1.0.10', '1.0.9')); assert.ok(newer('1.1', '1.0.9')); assert.ok(!newer('1.0.0', '1.0.0')); assert.ok(!newer('', '1.0.0')); assert.ok(!newer('1.0.0', '1.0.1'));
   });
+  await test('Save to my context: the extension opens the site with what would be kept after the #, and sends nothing itself', async () => {
+    const shared = fs.readFileSync(path.join(EXT, 'shared.js'), 'utf8'), src = shared.slice(shared.indexOf('export function keepAddress'), shared.indexOf('export async function server'));
+    const { keepAddress } = await import('data:text/javascript,' + encodeURIComponent(src));
+    const a = keepAddress('https://mench.com/', { url: 'https://example.com/a?b=1#c', title: 'A title', text: 'x'.repeat(20000), description: 'About it' });
+    assert.ok(a.startsWith('https://mench.com/#keep='), 'what is kept travels after the #, which no browser sends to a server');
+    const k = JSON.parse(decodeURIComponent(a.split('#keep=')[1]));
+    assert.deepStrictEqual([k.u, k.t, k.d, k.s.length], ['https://example.com/a?b=1#c', 'A title', 'About it', 9000]);
+    assert.deepStrictEqual(JSON.parse(decodeURIComponent(keepAddress('https://x.test', {}).split('#keep=')[1])), { u: '', t: '', s: '', d: '' });
+    const bg = fs.readFileSync(path.join(EXT, 'background.js'), 'utf8'), keep = bg.slice(bg.indexOf('async function keep(tab'), bg.indexOf('chrome.runtime.onInstalled.addListener'));
+    assert.ok(/id: 'keep', title: 'Save to my context on Mench', contexts: \['page', 'selection'\]/.test(bg) && /info\.menuItemId === 'keep'\) keep\(tab, info\.selectionText \|\| ''\)/.test(bg) && /case 'keep': return keep\(await chrome\.tabs\.get\(msg\.tab\)\)/.test(bg));
+    assert.ok(/chrome\.tabs\.create\(\{ url: keepAddress\(await server\(\)/.test(keep) && !/api\(|fetch\(/.test(keep), 'saving sends nothing to Mench by itself: it opens a tab the member reads');
+    assert.ok(/\^https\?:/.test(keep), 'only a web page is saved');
+    assert.ok(/id="keep"/.test(fs.readFileSync(path.join(EXT, 'popup.js'), 'utf8')));
+    const m = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
+    assert.deepStrictEqual(m.permissions.slice().sort(), ['clipboardWrite', 'contextMenus', 'scripting', 'storage'], 'it asks for no new permission');
+    assert.ok(require('../' + 'extension/../apps/7694814.js').keepText && /keepFromHash\(\)/.test(fs.readFileSync(path.join(__dirname, '..', 'page/typing.js'), 'utf8')));
+  });
   await test('every other address takes the browser\'s key alone', async () => {
     assert.deepStrictEqual((await call('GET', '/api/ext/me', { cookie: ada })).code, 401, 'a cookie opens nothing here');
     const bad = await call('GET', '/api/ext/me', { bearer: 'menchx_' + 'A'.repeat(43) }); assert.strictEqual(bad.code, 401); assert.strictEqual(bad.data.connect, true);

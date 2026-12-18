@@ -73,6 +73,29 @@ const untilRead = value => { const m = /^([er]):(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\
 const untilValue = (kind, at, now = new Date()) => { const d = new Date(String(at ?? '')), k = kind === 'expires' ? 'e' : kind === 'review' ? 'r' : '';
   return k && /^\d{4}-\d{2}-\d{2}T/.test(String(at ?? '')) && !Number.isNaN(d.getTime()) && d > now && d - now <= UNTIL_FAR * 86400000 ? k + ':' + d.toISOString() : ''; };
 const untilPast = (u, now = new Date()) => !!u && u.at <= now;      // its date has come
+// Save from the browser (Shervin, 18 December 2026, picked from the context control list: "'Save to my context' on any web
+// page or selection, building on Mench for Chrome"). The extension opens the site at /#keep= with the page's address, its
+// title, what was selected and its description; the page asks here for the post that would keep it, and opens the writing
+// window with that post. Nothing is written, and nothing is read from the address: what is kept is what the browser showed.
+//   a selection as long as one memory is told, or none (the page's title and what it says of itself)   a memory
+//   a longer selection                                                                                   a document, under the page's title
+// The page's address stands on a line of its own, as where it is from (a fact's source: apps/7723776.js), and the post is
+// limited to its writer until they choose otherwise in the writing window. No sign in what a page says references anything.
+const KEEP_MOST = { knowledge: 8000, title: 160, description: 400, address: 600 };
+const cleanText = t => String(t === null || t === undefined ? '' : t).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]|\u0000|\u2060/g, '').replace(/\r\n?/g, '\n');
+// a web address as a line of a post: http or https, without what follows a #, without a name and a password, and with no sign a post would read
+const addressOf = raw => { try { const u = new URL(String(raw || '').trim()); if (!/^https?:$/.test(u.protocol)) return ''; u.hash = ''; u.username = ''; u.password = ''; const out = u.toString().replace(/@/g, '%40').replace(/#/g, '%23').replace(/\s/g, '%20'); return out.length <= KEEP_MOST.address ? out : ''; } catch (e) { return ''; } };
+// { text, kind: 'memory' | 'knowledge', cut } or null where there is nothing to keep. `memory`, `knowledge`: the handles of the two kinds today; `me`: the writer's handle
+function keepText({ url, title, text, description, me, memory, knowledge }) {
+  const address = addressOf(url), head = inert(cleanText(title).replace(/\s+/g, ' ').trim().slice(0, KEEP_MOST.title)), about = inert(cleanText(description).replace(/\s+/g, ' ').trim().slice(0, KEEP_MOST.description));
+  const picked = cleanText(text).split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (!address || (!picked && !head)) return null;
+  const long = picked.length > COPY_MOST && !!knowledge, cut = long ? picked.length > KEEP_MOST.knowledge : picked.length > COPY_MOST;
+  const most = long ? KEEP_MOST.knowledge : COPY_MOST, words = picked.length > most ? picked.slice(0, most).replace(/\s+\S*$/, '') + ' …' : picked;
+  const body = !picked ? [head, about].filter(Boolean).join('\n') : long ? [head, inert(words)].filter(Boolean).join('\n\n') : inert(words);
+  const kind = long ? knowledge : memory; if (!kind || !body.trim()) return null;
+  return { text: [body, address, '@' + kind, ';@' + me].join('\n'), kind: long ? 'knowledge' : 'memory', cut };
+}
 const SPEC = { users: [{ ...TOLD }, { ...OFF }, { ...SOURCES }, { ...ADD }, { ...UNTIL }],
   place: [['apps', 'ContextHub', null, null], ['InputsNothing', 'ContextHub', null, null], ['RequireMemberApps', 'ContextHub', null, null]] };
 const CHARS_A_TOKEN = 4;                                     // a size in tokens is said as about this many characters each: no model is asked to count
@@ -294,7 +317,17 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
     return { ok: true, thread: { ...one, memory: one.memory ? memory : null } };
   }
   const threadSet = (site, me, body) => { if (!threads) throw new Say(Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this ledger yet")); return threads.save(site, me, { post: body.thread, text: body.text, pins: body.pins }); };
-  return { toldAt, page, set, count, thread, threadSet, sources, add, until };
+  // Save from the browser: the post that would keep a page or a selection, for its member to read in the writing window.
+  // Only for a member signed in on the site. Nothing is written here, and the address is never asked.
+  async function keep(site, me, body) {
+    if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const K = await brief.kinds(), b = body && typeof body === 'object' ? body : {};
+    if (!K.memory) throw new Say(Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "Context Hub is not ready on this ledger yet"));
+    const made = keepText({ url: b.url, title: b.title, text: b.text, description: b.description, me: me.handle, memory: K.memory.handle, knowledge: K.knowledge ? K.knowledge.handle : '' });
+    if (!made) throw new Say(Sx('SayThereIsNothingToSaveFromThatPageItNeedsAWebA6a95', "There is nothing to save from that page: it needs a web address and either a title or something selected"));
+    return { ok: true, text: made.text, kind: made.kind, cut: made.cut, as: { handle: K[made.kind].handle, name: K[made.kind].name } };
+  }
+  return { toldAt, page, set, count, thread, threadSet, sources, add, until, keep };
 };
 
-module.exports = Object.assign(hubOf, { SPEC, BORN, TOLD, OFF, SOURCES, ADD, UNTIL, untilRead, untilValue, untilPast, COPY_MOST, inert, copyText, leadText, POST_DROPDOWN, DAYS, UNUSED_AFTER, CHARS_A_TOKEN, tokensOf, toldValue, toldRead, flagsOf, sameKey });
+module.exports = Object.assign(hubOf, { SPEC, BORN, TOLD, OFF, SOURCES, ADD, UNTIL, KEEP_MOST, keepText, addressOf, untilRead, untilValue, untilPast, COPY_MOST, inert, copyText, leadText, POST_DROPDOWN, DAYS, UNUSED_AFTER, CHARS_A_TOKEN, tokensOf, toldValue, toldRead, flagsOf, sameKey });

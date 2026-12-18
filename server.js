@@ -3400,7 +3400,7 @@ const api = {
     // the page says the handle and the name each has today.
     try {
       data.appList = apps.map(x => ({ id: x.id, handle: x.handle, name: x.name, about: x.about, href: x.href, cover: x.cover }));
-      const BORN_NAMED = ['apps', 'Words', 'todo', 'tasks', 'Loops', 'EmailAnswer', 'SuperpowerOfIdeation', 'MyData', 'PMSImporter', 'ConnectorGroups', 'CustomAgents', 'KnowledgeSources', 'Distill', 'ModelArena', 'AIReview', 'AIConsensus', 'ShareResults', 'ContextStore', 'ContextServer', 'OffTheRecord', 'SendPreview', 'AIConnectionsLine', 'Context', 'NewSource'];
+      const BORN_NAMED = ['apps', 'Words', 'todo', 'tasks', 'Loops', 'EmailAnswer', 'SuperpowerOfIdeation', 'MyData', 'PMSImporter', 'ConnectorGroups', 'CustomAgents', 'KnowledgeSources', 'Distill', 'ModelArena', 'AIReview', 'AIConsensus', 'ShareResults', 'ContextStore', 'ContextServer', 'OffTheRecord', 'SendPreview', 'AIConnectionsLine', 'Context', 'ChromeExtension', 'NewSource'];
       const ids = await born.idsOf(q, BORN_NAMED), byId = new Map((await q(`SELECT id, handle, name FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(ids)])).map(u => [Number(u.id), u]));
       data.named = Object.fromEntries(Object.entries(ids).filter(([, id]) => byId.has(Number(id))).map(([was, id]) => [was, { handle: byId.get(Number(id)).handle, name: byId.get(Number(id)).name || byId.get(Number(id)).handle }]));
       data.connectorGroups = !ids.connectorgroups ? [] : (await q(`SELECT g.handle, g.name, (SELECT count(*) FROM mench.links x WHERE x.user_in = g.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS apps
@@ -7256,7 +7256,7 @@ http.createServer(async (req, res) => {
         if (url === '/api/contexthub') {                                                // Context Hub: a member switches one post of context off, or on again (apps/7694814.js; Shervin, 15 December 2026)
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
           if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { return json(res, 200, body && body.until ? await ai.hub.until(site, me, body) : body && body.add ? await ai.hub.add(site, me, { post: body.post, do: body.add, on: body.on }) : body && body.thread ? await ai.hub.threadSet(site, me, body) : await ai.hub.set(site, me, body)); }      // (with `add`: what can be done to make a post context, or a pin written; apps/7694814.js)
+          try { return json(res, 200, body && body.keep ? await ai.hub.keep(site, me, body.keep) : body && body.until ? await ai.hub.until(site, me, body) : body && body.add ? await ai.hub.add(site, me, { post: body.post, do: body.add, on: body.on }) : body && body.thread ? await ai.hub.threadSet(site, me, body) : await ai.hub.set(site, me, body)); }      // (with `add`: what can be done to make a post context, or a pin written; apps/7694814.js)
                // (with `thread`: their own words for a conversation's memory, or the posts pinned to it)
           catch (e) { if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
         }

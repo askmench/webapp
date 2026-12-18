@@ -1,5 +1,6 @@
 // Mench for Chrome: the window under the toolbar button. Connected, it shows the credentials the vault keeps for the site
-// in front (fill one in, or copy its user name or password), a search through all of them, a way to add one, and Snap.
+// in front (fill one in, or copy its user name or password), a search through all of them, a way to add one, Snap, and Save
+// (the page in front, or what is selected on it, opened on Mench as a post to keep in the member's context).
 import { siteOf, fit, esc, avatar, strongPassword } from './shared.js';
 
 const $ = id => document.getElementById(id), main = $('main');
@@ -49,7 +50,7 @@ function draw() {
   const rows = state.rows, mine = here ? rows.map(r => ({ ...r, f: fit(r, here) })).filter(r => r.f).sort((a, b) => b.f - a.f) : [];
   const w = words.trim().toLowerCase().split(/\s+/).filter(Boolean), found = w.length ? rows.filter(r => w.every(x => (r.title + ' ' + r.url + ' ' + r.username).toLowerCase().includes(x))) : rows;
   let html = updateLine();
-  html += here ? '<div class="snapcard">' + (/^https:\/\//.test(tab.favIconUrl || '') ? '<img class="fav" src="' + esc(tab.favIconUrl) + '" alt="">' : '<span class="av letter" style="width:20px;height:20px">' + esc(at.host.slice(0, 1).toUpperCase()) + '</span>') + '<span class="w"><b>' + esc(tab.title || at.host) + '</b><small class="dim">' + esc(at.host) + '</small></span><button class="btn small" id="snap">' + icon('camera') + 'Snap</button></div>'
+  html += here ? '<div class="snapcard">' + (/^https:\/\//.test(tab.favIconUrl || '') ? '<img class="fav" src="' + esc(tab.favIconUrl) + '" alt="">' : '<span class="av letter" style="width:20px;height:20px">' + esc(at.host.slice(0, 1).toUpperCase()) + '</span>') + '<span class="w"><b>' + esc(tab.title || at.host) + '</b><small class="dim">' + esc(at.host) + '</small></span><button class="btn small line" id="keep" title="Save this page, or what is selected on it, to my context on Mench">Save</button><button class="btn small" id="snap">' + icon('camera') + 'Snap</button></div>'
     : '<p class="note">Open a web page to snap it to Mench.</p>';
   if (!state.open) html += '<p class="note">' + esc(state.why || 'Your vault did not open.') + '</p>';
   else {
@@ -67,6 +68,7 @@ function draw() {
   main.innerHTML = html; wireUpdate();
   const q = $('q'); if (q) { q.oninput = () => { words = q.value; const at = q.selectionStart; draw(); const n = $('q'); n.focus(); n.setSelectionRange(at, at); }; if (!adding && document.activeElement === document.body) q.focus(); }
   if ($('snap')) $('snap').onclick = async () => { await ask({ type: 'snap', tab: tab.id }); window.close(); };
+  if ($('keep')) $('keep').onclick = async () => { await ask({ type: 'keep', tab: tab.id }); window.close(); };
   if ($('add')) $('add').onclick = () => { adding = !adding; draw(); if (adding) $('addform').querySelector('[name=username]').focus(); };
   if ($('addno')) $('addno').onclick = () => { adding = false; draw(); };
   if ($('gen')) $('gen').onclick = () => { $('addform').querySelector('[name=password]').value = strongPassword(); };

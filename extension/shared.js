@@ -31,6 +31,15 @@ export function newer(a, b) {
   return false;
 }
 
+// Save to my context: the address on Mench that opens the writing window with what would be kept of a page. What is
+// kept travels after the #, which a browser never sends to a server; the site's own page reads it and writes the post
+// to read (a memory, or a document for a long selection), so which kinds there are and what they are called is the
+// site's to say, not this extension's. Nothing is saved by opening it.
+export function keepAddress(base, { url = '', title = '', text = '', description = '' } = {}) {
+  const cut = (v, most) => String(v || '').slice(0, most);
+  return String(base || '').replace(/\/+$/, '') + '/#keep=' + encodeURIComponent(JSON.stringify({ u: cut(url, 2000), t: cut(title, 200), s: cut(text, 9000), d: cut(description, 500) }));
+}
+
 export async function server() {
   const { server: chosen } = await chrome.storage.local.get('server');
   if (chosen) return chosen;

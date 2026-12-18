@@ -99,5 +99,29 @@
     try { sessionStorage.setItem('menchCompose', text.slice(0, 12000)); } catch (e) { if (ME) composer({ text: text.slice(0, 12000) }); return; }
     if (ME) composeWaiting(); else go(loginFor());
   }
+  /* Save from the browser (Shervin, 18 December 2026; Mench for Chrome's "Save to my context"): /#keep= carries the page's
+     address, its title, what was selected and what the page says of itself. The server writes the post that would keep it
+     (a memory, or a document for a long selection, limited to its writer) and the writing window opens with it, to read,
+     change and publish: nothing is saved by the address itself. Signed out, it waits in this tab while the member signs in. */
+  function keepWaiting() {
+    let raw = ''; try { raw = sessionStorage.getItem('menchKeep') || ''; } catch (e) { return; }
+    if (!raw || !ME) return; try { sessionStorage.removeItem('menchKeep'); } catch (e) { /* kept, and offered again */ }
+    let k = null; try { k = JSON.parse(raw); } catch (e) { return; }
+    if (!k || typeof k !== 'object') return;
+    setTimeout(async () => {
+      const r = await post('/api/contexthub', { keep: { url: String(k.u || ''), title: String(k.t || ''), text: String(k.s || ''), description: String(k.d || '') } }).catch(() => null);
+      if (r && r.ok) { composer({ text: r.text }); if (r.cut) toast(Tx('SayThatSelectionIsLongerThanIsKeptAtOnceItsBegi1d26', "That selection is longer than is kept at once: its beginning is here")); }
+      else toast((r && r.error) || Tx('SayThatPageCouldNotBeReadForSaving', "That page could not be read for saving"));
+    }, 60);
+  }
+  function keepFromHash() {
+    const m = /^#keep=([\s\S]*)$/.exec(location.hash); if (!m) return;
+    let raw = ''; try { raw = decodeURIComponent(m[1]); } catch (e) { return; }
+    history.replaceState(history.state, '', location.pathname + location.search);
+    if (!raw.trim() || raw.length > 40000) return;
+    try { sessionStorage.setItem('menchKeep', raw); } catch (e) { return; }
+    if (ME) keepWaiting(); else go(loginFor());
+  }
   window.addEventListener('hashchange', composeFromHash);
-  get('/api/me').then(r => { ME = (r && r.user) || null; }, () => {}).then(() => { started = true; render(); composeFromHash(); });
+  window.addEventListener('hashchange', keepFromHash);
+  get('/api/me').then(r => { ME = (r && r.user) || null; }, () => {}).then(() => { started = true; render(); composeFromHash(); keepFromHash(); });
