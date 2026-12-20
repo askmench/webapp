@@ -3969,8 +3969,8 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .tmain .trow > .tinfo > .tselw { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; margin: -4px 0 -4px -6px; border-radius: 7px; cursor: pointer; }
 .tmain .trow > .tinfo > .tselw:hover { background: var(--hover); }
 .tselw input { width: 16px; height: 16px; margin: 0; accent-color: var(--blue); cursor: pointer; }
-.tmain .tgroup h2 { display: flex; align-items: flex-end; } .tmain .tgroup h2 > button { flex: 1; min-width: 0; width: auto; padding-left: 6px; }
-.tmain .tgroup h2 > .tgsel { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; margin: 0 0 1px 10px; border-radius: 7px; cursor: pointer; }
+.tmain .tgroup h2 { display: flex; align-items: flex-start; } .tmain .tgroup h2 > button { flex: 1; min-width: 0; width: auto; padding-left: 6px; }
+.tmain .tgroup h2 > .tgsel { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; margin: 11px 0 0 10px; border-radius: 7px; cursor: pointer; }      /* from the top, in line with the heading's words: a folded heading is taller below, and the check does not move (20 December 2026, 2:15 pm) */
 .tmain .tgroup h2 > .tgsel:hover { background: var(--hover); }
 .tmass { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 20; width: max-content; max-width: calc(100vw - 16px); }
 .tmbar { display: flex; align-items: center; gap: 2px; padding: 6px; background: var(--ink); color: var(--bg); border-radius: 16px; box-shadow: 0 8px 28px rgba(0, 0, 0, .28); overflow-x: auto; scrollbar-width: none; }
