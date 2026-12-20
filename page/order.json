@@ -6,6 +6,7 @@
  "apps/3541686.page.conversation.js",
  "apps/3897375.page.js",
  "apps/3897375.page.edit.js",
+ "apps/3897375.page.mass.js",
  "apps/3897375.page.add.js",
  "page/posts.js",
  "page/profilelists.js",
