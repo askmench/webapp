@@ -14,6 +14,14 @@
   const massTasks = () => (tk.data ? tk.data.tasks : []).filter(t => tk.sel.has(t.hashtag));
   const massRows = () => [...document.querySelectorAll('.tmain .trow[data-task]')].filter(li => !li.hidden && !li.closest('[hidden]'));
   const massMark = (li, on) => { li.classList.toggle('sel', on); const c = li.querySelector('[data-tsel]'); if (c) c.checked = on; if (on) tk.sel.add(li.dataset.task); else tk.sel.delete(li.dataset.task); };
+  // the check in a group's heading (Shervin, 20 December 2026, 2:05 pm: "In their grouping, there should be a Select All
+  // option ... which allows that when I select that, it selects all"): ticked when every task of the group that the search
+  // left in is chosen, a dash when some are, in whatever view the groups are of
+  const massGroupRows = g => [...g.querySelectorAll('.tlist > .trow[data-task]')].filter(li => !li.hidden);
+  function massGroups() {
+    for (const c of document.querySelectorAll('.tmain [data-tgsel]')) { const rows = massGroupRows(c.closest('.tgroup')), k = rows.filter(li => tk.sel.has(li.dataset.task)).length;
+      c.checked = !!rows.length && k === rows.length; c.indeterminate = k > 0 && k < rows.length; c.disabled = !!tk.mass.busy; }
+  }
   // the bar as the selection now stands: drawn again after every press and every time the list is
   function massSync() {
     const bar = $('tmass'), m = tk.mass;
@@ -22,6 +30,7 @@
     const here = new Set([...document.querySelectorAll('.tmain .trow[data-task]')].map(li => li.dataset.task));
     for (const tag of [...tk.sel]) if (!here.has(tag)) tk.sel.delete(tag);
     const list = massTasks(), count = list.length;
+    massGroups();
     if (!count) { m.panel = ''; m.found = null; bar.hidden = true; bar.innerHTML = ''; return; }
     const shelf = tk.view === 'archived', off = m.busy ? ' disabled' : '';
     const btn = (key, ic, label) => '<button type="button" class="tmb" data-tmass="' + key + '"' + (['due', 'people', 'workspace'].includes(key) ? ' aria-haspopup="dialog" aria-expanded="' + (m.panel === key) + '"' : '') + ' aria-label="' + esc(label) + '" title="' + esc(label) + '"' + off + '>' + ic + '<span>' + esc(label) + '</span></button>';
@@ -126,6 +135,8 @@
       m.panel = ''; return massRun(t => !!t.archived === on ? null : { task: t.hashtag, on }, '/api/tasks/archive'); }
   }
   document.addEventListener('click', e => {
+    const gc = e.target.closest('[data-tgsel]');
+    if (gc) { if (tk.mass.busy) return e.preventDefault(); for (const li of massGroupRows(gc.closest('.tgroup'))) massMark(li, gc.checked); return massSync(); }
     const c = e.target.closest('[data-tsel]');
     if (c) {      // a check: the row is chosen or let go; with Shift, every row from the one pressed before to this one
       const li = c.closest('.trow'), m = tk.mass; if (!li || m.busy) { if (m.busy) e.preventDefault(); return; }
