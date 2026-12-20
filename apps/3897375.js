@@ -375,7 +375,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const steps = await stepsOf(q, ids, me, k, true);
     const states = await statesOf(q, [...new Set([...ids.map(String), ...[...steps.values()].flatMap(o => [...o.tasks])])], k);
     // archived: a live @ArchivedTasks link on the task, from whoever put it away (see archive below)
-    const shelved = new Set(k.archive ? (await q(`SELECT DISTINCT post_out FROM mench.links WHERE type = $1 AND post_out = ANY($2::bigint[]) AND post_in = post_out AND user_out IS NULL`, [k.archive, ids])).map(r => String(r.post_out)) : []);
+    // (and whether the reader is who put it away: Archived lists those too, whoever they are given to, so that what they
+    // archived can be brought back; Shervin, 20 December 2026, 2:16 pm)
+    const shelf = k.archive ? await q(`SELECT post_out, bool_or(user_in = $3) AS mine FROM mench.links WHERE type = $1 AND post_out = ANY($2::bigint[]) AND post_in = post_out AND user_out IS NULL GROUP BY post_out`, [k.archive, ids, me ? me.id : 0]) : [];
+    const shelved = new Set(shelf.map(r => String(r.post_out))), shelvedMine = new Set(shelf.filter(r => r.mine).map(r => String(r.post_out)));
     const out = [];
     for (const r of rows) {
       const c = cards.get(String(r.id)), own = refs.filter(x => String(x.post_in) === String(r.id)), creator = N(r.creator);
@@ -400,7 +403,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const mineHere = spent.filter(x => String(x.task) === String(r.id)), live = mineHere.filter(x => !x.end);
       const tracked = mineHere.length ? { spent: mineHere.reduce((sum, x) => sum + secondsOf(x.start, x.end), 0),
         live: live.map(x => ({ handle: (users.get(N(x.creator)) || {}).handle || '', since: x.start })), mine: (live.find(x => N(x.creator) === me.id) || {}).start } : undefined;
-      out.push({ id: N(r.id), archived: shelved.has(String(r.id)) || undefined, hashtag: r.hashtag, title: c ? c.title : '', author: c ? c.author : { handle: '', name: '' }, time: c ? c.time : null,
+      out.push({ id: N(r.id), archived: shelved.has(String(r.id)) || undefined, archivedMine: shelvedMine.has(String(r.id)) || undefined, hashtag: r.hashtag, title: c ? c.title : '', author: c ? c.author : { handle: '', name: '' }, time: c ? c.time : null,
         due, start, state: st ? st.state : 'Pending', done: isClosed(st ? st.state : 'Pending') || undefined, stateAt: st ? st.at : undefined, workspace: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null,
         people: who.map(id => users.get(id)).filter(Boolean), private: priv || undefined, tracked,
         steps: counted ? [done, counted] : undefined, hidden: stp.shut.size || undefined, mine: creator === me.id, forMe: stand.forMe || undefined, unassigned: !who.length || undefined,
@@ -421,7 +424,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const spaces = await workspaces(q, me, k), theirs = [...spaces.values()].filter(w => w.mine || w.follows || w.member).map(w => w.id);
     const rows = await q(`SELECT ${CARD}, (${isOpen('$5')}) AS open, ${GRANTED('p', '$2')} AS granted FROM mench.posts p
       WHERE p.id IN (SELECT t.post_in FROM mench.links t WHERE t.user_in = $1 AND t.post_in IS NOT NULL AND t.user_out IS NULL AND t.post_out IS NULL)
-        AND (p.creator = $2 OR EXISTS (SELECT 1 FROM mench.links r WHERE r.post_in = p.id AND r.type = ANY($3::bigint[]) AND (r.user_in = $2 OR r.user_in = ANY($4::bigint[])) AND r.user_out IS NULL AND r.post_out IS NULL))
+        AND (p.creator = $2 OR EXISTS (SELECT 1 FROM mench.links r WHERE r.post_in = p.id AND r.type = ANY($3::bigint[]) AND (r.user_in = $2 OR r.user_in = ANY($4::bigint[])) AND r.user_out IS NULL AND r.post_out IS NULL)
+          ${k.archive ? `OR EXISTS (SELECT 1 FROM mench.links a WHERE a.type = ${N(k.archive)} AND a.post_out = p.id AND a.post_in = p.id AND a.user_in = $2 AND a.user_out IS NULL)` : ''})      -- or a task they archived themselves
         ${k.perStart ? `AND NOT (EXISTS (SELECT 1 FROM mench.links v WHERE v.post_in = p.id AND v.user_in = ${N(k.perStart)} AND v.user_out IS NULL AND v.post_out IS NULL)
           AND EXISTS (SELECT 1 FROM mench.links n WHERE n.type = ${NEXT} AND n.post_out = p.id AND n.post_in IS NOT NULL AND n.user_in IS NULL AND n.user_out IS NULL))` : ''}
       ORDER BY p.id DESC LIMIT ${MOST + 1}`, [k.todo, me.id, ASSIGN, theirs, LIMITS]);

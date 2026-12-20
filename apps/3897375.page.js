@@ -153,9 +153,11 @@
     // which, like DONE, is offered only once it holds something (Shervin, 8 December).
     const wsAway = new Set(r.workspaces.filter(w => w.archived).map(w => w.handle.toLowerCase())), away = t => !!t.archived || (!!t.workspace && wsAway.has(t.workspace.handle.toLowerCase()));
     // TODO, DONE and Archived hold the tasks given to the reader (Shervin, 8 December); a workspace holds all of its own
-    const mineOnly = t => ws ? true : !!t.forMe;
-    const live = r.tasks.filter(t => !away(t) && mineOnly(t)), stored = r.tasks.filter(t => away(t) && mineOnly(t));
-    const liveAll = r.tasks.filter(t => !away(t)), storedAll = r.tasks.filter(away), myLive = liveAll.filter(t => t.forMe), myStored = storedAll.filter(t => t.forMe);
+    // Archived also holds what the reader archived, whoever it is given to (Shervin, 20 December 2026, 2:16 pm: "include all
+    // tasks that either were assigned to me or were archived by me"), so that it can be brought back from there
+    const mineOnly = t => ws ? true : !!t.forMe, putAway = t => ws ? true : !!(t.forMe || t.archivedMine);
+    const live = r.tasks.filter(t => !away(t) && mineOnly(t)), stored = r.tasks.filter(t => away(t) && putAway(t));
+    const liveAll = r.tasks.filter(t => !away(t)), storedAll = r.tasks.filter(away), myLive = liveAll.filter(t => t.forMe), myStored = storedAll.filter(t => t.forMe || t.archivedMine);
     // Unassigned (Shervin, 9 December): the open tasks nobody has taken, that the reader could take or give to someone
     const waiting = liveAll.filter(t => t.unassigned && (t.pick || t.give) && !taskClosed(t)), freeName = W('UnassignedTasks') || Tx('SayUnassigned', "Unassigned");
     const all = (free ? waiting : shelf ? stored : live).filter(inWs), cur = r.workspaces.find(w => w.handle.toLowerCase() === ws), name = W('workspace');
