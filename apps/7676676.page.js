@@ -89,11 +89,11 @@
   function lcBar(r) {
     const chip = (v, label, k) => '<button type="button" class="pfchip' + (lc.show === v ? ' on' : '') + '" data-lcshow="' + v + '"' + (lc.show === v ? ' aria-pressed="true"' : '') + '>' + esc(label) + (k === undefined ? '' : ' <small>' + n(k) + '</small>') + '</button>';
     const tab = (v, label) => '<a href="#" role="tab" data-lctab="' + v + '"' + (lc.tab === v ? ' aria-current="page"' : '') + '><span>' + esc(label) + '</span></a>';
-    return '<div class="tabs rttabs" role="tablist">' + tab('listings', W('Listings')) + tab('holders', Tx('SayLicenseHolders', "License holders")) + '</div>'
+    // the tabs and the filters are the ledger's (@LicensesTabs and @LicensesShow, menus.js): each entry under its own name, in the order of its menu's followers
+    const count = { '': r.total, none: r.missing, soon: r.soon, expired: r.expired, unseen: r.unseen, exempt: r.exempt, unread: r.unread, required: r.total - r.exempt, set: r.licensed };
+    return '<div class="tabs rttabs" role="tablist">' + menuChoices('LicensesTabs').map(e => tab(e.key, e.name)).join('') + '</div>'
       + '<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input class="field" id="lcq" type="search" value="' + esc(lc.q) + '" aria-label="' + esc(Tx('SaySearchByListingHolderOrNumber89ux', "Search by listing, holder or number")) + '"></div>'
-      + '<div class="pfrow lcchips">' + chip('', Tx('SayEveryListing', "Every listing"), r.total) + chip('none', Tx('SayNoLicense', "No license"), r.missing) + chip('soon', Tx('SayExpiresSoon', "Expires soon"), r.soon) + chip('expired', Tx('SayExpired', "Expired"), r.expired)
-      + chip('unseen', Tx('SayNotShownLive', "Not shown live"), r.unseen) + chip('exempt', Tx('SayLicenseExempt', "License exempt"), r.exempt) + (r.unread ? chip('unread', Tx('SayNotRead', "Not read"), r.unread) : '')
-      + chip('required', Tx('SayLicenseRequired3usd', "License Required"), r.total - r.exempt) + chip('set', Tx('SayLicenseSet43f4', "License Set"), r.licensed) + '</div></div>';
+      + '<div class="pfrow lcchips">' + menuChoices('LicensesShow').filter(e => count[e.key] !== undefined && (e.key !== 'unread' || r.unread)).map(e => chip(e.key, e.name, count[e.key])).join('') + '</div></div>';      // (Not read is offered while a license could not be read)
   }
   const lcBody = r => lcBar(r) + '<div id="lcout">' + (lc.tab === 'holders' ? lcHolders(r) : lcGrid(r)) + '</div>';
   views.licenses = async () => {

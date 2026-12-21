@@ -10,8 +10,10 @@
   const PFR_DATES = ['in', 'out', 'stay'];
   const pfrNames = () => ({ in: Hx('SayCheckIn5ykm', "Check-in"), out: Hx('SayCheckOut8nax', "Check-out"), stay: Hx('SayStaying', "Staying"), booked: Hx('SayBookedOn', "Booked on"), status: Hx('SayStatus', "Status"), channel: Hx('SayChannel', "Channel"), listing: Hx('SayListing', "Listing"),
     nights: Hx('SayNights', "Nights"), guests: Hx('SayGuests', "Guests"), price: Hx('SayPrice', "Price") });
-  const pfrQuick = () => { const t = pfToday(); return [['in-today', Hx('SayTodaysCheckIns5mro', "Today's check-ins"), { in: { mode: 'on', a: t } }], ['in-tomorrow', Hx('SayTomorrowsCheckIns3ovx', "Tomorrow's check-ins"), { in: { mode: 'on', a: pfShift(t, 1) } }],
-    ['out-today', Hx('SayTodaysCheckOuts20yu', "Today's check-outs"), { out: { mode: 'on', a: t } }], ['staying', Hx('SayStayingToday', "Staying today"), { stay: { mode: 'on', a: t } }], ['all', Hx('SayAllDates', "All dates"), {}]]; };
+  // The quick views are the ledger's (@ReservationsQuick, menus.js): its entries in the order of its followers, under their
+  // own names. What a press on each narrows the bookings to is this code's, found by the entry's key.
+  const pfrQuick = () => { const t = pfToday(), does = { 'in-today': { in: { mode: 'on', a: t } }, 'in-tomorrow': { in: { mode: 'on', a: pfShift(t, 1) } }, 'out-today': { out: { mode: 'on', a: t } }, staying: { stay: { mode: 'on', a: t } }, all: {} };
+    return menuChoices('ReservationsQuick').filter(e => does[e.key]).map(e => [e.key, esc(e.name), does[e.key]]); };
   const pfrSame = (x, y) => (!x && !y) || (!!x && !!y && x.mode === y.mode && x.a === y.a && (x.b || '') === (y.b || ''));
   const pfrQuickNow = () => { const hit = pfrQuick().find(q => PFR_DATES.every(k => pfrSame(pf.r.f[k], q[2][k]))); return hit ? hit[0] : ''; };
   const pfrDayWord = d => { const t = pfToday(); return d === t ? Tx('SayToday8syn', "today") : d === pfShift(t, 1) ? Tx('SayTomorrow2gtm', "tomorrow") : d === pfShift(t, -1) ? Tx('SayYesterday3oq2', "yesterday") : pfDay(d); };
@@ -148,7 +150,8 @@
     if (!r.activated) return '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "Genie is on for no listing yet") + '</b>' + Hx('SayTurnItOnInAndTheirBookingsShowHere30hj', "Turn it on in {} and their bookings show here.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';
     if (r.view === 'calendar') return pfResSums(r) + pfCal(r);
     const s = pf.r, opt = (v, label) => '<option value="' + v + '"' + (s.sort === v ? ' selected' : '') + '>' + label + '</option>';
-    const order = '<select class="field" data-pfrsort aria-label="' + Hx('SayOrder', "Order") + '">' + opt('', Hx('SayComingUpFirst', "Coming up first")) + opt('in', Hx('SayByCheckIn4xbe', "By check-in")) + opt('booked', Hx('SayNewestBookedFirst', "Newest booked first")) + opt('price', Hx('SayHighestPriceFirst', "Highest price first")) + '</select>';
+    // the orders are the ledger's (@ReservationsOrder, menus.js): each choice under its own name, in the order of the menu's followers
+    const order = '<select class="field" data-pfrsort aria-label="' + esc(W('ReservationsOrder')) + '">' + menuChoices('ReservationsOrder').map(e => opt(e.key, esc(e.name))).join('') + '</select>';
     return '<div class="pfrhead">' + pfResSums(r) + order + '</div>' + (pf.r.rows.length ? '<ul class="pfrs">' + pf.r.rows.map(b => pfResRow(b)).join('') + '</ul>' + (r.more ? '<p class="pfmore"><button type="button" class="btn small line" data-pfrmore>' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
       : '<div class="empty"><b>' + Hx('SayNoBookingFitsTheseFilters', "No booking fits these filters") + '</b></div>');
   }

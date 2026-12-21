@@ -424,7 +424,8 @@
     // works on a post or a user asks for that first.
     async apps() {
       const r = await get('/api/apps');
-      const GROUP = [['live', Tx('SayLive', "Live"), Tx('SayWorkingHereNow25wt', "Working here now.")], ['ready', Tx('SayReadyToBuild', "Ready to build"), Tx('SayTheyReadWhatTheLedgerAlreadyHolds5jv4', "They read what the ledger already holds.")], ['waiting', Tx('SayWaiting', "Waiting"), Tx('SayEachOneNamesThePieceItWaitsFor15g5', "Each one names the piece it waits for.")], ['retire', Tx('SayToRetire', "To retire"), Tx('SayReplacedByHowThisPlatformWorks9e3u', "Replaced by how this platform works.")]];
+      // the groups are the ledger's (@AppStoreGroups, menus.js): each under its own name, with the first line of its description under it, in the order of the menu's followers
+      const GROUP = menuChoices('AppStoreGroups').map(e => [e.key, esc(e.name), esc(e.about)]);
       appShelf = new Map(r.apps.map(x => [x.handle.toLowerCase(), x]));
       const tile = x => { const can = !!(x.href || x.open), tag = can ? 'a' : 'div', flags = [x.power ? 'Needs ' + x.power : '', x.scheduled ? 'Runs on a schedule' : '', x.hidden ? 'Hidden' : ''].filter(Boolean).join(' · ');
         return '<' + tag + ' class="app' + (can ? '' : ' off') + '"' + (can ? ' href="' + esc(x.href || '/@' + x.handle) + '"' : ' tabindex="0"') + ' data-glance="@' + esc(x.handle) + '" data-appq="' + esc([x.name, x.handle, x.about || x.bio || ''].join(' ').toLowerCase()) + '"' + (x.open && (x.inputs || !x.href) ? ' data-appin="' + esc(x.handle) + '"' : '')

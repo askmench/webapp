@@ -50,6 +50,11 @@
   const menuKids = key => (menuNode(key) || {}).kids || [];
   // (a page the server of before a deploy sent, read by this script: it has no trees, so they are asked for once, now)
   if (!LEDGER.tree) fetch('/api/legend', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(l => { if (l && l.tree && !LEDGER.tree) LEDGER = l; }).catch(() => {});
+  // The choices of a menu of one level (a row of tabs, the choices of a filter, the orders of a list), in the ledger's order:
+  // each { key, name, cover, about, handle }. `key` is what this code calls the choice (menus.js says it once, where the
+  // entry is declared), so the code decides by the key and says the name. A user somebody placed under the menu on the
+  // ledger since has no key and is left out here: a press on it could mean nothing.
+  const menuChoices = list => menuKids(list).filter(e => e.key !== undefined);
   const menuHolds = (n, key) => !!n && (n.kids || []).some(k => k.k === String(key).toLowerCase());      // whether an entry holds a list the code knows
   // What the page says in its own words. Every such text is also a user on the ledger, born with the text as its name
   // and listed under @Words (words.js; the server writes the users it finds in this file at its start). The page shows

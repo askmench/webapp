@@ -23,7 +23,8 @@
     if (ga.listing && ga.stays === null) gaStays();
     if (ga.tab === 'how') gaTells();
     const on = k => ' data-gatab="' + k + '"' + (ga.tab === k ? ' aria-current="page"' : '');
-    const tabs = '<nav class="chips gatabs"><a href="#"' + on('chat') + '>' + Hx('SayChat', "Chat") + '</a><a href="#"' + on('waiting') + '>' + Hx('SayWaitingForYou', "Waiting for you") + (r.waiting.length ? ' <i>' + n(r.waiting.length) + '</i>' : '') + '</a><a href="#"' + on('how') + '>' + Hx('SayHowItWorks', "How it works") + '</a></nav>';
+    // the tabs are the ledger's (@GenieAITabs, menus.js): its entries in the order of its followers, each under its own name
+    const tabs = '<nav class="chips gatabs">' + menuChoices('GenieAITabs').map(e => '<a href="#"' + on(e.key) + '>' + esc(e.name) + (e.key === 'waiting' && r.waiting.length ? ' <i>' + n(r.waiting.length) + '</i>' : '') + '</a>').join('') + '</nav>';
     const pick = r.projects.length > 1 ? '<select class="field gaproj" data-gaproj aria-label="' + Hx('SayTeam', "Team") + '">' + r.projects.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.project ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
     return appHead('GenieAI') + '<div class="pf ex sk ga">' + tabs + (pick ? '<div class="gabar">' + pick + '</div>' : '') + (ga.tab === 'waiting' ? gaWaiting(r) : ga.tab === 'how' ? gaHow(r) : gaChat(r)) + '</div>';
   };

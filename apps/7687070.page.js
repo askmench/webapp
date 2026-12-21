@@ -34,7 +34,8 @@
   // the tabs of whoever runs the project: their own payroll first, then the project's
   function prTabs() {
     const tab = (v, label) => '<a href="#" role="tab" data-prtab="' + v + '"' + (pr.tab === v ? ' aria-current="page"' : '') + '><span>' + esc(label) + '</span></a>';
-    return '<div class="tabs rttabs" role="tablist">' + tab('mine', Tx('SayMyPayroll', "My payroll")) + tab('payroll', Tx('SayTeamPayroll', "Team payroll")) + tab('team', Tx('SayTeamMembers', "Team members")) + tab('tasks', Tx('SayTasks', "Tasks")) + '</div>';
+    // the tabs are the ledger's (@PayrollTabs, menus.js): its entries in the order of its followers, each under its own name
+    return '<div class="tabs rttabs" role="tablist">' + menuChoices('PayrollTabs').map(e => tab(e.key, e.name)).join('') + '</div>';
   }
   // The member's own payroll: the history, then the reimbursements
   async function prMineView(at) {

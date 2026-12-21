@@ -226,7 +226,8 @@
     if (r && r.loading) return pfLoading('Channels', 'channels', r);
     if (!r || r.none) return pfNone('Channels');
     // (Shervin, 13 December 2026, 11:16 pm: "1. Ratings 2. Listings 3. Patterns")
-    const roll = r.rolling || {}, tabs = [['ratings', Hx('SayRatings', "Ratings")], ['listings', esc(W('Listings'))], ['patterns', Hx('SayPatterns', "Patterns")], ['connections', esc(W('PMSConnections'))], ['channels', Hx('SayChannels', "Channels")]];
+    // (the tabs are the ledger's since 21 December 2026: the entries of @RatingsTabs, in the order of its followers, each under its own name; menus.js)
+    const roll = r.rolling || {}, tabs = menuChoices('RatingsTabs').map(e => [e.key, esc(e.name)]);
     const headline = '<div class="rthead">' + rtScore(roll.rating, 'big', rtPct) + '<p>' + (roll.of ? (roll.of < r.window ? Hx('SayTheAverageOfTheRatingsThereAreSoFarItBecomes8lqv', "The average of the {} ratings there are so far{}. It becomes the average of the latest {} once there are more.", n(roll.of), r.narrowed ? ' ' + Hx('SayThatTheseFiltersKeep1sn4', "that these filters keep") : '', n(r.window))
         : r.narrowed ? Hx('SayTheAverageOfTheLatestRatingsThatTheseFilters1ben', "The average of the latest {} ratings that these filters keep. {} of them in all.", n(r.window), n(roll.total))
         : Hx('SayTheAverageOfTheLatestRatingsOfTheListingsGen9wap', "The average of the latest {} ratings of the listings Genie is on for, from every channel. {} ratings in all.", n(r.window), n(roll.total)))

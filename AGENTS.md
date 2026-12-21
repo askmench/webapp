@@ -194,17 +194,24 @@ A menu, a row of tabs, the lines of a dropdown: whatever a person chooses from i
 list typed in the page (the owner, 21 December 2026: "any type of menu which represents a form of a decision tree,
 should be mapped on Mench ... there's only code that reads the chain").
 
-1. Declare it in `menus.js` as a tree: `T(handle, name, cover, description, [what stands under it])`. A string in that
-   list is a user the ledger already holds, by the handle it was born with. The registry writes the users and places
-   them once, as `@Shervin`, in that order. What is changed on the ledger afterwards stands: a start never renames,
-   re-sorts or puts back.
-2. On the page, draw it from the ledger's answer. `menuKids('TheHandleItWasBornWith')` gives the entries in the order
-   of their followers, each `{ k, id, handle, name, cover, about, kids }`. Say `e.name`, wear `e.cover`, and decide what
-   a press does by `e.k`, the handle the entry was born with in lower case. An entry with no `k` was placed on the
-   ledger by somebody since: draw it too where a press can mean something (it is referenced), and leave it out where
-   it cannot.
-3. Type no title in the page: not the menu's, not an entry's. `page/writing.bar.test.js` shows how a test holds a menu
-   to that, and checks the order it starts in where it is written once (`menus.plains()`).
+1. Declare it in `menus.js`. A menu of one level (tabs, the choices of a filter, the orders of a list) is
+   `M(handle, name, cover, description, [[key, name, description], ...])`: `key` is what the code calls the choice, and
+   `[key, '@Handle']` places a user the ledger already holds. A menu of several levels is a tree:
+   `T(handle, name, cover, description, [what stands under it])`, where a string is a user the ledger already holds, by
+   the handle it was born with. The registry writes the users and places them once, as `@Shervin`, in that order, and
+   every menu under `@Menus`. What is changed on the ledger afterwards stands: a start never renames, re-sorts or puts
+   back. Name each entry as the page says it today, so nothing changes on screen the day the ledger takes it over.
+2. On the page, draw it from the ledger's answer. For a menu of one level, `menuChoices('TheHandleItWasBornWith')` gives
+   the choices in the order of their followers, each `{ key, name, cover, about, handle }`: decide by `e.key`, say
+   `e.name` (escaped). For a tree, `menuKids(...)` gives the entries, each `{ k, id, handle, name, cover, about, kids }`:
+   decide what a press does by `e.k`, the handle the entry was born with in lower case. An entry with no `k` (or no
+   `key`) was placed on the ledger by somebody since: draw it where a press can mean something (it is referenced), and
+   leave it out where it cannot. The menu's own title is `W('TheHandleItWasBornWith')`.
+3. Type no title in the page: not the menu's, not an entry's. Add the menu to `DRAWN` in `menus.test.js`, which holds
+   every menu to that; `page/writing.bar.test.js` shows the same for a tree, and checks the order it starts in where it
+   is written once (`menus.plains()`).
+4. Never place a menu under an app's own user: what stands under an app often means something else (the reservations
+   under `@Reservations`, the apps under `@apps`). Every menu stands under `@Menus`.
 
 The trees are part of the legend (`LEDGER.tree` on the page, `(await legend()).tree` on the server). The legend is
 kept by the second pulse (`pulse.js`): it is read again when a user or a link between two users was written, and not
