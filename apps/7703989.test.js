@@ -40,7 +40,13 @@ t('a booking parked on a multi-unit is placed under @Unassigned, and its project
   assert.strictEqual(lines[0], 'Assign Guest 101 to a unit of VASUIT @​ 5658ELZ'.replace('@​ ', '@ '));
   assert.match(w.made[0].text, /Give it a unit in Guesty/);
   assert.ok(lines.includes('https://app.guesty.com/reservations/g101/summary'));
-  for (const l of ['@Res101', '@MultiElz', '@Unassigned', '@DueDate 2026-12-20', '_@Shervin', '+#FindUnassignedReservations']) assert.ok(lines.includes(l), l);
+  // (the task is due on the check-in, or today once the check-in has passed: said as the app says it, so this holds on any day it is run.
+  //  Until 21 December 2026 the day was typed here as the check-in, and the test failed from the day after it)
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' }).format(new Date()), due = '2026-12-20' > today ? '2026-12-20' : today;
+  for (const l of ['@Res101', '@MultiElz', '@Unassigned', '@DueDate ' + due, '_@Shervin', '+#FindUnassignedReservations']) assert.ok(lines.includes(l), l);
+  // and a stay that begins later is due on the day it begins
+  const later = world({ parked: [B(102, 'parked', { in: '2099-03-04', out: '2099-03-07' })] }); await later.a.check(SITE, ME, { loop: 'FindUnassignedReservations' });
+  assert.ok(later.made[0].text.split('\n').includes('@DueDate 2099-03-04'), 'a stay that begins later is not due on its check-in');
   assert.ok(!lines.includes('_@Amir'), 'a member who is no administrator is not given it');
   assert.strictEqual(w.made[0].private, true);
   assert.deepStrictEqual(r.tasks.map(x => x.to), [['Shervin']]);
