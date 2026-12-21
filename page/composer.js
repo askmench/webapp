@@ -27,7 +27,7 @@
   }
   const whoList = xs => xs.length < 2 ? xs[0] || '' : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
   const whoMarks = w => whoList(w.others.map(x => x.mark + (x.type ? ' (' + x.type + ')' : '')));
-  const whoWord = w => w.others.length ? Tx('SayLimited', "Limited") : w.ps.length ? w.ps.map(x => x.name || x.handle).join(', ') : w.mine ? Tx('SayJustMe', "Just me") : Tx('SayPublic', "Public");
+  const whoWord = w => w.others.length ? Tx('SayLimited', "Limited") : w.ps.length ? w.ps.map(x => x.name || x.handle).join(', ') : w.mine ? W('NewNoteJustMe') : W('NewNotePublic');
   const whoSays = w => w.others.length ? Tx('SayWhoCanReadThisPostYouAndWhoever51rn', "Who can read this post: you and whoever {} {}", whoMarks(w), w.others.length === 1 ? Tx('SayNames5w1t', "names") : Tx('SayName2dvu', "name"))
     : w.ps.length ? Tx('SayWhoCanReadThisPostTheMembersOf61r4', "Who can read this post: the members of {}", whoList(w.ps.map(x => x.name || x.handle))) : w.mine ? Tx('SayWhoCanReadThisPostOnlyYou8ft3', "Who can read this post: only you") : Tx('SayWhoCanReadThisPostEveryone8bs7', "Who can read this post: everyone");
   /* What was chosen is remembered for the next new note (Shervin, 18 December 2026, 5:20 am: "whatever they choose from this

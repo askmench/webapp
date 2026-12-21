@@ -22,7 +22,7 @@
     if (e.target.id === 'ta') return suggestSoon(e.target);
     const whole = e.target.closest('[data-insline]');
     if (whole) { if (sg.open) closeSug();      // (a reply is a form, on the left of the Reply menu, or an AI app or one of its versions, on the right)
-      if (whole.closest('#wdrop[data-kind="reply"]')) { if (whole.dataset.wform) formPick(whole); else aiPick(whole); } else insLine(whole.dataset.insline); return; }
+      if (whole.closest('#wdrop[data-kind="reply"]') && whole.dataset.wany === undefined) { if (whole.dataset.wform) formPick(whole); else aiPick(whole); } else insLine(whole.dataset.insline); return; }      // (data-wany: an entry of a list the ledger added to Reply, referenced like any user)
     const ins = e.target.closest('[data-ins]');
     if (ins) insert(ins.dataset.ins); else if (sg.open && !e.target.closest('#sug')) closeSug();
   });

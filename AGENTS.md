@@ -69,6 +69,9 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `born.js` finding a user by the handle it was born with.
 - `refnames.js` names that follow a rename: every text that names a user or a post by its handle or hashtag.
 - `ledgerorder.js` the one order of a list on the ledger, in SQL and in JavaScript.
+- `pulse.js` the ledger's two pulses: the first moves with every chain, the second only with a chain a name or a list
+  can change with (a user, a link between two users). What the server remembers of names, menus and lists is kept by
+  the second.
 - `merge.js` Merge, from a user's dropdown: one user into another.
 - `linkvalues.js` Mass Edit Links, from a user's dropdown: the value on each post that references a user.
 - `unique.js` Unique per User: an email or a phone number belongs to one user.
@@ -95,7 +98,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `mymenu.js` a member's own left menu on a site.
 - `widgets.js` the widgets of the left menu, and the window that edits the menu.
 - `menucount.js` the number beside each entry of the left menu.
-- `menus.js` every other menu, as the ledger lists it.
+- `menus.js` every other menu, as the ledger lists it: a list of one level under an app's user, and the menus of several
+  levels, each a tree of users (the bar of the New Note window is the first). See "Adding a menu".
 - `fonts.js` the header font, the body font and the size of the text.
 - `ranges.js` the ranges of time a page adds its numbers up over.
 
@@ -183,6 +187,29 @@ in `APP_STATE` (`server.js`). Then give the app its own files from the first day
 4. Its tests go in `apps/<id>.test.js`. Add the app's line to `apps/README.md`.
 
 Until the id is known the files may carry a working name at the root; rename them before the work is called done.
+
+### Adding a menu
+
+A menu, a row of tabs, the lines of a dropdown: whatever a person chooses from is a list of users on the ledger, never a
+list typed in the page (the owner, 21 December 2026: "any type of menu which represents a form of a decision tree,
+should be mapped on Mench ... there's only code that reads the chain").
+
+1. Declare it in `menus.js` as a tree: `T(handle, name, cover, description, [what stands under it])`. A string in that
+   list is a user the ledger already holds, by the handle it was born with. The registry writes the users and places
+   them once, as `@Shervin`, in that order. What is changed on the ledger afterwards stands: a start never renames,
+   re-sorts or puts back.
+2. On the page, draw it from the ledger's answer. `menuKids('TheHandleItWasBornWith')` gives the entries in the order
+   of their followers, each `{ k, id, handle, name, cover, about, kids }`. Say `e.name`, wear `e.cover`, and decide what
+   a press does by `e.k`, the handle the entry was born with in lower case. An entry with no `k` was placed on the
+   ledger by somebody since: draw it too where a press can mean something (it is referenced), and leave it out where
+   it cannot.
+3. Type no title in the page: not the menu's, not an entry's. `page/writing.bar.test.js` shows how a test holds a menu
+   to that, and checks the order it starts in where it is written once (`menus.plains()`).
+
+The trees are part of the legend (`LEDGER.tree` on the page, `(await legend()).tree` on the server). The legend is
+kept by the second pulse (`pulse.js`): it is read again when a user or a link between two users was written, and not
+when a post was. A reading may be kept by `names()` only if it is made of users and of links between two users alone;
+anything that reads a post, or says who may read what, is kept by `pulse()`.
 
 ### Changing About
 

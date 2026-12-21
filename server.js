@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const applayer = require('./applayer');                      // the app layer: which app the work in hand belongs to, said on every chain
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const menuTrees = require('./menus');              // the menus the ledger holds: a list under an app's user, and the trees of several levels
 
 const WEB = path.join(__dirname, 'web');
 const pageparts = require('./pageparts');                   // the page's code: its parts (page/, apps/<id>.page.js), joined in the order page/order.json lists them
@@ -131,28 +132,13 @@ const GRANTED = (alias, who) => { const w = typeof who === 'string' && who[0] ==
     OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.post_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.user_out IS NULL AND ga.post_out IS NULL AND ga.user_in <> ${w} AND NOT ${under('ga.user_in')}))))`; };
 
 /* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
-// Nothing the site shows is written into the code or kept for long: every answer is read from the database when it is
-// asked for. The few things the server holds in memory (each site's name and pictures, the tree of link types, the totals
-// on the stats page, a profile's counts) are dropped the moment the pulse moves, and read again.
-// The pulse is the id of the newest chain, then the number of rows ever written to the mench tables as PostgreSQL counts
-// them. A chain appended through mench.append() moves the first as soon as it is committed. A change made straight in a
-// cache table, or a rebuild, moves the second within a few seconds (PostgreSQL publishes those counts in batches).
-// It is read once a second at the most, whatever the number of readers.
-const beat = { at: 0, v: '0', seen: '', busy: null };
-async function pulse() {
-  if (!pool || Date.now() - beat.at < 1000) return beat.v;
-  if (!beat.busy) beat.busy = (async () => {
-    try {
-      const [r] = await q(`SELECT (SELECT id FROM mench.chains ORDER BY id DESC LIMIT 1) AS last,
-        (SELECT coalesce(sum(pg_stat_get_tuples_inserted(c.oid) + pg_stat_get_tuples_updated(c.oid) + pg_stat_get_tuples_deleted(c.oid)), 0)
-           FROM pg_class c WHERE c.relnamespace = 'mench'::regnamespace AND c.relkind = 'r') AS writes`);
-      beat.v = String(r.last || 0) + '.' + String(r.writes || 0);
-    } catch (e) { /* the database did not answer: keep the last reading */ }
-    beat.at = Date.now(); beat.busy = null;
-    return beat.v;
-  })();
-  return beat.busy;
-}
+// Two of them, both read in one question, once a second at the most (pulse.js). The first, pulse(), moves with every
+// chain and every write to a cache: what a page lists is read again when it moves. The second, names(), moves only with
+// a chain of a user or a link between two users: what the server remembers of the ledger's names, menus and lists (legend,
+// below) is read again then, and not when a post, a reply or a view is written.
+const { beat, pulse, names, hush: namesHush } = require('./pulse')({ q: (sql, args) => q(sql, args), on: () => !!pool });
+// the turn of a job is a link between two users that changes no name and no list: its type is found once, by the handle it was born with
+async function namesQuiet() { namesHush(await born.idOf(q, 'JobRun').catch(() => 0)); }
 // Called before a page or an API answer is prepared: when the pulse has moved, forget what was remembered.
 async function fresh() {
   const v = await pulse();
@@ -219,7 +205,7 @@ async function hiddenTypes() {
 // without one. The values written before stay where they are, and are kept off every page (NOISE).
 const NOISE = /^\u2063[0-9a-f]{32}$/;
 const noise = async () => null;
-let legendMemo = { key: '', data: null };
+let legendMemo = { key: '', data: null, busy: null, busyKey: '', built: 0, at: 0 };
 const forestMemo = new Map();                                // the tree a home page opens on, until what it shows changes
 // What a home page shows changes only when the ledger's content does: a chain of a type that is not hidden (a view, a
 // listing, a walk's step are hidden, and come by the hundred). The newest such chain is the "content pulse": the home
@@ -327,7 +313,7 @@ const settingsMemo = { key: '', data: null };
 const writeMemo = { key: '', data: null, busy: null };
 const tipOf = bio => { const b = String(bio || '').trim(); return b.length > 280 ? b.slice(0, 279).trimEnd() + '…' : b; };      // as a glance says it
 async function writeMenu() {
-  const key = String(await pulse());
+  const key = String(await names());                         // the kinds of link, the forms, the AI: users and the links between them, so the second pulse
   if (writeMemo.data && writeMemo.key === key) return writeMemo.data;
   if (writeMemo.busy) return writeMemo.busy;
   writeMemo.busy = (async () => {
@@ -337,6 +323,7 @@ async function writeMenu() {
     for (const k of kinds) for (const x of k.types) add(x.handle);
     for (const list of Object.values(fs.forms || {})) for (const x of list) add(x.handle);
     for (const l of [L.forms, L.ai, L.ai && L.ai.commands]) if (l) { add(l.handle); for (const u of l.items || []) { add(u.handle); for (const v of u.versions || []) add(v.handle); } }
+    { const walk = n => { add(n.handle); (n.kids || []).forEach(walk); }; Object.values((await legend()).tree || {}).forEach(walk); }      // every entry of the menus the ledger holds as trees (menus.js)
     const tips = {};
     if (handles.size) for (const u of await q(`SELECT handle, name, bio FROM mench.users WHERE lower(handle) = ANY($1)`, [[...handles]])) tips[u.handle.toLowerCase()] = [u.name || u.handle, tipOf(u.bio)];
     return { at: Date.now(), kinds, fs, tips };
@@ -1814,7 +1801,7 @@ async function gates() {
 }
 
 async function formSettings() {
-  const key = await pulse();
+  const key = await names();                                 // a form's settings are users placed under it: the second pulse
   if (settingsMemo.key === key && settingsMemo.data) return settingsMemo.data;
   const rows = await q(`SELECT pl.user_out AS form, s.id, s.handle, s.name, coalesce(s.cover, '') AS cover, split_part(coalesce(s.bio, ''), E'\n', 1) AS about, fl.value AS says,
       (SELECT dl.user_in FROM mench.links dl JOIN mench.links dd ON dd.user_in = $3 AND dd.user_out = dl.user_in AND dd.type = $2 AND dd.post_in IS NULL AND dd.post_out IS NULL
@@ -1896,7 +1883,7 @@ async function seedWords() {
 // ledger, and handed to say.js as it is read, so the server answers in the ledger's words as the page does.
 async function saidNow() {
   if (!SAYS.want || !SAYS.ids.size) return {};
-  const key = await pulse();
+  const key = await names();                                 // a text says something else only once its user was renamed: a chain of a user
   if (SAYS.key === key) return SAYS.said;
   const byId = new Map((await q(`SELECT id, name, bio FROM mench.users WHERE id = ANY($1)`, [[...SAYS.ids.values()]])).map(r => [Number(r.id), r])), out = {};
   for (const w of SAYS.want.words) { const u = byId.get(SAYS.ids.get(w.handle)), now = u && wording.saidNow(w, u); if (now) out[w.handle] = now; }
@@ -1926,17 +1913,31 @@ async function listsInOrder(keyById) {
   }
   return out;
 }
+// The server's main cache: everything a page names and lists, read from the ledger and kept until a name or a list can
+// have changed (the second pulse, names()). It is sent inside every page, so drawing a menu asks the server nothing, and
+// it carries a mark of its own, `mark`, which /api/pulse repeats: an open page reads it again only when the mark it holds
+// is no longer the server's. Whoever asks while it is being read waits for that one reading.
 async function legend() {
-  const key = await pulse();
+  const key = await names();
   if (legendMemo.data && legendMemo.key === key) return legendMemo.data;
+  if (legendMemo.busy && legendMemo.busyKey === key) return legendMemo.busy;
+  const reading = legendRead(key).finally(() => { if (legendMemo.busy === reading) { legendMemo.busy = null; legendMemo.busyKey = ''; } });
+  legendMemo.busy = reading; legendMemo.busyKey = key;
+  return reading;
+}
+async function legendRead(key) {
   const words = {};
   for (const [name] of registry.ICONS) if (WORDS[registry.iconHandle(name)] === undefined) WORDS[registry.iconHandle(name)] = 0;      // the icons: users this code wrote, found by the handles they were born with
+  const treeUsers = menuTrees.treeSpec().users;              // the entries of the menus the ledger holds as trees (menus.js): users this code wrote, found the same way
+  for (const u of treeUsers) if (WORDS[u.handle] === undefined) WORDS[u.handle] = 0;
   // a word with no id is a user this code wrote (registry.js), found by the handle it was born with, so renaming it moves nothing
   const keys = Object.keys(WORDS), bornIds = await born.idsOf(q, keys.filter(k => !WORDS[k])), idOfWord = k => WORDS[k] || bornIds[k.toLowerCase()] || 0;
   const unborn = keys.filter(k => !idOfWord(k)).map(k => k.toLowerCase());      // one written by hand, under the handle it has today
   if (unborn.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [unborn])) bornIds[r.h] = Number(r.id);
   const found = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE id = ANY($1)`, [keys.map(idOfWord).filter(Boolean)]);
   for (const k of keys) { const r = found.find(x => Number(x.id) === idOfWord(k)); if (r) words[k.toLowerCase()] = asWord(r); }
+  // an entry of a tree the ledger does not hold yet (a start that has not written it) is named as menus.js has it, so no button is ever blank
+  for (const u of treeUsers) if (!words[u.handle.toLowerCase()]) words[u.handle.toLowerCase()] = { id: 0, handle: u.handle, name: u.name, cover: u.cover || '', about: String(u.bio || '').split('\n')[0] };
   const keyById = new Map(keys.filter(k => idOfWord(k)).map(k => [idOfWord(k), k.toLowerCase()]));      // a user by the name this code has for it
   const set = await under(LEDGER.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
   const data = { words, said: await saidNow().catch(e => { console.error('[words] ' + e.message); return {}; }), statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34),
@@ -1952,8 +1953,15 @@ async function legend() {
     // every list among the users this code names, in the order of its followers (ledgerorder.js): the page draws a menu made
     // of a list's users in this order and in no order of its own (Shervin, 13 December 2026, 6:30 pm)
     under: await listsInOrder(keyById),
+    // the menus of several levels, each a tree of users on the ledger read whole: the page draws a menu from its tree and
+    // types nothing of it (menus.js; Shervin, 21 December 2026, 11:06 am). Where the ledger cannot be read, as menus.js has them
+    tree: await menuTrees.tree(q, { idsOf: born.idsOf, include: pub.INCLUDE, order: ledgerOrder.UNDER }).catch(e => { console.error('[menus] the trees were not read: ' + e.message); return menuTrees.plains(); }),
     orgs: await orgHandles() };                                                       // the organisations, drawn square (see orgHandles)
-  legendMemo = { key, data };
+  // its mark: what it holds, in twelve characters. The same reading has the same mark, so a page that holds it is not sent it again
+  const text = JSON.stringify(data);
+  data.mark = crypto.createHash('sha256').update(text).digest('base64url').slice(0, 12);
+  // (`inline`: as it is written into a page, made once for every page sent until the next reading)
+  legendMemo = { key, data, inline: JSON.stringify(data).replace(/</g, '\\u003c'), busy: legendMemo.busy, busyKey: legendMemo.busyKey, built: (legendMemo.built || 0) + 1, at: Date.now() };
   return data;
 }
 
@@ -3400,7 +3408,7 @@ const api = {
     // the page says the handle and the name each has today.
     try {
       data.appList = apps.map(x => ({ id: x.id, handle: x.handle, name: x.name, about: x.about, href: x.href, cover: x.cover }));
-      const BORN_NAMED = ['apps', 'Words', 'todo', 'tasks', 'Loops', 'EmailAnswer', 'SuperpowerOfIdeation', 'MyData', 'PMSImporter', 'ConnectorGroups', 'CustomAgents', 'KnowledgeSources', 'Distill', 'ModelArena', 'AIReview', 'AIConsensus', 'ShareResults', 'ContextStore', 'ContextServer', 'OffTheRecord', 'SendPreview', 'AIConnectionsLine', 'Context', 'ChromeExtension', 'NewSource'];
+      const BORN_NAMED = ['apps', 'Words', 'NewNoteMenu', 'todo', 'tasks', 'Loops', 'EmailAnswer', 'SuperpowerOfIdeation', 'MyData', 'PMSImporter', 'ConnectorGroups', 'CustomAgents', 'KnowledgeSources', 'Distill', 'ModelArena', 'AIReview', 'AIConsensus', 'ShareResults', 'ContextStore', 'ContextServer', 'OffTheRecord', 'SendPreview', 'AIConnectionsLine', 'Context', 'ChromeExtension', 'NewSource'];
       const ids = await born.idsOf(q, BORN_NAMED), byId = new Map((await q(`SELECT id, handle, name FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(ids)])).map(u => [Number(u.id), u]));
       data.named = Object.fromEntries(Object.entries(ids).filter(([, id]) => byId.has(Number(id))).map(([was, id]) => [was, { handle: byId.get(Number(id)).handle, name: byId.get(Number(id)).name || byId.get(Number(id)).handle }]));
       data.connectorGroups = !ids.connectorgroups ? [] : (await q(`SELECT g.handle, g.name, (SELECT count(*) FROM mench.links x WHERE x.user_in = g.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS apps
@@ -5326,7 +5334,7 @@ const merging = require('./merge')({ pool, q, pub, Refuse: manage.Refuse, born, 
   // who merges: a holder of the superpower of Ideation (Shervin, 18 December 2026, 5:32 am), apps and the users the code knows by name included
   superAdmin: me => holds(Number(me.id), 'SuperpowerOfIdeation'),
   // after a merge the site reads again which user each birth it knows is now, and every list and word it keeps
-  after: async () => { await settleBirths(); lists.clear(); legendMemo = { key: '', data: null }; beat.at = 0; },
+  after: async () => { await settleBirths(); lists.clear(); legendMemo = { key: '', data: null, busy: null, busyKey: '', built: legendMemo.built, at: 0 }; beat.at = 0; },
   log: line => console.log('[merge] ' + line) });
 // Which live user answers to each birth the code knows (born.settle): an app merged into a user that is no app makes that
 // user the app. Read at a start and after each merge.
@@ -5980,8 +5988,9 @@ async function start() {
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./apps/3900164.pmsmodel').ledger(), log: line => console.log('[registry] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[registry] the PMS model: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[registry] the PMS model was not written: ' + e.message));
     // the menus apps draw from users the ledger holds, placed under each app's user in the order they start in (menus.js; Shervin, 13 December, 7:33 pm)
-    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./menus').spec(), log: line => console.log('[menus] ' + line) })
-      .then(made => { if (made.users || made.links) { console.log('[menus] menus placed on the ledger: ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[menus] the menus were not placed: ' + e.message));
+    // and the menus of several levels, each a tree of users written once as @Shervin (21 December 2026, 11:06 am): the bar of the New Note window first
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: menuTrees.spec(), log: line => console.log('[menus] ' + line) })
+      .then(made => { if (made.users || made.links) { console.log('[menus] menus placed on the ledger: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[menus] the menus were not placed: ' + e.message));
     // what each PMS asks for when it is connected: the fields they share, and each PMS's own questions (registry.js)
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: registry.pmsAsks(), log: line => console.log('[registry] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[registry] what the PMSs ask: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[registry] what the PMSs ask was not written: ' + e.message));
@@ -6246,7 +6255,7 @@ async function start() {
     await readFileStore('at the start').catch(e => console.error('[media] the connection that keeps files was not read: ' + e.message));      // the AWS connection the home site uses, if it uses one
     media.check().catch(e => console.error('[media] the check did not run: ' + e.message));      // can this server write to the bucket? said once in the log
     // the start is whole: said once, and kept on the ledger as a turn of @JobServerStart, so that a server which starts again and again on the same code is known
-    if (!state.whole) { state.whole = Date.now(); const m = vitals.memory();
+    if (!state.whole) { state.whole = Date.now(); namesQuiet().catch(() => {}); const m = vitals.memory();
       jobs.said('JobServerStart', 'started on code ' + BUILD.slice(0, 7) + ', server ' + SERVER + ', whole after ' + Math.round((state.whole - STARTED) / 1000) + ' s, using ' + Math.round(m.used / 1048576) + ' of ' + Math.round(m.most / 1048576) + ' MB', { ms: state.whole - STARTED }).catch(() => {}); }
   } catch (e) {
     console.error('[start] ' + e.message);
@@ -6427,7 +6436,7 @@ function inner(req, me, method, path, body) {
 // handle it was born with. Until the ledger holds one, it is called what apps/3901682.js would have it born as.
 const apiNamed = { key: null, map: new Map() };
 async function apiNames() {
-  const key = await pulse();
+  const key = await names();                                 // what the API's parts are called: users, so the second pulse
   if (apiNamed.key !== key) {
     const ids = await born.idsOf(q, apiv1.SEED.map(w => w.handle)), rows = Object.keys(ids).length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio FROM mench.users WHERE id = ANY($1)`, [Object.values(ids)]) : [];
     const byId = new Map(rows.map(r => [Number(r.id), r])), map = new Map();
@@ -6681,7 +6690,9 @@ http.createServer(async (req, res) => {
     if (url === '/healthz') { const up = !pool || !!state.whole || Date.now() - STARTED > 300000; res.writeHead(up ? 200 : 503, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end(up ? 'ok' : 'starting'); }
     const asset = /\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(url);
     if (!asset) await fresh();                                                     // a page or an answer: first see whether the ledger has moved
-    if (url === '/api/pulse') return json(res, 200, { v: beat.v });                // what an open page asks every few seconds
+    // what an open page asks every few seconds: the pulse, and the mark of what the server remembers of the ledger's names
+    // and lists (legend), so the page reads that again only when it holds another
+    if (url === '/api/pulse') return json(res, 200, { v: beat.v, l: pool && state.ledger ? ((await legend().catch(() => null)) || {}).mark || '' : '' });
     const site = await siteFor(req);
     if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.menu = await menuOf(site.id).then(async m => { const own = await siteDefaultOf(Number(site.id)); return own.apps.length ? { ...m, order: own.apps.map(a => a.born) } : m; }).catch(() => site.menu || { hide: [], add: [] });      // what this site leaves out of the menu
     if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.design = await fonts.pieces(site.id).catch(() => null);                                 // the fonts and the size this site chose in its own profile
@@ -6799,7 +6810,10 @@ http.createServer(async (req, res) => {
       if (url === '/site.json' || url === '/api/site') return json(res, 200, { ...site, paypal: await paypalOn(site).catch(() => false) });      // (paypal: this domain has a PayPal connection of its own, so its PayPal forms are offered)
       // how things stand, in words that give nothing away: the detail is in the server's log
       if (url === '/status.json') return json(res, 200, { database: !pool ? 'not connected' : state.ledger ? 'ledger loaded' : 'connected, no ledger found yet',
-        signIn: state.ready ? 'open' : state.trouble ? 'not available' : pool ? 'being prepared' : 'waiting for the database', unsealed: state.unsealed || undefined });
+        signIn: state.ready ? 'open' : state.trouble ? 'not available' : pool ? 'being prepared' : 'waiting for the database', unsealed: state.unsealed || undefined,
+        // the names, menus and lists every page is sent (legend): how often they were read from the ledger since this server started, and when last.
+        // They are read again when a user or a link between two users changed, and not when a post did (the second pulse)
+        names: { read: legendMemo.built || 0, since: new Date(STARTED).toISOString(), last: legendMemo.at ? new Date(legendMemo.at).toISOString() : undefined, mark: (legendMemo.data || {}).mark || undefined } });
       if (!pool) return json(res, 503, { error: Sx('SayTheDatabaseIsNotConnectedYet', "The database is not connected yet") });
       const viaKey = ticketed(req);                                                  // a request the API's gateway makes for a key's member (see inner)
       if (viaKey === false) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
@@ -7795,7 +7809,7 @@ http.createServer(async (req, res) => {
           const reader = pool && state.ledger && /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req).catch(() => null) : null;
           const worn = fontsOf.head(fontsOf.resolve(site.design, reader ? await fonts.pieces(reader.id).catch(() => null) : null));
           const fillIn = { name: esc(site.name), tagline: esc(site.tagline || site.name), icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? site.logo : '/apple-touch-icon.png'),
-            site: JSON.stringify({ ...site, paypal: await paypalOn(site).catch(() => false) }).replace(/</g, '\\u003c'), words: JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD, design: worn };
+            site: JSON.stringify({ ...site, paypal: await paypalOn(site).catch(() => false) }).replace(/</g, '\\u003c'), words: words && words === legendMemo.data && legendMemo.inline ? legendMemo.inline : JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD, design: worn };
           let page$ = data.toString('utf8').replace(/\{\{(name|tagline|icon|touch|site|words|v|design)\}\}/g, (all, key) => fillIn[key]);
           if (pool && state.ledger && decodeURIComponent(u.pathname).toLowerCase() === String(await pathOf('AllModels').catch(() => '')).toLowerCase()) page$ = await allModelsPage(page$, site).catch(e => { console.error('[models] the index page was not filled: ' + quiet(e)); return page$; });
           const [out, enc] = await squeeze(req, Buffer.from(page$), 5);

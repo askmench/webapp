@@ -135,12 +135,29 @@
   // a button of the bar that says what is chosen, with a downwards arrow: Reply and Project
   const wpick = (kind, id, word, tip) => '<button type="button" class="wpick" data-wdrop="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" title="' + esc(tip) + '"><span class="wpl" id="' + id + '">' + esc(word) + '</span>' + icon('chevron-down') + '</button>';
   const replySays = names => names && names.length ? Tx('SayTheRepliesThisPostAsksFor94a6', "The replies this post asks for: {}", names.join(', ')) : Tx('SayTheRepliesThisPostAsksForFromPeopleOrFromAI1qfr', "The replies this post asks for: from people or from AI");
-  const replyBtn = () => { const L = wLists(); return (L.forms && L.forms.items.length) || (L.ai && L.ai.items.length) ? wpick('reply', 'wreplyl', Tx('SayReply', "Reply"), replySays()) : ''; };
+  /* The bar and its menus are a tree on the ledger (menus.js): @NewNoteMenu, the entries placed under it, and what is placed
+     under each of those. Shervin, 21 December 2026, 11:06 am: "This entire menu should be mapped ... all of that is stored
+     on-chain, and there's only code that reads the chain." Every button, every line of a menu and every headline is a user
+     there: it says that user's name, wears its cover, and stands where it stands among its parent's followers. Renamed,
+     sorted, unlinked or added to on the ledger, the bar follows (menuKids, start.js). What this code keeps is what a press
+     does, for the entries it knows by the handle they were born with:
+       NewNoteAdd      the plus. Under it NewNoteUpload opens the file chooser and NewNoteEmoji the emoji list; an entry
+                       that holds the ledger's list of the links to a user (@Mentions) or to a post (@Ideas) opens those
+                       kinds of link one level further
+       NewNoteReply    a list for each entry under it, side by side: the forms (@PostType, which the ledger names Human
+                       Replies) and the AI (the entry that holds @AIApps), each with its versions
+       NewNoteWho      who reads the note: NewNotePublic, NewNoteJustMe, and the writer's own teams where @Workspaces stands
+     An entry somebody placed on the ledger since is drawn too: pressed, it is referenced in the note on a line of its own,
+     and one that has users under it opens them (a button of its own in the bar, a second level in the plus, a list in Reply). */
+  const barAdd = e => '<button type="button" class="ins wplus" data-wdrop="add" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" aria-label="' + esc(e.name) + '" title="' + esc(e.name) + '">' + coverIcon(e.cover, 'plus') + '</button>';
+  const replyBtn = e => { const L = wLists(); return (L.forms && L.forms.items.length) || (L.ai && L.ai.items.length) || e.kids.some(k => !k.k && k.kids.length) ? wpick('reply', 'wreplyl', e.name, replySays()) : ''; };
   // who can read the note: Public until it is limited to its writer or to a team (composer.js, lockSync says it as the words change)
-  const whoBtn = () => ME ? wpick('who', 'wwhol', Tx('SayPublic', "Public"), Tx('SayWhoCanReadThisPostEveryone8bs7', "Who can read this post: everyone")) : '';
-  // (the three stand together and give way to one another: what Reply and the last one say is cut short with an ellipsis before Publish is pushed to a line of its own)
-  const barBtns = () => '<span class="wbar"><button type="button" class="ins wplus" data-wdrop="add" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" aria-label="' + Hx('SayAddToYourPost', "Add to your post") + '" title="' + Hx('SayAddToYourPost', "Add to your post") + '">' + icon('plus') + '</button>'
-    + replyBtn() + whoBtn() + '</span>';
+  const whoBtn = () => ME ? wpick('who', 'wwhol', W('NewNotePublic'), Tx('SayWhoCanReadThisPostEveryone8bs7', "Who can read this post: everyone")) : '';
+  // an entry of the bar the ledger gained since: a button that says its name, and opens the users placed under it
+  const barMore = e => e.kids.length ? wpick('n' + e.id, 'wnl' + e.id, e.name, e.about || e.name) : '';
+  const barBtn = e => e.k === 'newnoteadd' ? barAdd(e) : e.k === 'newnotereply' ? replyBtn(e) : e.k === 'newnotewho' ? whoBtn() : barMore(e);
+  // (they stand together and give way to one another: what Reply and the last one say is cut short with an ellipsis before Publish is pushed to a line of its own)
+  const barBtns = () => '<span class="wbar">' + menuKids('NewNoteMenu').map(barBtn).join('') + '</span>';
   // what the two buttons say: the names of what the post references, as the words now stand, or the word for nothing chosen
   const pickedOf = (list, on) => list.filter(u => on.has(String(u.handle).toLowerCase())).map(u => String(u.name || u.handle));
   function pickSync(on) {
@@ -148,7 +165,7 @@
       const text = names.join(', ');
       if (l.textContent !== (text || none)) l.textContent = text || none;
       b.classList.toggle('has', names.length > 0); b.title = tip(names); };
-    say('wreplyl', [...pickedOf(formsOf(), on), ...pickedOf(aiEntries(), on)], Tx('SayReply', "Reply"), replySays);
+    say('wreplyl', [...pickedOf(formsOf(), on), ...pickedOf(aiEntries(), on)], W('NewNoteReply'), replySays);
   }
   const wic = cover => '<span class="wic">' + coverIcon(cover, '') + '</span>';       // an entry's own picture where it can be drawn, in a place of its own so the names line up
   // An entry of the writing bar's menus (Shervin, 12 December): pointing at it opens nothing. What it is waits behind the
@@ -386,28 +403,41 @@
   // to a user and a link to a post, each with its kinds of link one level further (subOpen); an emoji.
   const wline = (attr, ic, name, more) => '<button type="button" role="menuitem" ' + attr + '><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>' + (more || '') + '</button>';
   const wmore = () => '<span class="wmore">' + icon('chevron-right') + '</span>';
-  const wsubOf = (kind, name) => wline('data-wsub="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wsub' + kind + '"', icon(kind === 'user' ? 'at' : 'hashtag'), name, wmore())
-    + '<div class="wsub" id="wsub' + kind + '" role="menu" aria-label="' + esc(name) + '" hidden></div>';
-  const addMenu = () => '<div class="wadd" id="wadd">'
-    + (SITE.uploads ? wline('data-upload title="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '"', pic('FileUpload', 'image'), Tx('SayUpload', "Upload")) : '')
-    + wsubOf('user', Tx('SayToAUser', "To a user")) + wsubOf('post', Tx('SayToAPost', "To a post"))
-    + wline('data-emoji', icon('face-smile'), Tx('SayEmoji', "Emoji")) + '</div>';
+  const wsubOf = (kind, e) => wline('data-wsub="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wsub' + kind + '"', coverIcon(e.cover, kind === 'post' ? 'hashtag' : 'at'), e.name, wmore())
+    + '<div class="wsub" id="wsub' + kind + '" role="menu" aria-label="' + esc(e.name) + '" hidden></div>';
+  // what a line of the plus opens one level further: the ledger's kinds of link to a user or to a post, for the entry born
+  // for that or one that holds that list; the users placed under it, for an entry the ledger gained since; nothing otherwise
+  const subKind = e => e.k === 'newnotetosource' || menuHolds(e, 'Mentions') ? 'user' : e.k === 'newnotetonote' || menuHolds(e, 'Ideas') ? 'post' : !e.k && e.kids.length ? 'n' + e.id : '';
+  // a line of the plus, as its entry on the ledger says it: its name, its cover, and what a press does
+  const addLine = e => e.k === 'newnoteupload' ? (SITE.uploads ? wline('data-upload title="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '"', coverIcon(e.cover, 'image'), e.name) : '')
+    : e.k === 'newnoteemoji' ? wline('data-emoji', coverIcon(e.cover, 'face-smile'), e.name)
+    : subKind(e) ? wsubOf(subKind(e), e)
+    : e.k ? '' : wline('data-insline="@' + esc(e.handle) + '" title="' + esc(e.about || '') + '"', coverIcon(e.cover, 'at'), e.name);      // placed on the ledger since: referenced in the note
+  const addMenu = () => '<div class="wadd" id="wadd">' + menuKids('NewNoteAdd').map(addLine).join('') + '</div>';
+  // the menu of a button the ledger added to the bar: the users placed under its entry, a line each, referenced once pressed
+  const moreMenu = kind => { const e = menuKids('NewNoteMenu').find(x => 'n' + x.id === kind);
+    return '<div class="wadd">' + (e ? e.kids.map(u => wline('data-insline="@' + esc(u.handle) + '" title="' + esc(u.about || '') + '"', coverIcon(u.cover, 'at'), u.name)).join('') : '') + '</div>'; };
   // The replies a post asks for, side by side: from people on the left (the forms, under the name the ledger gives their
   // list), from AI on the right (the AI apps, each with its versions under it). Side by side on a phone too (Shervin,
   // 18 December 2026, 2:15 am: "even in the mobile view ... make sure that both columns are side by side"; until then the
   // second stood under the first where the window was narrow): styles.css, .wcols.
   function replyMenu() {
     const L = wLists(), pollH = H('Poll'), pay = u => [26560, 43758].includes(Number(u.id));
-    const forms = L.forms && L.forms.items.length ? wcol(L.forms, 'wgrpf', L.forms.items.filter(u => u.handle !== pollH && (SITE.paypal || !pay(u)))      // (Poll is not a form of its own since 13 December: Single Choice and Multiple Choice have its answers)
+    // the forms, headed by their list's own name on the ledger
+    const forms = e => L.forms && L.forms.items.length ? wcol({ ...L.forms, handle: e.handle || L.forms.handle, name: e.name || L.forms.name, cover: e.cover || L.forms.cover }, 'wgrpf', L.forms.items.filter(u => u.handle !== pollH && (SITE.paypal || !pay(u)))      // (Poll is not a form of its own since 13 December: Single Choice and Multiple Choice have its answers)
         .map(u => wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')
       // the PayPal forms are offered on a domain that has a PayPal connection of its own (13 December, 1:37 pm); until then it says how
       + (!SITE.paypal && L.forms.items.some(pay) ? '<p class="wnote wpp">' + Hx('SayThePayPalFormsAreOfferedOnceAPayPalConnectio2ym6', "The PayPal forms are offered once a PayPal connection is assigned to {} on the {} page.", esc(SITE.host || SITE.name || ''), '<a href="/projects">' + Hx('SayTeams', "Teams") + '</a>') + '</p>' : '')) : '';
-    const ai = L.ai && L.ai.items.length ? wcol({ ...L.ai, name: Tx('SayAIReplies3jtu', "AI Replies") }, 'wgrpa', L.ai.items.filter(u => u.role !== 'default' || (ME && ME.aiApps)).map((u, i) => {      // Default AI is listed once the member has one: an AI app connected
+    // the AI, headed by the entry that holds their list
+    const ai = e => L.ai && L.ai.items.length ? wcol({ ...L.ai, handle: e.handle, name: e.name, cover: e.cover || L.ai.cover }, 'wgrpa', L.ai.items.filter(u => u.role !== 'default' || (ME && ME.aiApps)).map((u, i) => {      // Default AI is listed once the member has one: an AI app connected
       const vs = u.versions || [], id = 'wsub' + i;
       return '<div class="wai">' + wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)
         + (vs.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + Hx('SayTheVersionsOf6i7y', "The versions of {}", esc(u.name)) + '">' + n(vs.length) + icon('chevron-down') + '</button>' : '') + '</div>'
         + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map(v => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>' + wsel(), v.handle, wage(v))).join('') + '</div>' : ''); }).join('')) : '';
-    return '<p class="wnote" id="wnote" role="status" hidden></p><div class="wcols">' + forms + ai + '</div>';
+    // a list the ledger gained since: the users placed under its entry, each referenced on a line of its own once pressed
+    const any = e => e.kids.length ? wcol(e, 'wgrpn' + e.id, e.kids.map(u => wrow('data-wany data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')) : '';
+    const col = e => e.k === 'posttype' ? forms(e) : e.k === 'newnoteaireplies' || e.k === 'aiapps' || menuHolds(e, 'AIApps') ? ai(e) : e.k ? '' : any(e);
+    return '<p class="wnote" id="wnote" role="status" hidden></p><div class="wcols">' + menuKids('NewNoteReply').map(col).join('') + '</div>';
   }
   // (The list below was the Project button's own menu until 18 December 2026, 5:20 am; it is the teams of the menu of who
   // reads a note now, whoMenu.) The projects, one list with no headline (Shervin, 18 December 2026, 2:15 am: "remove the headline because it's only one
@@ -446,10 +476,11 @@
     return (lim ? '<p class="wnote">' + Hx('SayAlsoLimitedByWrittenInThePostPublicRemovesIt5tqx', "Also limited by {}, written in the post. Public removes it.", esc(whoMarks(w))) + '</p>' : '')
       + (many ? '<div class="wfind">' + icon('magnifying-glass') + '<input type="search" id="wprojq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wgrpp"></div>'
         + '<p class="wnote wnone" id="wprojnone" role="status" hidden></p>' : '')
-      + '<div class="wcol" id="wgrpp" role="group" aria-label="' + Hx('SayWhoCanReadThisPost', "Who can read this post") + '">'
-      + whoRow('public', icon('globe'), Tx('SayPublic', "Public"), Tx('SayEveryoneCanReadIt', "Everyone can read it"), !lim && !w.mine && !w.ps.length, projWords(Tx('SayPublic', "Public")))
-      + whoRow('me', icon('lock'), Tx('SayJustMe', "Just me"), Tx('SayOnlyYouCanReadIt', "Only you can read it"), !lim && w.mine && !w.ps.length, projWords(Tx('SayJustMe', "Just me")))
-      + list.filter(x => !x.under || !list.some(y => y.id === x.under)).map(team).join('') + '</div>';
+      + '<div class="wcol" id="wgrpp" role="group" aria-label="' + esc(W('NewNoteWho')) + '">'
+      // each as its entry on the ledger says it, in the order of @NewNoteWho's followers: its name, its cover, and its description when the pointer rests on it
+      + menuKids('NewNoteWho').map(e => e.k === 'newnotepublic' ? whoRow('public', coverIcon(e.cover, 'globe'), e.name, e.about, !lim && !w.mine && !w.ps.length, projWords(e.name))
+        : e.k === 'newnotejustme' ? whoRow('me', coverIcon(e.cover, 'lock'), e.name, e.about, !lim && w.mine && !w.ps.length, projWords(e.name))
+        : e.k === 'workspaces' ? list.filter(x => !x.under || !list.some(y => y.id === x.under)).map(team).join('') : '').join('') + '</div>';
   }
   async function refDrop(btn, keyed) {
     const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
@@ -460,8 +491,9 @@
     clearTimeout(wsub.t); wsub.open = '';
     if (box.hidden) wkeep0();                                // the window stands where it stood before the menu opened
     box.classList.toggle('wide', kind === 'reply');          // the Reply menu takes the whole width of the window: two lists side by side (wcol)
-    box.classList.toggle('fit', kind === 'add');             // the plus menu is as wide as its lines, and as those beside them once a second level is open
-    box.innerHTML = kind === 'add' ? addMenu() : kind === 'reply' ? replyMenu() : whoMenu(mine);
+    const more = /^n\d+$/.test(kind);                         // a button the ledger added to the bar
+    box.classList.toggle('fit', kind === 'add' || more);     // the plus menu is as wide as its lines, and as those beside them once a second level is open
+    box.innerHTML = kind === 'add' ? addMenu() : kind === 'reply' ? replyMenu() : more ? moreMenu(kind) : whoMenu(mine);
     box.dataset.kind = kind; box.hidden = false; setsShut(); { const f = box.closest('.write'); if (f) f.classList.add('wmenu'); }
     const ta = $('ta'); if (kind === 'add' && ta) lockSync(ta.value);
     if (kind === 'reply') panelsShow();                      // what the post asks already shows its options again, where they were closed
@@ -492,10 +524,13 @@
     const list = $('wsub' + kind), d = await refData(), par = add.querySelector('[data-wsub="' + kind + '"]');
     if (!list || !document.contains(list) || !par || wsub.open !== kind) return;      // closed, or another opened, meanwhile
     if (!list.dataset.filled) {
-      const types = d ? ((d.s.kinds.find(k => k.key === (kind === 'user' ? 'mentions' : 'ideas')) || {}).types || []).filter(t => t.mark) : [];
-      list.innerHTML = types.length ? types.map(t => wrow('data-ins="' + esc(t.mark) + '"', '<code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span>', t.handle)).join('')
+      // an entry the ledger gained since opens the users placed under it; To a user and To a post, the ledger's kinds of link
+      const own = /^n\d+$/.test(kind) ? ((menuKids('NewNoteAdd').find(x => 'n' + x.id === kind) || {}).kids || []) : null;
+      const types = own ? [] : d ? ((d.s.kinds.find(k => k.key === (kind === 'user' ? 'mentions' : 'ideas')) || {}).types || []).filter(t => t.mark) : [];
+      list.innerHTML = own ? own.map(u => wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>', u.handle)).join('')
+        : types.length ? types.map(t => wrow('data-ins="' + esc(t.mark) + '"', '<code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span>', t.handle)).join('')
         : '<p class="wnote">' + Hx('SayTheKindsOfLinkCouldNotBeReadTryAgain2ydr', "The kinds of link could not be read. Try again.") + '</p>';
-      if (types.length) { list.dataset.filled = '1'; list.dataset.n = String(types.length); }
+      if ((own || types).length) { list.dataset.filled = '1'; list.dataset.n = String((own || types).length); }
     }
     // beside the menu, over the window, where the screen has room to its right: nothing in the window moves. Where it has
     // not (a phone), under its own line, and the window grows with it. Beside the menu it is one column (Shervin, 17 December

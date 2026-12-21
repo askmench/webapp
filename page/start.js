@@ -36,6 +36,21 @@
   // menu (Shervin, 13 December 2026, 6:30 pm). What the list does not hold comes after what it holds, as this code has it.
   const inOrder = (list, items, keyOf = x => x) => { const at = new Map(((LEDGER.under || {})[String(list).toLowerCase()] || []).map((k, i) => [k, i]));
     return items.map((x, i) => [x, at.has(String(keyOf(x)).toLowerCase()) ? at.get(String(keyOf(x)).toLowerCase()) : 1e6 + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]); };
+  // A menu of several levels is a tree of users on the ledger (menus.js; Shervin, 21 December 2026, 11:06 am: "there's only
+  // code that reads the chain"). LEDGER.tree holds each tree whole, as the ledger has it now. menuKids(key) is what stands
+  // under one of its entries, in the order of that entry's followers: [{ k, id, handle, name, cover, about, kids }], where
+  // `k` is the handle the entry was born with, in lower case, for an entry this code knows (so the code says what a press
+  // on it does, whatever it is called today), and '' for a user somebody placed there on the ledger since. Nothing of a
+  // menu is typed here: its names, its icons, its order and what it holds are the ledger's.
+  let treeFrom = null, treeAt = new Map();                  // the entries of the trees by their `k`, found again when the ledger was read again
+  const menuNode = key => {
+    if (treeFrom !== LEDGER.tree) { treeFrom = LEDGER.tree; treeAt = new Map(); const walk = n => { if (n.k && !treeAt.has(n.k)) treeAt.set(n.k, n); (n.kids || []).forEach(walk); }; Object.values(treeFrom || {}).forEach(walk); }
+    return treeAt.get(String(key).toLowerCase()) || null;
+  };
+  const menuKids = key => (menuNode(key) || {}).kids || [];
+  // (a page the server of before a deploy sent, read by this script: it has no trees, so they are asked for once, now)
+  if (!LEDGER.tree) fetch('/api/legend', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(l => { if (l && l.tree && !LEDGER.tree) LEDGER = l; }).catch(() => {});
+  const menuHolds = (n, key) => !!n && (n.kids || []).some(k => k.k === String(key).toLowerCase());      // whether an entry holds a list the code knows
   // What the page says in its own words. Every such text is also a user on the ledger, born with the text as its name
   // and listed under @Words (words.js; the server writes the users it finds in this file at its start). The page shows
   // the name the ledger gives that user today, so renaming it there renames it here. {} is where a value goes. The calls

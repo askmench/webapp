@@ -1,0 +1,127 @@
+// Menus on the ledger (menus.js). Shervin, 21 December 2026, 11:06 am: "All the main menus, or any type of menu which
+// represents a form of a decision tree, should be mapped on Mench ... there's only code that reads the chain." What is
+// checked here: the trees this file writes are whole and say what the screen said the day the ledger took them over, the
+// registry is handed every user and every placement of them once, the ledger's answer is put together in its own order
+// with a user somebody placed since, and the page reads a tree by the handle an entry was born with.
+// Run: node menus.test.js   (the read itself was tried on a real PostgreSQL holding a copy of the ledger; the notes say how)
+// What Mench is, in full: https://mench.com/about
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const menus = require('./menus');
+let passed = 0; const waiting = [];
+const test = (name, fn) => waiting.push(Promise.resolve().then(fn).then(() => passed++, e => { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; }));
+const names = n => n.kids.map(k => k.name || '@' + k.handle), keys = n => n.kids.map(k => k.k);
+
+test('the New Note bar is a tree of three levels: the plus, Reply, who reads it, each with what it opens', () => {
+  const bar = menus.plains().newnotemenu;
+  assert.deepStrictEqual(keys(bar), ['newnoteadd', 'newnotereply', 'newnotewho']);
+  const [add, reply, who] = bar.kids;
+  assert.deepStrictEqual(keys(add), ['newnoteupload', 'newnotetosource', 'newnotetonote', 'newnoteemoji']);
+  assert.deepStrictEqual(keys(reply), ['posttype', 'newnoteaireplies']);          // the forms (Human Replies), then the AI
+  assert.deepStrictEqual(keys(reply.kids[1]), ['aiapps']);
+  assert.deepStrictEqual(keys(who), ['newnotepublic', 'newnotejustme', 'workspaces']);
+  assert.deepStrictEqual(keys(add.kids[1]), ['mentions']); assert.deepStrictEqual(keys(add.kids[2]), ['ideas']);
+});
+
+test('every name is what the bar said on 21 December 2026, word for word', () => {
+  const bar = menus.plains().newnotemenu, [add, reply, who] = bar.kids;
+  assert.deepStrictEqual([add.name, reply.name], ['Add to your post', 'Reply']);
+  assert.deepStrictEqual(names(add), ['Upload', 'To a user', 'To a post', 'Emoji']);
+  assert.strictEqual(reply.kids[1].name, 'AI Replies');
+  assert.strictEqual(who.name, 'Who can read this post');
+  assert.deepStrictEqual(who.kids.slice(0, 2).map(k => [k.name, k.about]), [['Public', 'Everyone can read it'], ['Just me', 'Only you can read it']]);
+});
+
+test('every user a tree writes has a handle of letters and digits, a name, an icon and a description, and no handle is written twice', () => {
+  const { users } = menus.treeSpec(), seen = new Set();
+  assert.ok(users.length >= 11);
+  for (const u of users) {
+    assert.ok(/^[A-Za-z][A-Za-z0-9]{1,54}$/.test(u.handle), u.handle + ' is no handle');
+    assert.ok(u.name && u.name.length <= 233 && !/\n/.test(u.name), u.handle + ' has no name of one line');
+    assert.ok(/^fa[a-z]? fa-[a-z0-9-]+( fa-[a-z0-9-]+)*$/.test(u.cover), u.handle + ' has no icon: ' + u.cover);
+    assert.ok(u.bio && u.bio.length >= 10, u.handle + ' is not described');
+    assert.ok(!seen.has(u.handle.toLowerCase()), u.handle + ' is written twice'); seen.add(u.handle.toLowerCase());
+    assert.ok(Array.isArray(u.under) && u.under.length === 1 && Number.isInteger(u.under[0][1]) && u.under[0][1] >= 1, u.handle + ' is placed nowhere');
+  }
+});
+
+test('each entry is placed under the one above it at the place it stands in, a user of the ledger among them counted too', () => {
+  const { users, place } = menus.treeSpec(), under = h => users.find(u => u.handle === h).under[0];
+  assert.deepStrictEqual(under('NewNoteMenu'), ['NewIdea', 1]);                      // the bar belongs to the New Note window
+  assert.deepStrictEqual([under('NewNoteAdd'), under('NewNoteReply'), under('NewNoteWho')], [['NewNoteMenu', 1], ['NewNoteMenu', 2], ['NewNoteMenu', 3]]);
+  assert.deepStrictEqual(under('NewNoteAIReplies'), ['NewNoteReply', 2]);            // after the forms, which the ledger already holds
+  assert.ok(place.some(p => p[0] === 'NewNoteReply' && p[1] === 'PostType' && p[2] === 1));
+  assert.ok(place.some(p => p[0] === 'NewNoteWho' && p[1] === 'Workspaces' && p[2] === 3));
+  assert.ok(place.some(p => p[0] === 'NewNoteAIReplies' && p[1] === 'AIApps' && p[2] === 1));
+});
+
+test('the registry is handed the menus of one level and the trees together', () => {
+  const s = menus.spec();
+  assert.strictEqual(s.users.length, menus.treeSpec().users.length);
+  for (const [app, items] of menus.MENUS) items.forEach((h, i) => assert.ok(s.place.some(p => p[0] === app && p[1] === h && p[2] === i + 1), h + ' is not placed under ' + app));
+  for (const p of menus.treeSpec().place) assert.ok(s.place.includes(p) || s.place.some(x => x.join() === p.join()));
+});
+
+// a stand-in for the ledger: the users it holds by the handle each was born with, and what the one read of the trees answers
+const ledger = ({ ids, rows = [], held = [] }) => { const asked = [];
+  const q = async (sql, args) => { asked.push(sql); return /WITH RECURSIVE/.test(sql) ? rows : /FROM mench\.users WHERE id = ANY/.test(sql) ? held.filter(r => args[0].includes(r.id)) : []; };
+  return { q, asked, opt: { idsOf: async (run, handles) => Object.fromEntries(handles.filter(h => ids[h]).map(h => [h, ids[h]])), include: 4230, order: a => a + '.num' } }; };
+const R = (id, depth, pos, path, above, handle, name) => ({ id, depth, pos, path, above, handle, name, cover: 'far fa-star', about: 'About ' + name });
+
+test('the ledger\'s answer is put together in its own order, and a user placed since is an entry with no key', async () => {
+  const ids = { newnotemenu: 10, newnoteadd: 11, newnotereply: 12, newnotewho: 13, posttype: 4737, newnotepublic: 20 };
+  const l = ledger({ ids, rows: [R(10, 0, 0, '10', '', 'NewNoteMenu', 'New Note Menu'),
+    R(13, 1, 1, '10.1', '10', 'WhoReads', 'Readers'), R(12, 1, 2, '10.2', '10', 'NewNoteReply', 'Answer'), R(11, 1, 3, '10.3', '10', 'NewNoteAdd', 'Add'),      // re-sorted and renamed on the ledger
+    R(20, 2, 1, '10.1.1', '10.1', 'NewNotePublic', 'Everyone'), R(4737, 2, 1, '10.2.1', '10.2', 'FormBuilder', 'Human Replies'), R(999, 2, 2, '10.2.2', '10.2', 'Surveys', 'Surveys')] });
+  const t = (await menus.tree(l.q, l.opt)).newnotemenu;
+  assert.deepStrictEqual(keys(t), ['newnotewho', 'newnotereply', 'newnoteadd']);        // the order of the followers, not of this file
+  assert.deepStrictEqual(names(t), ['Readers', 'Answer', 'Add']);                       // and the names the ledger gives them today
+  assert.strictEqual(t.kids[0].handle, 'WhoReads');                                     // found by the handle it was born with, whatever it is called
+  const reply = t.kids[1];
+  assert.deepStrictEqual(reply.kids.map(k => [k.k, k.id, k.name]), [['posttype', 4737, 'Human Replies'], ['', 999, 'Surveys']]);
+  assert.strictEqual(t.kids[0].kids[0].about, 'About Everyone');
+  assert.strictEqual(l.asked.filter(s => /WITH RECURSIVE/.test(s)).length, 1, 'the trees are read in one question');
+  const sql = l.asked.find(s => /WITH RECURSIVE/.test(s));
+  assert.ok(/l\.type = \$2 AND l\.post_in IS NULL AND l\.post_out IS NULL/.test(sql) && /ORDER BY l\.num/.test(sql), 'the entries are not the users placed under it, in the ledger\'s order');
+  assert.ok(/NOT \(t\.id = ANY\(\$3::bigint\[\]\)\)/.test(sql) && /t\.depth < 3/.test(sql) && /LIMIT 60/.test(sql), 'a long list of the ledger is walked into, or the read has no end');
+});
+
+test('a ledger that does not hold a tree yet is answered as this file has it, its lists named as the ledger names them', async () => {
+  const l = ledger({ ids: { posttype: 4737, aiapps: 3467924 }, held: [{ id: 4737, handle: 'FormBuilder', name: 'Human Replies', cover: 'far fa-user', about: 'The forms' }] });
+  const t = (await menus.tree(l.q, l.opt)).newnotemenu, reply = t.kids[1];
+  assert.deepStrictEqual(keys(t), ['newnoteadd', 'newnotereply', 'newnotewho']);
+  assert.deepStrictEqual([reply.kids[0].k, reply.kids[0].id, reply.kids[0].handle, reply.kids[0].name], ['posttype', 4737, 'FormBuilder', 'Human Replies']);
+  assert.strictEqual(reply.kids[1].name, 'AI Replies');
+  assert.strictEqual(l.asked.filter(s => /WITH RECURSIVE/.test(s)).length, 0, 'a tree with no root on the ledger is still looked for');
+});
+
+test('a tree whose root is on the ledger with nothing under it is answered as this file has it', async () => {
+  const l = ledger({ ids: { newnotemenu: 10 }, rows: [R(10, 0, 0, '10', '', 'NewNoteMenu', 'New Note Menu')] });
+  assert.deepStrictEqual(keys((await menus.tree(l.q, l.opt)).newnotemenu), ['newnoteadd', 'newnotereply', 'newnotewho']);
+});
+
+// the page's side: the three small functions of page/start.js that read a tree, tried as they are written there
+const start = fs.readFileSync(path.join(__dirname, 'page', 'start.js'), 'utf8');
+const lines = ['let treeFrom = null, treeAt = new Map();', 'const menuNode = key => {', 'const menuKids = key =>', 'const menuHolds = (n, key) =>'].map(head => { const i = start.indexOf(head); assert.ok(i >= 0, 'not in page/start.js: ' + head);
+  const end = head === 'const menuNode = key => {' ? start.indexOf('\n  };\n', i) + 6 : start.indexOf('\n', i) + 1; return start.slice(i, end); });
+const reader = new Function('LEDGER', lines.join('') + '\nreturn { menuNode, menuKids, menuHolds, set: l => { LEDGER = l; } };');
+
+test('the page finds an entry by the handle it was born with, and what stands under it in the ledger\'s order', () => {
+  const r = reader({ tree: menus.plains() });
+  assert.deepStrictEqual(r.menuKids('NewNoteMenu').map(e => e.k), ['newnoteadd', 'newnotereply', 'newnotewho']);
+  assert.strictEqual(r.menuNode('NEWNOTEPUBLIC').name, 'Public');
+  assert.ok(r.menuHolds(r.menuNode('NewNoteAIReplies'), 'AIApps') && !r.menuHolds(r.menuNode('NewNoteReply'), 'AIApps'));
+  assert.deepStrictEqual(r.menuKids('NoSuchMenu'), []); assert.strictEqual(r.menuNode('NoSuchMenu'), null);
+});
+
+test('when the ledger is read again the page reads the trees again, and a page with no trees draws none', () => {
+  const r = reader({ tree: menus.plains() }), again = JSON.parse(JSON.stringify(menus.plains()));
+  again.newnotemenu.kids.reverse(); again.newnotemenu.kids[0].name = 'Readers';
+  assert.strictEqual(r.menuNode('NewNoteWho').name, 'Who can read this post');
+  r.set({ tree: again });
+  assert.deepStrictEqual(r.menuKids('NewNoteMenu').map(e => e.k), ['newnotewho', 'newnotereply', 'newnoteadd']);
+  assert.strictEqual(r.menuNode('NewNoteWho').name, 'Readers');
+  r.set({ words: {} }); assert.deepStrictEqual(r.menuKids('NewNoteMenu'), []);
+});
+
+Promise.all(waiting).then(() => console.log('menus: ' + passed + ' tests passed'));

@@ -2,9 +2,15 @@
 // then Project. What he asked for is read from the page's own code here, so a later change that puts a button back in the
 // row, changes the order of the plus menu's lines, or lists the AI commands in a menu again is caught at the next push.
 // The window itself is tried in a browser (the notes of that day say how); this needs none. Run: node page/writing.bar.test.js
+// Since 21 December 2026 (11:06 am: "This entire menu should be mapped ... there's only code that reads the chain") the bar
+// and its menus are a tree of users on the ledger (menus.js): what stands in them, in which order and under which name is
+// the ledger's, so the order he asked for is checked where it is written once (the tree as menus.js starts it), and the
+// page is checked to draw what the tree holds and to type no title of its own.
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
+const menus = require('../menus');
+const TREE = menus.plains().newnotemenu, under = key => { let hit = null; const walk = n => { if (n.k === key) hit = n; n.kids.forEach(walk); }; walk(TREE); return hit.kids.map(k => k.k); };
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const writing = read('page/writing.js'), composer = read('page/composer.js'), typing = read('page/typing.js'), emoji = read('page/emoji.js'), server = read('server.js'), css = read('web/styles.css');
 let passed = 0;
@@ -24,19 +30,27 @@ test('the row holds the bar and Publish, and nothing else to press', () => {
 
 test('the bar is the plus, then Reply, then who reads the note (the Team button was merged into it on 18 December, 5:20 am)', () => {
   const bar = piece(writing, 'const barBtns = () =>');
-  assert.ok(rising(order(bar, ['data-wdrop="add"', 'replyBtn()', 'whoBtn()'])) && !bar.includes('projBtn') && !bar.includes('wprojslot'), 'the three are no longer in that order, or the Team button is back');
-  assert.ok(bar.includes("icon('plus')"), 'the plus no longer wears a plus');
+  assert.deepStrictEqual(under('newnotemenu'), ['newnoteadd', 'newnotereply', 'newnotewho'], 'the three no longer start in that order');
+  assert.ok(bar.includes("menuKids('NewNoteMenu').map(barBtn)") && !bar.includes('projBtn') && !bar.includes('wprojslot'), 'the bar is no longer the entries the ledger places under @NewNoteMenu, in their order, or the Team button is back');
+  const btn = piece(writing, 'const barBtn = e =>');
+  assert.ok(btn.includes("e.k === 'newnoteadd' ? barAdd(e)") && btn.includes("e.k === 'newnotereply' ? replyBtn(e)") && btn.includes("e.k === 'newnotewho' ? whoBtn()") && btn.includes(': barMore(e)'), 'an entry of the bar is no longer drawn by the handle it was born with, or one placed on the ledger since is left out');
+  const plus = piece(writing, 'const barAdd = e =>');
+  assert.ok(plus.includes('data-wdrop="add"') && plus.includes("coverIcon(e.cover, 'plus')") && plus.includes('title="\' + esc(e.name) + \'"'), 'the plus no longer wears its entry\'s icon (a plus) and says its name');
   const pick = piece(writing, 'const wpick = (kind, id, word, tip) =>');
   assert.ok(pick.includes("icon('chevron-down')") && !/coverIcon|wic\(|pic\(/.test(pick), 'Reply and Project say a word beside a downwards arrow, with no picture');
   assert.ok(!/projBtn|projPick|projMenu|data-kind="project"/.test(writing + typing), 'a button of its own references a team again: a team is chosen where who reads the note is said');
 });
 
 test('the plus menu is four lines in his order: an upload, to a user, to a post, an emoji (the lock left it on 18 December)', () => {
-  const menu = piece(writing, 'const addMenu = () =>');
-  assert.ok(rising(order(menu, ['data-upload', "wsubOf('user'", "wsubOf('post'", 'data-emoji'])), 'the lines of the plus menu changed their order');
-  assert.ok(/\(SITE\.uploads \? wline\('data-upload/.test(menu), 'Upload is offered where the site keeps no files');
+  assert.deepStrictEqual(under('newnoteadd'), ['newnoteupload', 'newnotetosource', 'newnotetonote', 'newnoteemoji'], 'the lines of the plus menu no longer start in his order');
+  assert.ok(piece(writing, 'const addMenu = () =>').includes("menuKids('NewNoteAdd').map(addLine)"), 'the plus menu is no longer the entries the ledger places under @NewNoteAdd, in their order');
+  const menu = piece(writing, 'const addLine = e =>');
+  assert.ok(rising(order(menu, ["e.k === 'newnoteupload'", "e.k === 'newnoteemoji'", 'subKind(e) ? wsubOf(subKind(e), e)', 'data-insline'])), 'a line of the plus menu no longer does what its entry was born to do');
+  assert.ok(/e\.k === 'newnoteupload' \? \(SITE\.uploads \? wline\('data-upload/.test(menu), 'Upload is offered where the site keeps no files');
   assert.ok(!menu.includes('menuitemcheckbox') && !menu.includes('"Locked to you"'), 'the lock is a line of the plus menu again: who can read a post is its own button');
-  const sub = piece(writing, 'const wsubOf = (kind, name) =>');
+  const kind = piece(writing, 'const subKind = e =>');
+  assert.ok(kind.includes("e.k === 'newnotetosource' || menuHolds(e, 'Mentions') ? 'user'") && kind.includes("e.k === 'newnotetonote' || menuHolds(e, 'Ideas') ? 'post'"), 'To a user and To a post no longer open the ledger\'s kinds of link');
+  const sub = piece(writing, 'const wsubOf = (kind, e) =>');
   assert.ok(sub.includes('aria-haspopup="true"') && sub.includes('aria-expanded="false"') && sub.includes('class="wsub"'), 'a link no longer opens a second level');
 });
 
@@ -52,11 +66,12 @@ test('who can read a post is a third button: Public by default, Just me, or a pr
   // Shervin, 18 December 2026, 4:32 am
   assert.ok(composer.includes("const privLine = () => ';@' + (ME ? ME.handle : '');"));
   assert.ok(!writing.includes('data-private') && !composer.includes('data-private'), 'the lock is a line of the plus menu again');
-  const bar = piece(writing, 'const barBtns = () =>');
-  assert.ok(rising(order(bar, ['data-wdrop="add"', 'replyBtn()', 'whoBtn()'])), 'the bar is no longer the plus, Reply and who can read it');
-  assert.ok(/const whoBtn = \(\) => ME \? wpick\('who', 'wwhol', Tx\('[A-Za-z0-9]*', "Public"\)/.test(writing), 'the button no longer says Public until the post is limited');
+  assert.strictEqual(under('newnotemenu')[2], 'newnotewho', 'who can read the note is no longer the third button');
+  assert.ok(/const whoBtn = \(\) => ME \? wpick\('who', 'wwhol', W\('NewNotePublic'\)/.test(writing), 'the button no longer says Public (as the ledger names it) until the post is limited');
+  assert.ok(composer.includes("w.mine ? W('NewNoteJustMe') : W('NewNotePublic');"), 'the button no longer says who reads the note by the names the ledger gives Just me and Public');
   const menu = piece(writing, 'function whoMenu(mine) {', '\n  }\n');
-  assert.ok(rising(order(menu, ["whoRow('public'", "whoRow('me'", "list.filter(x => !x.under"])), 'the menu is no longer Public, Just me, then the projects');
+  assert.deepStrictEqual(under('newnotewho'), ['newnotepublic', 'newnotejustme', 'workspaces'], 'the menu no longer starts as Public, Just me, then the teams');
+  assert.ok(menu.includes("menuKids('NewNoteWho').map(e => e.k === 'newnotepublic' ? whoRow('public'") && rising(order(menu, ["whoRow('public'", "whoRow('me'", "e.k === 'workspaces' ? list.filter(x => !x.under"])), 'the menu is no longer the entries the ledger places under @NewNoteWho');
   // Shervin, 18 December 2026, 5:41 am: a team shows that it has teams under it, and opens them level by level
   assert.ok(menu.includes("list.filter(x => !x.under || !list.some(y => y.id === x.under)).map(team)") && menu.includes('data-gopen="\' + id + \'"') && menu.includes("kids.map(team).join('')"), 'a team no longer opens the teams under it');
   assert.ok(writing.includes("if (o !== b && !($(o.getAttribute('aria-controls')) || o).contains(b)) gOpen(o, false);"), 'opening a team under a team closes the team above it');
@@ -75,9 +90,12 @@ test('the emoji list opens from its line, and closes by a button of its own', ()
 
 test('Reply is two lists side by side: the forms on the left, the AI apps with their versions on the right', () => {
   const menu = piece(writing, 'function replyMenu() {', '\n  }\n');
-  assert.ok(menu.includes('<div class="wcols">\' + forms + ai + \'</div>'), 'the two lists are no longer side by side, people first');
-  assert.ok(/const forms = L\.forms && L\.forms\.items\.length \? wcol\(L\.forms, /.test(menu), 'the left is no longer headed by the name the ledger gives the list of forms');
-  assert.ok(menu.includes('"AI Replies"') && menu.includes('data-gopen') && menu.includes('class="gsub"'), 'the right is no longer the AI apps, each opening its versions');
+  assert.deepStrictEqual(under('newnotereply'), ['posttype', 'newnoteaireplies'], 'the two lists no longer start side by side, people first');
+  assert.deepStrictEqual(under('newnoteaireplies'), ['aiapps'], 'AI Replies no longer holds the ledger\'s list of AI');
+  assert.ok(menu.includes('<div class="wcols">\' + menuKids(\'NewNoteReply\').map(col).join(\'\') + \'</div>'), 'the lists are no longer the entries the ledger places under @NewNoteReply, side by side');
+  assert.ok(/const forms = e => L\.forms && L\.forms\.items\.length \? wcol\(\{ \.\.\.L\.forms, handle: e\.handle \|\| L\.forms\.handle, name: e\.name \|\| L\.forms\.name, /.test(menu), 'the left is no longer headed by the name the ledger gives the list of forms');
+  assert.ok(/const ai = e => L\.ai && L\.ai\.items\.length \? wcol\(\{ \.\.\.L\.ai, handle: e\.handle, name: e\.name, /.test(menu) && menu.includes('data-gopen') && menu.includes('class="gsub"'), 'the right is no longer headed by its entry\'s name, with the AI apps each opening its versions');
+  assert.ok(menu.includes("e.k === 'posttype' ? forms(e) : e.k === 'newnoteaireplies' || e.k === 'aiapps' || menuHolds(e, 'AIApps') ? ai(e) : e.k ? '' : any(e)"), 'a list of Reply is no longer told by the handle its entry was born with, or one placed on the ledger since is left out');
   assert.ok(!/commands/i.test(menu) && !writing.includes('const wcmds'), 'the AI commands are a list of the menu again: they are the options of an AI reply');
   assert.ok(/\.wdrop \.wcols \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\); \}/.test(css), 'the stylesheet no longer sets two lists side by side');
 });
@@ -99,7 +117,7 @@ test('what is chosen is said on the buttons: replies with commas between, a proj
 });
 
 test('a reply pressed in the menu is a form or an AI; a project is one of them only', () => {
-  assert.ok(typing.includes("if (whole.closest('#wdrop[data-kind=\"reply\"]')) { if (whole.dataset.wform) formPick(whole); else aiPick(whole); }"));
+  assert.ok(typing.includes("if (whole.closest('#wdrop[data-kind=\"reply\"]') && whole.dataset.wany === undefined) { if (whole.dataset.wform) formPick(whole); else aiPick(whole); } else insLine(whole.dataset.insline);"));
   assert.ok(!typing.includes('projPick'));
 
 });
@@ -142,6 +160,15 @@ test('a form\'s settings stand inside its reference, with no X; a previewed phot
   assert.ok(writing.includes('setsHold();') && /function setsHold\(\)/.test(writing), 'the settings are not set aside while the list is written again');
   const media = read('page/media.js'), pre = piece(media, 'function upPreview(refs) {', '\n  }\n');
   assert.ok(!pre.includes('<button') && !media.includes('data-unup'), 'a previewed photo has a button to take it out again');
+});
+
+test('no title of the bar or of its menus is typed in the page: each is the name of its entry on the ledger', () => {
+  // Shervin, 21 December 2026, 11:06 am: "a platform that has very little code or any titles written inside of it"
+  for (const said of ['Reply', 'Public', 'Just me', 'Upload', 'To a user', 'To a post', 'Emoji', 'AI Replies', 'Add to your post', 'Who can read this post', 'Everyone can read it', 'Only you can read it'])
+    assert.ok(!(writing + composer).includes(', "' + said + '")'), '"' + said + '" is typed in the page again: it is the name of a user under @NewNoteMenu');
+  const all = []; (function walk(n) { all.push(n.name); n.kids.forEach(walk); })(TREE);
+  for (const said of ['Reply', 'Public', 'Just me', 'Upload', 'To a user', 'To a post', 'Emoji', 'AI Replies', 'Add to your post', 'Who can read this post']) assert.ok(all.includes(said), '"' + said + '" is no entry of the tree menus.js writes');
+  assert.ok(server.includes("tree: await menuTrees.tree(q, { idsOf: born.idsOf, include: pub.INCLUDE, order: ledgerOrder.UNDER })"), 'the trees are no longer part of what the server remembers of the ledger and sends with every page');
 });
 
 console.log('writing.bar: ' + passed + ' tests passed');
