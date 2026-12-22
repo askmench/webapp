@@ -119,6 +119,14 @@ function make() {
     assert.deepStrictEqual(['The night before check-in', 'The night after check-out', 'Next check-in time'].map(k => t.s.get(k)), ['no booking in the unit', 'another guest stays in the unit', '16:00']);
     for (const x of [say('Inquiry', '2026-12-26', '2026-12-29', beside), say('Checked Out', '2026-12-10', '2026-12-13', beside)]) assert.ok(!x.s.has('The night before check-in') && !x.s.has('Next check-in time'));
   });
+  // what an extra guest costs is each listing's own to say (22 December 2026: 99 of the 124 homes hold a price, and no two skills named the same one)
+  await test('what one more guest costs is told as the listing says it, and a price of 0 is not a price', async () => {
+    const say = more => new Map(G.told({ lf: { ...LF, ...more }, lo: LO, today: TODAY }).place), PRICE = 'Price of each extra guest, for each night', IN = 'Guests the price includes';
+    const t = say({ ExtraPersonFee: '30', GuestsIncluded: '2', Currency: 'CAD', Bedrooms: '0' });
+    assert.deepStrictEqual([t.get(PRICE), t.get(IN), t.get('Currency of its prices'), t.get('Bedrooms')], ['30', '2', 'CAD', '0'], 'and a studio still has 0 bedrooms');
+    const none = say({ ExtraPersonFee: '0', GuestsIncluded: '0' }); assert.ok(!none.has(PRICE) && !none.has(IN));
+    assert.ok(['ExtraPersonFee', 'GuestsIncluded'].every(k => G.reads().place.includes(k)), 'and both are read for it');
+  });
   await test('who stays there the night before and the night after a stay; what is not known is said so', async () => {
     const at = { from: '2026-12-20', to: '2026-12-23' }, is = o => { const b = G.beside({ ...at, ...o }); return [b.before, b.after].map(w => /^another/.test(w) ? 'taken' : /^no booking/.test(w) ? 'free' : 'unknown'); };
     assert.deepStrictEqual(is({}), ['free', 'free']);

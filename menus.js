@@ -149,7 +149,7 @@ const GROUPS = [
       ['ai', 'Connect an AI model', 'Follow one and add your own key. It then answers the notes where you reference it, in public, on your key.'],
       ['photo', 'Add your photo', 'A real photo gets you followed far more often than an icon.'],
       ['posts', 'Write your first note', 'Say who you are or what you are working on. Reference @handles and #hashtags as you write.']], { kind: 'steps', tips: true })]],
-  ['Listings', own(3900242)], ['People', own(5699101)], ['Reservations', own(3900264)], ['Reviews', own(3900252)], ['Channels', own(5709957)],
+  ['Today', require('./today.menus')(M)], ['Listings', own(3900242)], ['People', own(5699101)], ['Reservations', own(3900264)], ['Reviews', own(3900252)], ['Channels', own(5709957)],
   ['Messages', own(3541686)], ['Tasks', own(3897375)], ['Calendar', ['CalendarViews', 'CalendarShow', 'CalendarSettings', 'CalendarKinds']], ['Teams', own(5734145)],
   ['Payroll', own(7687070)], ['Task Mapper', own(7691979)], ['Licenses', own(7676676)], ['Genie Billing', own(5733853)], ['Genie AI', own(7704294)],
   ['All Models', own(3895802)], ['AI Settings', own(3895805)], ['Context', own(7694814)], ['Connectors', own(3900164)], ['Credentials', own(5840354)],

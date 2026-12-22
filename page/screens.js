@@ -407,7 +407,7 @@
       // two columns, as Tasks: every conversation on the left, the open one beside it (on a phone, one or the other). Opening
       // another conversation draws only the right column again (msgOpen): the list stays as it is, where it is.
       const key = arg ? decodeURIComponent(arg) : '', at = key ? chatHref(key) : '';
-      if (!String(drawnPage || '').startsWith('messages/')) { chatAfresh(); msgSide.sig = ''; }      // arriving: pending, every source, newest first
+      if (!String(drawnPage || '').startsWith('messages/')) { chatAfresh(); msgSide.sig = ''; const want = new URLSearchParams(location.search).get('status'); if (MSG_STATUS.some(x => x[0] === want)) chatState.status = want; }      // arriving: pending, every source, newest first; or as the address asks (Today: ?status=waiting)
       // what the member's connections brought in is asked for too (Shervin, 9 December): one inbox for every source
       const [list, box, main] = await Promise.all([get('/api/messages'), get(inboxUrl()).catch(() => null), key ? threadOf(key) : Promise.resolve('')]);
       msgSide.at = at; msgSide.main = main || msgNone();

@@ -63,6 +63,9 @@ const PMS_OFF = /(inactive|unlist|not.?listed|disabled|deactiv|disconnect|error|
 const pmsSays = word => { const w = String(word || '').trim(); return !w || PMS_LIVE.test(w) ? 'live' : PMS_OFF.test(w) ? 'off' : 'attention'; };
 // a confirmed reservation, in the words the PMSs use: confirmed, and checked in (a confirmed stay that has begun)
 const CONFIRMED = new Set(['confirmed', 'checked_in', 'checked in', 'checkedin', 'checked-in']);
+/* What a guest still owes the team, as a number, or 0. A PMS calls an Airbnb booking unpaid until Airbnb pays the host, though the
+   guest has paid Airbnb: an Airbnb guest owes nothing here. */
+const owesOf = (b, f) => { const due = num(f.BalanceDue); return low(b.ch) === 'airbnb' || yes(f.FullyPaid) || !(due > 0) ? 0 : Math.round(due * 100) / 100; };
 // today in Vancouver, where the business is, for a count asked without the member's own day
 const vancouverDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 // what a stay costs: before taxes and with them, from what the PMS says, or what was paid when it says nothing else
@@ -84,7 +87,8 @@ const TYPE = { 'single unit': 'single', 'multi-unit': 'multi', 'sub-unit': 'sub'
    A guest who asked, holds dates or has yet to pay is told the dates they asked about and no more. A status this does not
    know is not confirmed. What is the team's own is never told: cleaning notes, what the host is paid, a listing's notes. */
 const GENIE_SAYS = { Title: 'Listing title', PropertyType: 'Property type', RoomType: 'Room type', City: 'City', State: 'State or province', Country: 'Country', Neighborhood: 'Neighbourhood', Accommodates: 'Sleeps', Bedrooms: 'Bedrooms', Beds: 'Beds', Bathrooms: 'Bathrooms',
-  CheckInTime: 'Check-in time', CheckOutTime: 'Check-out time', MinNights: 'Minimum nights', MaxNights: 'Maximum nights', CancellationPolicy: 'Cancellation policy', Summary: 'Summary', Space: 'The space', GuestAccess: 'Guest access', Transit: 'Getting around', HouseRules: 'House rules', GuestInteraction: 'Interaction with guests', HostName: 'Host name' };
+  CheckInTime: 'Check-in time', CheckOutTime: 'Check-out time', MinNights: 'Minimum nights', MaxNights: 'Maximum nights', CancellationPolicy: 'Cancellation policy', Summary: 'Summary', Space: 'The space', GuestAccess: 'Guest access', Transit: 'Getting around', HouseRules: 'House rules', GuestInteraction: 'Interaction with guests', HostName: 'Host name',
+  GuestsIncluded: 'Guests the price includes', ExtraPersonFee: 'Price of each extra guest, for each night', Currency: 'Currency of its prices' };      // (what an extra guest costs is the listing's to say: 22 December 2026)
 const GENIE_STAY = { ConfirmationCode: 'Confirmation code', CheckInDate: 'Check-in date', CheckOutDate: 'Check-out date', CheckIn: 'Check-in', CheckOut: 'Check-out', Nights: 'Nights', GuestsCount: 'Guests', Adults: 'Adults', Children: 'Children', Infants: 'Infants', Pets: 'Pets',
   PlannedArrival: 'Planned arrival', PlannedDeparture: 'Planned departure', SpecialRequests: 'Special requests', Currency: 'Currency', AccommodationFare: 'Accommodation fare', CleaningFare: 'Cleaning fee', Subtotal: 'Subtotal', TotalTaxes: 'Taxes', TotalPaid: 'Paid so far', BalanceDue: 'Balance due', FullyPaid: 'Paid in full' };
 const GENIE_ASKED = { CheckInDate: GENIE_STAY.CheckInDate, CheckOutDate: GENIE_STAY.CheckOutDate, Nights: GENIE_STAY.Nights, GuestsCount: GENIE_STAY.GuestsCount };
@@ -123,7 +127,7 @@ function genieTold({ lf = null, lo = {}, bf = null, bo = {}, guest = '', address
   }
   let place = null;
   if (lf) {
-    place = genieSaid(lf, GENIE_SAYS, 1500, lo);
+    place = genieSaid(lf, GENIE_SAYS, 1500, lo).filter(x => x[1] !== '0' || ![GENIE_SAYS.ExtraPersonFee, GENIE_SAYS.GuestsIncluded].includes(x[0]));      // a price of 0 is one nobody filled in; 0 bedrooms is a studio
     const offers = ((lo || {}).Amenities || []).map(x => String(x || '').trim()).filter(Boolean).slice(0, 80);
     if (offers.length) place.push(['Amenities', offers.join(', ')]);
     if (stay && stay.booked && stay.phase && stay.phase !== 'after' && String(address || '').trim()) place.push(['Address', String(address).trim().slice(0, 300)]);
@@ -540,6 +544,18 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     }
     return { f, o: opts };
   }
+  // the same for several objects at once: Map(object id → { field: value })
+  async function valuesOf(st, objs, fields) {
+    const E = await engine.ids(), ids = new Map(fields.map(k => [N(E.field.get(k)), k]).filter(x => x[0])), of = new Map(objs.map(o => [o.id, o])), out = new Map(), from = new Map();
+    if (!ids.size || !of.size) return out;
+    for (const l of await q(`SELECT l.user_in, l.user_out, l.creator, l.value FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`,
+      [[...of.keys()], [...ids.keys()], st.keepers, INCLUDE])) {
+      const id = N(l.user_out), key = ids.get(N(l.user_in)), by = N(l.creator), had = from.get(id + key);
+      if (l.value === null || l.value === '' || (had !== undefined && (had === of.get(id).by || by !== of.get(id).by))) continue;
+      out.set(id, { ...out.get(id), [key]: String(l.value) }); from.set(id + key, by);
+    }
+    return out;
+  }
   /* What Genie AI is told about a property and a stay, by the tiers genieTold keeps (above). `listing`, `reservation`: handles.
      { listing: { id, pid, h, t, live, keepers, facts } | null, stay: { id, h, guest, status, booked, in, out, phase, facts } | null,
      today }, facts as [[what it is, value]]; null while the listings or the bookings are still being read. */
@@ -653,6 +669,33 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const told = new Map();
     for (const id of also.map(N)) { const o = st.objs.get(id); told.set(id, o && o.kind === 'Reservations' ? stand(o) : { id, state: 'gone' }); }
     return { rows, also: told };
+  }
+  /* Today (Shervin, 18 and 22 December 2026; today.js): one day of the homes Genie is on for: who arrives, who leaves, and how
+     many homes are taken that night. A home is what a guest is given: a unit, or a listing that has none, never the
+     multi-unit above them. A guest who checks in again at the same place the day they check out stays on, and is in neither
+     list. When a guest plans to come or go, and what they still owe, is read for these bookings alone.
+     { none } with nothing to read, null while it is still being read after `wait`. */
+  async function dayBook(me, { day: asked = '', wait = 6000 } = {}) {
+    const { st } = await begin(me);
+    if (!st) return { none: true };
+    if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
+    const on = await genieOf(st), live = liveOf(st, on), at = day(asked) || vancouverDay(), all = [...st.objs.values()], above = new Set(), booked = [];
+    for (const o of all) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) above.add(p.id); }
+    const homes = all.filter(o => o.kind === 'Listings' && live(o.id) && !above.has(o.id) && yes(o.f.Active) !== false).length;
+    for (const o of all) {
+      if (o.kind !== 'Reservations' || !o.rel.some(live) || !CONFIRMED.has(low((o.o.ReservationStatus || [])[0]))) continue;
+      const a = day(o.f.CheckInDate), z = day(o.f.CheckOutDate);
+      if (a && z && a <= at && z >= at) { const b = bookingRow(st, o, on); if (b.listing) booked.push({ o, a, z, b, given: !above.has((all.find(x => x.handle === b.listing.h) || {}).id) }); }
+    }
+    const again = x => booked.some(y => y !== x && x.b.gh && y.b.gh === x.b.gh && y.b.listing.h === x.b.listing.h && (x.z === at ? y.a === at : y.z === at));
+    const night = booked.filter(x => x.z > at), arrive = booked.filter(x => x.a === at && !again(x)), leave = booked.filter(x => x.z === at && !again(x));
+    const more = await valuesOf(st, [...arrive, ...leave].map(x => x.o), ['PlannedArrival', 'PlannedDeparture', 'BalanceDue', 'FullyPaid']);
+    const clock = v => (/(\d{1,2}:\d{2})/.exec(String(v || '')) || [])[1] || '', out = (x, when) => { const f = more.get(x.o.id) || {}, { h, code, guest, nights, guests, ch, cur, listing } = x.b;
+      return { h, code, guest, nights, guests, ch, cur, listing, in: x.a, out: x.z, at: clock(f[when]).padStart(5, '0').replace(/^00000$/, ''), given: x.given, owes: owesOf(x.b, f) || undefined }; };
+    const by = (p, q) => (p.at || '99').localeCompare(q.at || '99') || p.listing.t.localeCompare(q.listing.t, undefined, { numeric: true });
+    return { day: at, homes, taken: new Set(night.filter(x => x.given).map(x => x.b.listing.h)).size, staying: night.length, on: booked.filter(x => x.a === at && again(x)).length,
+      arrivals: arrive.map(x => ({ ...out(x, 'PlannedArrival'), turn: leave.some(y => y.b.listing.h === x.b.listing.h) || undefined })).sort(by),
+      departures: leave.map(x => { const next = arrive.find(y => y.b.listing.h === x.b.listing.h); return { ...out(x, 'PlannedDeparture'), owes: undefined, next: next ? out(next, 'PlannedArrival').at || true : undefined }; }).sort(by) };
   }
   /* Task Mapper (Shervin, 15 December 2026, 7:39 am: "map all the tasks of the checkout cleaning jobs of all the reservations
      that have been imported by PMS connections that have Genie activated"; apps/7691979.js): every listing Genie is on for,
@@ -1948,7 +1991,8 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieStays, stayOfPhone, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieStays, stayOfPhone, dayBook, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;
+module.exports.owesOf = owesOf;
 module.exports.genie = { told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, beside: besideOf, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

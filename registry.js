@@ -627,6 +627,12 @@ WANT.push(
   { handle: 'SupplyOrders', name: 'Supply Orders', cover: 'far fa-box-open', by: 'Shervin',
     bio: 'Place a supply order for a property Genie is on for: delivered today, within an hour or two, or at its next checkout, with how many of each item it needs and anything else written in. Its form is a tree of posts, #SupplyOrderForm, and each order is a post your project reads.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  // Today (Shervin, 18 December 2026, 6:07 am: "I want to give them a dashboard with their main menu on the left (where they can
+  // navigate the entire core intelligence of their business and be able to control everything)"; 22 December 2026, 1:18 pm: "Build
+  // the 18 December menu as it is ... I start with Today"): the first of the seven new pages of Genie's menu (today.js)
+  { handle: 'Today', name: 'Today', cover: 'far fa-calendar-day', by: 'Shervin',
+    bio: 'One day of the homes Genie is on for, on one page: what needs you now (guests waiting for a reply, cleans to sort out, arrivals without a unit or who still owe money), who arrives, and who leaves with the clean that follows. Today, or tomorrow.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   // Unassign (Shervin, 16 December 2026, 1:48 am): "reservations that are explicitly assigned to the parent of multi-units,
   // which reservations should never be assigned to because they only should be assigned to the child units ... a new app
   // called Unassign ... show all the unassigned reservations currently. The loop every hour ... put them in the unassigned,
@@ -1348,6 +1354,8 @@ const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'Su
   // Skills (16 December 2026, 1:44 am: "For Genie-activated properties, we want to create a new app called Skills"): in Talk To
   // Genie's menu, as every app over Genie's properties is, and in Shervin's own
   ['Skill', 'TalkToGenieAI', 'Follow', 'Shervin'], ['Skill', 'Shervin', 'Follow', 'Shervin'],
+  // Today (22 December 2026, 1:18 pm: "Build the 18 December menu as it is"): in Talk To Genie's menu and in Shervin's own
+  ['Today', 'TalkToGenieAI', 'Follow', 'Shervin'], ['Today', 'Shervin', 'Follow', 'Shervin'],
   // Genie AI (16 December 2026, 1:44 am: "We need another app called Genie AI"): there too
   ['GenieAI', 'TalkToGenieAI', 'Follow', 'Shervin'], ['GenieAI', 'Shervin', 'Follow', 'Shervin'],
   // Supply Orders, and Expenses with it (16 December 2026, 12:56 am: "pin both supply orders and the expenses to the Superhost

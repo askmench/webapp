@@ -5229,6 +5229,34 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .una .unapms:hover { color: var(--ink); }
 @media (max-width: 760px) { .una .unarow { grid-template-columns: 1fr 1fr; } .una .unaend { justify-content: flex-start; } .una .unaend > small { text-align: left; } }
 
+/* Today (page/today.js; Shervin, 22 December 2026, 1:18 pm): the day, what needs the member, then a line for each guest */
+.tdy .tdhead { margin: 0; padding: 14px 16px 6px; color: var(--muted); font-size: 14px; }
+.tdy .tdhead b { display: block; color: var(--ink); font-size: 20px; font-weight: 650; }
+.tdy section { margin-top: 18px; scroll-margin-top: 70px; }
+.tdy .tdnone { margin: 0; padding: 4px 16px 0; color: var(--muted); font-size: 14px; }
+.tdy ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.tdy li { border-bottom: 1px solid var(--line); }
+.tdy button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tdy .tdneeds li { display: flex; flex-wrap: wrap; align-items: center; }
+.tdy .tdneeds li > :first-child { flex: 1 1 260px; display: grid; grid-template-columns: 20px auto minmax(0, 1fr); gap: 0 12px; align-items: center; padding: 11px 16px; color: inherit; text-decoration: none; }
+.tdy .tdneeds li > :first-child:hover { background: var(--hover); }
+.tdy .tdneeds li > :first-child > i, .tdy .tdneeds li > :first-child > svg { color: #b45309; }
+.tdy .tdneeds b { min-width: 24px; font-size: 18px; font-variant-numeric: tabular-nums; }
+.tdy .tdneeds span { font-size: 14.5px; }
+.tdy li small { display: block; color: var(--muted); font-size: 12.5px; }
+.tdy .tdmore { padding: 4px 16px 12px; font-size: 13px; text-decoration: underline; }
+.tdy .tdrow { display: grid; grid-template-columns: 46px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr); gap: 4px 14px; align-items: center; padding: 10px 16px; }
+.tdy .tdat { font-size: 13.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tdy .tdrow button { min-width: 0; }
+.tdy .tdrow button b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.tdy .tdrow button:hover b { text-decoration: underline; }
+.tdy .tdsay { display: flex; flex-wrap: wrap; gap: 5px; }
+.tdy .tdchip { padding: 2px 9px; border-radius: 10px; background: var(--soft); color: inherit; font-size: 12.5px; text-decoration: none; }
+.tdy a.tdchip:hover { text-decoration: underline; }
+.tdy .tdchip.tdwarn { background: #fef3c7; color: #92400e; }
+.tdy .tdchip.tdok { background: #dcfce7; color: #166534; }
+@media (max-width: 760px) { .tdy .tdrow { grid-template-columns: 46px minmax(0, 1fr) minmax(0, 1fr); } .tdy .tdsay { grid-column: 2 / -1; } }
+
 /* Skills (apps/7704290.page.js; Shervin, 16 December 2026, 1:44 am): a bar that finds a skill, a line a skill that opens to
    what it says, and the form that adds one. Its combobox and its messages are Expenses' own (.ex) */
 .sk .skbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px 16px 6px; }
