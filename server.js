@@ -3282,7 +3282,7 @@ const api = {
     for (const e of menu) { const k = KNOWN[e.id]; e.types = k.types ? await k.types() : []; e.hidden = e.types.filter(t => HIDE.has(t)); if (!every) e.types = e.types.filter(t => !HIDE.has(t)); e.args = [u.id, e.types, LIMITS]; }
     const paging = /^(o?\d{1,18})$/.test(before || '');
     // how many each entry holds, remembered for a minute (and dropped when the ledger changes)
-    const memoKey = u.id + (admin ? 'a' : own ? 'o' : 'v');
+    const memoKey = u.id + (admin ? 'a' : own ? 'o' : 'v' + (mine || ''));      // (each reader's own: how many there are that this one may open)
     let counts = (profileCounts.get(memoKey) || {}).counts;
     if (!counts || Date.now() - profileCounts.get(memoKey).at > 60000) {
       counts = {};

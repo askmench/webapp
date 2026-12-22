@@ -33,11 +33,13 @@ const NAMES_FAR = 20000, NAMES_CEILING = 300000, EVERY = 1000;
 const SEEN_ONLY = [44176, 3459270, 14067];                   // View User, a user listed, View App: the ids social.js writes them with
 
 // the one question: the newest chain, the rows written, and the newest chain since $1 that a name or a list can change with
+// ($1 stands by itself in it: a database that sees the id knows how few chains come after it. Inside a greatest() it could
+// not tell, took them for a third of the ledger, and read all of it once a second to find what those chains take back)
 const ASK = `SELECT tip.last,
     (SELECT coalesce(sum(pg_stat_get_tuples_inserted(c.oid) + pg_stat_get_tuples_updated(c.oid) + pg_stat_get_tuples_deleted(c.oid)), 0)
        FROM pg_class c WHERE c.relnamespace = 'mench'::regnamespace AND c.relkind = 'r') AS writes,
     (SELECT max(c.id) FROM mench.chains c LEFT JOIN mench.chains v ON v.id = c.voids
-      WHERE c.id > greatest($1::bigint, tip.last - $3::bigint) AND c.post_in IS NULL AND c.post_out IS NULL AND c.type <> ALL($2::bigint[])
+      WHERE c.id > $1::bigint AND c.id > tip.last - $3::bigint AND c.post_in IS NULL AND c.post_out IS NULL AND c.type <> ALL($2::bigint[])
         AND (c.voids IS NULL OR c.user_in IS NOT NULL OR c.user_out IS NOT NULL
           OR (v.id IS NOT NULL AND v.post_in IS NULL AND v.post_out IS NULL AND v.type <> ALL($2::bigint[])))) AS names
   FROM (SELECT (SELECT id FROM mench.chains ORDER BY id DESC LIMIT 1) AS last) tip`;
