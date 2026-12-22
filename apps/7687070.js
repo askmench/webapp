@@ -503,8 +503,9 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
     const k = await ids(), p = await pms.project(me, handle), by = runnersOf(p);
     const { people, team, reading } = await peopleOf(me, k, p, by), inIt = people.filter(x => x.kind === 'team'), there = new Set(inIt.map(x => x.id));
     const conns = new Set(p.connections.map(c => c.handle));
-    return { ok: true, project: { handle: p.project.handle, name: p.project.name, cover: p.project.cover }, runs: p.runs,
-      members: p.members.map(({ id, ...m }) => m), asking: p.asking.map(({ id, ...m }) => m), currency: p.currency, language: p.language, currencies: p.currencies, languages: p.languages,
+    // (its id, the teams under it and their members go along: the page places it in the tree by its id, and lists both; Shervin, 18 December 2026, 5:50 am)
+    return { ok: true, project: { id: p.project.id, handle: p.project.handle, name: p.project.name, cover: p.project.cover }, runs: p.runs,
+      members: p.members.map(({ id, ...m }) => m), below: (p.below || []).map(({ id, ...m }) => m), subteams: p.subteams || [], asking: p.asking.map(({ id, ...m }) => m), currency: p.currency, language: p.language, currencies: p.currencies, languages: p.languages,
       connections: p.connections.map(c => ({ handle: c.handle, name: c.name, app: c.app })), reading,
       team: inIt.map(x => ({ handle: x.handle, name: x.name, job: x.job, via: x.via, how: x.how })),
       others: (team || []).filter(t => t.genie && !there.has(t.id)).map(t => ({ handle: t.handle, name: t.name, job: t.job, via: t.via })),

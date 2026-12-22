@@ -5495,7 +5495,7 @@ async function projectsList(me, find) {
   const r = await pms.workspaces(me, { find });
   if (!r || !r.ok || !Array.isArray(r.list)) return r;
   const counts = await payroll.teamCounts(me, r.list.filter(w => w.id).map(w => w.id)).catch(() => null);
-  r.list = r.list.map(({ id, ...w }) => (id && counts ? { ...w, team: counts.get(Number(id)) || 0 } : w));
+  r.list = r.list.map(w => (w.id && counts ? { ...w, team: counts.get(Number(w.id)) || 0 } : w));      // (each keeps its id: the page knows a line of the tree by it, and which team stands under which)
   return r;
 }
 // Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved (apps/7691979.js; Shervin, 15 December 2026, 7:39 am)

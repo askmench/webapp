@@ -4,7 +4,7 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const page = fs.readFileSync(path.join(__dirname, '5734145.page.js'), 'utf8'), server = fs.readFileSync(path.join(__dirname, '3900164.js'), 'utf8'), main = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-let n = 0; const test = (name, fn) => { fn(); n++; };
+let n = 0; const waits = [], test = (name, fn) => { const r = fn(); n++; if (r && r.then) waits.push(r.catch(e => { console.error(name + ': ' + e.message); process.exit(1); })); };
 
 test('the table of connections left Teams', () => {
   assert.ok(!page.includes('wsconns') && !page.includes('data-wsshare') && !page.includes('data-wsunshare'));
@@ -43,4 +43,13 @@ test('access goes down the tree and members are counted up it', () => {
   assert.ok(/s\.user_out = tu\.id AND s\.type = 77 .* WHERE tu\.n < 5/.test(up) && /s\.user_in = td\.id AND s\.type = 77 .* WHERE td\.n < 5/.test(down), 'the tree is no longer walked five levels at most');
   assert.ok(page.includes("below.map(m => '<li>") && page.includes('data-wsgoto='), 'a team no longer lists the teams under it and their members');
 });
-console.log('teams: ' + n + ' tests passed');
+test('what the page is sent holds what the page draws the tree by', async () => {
+  // 22 December 2026: from 18 December the list went out without its ids, so on the site no team opened, moved, folded or took a
+  // team under it, while a page tried against a stand-in did all of it. The function itself is run here, on a list as pms gives it.
+  const fn = /async function projectsList\(me, find\) \{[\s\S]*?\n\}/.exec(main)[0];
+  const list = await new Function('pms', 'payroll', 'return ' + fn)({ workspaces: async () => ({ ok: true, list: [{ handle: 'personal', personal: true }, { id: 5, handle: 'Ops', under: 0 }, { id: 6, handle: 'Canada', under: 5 }] }) }, { teamCounts: async () => new Map([[5, 3], [6, 0]]) })({ id: 1 }, null);
+  assert.deepStrictEqual(list.list.map(w => [w.id, w.under, w.team]), [[undefined, undefined, undefined], [5, 0, 3], [6, 5, 0]]);
+  const view = fs.readFileSync(path.join(__dirname, '7687070.js'), 'utf8');
+  for (const has of ['project: { id: p.project.id,', 'below: (p.below || [])', 'subteams: p.subteams || []']) assert.ok(view.includes(has), 'an opened team is no longer sent ' + has);
+});
+Promise.all(waits).then(() => console.log('teams: ' + n + ' tests passed'));
