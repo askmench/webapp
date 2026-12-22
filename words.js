@@ -78,6 +78,8 @@ const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 // by the id of the app's user). Each is { file, src, server }, and a part of the page says the heading it goes on under
 // (head). Tests, the script an app sends to a browser by itself (.browser.js) and this file's own kind (the two that
 // define the calls) are not among them.
+// Mench for Chrome's own windows (extension/): programs of their own in a member's browser, each read by itself (alone)
+const EXTENSION = ['popup', 'snap', 'background', 'shared', 'content'].map(f => 'extension/' + f + '.js');
 const APP_SOURCE = /^\d+(\.(?!(?:test|page|browser)\.js$)[a-z0-9]+)?\.js$/;
 function sources(root) {
   const fs = require('fs'), path = require('path'), read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -85,7 +87,7 @@ function sources(root) {
   const apps = fs.existsSync(path.join(root, 'apps')) ? fs.readdirSync(path.join(root, 'apps')).filter(f => APP_SOURCE.test(f)).sort().map(f => 'apps/' + f) : [];
   let head = '';
   const page = require('./pageparts').files(root).map(file => { const src = read(file), part = { file, src, server: false, head }; head = lastHead(src) || head; return part; });
-  return [...page, ...[...shared, ...apps].map(file => ({ file, src: read(file), server: true }))];
+  return [...page, ...[...shared, ...apps].map(file => ({ file, src: read(file), server: true })), ...EXTENSION.filter(f => fs.existsSync(path.join(root, f))).map(file => ({ file, src: read(file), server: false, alone: true, head: 'Mench for Chrome' }))];
 }
 // The part of the site a source of the server answers for. Its texts are listed under "what the server answers", those
 // of a file with a subject of its own under that subject. A file of apps/ is named here as it is there: the id of its
@@ -131,4 +133,4 @@ const GONE = ('SayAIReplies3jtu SayAddToYourPost SayAllDates SayByCheckIn4xbe Sa
   'SayTheyReadWhatTheLedgerAlreadyHolds5jv4 SayToRetire SayTodaysCheckIns5mro SayTodaysCheckOuts20yu ' +
   'SayTomorrowsCheckIns3ovx SayUpload SayWaitingForYou SayWhoCanReadThisPost SayWorkingHereNow25wt').split(' ');
 
-module.exports = { GONE, NAME_MAX, oneLine, handleOf, calls, wrong, fix, parts, lastHead, sources, serverPart, want, saidNow, ROOT };
+module.exports = { GONE, EXTENSION, NAME_MAX, oneLine, handleOf, calls, wrong, fix, parts, lastHead, sources, serverPart, want, saidNow, ROOT };

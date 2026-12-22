@@ -11,7 +11,7 @@ const lang = require('./lang.js');
 const born = require('./born');
 
 const KIND = { follows: 32292, views: 31777, mentions: 13550, ideas: 4486 };   // the four kinds of link: each is a user that lists its types
-const GROUPS = 3470452, INCLUDE = 4230, POST = 12273, VOID = 44395, LINKS = 31770;           // LINKS: @links, the user that lists the four kinds in their order
+const GROUPS = 3470452, INCLUDE = 4230, POST = 12273, USER = 12274, VOID = 44395, LINKS = 31770;           // LINKS: @links, the user that lists the four kinds in their order
 class Say extends Error {}                                  // something to tell the member, not a fault
 // A hashtag somebody already holds: said to the member like any refusal, and marked, so that code which can choose another
 // hashtag (an AI's answer does) knows to, whatever words the ledger gives the refusal today.
@@ -25,23 +25,32 @@ async function lookup(q, texts, userIds = []) {
   const [ps, us] = await Promise.all([
     pids.size ? q('SELECT id, hashtag FROM mench.posts WHERE id = ANY($1)', [[...pids]]) : [],
     uids.size ? q('SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)', [[...uids]]) : []]);
-  const un = new Map(us.map(x => [Number(x.id), x]));
-  // a user merged into another (merge.js): its id in a post's words names the user it is now
-  const gone = [...uids].filter(id => !un.has(id) && !(stillGone.get(id) > Date.now()));
-  if (gone.length) {
-    const into = await mergedInto(q, gone).catch(() => new Map());
-    for (const id of gone) if (!into.has(id)) stillGone.set(id, Date.now() + 300000);
-    if (stillGone.size > 20000) stillGone.clear();
+  const un = new Map(us.map(x => [Number(x.id), x])), pn = new Map(ps.map(x => [Number(x.id), x.hashtag])), was = new Map();
+  const lost = [...[...uids].filter(id => !un.has(id)).map(id => ['@', id]), ...[...pids].filter(id => !pn.has(id)).map(id => ['#', id])];
+  const ask = lost.filter(([sign, id]) => !((gone.get(sign + id) || {}).until > Date.now()));
+  if (ask.length) {
+    // a user merged into another (merge.js): its id in a post's words names the user it is now
+    const asked = sign => ask.filter(x => x[0] === sign).map(x => x[1]), into = await mergedInto(q, asked('@')).catch(() => new Map());
     const now = into.size ? await q('SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)', [[...new Set(into.values())]]) : [];
     for (const [id, to] of into) { const u = now.find(x => Number(x.id) === to); if (u) un.set(id, u); }
+    // one removed since: the last name it had, from the last chain that wrote it. Kept five minutes, as is that it never had one
+    if (gone.size > 20000) gone.clear();
+    for (const [sign, slot, type, others] of [['@', 'user_in', USER, 'c.user_out IS NULL AND c.post_in IS NULL'], ['#', 'post_in', POST, 'c.user_in IS NULL AND c.post_out IS NULL']]) {
+      const ids = asked(sign).filter(id => !(sign === '@' && un.has(id))); if (!ids.length) continue;
+      const last = new Map((await q(`SELECT DISTINCT ON (c.${slot}) c.${slot} AS id, substr(split_part(c.value, E'\\n', 1), 2) AS name FROM mench.chains c WHERE c.${slot} = ANY($1::bigint[]) AND c.type = ${type} AND ${others} AND c.value IS NOT NULL ORDER BY c.${slot}, c.id DESC`, [ids]).catch(() => [])).map(r => [Number(r.id), r.name]));
+      for (const id of ids) gone.set(sign + id, { until: Date.now() + 300000, name: last.get(id) || '' });
+    }
   }
-  return { pn: new Map(ps.map(x => [Number(x.id), x.hashtag])), un };
+  for (const [sign, id] of lost) { const x = gone.get(sign + id); if (x && x.name && !(sign === '@' && un.has(id))) was.set(sign + id, x.name); }
+  return { pn, un, was };
 }
-const stillGone = new Map();                                // ids no user has, and none was merged into another: asked again after five minutes
-const named = (text, { pn, un }, seen) => String(text || '').replace(REF, (all, lead, prefix, sign, id) => {
-  const name = sign === '#' ? pn.get(Number(id)) : (un.get(Number(id)) || {}).handle;
+const gone = new Map();                                     // what was removed since: '@' or '#' and its id → { until, name: the last it had }
+// Each reference by its name today. One to what was removed since says the last name it had, and is no reference any more
+// (`seen` does not hold it), so a page shows it as words. A text to edit is read without `was`: the id stays in it.
+const named = (text, { pn, un, was }, seen) => String(text || '').replace(REF, (all, lead, prefix, sign, id) => {
+  const name = sign === '#' ? pn.get(Number(id)) : (un.get(Number(id)) || {}).handle, last = !name && was ? was.get(sign + Number(id)) : '';
   if (name && seen) seen.add(sign + name);                  // which names in a text are real references
-  return name ? lead + prefix + sign + name : all;
+  return name || last ? lead + prefix + sign + (name || last) : all;
 });
 // A post's title, in SQL: its first line that has text and does not open with a reference by id (such a line wires the post).
 // The search index on a post's name (db/schema.sql, posts_name_search) was built on the older rule, where no line that

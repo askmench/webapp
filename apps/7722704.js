@@ -24,6 +24,7 @@
 //                          under @WebPages whose description opens with the page's address, written once per address.
 const crypto = require('crypto'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const Sx = require('../say');
+const words = require('../words');
 
 const TOKEN = /^menchx_[A-Za-z0-9_-]{43}$/, MOST = 10;                 // a member's browser connections at once
 const SOURCES_AN_HOUR = 120, CHECKS_AN_HOUR = 240, SEARCHES_A_MINUTE = 240, REFS_AT_ONCE = 20;
@@ -93,8 +94,14 @@ function extensionFiles(dir = FOLDER, base = '') {
 }
 const version = () => { try { return JSON.parse(fs.readFileSync(path.join(FOLDER, 'manifest.json'), 'utf8')).version || ''; } catch (e) { return ''; } };
 
+// the texts of the extension's own windows, by the handles its files call them by (words.js)
+let calls = null;
+const textsOf = () => calls || (calls = new Set(words.EXTENSION.flatMap(f => words.calls(fs.readFileSync(path.join(FOLDER, '..', f), 'utf8')).map(c => c.handle))));
+
 module.exports = function browserExt(d) {
-  const { q, pool, pub, born, keys, siteKey, reader, api, vault, freeHandle, apiMay, enterApp, log = () => {}, moved = () => {} } = d;
+  const { q, pool, pub, born, keys, siteKey, reader, api, vault, freeHandle, apiMay, enterApp, said = async () => ({}), log = () => {}, moved = () => {} } = d;
+  // what those texts say today, where the ledger calls them something else than the extension was written with
+  const says = async () => Object.fromEntries(Object.entries(await said().catch(() => ({}))).filter(([handle]) => textsOf().has(handle)));
   const Say = pub.Say;
   const field = async () => Number(await born.idOf(q, 'BrowserConnections').catch(() => 0)) || 0;
   const pagesList = async () => Number(await born.idOf(q, 'WebPages').catch(() => 0)) || 0;
@@ -234,7 +241,7 @@ module.exports = function browserExt(d) {
     try {
       if (post && !/application\/json/.test(req.headers['content-type'] || '')) { req.resume(); return json(res, 415, { ok: false, error: Sx('SaySendJSON175d', "Send JSON") }); }
       const body = post ? await readJson(req, sub === 'sources' ? 60000 : 20000) : {};
-      if (sub === 'version' && !post) return json(res, 200, { ok: true, version: version() });      // the version this site hands out, for anyone: an installed one older than it is told so
+      if (sub === 'version' && !post) return json(res, 200, { ok: true, version: version(), words: await says() });      // the version this site hands out, for anyone: an installed one older than it is told so; and what the ledger calls the extension's texts
       if (sub === 'pair' || sub === 'browsers' || sub === 'forget') {                  // on the app's page, signed in on the site
         if (!onSite(me)) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
         if (post && req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') return json(res, 403, { ok: false, error: Sx('SayConnectABrowserFromThisSite', "Connect a browser from this site") });
@@ -271,13 +278,18 @@ module.exports = function browserExt(d) {
     } catch (e) { return fail(e); }
   }
 
-  // The extension as one zip, for the address it is downloaded from: the browser talks to the site it came from
+  // The extension as one zip, for the address it is downloaded from: the browser talks to the site it came from. Its name, what
+  // it says of itself and every text of its windows go in as the ledger has them that day
   const zips = new Map();
-  function download(origin) {
-    const key = origin + '|' + version();
+  async function download(origin) {
+    const own = await says(), [app] = await q(`SELECT name FROM mench.users WHERE id = $1`, [Number(await born.idOf(q, 'ChromeExtension').catch(() => 0)) || 0]);
+    const manifest = JSON.parse(fs.readFileSync(path.join(FOLDER, 'manifest.json'), 'utf8'));
+    if (app && app.name) manifest.name = String(app.name).slice(0, 75);
+    manifest.description = Sx('SayYourMenchPasswordsWhereYouSignInAnyPageSnapp6onp', "Your Mench passwords where you sign in, any page snapped to see what Mench holds of it, any page or selection saved to your context").slice(0, 132);      // (as long as Chrome takes)
+    manifest.commands.snap.description = Sx('SaySnapThisPageToMench0dzk', "Snap this page to Mench");
+    const given = { 'defaults.json': { server: origin }, 'words.json': own, 'manifest.json': manifest }, key = JSON.stringify([origin, own, manifest]);
     if (!zips.has(key)) {
-      const files = extensionFiles().map(f => f.name === 'defaults.json' ? { ...f, data: Buffer.from(JSON.stringify({ server: origin }, null, 2) + '\n') } : f);
-      if (!files.some(f => f.name === 'defaults.json')) files.push({ name: 'defaults.json', data: Buffer.from(JSON.stringify({ server: origin }, null, 2) + '\n') });
+      const files = [...extensionFiles().filter(f => !given[f.name]), ...Object.entries(given).map(([name, value]) => ({ name, data: Buffer.from(JSON.stringify(value, null, 2) + '\n') }))];
       if (zips.size > 20) zips.clear();
       zips.set(key, zip(files.map(f => ({ ...f, name: ZIP_NAME + '/' + f.name }))));
     }

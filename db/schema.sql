@@ -357,21 +357,99 @@ CREATE VIEW mench.ledger AS
   SELECT row_number() OVER (ORDER BY id) AS position, id, time, domain, creator, type, user_in, user_out, post_in, post_out, num, voids, value, app
     FROM mench.chains;
 
--- Empty the three caches and rebuild them from the ledger alone.
+-- ---------------------------------------------------------------------------
+-- 6. THE CACHES, FROM THE LEDGER ALONE
+-- ---------------------------------------------------------------------------
+-- What the three caches hold when they are made of nothing but the chains: three temporary tables, now_users, now_posts and
+-- now_links. It comes to what mench.project() comes to chain by chain, but reads the ledger all at once. So a handle that
+-- two users held for a while, as the earlier platform allowed, is no trouble: only who holds it at the end counts. (Until
+-- 22 December 2026 the chains were projected one by one, and the first such pair stopped it.)
+CREATE FUNCTION mench.replay() RETURNS void LANGUAGE plpgsql SET work_mem = '256MB' AS $$
+BEGIN
+  DROP TABLE IF EXISTS now_merges, now_nodes, now_links, now_users, now_posts;
+  -- each merge, and who that user is today, should the other have been merged too. It holds for the chains between the merge
+  -- of that user before it (since) and itself
+  CREATE TEMP TABLE now_merges ON COMMIT DROP AS
+  WITH RECURSIVE m AS (
+    SELECT c.id, c.user_in AS was, c.user_out AS other, coalesce(lag(c.id) OVER (PARTITION BY c.user_in ORDER BY c.id), 0) AS since
+      FROM mench.chains c JOIN mench.chains t ON t.id = c.voids
+     WHERE c.voids IS NOT NULL AND c.user_in IS NOT NULL AND c.user_out <> c.user_in AND c.post_in IS NULL AND c.post_out IS NULL
+       AND t.user_in = c.user_in AND num_nonnulls(t.user_out, t.post_in, t.post_out) = 0),
+  w AS (SELECT id, was, since, other AS now, id AS at FROM m
+        UNION ALL SELECT w.id, w.was, w.since, n.other, n.id FROM w JOIN m n ON n.was = w.now AND n.since < w.at AND n.id > w.at)
+  SELECT DISTINCT ON (id) id, was, since, now FROM w ORDER BY id, at DESC;
+
+  -- each user and post that stands: its last version, and the first of its present life, whose creator is its own. A life
+  -- ends where the version that stood then was voided, or where the user was merged
+  CREATE TEMP TABLE now_nodes ON COMMIT DROP AS
+  WITH v AS (SELECT id, coalesce(user_in, post_in) AS node, user_in IS NOT NULL AS is_user, creator, lead(id) OVER (PARTITION BY coalesce(user_in, post_in) ORDER BY id) AS next
+               FROM mench.chains WHERE num_nonnulls(user_in, user_out, post_in, post_out) = 1),
+  ends AS (SELECT v.node, d.id FROM v JOIN mench.chains d ON d.voids = v.id AND num_nonnulls(d.user_in, d.user_out, d.post_in, d.post_out) = 0 AND (v.next IS NULL OR d.id < v.next)
+           UNION ALL SELECT was, id FROM now_merges),
+  stands AS (SELECT l.node, l.is_user, l.id AS version, coalesce(max(e.id), 0) AS after FROM v l LEFT JOIN ends e ON e.node = l.node WHERE l.next IS NULL GROUP BY 1, 2, 3 HAVING coalesce(max(e.id), 0) < l.id)
+  SELECT DISTINCT ON (s.node) s.node, s.is_user, s.version, v.id AS born, v.creator FROM stands s JOIN v ON v.node = s.node AND v.id > s.after ORDER BY s.node, v.id;
+
+  -- each link nothing voids, naming whom its users are today. A merge is a record on the ledger, not a link of the caches
+  CREATE TEMP TABLE now_links ON COMMIT DROP AS
+  SELECT c.id, c.type, coalesce(mc.now, c.creator) AS creator, coalesce(mi.now, c.user_in) AS user_in, coalesce(mo.now, c.user_out) AS user_out, c.post_in, c.post_out, c.num, c.value
+    FROM mench.chains c
+    LEFT JOIN now_merges mc ON mc.was = c.creator  AND c.id < mc.id AND c.id > mc.since
+    LEFT JOIN now_merges mi ON mi.was = c.user_in  AND c.id < mi.id AND c.id > mi.since
+    LEFT JOIN now_merges mo ON mo.was = c.user_out AND c.id < mo.id AND c.id > mo.since
+   WHERE num_nonnulls(c.user_in, c.user_out, c.post_in, c.post_out) >= 2
+     AND NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = c.id) AND NOT EXISTS (SELECT 1 FROM now_merges m WHERE m.id = c.id);
+
+  CREATE TEMP TABLE now_users ON COMMIT DROP AS
+  SELECT n.node AS id, n.version, coalesce(m.now, n.creator) AS creator, substr(l.lines[1], 2) AS handle, l.lines[3] AS name, l.lines[2] AS cover, nullif(array_to_string(l.lines[4:], E'\n'), '') AS bio, coalesce(s.stats, '{}') AS stats
+    FROM now_nodes n JOIN mench.chains c ON c.id = n.version CROSS JOIN LATERAL (SELECT string_to_array(c.value, E'\n') AS lines) l
+    LEFT JOIN now_merges m ON m.was = n.creator AND n.born < m.id AND n.born > m.since
+    LEFT JOIN (SELECT node, jsonb_object_agg(type::text, k) AS stats FROM (
+        SELECT user_in AS node, type, count(*) AS k FROM now_links WHERE post_in IS NULL AND post_out IS NULL GROUP BY 1, 2) x GROUP BY 1) s ON s.node = n.node
+   WHERE n.is_user;
+
+  CREATE TEMP TABLE now_posts ON COMMIT DROP AS
+  SELECT n.node AS id, n.version, coalesce(m.now, n.creator) AS creator, substr(split_part(c.value, E'\n', 1), 2) AS hashtag, nullif(substr(c.value, strpos(c.value, E'\n') + 1), c.value) AS body, coalesce(s.stats, '{}') AS stats
+    FROM now_nodes n JOIN mench.chains c ON c.id = n.version
+    LEFT JOIN now_merges m ON m.was = n.creator AND n.born < m.id AND n.born > m.since
+    LEFT JOIN (SELECT node, jsonb_object_agg(type::text, k) AS stats FROM (
+        SELECT CASE WHEN user_in IS NULL AND user_out IS NULL THEN post_out ELSE coalesce(post_in, post_out) END AS node, type, count(*) AS k
+          FROM now_links WHERE post_in IS NOT NULL OR post_out IS NOT NULL GROUP BY 1, 2) x GROUP BY 1) s ON s.node = n.node
+   WHERE NOT n.is_user;
+END $$;
+
+-- Whether the caches hold what the ledger alone says. It changes nothing. Asked in a transaction that is REPEATABLE READ it
+-- reads one moment of the ledger, and nobody waits for it. For each cache: how many rows it holds, how many are the same in
+-- the replay, how many the cache lacks, how many it has that the ledger does not say, and how many differ; then the counters.
+CREATE FUNCTION mench.compare() RETURNS TABLE (cache text, held bigint, same bigint, lacks bigint, extra bigint, differ bigint) LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM mench.replay();
+  RETURN QUERY SELECT 'users', count(u.id), count(*) FILTER (WHERE u.version = n.version AND u.creator = n.creator AND u.handle = n.handle AND (u.name, u.cover, u.bio) IS NOT DISTINCT FROM (n.name, n.cover, n.bio)),
+      count(*) FILTER (WHERE u.id IS NULL), count(*) FILTER (WHERE n.id IS NULL), count(*) FILTER (WHERE u.id = n.id AND NOT (u.version = n.version AND u.creator = n.creator AND u.handle = n.handle AND (u.name, u.cover, u.bio) IS NOT DISTINCT FROM (n.name, n.cover, n.bio)))
+    FROM mench.users u FULL JOIN now_users n ON n.id = u.id;
+  RETURN QUERY SELECT 'posts', count(p.id), count(*) FILTER (WHERE p.version = n.version AND p.creator = n.creator AND p.hashtag = n.hashtag AND p.body IS NOT DISTINCT FROM n.body),
+      count(*) FILTER (WHERE p.id IS NULL), count(*) FILTER (WHERE n.id IS NULL), count(*) FILTER (WHERE p.id = n.id AND NOT (p.version = n.version AND p.creator = n.creator AND p.hashtag = n.hashtag AND p.body IS NOT DISTINCT FROM n.body))
+    FROM mench.posts p FULL JOIN now_posts n ON n.id = p.id;
+  RETURN QUERY SELECT 'links', count(l.id), count(*) FILTER (WHERE (l.type, l.creator, l.user_in, l.user_out, l.post_in, l.post_out, l.num, l.value) IS NOT DISTINCT FROM (n.type, n.creator, n.user_in, n.user_out, n.post_in, n.post_out, n.num, n.value)),
+      count(*) FILTER (WHERE l.id IS NULL), count(*) FILTER (WHERE n.id IS NULL), count(*) FILTER (WHERE l.id = n.id AND (l.type, l.creator, l.user_in, l.user_out, l.post_in, l.post_out, l.num, l.value) IS DISTINCT FROM (n.type, n.creator, n.user_in, n.user_out, n.post_in, n.post_out, n.num, n.value))
+    FROM mench.links l FULL JOIN now_links n ON n.id = l.id;
+  RETURN QUERY SELECT 'counts of users', count(*), count(*) FILTER (WHERE u.stats = n.stats), 0::bigint, 0::bigint, count(*) FILTER (WHERE u.stats <> n.stats) FROM mench.users u JOIN now_users n ON n.id = u.id;
+  RETURN QUERY SELECT 'counts of posts', count(*), count(*) FILTER (WHERE p.stats = n.stats), 0::bigint, 0::bigint, count(*) FILTER (WHERE p.stats <> n.stats) FROM mench.posts p JOIN now_posts n ON n.id = p.id;
+END $$;
+
+-- Empty the three caches and fill them from the ledger alone. Nothing is written or read meanwhile.
 CREATE FUNCTION mench.rebuild() RETURNS bigint LANGUAGE plpgsql AS $$
-DECLARE c mench.chains; n bigint := 0;
 BEGIN
   PERFORM pg_advisory_xact_lock(64167);
-  PERFORM set_config('mench.bulk', 'on', true);
+  PERFORM mench.replay();
   TRUNCATE mench.users, mench.posts, mench.links;
-  FOR c IN SELECT * FROM mench.chains ORDER BY id LOOP PERFORM mench.project(c); n := n + 1; END LOOP;
-  PERFORM mench.recount();
-  PERFORM set_config('mench.bulk', 'off', true);
-  RETURN n;
+  INSERT INTO mench.users (id, version, creator, handle, name, cover, bio, stats) SELECT id, version, creator, handle, name, cover, bio, stats FROM now_users ORDER BY id;
+  INSERT INTO mench.posts (id, version, creator, hashtag, body, stats) SELECT id, version, creator, hashtag, body, stats FROM now_posts ORDER BY id;
+  INSERT INTO mench.links (id, type, creator, user_in, user_out, post_in, post_out, num, value) SELECT id, type, creator, user_in, user_out, post_in, post_out, num, value FROM now_links ORDER BY id;
+  RETURN (SELECT count(*) FROM mench.chains);
 END $$;
 
 -- ---------------------------------------------------------------------------
--- 6. THE SITE KEY
+-- 7. THE SITE KEY
 -- ---------------------------------------------------------------------------
 -- Not here. It signs sessions and sign-in codes, makes the fingerprint an import finds its records by, and locks the
 -- files of limited posts in the public file store; it protects no value on the ledger. It is the setting MENCH_SITE_KEY,

@@ -2505,6 +2505,19 @@ function servedFor(sid) {
   searchServed.set(id, made);
   return { sid: id, ...made };
 }
+// Whether the three caches hold what the ledger alone says (mench.compare, db/schema.sql), for an administrator: read at one
+// moment of the ledger on a connection of its own, so nobody waits for it; the answer is kept until it is asked for again
+const compared = { at: null, took: 0, rows: null, busy: null, error: '' };
+function caches(again = false) {
+  if (!compared.busy && (again || !compared.rows)) compared.busy = (async () => {
+    const t = Date.now(), client = await pool.connect();
+    try { await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ'); await client.query('SET LOCAL statement_timeout = 0');
+      const r = await client.query('SELECT * FROM mench.compare()'), [c] = (await client.query('SELECT count(*) AS n FROM mench.chains')).rows;
+      Object.assign(compared, { at: new Date().toISOString(), took: Date.now() - t, chains: Number(c.n), error: '', rows: r.rows.map(x => ({ cache: x.cache, held: Number(x.held), same: Number(x.same), lacks: Number(x.lacks), extra: Number(x.extra), differ: Number(x.differ) })) });
+      console.log('[ledger] the caches against the ledger alone, ' + compared.chains + ' chains in ' + Math.round(compared.took / 100) / 10 + ' s: ' + compared.rows.map(x => x.cache + ' ' + x.same + ' of ' + x.held + ' the same' + (x.lacks || x.extra || x.differ ? ', ' + x.lacks + ' lacking, ' + x.extra + ' too many, ' + x.differ + ' different' : '')).join('; '));
+    } catch (e) { compared.error = quiet(e); } finally { await client.query('ROLLBACK').catch(() => {}); client.release(); compared.busy = null; } })();
+  return { reading: !!compared.busy, at: compared.at, took: compared.took, chains: compared.chains, rows: compared.rows, error: compared.error || undefined };
+}
 const api = {
   async site(site) { return site; },
   async ledger() {
@@ -2532,6 +2545,7 @@ const api = {
   // A private value, and anything under the email and phone fields, is only ever reported as hidden, here as everywhere.
   async chains(site, me, arg) {
     if (!me || !isAdmin(me)) return { locked: true };
+    if (arg('compare')) return caches(arg('compare') === 'again');
     const N = Number, one = /^\d{1,18}$/, { words, perPage: PER } = await legend();
     const asked = k => String(arg(k) ?? '').replace(/\0/g, '').trim();       // what the address says for k, without the one byte the database cannot hold
     typeTree = await pub.types(q);
@@ -2653,10 +2667,9 @@ const api = {
     }
     const limited = await limitedOf(rows.map(r => r.post_in ?? r.post_out)), shut = r => hiddenValue(r) || limited.has(String(r.post_in ?? r.post_out));
     const bodies = rows.filter(r => shape(r) === 'post' && r.value && !shut(r)).map(r => r.value);
-    const [names, ps] = await Promise.all([lookup(bodies, [...uids]), pids.size ? q(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1)`, [[...pids]]) : []]);
-    const users = {}, posts = {}, types = {};
+    const names = await lookup([...bodies, ...[...pids].map(id => '#' + id)], [...uids]), users = {}, posts = {}, types = {}, gone = Object.fromEntries(names.was);      // gone: the last name of what was removed since, by its sign and its id
     for (const id of uids) { const u = names.un.get(N(id)); if (u) users[id] = [u.handle, u.name || '', u.cover || '']; }
-    for (const p of ps) posts[p.id] = p.hashtag;
+    for (const id of pids) { const tag = names.pn.get(N(id)); if (tag) posts[id] = tag; }
     for (const r of rows) {
       if (types[r.type]) continue;
       const t = typeTree.byId.get(N(r.type)), u = names.un.get(N(r.type));
@@ -2671,7 +2684,7 @@ const api = {
         value, cut: value !== undefined && r.value.length > CUT || undefined, hidden: hid || undefined, empty: r.empty && is !== 'void' && is !== 'link' || undefined,
         title: body ? body.title.slice(0, 200) : undefined, text: body ? body.text.slice(0, 280) : undefined };
     });
-    return offer({ rows: out, more, on, order, users, posts, types, tip: Math.max(N(String(beat.v).split('.')[0]) || 0, ...out.map(r => r.id)) });
+    return offer({ rows: out, more, on, order, users, posts, types, gone, tip: Math.max(N(String(beat.v).split('.')[0]) || 0, ...out.map(r => r.id)) });
   },
   // A site's home: the posts its domain user pinned, then what those posts lead to.
   // The network's own home (mench.com) also shows every open post that starts a sequence.
@@ -2957,7 +2970,7 @@ const api = {
     if (!p || (Number(p.creator) !== me.id && !me.admin && !(await tasks.adminOf(me, p)))) return null;      // its author, an administrator, or (a task) a member it names with _@: its admins
     const text = await bodyFor(p, me);
     if (text === null) return null;                                                // limited, and not this reader's to open: an administrator does not edit a limited post that is not theirs
-    return { id: Number(p.id), hashtag: p.hashtag, text: named(text, await lookup([text])).replace(/^\n+/, '') };
+    return { id: Number(p.id), hashtag: p.hashtag, text: named(text, { ...await lookup([text]), was: null }).replace(/^\n+/, '') };
   },
   // The same text for whoever may read the post. Not an answer to any request: the task engine asks, after it has settled
   // what this member may change of a task (their own _@ line on one nobody has taken, a date on one given to them).
@@ -2967,7 +2980,7 @@ const api = {
     if (!p || !(p.open || p.granted || Number(p.creator) === me.id)) return null;
     const text = await bodyFor(p, me);
     if (text === null) return null;
-    return { id: Number(p.id), hashtag: p.hashtag, text: named(text, await lookup([text])).replace(/^\n+/, '') };
+    return { id: Number(p.id), hashtag: p.hashtag, text: named(text, { ...await lookup([text]), was: null }).replace(/^\n+/, '') };
   },
   // The posts a member saved, newest save first.
   async saved(me, before) {
@@ -5664,7 +5677,7 @@ async function appColumn() {
 // Merging users (db/merge.js; Shervin, 14 December 2026): mench.project as db/schema.sql has it, set at every start. A ledger
 // that cannot be had now is asked again in a minute, and until then nothing is merged; one that holds chains of the merge's
 // shape from before is left as it is, and merging stays off.
-const { installMerge } = require('./db/merge');
+const { installMerge } = require('./db/merge'), schema = require('./db/keep');      // (schema.keep: the database's own functions and indexes, as db/schema.sql has them)
 async function mergeColumn() {
   try {
     const r = await applayer.as(0, () => installMerge(pool, line => console.log('[start] ' + line)));
@@ -5948,7 +5961,7 @@ async function start() {
     console.log('[start] ledger: ' + last.chains + ' chains, latest ' + last.id);
     await applayer.as(0, () => dropHash(pool, line => console.log('[start] ' + line)));      // once: no chain carries a hash (Shervin, 10 December). Not done: the start is tried again in a minute
     await appColumn();                                                 // every chain says the app it was written through (Shervin, 12 December): its column, once, and the write path
-    mergeColumn().catch(() => {});                                     // users can be merged (Shervin, 14 December): the write path that reads a merge, set beside the start (its first check reads the ledger's voids)
+    mergeColumn().then(() => applayer.as(0, () => schema.keep(pool, line => console.log('[start] ' + line)))).catch(e => console.error('[start] the database was not brought to db/schema.sql: ' + quiet(e)));                                     // users can be merged (Shervin, 14 December): the write path that reads a merge, set beside the start (its first check reads the ledger's voids)
     await q(ledgerView()).catch(e => console.error('[start] the mench.ledger view was not created: ' + e.message));
     await keys();
     console.log('[keys] the site key is ready');
@@ -6698,7 +6711,7 @@ async function connectAsk(req, site, me, word) {
 const browserExt = require('./apps/7722704')({ q, pool, pub, born, siteKey, reader, api, freeHandle, apiMay,
   keys: () => keys(),
   vault: { list: me => vaultList(me), act: (site, me, body) => vaultDo(site, me, body), entries: me => vaultEntries(me) },
-  enterApp: async () => applayer.enter(await appDir.find('ChromeExtension').catch(() => 0)),
+  enterApp: async () => applayer.enter(await appDir.find('ChromeExtension').catch(() => 0)), said: () => saidNow(),
   log: m => console.log(m), moved: () => { beat.at = 0; } });
 http.createServer(async (req, res) => {
   vitals.count(req, res);                                    // how many answers, and how many of them errors: for Test Cases and Background View
@@ -6825,7 +6838,7 @@ http.createServer(async (req, res) => {
     }
     // Mench for Chrome (apps/7722704.js): the extension as a zip, at its app's address, to install
     if (pool && req.method === 'GET' && url.toLowerCase() === (await pathOf('ChromeExtension')) + '/download') {
-      const z = browserExt.download(cameAt(req));
+      const z = await browserExt.download(cameAt(req));
       res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="' + z.name + '"', 'content-length': z.data.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
       return res.end(z.data);
     }

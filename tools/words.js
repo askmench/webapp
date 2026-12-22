@@ -44,7 +44,7 @@ const KEYFN = new Set(['Tx', 'Hx', 'Mx', 'Sx', 'W', 'H', 'L', 'D', 'word', 'pic'
   'relRow', 'card', 'keyAt', 'keyList', 'lgName', 'c', 'focus', 'scrollIntoView', 'execCommand', 'encodeURIComponent', 'decodeURIComponent', 'parse', 'stringify', 'assign', 'from', 'of', 'push', 'some', 'find', 'filter', 'map', 'forEach', 'open', 'close', 'removeChild', 'appendChild', 'insertBefore', 'prepend', 'after', 'before', 'route',
   'render', 'setTimeout', 'trim', 'digest', 'importKey', 'sign', 'require', 'postMessage', 'log', 'error', 'warn', 'info',
   'menuNode', 'menuKids', 'menuHolds', 'menuChoices', 'menuPairs', 'menuEntry', 'menuSay', 'menuOpts', 'menuHeads', 'menuCells']);      // (a menu on the ledger by the handle it was born with, and a choice of it by its key: start.js)
-const KEYTO = /^(className|href|src|type|id|value|cssText|display|method|htmlFor|rel|target|action|kind|mode|state|view|tab|key|by|dir|what|does|sort|order|transform|cells|height|width|left|top|right|bottom|position|overflow|opacity|visibility|transition|animation|background|color|font|cursor|handle|cover|icon|cls|url|path|verb|scope|accept|autocomplete|inputMode|enterKeyHint|role|lang|charset|encoding|credentials|cache|redirect|referrerPolicy|contentType|responseType|rootMargin|behavior|block|inline|capture|passive|once)$/;
+const KEYTO = /^(authorization|className|href|src|type|id|value|cssText|display|method|htmlFor|rel|target|action|kind|mode|state|view|tab|key|by|dir|what|does|sort|order|transform|cells|height|width|left|top|right|bottom|position|overflow|opacity|visibility|transition|animation|background|color|font|cursor|handle|cover|icon|cls|url|path|verb|scope|accept|autocomplete|inputMode|enterKeyHint|role|lang|charset|encoding|credentials|cache|redirect|referrerPolicy|contentType|responseType|rootMargin|behavior|block|inline|capture|passive|once)$/;
 // what a string is handed to when it is shown as it stands
 const SHOWFN = new Set(['empty', 'toast', 'sure', 'alert', 'confirm', 'prompt', 'note', 'fail']);
 const SHOWTO = /^(textContent|innerText|title|placeholder|alt|ariaLabel)$/;
@@ -74,7 +74,7 @@ const hasWords = s => /[A-Za-z]{2}/.test(s);
 const looks = t => { const s = t.replace(/\{\}/g, '').trim(); return hasWords(s) && !/^[A-Z0-9_]+$/.test(s) && !/[<>=\\{}\[\]|^~`]|:\/\/|^[\/.#@&?!*+-]|\.(js|css|png|svg|json|md|html)\b|^[a-z]+:[a-z]/.test(s) && (/^[A-Z][a-z]+$/.test(s) || (/\s/.test(s) && /[A-Z]/.test(s)) || (/\s/.test(s) && /[a-z][.!?…]$/.test(s))); };
 
 function plan(src, acorn, opt = {}) {
-  const ast = acorn.parse(src, { ecmaVersion: 'latest', preserveParens: true });
+  const ast = acorn.parse(src, { ecmaVersion: 'latest', preserveParens: true, sourceType: opt.module ? 'module' : 'script' });
   const partOf = words.parts(src), later = at => LATER.some(re => re.test(partOf(at)));
   const edits = [], holeState = new Map(), logic = new Set(), report = { html: 0, attr: 0, plain: 0, skipped: [], compared: [], loose: [], early: [] };
 
@@ -160,7 +160,7 @@ function plan(src, acorn, opt = {}) {
       if (!parts.length) return;
       if (call && !(parts[0].s === 0 && parts[parts.length - 1].e === text.length)) return report.skipped.push([top.start, 'marked by hand, with a value at its edge that is not part of the words: write it as Sx(\'\', "…", value)', text.replace(/\u0000/g, '{}')]);
       const said = textOf(parts, mode), lits = parts.filter(p => p.t === 'lit').map(p => text.slice(p.s, p.e)).join(' ');
-      if (!hasWords(said.replace(/\{\}/g, '').replace(/<\/?[a-z]+>/g, ''))) return;
+      if (!hasWords(said.replace(/\{\}/g, '').replace(/<\/?[a-z]+>/g, '')) || NEVER.has(said) || /^https?:\/\/\S+$/.test(said)) return;      // (a name, and an address given as an example, are the same in any words)
       if (/\{\}/.test(lits)) return report.skipped.push([top.start, 'the text itself holds {}', said]);
       if (mode !== 't' && unknownEntity(lits)) return report.skipped.push([top.start, 'an entity this tool does not know: ' + unknownEntity(lits), said]);
       const markup = mode !== 't' && parts.some(p => p.t === 'lit' && /<\/?[a-z]+>/.test(text.slice(p.s, p.e)));
@@ -375,7 +375,7 @@ function findAcorn() {
 function wrap(src, acorn = findAcorn(), opt = {}) {
   if (!acorn) throw new Error('the acorn parser is not installed here: run `npm install`, or set ACORN to where it is');
   const { edits, report } = plan(src, acorn, opt), code = words.fix(apply(src, edits));
-  acorn.parse(code, { ecmaVersion: 'latest' });
+  acorn.parse(code, { ecmaVersion: 'latest', sourceType: opt.module ? 'module' : 'script' });
   return { code, edits, report };
 }
 module.exports = { plan, apply, wrap, findAcorn, looks, reads };
@@ -383,8 +383,8 @@ module.exports = { plan, apply, wrap, findAcorn, looks, reads };
 if (require.main === module) {
   const root = path.join(__dirname, '..'), arg = process.argv[2] || '', only = process.argv[3] || '';
   const files = words.sources(root).filter(x => !only || x.file === only), lineOf = (src, at) => src.slice(0, at).split('\n').length;
-  const page = files.some(x => !x.server) ? pageparts.parts(root) : [];                // one part named, and the whole page is read: a part alone is no program
-  const sources = [...(page.length ? [{ file: 'the page', src: pageparts.code(root), server: false }] : []), ...files.filter(x => x.server)];
+  const page = files.some(x => !x.server && !x.alone) ? pageparts.parts(root) : [];                // one part named, and the whole page is read: a part alone is no program
+  const sources = [...(page.length ? [{ file: 'the page', src: pageparts.code(root), server: false }] : []), ...files.filter(x => x.server || x.alone)];
   const at$ = (file, src, at) => { const line = lineOf(src, at), w = file === 'the page' ? pageparts.where(line, root) : null; return w ? [w.file, w.line] : [file, line]; };
   if (arg === '--fix') {
     let put = 0;
@@ -395,7 +395,7 @@ if (require.main === module) {
   if (!acorn) { console.error('This tool reads the sources with the acorn parser, which is not installed here. Run `npm install` (it is a development package of this project), or set ACORN to where it is.'); process.exit(2); }
   let bare = 0;
   for (const { file, src, server } of sources) {
-    const { code, edits, report } = wrap(src, acorn, { server });
+    const { code, edits, report } = wrap(src, acorn, { server, module: /^extension\/(?!content)/.test(file) });
     if (arg === '--list') { for (const e of edits) console.log([...at$(file, src, e.at), e.kind, e.fn, e.sink, e.text].join('\t')); continue; }
     if (arg === '--loose') { for (const [at, sink, said] of report.loose) console.log([...at$(file, src, at), sink, said.replace(/\s+/g, ' ').slice(0, 160)].join('\t')); continue; }
     bare += edits.length;

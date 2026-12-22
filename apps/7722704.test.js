@@ -75,7 +75,8 @@ function unzip(buf) {
   class Say extends Error {}
   const kept = { 1: [{ id: '7', title: 'example.com', url: 'https://example.com', username: 'ada@example.com', password: 'one' }] };
   const born = { idOf: async (_, h) => ({ browserconnections: 50, webpages: 51, auto: 0 })[h.toLowerCase()] || 0 };
-  const b = ext({ q, pool: null, pub: { Say, INCLUDE: 4230, VOID: 44395 }, born, keys: async () => ({ index: Buffer.alloc(32, 7) }), siteKey: require('../sitekey'), reader: { enterWith() {} },
+  let said = {};
+  const b = ext({ q, said: async () => said, pool: null, pub: { Say, INCLUDE: 4230, VOID: 44395 }, born, keys: async () => ({ index: Buffer.alloc(32, 7) }), siteKey: require('../sitekey'), reader: { enterWith() {} },
     api: { search: async (site, t) => ({ users: [{ id: 9, handle: 'Found', name: 'Found ' + t, cover: '', bio: 'x\ny', posts: 2 }], posts: [] }) }, freeHandle: async () => 'X', apiMay: () => 0,
     vault: { list: async me => { if (me.id !== 1) throw new Say('The vault is for members who hold the superpower of Ideation'); return { ok: true, total: 1, rows: [] }; }, entries: async me => kept[me.id] || [], act: async () => ({ ok: true, password: 'one' }) } });
   const call = (method, url, { body, cookie, bearer, fetchSite } = {}) => new Promise(resolve => {
@@ -103,6 +104,19 @@ function unzip(buf) {
     const { newer } = await import('data:text/javascript,' + encodeURIComponent(src));
     assert.ok(newer('1.0.10', '1.0.9')); assert.ok(newer('1.1', '1.0.9')); assert.ok(!newer('1.0.0', '1.0.0')); assert.ok(!newer('', '1.0.0')); assert.ok(!newer('1.0.0', '1.0.1'));
   });
+  await test('every text of its windows is a source on the ledger, and what the ledger calls it goes out with the version and the download', async () => {
+    const h = require('../words').handleOf, here = { [h('Save to Mench')]: 'Keep in Mench', [h('Snap this page to Mench')]: 'Snap it' };
+    said = { ...here, SayOpenTheChat: 'a text of the site, not of the extension' }; require('../say').told(said);
+    const v = await call('GET', '/api/ext/version'); assert.deepStrictEqual(v.data.words, here);
+    const back = unzip((await b.download('https://atlascamp.org')).data), read = name => JSON.parse(back.find(f => f.name === 'mench-for-chrome/' + name).data);
+    assert.deepStrictEqual(read('words.json'), v.data.words); assert.deepStrictEqual(read('defaults.json'), { server: 'https://atlascamp.org' });
+    assert.strictEqual(read('manifest.json').commands.snap.description, 'Snap it'); assert.ok(read('manifest.json').description.length <= 132); assert.strictEqual(back.filter(f => /manifest\.json$/.test(f.name)).length, 1);
+    said = {}; require('../say').told({});
+    // what words.js says: the ledger's words where it has others, a value as it is given, and the words made safe inside HTML
+    global.chrome = { storage: { local: { get: async () => ({ latest: { words: { SayA: 'Now <b>{}</b> of {}' } } }) } }, runtime: { getURL: x => x } };
+    const w = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(path.join(EXT, 'words.js'), 'utf8'))); await w.ready(); delete global.chrome;
+    assert.deepStrictEqual([w.Tx('SayA', 'Was {}', 1, 2), w.Hx('SayA', 'Was {}', '<i>1</i>', 2), w.Mx('SayA', 'Was {}', 1, 2), w.Tx('SayB', 'Was {}', 1), w.Hx('SayB', 'It\'s {}')], ['Now <b>1</b> of 2', 'Now &lt;b&gt;<i>1</i>&lt;/b&gt; of 2', 'Now <b>1</b> of 2', 'Was 1', 'It&#39;s ']);
+  });
   await test('Save to my context: the extension opens the site with what would be kept after the #, and sends nothing itself', async () => {
     const shared = fs.readFileSync(path.join(EXT, 'shared.js'), 'utf8'), src = shared.slice(shared.indexOf('export function keepAddress'), shared.indexOf('export async function server'));
     const { keepAddress } = await import('data:text/javascript,' + encodeURIComponent(src));
@@ -111,8 +125,8 @@ function unzip(buf) {
     const k = JSON.parse(decodeURIComponent(a.split('#keep=')[1]));
     assert.deepStrictEqual([k.u, k.t, k.d, k.s.length], ['https://example.com/a?b=1#c', 'A title', 'About it', 9000]);
     assert.deepStrictEqual(JSON.parse(decodeURIComponent(keepAddress('https://x.test', {}).split('#keep=')[1])), { u: '', t: '', s: '', d: '' });
-    const bg = fs.readFileSync(path.join(EXT, 'background.js'), 'utf8'), keep = bg.slice(bg.indexOf('async function keep(tab'), bg.indexOf('chrome.runtime.onInstalled.addListener'));
-    assert.ok(/id: 'keep', title: 'Save to my context on Mench', contexts: \['page', 'selection'\]/.test(bg) && /info\.menuItemId === 'keep'\) keep\(tab, info\.selectionText \|\| ''\)/.test(bg) && /case 'keep': return keep\(await chrome\.tabs\.get\(msg\.tab\)\)/.test(bg));
+    const bg = fs.readFileSync(path.join(EXT, 'background.js'), 'utf8'), keep = bg.slice(bg.indexOf('async function keep(tab'), bg.indexOf('async function menus()'));
+    assert.ok(/id: 'keep', title: Tx\('\w+', "Save to my context on Mench"\), contexts: \['page', 'selection'\]/.test(bg) && /info\.menuItemId === 'keep'\) keep\(tab, info\.selectionText \|\| ''\)/.test(bg) && /case 'keep': return keep\(await chrome\.tabs\.get\(msg\.tab\)\)/.test(bg));
     assert.ok(/chrome\.tabs\.create\(\{ url: keepAddress\(await server\(\)/.test(keep) && !/api\(|fetch\(/.test(keep), 'saving sends nothing to Mench by itself: it opens a tab the member reads');
     assert.ok(/\^https\?:/.test(keep), 'only a web page is saved');
     assert.ok(/id="keep"/.test(fs.readFileSync(path.join(EXT, 'popup.js'), 'utf8')));

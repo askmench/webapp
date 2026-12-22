@@ -31,8 +31,8 @@
   }
   // What came with a batch is kept, so a chain can be drawn again when it is opened.
   function lgKeep(r, start) {
-    if (start) { lg.rows.clear(); lg.users = {}; lg.posts = {}; lg.types = {}; lg.tip = 0; lg.out = (r.on || {}).not || []; }
-    Object.assign(lg.users, r.users); Object.assign(lg.posts, r.posts); Object.assign(lg.types, r.types);
+    if (start) { lg.rows.clear(); lg.users = {}; lg.posts = {}; lg.types = {}; lg.gone = {}; lg.tip = 0; lg.out = (r.on || {}).not || []; }
+    Object.assign(lg.users, r.users); Object.assign(lg.posts, r.posts); Object.assign(lg.types, r.types); Object.assign(lg.gone, r.gone || {});
     for (const k of ['fields', 'nodes', 'kinds', 'sites', 'lists']) if (r[k]) lg[k] = r[k];
     for (const row of r.rows) lg.rows.set(row.id, row);
     if (r.tip > lg.tip) lg.tip = r.tip;
@@ -40,8 +40,8 @@
   // A field of a chain as the ledger has it: its name, and its icon. A field the ledger does not list is not shown.
   const lgField = key => lg.fields.find(f => f.key === key), lgName = key => (lgField(key) || {}).name || key;
   const lgTime = us => new Date(Number(String(us).slice(0, -3) || 0));
-  const lgUser = id => { const u = lg.users[id]; return u ? '<a class="at" href="/@' + esc(u[0]) + '">@' + esc(u[0]) + '</a>' : '<span class="gone" title="' + Hx('SayThisUserIsNoLongerOnTheLedger', "This user is no longer on the ledger") + '">@' + esc(id) + '</span>'; };
-  const lgPost = id => { const h = lg.posts[id]; return h ? '<a class="tag" href="/' + esc(h) + '">#' + esc(h) + '</a>' : '<span class="gone" title="' + Hx('SayThisPostWasRemoved', "This post was removed") + '">#' + esc(id) + '</span>'; };
+  const lgUser = id => { const u = lg.users[id]; return u ? '<a class="at" href="/@' + esc(u[0]) + '">@' + esc(u[0]) + '</a>' : '<span class="gone" title="' + Hx('SayThisUserIsNoLongerOnTheLedger', "This user is no longer on the ledger") + '">@' + esc(lg.gone['@' + id] || id) + '</span>'; };
+  const lgPost = id => { const h = lg.posts[id]; return h ? '<a class="tag" href="/' + esc(h) + '">#' + esc(h) + '</a>' : '<span class="gone" title="' + Hx('SayThisPostWasRemoved', "This post was removed") + '">#' + esc(lg.gone['#' + id] || id) + '</span>'; };
   const lgChain = id => '<a class="cid" href="' + urlOf('ledger') + '/' + esc(id) + '">' + esc(id) + '</a>';
   // A user chain holds a handle, a picture, a name and a bio, one to a line.
   const lgProfile = r => { const l = String(r.value || '').split('\n'), u = lg.users[r.ui] || [];

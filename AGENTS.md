@@ -48,7 +48,7 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | `pageparts.js` | Joins the parts into `/app.js` as a browser asks for it. `node pageparts.js <line>` says which part a line of `/app.js` is in; `node pageparts.js <name>` finds a name. |
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
 | `engine/mench.js` | The protocol engine, with no dependencies: the grammar of `#` and `@` references, publishing, the gates. |
-| `db/` | The schema (`schema.sql`) and the scripts that bring an older ledger up to it. |
+| `db/` | The schema (`schema.sql`), what keeps a database to it at each start (`keep.js`), and the scripts that bring an older ledger up to it. |
 | `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its user was merged into another (`node tools/appid.js <old id> <new id>`). |
 | `docs/` | The rules, and the index of working notes. |
 | `genie/` | A separate small service with its own `package.json`. Not part of `npm test`. |

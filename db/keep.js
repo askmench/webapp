@@ -1,0 +1,27 @@
+// @ts-check
+// The database, kept as db/schema.sql has it: its own functions, and its indexes. What Mench is, in full: https://mench.com/about
+//
+// schema.sql says what a Mench database is, and a new one is made from it. One made before a function was changed, or an
+// index added, is brought to it here at the server's start: a function whose words differ is set again, and an index that is
+// not there is made while the site goes on reading and writing. No chain, and no row of a cache, is touched.
+'use strict';
+const fs = require('fs'), path = require('path');
+const SCHEMA = path.join(__dirname, 'schema.sql');
+
+/** The functions and the indexes schema.sql makes. (mench.words, written between $f$ and not $$, is left as it stands: two indexes are made of it, and would no longer be right.) */
+function parts(text = fs.readFileSync(SCHEMA, 'utf8')) {
+  const functions = [...text.matchAll(/^CREATE (FUNCTION mench\.(\w+)\([^;]*?\bAS \$\$)([\s\S]*?)\$\$;/gm)].map(m => ({ name: m[2], body: m[3], sql: 'CREATE OR REPLACE ' + m[1] + m[3] + '$$' }));
+  const indexes = [...text.replace(/--[^\n]*/g, '').matchAll(/^\s*CREATE (UNIQUE )?INDEX (\w+)([^;]*);/gm)].map(m => ({ name: m[2], sql: 'CREATE ' + (m[1] || '') + 'INDEX CONCURRENTLY IF NOT EXISTS ' + m[2] + m[3].replace(/\s+/g, ' ') }));
+  return { functions, indexes };
+}
+/** @param {any} pool @param {(line: string) => void} [log] @returns {Promise<{ functions: string[], indexes: string[] }>} what was set and what was made */
+async function keep(pool, log = () => {}) {
+  const q = async (/** @type {string} */ sql) => (await pool.query(sql)).rows, want = parts(), done = { functions: /** @type {string[]} */ ([]), indexes: /** @type {string[]} */ ([]) };
+  const now = new Map((await q(`SELECT p.proname AS name, p.prosrc AS body FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'mench'`)).map((/** @type {any} */ r) => [r.name, r.body]));
+  for (const f of want.functions) if (now.get(f.name) !== f.body) { await q(f.sql); done.functions.push(f.name); }
+  if (done.functions.length) log('the database\'s own functions are as db/schema.sql has them: ' + done.functions.join(', ') + ' set again');
+  const held = new Set((await q(`SELECT c.relname AS name FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mench' AND i.indisvalid`)).map((/** @type {any} */ r) => r.name));
+  for (const i of want.indexes) if (!held.has(i.name)) { try { await q(i.sql); done.indexes.push(i.name); log('the index ' + i.name + ' was made'); } catch (e) { log('the index ' + i.name + ' was not made: ' + String(e && /** @type {any} */ (e).message).slice(0, 200)); } }
+  return done;
+}
+module.exports = { keep, parts };

@@ -10,6 +10,7 @@
 //   connecting    Connect opens the app's page on Mench with a word made here (?pair=); the member says yes there, and the
 //                 page hands this browser its key through the extension's script on that page, with the same word.
 import { api, account, server, siteOf, fit, strongPassword, newer, keepAddress, VERSION, Refused } from './shared.js';
+import { Tx, ready } from './words.js';
 
 const LIST_FOR = 60000, PENDING_FOR = 180000, PAIR_FOR = 600000;
 let list = null;                       // { at, rows, open, why }
@@ -17,14 +18,15 @@ const pending = new Map();             // tab id → what was typed there and wh
 
 // ---- a newer version on offer ----
 // Installed from the zip, the extension does not update itself: the site says which version it hands out now
-// (/api/ext/version), and the popup says so when that one is newer than this one.
+// (/api/ext/version), and the popup says so when that one is newer than this one. With it come the texts the ledger calls
+// something else by now (words.js).
 const LATEST_FOR = 6 * 3600000;
 async function latest(fresh = false) {
   const { latest: had } = await chrome.storage.local.get('latest');
-  if (!fresh && had && Date.now() - had.at < LATEST_FOR) return had.version;
+  if (!fresh && had && had.words && Date.now() - had.at < LATEST_FOR) return had.version;
   try {
     const r = await fetch((await server()) + '/api/ext/version', { credentials: 'omit', cache: 'no-store' }), d = await r.json();
-    if (d && d.version) { await chrome.storage.local.set({ latest: { version: String(d.version), at: Date.now() } }); return String(d.version); }
+    if (d && d.version) { await chrome.storage.local.set({ latest: { version: String(d.version), words: d.words || {}, at: Date.now() } }); await menus(); return String(d.version); }
   } catch (e) { /* not reached: asked again next time */ }
   return had ? had.version : '';
 }
@@ -60,7 +62,7 @@ chrome.tabs.onRemoved.addListener(tabId => pending.delete(tabId));
 
 // ---- Snap: the page in front, read in a page of the extension's own ----
 async function snap(tab) {
-  if (!tab || !/^https?:/.test(tab.url || '')) return { ok: false, error: 'Only a web page can be snapped.' };
+  if (!tab || !/^https?:/.test(tab.url || '')) return { ok: false, error: Tx('SayOnlyAWebPageCanBeSnapped1tbu', "Only a web page can be snapped.") };
   await chrome.tabs.create({ url: chrome.runtime.getURL('snap.html') + '?tab=' + tab.id, index: tab.index + 1, openerTabId: tab.id });
   return { ok: true };
 }
@@ -69,7 +71,7 @@ async function snap(tab) {
 // itself. Nothing is sent to Mench from here: a tab opens on Mench with it after the #, and the member reads the post
 // in the writing window there. A page Chrome lets no script into is saved by its title, or by what the menu handed over.
 async function keep(tab, selected = '') {
-  if (!tab || !/^https?:/.test(tab.url || '')) return { ok: false, error: 'Only a web page can be saved.' };
+  if (!tab || !/^https?:/.test(tab.url || '')) return { ok: false, error: Tx('SayOnlyAWebPageCanBeSaved9ved', "Only a web page can be saved.") };
   let page = { selection: '', description: '' };
   try {
     const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => ({ selection: String(getSelection() || '').slice(0, 9000),
@@ -79,12 +81,14 @@ async function keep(tab, selected = '') {
   await chrome.tabs.create({ url: keepAddress(await server(), { url: tab.url, title: tab.title || '', text: page.selection || selected || '', description: page.description || '' }), index: tab.index + 1, openerTabId: tab.id });
   return { ok: true };
 }
-chrome.runtime.onInstalled.addListener(() => {
+async function menus() {
+  await ready();
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: 'snap', title: 'Snap this page to Mench', contexts: ['page', 'selection', 'link', 'image'] });
-    chrome.contextMenus.create({ id: 'keep', title: 'Save to my context on Mench', contexts: ['page', 'selection'] });
+    chrome.contextMenus.create({ id: 'snap', title: Tx('SaySnapThisPageToMench0dzk', "Snap this page to Mench"), contexts: ['page', 'selection', 'link', 'image'] });
+    chrome.contextMenus.create({ id: 'keep', title: Tx('SaySaveToMyContextOnMench4hei', "Save to my context on Mench"), contexts: ['page', 'selection'] });
   });
-});
+}
+chrome.runtime.onInstalled.addListener(() => { menus(); });
 chrome.contextMenus.onClicked.addListener((info, tab) => { if (info.menuItemId === 'snap') snap(tab); else if (info.menuItemId === 'keep') keep(tab, info.selectionText || ''); });
 chrome.commands.onCommand.addListener(async command => { if (command === 'snap') { const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }); snap(tab); } });
 
@@ -98,9 +102,9 @@ async function connect(tabId) {
 }
 async function paired(msg, sender) {
   const base = await server(), { pair } = await chrome.storage.session.get('pair');
-  if (!sender.origin || sender.origin !== base) return { ok: false, error: 'This page is not the Mench this browser connects to.' };
-  if (!pair || pair.word !== msg.nonce || Date.now() - pair.at > PAIR_FOR) return { ok: false, error: 'This request to connect has run out. Open Mench for Chrome and press Connect again.' };
-  if (!/^menchx_[A-Za-z0-9_-]{43}$/.test(String(msg.token || ''))) return { ok: false, error: 'That is not a key Mench makes.' };
+  if (!sender.origin || sender.origin !== base) return { ok: false, error: Tx('SayThisPageIsNotTheMenchThisBrowserConnectsTo513d', "This page is not the Mench this browser connects to.") };
+  if (!pair || pair.word !== msg.nonce || Date.now() - pair.at > PAIR_FOR) return { ok: false, error: Tx('SayThisRequestToConnectHasRunOutOpenMenchForChr097g', "This request to connect has run out. Open Mench for Chrome and press Connect again.") };
+  if (!/^menchx_[A-Za-z0-9_-]{43}$/.test(String(msg.token || ''))) return { ok: false, error: Tx('SayThatIsNotAKeyMenchMakes3fwt', "That is not a key Mench makes.") };
   await chrome.storage.session.remove('pair');
   await chrome.storage.local.set({ token: msg.token, member: msg.member || null });
   list = null;
@@ -141,7 +145,7 @@ async function pendingFor(sender) {
 }
 async function answer(msg, sender) {
   const tabId = sender.tab && sender.tab.id, item = tabId ? pending.get(tabId) : null;
-  if (!item) return { ok: false, error: 'That has run out.' };
+  if (!item) return { ok: false, error: Tx('SayThatHasRunOut58t6', "That has run out.") };
   pending.delete(tabId);
   if (msg.choice === 'never') { const s = siteOf(item.url), { never = [] } = await chrome.storage.local.get('never'); if (s && !never.includes(s.base)) await chrome.storage.local.set({ never: [...never, s.base].slice(-500) }); return { ok: true }; }
   if (msg.choice !== 'save' && msg.choice !== 'update') return { ok: true };
@@ -157,8 +161,8 @@ async function answer(msg, sender) {
 // ---- a password, handed to the page it is for ----
 async function reveal(id, address) {
   const c = await credentials(), row = c.rows.find(r => r.id === String(id));
-  if (!row) throw new Refused('That credential is not in your vault.', 404);
-  if (address !== undefined && !fit(row, address)) throw new Refused('That credential is for another site.', 403);
+  if (!row) throw new Refused(Tx('SayThatCredentialIsNotInYourVault6x4i', "That credential is not in your vault."), 404);
+  if (address !== undefined && !fit(row, address)) throw new Refused(Tx('SayThatCredentialIsForAnotherSite8obc', "That credential is for another site."), 403);
   const r = await api('/api/ext/vault', { method: 'POST', body: { reveal: row.id } });
   return { username: row.username || '', password: r.password || '' };
 }
@@ -166,8 +170,10 @@ async function reveal(id, address) {
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const fromExtension = sender.id === chrome.runtime.id && (sender.url || '').startsWith(chrome.runtime.getURL(''));
   const work = async () => {
+    const words = await ready();
     switch (msg && msg.type) {
       // from the script in a site
+      case 'words': return words;
       case 'matches': {
         const at = sender.url || (sender.tab && sender.tab.url) || '', c = await credentials();
         return { connected: !!c.connected, open: !!c.open, never: await neverFor(at), rows: c.open ? matchesFor(c.rows, at).slice(0, 12).map(plain) : [] };
