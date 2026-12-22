@@ -32,7 +32,7 @@ function world({ rows = [], seen = 0, firsts = {} }) {
   });
   await test('what is asked of the ledger: a reply that also names them is one line, and whoever does a task is told of its comments', async () => {
     const w = world({ rows: [] }); await w.list(null, me); const sql = asked[0];
-    assert.ok(/WHERE NOT EXISTS \(SELECT 1 FROM answered an WHERE an\.post = n\.post\)/.test(sql)); assert.ok(/UNION SELECT l\.id, l\.post_in, r\.creator, l\.post_out FROM mench\.links g/.test(sql)); assert.ok(/'closed'/.test(sql));
+    assert.ok(/WHERE NOT \(EXISTS \(SELECT 1 FROM answered an WHERE an\.post = n\.post\) OR EXISTS \(SELECT 1 FROM mench\.links nx/.test(sql)); assert.ok(/UNION SELECT l\.id, l\.post_in, r\.creator, l\.post_out FROM mench\.links g/.test(sql)); assert.ok(/'closed'/.test(sql));
     for (const m of require('../given').TYPES()) assert.ok(sql.includes(String(m)), 'both marks that give a task');
   });
   console.log(process.exitCode ? 'notifications: some tests failed' : 'notifications: ' + passed + ' tests passed');

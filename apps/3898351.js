@@ -102,8 +102,10 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         SELECT n.id, CASE WHEN EXISTS (SELECT 1 FROM msgs WHERE msgs.id = n.post) THEN 'message'
           WHEN n.given AND ${isTask('n.post')} THEN 'task' ELSE 'mention' END AS kind,
           n.by, n.post, NULL::bigint AS mine, (SELECT who FROM msgs WHERE msgs.id = n.post) AS who, NULL::bigint AS ws, NULL::bigint AS n FROM named n
-          -- a reply that also names them (every answer of an AI names who asked it) is told once, as the reply it is
-          WHERE NOT EXISTS (SELECT 1 FROM answered an WHERE an.post = n.post) OR EXISTS (SELECT 1 FROM msgs WHERE msgs.id = n.post) OR (n.given AND ${isTask('n.post')})
+          -- a reply that also names them (every answer of an AI names who asked it) is told once, as the reply it is; and so are the
+          -- ideas such an answer leads on to, each a note of its own that names them too
+          WHERE NOT (EXISTS (SELECT 1 FROM answered an WHERE an.post = n.post) OR EXISTS (SELECT 1 FROM mench.links nx JOIN answered an ON an.post = nx.post_in AND an.by = n.by
+            WHERE nx.post_out = n.post AND nx.type = ${P(16)} AND nx.user_in IS NULL AND nx.user_out IS NULL)) OR EXISTS (SELECT 1 FROM msgs WHERE msgs.id = n.post) OR (n.given AND ${isTask('n.post')})
         UNION ALL SELECT a.id, 'reply', a.by, a.post, a.mine, NULL, NULL, NULL FROM answered a WHERE NOT EXISTS (SELECT 1 FROM msgs WHERE msgs.id = a.post)      -- an answer inside a chat is told as the message it is, once
         UNION ALL SELECT f.id, 'follow', f.by, NULL, NULL, NULL, NULL, NULL FROM followed f
         UNION ALL SELECT cl.id, 'closed', cl.by, cl.post, NULL, NULL, cl.state, NULL FROM closed cl
