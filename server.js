@@ -2516,18 +2516,18 @@ function servedFor(sid) {
   searchServed.set(id, made);
   return { sid: id, ...made };
 }
-// Whether the three caches hold what the ledger alone says (mench.compare, db/schema.sql), for an administrator: read at one
-// moment of the ledger on a connection of its own, so nobody waits for it; the answer is kept until it is asked for again
-const compared = { at: null, took: 0, rows: null, busy: null, error: '' };
-function caches(again = false) {
-  if (!compared.busy && (again || !compared.rows)) compared.busy = (async () => {
+// Two readings of the whole ledger, for an administrator (db/measure.js): `compare` and `measure`. Made on a connection of
+// its own with no time limit; what it said is kept until it is asked for again.
+const measures = require('./db/measure'), measured = {};
+function measureOf(name, again = false) {
+  const m = measured[name] || (measured[name] = { at: null, took: 0, said: null, busy: null, error: '' });
+  if (!m.busy && (again || !m.said)) m.busy = (async () => {
     const t = Date.now(), client = await pool.connect();
-    try { await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ'); await client.query('SET LOCAL statement_timeout = 0');
-      const r = await client.query('SELECT * FROM mench.compare()'), [c] = (await client.query('SELECT count(*) AS n FROM mench.chains')).rows;
-      Object.assign(compared, { at: new Date().toISOString(), took: Date.now() - t, chains: Number(c.n), error: '', rows: r.rows.map(x => ({ cache: x.cache, held: Number(x.held), same: Number(x.same), lacks: Number(x.lacks), extra: Number(x.extra), differ: Number(x.differ) })) });
-      console.log('[ledger] the caches against the ledger alone, ' + compared.chains + ' chains in ' + Math.round(compared.took / 100) / 10 + ' s: ' + compared.rows.map(x => x.cache + ' ' + x.same + ' of ' + x.held + ' the same' + (x.lacks || x.extra || x.differ ? ', ' + x.lacks + ' lacking, ' + x.extra + ' too many, ' + x.differ + ' different' : '')).join('; '));
-    } catch (e) { compared.error = quiet(e); } finally { await client.query('ROLLBACK').catch(() => {}); client.release(); compared.busy = null; } })();
-  return { reading: !!compared.busy, at: compared.at, took: compared.took, chains: compared.chains, rows: compared.rows, error: compared.error || undefined };
+    try { await client.query('SET statement_timeout = 0'); const said = await measures[name](async (sql, args) => (await client.query(sql, args)).rows);
+      Object.assign(m, { at: new Date().toISOString(), took: Date.now() - t, said, error: '' });
+      console.log('[ledger] ' + name + ' in ' + Math.round(m.took / 1000) + ' s' + (name === 'compare' ? ', ' + said.chains + ' chains: ' + said.rows.map(x => x.cache + ' ' + x.same + ' of ' + x.held + ' the same' + (x.lacks || x.extra || x.differ ? ', ' + x.lacks + ' lacking, ' + x.extra + ' too many, ' + x.differ + ' different' : '')).join('; ') : ''));
+    } catch (e) { m.error = quiet(e); } finally { await client.query('RESET statement_timeout').catch(() => {}); client.release(); m.busy = null; } })();
+  return { reading: !!m.busy, at: m.at, took: m.took, ...m.said, error: m.error || undefined };
 }
 const api = {
   async site(site) { return site; },
@@ -2556,7 +2556,7 @@ const api = {
   // A private value, and anything under the email and phone fields, is only ever reported as hidden, here as everywhere.
   async chains(site, me, arg) {
     if (!me || !isAdmin(me)) return { locked: true };
-    if (arg('compare')) return caches(arg('compare') === 'again');
+    for (const what of Object.keys(measures)) if (arg(what)) return measureOf(what, arg(what) === 'again');
     const N = Number, one = /^\d{1,18}$/, { words, perPage: PER } = await legend();
     const asked = k => String(arg(k) ?? '').replace(/\0/g, '').trim();       // what the address says for k, without the one byte the database cannot hold
     typeTree = await pub.types(q);
