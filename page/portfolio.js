@@ -53,7 +53,8 @@
     if (s.src && !x.src.includes(s.src)) return false;
     // active in its PMS, and listed on its channels: the two switches a PMS keeps on a listing (Shervin, 9 December, 11:49 pm). One the PMS did not say counts as off
     // one filter for both (Shervin, 13 December 2026, 7:39 pm): "active-listed", "active-unlisted", "inactive-listed" or "inactive-unlisted"
-    if (s.pms && s.pms !== pfPms(x)) return false;
+    // what its PMS has deleted is shown only where it is asked for (22 December 2026)
+    if (s.pms ? s.pms !== pfPms(x) : !!x.gone) return false;
     if (s.tag && !pfListHas(x, s.tag)) return false;
     const q = s.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (q.length) { const hay = [x.t, x.full, x.where, x.ptype, x.parent && x.parent.t, ...x.tags, ...x.ch].join(' ').toLowerCase(); if (!q.every(w => hay.includes(w))) return false; }
@@ -63,7 +64,7 @@
      at a time, and it shows what it is set to. Where they do not all fit the line is moved left and right. A filter that
      narrows anything stands out. `options`: [value, words, how many]; `base`: the value that narrows nothing. */
   // where a listing stands with its PMS's two switches, active and listed: one of four. One the PMS did not say counts as off
-  const pfPms = x => (x.active === true ? 'active' : 'inactive') + '-' + (x.listed === true ? 'listed' : 'unlisted');
+  const pfPms = x => x.gone ? 'deleted' : (x.active === true ? 'active' : 'inactive') + '-' + (x.listed === true ? 'listed' : 'unlisted');
   const pfPill = (attr, name, options, now, base = '') => '<label class="fpill' + (now !== base ? ' on' : '') + '"><span>' + name + '</span><select ' + attr + ' aria-label="' + name + '">'
     + options.map(([v, label, count]) => '<option value="' + esc(v) + '"' + (v === now ? ' selected' : '') + '>' + label + (count !== undefined ? ' (' + n(count) + ')' : '') + '</option>').join('') + '</select></label>';
   function pfListChips() {
@@ -81,29 +82,31 @@
       + pfPill('data-pflsel="genie"', esc(menuSay('ListingsFilters', 'genie')), menuPairs('ListingsGenieStatus', { on: by(x => !!x.genie), off: by(x => !x.genie) }), s.genie)
       + pfPill('data-pflsel="type"', esc(menuSay('ListingsFilters', 'type')), menuPairs('ListingsUnitType', { main: by(x => x.type !== 'sub'), single: by(x => x.type === 'single'), multi: by(x => x.type === 'multi'), sub: by(x => x.type === 'sub') }), s.type, 'main')
       + (srcs.length ? pfPill('data-pflsel="src"', esc(menuSay('ListingsFilters', 'src')), [['', Hx('SayAllSources', "All sources")], ...srcs.map(c => [c, esc(c), by(x => x.src.includes(c))])], s.src) : '')
-      + pfPill('data-pflsel="pms"', esc(menuSay('ListingsFilters', 'pms')), menuPairs('ListingsInThePMS', { 'active-listed': by(x => pfPms(x) === 'active-listed'), 'active-unlisted': by(x => pfPms(x) === 'active-unlisted'), 'inactive-listed': by(x => pfPms(x) === 'inactive-listed'), 'inactive-unlisted': by(x => pfPms(x) === 'inactive-unlisted') }), s.pms)
+      + pfPill('data-pflsel="pms"', esc(menuSay('ListingsFilters', 'pms')), menuPairs('ListingsInThePMS', { 'active-listed': by(x => pfPms(x) === 'active-listed'), 'active-unlisted': by(x => pfPms(x) === 'active-unlisted'), 'inactive-listed': by(x => pfPms(x) === 'inactive-listed'), 'inactive-unlisted': by(x => pfPms(x) === 'inactive-unlisted'), deleted: by(x => pfPms(x) === 'deleted') }), s.pms)
       + (set ? '<button type="button" class="pfchip clear" data-pflclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
   }
+  // a record its PMS no longer has, with the day that was found
+  const pfGone = day => day && day !== '-' ? Tx('SayDeletedInThePMS8ogl', "Deleted in the PMS, {}", pfDay(day, true)) : Tx('SayDeletedInThePMS2zr6', "Deleted in the PMS");
   function pfListRow(x) {
     const g = x.genie, via = g && g.via, meta = [x.where, [x.beds !== null ? Tx('SayBd3l67', "{} bd", x.beds) : '', x.baths !== null ? Tx('SayBa0gvp', "{} ba", x.baths) : '', x.guests !== null ? Tx('SayGuests4wwl', "{} guests", x.guests) : ''].filter(Boolean).join(' · '), x.price !== null ? Tx('SayANight0z88', "{} a night", pfMoney(x.price, x.cur)) : ''].filter(Boolean);
     const kind = x.type === 'multi' ? '<span class="pfkind">' + icon('building') + Hx('SayMultiUnitUnits7ohd', "Multi-unit · {} units", n(x.units)) + '</span>' : x.type === 'sub' && x.parent ? '<span class="pfkind">' + icon('door-open') + Hx('SayUnitOf2cb5', "Unit of {}", esc(x.parent.t)) + '</span>' : '';
-    const pms = (x.active === false ? '<span class="pfdot off">' + Hx('SayInactiveInThePMS6syx', "Inactive in the PMS") + '</span>' : '') + (x.listed === false ? '<span class="pfdot off">' + Hx('SayUnlisted', "Unlisted") + '</span>' : '');
+    const pms = x.gone ? '<span class="pfdot off">' + pfGone(x.gone) + '</span>' : (x.active === false ? '<span class="pfdot off">' + Hx('SayInactiveInThePMS6syx', "Inactive in the PMS") + '</span>' : '') + (x.listed === false ? '<span class="pfdot off">' + Hx('SayUnlisted', "Unlisted") + '</span>' : '');
     const say = g ? (via ? Tx('SayGenieIsOnThroughItsMultiUnit5u7w', "Genie is on through its multi-unit") : Tx('SayGenieIsOn22zq', "Genie is on{}", g.by ? Tx('SayTurnedOnBy79af', ", turned on by @{}", g.by.handle) : '')) : Tx('SayGenieIsOff', "Genie is off");
     return '<li class="pfl' + (g ? ' on' : '') + '" data-pfone="' + esc(x.h) + '">' + pfPic(x.pic, 'pfpic')
       + '<div class="pfm"><a class="pft" href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a>' + (x.full ? '<small class="pffull">' + esc(x.full) + '</small>' : '')
       + '<p class="pfmeta">' + meta.map(m => '<span>' + esc(m) + '</span>').join('') + kind + pms + '</p>'
       + (x.tags.length || x.ch.length ? '<p class="pftags">' + x.ch.map(c => '<span class="pfch">' + esc(c) + '</span>').join('') + x.tags.map(t => '<button type="button" class="pftag" data-pfltag="' + esc(t.toLowerCase()) + '" aria-pressed="' + (pf.l.tag === t.toLowerCase()) + '">' + esc(t) + '</button>').join('') + '</p>' : '') + '</div>'
-      + '<button type="button" class="pfsw" role="switch" aria-checked="' + !!g + '" data-pfgenie="' + esc(x.h) + '"' + (via ? ' disabled' : '') + ' title="' + esc(say) + '" aria-label="' + esc(Tx('SayGenieFor2pwj', "Genie for {}", x.t || x.h) + ': ' + say) + '"><i></i><span>' + Hx('SayGenie', "Genie") + '</span></button></li>';
+      + (x.gone ? '' : '<button type="button" class="pfsw" role="switch" aria-checked="' + !!g + '" data-pfgenie="' + esc(x.h) + '"' + (via ? ' disabled' : '') + ' title="' + esc(say) + '" aria-label="' + esc(Tx('SayGenieFor2pwj', "Genie for {}", x.t || x.h) + ': ' + say) + '"><i></i><span>' + Hx('SayGenie', "Genie") + '</span></button>') + '</li>';
   }
   function pfListDraw() {
     const s = pf.l; if (!s.data || !$('pflist')) return;
-    const shown = s.data.listings.filter(pfListFit), on = shown.filter(x => x.genie && !x.genie.via).length, off = shown.filter(x => !x.genie).length;
+    const shown = s.data.listings.filter(pfListFit), on = shown.filter(x => x.genie && !x.genie.via).length, off = shown.filter(x => !x.genie && !x.gone).length;
     // the line of filters is drawn again where it stood: as far along as it was moved, and with the menu just used still held
     const line = $('pflchips').querySelector('.fline'), left = line ? line.scrollLeft : 0, held = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.pflsel : '';
     $('pflchips').innerHTML = pfListChips();
     const now = $('pflchips').querySelector('.fline'); if (now) now.scrollLeft = left;
     if (held) { const again = $('pflchips').querySelector('[data-pflsel="' + held + '"]'); if (again) again.focus({ preventScroll: true }); }
-    const all = s.data.listings, live = all.filter(x => x.genie).length;
+    const all = s.data.listings.filter(x => !x.gone), live = all.filter(x => x.genie).length;
     if ($('pflsum')) $('pflsum').innerHTML = Hx('SayGenieOnOf9per', "Genie on {} of {}", '<b>' + n(live) + '</b>', n(all.length));
     $('pflist').innerHTML = '<div class="pfbulk"><span>' + Hx('SayListingsShown9mv1', "{} listings shown", '<b>' + n(shown.length) + '</b>') + (shown.length ? ' · ' + Hx('SayGenieOnFor51zq', "Genie on for {}", n(shown.length - off)) : '') + '</span>'
       + (shown.length ? '<button type="button" class="btn small" data-pfbulk="on"' + (off ? '' : ' disabled') + '>' + icon('wand-magic-sparkles') + '<span>' + Hx('SayTurnGenieOnFor48ly', "Turn Genie on for {}", n(off)) + '</span></button>'
@@ -132,7 +135,7 @@
     if (d.pfltag !== undefined) s.tag = s.tag === d.pfltag ? '' : d.pfltag;      // a tag on a listing's row sets the Tags filter to it; pressed again, it is let go
     else if (d.pflclear !== undefined) Object.assign(s, { tag: '', type: 'main', genie: '', src: '', pms: '' });
     else if (d.pfgenie !== undefined) { const x = s.data.listings.find(y => y.h === d.pfgenie); if (x) pfGenie([x.h], !x.genie, t); return; }
-    else if (d.pfbulk !== undefined) { const on = d.pfbulk === 'on', list = s.data.listings.filter(pfListFit).filter(x => on ? !x.genie : x.genie && !x.genie.via).map(x => x.h); pfGenie(list, on, t); return; }
+    else if (d.pfbulk !== undefined) { const on = d.pfbulk === 'on', list = s.data.listings.filter(pfListFit).filter(x => !x.gone && (on ? !x.genie : x.genie && !x.genie.via)).map(x => x.h); pfGenie(list, on, t); return; }
     pfListDraw();
   });
 

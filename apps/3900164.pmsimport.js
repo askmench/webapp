@@ -84,6 +84,7 @@ const PART = 12000;                                          // the most charact
 const WJ = '\u2060';                                         // a word joiner: nothing to the eye, and enough for the post grammar not to read what follows an @ or a # as a name
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 const MOST = 16000;                                          // the longest value kept, in characters
+const DELETED = 'gone';                                       // in the place of a record's fingerprint: its app no longer has it (markGone)
 const low = s => String(s).toLowerCase();
 const whole = s => String(s).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]|\u0000/g, '');      // half a character left by a cut, or sent that way, is dropped, and so is a zero byte
 
@@ -237,7 +238,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     // `others`: the member's other connections, whose people may be the same people. `kin`: the member's earlier connections to this same account, removed since: what they brought in is taken up, not written again
     return { site: site.id, company: N(company) || 0, me, conn, by: conn.id, pmsId, account: String(account), mine: mineAll, kin: [...new Set(kin)].filter(id => id !== conn.id), at, k, covers, state,
       ident: new Map(), elder: new Map(), opts: new Map(), cf: null, people: new Map(), posts: new Map(), space: 0, chains: 0, placed: 0, holders, under, stop: () => !!(state && state.stop),
-      adopt: Array.isArray(adopt) ? adopt : null, unmet: [], few: !!few, said: { in: 0, team: 0, own: 0, lost: 0 },
+      adopt: Array.isArray(adopt) ? adopt : null, unmet: [], few: !!few, said: { in: 0, team: 0, own: 0, lost: 0 }, lost: new Map(), marks: new Map(),      // lost: { a kind → the ids, at the app, of the records its whole list left out }
       // a kind left unticked is not brought in through another: no tags on a listing when tags were left out
       left: new Set(picked ? Object.keys(M.KINDS).filter(k => !picked.has(k)) : []) };
   }
@@ -260,8 +261,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (c.ident.has(born)) return c.ident.get(born);
     const kindId = c.at.kind.get(born), map = new Map(), all = new Set();
     for (const r of await q(`SELECT l.id, l.user_out, l.num, l.value FROM mench.links l WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [kindId, c.by, INCLUDE])) {
-      const fp = String(r.value || '').split('\n')[1] || '';
-      map.set(String(r.num), { id: N(r.user_out), link: N(r.id), fp }); all.add(N(r.user_out));
+      const [pid = '', fp = ''] = String(r.value || '').split('\n');
+      map.set(String(r.num), { id: N(r.user_out), link: N(r.id), fp, pid }); all.add(N(r.user_out));
     }
     const held = { map, all };
     c.ident.set(born, held);
@@ -473,6 +474,41 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       const f = N(l.user_in); e.values.set(f, [...(e.values.get(f) || []), String(l.value)]);
     }
     return out;
+  }
+  // And what each of those records is placed under: its tags, amenities, channels and types, and the owners and the multi-unit it
+  // belongs to (Shervin, 22 December 2026, 2:05 pm: the look at the listings "compares everything"). `apart(rec, obj)` gives '' where
+  // the record as the app gives it is placed as the ledger has it, else the name of the choice, or of the kind, that differs.
+  // `kinds`: the kinds the connection reads: a choice its member left out of the import is not compared.
+  async function placesOf(connId, born, kinds) {
+    const at = await ids(), kindId = at.kind.get(born), spec = M.KINDS[born], under = new Map(), choices = [], kin = [];
+    if (!kindId || !spec || spec.as !== 'object') return () => '';
+    const reads = new Set(kinds), list = `SELECT k.user_out FROM mench.links k WHERE k.user_in = $1 AND k.creator = $2 AND k.type = $3 AND k.num IS NOT NULL AND ${LIVE('k')}`;
+    for (const r of await q(`SELECT l.user_in, l.user_out FROM mench.links l WHERE l.creator = $2 AND l.type = $3 AND l.value IS NULL AND l.user_in IS NOT NULL AND ${LIVE('l')} AND l.user_out IN (${list})`, [kindId, N(connId), INCLUDE])) (under.get(N(r.user_out)) || under.set(N(r.user_out), new Set()).get(N(r.user_out))).add(N(r.user_in));
+    for (const key of M.keysOf(born).filter(k => M.choiceOf.has(k) && at.choice.get(k) && !(M.KINDS[k] && M.KINDS[k].as === 'option' && !reads.has(k)))) {
+      const byName = new Map(), all = new Set();
+      for (const r of await q(`SELECT l.user_out AS id, u.name FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY l.id`, [at.choice.get(key), INCLUDE])) { const n = low(String(r.name || '').replace(/\s+/g, ' ').trim()); if (n && !byName.has(n)) byName.set(n, N(r.id)); all.add(N(r.id)); }
+      choices.push({ key, byName, all });
+    }
+    for (const target of Object.keys(spec.rel || {}).filter(t => !spec.rel[t].over && at.kind.get(t))) {
+      const byId = new Map(), all = new Set();
+      for (const r of await q(`SELECT l.user_out, l.value FROM mench.links l WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [at.kind.get(target), N(connId), INCLUDE])) { byId.set(String(r.value || '').split('\n')[0], N(r.user_out)); all.add(N(r.user_out)); }
+      kin.push({ key: target, byId, all });
+    }
+    const same = (want, all, on) => [...want].every(id => on.has(id)) && ![...on].some(id => all.has(id) && !want.has(id));
+    return (rec, obj) => {
+      const on = under.get(N(obj)) || new Set();
+      for (const { key, byName, all } of choices) {
+        if (!rec.options || rec.options[key] === undefined) continue;
+        const want = names(rec.options[key]).map(n => byName.get(low(n)));
+        if (want.some(id => !id) || !same(new Set(want), all, on)) return key;
+      }
+      for (const { key, byId, all } of kin) {
+        if (!rec.links || rec.links[key] === undefined) continue;      // (one the ledger does not hold yet cannot be tied to: it is no difference)
+        const want = new Set((rec.links[key] || []).filter(Boolean).map(id => byId.get(String(id))).filter(id => id && id !== N(obj)));
+        if (!same(want, all, new Set([...on].filter(id => id !== N(obj))))) return key;
+      }
+      return '';
+    };
   }
   // { the id of a field at the PMS → the user it is mapped to }, for one connection and one kind of field
   async function customUsers(connId, born) {
@@ -710,7 +746,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 const same = now.find(l => !keep.has(N(l.id)) && N(l.user_in) === w.a && N(l.user_out) === w.b && (w.text === undefined ? !l.value : l.value === w.text));
                 if (same) keep.add(N(same.id)); else rows.push(valued(c, w));
               }
-              for (const l of now) if (!keep.has(N(l.id)) && mine(l) && !(shared && l.value && !says.has(N(l.user_in)))) rows.push(gone(N(l.id)));
+              for (const l of now) if (!keep.has(N(l.id)) && mine(l) && !(shared && l.value && !says.has(N(l.user_in)) && N(l.user_in) !== c.at.field.get('DeletedAt'))) rows.push(gone(N(l.id)));
             } else for (const w of want) rows.push(valued(c, w));
             if (t.had) rows.push(gone(t.had.link));
             marks.push([t, rows.length]);
@@ -722,7 +758,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         c.chains += wrote.chains; row.placed = (row.placed || 0) + wrote.placed;
         for (const [t, id] of wrote.marks) {
           const obj = t.had ? t.had.id : t.same || t.obj;
-          held.map.set(t.blind, { id: obj, link: id, fp: t.fp }); held.all.add(obj);
+          held.map.set(t.blind, { id: obj, link: id, fp: t.fp, pid: String(t.rec.id) }); held.all.add(obj);
           if (spec.people) for (const b of t.rec.blinds || []) if (!c.people.has(b)) c.people.set(b, { id: obj, name: t.rec.name || '' });
           if (second) continue;
           if (t.had) row.changed++; else if (t.same) row.matched++; else row.made++;
@@ -733,7 +769,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     };
     for await (const recs of pages) { row.read += recs.length; await page(recs, false); if (c.stop()) throw new Stop(); }
     if (again.length) await page(again, true);                // what belongs to one of its own kind that came later (a sub-unit before its listing)
-    row.gone = [...held.map.keys()].filter(b => !seen.has(b)).length;
+    const left = [...held.map].filter(([b, h]) => !seen.has(b) && h.fp !== DELETED);      // (one already marked as deleted at its app is said no more)
+    row.gone = left.length;
+    if (!c.few) c.lost.set(born, left.map(([, h]) => h.pid).filter(Boolean));
   }
 
   // A part of another kind's records (PMSLicenses on Listings): each record names the object of that kind its connection
@@ -958,6 +996,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const printOf = text => sitekey.blind(c.k, kindId, 'print:' + hash(text));
     for await (const recs of pages) {
       row.read += recs.length;
+      const back = await goneMarks(c, recs.map(rec => rec && rec.id ? (held.get(blindOf(c, kindId, String(rec.id))) || {}).post : 0));      // marked as deleted, and given again: written as it is, and the mark taken back
       for (let i = 0; i < recs.length; i += size) {
         if (c.stop()) throw new Stop();
         const todo = [];
@@ -965,11 +1004,12 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           if (!rec || rec.id === undefined || rec.id === null || rec.id === '') { row.failed++; continue; }
           const id = String(rec.id), first = blindOf(c, kindId, id);
           seen.add(first);
-          if (rec.unchanged) { row.same++; continue; }       // the PMS's list says nothing about it changed
+          const mark = back.get((held.get(first) || {}).post) || 0;
+          if (rec.unchanged && !mark) { row.same++; continue; }       // the PMS's list says nothing about it changed
           // what it names: its options are written where the ledger lacks them, and the objects it is about are found among what was brought in
           const full = await settle(c, born, rec), s = { opt: full.opt, rel: Object.fromEntries(Object.entries(full.rel).map(([t, list]) => [t, list.slice(0, spec.most || 40)])) };
           const bodies = cut(rec), stamp = stampOf(c, kindId, rec.stamp);
-          todo.push({ rec, id, s, stamp, had: held.get(first), parts: bodies.map((body, n) => ({ k: n + 1, body, blind: n ? blindOf(c, kindId, id + '#' + (n + 1)) : first })) });
+          todo.push({ rec, id, s, stamp, mark, had: held.get(first), parts: bodies.map((body, n) => ({ k: n + 1, body, blind: n ? blindOf(c, kindId, id + '#' + (n + 1)) : first })) });
         }
         const done = todo.length ? await write(async run => {
           const out = [];
@@ -981,7 +1021,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
               for (const part of t.parts) {
                 const had = held.get(part.blind), text = postLines(c, born, t.rec, t.s, part.k, part.body, part.blind, head);
                 const print = printOf(text) + (part.k === 1 && t.stamp ? '.' + t.stamp : '');
-                if (had && had.print === print) { if (part.k === 1) head = had.post; continue; }
+                if (had && had.print === print) { if (part.k === 1) { head = had.post; if (t.mark) wrote.changed++; } continue; }      // (given again after it was deleted: its words stand, its state is set below)
                 // written the way a member's post is: read, limited, and wired by the site's own publishing. One brought in by an earlier connection to this account is changed in place
                 // A task someone took (Shervin, 9 December): being given a task is a _@ line on its post, added by the member, not
                 // by the connection. When the PMS changes the task and it is written again, those lines are written with it, at
@@ -1004,6 +1044,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 await addMany(run, c.site, c.by, rows); wrote.chains += rows.length;
                 if (want && want !== c.at.extra.pending && !now.some(l => N(l.type) === want)) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_in => $4, p_post_out => $4)`, [c.site, c.by, want, head]); wrote.chains++; }
               }
+              if (t.mark) { await addMany(run, c.site, c.by, [gone(t.mark)]); wrote.chains++; }
               await run('RELEASE SAVEPOINT pms_post');
               out.push(wrote);
             } catch (e) {
@@ -1024,7 +1065,66 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     }
     // the ones the ledger holds that the PMS no longer gave: counted by their first post
     const parts = new Set((await q(`SELECT x.post_in FROM mench.links x WHERE x.user_in = $1 AND x.type = $2 AND x.post_in = ANY($3::bigint[]) AND x.user_out IS NULL AND x.post_out IS NULL`, [c.at.field.get('PartNumber'), MENTION, [...held.values()].map(h => h.post)])).map(r => N(r.post_in)));
-    row.gone = [...held].filter(([blind, h]) => !parts.has(h.post) && !seen.has(blind)).length;
+    await leftOf(c, born, row, [...held].filter(([blind, h]) => !parts.has(h.post) && !seen.has(blind)).map(([, h]) => h.post));
+  }
+
+  /* ---------- a record its app has deleted ---------- */
+  // Shervin, 22 December 2026, 2:05 pm: "Mench follows Guesty's delete calls and marks those records as gone." Nothing is taken off
+  // the ledger: the record keeps all it held, and is marked with when it was found gone, under @PMSDeletedAt. What was active or
+  // listed is neither from then on, and a task is cancelled. One its app gives again is written as it is then, and the mark goes.
+  // A mark is only ever set on what the app itself says it no longer has (apps/3900164.js, goneNow): never on a list's silence.
+  // The marks on these posts, by this connection: Map(post → the link that marks it). An object's mark is a value of its own.
+  async function goneMarks(c, list) {
+    const f = c.at.field.get('DeletedAt'), want = [...new Set((list || []).filter(Boolean).map(N))];
+    if (!f || !want.length) return new Map();
+    return new Map((await q(`SELECT l.id, l.post_in FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.post_out = l.post_in AND l.type = $2 AND l.user_in = $3 AND l.user_out IS NULL ORDER BY l.id`, [want, f, c.by])).map(r => [N(r.post_in), N(r.id)]));
+  }
+  // The posts a whole list left out: how many are not marked yet, and the ids they go by at the app, where a line of theirs says it
+  async function leftOf(c, born, row, posts) {
+    const marked = await goneMarks(c, posts), open = posts.filter(id => !marked.has(id)), f = c.at.field.get((M.KINDS[born] || {}).known || '');
+    row.gone = open.length;
+    if (!c.few && f && open.length) c.lost.set(born, [...new Set((await q(`SELECT l.value FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.user_in = $2 AND l.type = $3 AND l.user_out IS NULL AND l.post_out IS NULL AND l.value IS NOT NULL ORDER BY l.post_in`, [open, f, MENTION])).map(r => String(r.value).trim()).filter(Boolean))]);
+  }
+  // Mark one record. Gives { marked: 1 where it is marked now, was: true where it was already, chains }: neither where the ledger does not hold it.
+  async function markGone(c, born, id, when) {
+    const spec = M.KINDS[born], kindId = c.at.kind.get(born), f = c.at.field.get('DeletedAt'), none = { marked: 0, was: false, chains: 0 };
+    if (!spec || !kindId || !f) return none;
+    const blind = blindOf(c, kindId, String(id)), at = String(when || new Date().toISOString());
+    if (spec.as === 'object') {
+      const h = (await identOf(c, born)).map.get(blind);
+      if (!h || h.fp === DELETED) return { ...none, was: !!h };
+      const chains = await write(async run => {
+        const now = await run(`SELECT l.id, l.user_in, l.value FROM mench.links l WHERE l.user_out = $1 AND l.creator = $2 AND l.type = $3 AND l.user_in IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [h.id, c.by, INCLUDE]);
+        const of = x => now.filter(l => N(l.user_in) === x), kinds = new Set(c.at.kind.values()), rows = [gone(h.link)];
+        // someone this connection holds as something else too (a guest who is also an owner) is still there as that
+        if (!now.some(l => kinds.has(N(l.user_in)) && N(l.user_in) !== kindId)) {
+          rows.push(...of(f).map(l => gone(N(l.id))), link(f, h.id, at));
+          for (const key of ['Active', 'Listed']) { const t = c.at.field.get(key), had = t ? of(t) : []; if (had.length && had.some(l => l.value !== 'No')) rows.push(...had.map(l => gone(N(l.id))), link(t, h.id, 'No')); }
+        }
+        const ids = await addMany(run, c.site, c.by, [...rows, link(kindId, h.id, String(id) + '\n' + DELETED, blind)]);
+        h.link = ids[ids.length - 1]; h.fp = DELETED;
+        return ids.length;
+      });
+      c.chains += chains;
+      return { marked: 1, was: false, chains };
+    }
+    if (spec.as !== 'post') return none;
+    const h = (await postsOf(c, born, [blind])).get(blind);
+    if (!h) return none;
+    if ((await goneMarks(c, [h.post])).size) return { ...none, was: true };
+    const chains = await write(async run => {
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_in => $4, p_post_out => $4, p_value => $5)`, [c.site, c.by, f, h.post, at]);
+      if (!spec.task) return 1;
+      const off = c.at.extra.cancelled, stateIds = M.TASK.states.map(x => c.at.extra[low(x)]).filter(Boolean);
+      const now = await run(`SELECT l.id, l.type FROM mench.links l WHERE l.post_out = $1 AND l.post_in = $1 AND l.user_in = $2 AND l.type = ANY($3::bigint[]) AND l.user_out IS NULL ORDER BY l.id`, [h.post, c.by, stateIds]);
+      const rows = now.filter(l => N(l.type) !== off).map(l => gone(N(l.id)));
+      await addMany(run, c.site, c.by, rows);
+      if (!off || now.some(l => N(l.type) === off)) return 1 + rows.length;
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_in => $4, p_post_out => $4)`, [c.site, c.by, off, h.post]);
+      return 2 + rows.length;
+    });
+    c.chains += chains;
+    return { marked: 1, was: false, chains };
   }
 
   /* ---------- a thread: one post a message, written in the name of whoever sent it ---------- */
@@ -1263,6 +1363,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       row.failed += recs.length - good.length;
       // a run for one record by itself reads that record's first post alone; a whole run reads them all once
       const held = c.few ? await postsOf(c, born, good.map(rec => blindOf(c, kindId, String(rec.id)))) : await postsOf(c, born);
+      const back = await goneMarks(c, good.map(rec => (held.get(blindOf(c, kindId, String(rec.id))) || {}).post));      // marked as deleted, and given again: the mark is taken back
+      if (back.size) { await write(run => addMany(run, c.site, c.by, [...back.values()].map(gone))); c.chains += back.size; row.chains = (row.chains || 0) + back.size; }
       for (const rec of good) {
         if (c.stop()) throw new Stop();
         seen.add(blindOf(c, kindId, String(rec.id)));
@@ -1277,7 +1379,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     // the ones the ledger holds that the service no longer gave: counted by their first post
     if (!c.few && !spec.arrives) {
       const all = await postsOf(c, born), parts = new Set((await q(`SELECT x.post_in FROM mench.links x WHERE x.user_in = $1 AND x.type = $2 AND x.post_in = ANY($3::bigint[]) AND x.user_out IS NULL AND x.post_out IS NULL`, [c.at.field.get('PartNumber') || 0, MENTION, [...all.values()].map(h => h.post)])).map(r => N(r.post_in)));
-      row.gone = [...all].filter(([blind, h]) => !parts.has(h.post) && !seen.has(blind)).length;
+      await leftOf(c, born, row, [...all].filter(([blind, h]) => !parts.has(h.post) && !seen.has(blind)).map(([, h]) => h.post));
     }
   }
 
@@ -1487,7 +1589,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const [r] = await q(`SELECT max(l.num) AS n FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_out IS NOT NULL`, [N(connId), fLast]);
     return N(r && r.n) || 0;
   }
-  return { customMap, customCounts, customIds, customUsers, heldOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop,
+  return { customMap, customCounts, customIds, customUsers, heldOf, placesOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, markGone, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop,
     onInbound: fn => { heardBy = typeof fn === 'function' ? fn : null; } };
 };
 module.exports.weigh = weigh;

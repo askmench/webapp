@@ -6299,7 +6299,8 @@ async function start() {
       { acceptMessages: await born.idOf(q, 'MessageAccepted').catch(() => 0) });
     social.TYPE.reaction = (await born.idOf(q, 'MessageReaction').catch(() => 0)) || 0;
     // first the calls the server before this one kept (a minute at the most), then the runs a restart cut short: a run under way holds calls back
-    asApp('PMSImporter', () => pms.takeCalls()).catch(e => console.error('[pms] the calls kept by the server before were not taken up: ' + e.message)).then(() => asApp('PMSImporter', () => pms.resume())).catch(e => console.error('[pms] imports were not taken up again: ' + e.message)).finally(() => { state.resumed = Date.now(); });
+    asApp('PMSImporter', () => pms.takeCalls()).catch(e => console.error('[pms] the calls kept by the server before were not taken up: ' + e.message)).then(() => asApp('PMSImporter', () => pms.resume())).catch(e => console.error('[pms] imports were not taken up again: ' + e.message)).finally(() => { state.resumed = Date.now(); })
+      .then(() => asApp('PMSImporter', () => pms.freshCalls())).catch(e => console.error('[pms] the calls of the connections were not looked at: ' + e.message));      // and each app that calls is asked to call for all the site follows today
     // the skills a new part of the code works by, written once as @Shervin where the ledger never held them (skills.new.js), before anything asks an AI by itself
     await engine.write({ pool, q, pub, site: HOME, log: line => console.log('[skills] ' + line) })
       .then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written as @Shervin' + (done.led ? ', ' + done.led + ' of them led to by the one that gathers its like' : '')); } await engine.again(); }).catch(e => console.error('[skills] not written: ' + e.message));

@@ -199,11 +199,74 @@ function stub(c, routes) {
     assert.strictEqual(g.hooks.signed(secret, { 'svix-id': 'm1', 'svix-timestamp': String(Number(stamp) - 301), 'svix-signature': sign('m1', String(Number(stamp) - 301), raw) }, raw), null);      // too long ago
     assert.strictEqual(g.hooks.signed(secret, { 'svix-timestamp': stamp, 'svix-signature': sign('', stamp, raw) }, raw), null);
     assert.deepStrictEqual(g.hooks.route(JSON.parse(raw)), [{ born: 'Reservations', id: 'r1', hint: { code: 'HM1', createdAt: '2026-01-01T00:00:00.000Z' } }]);
-    assert.deepStrictEqual(g.hooks.route({ event: 'reservation.messageSent', reservationId: 'r2', conversation: { _id: 'c1', guestId: 'g1' } }), [{ born: 'Conversations', id: 'c1', hint: { reservation: 'r2', guest: 'g1' } }]);
+    // a message: the conversation, the booking and the guest it names, and what the call says of them, kept small
+    const said = g.hooks.route({ event: 'reservation.messageSent', reservationId: 'r2', conversation: { _id: 'c1', guestId: 'g1', conversationWith: 'Guest', thread: [{ body: 'never kept' }], meta: { guestName: 'Ana Lima', reservations: [{ _id: 'r2', confirmationCode: 'HM2' }] } } });
+    assert.deepStrictEqual([said.length, said[0].born, said[0].id, said[0].hint.reservation, said[0].hint.guest, said[0].hint.said.meta.guest.fullName], [1, 'Conversations', 'c1', 'r2', 'g1', 'Ana Lima']);
+    assert.ok(!/never kept/.test(JSON.stringify(said)));
+    // an inquiry: Guesty names no booking beside it, and the conversation says which one it is about
+    assert.strictEqual(g.hooks.route({ event: 'reservation.messageReceived', conversation: { _id: 'c2', guestId: 'g2', meta: { reservations: [{ _id: 'r9' }] } } })[0].hint.reservation, 'r9');
+    // the owners' inbox calls by the same name: not brought in, and said why
+    const owner = g.hooks.route({ event: 'reservation.messageReceived', conversation: { _id: 'c3', conversationWith: 'Owner' } });
+    assert.deepStrictEqual([owner.length, owner.why], [0, 'owner']);
     assert.deepStrictEqual(g.hooks.route({ event: 'listing.updated', listing: { _id: 'l1' } }), [{ born: 'Listings', id: 'l1' }, { born: 'PMSLicenses', id: 'l1' }]);      // and its license, read by itself
     assert.deepStrictEqual(g.hooks.route({ event: 'guest-folio.updated', data: { reservationId: 'r3' } }).map(x => x.born + ':' + x.id), ['Reservations:r3']);
-    assert.deepStrictEqual(g.hooks.route({ event: 'listing.removed', listing: { _id: 'l1' } }), []);      // nothing is taken away because a call said so
+    // what was deleted there: said as gone, and never as a record to read (22 December 2026)
+    assert.deepStrictEqual(g.hooks.route({ event: 'listing.removed', listing: { _id: 'l1' } }), [{ born: 'Listings', id: 'l1', gone: true }]);
+    assert.deepStrictEqual(g.hooks.route({ event: 'guest.deleted', guest: { _id: 'g1' }, by: {} }), [{ born: 'Guests', id: 'g1', gone: true }]);
+    assert.deepStrictEqual(g.hooks.route({ event: 'task.deleted', task: { _id: 't1' } }), [{ born: 'PMSTasks', id: 't1', gone: true }]);
+    assert.deepStrictEqual(g.hooks.route({ event: 'task.updated', task: { _id: 't1' } }), [{ born: 'PMSTasks', id: 't1' }]);
+    for (const e of ['listing.removed', 'guest.deleted', 'task.deleted']) assert.ok(g.hooks.events.includes(e), e);
     assert.deepStrictEqual(g.hooks.route({ event: 'something.else' }), []);
+  });
+
+  await test('an inquiry no call told of is found: its booking among the newest or by its id, its conversation by its own id', async () => {
+    const c = clock(), R = '/v1/reservations-reports/reservations/search', V = '/v1/reservations-v3/search', C = '/v1/communication/conversations';
+    const news = [{ reservationId: 'r1', confirmationCode: 'HM1', money: { hostPayout: 1 } }], old = { reservationId: 'r2', confirmationCode: 'HM2', money: { hostPayout: 2 } };
+    const s = stub(c, call => call.path === R ? answer(200, { results: call.query['filter[confirmationCode]'] === 'HM2' ? [old] : call.query['filter[confirmationCode]'] ? [] : call.query.sort === '-createdAt' ? news : [] })
+      : call.path === V ? answer(200, { results: { r2: [{ reservationId: 'r2', confirmationCode: 'HM2' }], r3: [{ reservationId: 'r3', confirmationCode: 'HM3' }] }[call.query['filter[reservationId]']] || [] })
+      : call.path === C ? answer(200, { data: { conversations: /r8/.test(call.query.filters) ? [{ _id: 'c8', state: { read: true } }, { _id: 'c9' }] : [] } })
+      : call.path === C + '/c7' ? answer(200, { status: 200, data: { _id: 'c7', meta: { guest: { _id: 'g7' }, reservations: [{ _id: 'r7' }] } } })
+      : call.path === C + '/c7/posts' || call.path === C + '/c8/posts' ? answer(200, { data: { posts: [{ _id: 'p1', createdAt: '2026-12-22T10:00:00.000Z', sentBy: 'guest', body: 'Is it free?' }] } }) : null);
+    const g = guesty({ fetch: s.fetch, ...c }), cl = g.open({ lane: 'i', token: 'T' }), book = async (id, hint = {}) => { const got = await g.one.Reservations(cl, {}, id, hint); return [got && got.reservationId, !!(got && got.money), hint.tried]; };
+    // named by its id alone: among the newest first, one request; else by its id, whose code finds it with its money; else as the plain list gives it
+    assert.deepStrictEqual(await book('r1'), ['r1', true, ['the newest']]);
+    assert.strictEqual(s.calls.length, 1);
+    assert.deepStrictEqual(await book('r2'), ['r2', true, ['the newest', 'its id', 'the code its id gave']]);
+    assert.deepStrictEqual(await book('r3'), ['r3', false, ['the newest', 'its id', 'the code its id gave']]);
+    assert.deepStrictEqual(await book('r4'), [null, false, ['the newest', 'its id']]);
+    assert.deepStrictEqual((await book('r2', { code: 'HM2' }))[2], ['its code']);
+    // a conversation: by its booking where the list has it, else by its own id, with the name the call gave where the answer leaves it out
+    const talk = async (id, hint) => { const got = await g.one.Conversations(cl, {}, id, hint); return got && g.kinds.find(k => k.born === 'Conversations').shape(got); };
+    const a = { reservation: 'r8', guest: 'g8' }, one = await talk('c8', a);
+    assert.deepStrictEqual([one.id, one.msgs.length, a.tried], ['c8', 1, ['its booking']]);
+    const b = { reservation: 'r7', guest: 'g7', said: { meta: { guest: { _id: 'g7', fullName: 'Ana Lima' }, reservations: [{ _id: 'r7' }] } } }, two = await talk('c7', b);
+    assert.deepStrictEqual([two.id, two.title, two.links.Reservations, two.links.Guests, two.msgs.length, b.tried], ['c7', 'Conversation with Ana Lima', ['r7'], ['g7'], 1, ['its booking', 'its id']]);
+    // one Guesty gives no way at all is not made up from the call, until it is asked for the last time
+    const d = { guest: 'g5', said: { meta: { guest: { _id: 'g5', fullName: 'Bo' }, reservations: [{ _id: 'r5' }] } } };
+    assert.strictEqual(await g.one.Conversations(cl, {}, 'c5', { ...d }), null);
+    assert.deepStrictEqual((await talk('c5', { ...d, last: true })).links.Reservations, ['r5']);
+  });
+
+  await test('a record is taken for deleted only where Guesty, asked for it by its id, has none', async () => {
+    const c = clock(), s = stub(c, call => call.path === '/v1/listings/l1' ? answer(200, { _id: 'l1' }) : call.path === '/v1/guests-crud/g1' ? answer(200, {}) : call.path === '/v1/contacts/c1' ? answer(500, 'down') : call.path === '/v1/reservations-v3/search' ? answer(200, { results: call.query['filter[reservationId]'] === 'r1' ? [{ reservationId: 'r1' }] : [] })
+      : call.path === '/v1/reservations-v3' ? answer(200, call.query.reservationIds === 'r2' ? [{ _id: 'r2' }] : []) : null);
+    const g = guesty({ fetch: s.fetch, ...c }), cl = g.open({ lane: 'g', token: 'T' }), T = g.there;
+    assert.deepStrictEqual([await T.Listings(cl, 'l1'), await T.Listings(cl, 'l2'), await T.Guests(cl, 'g1'), await T.Guests(cl, 'g2')], [true, false, undefined, false]);
+    await assert.rejects(T.PhoneBook(cl, 'c1'), e => e.status === 500);      // no answer is no answer
+    assert.deepStrictEqual([await T.Reservations(cl, 'r1'), await T.Reservations(cl, 'r2'), await T.Reservations(cl, 'r3')], [true, true, false]);      // a booking: both ways have to have none
+  });
+
+  await test('a subscription made before is given the calls the site follows now, and none is made where Guesty holds none', async () => {
+    const c = clock(), url = 'https://site.example/api/pms/hook/abc', held = [{ _id: 'w1', url, events: ['guest.created'] }, { _id: 'w2', url: 'https://other.example/x', events: [] }];
+    const s = stub(c, call => call.path === '/v1/webhooks' && call.method === 'GET' ? answer(200, held) : call.method === 'PUT' ? (held[0].events = JSON.parse(call.body).events, answer(200, held[0])) : null);
+    const g = guesty({ fetch: s.fetch, ...c }), cl = g.open({ lane: 'w', token: 'T' });
+    assert.strictEqual(await g.hooks.again(cl, 'w1', url), true);
+    assert.deepStrictEqual([s.calls.map(x => x.method).join(' '), held[0].events.length], ['GET PUT', g.hooks.events.length]);
+    assert.strictEqual(await g.hooks.again(cl, 'w1', url), true);
+    assert.strictEqual(s.calls.length, 3, 'one that has them all is asked for nothing');
+    assert.strictEqual(await g.hooks.again(cl, 'w2', url), false);
+    assert.strictEqual(await g.hooks.again(cl, 'w9', url), false);
+    assert.ok(!s.calls.some(x => x.method === 'POST'));
   });
 
   await test('a conversation is answered the way the guest last wrote, sent once, and kept as the member\'s own message', async () => {

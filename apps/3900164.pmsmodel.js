@@ -43,6 +43,8 @@ const FIELDS = [
   ['Notes', 'PMSNotes', 'Notes', '🗒️', 'text', 'What an operator wrote down about a person or a record in their PMS.'],
   ['Active', 'PMSActive', 'Active', '🟢', 'text', 'Whether a listing or a person is active in the PMS: Yes or No.'],
   ['CreatedAt', 'PMSCreatedAt', 'Created in PMS', '🗓️', 'time', 'When a record was first created in the PMS.'],
+  // Shervin, 22 December 2026, 2:05 pm: what is deleted at the PMS is marked, never taken off the ledger (apps/3900164.pmsimport.js, markGone)
+  ['DeletedAt', 'PMSDeletedAt', 'Deleted in PMS', '🗑️', 'time', 'When a record was found deleted in the PMS. It keeps everything it held, and no longer counts among the live ones.'],
   // a person: guests, owners, team users, contacts and vendors are all asked these
   ['FullName', 'PMSFullName', 'Full Name', '🪪', 'text', 'A person\'s full name, as the PMS holds it.'],
   ['FirstName', 'PMSFirstName', 'First Name', '🪪', 'text', 'A person\'s first name.'],
@@ -275,7 +277,7 @@ const CHOICES = [
 ];
 
 const PERSON = ['FullName', 'FirstName', 'LastName', 'Nickname', 'Email', 'OtherEmails', 'Phone', 'OtherPhones', 'Company', 'JobTitle', 'Address', 'City', 'State', 'PostalCode', 'Country', 'Language', 'Timezone',
-  'Picture', 'Birthday', 'Nationality', 'PreferredContact', 'Tags', 'Notes', 'Active', 'CreatedAt'];
+  'Picture', 'Birthday', 'Nationality', 'PreferredContact', 'Tags', 'Notes', 'Active', 'CreatedAt', 'DeletedAt'];
 // [the handle it is born with, name, cover, what it is, its fields in order]
 const PROFILE_LIST = [
   ['PMSAccountProfile', 'PMS Account Profile', '🏢', 'What a PMS connection holds about the account it signs in to.', ['AccountName', 'AccountEmail', 'AccountCurrency', 'AccountTimezone', 'AccountCountry', 'UpdateSchedule']],
@@ -290,12 +292,12 @@ const PROFILE_LIST = [
       'ListingTags', 'Amenities', 'Channels', 'CreatedAt',
       // a pricing tool's settings come last: a place the ledger gave a field is never changed, so new ones are added at the end
       'MinPrice', 'MaxPrice', 'RecommendedBasePrice', 'PriceSync', 'PricesPushedAt', 'PricesRefreshedAt', 'PricingGroup', 'PricingSubgroup', 'ChannelStatus',
-      'LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration']],
+      'LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration', 'DeletedAt']],
   ['PMSComplexProfile', 'PMS Complex Profile', '🏬', 'What a PMS holds about a building or a group of listings.', ['Title', 'Nickname', 'Tags']],
   ['PMSReservationProfile', 'PMS Reservation Profile', '🗓️', 'What a PMS holds about a booking: when, for whom, where it stands and what it is worth.',
     ['ConfirmationCode', 'ReservationStatus', 'Channels', 'Source', 'GuestName', 'CheckInDate', 'CheckOutDate', 'CheckIn', 'CheckOut', 'Nights', 'GuestsCount', 'Adults', 'Children', 'Infants', 'Pets', 'BookedAt', 'ConfirmedAt',
       'CanceledAt', 'CancellationReason', 'CanceledBy', 'PlannedArrival', 'PlannedDeparture', 'GuestNotes', 'CleaningNotes', 'OtherNotes', 'SpecialRequests', 'KeyCode', 'Currency', 'AccommodationFare', 'CleaningFare', 'Subtotal',
-      'TotalTaxes', 'TotalFees', 'HostServiceFee', 'HostPayout', 'TotalPaid', 'TotalRefunded', 'BalanceDue', 'FullyPaid', 'Commission', 'OwnerRevenue', 'NetIncome']],
+      'TotalTaxes', 'TotalFees', 'HostServiceFee', 'HostPayout', 'TotalPaid', 'TotalRefunded', 'BalanceDue', 'FullyPaid', 'Commission', 'OwnerRevenue', 'NetIncome', 'DeletedAt']],
   ['PMSTaskProfile', 'PMS Task Profile', '✅', 'What a PMS holds about a task: what it asks for, where it stands and when it is due.',
     ['TaskTitle', 'TaskStatus', 'TaskType', 'TaskNumber', 'ScheduledFor', 'EndTime', 'CanStartAfter', 'MustFinishBefore']],
   ['PMSConversationProfile', 'PMS Conversation Profile', '💬', 'What a PMS holds about a conversation with a guest besides its messages.', ['ConversationStatus', 'ConversationID', 'MessageCount', 'PartNumber', 'FirstMessageAt', 'LastMessageAt', 'MessageAt', 'RecordPrint']],
@@ -377,7 +379,8 @@ const KINDS = {
   // `thread` (Shervin, 9 December): each message is a post of its own, written in the name of whoever sent it, and each
   // answers the one before it. The first message starts the thread and stands for the whole: it names what the thread is
   // about, and it is what a person tags @PMSConversationDone. A review is a thread too: the guest's words, then the host's answer.
-  Conversations: { as: 'post', one: 'Conversation', group: 'posts', thread: true, profiles: ['PMSConversationProfile'], rel: { Guests: {}, Reservations: {}, Listings: {} } },
+  // (`known`: the field its first post says the app's own id of it in)
+  Conversations: { as: 'post', one: 'Conversation', group: 'posts', thread: true, known: 'ConversationID', profiles: ['PMSConversationProfile'], rel: { Guests: {}, Reservations: {}, Listings: {} } },
   GuestReviews: { as: 'post', one: 'Guest Review', group: 'posts', thread: true, profiles: ['PMSReviewProfile'], rel: { Reservations: {}, Listings: {}, Guests: {} } },
   // an email thread of a connected mailbox (Shervin, 9 December): each email a post of its own, in the name of whoever sent it,
   // found on the ledger by their address; what the mailbox sent is the connection's own, and names whom it was sent to

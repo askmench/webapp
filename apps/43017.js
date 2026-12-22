@@ -561,7 +561,10 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   }
   const shaped = (path, query, more) => ({ pull: all(path, query, more) });
   // A look at every listing between syncs (apps/3900164.js, glance): the same list, a few requests, with each listing's own copy of its custom values
-  const glance = { Listings: (c, ctx) => allListings(c, { ...ctx, custom: false, resumed: false }) };
+  const glance = { Listings: (c, ctx) => allListings(c, { ...ctx, custom: false, resumed: false }),
+    // The values a listing holds of its own, whole. That copy in the list can lag behind them: four rooms kept showing values that
+    // neither they nor their multi-unit still held (22 December 2026), and each look took it for a change
+    custom: async (c, id) => customValues(arr(await c.get('/properties-api/custom-fields/' + encodeURIComponent(id)))) };
 
   /* ---------- both ways (Shervin, 9 December): what Mench changes at Guesty, and what Guesty tells Mench ---------- */
   // What may be changed at Guesty from Mench. For a listing: the fields his own sheet has changed there for years (title,
@@ -592,26 +595,55 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const one = {
     Listings: oneListing,
     PMSLicenses: async (c, ctx, id) => { const l = await c.get('/listings/' + encodeURIComponent(id), { fields: LICENSE_FIELDS }); return l && l._id ? l : null; },
-    // the list with each booking's money takes no id: it is narrowed by the booking's code, or started at the moment the booking was made
+    // The list with each booking's money takes no id: it is narrowed by the booking's code, or started at the moment the booking was
+    // made. A call about an inquiry says neither (Guesty calls for a new booking only once it is requested or booked; an inquiry is
+    // told by its first message and its folio): it is looked for among the newest bookings, and then asked for by its id, which
+    // gives its code. Until 22 December 2026 such a call was given up on, and a new guest's question waited for the next whole read.
     Reservations: async (c, ctx, id, hint = {}) => {
-      for (const query of [hint.code ? { 'filter[confirmationCode]': hint.code } : null, hint.createdAt ? { sort: 'createdAt', 'filter[createdAt][gte]': hint.createdAt } : null].filter(Boolean)) {
-        const r = await c.get('/reservations-reports/reservations/search', { ...query, limit: 100 }), row = arr(r && r.results).find(x => x && String(first(x.reservationId, x._id, x.id)) === String(id));
-        if (row) return row;
-      }
-      return null;
+      const from = async query => { const r = await c.get('/reservations-reports/reservations/search', { ...query, limit: 100 }); return arr(r && r.results).find(x => x && String(first(x.reservationId, x._id, x.id)) === String(id)); };
+      const tried = hint.tried = [];
+      if (hint.code) { tried.push('its code'); const row = await from({ 'filter[confirmationCode]': hint.code }); if (row) return row; }
+      if (hint.createdAt) { tried.push('when it was made'); const row = await from({ sort: 'createdAt', 'filter[createdAt][gte]': hint.createdAt }); if (row) return row; }
+      if (!hint.code && !hint.createdAt) { tried.push('the newest'); const row = await from({ sort: '-createdAt' }); if (row) return row; }
+      tried.push('its id');
+      const plain$ = await c.get('/reservations-v3/search', { 'filter[reservationId]': id, limit: 1 }), got = arr(plain$ && plain$.results).find(x => x && String(first(x.reservationId, x._id, x.id)) === String(id));
+      if (!got) return null;
+      if (got.confirmationCode && got.confirmationCode !== hint.code) { tried.push('the code its id gave'); const row = await from({ 'filter[confirmationCode]': got.confirmationCode }); if (row) return row; }
+      return got;                                                // the list with money does not hold it: the booking as the plain list gives it
     },
     Guests: async (c, ctx, id) => { const g = await c.get('/guests-crud/' + encodeURIComponent(id), { columns: GUEST_COLUMNS }); return g && first(g._id, g.id) ? g : null; },
-    // the inbox list, narrowed to the booking or the guest the call named: the row a whole import reads, then its messages
+    // The inbox list, narrowed to the booking the call named: the row a whole import reads, then its messages. Where the list has no such
+    // row (a new guest's question: Guesty names no booking for it yet), the conversation by its own id, then the list by the guest, and
+    // the last time it is asked for, what the call itself said of it.
     Conversations: async (c, ctx, id, hint = {}) => {
-      const by = hint.reservation ? ['reservation._id', hint.reservation] : hint.guest ? ['guest._id', hint.guest] : null;
-      if (!by) return null;
-      const r = await c.get('/communication/conversations', { filters: JSON.stringify([{ field: by[0], operator: '$eq', value: by[1] }]), limit: 100 }), rows = arr(r && r.data && r.data.conversations), cv = id ? rows.find(x => x && String(x._id) === String(id)) : rows[0];
+      const tried = hint.tried = [], from = async (field, value) => { const r = await c.get('/communication/conversations', { filters: JSON.stringify([{ field, operator: '$eq', value }]), limit: 100 }), rows = arr(r && r.data && r.data.conversations); return id ? rows.find(x => x && String(x._id) === String(id)) : rows[0]; };
+      let cv = null;
+      if (hint.reservation) { tried.push('its booking'); cv = await from('reservation._id', hint.reservation); }
+      if (!cv && id) { tried.push('its id'); try { const r = await c.get('/communication/conversations/' + encodeURIComponent(id)), d = r && r.data && typeof r.data === 'object' ? r.data : r; if (d && String(d._id) === String(id)) cv = d; } catch (e) { if (!(e instanceof PmsError) || (e.kind !== 'missing' && e.kind !== 'error')) throw e; } }
+      // (a call that names a booking and no conversation: the booking itself may say which one it is in)
+      if (!cv && !id && hint.reservation) { tried.push('what its booking says'); const r = await c.get('/reservations-v3', { reservationIds: hint.reservation }).catch(e => { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; return null; }), of = text(pick(arr(r), 0, 'conversationId')); if (of) { const d = await c.get('/communication/conversations/' + encodeURIComponent(of)); if (d && d.data && String(d.data._id) === of) cv = d.data; } }
+      if (!cv && hint.guest) { tried.push('its guest'); cv = await from('guest._id', hint.guest); }
+      if (!cv && id && hint.last && hint.said) { tried.push('what the call said'); cv = { _id: String(id), ...hint.said }; }
       if (!cv || !cv._id) return null;
+      // who it is with, where the answer names them by their id alone: the call said their name
+      if (hint.said && hint.said.meta) { const g = pick(cv, 'meta', 'guest') || {}, w = hint.said.meta.guest || {}; if (!text(g.fullName) && text(w.fullName) && (!g._id || !w._id || String(g._id) === String(w._id))) cv.meta = { ...(cv.meta || {}), guest: { ...w, ...g, fullName: w.fullName } }; }
       try { cv.posts = await messagesOf(c, cv._id); } catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; cv.posts = []; }
       return cv;
     },
     PMSTasks: async (c, ctx, id) => { const t = await c.get('/tasks-open-api/tasks/' + encodeURIComponent(id), { columns: TASK_COLUMNS }), x = t && t.data && !t._id && !t.id ? t.data : t; return x && first(x._id, x.id) ? x : null; }
   };
+  // Does Guesty still hold this record? (Shervin, 22 December 2026, 2:05 pm: "Mench follows Guesty's delete calls and marks those
+  // records as gone.") Asked by its id: false only where Guesty itself says it has none, true where it gives it, and undefined where
+  // the answer says neither. A list that leaves a record out is never taken for an answer.
+  const askedById = path => async (c, id) => { try { const r = await c.get(path[0] + encodeURIComponent(id), path[1] || {}), d = r && r.data && typeof r.data === 'object' && !Array.isArray(r.data) ? r.data : r; return d && first(d._id, d.id) ? String(first(d._id, d.id)) === String(id) || undefined : undefined; }
+    catch (e) { if (e instanceof PmsError && e.kind === 'missing') return false; throw e; } };
+  const there = { Listings: askedById(['/listings/', { fields: '_id' }]), Guests: askedById(['/guests-crud/', { columns: 'id fullName' }]), Conversations: askedById(['/communication/conversations/']), PhoneBook: askedById(['/contacts/', { fields: '_id' }]), PMSTasks: askedById(['/tasks-open-api/tasks/', { columns: 'id taskTitle' }]),
+    // a booking is never taken for deleted on one answer: both of the ways Guesty finds one by its id have to have none
+    Reservations: async (c, id) => {
+      const r = await c.get('/reservations-v3/search', { 'filter[reservationId]': id, limit: 1 }); if (!Array.isArray(r && r.results)) return undefined;
+      if (r.results.some(x => x && String(first(x.reservationId, x._id, x.id)) === String(id))) return true;
+      const again = await c.get('/reservations-v3', { reservationIds: id }); return Array.isArray(again) ? again.some(x => x && String(first(x._id, x.reservationId, x.id)) === String(id)) : undefined;
+    } };
   /* ---------- making a booking (Shervin, 12 December 2026, 3:55 pm) ---------- */
   // "See if there is an option to create a reservation, basically giving it read and write power ... This would be useful
   // for duplicating reservations or creating homeowner reservations." Guesty makes one in a single request (read from
@@ -679,7 +711,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   } };
   // Guesty's calls (webhooks). Subscribed through its API for one address, signed with a key of that address's own
   // (Guesty sends them through Svix: the id, the time and the body, signed with HMAC-SHA256 under the key after "whsec_").
-  const HOOK_EVENTS = ['reservation.created.v2', 'reservation.updated.v2', 'reservation.messageReceived', 'reservation.messageSent', 'guest.created', 'guest.updated', 'listing.new', 'listing.updated', 'task.created', 'task.updated', 'guest-folio.created', 'guest-folio.updated'];
+  const HOOK_EVENTS = ['reservation.created.v2', 'reservation.updated.v2', 'reservation.messageReceived', 'reservation.messageSent', 'guest.created', 'guest.updated', 'guest.deleted', 'listing.new', 'listing.updated', 'listing.removed', 'task.created', 'task.updated', 'task.deleted', 'guest-folio.created', 'guest-folio.updated'];
   const hooks = {
     events: HOOK_EVENTS,
     // subscribe an address: a subscription it already has is kept and given these events. Gives its id and the key its calls are signed with
@@ -691,6 +723,12 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       if (!id || !secret) throw new PmsError(Sx('SayGuestyDidNotGiveTheKeyItsCallsAreSignedWith', "Guesty did not give the key its calls are signed with"), { kind: 'error' });
       return { id: String(id), secret };
     },
+    // the subscription this address has already is given the events asked for now; false where Guesty holds none by that id for it
+    again: async (c, id, url) => {
+      const had = arr(await c.get('/webhooks')).find(w => w && String(first(w._id, w.id)) === String(id) && w.url === url);
+      if (had && !HOOK_EVENTS.every(e => list(had.events).includes(e))) await c.send('PUT', '/webhooks/' + encodeURIComponent(id), { url, events: HOOK_EVENTS });
+      return !!had;
+    },
     off: async (c, id) => { try { await c.send('DELETE', '/webhooks/' + encodeURIComponent(id)); } catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; } },
     // is this call Guesty's: signed under the address's key, and sent within five minutes of now. `id`: what tells one call from the same call sent again
     signed: (secret, headers, raw) => {
@@ -700,15 +738,25 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       const ok = given.split(' ').some(part => { const [v, sig] = part.split(','); if (v !== 'v1' || !sig) return false; const got = Buffer.from(sig, 'base64'); return got.length === want.length && crypto.timingSafeEqual(got, want); });
       return ok ? id : null;
     },
-    // what a call is about: the records to read again, [{ born, id, hint }]. A call that names nothing readable gives none
+    // What a call is about: the records to read again, [{ born, id, hint }], or `gone: true` for one that was deleted there. A call that
+    // names nothing readable gives none, and says `why` in a word where that is as it should be.
     route: b => {
       const e = String((b && b.event) || ''), d = (b && b.data && typeof b.data === 'object' ? b.data : {}), rv = (b && b.reservation && typeof b.reservation === 'object' ? b.reservation : {}), out = [];
-      const res = first(d.reservationId, b && b.reservationId, rv._id, rv.id);
-      if (/^reservation\.(created|updated)\.v2$|^reservation\.(new|updated)$|^guest-folio\.|^payments?\.|^reservation\.payments\./.test(e)) { if (res) out.push({ born: 'Reservations', id: String(res), hint: { code: text(first(d.confirmationCode, rv.confirmationCode)), createdAt: text(first(d.createdAt, rv.createdAt)) } }); }
-      else if (/^reservation\.message(Received|Sent)$/.test(e)) { const cv = (b && b.conversation) || {}, id = first(cv._id, cv.id); if (id || res) out.push({ born: 'Conversations', id: id ? String(id) : '', hint: { reservation: res ? String(res) : '', guest: text(first(cv.guestId)) } }); }
-      else if (/^guest\.(created|updated)$/.test(e)) { const id = first(b.guest && b.guest._id, d.guestId, d._id, b.guestId); if (id) out.push({ born: 'Guests', id: String(id) }); }
-      else if (/^listing\.(new|updated)$/.test(e)) { const id = first(b.listing && b.listing._id, d.listingId, d._id, b.listingId); if (id) out.push({ born: 'Listings', id: String(id) }, { born: 'PMSLicenses', id: String(id) }); }
-      else if (/^task\.(created|updated)$/.test(e)) { const id = first(b.task && first(b.task._id, b.task.id), d.taskId, d._id, b.taskId); if (id) out.push({ born: 'PMSTasks', id: String(id) }); }
+      const of = (o, ...more) => first(o && typeof o === 'object' ? first(o._id, o.id) : text(o), ...more);
+      if (/^reservation\.(created|updated)\.v2$|^reservation\.(new|updated)$|^guest-folio\.|^payments?\.|^reservation\.payments\./.test(e)) { const res = first(d.reservationId, b && b.reservationId, rv._id, rv.id); if (res) out.push({ born: 'Reservations', id: String(res), hint: { code: text(first(d.confirmationCode, rv.confirmationCode)), createdAt: text(first(d.createdAt, rv.createdAt)) } }); }
+      else if (/^reservation\.message(Received|Sent)$/.test(e)) {
+        // the owners' inbox calls by the same name as the guests' (Guesty's guide, read on 22 December 2026): what is said with an owner is not brought in
+        const cv = (b && b.conversation && typeof b.conversation === 'object' ? b.conversation : {}), id = first(cv._id, cv.id), booked = list(pick(cv, 'meta', 'reservations')).filter(r => r && typeof r === 'object' && first(r._id, r.id)), guest = text(first(cv.guestId, idOf(pick(cv, 'meta', 'guest'))));
+        if (/owner/i.test(String(cv.conversationWith || ''))) { out.why = 'owner'; return out; }
+        const res = first(b && b.reservationId, d.reservationId, rv._id, rv.id, pick(b, 'message', 'reservationId'), booked[0] && first(booked[0]._id, booked[0].id));
+        // what the call says of the conversation, kept small: who it is with and what it is about, for when Guesty gives it no other way
+        const said = { createdAt: text(cv.createdAt), meta: { guest: { _id: guest, fullName: text(first(pick(cv, 'meta', 'guestName'), pick(cv, 'meta', 'guest', 'fullName'))) }, reservations: booked.slice(0, 5).map(r => ({ _id: String(first(r._id, r.id)), confirmationCode: text(r.confirmationCode), checkIn: r.checkIn, checkOut: r.checkOut, status: text(r.status) })) } };
+        if (id || res) out.push({ born: 'Conversations', id: id ? String(id) : '', hint: { reservation: res ? String(res) : '', guest, ...(id ? { said } : {}) } });
+      }
+      else if (/^guest\.(created|updated|deleted)$/.test(e)) { const id = of(b.guest, d.guestId, d._id, b.guestId); if (id) out.push({ born: 'Guests', id: String(id), ...(e === 'guest.deleted' ? { gone: true } : {}) }); }
+      else if (/^listing\.(new|updated)$/.test(e)) { const id = of(b.listing, d.listingId, d._id, b.listingId); if (id) out.push({ born: 'Listings', id: String(id) }, { born: 'PMSLicenses', id: String(id) }); }
+      else if (e === 'listing.removed') { const id = of(b.listing, d.listingId, d._id, b.listingId); if (id) out.push({ born: 'Listings', id: String(id), gone: true }); }
+      else if (/^task\.(created|updated|deleted)$/.test(e)) { const id = of(b.task, d.taskId, d._id, b.taskId); if (id) out.push({ born: 'PMSTasks', id: String(id), ...(e === 'task.deleted' ? { gone: true } : {}) }); }
       return out;
     }
   };
@@ -777,7 +825,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const pages = { Listings: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id), PMSLicenses: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/owners-and-license',
     ListingCustomFields: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/custom-fields',
     Reservations: id => 'https://app.guesty.com/reservations/' + encodeURIComponent(id) + '/summary' };
-  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, audit, glance, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
+  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, there, audit, glance, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.PmsError = PmsError;
 module.exports.parse = parse;
