@@ -28,6 +28,7 @@
       if (what === 'archive' || what === 'unarchive') { const r = await post('/api/tasks/archive', { task: tag, on: what === 'archive' }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); toast(what === 'archive' ? Tx('SayArchived', "Archived") : Tx('SayBackInItsList', "Back in its list")); return taskAfter(); }
       if (what === 'delete') return act('removePost', { k: 'post', post: tag, mine: !!(t && t.mine) });
     }
+    if (m.team) return teamsDo(what, m.team);                  // the same menu, in Teams (apps/5734145.page.js)
     if (m.ws) {
       const w = wsBy(m.ws); if (!w) return;
       if (what === 'edit') return act('editUser', { k: 'user', user: w.handle });
@@ -51,7 +52,7 @@
       return dotsMenu(rb, menuChoices('TaskMenu').filter(x => can[x.key]).map(x => [x.key, coverIcon(x.cover, 'circle-info'), x.key in had ? (had[x.key] ? Tx('SayChange963h', "Change {}", x.name.toLowerCase()) : Tx('SaySet3cs3', "Set {}", x.name.toLowerCase())) : x.name, x.key === 'delete'])); }
     if (wb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === wb) return taskMenuClose();
       const w = wsBy(wb.dataset.twsmenu); if (!w) return;
-      return dotsMenu(wb, menuChoices('TaskTeamMenu').filter(x => x.key === 'unarchive' ? w.archived : x.key === 'archive' ? !w.archived : true).map(x => [x.key, coverIcon(x.cover, 'circle-info'), x.key === 'edit' ? menuFill(x.name, [W('workspace').toLowerCase()]) : x.name, x.key === 'delete'])); }
+      return dotsMenu(wb, menuChoices('TaskTeamMenu').filter(x => x.key === 'unarchive' ? w.archived : x.key === 'archive' ? !w.archived : x.key !== 'add' && x.key !== 'move').map(x => [x.key, coverIcon(x.cover, 'circle-info'), x.key === 'edit' ? menuFill(x.name, [W('workspace').toLowerCase()]) : x.name, x.key === 'delete'])); }
   }, true);
   function taskMenuClose(back) { if (!tk.menu) return; tk.menu.menu.remove(); tk.menu.btn.setAttribute('aria-expanded', 'false'); if (back && tk.menu.btn.isConnected) tk.menu.btn.focus(); tk.menu = null; }
   function taskMenu(btn) {

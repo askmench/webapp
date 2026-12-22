@@ -1,0 +1,69 @@
+  /* Teams: what a line opens, one team's people and its settings (apps/5734145.js one, apps/7687070.js projectView). Who runs the
+     team changes them, and everyone in it sees them. As everywhere in Teams, what is changed is sent behind the page (teamsSave),
+     and the team is read again after it. */
+  async function teamLook(w) { const r = await get('/api/teams/project?project=' + encodeURIComponent(w.handle)).catch(e => ({ ok: false, error: e.message })); ws.who.set(w.id, r); teamsDraw(); }
+  const teamSave = (w, body, done, words) => teamsSave(body, done, words).then(() => { const now = teamsBy(w.id); if (now) return teamLook(now); });
+  // taken out of one team, they may still be in one above it (and open it from there) or under it: said, so nobody is surprised
+  const stillSay = r => r && r.still && r.still.length ? '. ' + Tx('SayStillIn66hv', "Still in {}", r.still.map(t => t.name).join(', ')) : '';
+  function teamPanel(w, p) {
+    if (!p) return '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>';
+    if (!p.ok) return '<p class="bad">' + esc(p.error || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")) + '</p>';
+    const can = p.runs, face = (u, or = 'user') => '<span class="wsic">' + coverIcon(u.cover, or) + '</span><a href="/@' + esc(u.handle) + '">' + esc(u.name) + '</a>', out = (attr, u, say) => '<button type="button" class="btn small line" ' + attr + '="' + esc(u.handle) + '" data-name="' + esc(u.name) + '">' + say + '</button>';
+    const mine = m => ME && m.handle === ME.handle, roles = menuPairs('TeamRoles').filter(([k]) => k === 'admin' || k === 'member');
+    const role = m => can ? '<select data-wsrole="' + esc(m.handle) + '" aria-label="' + Hx('SayRoleOf8h1x', "Role of {}", esc(m.name)) + '">' + roles.map(([k, name]) => '<option value="' + k + '"' + (m.role === k ? ' selected' : '') + '>' + name + '</option>').join('') + '</select>' : '<span class="wsrole">' + esc(menuSay('TeamRoles', m.role === 'admin' ? 'admin' : 'member')) + '</span>';
+    const row = (u, about, acts) => '<li>' + face(u) + (about ? '<small class="dim">' + about + '</small>' : '') + '<span class="wsgrow"></span>' + acts + '</li>', below = p.below || [];
+    // One list (Shervin, 15 December 2026, 8:25 am: "a simple list where I get to see the current ones, remove them, or add new
+    // ones"): the members placed in the team, the staff its connections brought in, and the people of the teams under it, each
+    // of those with the team they are in, where they are added and taken out
+    const people = p.members.map(m => row(m, '@' + esc(m.handle), role(m) + (mine(m) ? out('data-wsleave', m, Hx('SayLeave', "Leave")) : can ? out('data-wsremove', m, Hx('SayTakeOut', "Take out")) : ''))).join('')
+      + p.team.map(t => row(t, esc([t.job, t.how !== 'added' && t.via.length ? Tx('SayFrom372w', "from {}", t.via.map(v => '@' + v).join(', ')) : ''].filter(Boolean).join(' · ')), can ? out('data-wsteam', t, Hx('SayTakeOut', "Take out")) : '')).join('')
+      + below.map(m => row(m, '@' + esc(m.handle), '<button type="button" class="linkbtn" data-wsgoto="' + m.via.id + '">' + Hx('SayIn2tg4', "in {}", esc(m.via.name)) + '</button>')).join('');
+    const asking = (p.asking || []).map(u => '<p class="wsask1">' + Hx('SayAskedToJoin4yt9', "{} asked to join", '<a href="/@' + esc(u.handle) + '">' + esc(u.name) + '</a>') + ' <button type="button" class="btn small" data-wsletin="' + esc(u.handle) + '">' + Hx('SayLetIn', "Let in") + '</button> ' + out('data-wsdecline', u, Hx('SayDecline', "Decline")) + '</p>').join('');
+    const pick = (what, list, now, label) => '<label class="wsset"><span>' + esc(label) + '</span><select data-wssetting="' + what + '"><option value="">' + Hx('SayNoneChosen', "None chosen") + '</option>' + list.map(x => '<option value="' + esc(x.handle) + '"' + (now && now.handle === x.handle ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>';
+    const add = Tx('SayAddAMemberANameOrAHandle797s', "Add a member: a name or a handle"), sources = p.sources || [];
+    return (w.everywhere ? '<p class="wsp wsall">' + icon('globe') + ' ' + Hx('SayThisOneStandsForTheWholePlatformATwilioAmazo8tuz', "This one stands for the whole platform. A Twilio, Amazon Web Services or PayPal connection an administrator assigns to it is used by every site, for its texts, its email and files, and its payments.") + '</p>' : '')
+      + asking + '<h3>' + Hx('SayMembers', "Members") + ' <small class="dim">' + n(p.members.length + below.length) + (p.team.length ? ' ' + Hx('SayAndStaff4ud8', "and {} staff", n(p.team.length)) : '') + '</small></h3>'
+      + (can ? '<div class="wsbox"><span class="wsic">' + icon('plus') + '</span><input type="text" data-wsq="member" maxlength="80" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="' + esc(add) + '" aria-label="' + esc(add) + '"><ul class="sug" role="listbox" hidden></ul></div>' : '')
+      + '<ul class="wspeople">' + people + '</ul>' + (p.reading ? '<p class="dim">' + Hx('SayReadingYourTeamFromYourConnections37aq', "Reading your team from your connections…") + '</p>' : '')
+      + (sources.length ? '<p class="hint">' + Hx('SayPlacedInItWithNoAccountOnMenchSoNotCounted1l9k', "Placed in it with no account on Mench, so not counted: {}.", sources.map(u => '<a href="/@' + esc(u.handle) + '">' + esc(u.name) + '</a>' + (can ? ' <button type="button" class="linkbtn" data-wsremove="' + esc(u.handle) + '" data-name="' + esc(u.name) + '">' + Hx('SayTakeOut', "Take out") + '</button>' : '')).join(', ')) + '</p>' : '')
+      + '<p class="hint">' + Hx('SayEveryoneAddedHereOpensItsNotesItsTasksAndWha0p0r', "Everyone added here opens its notes, its tasks and what its connections bring in, and those of every team under it, and is on its payroll.") + (p.team.length || p.off ? ' ' + Hx('SayStaffOfAConnectionHaveNoAccountAndOpenNothin9z25', "Staff of a connection have no account, and open nothing.") : '')
+      + (p.off ? ' ' + Hx('SayMoreHaveGenieOffTurnItOnIn1ad5', "{} more have Genie off: turn it on in {}.", n(p.off), '<a class="at" href="' + urlOf('people') + '">' + esc(W('People')) + '</a>') : '') + '</p>'
+      + (can || p.project.canClose ? '<div class="wssets">' + (can ? menuChoices('TeamDefaults').map(e => e.key === 'currency' ? pick('currency', p.currencies, p.currency, e.name) : pick('language', p.languages, p.language, e.name)).join('') : '')
+        + (p.project.canClose ? '<label class="wsclose"><input type="checkbox" data-wsclose' + (p.project.closed ? ' checked' : '') + '> <span>' + Hx('SayClosedToTheTeamsAboveIt', "Closed to the teams above it") + ' <small class="dim">' + Hx('SayTheirPeopleKeepSeeingItsNameAndHowManyAreInI586y', "Their people keep seeing its name and how many are in it, and open nothing of it. For HR or pay.") + '</small></span></label>' : '') + '</div>' : '');
+  }
+  // drawn under its line while it is open, and again only when it says something else: a name being typed stays
+  function teamDraw(w, li) {
+    const had = li.querySelector(':scope > .wsbody'); if (ws.open !== w.id) { if (had) had.remove(); return; }
+    const html = teamPanel(w, ws.who.get(w.id)); if (had && had.wsHtml === html) return;
+    const body = had || document.createElement('div'), old = body.querySelector('[data-wsq]'), typed = old ? old.value : '', on = old && document.activeElement === old;
+    body.className = 'wsbody'; body.wsHtml = html; body.innerHTML = html; if (!had) li.append(body);
+    const box = body.querySelector('[data-wsq]'); if (box && typed) box.value = typed; if (box && on) box.focus({ preventScroll: true });
+  }
+  // Who can be added: the staff its connections could bring, and the members of Mench by their name or handle (the box is the one of page.js)
+  function teamOffers(typed, w) {
+    const p = ws.who.get(w.id), say = typed.trim().replace(/^@/, ''), low = projWords(say); if (!low || !p || !p.ok) return [];
+    const inIt = h => p.members.some(m => m.handle.toLowerCase() === h.toLowerCase()), found = wsBox.for === typed.trim().replace(/\s+/g, ' ') ? wsBox.found : [];
+    const staff = p.others.filter(t => projWords(t.name).includes(low) || t.handle.toLowerCase().includes(low)).slice(0, 5).map(t => ({ k: 'staff', ...t, about: [t.job, t.via.map(v => '@' + v).join(', ')].filter(Boolean).join(' · ') }));
+    const members = found.filter(u => !inIt(u.handle)).map(u => ({ k: 'member', ...u, about: '@' + u.handle }));
+    return [...members, ...staff, ...(/^[A-Za-z0-9]{2,55}$/.test(say) && !inIt(say) && ![...members, ...staff].some(o => o.handle.toLowerCase() === say.toLowerCase()) && !members.length ? [{ k: 'member', handle: say, name: '@' + say, cover: '', about: '' }] : [])];
+  }
+  function teamAdd(w, o) { teamSave(w, () => o.k === 'staff' ? { do: 'team', workspace: w.handle, person: o.handle, on: true } : { do: 'add', workspace: w.handle, member: o.handle, role: 'member' }, () => toast(Tx('SayIsIn2g9e', "{} is in {}", o.name, w.name))); }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('.wsbody [data-wsremove], .wsbody [data-wsteam], .wsbody [data-wsleave], .wsbody [data-wsletin], .wsbody [data-wsdecline], .wsbody [data-wsgoto]'); if (!b) return;
+    e.preventDefault(); const d = b.dataset, w = teamsBy(b.closest('[data-wsid]').dataset.wsid); if (!w) return;
+    if (d.wsgoto) { const to = teamsBy(d.wsgoto); if (!to || to.shut) return; ws.open = to.id; teamLook(to); return teamsShow(to); }
+    if (d.wsletin) { b.disabled = true; return teamSave(w, () => ({ do: 'letin', workspace: w.handle, member: d.wsletin }), () => toast(Tx('SayLetIn', "Let in"))); }
+    // taking somebody out, and leaving, is asked once more
+    const [q1, yes, note, body, said] = d.wsleave ? [Tx('SayLeave5rmm', "Leave {}?", w.name), Tx('SayLeave', "Leave"), Tx('SayYouStopOpeningItAndTheTeamsUnderItWhoeverRun1p0v', "You stop opening it and the teams under it. Whoever runs it can add you again."), { do: 'leave' }, Tx('SayYouLeft5q6z', "You left {}", w.name)]
+      : d.wsdecline ? [Tx('SayDecline6tyl', "Decline {}?", d.name), Tx('SayDecline', "Decline"), Tx('SayTheyAreNotLetInAndCanAskAgain0pw0', "They are not let in, and can ask again."), { do: 'decline', member: d.wsdecline }, Tx('SayDeclined', "Declined")]
+      : [Tx('SayTakeOutOf6zo0', "Take {} out of {}?", d.name, w.name), Tx('SayTakeThemOut', "Take them out"), d.wsteam ? Tx('SayTheyLeaveThisTeamAndItsPayrollTheirConnectio0hrt', "They leave this team and its payroll. Their connection stays shared.") : Tx('SayTheyStopOpeningItAndTheTeamsUnderItAndLeaveI2w3q', "They stop opening it and the teams under it, and leave its payroll. What they wrote stays theirs."),
+        d.wsteam ? { do: 'team', person: d.wsteam, on: false } : { do: 'remove', member: d.wsremove }, Tx('SayTakenOut', "Taken out")];
+    if (!(await sure(q1, yes, note))) return;
+    const li = b.closest('li, .wsask1'); if (li) li.classList.add('wsgone'); teamSave(w, () => ({ ...body, workspace: w.handle, confirmed: true }), r => toast(said + stillSay(r))).then(() => { if (li) li.classList.remove('wsgone'); });
+  });
+  document.addEventListener('change', e => {
+    const el = e.target.closest && e.target.closest('.wsbody [data-wssetting], .wsbody [data-wsrole], .wsbody [data-wsclose]'), w = el && teamsBy(el.closest('[data-wsid]').dataset.wsid); if (!w) return;
+    const d = el.dataset, on = el.checked;
+    teamSave(w, () => ({ workspace: w.handle, ...(d.wssetting ? { do: 'settings', [d.wssetting]: el.value } : d.wsrole ? { do: 'role', member: d.wsrole, role: el.value } : { do: on ? 'close' : 'open' }) }),
+      () => toast(d.wssetting ? Tx('SaySaved', "Saved") : d.wsrole ? Tx('SayRoleChanged', "Role changed") : on ? Tx('SayClosedToTheTeamsAboveIt', "Closed to the teams above it") : Tx('SayOpenToTheTeamsAboveIt', "Open to the teams above it")));
+  });

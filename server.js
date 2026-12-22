@@ -6613,7 +6613,9 @@ const serve = async (req, res) => {
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
           if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
           // a team user added to a project or taken out of it is Payroll's (apps/7687070.js), as the team is who a payroll pays
-          try { return json(res, 200, body.do === 'team' ? await payroll.act(site, me, { do: 'team', project: body.workspace, person: body.person, on: body.on, confirmed: body.confirmed }) : ['share', 'unshare', 'place'].includes(body.do) ? await pms.shareWith(site, me, body) : await teamsApp.act(site, me, body)); }
+          // (list: the page asks for the teams as they then stand, in the same answer)
+          try { const r = body.do === 'team' ? await payroll.act(site, me, { do: 'team', project: body.workspace, person: body.person, on: body.on, confirmed: body.confirmed }) : ['share', 'unshare', 'place'].includes(body.do) ? await pms.shareWith(site, me, body) : await teamsApp.act(site, me, body);
+            return json(res, 200, body.list === true && r && r.ok ? { ...r, now: await teamsApp.list(me) } : r); }
           catch (e) {
             if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
@@ -7080,7 +7082,10 @@ const serve = async (req, res) => {
         : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'report' ? await api.report(site, rest[0], { post: arg('post'), q: arg('q') }, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)
         : name === 'chains' ? await api.chains(site, me, arg)
         : name === 'sheet' ? await api.sheet(site, rest.join('/'), me)
-        : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, quietUsers('u', arg('q'), false, me ? me.id : 0))
+        : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, quietUsers('u', arg('q'), false, me ? me.id : 0)
+          // of=members: who has an account; of=mine: what this member made that is nobody's account (anything of the kind, for an administrator)
+          + (!['members', 'mine'].includes(arg('of')) ? '' : ` AND ${arg('of') === 'mine' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.links ml WHERE ml.user_out = u.id AND ml.user_in IN (${(await members()).map(Number).concat(0).join(',')}) AND ml.type = ${pub.INCLUDE} AND ml.post_in IS NULL AND ml.post_out IS NULL)`
+            + (arg('of') === 'mine' && !(me && ADMINS.has(Number(me.id))) ? ` AND u.creator = ${me ? Number(me.id) : 0}` : '')))
         : name === 'keys' ? (me && !me.viaKey ? await keyList(me).then(r => ({ ...r, keys: r.keys.filter(k => !k.via) })) : { ok: true, keys: [], most: KEY_MAX, signin: true })      // the keys made by hand; an agent's connections are on All AI Agents
         : name === 'agents' ? await agents.list(me && !me.viaKey ? me : null, whereOf(req)).then(r => ({ ...r, signin: !me || !!me.viaKey || undefined }))
         : name === 'connect' ? (me && !me.viaKey ? await connectAsk(req, site, me, arg('r') || '') : { ok: false, signin: true })

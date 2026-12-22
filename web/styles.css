@@ -1088,8 +1088,9 @@ dialog.fx :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; 
 .toast.way .tick { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--yellow); color: #000; }
 .toast.way .said { display: grid; min-width: 0; }
 .toast.way .said a { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.toast.way button { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; color: inherit; opacity: .7; }
-.toast.way button:hover, .toast.way button:focus-visible { opacity: 1; background: rgba(128, 128, 128, .3); }
+.toast.way .said .linkbtn { justify-self: start; padding: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.toast.way > button { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; color: inherit; opacity: .7; }
+.toast.way > button:hover, .toast.way > button:focus-visible { opacity: 1; background: rgba(128, 128, 128, .3); }
 @keyframes toastin { from { opacity: 0; transform: translate(-50%, 12px); } }
 @media (prefers-reduced-motion: reduce) { .toast.way { animation: none; } }
 
@@ -1616,7 +1617,7 @@ button:hover > .tfree { color: var(--ink); }
 .tchip[aria-pressed="true"] { border-color: var(--accent, currentColor); background: var(--hover); font-weight: 600; }
 
 .tstate:not([disabled]):hover { border-color: var(--muted); }
-.tsmenu { min-width: 210px; }
+.tsmenu { min-width: 210px; z-index: 61; }      /* over the line that says what was just done (.toast.way) */
 .tsmenu button > span { display: grid; line-height: 1.25; }
 .tsmenu button small { font-size: 11px; font-weight: 400; color: var(--muted); }
 .tsmenu button > :last-child:not(span) { margin-left: auto; color: var(--green); }
@@ -3816,40 +3817,9 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .gb .pad { padding-left: 16px; padding-right: 16px; }
 .gb .gbhow { margin: 8px 0 0; padding: 0 16px; }
 
-/* Workspaces (11 December): the chip beside an app's name that says which workspace it shows, and the Workspaces page */
-.head:has(> .wschip) { display: flex; align-items: center; }
-.head:has(> .wschip) > h1 { flex: 1; min-width: 0; }
-.wschip { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; padding: 5px 10px; max-width: 46vw; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; flex: none; }
-.wschip:hover { border-color: var(--ink); }
-.wschip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wschip svg { width: 13px; height: 13px; flex: none; }
-.ws { padding-bottom: 32px; }
-.ws .sec { padding-left: 16px; }
+/* the settings in the writing window, one beside the other */
 .wslist { list-style: none; margin: 0; padding: 0 16px; }
 .wsrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.wsrow.wsnow .wsname b { text-decoration: underline; text-underline-offset: 4px; }
-.wsname { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.wsname svg { width: 14px; height: 14px; align-self: center; }
-.wsin { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); }
-.wsin svg { width: 12px; height: 12px; }
-.wspeople { flex-basis: 100%; margin: 0; font-size: 13px; }
-.wsask { flex-basis: 100%; list-style: none; margin: 0; padding: 0; font-size: 14px; }
-.wsask li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0; }
-.wsform { display: flex; gap: 8px; padding: 0 16px 6px; }
-.wsform input { flex: 1; min-width: 0; }
-.wsconns { width: calc(100% - 32px); margin: 0 16px; border-collapse: collapse; font-size: 14px; }
-.wsconns th, .wsconns td { text-align: left; padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
-.wsconns thead th { font-size: 12px; color: var(--muted); font-weight: 500; }
-.wsconns .pfchip { display: inline-flex; align-items: center; gap: 4px; margin: 2px 0; }
-.wsconns .pfchip button { border: 0; background: none; padding: 0; color: var(--muted); cursor: pointer; display: inline-flex; }
-.wsconns .pfchip button svg { width: 12px; height: 12px; }
-.wsdlg .wslist { padding: 0; margin: 6px 0 12px; }
-.wspick { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-.wspick:hover, .wspick:focus-visible { background: color-mix(in srgb, var(--ink) 7%, transparent); }
-.wspick span { flex: 1; }
-.wspick.wsnow { font-weight: 600; }
-.wspick svg { width: 14px; height: 14px; }
-@media (max-width: 600px) { .wsconns thead { display: none; } .wsconns tr { display: grid; grid-template-columns: 1fr; border-bottom: 1px solid var(--line); } .wsconns th, .wsconns td { border: 0; padding: 4px 0; } }
 
 /* search: a result found by a value on one of its links shows the field and the value (11 December) */
 .smatch span { font-weight: 600; }
@@ -3988,12 +3958,12 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .tmws small{margin-left:8px;font-size:12px;color:var(--dim)}.tmws button:disabled{cursor:default;opacity:.6}
 .tmpanel .tpl small.dim { flex: none; font-size: 12px; white-space: nowrap; }
 .tmpanel .tcalb { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
-body:has(#tmass:not([hidden])) .toast { bottom: 84px; }
+body:has(.tmass:not([hidden])) .toast { bottom: 84px; }
 .tmain:has(> #tmass:not([hidden])) { padding-bottom: 84px; }
 @media (max-width: 690px) {
   .tmass { bottom: calc(66px + env(safe-area-inset-bottom)); }
   .tmb > span:not(.wsi) { display: none; } .tmb { padding: 0 11px; } .tmb.tmall { font-size: 13px; }
-  body:has(#tmass:not([hidden])) .toast { bottom: calc(132px + env(safe-area-inset-bottom)); }
+  body:has(.tmass:not([hidden])) .toast { bottom: calc(132px + env(safe-area-inset-bottom)); }
 }
 .conly { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
 .conly > .cvi, .conly > .cve, .conly > svg { flex: none; width: 16px; height: 16px; object-fit: contain; } .conly > span { font-weight: 600; margin-right: auto; }
@@ -4613,46 +4583,6 @@ dialog.chdlg { white-space: normal; }
 .lcform .lcgo { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
 @media (max-width: 560px) { .lcform .lcline { flex-direction: column; gap: 2px; } .lcform .lcline > span { flex: none; } }
 
-/* Projects (Shervin, 14 December 2026, 1:37 am): "list all the projects in a tight, neat way, similar to how you do with the
-   rest of the items across different apps". One line each: its picture, its name, its handle, members and connections; its
-   people and who asks to join beneath, in the same column. */
-.wsl { list-style: none; margin: 0; padding: 0 16px; }
-.wsr { display: flex; align-items: flex-start; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
-.wsic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--soft); }
-.wsic svg, .wsic .ic { width: 15px; height: 15px; }
-.wsic img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
-.wsm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.wst { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 32px; align-content: center; }
-.wst b { font-weight: 600; }
-.wsp { display: block; font-size: 13px; line-height: 1.4; }
-.wsp a { color: inherit; }
-.wsp.wsall { color: var(--ink); }
-.wsp.wsall svg { width: 12px; height: 12px; vertical-align: -1px; }
-.wsm .wsask { margin: 4px 0 0; padding: 0; list-style: none; }
-/* One line a project (Shervin, 15 December 2026, 8:12 am): its picture, its name, its handle and counts in gray, a chip when
-   someone asks to join, and a chevron on the right that opens its people, settings and team under it. The line never wraps:
-   what does not fit ends in an ellipsis, and a phone leaves out the handle. */
-.wsl .wsr { display: block; padding: 0; }
-.wsl1 { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 6px 0; cursor: pointer; }
-.wsl1 .wst { flex: 1; min-width: 0; display: block; min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wsl1 .wst > * { margin-right: 10px; }
-.wsl1 .wst > :last-child { margin-right: 0; }
-.wsl1 .wsglobe { flex: none; display: inline-grid; place-items: center; color: var(--muted); }
-.wsl1 .wsglobe svg, .wsl1 .wsglobe i { width: 14px; height: 14px; font-size: 14px; }
-.wsl1 .wsasks { flex: none; padding: 2px 9px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 600; white-space: nowrap; }
-.wsl1 .wsct { flex: none; }
-.wsl1 span.wsct { width: 32px; }
-.wsl1:hover .wsct { background: var(--hover); color: var(--ink); }
-.wsr.open > .wsl1 b { font-weight: 700; }
-.wsbody { padding: 0 0 12px 44px; }
-.wsbody > .wsp { margin: 0 0 6px; }
-.wsbody .wspanel { margin-top: 4px; }
-.wsbody .wsask { margin: 8px 0 0; }
-@media (max-width: 560px) {
-  .wsl1 .wsh { display: none; }
-  .wsbody { padding-left: 0; }
-}
-
 /* Loops, one loop on two lines (Shervin, 14 December 2026, 2:18 am): the whole title across the row, its dot before it and
    its chevron after; under it, in gray, the agent it references, ← when it last ran, → when it runs next. (Background View
    keeps its one line: its rows are not .lp2.) */
@@ -4785,25 +4715,6 @@ dialog.chdlg { white-space: normal; }
 .tckbody .tref { color: var(--muted); }
 .tckbody a[target="_blank"] { color: var(--blue); text-decoration: underline; }
 .tckbody .media { margin-top: 8px; max-width: 420px; }
-
-/* Projects: one project's settings and people (14 December 2026) */
-.wsopen { margin-top: 8px; gap: 6px; }
-.wsopen svg, .wsopen i { width: 12px; height: 12px; font-size: 12px; }
-.wspanel { margin: 10px 0 4px; padding: 4px 14px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
-.wsgrp { padding: 10px 0; border-bottom: 1px solid var(--line); }
-.wsgrp:last-child { border-bottom: 0; }
-.wsgrp h3 { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
-.wssets { display: flex; flex-wrap: wrap; gap: 10px 18px; }
-.wsset { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; margin-top: 6px; }
-.wsset select, .wspeople select, .wsaddm select { max-width: 220px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13.5px; }
-.wspeople { list-style: none; margin: 0; padding: 0; }
-.wspeople li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; font-size: 14px; }
-.wspeople .wsic { width: 22px; height: 22px; }
-.wspeople .wsgrow { flex: 1; }
-.wsrole { font-size: 13px; color: var(--muted); }
-.wsaddm { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.wsaddm input { flex: 1 1 180px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
-.wsgrp .hint { margin: 8px 0 0; }
 
 /* Payroll (14 December 2026) */
 .pr { padding-bottom: 32px; }
@@ -6152,63 +6063,74 @@ dialog.cxtdlg .fl small { display: block; }
 .sk .sksec svg, .sk .sksec img, .sk .sksec > i { width: 16px; height: 16px; font-size: 15px; }
 @media (max-width: 690px) { .sk .skgroup { margin-left: 0; flex: 0 0 100%; } }
 
-/* Teams as a tree (Shervin, 18 December 2026, 5:39 am): "Make each team line a little bit more compact so it takes less height
-   and more teams can be shown ... up to, let's say, 5 levels of hierarchy". A line is drawn in by its level (--d). Who runs
-   a team has a grip at its left, and a plus and a pen at its right; a line that is carried says which team would take it. */
-.wstree .wsr { border-bottom: 1px solid var(--line); }
-.wstree .wsl1 { min-height: 36px; padding: 2px 0 2px calc(var(--d, 0) * 22px); gap: 6px; }
-.wstree .wsic { width: 24px; height: 24px; }
-.wstree .wsic img { width: 24px; height: 24px; }
-.wstree .wsic svg, .wstree .wsic .ic, .wstree .wsic i { width: 12px; height: 12px; font-size: 12px; }
-.wstree .wsic .cve { font-size: 14px; line-height: 1; }
-.wstree .wst { font-size: 14.5px; }
-.wstree .wst small { font-size: 12.5px; }
-.wstree .pmsib { width: 28px; height: 28px; font-size: 13px; }
-.wstree .pmsib svg.ic { width: 13px; height: 13px; }
-.wstree .wsl1 span.wsct { width: 28px; }
-.wstree .wsdo { opacity: 0; }
-.wstree .wsl1:hover .wsdo, .wstree .wsdo:focus-visible, .wstree .wsr.open > .wsl1 .wsdo { opacity: 1; }
-.wstree .wsdo:hover { background: var(--hover); color: var(--ink); }
-.wstw { flex: none; display: inline-grid; place-items: center; width: 20px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
-button.wstw { cursor: pointer; }
-button.wstw:hover { background: var(--hover); color: var(--ink); }
-.wstw svg, .wstw i { width: 10px; height: 10px; font-size: 10px; }
-.wsgrip { flex: none; position: relative; width: 14px; height: 24px; padding: 0; border: 0; background: none; color: var(--muted); }
-button.wsgrip { cursor: grab; opacity: 0; touch-action: none; -webkit-touch-callout: none; }
-button.wsgrip::before { content: ""; position: absolute; left: 3px; top: 50%; width: 8px; height: 12px; margin-top: -6px; background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 4px 4px; }
-.wstree .wsl1:hover button.wsgrip, button.wsgrip:focus-visible { opacity: .8; }
-.wstree .wsmine > .wsl1 { cursor: grab; }
-.wstree .wsbody { padding: 0 0 12px calc(var(--d, 0) * 22px + 44px); }
-.wstree .wsheld > .wsl1 { opacity: .4; }
-.wstree .wsdrop > .wsl1 { background: var(--soft); box-shadow: inset 0 0 0 2px var(--ink); border-radius: 8px; }
-.wstree .wsno > .wsl1 { opacity: .45; cursor: not-allowed; }
-.wstree .wsghost { opacity: .55; }
-.wscarry, .wscarry * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
-.wstag { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; max-width: 240px; padding: 5px 11px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wstop { position: fixed; left: 50%; bottom: 84px; z-index: 999; transform: translateX(-50%); padding: 10px 18px; border: 2px dashed var(--muted); border-radius: 999px; background: var(--bg); color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
-.wstop[hidden] { display: none; }
-.wstop.wsdrop { border-color: var(--ink); border-style: solid; color: var(--ink); }
-.wsquick { display: flex; align-items: center; gap: 6px; padding: 2px 0 2px calc(var(--d, 0) * 22px + 40px); }
-.wsquick.wsqtop { padding: 8px 16px 6px 56px; }
-.wsquick .wsic { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--soft); }
-.wsquick .wsic svg, .wsquick .wsic i { width: 11px; height: 11px; font-size: 11px; }
-.wsquick input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 14.5px; }
-.wsquick input:focus { border-color: var(--ink); outline: none; }
 .gcount[hidden] { display: none; }
-@media (hover: none) { button.wsgrip { opacity: .55; } .wstree .wsdo { opacity: 1; } }
-/* on a phone the plus and the pen show on the line that is open, so a name keeps its room */
-@media (max-width: 560px) {
-  .wstree .wsl1 { padding-left: calc(var(--d, 0) * 14px); gap: 4px; }
-  .wstree .wsbody { padding-left: 0; }
-  .wstree .wsdo { display: none; }
-  .wstree .wsr.open > .wsl1 .wsdo { display: inline-grid; }
-  .wsquick { padding-left: calc(var(--d, 0) * 14px + 34px); }
-  .wsquick.wsqtop { padding-left: 50px; }
-}
-.wssubs { display: flex; flex-wrap: wrap; gap: 6px; }
-.wssubs .pfchip { cursor: pointer; gap: 6px; }
-.wssubs .pfchip svg, .wssubs .pfchip i { width: 11px; height: 11px; font-size: 11px; }
-.wssubs .pfchip img { width: 16px; height: 16px; border-radius: 50%; object-fit: cover; }
+/* Teams (apps/5734145.page.js): a tree of lines, one a team, drawn in by its level (--d, a step of --step each). Compact enough
+   that forty teams are seen in a window and a half (Shervin, 18 December 2026, 5:39 am: "Make each team line a little bit more
+   compact so it takes less height and more teams can be shown"; 22 December, 1:28 pm: "on a computer or a phone") */
+.ws { padding-bottom: 32px; --step: 22px; } .ws > .hint { padding-top: 12px; }
+.wsbox { position: relative; display: flex; align-items: center; gap: 8px; margin: 10px 16px 4px; padding: 0 4px 0 12px; height: 42px; border: 1px solid var(--line); border-radius: 12px; }
+.wsbox:focus-within { border-color: var(--ink); }
+.wsbox > .wsic { width: 18px; height: 18px; background: none; color: var(--muted); }
+.wsbox input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; outline: none; }
+.wsbox .sug .wsic { width: 26px; height: 26px; } .wsbox .sug li { padding: 6px 10px; } .wsbox .sug li div > span { font-size: 13px; } .wsbox .sug li[aria-disabled] { opacity: .55; cursor: default; }
+.wshead { display: flex; align-items: center; justify-content: space-between; min-height: 30px; padding: 2px 16px; color: var(--muted); font-size: 13px; }
+.wshead .linkbtn, .wsawayh .linkbtn { color: var(--muted); font-size: 13px; text-decoration: none; } .wshead .linkbtn:hover, .wsawayh .linkbtn:hover { color: var(--ink); text-decoration: underline; }
+.wsawayh:not(:empty) { padding: 14px 16px 4px; } .wsawayh svg, .wsawayh i { width: 10px; height: 10px; font-size: 10px; }
+.wsl { list-style: none; margin: 0; padding: 0 16px; }
+.wsr { border-bottom: 1px solid var(--line); } .wsr[hidden] { display: none; }
+.wsl1 { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 1px 0 1px calc(var(--d, 0) * var(--step)); }
+.wsic { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--soft); }
+.wsic svg, .wsic i, .wsic .ic { width: 12px; height: 12px; font-size: 12px; } .wsic .cve { font-size: 14px; line-height: 1; } .wsic img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+/* the picture of a team chooses it: a check takes its place under the pointer, and on every line once one is chosen */
+.wstick { position: relative; cursor: pointer; }
+.wstick input { position: absolute; inset: 0; width: 17px; height: 17px; margin: auto; accent-color: var(--blue); cursor: pointer; opacity: 0; }
+.wstick:hover input, .wstick input:checked, .wstick input:focus-visible, .wsany .wstick input { opacity: 1; }
+.wstick:hover > :not(input), .wstick input:checked ~ *, .wstick input:focus-visible ~ *, .wsany .wstick > :not(input) { opacity: 0; } .wstick:hover, .wsany .wstick { background: none; }
+.wst { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: baseline; align-content: center; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 14.5px; line-height: 34px; text-align: left; white-space: nowrap; overflow: hidden; }
+button.wst { cursor: pointer; }
+.wst b { flex: 0 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; } .wsr.open > .wsl1 .wst b { font-weight: 700; }
+.wst small { flex: 0 100 auto; min-width: 0; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+.wsunder, .wscount { flex: none; color: var(--muted); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wscount i { display: none; font-style: normal; } .wscount svg, .wscount i i { display: inline-block; width: 10px; height: 10px; margin-left: 3px; font-size: 10px; }
+.wsglobe { flex: none; display: inline-grid; place-items: center; color: var(--muted); } .wsglobe svg, .wsglobe i { width: 13px; height: 13px; font-size: 13px; }
+.wsasks { flex: none; padding: 1px 9px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.wsdos { flex: none; display: inline-flex; min-width: 84px; justify-content: flex-end; } .wsl1 .pmsib { width: 28px; height: 28px; font-size: 13px; } .wsl1 .pmsib svg.ic { width: 13px; height: 13px; }
+.wsdos .pmsib { opacity: 0; } .wsl1:hover .pmsib, .wsdos .pmsib:focus-visible, .wsdos .pmsib[aria-expanded="true"], .wsr.open > .wsl1 .pmsib { opacity: 1; }
+.wstw { flex: none; display: inline-grid; place-items: center; width: 20px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+button.wstw { cursor: pointer; } button.wstw:hover { background: var(--hover); color: var(--ink); } .wstw svg, .wstw i { width: 10px; height: 10px; font-size: 10px; }
+.wsgrip { flex: none; position: relative; width: 14px; height: 24px; padding: 0; border: 0; background: none; color: var(--muted); }
+button.wsgrip { cursor: grab; opacity: 0; touch-action: none; -webkit-touch-callout: none; } .wsl1:hover button.wsgrip, button.wsgrip:focus-visible { opacity: .8; }
+button.wsgrip::before { content: ""; position: absolute; left: 3px; top: 50%; width: 8px; height: 12px; margin-top: -6px; background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 4px 4px; }
+.wsmine > .wsl1 { cursor: grab; } .wspicked > .wsl1 { background: color-mix(in srgb, var(--blue) 13%, var(--bg)); box-shadow: inset 3px 0 0 var(--blue); }
+.wsghost > .wsl1 { opacity: .55; transition: opacity .2s .5s; }      /* not saved yet: seen only where saving takes a while */
+.wslit > .wsl1 { animation: wslit 1.6s ease-out; } @keyframes wslit { from { background: color-mix(in srgb, var(--yellow) 45%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .wslit > .wsl1 { animation-duration: .01s; } }
+/* carried: the line stays, faint; the team it would go under is framed, a bar says between which two it would stand */
+.wsheld > .wsl1 { opacity: .4; } .wsdrop > .wsl1 { background: var(--soft); box-shadow: inset 0 0 0 2px var(--ink); border-radius: 8px; } .wsno > .wsl1 { opacity: .45; cursor: not-allowed; }
+.wscarry, .wscarry * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+body.wscarry .toast { visibility: hidden; }
+.wstag, .wsmark { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; } .wsmark { height: 3px; border-radius: 3px; background: var(--blue); } .wsmark[hidden] { display: none; }
+.wstag { max-width: 240px; padding: 5px 11px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wstop { position: fixed; left: 50%; bottom: 84px; z-index: 999; transform: translateX(-50%); padding: 10px 18px; border: 2px dashed var(--muted); border-radius: 999px; background: var(--bg); color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.wstop[hidden] { display: none; } .wstop.wsdrop { border-color: var(--ink); border-style: solid; color: var(--ink); }
+.wsaddr .wsbox { height: 34px; margin: 4px 0 4px calc(var(--d, 0) * var(--step) + 34px); } .wsaddr .wsbox input { font-size: 14.5px; } .wsaddr .pmsib { width: 28px; height: 28px; }
+.wsmass .tmb > span { display: inline; } .ws:has(> .wsmass:not([hidden])) { padding-bottom: 96px; }
+/* "Move under": the teams it may go under */
+.wswhere .field { margin-top: 10px; } .wstos { max-height: min(56dvh, 460px); margin: 10px -8px 0; overflow: auto; overscroll-behavior: contain; } dialog.sheet .row.one { grid-template-columns: 1fr; margin-top: 12px; }
+.wstos button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 4px 8px 4px calc(8px + var(--d, 0) * 18px); border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.wstos button:hover, .wstos button:focus-visible, .wswhere .field:not(:placeholder-shown) + .wstos button:first-child { background: var(--hover); } .wstos button:disabled { color: var(--muted); cursor: default; background: none; } .wstos button > :last-child:not(span) { margin-left: auto; width: 13px; height: 13px; font-size: 13px; color: var(--green); }
+.wstos button > span:nth-child(2) { display: grid; min-width: 0; line-height: 1.3; } .wstos b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wstos small { color: var(--muted); font-size: 12px; } .wstos .dim { padding: 8px; }
+/* what a line opens: its people, then its settings */
+.wsbody { padding: 2px 0 14px calc(var(--d, 0) * var(--step) + 46px); } .wsbody h3 { margin: 6px 0 8px; font-size: 14px; font-weight: 700; } .wsbody .hint { margin: 8px 0 0; } .wsbody .wsbox { height: 36px; margin: 0 0 6px; } .wsbody .wsbox input { font-size: 14px; }
+.wsp { margin: 0 0 8px; font-size: 13px; line-height: 1.4; } .wsp svg, .wsp i { width: 12px; height: 12px; font-size: 12px; vertical-align: -1px; }
+.wsask1 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; background: var(--soft); font-size: 14px; }
+.wspeople { list-style: none; margin: 0; padding: 0; } .wspeople li { display: flex; align-items: center; gap: 8px; min-height: 34px; font-size: 14px; } .wspeople .wsic { width: 22px; height: 22px; } .wspeople li > a, .wspeople li > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wspeople li > small { min-width: 0; font-size: 12.5px; }
+.wspeople .wsgrow { flex: 1; } .wspeople .btn.small { min-height: 28px; padding: 0 11px; font-size: 13px; } .wsrole { color: var(--muted); font-size: 13px; } .wspeople .linkbtn { flex: none; color: var(--muted); font-size: 13px; } .wsgone { opacity: .4; }
+.wspeople select, .wsset select { max-width: 200px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; }
+.wssets { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-top: 12px; } .wsset { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; } .wsclose { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; cursor: pointer; } .wsclose input { margin: 3px 0 0; }
+/* with a finger: taller lines, the grip always there, the menu in place of the plus and the pen */
+@media (hover: none) { .wsl1 { min-height: 42px; } .wst { line-height: 40px; } button.wsgrip { opacity: .6; width: 20px; height: 38px; margin-left: -6px; } button.wsgrip::before { left: 6px; } .wstw, button.wstw { width: 24px; height: 38px; } .wsdos { min-width: 0; } .wsdos .pmsib { opacity: 1; } .wsdos .wsdo { display: none; } .wsic { width: 26px; height: 26px; } .wstick:hover:not(:has(:checked)) > :not(input) { opacity: 1; } .wstick:hover input:not(:checked) { opacity: 0; } .wsany .wstick:hover > :not(input) { opacity: 0 !important; } .wsany .wstick:hover input { opacity: 1 !important; } }
+@media (max-width: 690px) { .ws { --step: 16px; } .wsh, .wscount > span, .wsunder { display: none; } .wscount i { display: inline-block; } .wsbody { padding-left: 0; } .wsaddr .wsbox { margin-left: calc(var(--d, 0) * var(--step) + 20px); } .wspeople li { flex-wrap: wrap; } .wspeople li > small { max-width: 40vw; } }
 .wdrop .wcnt { flex: none; display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 11.5px; font-weight: 400; }
 .wdrop .wcnt svg, .wdrop .wcnt i { width: 9px; height: 9px; font-size: 9px; }
 .wdrop .wwho { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }      /* the readers of the note a reply answers, beside Same as the note */

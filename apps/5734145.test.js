@@ -4,7 +4,9 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const teams = require('../teams'), make = require('./5734145');
-const page = fs.readFileSync(path.join(__dirname, '5734145.page.js'), 'utf8'), main = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+const page = ['', '.move', '.team'].map(x => fs.readFileSync(path.join(__dirname, '5734145.page' + x + '.js'), 'utf8')).join('\n'), main = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+// The tree as the page keeps it (its own functions, cut out of it), over a list the server sent
+const tree$ = seen => new Function('wsSeen', page.slice(page.indexOf('  const teamsList = '), page.indexOf('  /* ---------- what is changed: here at once')) + '\nreturn { teamsList, teamsBy, teamsAbove, teamsNext, teamsPut, teamsCount, teamsMoves, teamsFits, teamsSits };')(seen);
 let n = 0; const list = [], test = (name, fn) => list.push([name, fn]);
 class Refuse extends Error {} class Say extends Error {}
 
@@ -27,7 +29,7 @@ function app(more = {}) {
     if (/SELECT name, cover, bio FROM mench\.users/.test(sql)) return [{ name: 'Team', cover: '', bio: '' }];
     if (/u\.name LIMIT/.test(sql)) return [{ id: 77, handle: 'CAD', name: 'Canadian dollar', cover: '' }];
     if (/^SELECT id FROM mench\.users WHERE lower\(handle\) = 'currency'/.test(sql)) return [{ id: 76 }];
-    if (/^SELECT id FROM mench\.links WHERE type = \$1 AND user_out = \$2/.test(sql) && args[0] === ids.subteam) return [{ id: 4100 }];
+    if (/^SELECT id, user_out FROM mench\.links WHERE type = \$1 AND user_out = ANY/.test(sql) && args[0] === ids.subteam) return args[1].filter(id => (teams.held().byId.get(id) || {}).up).map(id => ({ id: 4100 + id, user_out: id }));
     if (/^SELECT id FROM mench\.links WHERE user_in = \$1 AND user_out = \$2/.test(sql) && args[0] === ids.closedteams) return [{ id: 4200 }];
     if (/^SELECT id, value FROM mench\.links/.test(sql)) return [{ id: 4000, value: args[1] === P.lou ? 'join' : 'member' }];
     return []; };
@@ -42,7 +44,9 @@ test('who may do what: every action, for each kind of person, and nothing is wri
     ['letin', { workspace: 'Cleaning', member: 'lou' }, 'boss eve fay'], ['decline', { workspace: 'Cleaning', member: 'lou', confirmed: true }, 'boss eve fay'], ['remove', { workspace: 'Cleaning', member: 'dee', confirmed: true }, 'boss dee eve fay'],
     ['settings', { workspace: 'Canada', currency: 'CAD' }, 'boss eve fay'], ['archive', { workspace: 'Canada' }, 'boss eve fay'], ['duplicate', { workspace: 'Canada' }, 'boss eve fay'], ['delete', { workspace: 'Canada', confirmed: true }, 'boss eve fay'],
     // who runs the team it leaves, and the one it joins: a subteam's own administrator does not take it out of the company
-    ['move', { workspace: 'Canada', under: '' }, 'boss fay'], ['move', { workspace: 'Cleaning', under: 'Ops' }, 'boss fay'], ['move', { workspace: 'Cleaning', under: 'USA' }, 'boss'], ['move', { workspace: 'USA', under: 'Ops' }, 'boss'], ['sort', { workspace: 'Canada' }, 'boss eve fay'],
+    ['move', { workspace: 'Canada', under: '', confirmed: true }, 'boss fay'], ['move', { workspace: 'Cleaning', under: 'Ops' }, 'boss fay'], ['move', { workspace: 'Cleaning', under: 'USA' }, 'boss'], ['move', { workspace: 'USA', under: 'Ops' }, 'boss'],
+    // sorted among the teams it stands with: by who runs the team above, and at the top of one's own list by whose list it is
+    ['move', { workspace: 'Canada', before: '' }, 'boss eve fay'], ['move', { workspace: 'Ops', before: '' }, 'cal fay'], ['move', { steps: [{ workspace: 'Canada', under: 'Ops', before: '' }, { workspace: 'USA', under: 'Ops', before: 'Canada' }] }, 'boss'],
     // closing takes an administrator placed in the team itself; and nobody above a closed team does anything in it
     ['close', { workspace: 'Canada' }, 'boss eve'], ['open', { workspace: 'HR' }, 'boss gil'], ['add', { workspace: 'HR', member: 'lou' }, 'boss gil'], ['settings', { workspace: 'HR', currency: 'CAD' }, 'boss gil'],
     // one's own to do, whoever one is
@@ -63,7 +67,7 @@ test('the teams of a connection are chosen on its own line in Connectors, and a 
   assert.ok(act.includes('await mine(me, body.connection)') && act.includes('!opens.has(t.id)'), 'by who made it, into teams they belong to');
 });
 test('the teams under a team stand in one order for everyone; the ones at the top of a list, in each member\'s own', async () => {
-  const types = async who => { const a = app(); await a.act({ id: 1 }, { id: P[who], handle: who }, { do: 'sort', workspace: 'Canada' }); return [...new Set(a.wrote.map(w => w.type))]; };
+  const types = async who => { const a = app(); await a.act({ id: 1 }, { id: P[who], handle: who }, { do: 'move', workspace: 'Canada', before: '' }); return [...new Set(a.wrote.map(w => w.type))]; };
   assert.deepStrictEqual([await types('fay'), await types('eve')], [[902], [903]], 'eve opens nothing above Canada: she sorts her own list, and nobody else\'s');
 });
 test('nobody in a team above does anything in a closed team, and somebody always runs a team', async () => {
@@ -84,11 +88,19 @@ test('a team goes under no team of its own, and no deeper than five', async () =
   const at = async (workspace, under) => { const r = await a.act({ id: 1 }, { id: 51, handle: 'fay' }, { do: 'move', workspace, under }).catch(e => e); return r instanceof Error ? r.message : 'done'; };
   assert.match(await at('Two', 'L5'), /5 levels/); assert.match(await at('Two', 'L4'), /5 levels/); assert.strictEqual(await at('Two', 'L3'), 'done');
 });
-test('a place in a list is a number between its neighbours, and all are numbered again only when there is no room', () => {
-  const { seat } = make, at = (nums, i) => { const s = seat(nums.map((num, k) => ({ id: k, num })), i); return [s.num, s.moved.map(x => x.num)]; };
-  assert.deepStrictEqual([at([], 0), at([1000], 1), at([1000], 0), at([1000, 2000], 1)], [[1000, []], [2000, []], [-1, []], [1500, []]]);
+test('a place in a list is a number between its neighbours, and they are numbered again only when there is no room', () => {
+  const at = (nums, i) => { const s = make.seat(nums, i); return [s.num, s.nums]; };
+  assert.deepStrictEqual([at([], 0), at([1000], 1), at([1000], 0), at([1000, 2000], 1)], [[1000, []], [2000, [1000]], [-1, [1000]], [1500, [1000, 2000]]]);
   assert.deepStrictEqual(at([1, 2], 1), [2000, [1000, 3000]], 'no room between the two');
-  assert.deepStrictEqual(at([0, 0], 1), [2000, [1000, 3000]], 'those never sorted are numbered the first time one is');
+  assert.deepStrictEqual([at([0, 0], 1), at([0, 0], 0), at([5, 0, 0], 1)], [[2000, [1000, 0]], [1000, [0, 0]], [1005, [5, 0, 0]]], 'those with no number stand after the ones that have one: only the ones before its place need one');
+});
+test('several teams go together or not at all, and nobody gives a team up without being asked', async () => {
+  const go = async (who, body) => { const a = app(), r = await a.act({ id: 1 }, { id: P[who], handle: who }, { do: 'move', ...body }).catch(e => e); return [r instanceof Error ? r.message : r, a.wrote]; };
+  const [no, none] = await go('fay', { steps: [{ workspace: 'Cleaning', under: 'Ops' }, { workspace: 'USA', under: 'Ops' }] }); assert.match(no, /Only an administrator of USA/); assert.strictEqual(none.length, 0, 'the first was written though the second may not be');
+  const [ask, kept] = await go('fay', { workspace: 'Canada', under: '' }); assert.deepStrictEqual([ask.ok, kept.length], [false, 0]); assert.match(ask.ask, /Canada is run by its own administrators alone. You no longer open it/, 'fay is not in Canada: at the top it is out of her hands');
+  const [yes, wrote] = await go('fay', { workspace: 'Canada', under: '', confirmed: true }); assert.strictEqual(yes.ok, true); assert.deepStrictEqual(wrote.map(w => [w.type, w.voids]), [[44395, 4102]], 'the one link that put it under Ops is taken back, and nothing else is written');
+  // each step stands on the ones before it: two put one before the other
+  const [, two] = await go('fay', { steps: [{ workspace: 'Cleaning', under: 'Ops', before: 'HR' }, { workspace: 'Canada', before: 'HR' }] }); assert.deepStrictEqual(two.map(w => [w.from, w.to, w.num]), [[1, 2, 1750], [1, 3, 1500]], 'HR stands at 2000, Canada stood at 1000: Cleaning between them, then Canada between Cleaning and HR');
 });
 test('what the page is sent: a tree in its order, a closed team with nothing but its name and its count, and no team that is not theirs', async () => {
   const a = app({ staff: async (me, ids) => new Map(ids.map(id => [id, id === 2 ? [801, 802] : id === 3 ? [802, 803] : []])) }), of = async who => (await a.list({ id: P[who], handle: who })).list;
@@ -99,13 +111,24 @@ test('what the page is sent: a tree in its order, a closed team with nothing but
   assert.deepStrictEqual((await of('fay')).map(w => [w.handle, w.runs || false, w.asking]), [['Ops', true, undefined], ['Canada', true, undefined], ['Cleaning', true, 1], ['HR', false, undefined]]);
   await assert.rejects(a.one({ id: P.cal, handle: 'cal' }, 'HR'), /do not belong/); await assert.rejects(a.one({ id: P.dee, handle: 'dee' }, 'Canada'), /do not belong/);
 });
-test('the page moves a team only where the server would', () => {
-  const src = /const teamsMoves = [^\n]+\n\s+const teamsFits = [^\n]+;\n/.exec(page)[0].replace(/^\s*\/\/[^\n]*\n/gm, ''), fits = new Function('wsSeen', 'teamsBy', 'teamsUnder', src + 'return teamsFits;');
-  const all = [{ id: 1, runs: true, under: 0, level: 1, below: 2 }, { id: 2, runs: true, under: 1, level: 2, below: 1 }, { id: 3, runs: true, under: 2, level: 3, below: 0 }, { id: 4, under: 0, level: 1, below: 1 }, { id: 5, runs: true, under: 0, level: 1, below: 0 }, { id: 6, runs: true, under: 4, level: 2, below: 0 }];
-  const by = id => all.find(x => x.id === id) || null, under = (w, top) => { for (let x = by(w.under); x; x = by(x.under)) if (x.id === top.id) return true; return false; }, f = fits({ deepest: 3, list: all }, by, under), ok = (w, to) => !!f(by(w), to ? by(to) : null);
+test('the page moves a team only where the server would, and keeps its own tree', () => {
+  const all = [{ id: 1, runs: true, under: 0, level: 1, below: 2, depth: 0 }, { id: 2, runs: true, under: 1, level: 2, below: 1, depth: 1 }, { id: 3, runs: true, under: 2, level: 3, below: 0, depth: 2 }, { id: 4, under: 0, level: 1, below: 1, depth: 0 }, { id: 6, runs: true, under: 4, level: 2, below: 0, depth: 1 }, { id: 5, runs: true, under: 0, level: 1, below: 0, depth: 0 }];
+  const seen = { deepest: 3, list: all }, t = tree$(seen), ok = (w, to) => !!t.teamsFits(t.teamsBy(w), to ? t.teamsBy(to) : null), sits = (w, to) => !!t.teamsSits(t.teamsBy(w), to ? t.teamsBy(to) : null);
   assert.deepStrictEqual([ok(1, 3), ok(1, 1), ok(5, 4), ok(4, 5), ok(5, 3), ok(3, 2), ok(5, 0)], Array(7).fill(false), 'under one of its own, itself, one they do not run, one not theirs to move, too deep, where it is');
   assert.deepStrictEqual([ok(6, 0), ok(6, 5)], [false, false], 'who runs a subteam alone does not take it out of the team above');
   assert.deepStrictEqual([ok(5, 2), ok(3, 0), ok(3, 5)], [true, true, true]);
+  assert.deepStrictEqual([sits(4, 0), sits(6, 4), sits(3, 2)], [true, false, true], 'a member sorts the top of their own list; under a team, who runs it does');
+  const says = () => seen.list.map(w => [w.id, w.under, w.depth, w.level, w.kids, w.below].join(':')).join(' ');
+  t.teamsPut(t.teamsBy(2), t.teamsBy(5), null); assert.strictEqual(says(), '1:0:0:1:0:0 4:0:0:1:1:1 6:4:1:2:0:0 5:0:0:1:1:2 2:5:1:2:1:1 3:2:2:3:0:0', 'a team takes the ones under it along');
+  t.teamsPut(t.teamsBy(5), null, t.teamsBy(1)); t.teamsPut(t.teamsBy(3), null, t.teamsBy(4)); assert.strictEqual(says(), '5:0:0:1:1:1 2:5:1:2:0:0 1:0:0:1:0:0 3:0:0:1:0:0 4:0:0:1:1:1 6:4:1:2:0:0');
+  assert.strictEqual(t.teamsNext(t.teamsBy(5)).id, 1); assert.strictEqual(t.teamsNext(t.teamsBy(6)), null);
+});
+test('what is pressed in Teams shows before the server has answered, and what is refused is read again', () => {
+  // Shervin, 22 December 2026, 1:28 pm: "Every press waits for the server to send the whole list again ... It should respond at once and save in the background"
+  for (const f of ['teamsGo', 'teamsMake', 'teamsShelve', 'teamsDrop']) { const at = page.search(new RegExp('function ' + f + '\\(')), body = page.slice(at, page.indexOf('\n  }\n', at)), draws = body.indexOf('teamsDraw()'), sends = body.indexOf('teamsSave('); assert.ok(at > 0 && draws > 0 && sends > draws, f + ' sends before it shows'); }
+  const save = page.slice(page.indexOf('function teamsSave('), page.indexOf("window.addEventListener('beforeunload'")); assert.ok(save.includes('if (k <= ws.drop) return null;') && save.includes("await ask('/api/teams')") && save.includes('list: true'));
+  assert.ok(!/render\(\)/.test(page), 'a press draws the whole page again');
+  const now = fs.readFileSync(path.join(__dirname, '..', 'page', 'current.js'), 'utf8'); assert.ok(now.includes("name === 'workspaces' && teamsDraw()") && now.includes("name !== 'workspaces' && document.activeElement"), 'an open page of Teams takes what others change without losing what is typed in it');
 });
 test('every address of Teams asks this file, and nothing of it is left in Connectors or in Tasks', () => {
   for (const f of ['3900164.js', '3897375.js']) { const src = fs.readFileSync(path.join(__dirname, f), 'utf8'); for (const gone of ['WITH RECURSIVE', 'function newWorkspace', 'function workspaceDo', 'BELONGS']) assert.ok(!src.includes(gone) || (gone === 'WITH RECURSIVE' && !/WITH RECURSIVE t[ud]\b/.test(src)), f + ' works out who is in a team by itself again: ' + gone); }
@@ -133,14 +156,15 @@ async function whole(url) {
     await act('ada', { do: 'add', workspace: 'Canada', member: 'bo', role: 'admin' }); await act('ada', { do: 'add', workspace: 'Night', member: '@cy' });
     is((await a.brief(who.bo)).map(t => [t.handle, t.runs, t.role]), [['Canada', true, 'admin']]);
     is((await a.one(who.bo, 'Canada')).members.map(m => m.handle + ' ' + m.role), ['ada admin', 'bo admin'], 'whoever made it goes on running it when somebody else is made an administrator');
-    await act('ada', { do: 'move', workspace: 'Canada', under: 'Company' }); await act('ada', { do: 'move', workspace: 'USA', under: 'Company', before: 'Canada' }); await act('ada', { do: 'move', workspace: 'Night', under: 'Canada' });
+    const put = await act('ada', { do: 'move', workspace: 'Canada', under: 'Company' }); is([put.gained, put.lost], [0, 0], 'who is only in Canada gains nothing by it, and whoever runs both had it'); await act('ada', { do: 'move', workspace: 'USA', under: 'Company', before: 'Canada' }); await act('ada', { do: 'move', workspace: 'Night', under: 'Canada' });
     is(await tree('ada'), 'Company 3\n  USA 1\n  Canada 3\n    Night 2', 'put before a team, and each counting everyone under it once');
-    await act('ada', { do: 'sort', workspace: 'Canada', before: 'USA' }); is(await tree('ada'), 'Company 3\n  Canada 3\n    Night 2\n  USA 1');
+    await act('ada', { do: 'move', workspace: 'Canada', before: 'USA' }); is(await tree('ada'), 'Company 3\n  Canada 3\n    Night 2\n  USA 1');
     is([await tree('bo'), await tree('cy')], ['Canada 3\n  Night 2', 'Night 2']);
     // each member's own order of the teams at the top of their list
     await act('bo', { do: 'new', name: 'Mine' }); await act('bo', { do: 'new', name: 'Yours' }); is((await tree('bo')).split('\n').filter(l => !l.startsWith(' ')), ['Yours 1', 'Mine 1', 'Canada 3'], 'the newest first until they are sorted');
-    await act('bo', { do: 'sort', workspace: 'Yours' }); await act('bo', { do: 'sort', workspace: 'Canada', before: 'Mine' }); is((await tree('bo')).split('\n').filter(l => !l.startsWith(' ')), ['Canada 3', 'Mine 1', 'Yours 1']);
+    await act('bo', { do: 'move', workspace: 'Yours', before: '' }); await act('bo', { do: 'move', workspace: 'Canada', before: 'Mine' }); is((await tree('bo')).split('\n').filter(l => !l.startsWith(' ')), ['Canada 3', 'Mine 1', 'Yours 1']);
     is(await tree('ada'), 'Company 3\n  Canada 3\n    Night 2\n  USA 1', 'and nobody else\'s');
+    await act('bo', { do: 'new', name: 'Newest' }); is((await tree('bo')).split('\n').filter(l => !l.startsWith(' ')), ['Newest 1', 'Canada 3', 'Mine 1', 'Yours 1'], 'a new team stands first, in a list that was sorted too'); await act('bo', { do: 'delete', workspace: 'Newest', confirmed: true });
     // asking to join opens nothing until it is answered
     await act('di', { do: 'join', workspace: 'Night' }); is([await tree('di'), (await a.list(who.di)).asked.map(t => t.handle), (await a.list(who.bo)).list.find(w => w.handle === 'Night').asking], ['', ['Night'], 1]);
     await no('cy', { do: 'letin', workspace: 'Night', member: 'di' }, Refuse); await act('bo', { do: 'letin', workspace: 'Night', member: 'di' }); is([await tree('di'), (await a.list(who.di)).asked], ['Night 3', []]);
@@ -160,6 +184,20 @@ async function whole(url) {
     const old = await user('OldCrew', who.di.id); await add(who.di.id, IN, { in: old, out: who.cy.id });
     const asks = await act('di', { do: 'adopt', user: '@OldCrew' }); is([asks.ok, /already holds 1/.test(asks.ask)], [false, true]); await no('cy', { do: 'adopt', user: 'OldCrew' }, Refuse); await no('di', { do: 'adopt', user: 'cy' }, /A member is not made a team/);
     await act('di', { do: 'adopt', user: 'OldCrew', confirmed: true }); is(await tree('cy'), 'OldCrew 2\nNight 3');
+    /* Forty teams and a few hundred moves by three people, chosen by chance: after each, the tree each of them has on their page
+       (moved there by the page's own functions, before the server is asked) is the one the server then answers; and every move
+       the page would not offer is refused, with nothing changed */
+    let seed = 7; const dice = k => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % k; }, some = l => l[dice(l.length)];
+    for (let i = 0; i < 34; i++) await act(some(['ada', 'ada', 'bo', 'cy']), { do: 'new', name: 'T' + i }); const everyone = (await a.list(who.ada)).list.filter(w => w.runs && !w.under); await act('ada', { do: 'add', workspace: some(everyone).handle, member: 'bo', role: 'admin' }); await act('ada', { do: 'add', workspace: some(everyone).handle, member: 'cy' });
+    const shape = l => l.map(w => [w.handle, w.under, w.depth, w.level, w.kids, w.below, !!w.runs].join(':')).join('\n'); let went = 0, refused = 0;
+    for (let i = 0; i < 260; i++) {
+      const m = some(['ada', 'ada', 'ada', 'bo', 'cy']), r = await a.list(who[m]), seen = { deepest: r.deepest, list: r.list.map(w => ({ ...w })) }, t = tree$(seen), w = some(seen.list), to = dice(4) ? some(seen.list) : null, kids = seen.list.filter(x => x.under === (to ? to.id : 0) && x !== w), before = dice(3) ? some(kids) || null : null;
+      const stays = w.under === (to ? to.id : 0), can = t.teamsSits(w, to), had = shape(r.list), body = { do: 'move', steps: [{ workspace: w.handle, ...(stays ? {} : { under: to ? to.handle : '' }), before: before ? before.handle : '' }] };
+      const got = await act(m, { ...body, confirmed: true }).catch(e => e), after = await a.list(who[m]);
+      if (!can) { assert.ok(got instanceof Refuse || got instanceof Say, 'step ' + i + ': ' + m + ' did what the page does not offer: ' + JSON.stringify(body)); assert.strictEqual(shape(after.list), had); refused++; continue; }
+      assert.ok(got.ok, 'step ' + i + ': ' + m + ' was refused what the page offers: ' + JSON.stringify(body) + ' ' + (got.stack || '')); t.teamsPut(w, to, before); went++;
+      if (after.list.some(x => x.id === w.id)) assert.strictEqual(shape(seen.list.map(x => ({ ...x, runs: (after.list.find(y => y.id === x.id) || {}).runs }))), shape(after.list), 'step ' + i + ': the page and the server part ways: ' + JSON.stringify(body)); }
+    is([went > 60, refused > 30], [true, true], went + ' moved, ' + refused + ' refused');
   } finally { await pool.end(); }
 }
 (async () => {

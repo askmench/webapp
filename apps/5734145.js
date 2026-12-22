@@ -7,7 +7,7 @@
    Who changes what (22 December 2026, 1:28 pm: "a team's administrator can reorganize and rename it. Someone who is only a member
    can see the teams and change nothing. Each person's screen shows only what they can do, and the server refuses the rest"):
 
-     a member            sees the team, its people and the teams under it; leaves it
+     a member            sees the team, its people and the teams under it; leaves it; sorts the teams at the top of their own list
      an administrator    renames it, adds people, takes them out, lets in who asks, makes administrators, adds teams under it and
                          sorts them, sets its currency and language, puts it away. The same in every team under it
      moving a team       takes who runs the team it leaves (at the top, the team itself) and the team it joins
@@ -22,14 +22,16 @@ const ledgerOrder = require('../ledgerorder');
 
 const N = Number, IN = teams.IN, VOID = 44395, USER = 12274, MOST = 60;
 const BORN = ['Workspaces', 'workspace', 'SubTeam', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage'];
-/* The number that puts one at a place in a list, whose numbers order it: [{ num, ... }] as it stands without that one, and its
-   place in it. A thousand past the last, or before the first; between two, halfway. Where there is no room, or one of them has
-   no number yet, all are numbered again, a thousand apart: { num, moved: [the others whose number changes, with their new one] } */
-function seat(list, at) {
-  const a = list[at - 1], b = list[at], whole = list.every(x => x.num);
-  if (whole) { const num = !a && !b ? 1000 : !a ? b.num - 1000 || -1 : !b ? a.num + 1000 || 1 : Math.floor((a.num + b.num) / 2); if (num && (!a || num > a.num) && (!b || num < b.num)) return { num, moved: [] }; }
-  const n = i => (i + 1) * 1000;
-  return { num: n(at), moved: list.map((x, i) => ({ ...x, num: n(i < at ? i : i + 1), was: x.num })).filter(x => x.num !== x.was) };
+/* The number that puts one at a place in a list its numbers order: the numbers of the others, in order (0 is none, and those
+   come after the ones that have one), and the place. A thousand past the last, or before the first; between two, halfway. Only
+   where there is no room, or one before it has no number, are they numbered again, a thousand apart. Answers its number and
+   theirs: { num, nums } */
+function seat(nums, at) {
+  const lo = at ? nums[at - 1] : null, hi = nums[at] || null, n = i => (i + 1) * 1000;
+  if (nums.slice(0, at).every(Boolean)) {
+    const num = lo === null ? (hi === null ? 1000 : hi - 1000 || -1) : hi === null ? lo + 1000 || 1 : Math.floor((lo + hi) / 2);
+    if (num && (lo === null || num > lo) && (hi === null || num < hi)) return { num, nums }; }
+  return { num: n(at), nums: nums.map((x, i) => i < at ? n(i) : x && n(i + 1)) };
 }
 const BARE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -70,28 +72,28 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
        reads     with `reads`: how many can open a note kept to it, and `keeps` a task */
   async function list(me, { find: typed = '', reads = false } = {}) {
     signIn(me);
-    const p = await teams.now(), how = await teams.of(me), see = new Set([...how.opens, ...how.shut]), crew = await staff(me, [...how.opens]).catch(() => null), out = [];
+    const p = await teams.now(), how = await teams.of(me), see = new Set([...how.opens, ...how.shut]), say = oneLine(bare(typed), 60).toLowerCase();
+    // looking for a team to join: the ones by that name they do not open, and nothing else
+    if (say) return { ok: true, found: say.length < 2 ? [] : [...p.byId.values()].filter(t => !see.has(t.id) && !t.archived && (t.name.toLowerCase().includes(say) || t.handle.toLowerCase().includes(say))).slice(0, 10).map(t => ({ ...shown(t), asked: t.asking.includes(me.id) })) };
+    const crew = await staff(me, [...how.opens]).catch(() => null), out = [];
     const up = id => { let t = p.byId.get(id); while (t && t.up && !how.opens.has(t.up)) t = p.byId.get(t.up); return t ? t.up : 0; };
     const row = (id, depth) => { const t = p.byId.get(id), shut = !how.opens.has(id), all = [id, ...teams.under(p, id, true)], kids = shut ? [] : t.kids.filter(k => see.has(k));
       out.push({ ...shown(t), under: up(id), level: teams.level(p, id), below: teams.height(p, id) - 1, depth, kids: kids.length, members: teams.everyone(p, id).size,
         ...(shut ? { shut: true } : { role: how.in.get(id) || '', direct: t.people.size, ...(crew ? { staff: new Set(all.flatMap(x => crew.get(x) || [])).size } : {}) }),
         ...(how.runs.has(id) ? { runs: true, asking: t.asking.length || undefined } : {}), ...(t.closed ? { closed: true } : {}), ...(t.archived ? { archived: true } : {}), ...(id === N(home) ? { everywhere: true } : {}) });
       for (const k of kids) row(k, depth + 1); };
-    for (const t of await top(p, how, me)) row(t.id, 0);
+    for (const t of top(p, how, await sorted(me))) row(t.id, 0);
     if (reads) for (const w of out) if (!w.shut) { w.reads = (await teams.readers([w.id])).size; w.keeps = (await teams.readers([w.id], { only: true })).size; }
-    const asked = [...p.byId.values()].filter(t => t.asking.includes(me.id)).map(shown), say = oneLine(bare(typed), 60).toLowerCase();
-    // to ask to join: teams found by their name
-    const found = say.length < 2 ? undefined : [...p.byId.values()].filter(t => !see.has(t.id) && !t.archived && (t.name.toLowerCase().includes(say) || t.handle.toLowerCase().includes(say))).slice(0, 10).map(t => ({ ...shown(t), asked: t.asking.includes(me.id) }));
-    return { ok: true, list: out, asked, found, deepest: teams.DEEPEST };
+    return { ok: true, list: out, asked: [...p.byId.values()].filter(t => t.asking.includes(me.id)).map(shown), deepest: teams.DEEPEST };
   }
   /* The teams drawn at the top for a member: those with no team above them that they open. Everyone sees the teams under one in
      the same order; the order of the ones at the top is each member's own, by the numbers on their links of the type
      @TeamOrder, and what they never sorted stands after, as the list of teams has it. [{ id, num, link }] */
-  async function top(p, how, me) {
-    const at = await ids(), mine = new Map(!at.teamorder ? [] : (await q(`SELECT id, user_out, num FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out IS NOT NULL AND ${BARE('mench.links')} ORDER BY id`, [at.teamorder, me.id])).map(l => [N(l.user_out), { link: N(l.id), num: N(l.num) || 0 }]));
-    const rows = [...p.byId.values()].filter(t => how.opens.has(t.id) && !teams.above(p, t.id).some(a => how.opens.has(a)));
-    return [...rows.filter(t => (mine.get(t.id) || {}).num).sort((a, b) => mine.get(a.id).num - mine.get(b.id).num), ...ledgerOrder.under(rows.filter(t => !(mine.get(t.id) || {}).num).map(t => ({ ...(t.place || { id: t.id, num: 0 }), t }))).map(x => x.t)]
-      .map(t => ({ id: t.id, num: 0, link: 0, ...(mine.get(t.id) || {}) }));
+  const sorted = async me => { const at = await ids(); return new Map(!at.teamorder ? [] : (await q(`SELECT id, user_out, num FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out IS NOT NULL AND ${BARE('mench.links')} ORDER BY id`, [at.teamorder, me.id])).map(l => [N(l.user_out), { id: N(l.user_out), num: N(l.num) || 0, link: N(l.id) }])); };
+  function top(p, how, mine) {
+    const rows = [...p.byId.values()].filter(t => how.opens.has(t.id) && !teams.above(p, t.id).some(a => how.opens.has(a))), own = t => mine.get(t.id) || { id: t.id, num: 0, link: 0 };
+    const [sorted, rest] = [t => own(t).num, t => !own(t).num].map(f => rows.filter(f)), order = (list, at) => ledgerOrder.under(list.map(t => ({ ...at(t), t }))).map(x => own(x.t));      // (two with one number: the newer first, as in every list)
+    return [...order(sorted, t => ({ id: own(t).link, num: own(t).num })), ...order(rest, t => t.place || { id: t.id, num: 0 })];
   }
 
   // The teams a member opens, lightly, each team before the teams under it: what the shape already says (role: placed in the
@@ -146,6 +148,46 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
 
   /* ---------- what is changed ---------- */
   const only = Sx => { throw new Refuse(Sx); };
+  /* Where teams go, one after the other: steps [{ t, to, before }]. `to` is the team it goes under, null the top, and left out
+     where it is only sorted among the teams it stands with; `before` the team it then stands before, null the last place, and
+     left out for the place the ledger's own order has it at. Worked out on a copy of the shape, so that each step stands on the
+     ones before it, and nothing at all is written where one of them may not be. Under a team the order is everyone's, and who
+     runs that team sets it; at the top of a member's list it is their own.
+     Answers { hang: [the teams under another, or taken out from under one: { id, up, num, moved }], own: [the places in their own list] } */
+  function arrange(p, how, mine, steps) {
+    const s = { byId: new Map([...p.byId].map(([id, t]) => [id, { ...t, kids: [...t.kids], hung: { num: 0, ...t.hung } }])) }, runs = t => how.runs.has(t.id);
+    const tops = top(p, how, mine).map(x => ({ ...x }));
+    for (const { t, to, before } of steps) {
+      const x = s.byId.get(t.id), from = x.up ? s.byId.get(x.up) : null, own = tops.findIndex(o => o.id === x.id);
+      if (to !== undefined) {
+        // whoever runs the team it leaves (at the top, the team itself), and the team it joins
+        if (from ? !runs(from) : !runs(x)) only(from ? Sx('SayIsUnderOnlyWhoRunsTakesItOut2ql0', "{} is under {}. Only who runs {} takes it out", x.name, from.name, from.name) : Sx('SayOnlyAnAdministratorOfDoesThat0lpt', "Only an administrator of {} does that", x.name));
+        if (to && !runs(to)) only(Sx('SayOnlyWhoRunsPutsATeamUnderIt21ta', "Only who runs {} puts a team under it", to.name));
+        if (to && (to.id === x.id || teams.above(s, to.id).includes(x.id))) throw new Say(Sx('SayATeamDoesNotGoUnderItselfOrATeamUnderIt', "A team does not go under itself or a team under it"));
+        if (to && teams.level(s, to.id) + teams.height(s, x.id) > teams.DEEPEST) throw new Say(Sx('SayTeamsGoLevelsDeepAtMost45uc', "Teams go {} levels deep at most", teams.DEEPEST));
+        if (before === undefined && x.up === (to ? to.id : 0)) continue;      // there already
+        if (from) from.kids = from.kids.filter(k => k !== x.id);
+        x.up = to ? to.id : 0; if (own >= 0 && to) tops.splice(own, 1); if (own < 0 && !to && x.people.has(how.id)) tops.push({ id: x.id, num: 0, link: 0, ...mine.get(x.id) });
+      } else if (own < 0 && (!from || !runs(from))) only(Sx('SayOnlyAnAdministratorOfDoesThat0lpt', "Only an administrator of {} does that", (from || x).name));
+      const up = to === undefined && own >= 0 ? null : x.up ? s.byId.get(x.up) : null;
+      if (!up && (before === undefined || !tops.some(o => o.id === x.id))) continue;
+      const list = (up ? up.kids.map(k => s.byId.get(k)) : tops).filter(o => o.id !== x.id), i = before ? list.findIndex(o => o.id === before.id) : list.length, slot = o => up ? o.hung : o;
+      if (i < 0) throw new Say(Sx('SayThatTeamStandsSomewhereElse', "That team stands somewhere else"));
+      const me = up ? x : tops.find(o => o.id === x.id), put = seat(list.map(o => slot(o).num), i); list.forEach((o, k) => { slot(o).num = put.nums[k]; }); slot(me).num = put.num; list.splice(i, 0, me);
+      if (up) up.kids = list.map(o => o.id); else tops.splice(0, tops.length, ...list);
+    }
+    return { hang: [...s.byId.values()].map(x => ({ id: x.id, up: x.up, num: x.hung.num, moved: x.up !== p.byId.get(x.id).up })).filter(x => x.moved || (x.up && x.num !== p.byId.get(x.id).hung.num)), own: tops.filter(x => x.num && x.num !== (mine.get(x.id) || {}).num) };
+  }
+  async function place(run, site, me, at, { hang, own }) {
+    if ((hang.length && !at.subteam) || (own.length && !at.teamorder)) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
+    const had = new Map(); for (const l of hang.length ? await run(`SELECT id, user_out FROM mench.links WHERE type = $1 AND user_out = ANY($2::bigint[]) AND user_in IS NOT NULL AND ${BARE('mench.links')} ORDER BY id`, [at.subteam, hang.map(x => x.id)]) : []) had.set(N(l.user_out), [...(had.get(N(l.user_out)) || []), N(l.id)]);
+    let n = 0;
+    for (const x of hang) { const old = had.get(x.id) || [];
+      for (const l of x.up ? old.slice(0, -1) : old) { await take(run, site, me, l); n++; }
+      if (x.up) { await add(run, site, me, at.subteam, { user_in: x.up, user_out: x.id, num: x.num, voids: old[old.length - 1] || null }); n++; } }
+    for (const x of own) { await add(run, site, me, at.teamorder, { user_in: me.id, user_out: x.id, num: x.num, voids: x.link || null }); n++; }
+    return n;
+  }
   async function act(site, me, body = {}) {
     signIn(me);
     const at = await ids(), what = String(body.do || '');
@@ -154,26 +196,23 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     const p = await teams.now(), how = await teams.of(me), runs = t => how.runs.has(t.id), done = (line, out = {}) => { changed(); log('[teams] member ' + me.id + ' ' + line); return { ok: true, ...out }; };
     const team = h => { const t = find(p, h); if (!t) throw new Say(Sx('SayThatIsNotATeam', "That is not a team")); return t; };
     const mustRun = t => { if (!runs(t)) only(Sx('SayOnlyAnAdministratorOfDoesThat0lpt', "Only an administrator of {} does that", t.name)); return t; };
-    const room = (above, tall) => { if (above && teams.level(p, above.id) + tall > teams.DEEPEST) throw new Say(Sx('SayTeamsGoLevelsDeepAtMost45uc', "Teams go {} levels deep at most", teams.DEEPEST)); };
-    const above = body.under && (what === 'new' || what === 'adopt') ? mustRun(team(body.under)) : null; room(above, 1);
-    // a team put under another: before one that stands there, or after them all. `voids`: the link that put it where it was
-    const hang = async (run, to, id, before = 0, voids = null) => {
-      const list = to.kids.filter(k => k !== id).map(k => ({ id: k, link: p.byId.get(k).hung.id, num: p.byId.get(k).hung.num })), i = list.findIndex(x => x.id === before), s = seat(list, i < 0 ? list.length : i);
-      await add(run, site, me, at.subteam, { user_in: to.id, user_out: id, num: s.num, voids });
-      for (const x of s.moved) await add(run, site, me, at.subteam, { user_in: to.id, user_out: x.id, num: x.num, voids: x.link });
-      return 1 + s.moved.length; };
+    const above = body.under && (what === 'new' || what === 'adopt') ? mustRun(team(body.under)) : null; if (above && teams.level(p, above.id) >= teams.DEEPEST) throw new Say(Sx('SayTeamsGoLevelsDeepAtMost45uc', "Teams go {} levels deep at most", teams.DEEPEST));
+    // a team that has just been made or found, in its place: the last under the team it goes under, or the first of this member's own
+    const settle = async (run, id, mine) => { const t = { id, name: '', up: 0, hung: null, kids: [], people: new Map([[me.id, 'admin']]) }, s = { byId: new Map(p.byId).set(id, t) }, tops = above ? [] : top(p, how, mine), first = tops[0];
+      if (!above && (!first || (!first.num && !((p.byId.get(first.id).place || {}).num)))) return 0;      // (the newest stands first by itself, until something there is numbered)
+      return place(run, site, me, at, arrange(s, { ...how, id: me.id, runs: new Set([...how.runs, id]), opens: new Set([...how.opens, id]) }, mine, [above ? { t, to: above, before: null } : { t, before: first }])); };
 
     // A team made on the spot: all it needs is a name. Whoever makes it is its first administrator
     if (what === 'new') {
       const name = oneLine(body.name, MOST), want = bare(body.handle);
       if (name.length < 2) throw new Say(Sx('SayGiveTheTeamAName', "Give the team a name"));
       if (want && (!/^[A-Za-z0-9]{1,55}$/.test(want) || !/[A-Za-z]/.test(want))) throw new Say(Sx('SayAHandleIsLettersAndDigitsWithAtLeastOneLette2u8b', "A handle is letters and digits, with at least one letter"));
-      const out = await write(async run => {
+      const mine = await sorted(me), out = await write(async run => {
         if (want && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1) LIMIT 1`, [want])).length) throw new Say(Sx('SayIsTaken0p99', "@{} is taken", want));
         const handle = want || await freeHandle(run, name), id = await add(run, site, me, USER, { value: '@' + handle + '\n' + (await coverOf(run, body.cover)) + '\n' + name + (body.bio ? '\n' + String(body.bio).replace(/\r/g, '').trim().slice(0, 2000) : '') });
         await add(run, site, me, IN, { user_in: at.workspaces, user_out: id });
         await add(run, site, me, IN, { user_in: id, user_out: me.id, value: 'admin' });
-        return { id, handle, chains: 3 + (above ? await hang(run, above, id) : 0) }; });
+        return { id, handle, chains: 3 + await settle(run, id, mine) }; });
       return done('made team ' + out.id + (above ? ' under ' + above.id : ''), { workspace: out.handle, handle: out.handle, name, id: out.id, chains: out.chains });
     }
     // A source that exists made a team, by whoever made it or a site administrator. It keeps its name and everything it holds; who
@@ -187,40 +226,27 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
       if (listed) throw new Say(Sx('SayIsATeamAlready9fpm', "{} is a team already", u.name));
       if (!had) { const [holds] = await q(`SELECT count(DISTINCT m.user_out) AS n FROM mench.links m WHERE m.user_in = $1 AND m.type = ${IN} AND m.user_out IS NOT NULL AND m.user_out <> $1 AND ${BARE('m')}`, [id]);
         if (N(holds.n) && body.confirmed !== true) return { ok: false, ask: Sx('SayAlreadyHoldsSourcesAsATeamTheOnesItsMakerOrA6ve8', "{} already holds {} sources. As a team, the ones its maker or an administrator placed there are its members.", u.name, N(holds.n)) }; }
-      await write(async run => { await add(run, site, me, IN, { user_in: at.workspaces, user_out: id }); if (!had && N(u.creator) !== me.id) await add(run, site, me, IN, { user_in: id, user_out: me.id, value: 'admin' }); if (above && !had) await hang(run, above, id); });
+      const mine = await sorted(me);
+      await write(async run => { await add(run, site, me, IN, { user_in: at.workspaces, user_out: id }); if (!had && N(u.creator) !== me.id) await add(run, site, me, IN, { user_in: id, user_out: me.id, value: 'admin' }); if (!had) await settle(run, id, mine); });
       return done('made source ' + id + ' a team' + (above ? ' under ' + above.id : ''), { workspace: u.handle, handle: u.handle, name: u.name, id });
     }
-    const t = team(body.workspace);
-    // Under another team, or back at the top (`under` empty). Never under itself or a team under it, nor past the deepest level
+    /* Put somewhere else: one team ({ workspace, under, before }) or several, each { workspace, under, before } in `steps`, all of
+       them or none. `under` a team, or empty for the top; left out, it is only sorted. `before` the team it stands before, or
+       empty for the last place. The answer says how many people can open a team they could not before, and how many no longer can */
     if (what === 'move') {
-      const to = body.under ? team(body.under) : null, from = t.up ? p.byId.get(t.up) : null;
-      if (from ? !runs(from) : !runs(t)) only(from ? Sx('SayIsUnderOnlyWhoRunsTakesItOut2ql0', "{} is under {}. Only who runs {} takes it out", t.name, from.name, from.name) : Sx('SayOnlyAnAdministratorOfDoesThat0lpt', "Only an administrator of {} does that", t.name));
-      if (to && !runs(to)) only(Sx('SayOnlyWhoRunsPutsATeamUnderIt21ta', "Only who runs {} puts a team under it", to.name));
-      if (to && (to.id === t.id || teams.above(p, to.id).includes(t.id))) throw new Say(Sx('SayATeamDoesNotGoUnderItselfOrATeamUnderIt', "A team does not go under itself or a team under it"));
-      if (t.up === (to ? to.id : 0)) return { ok: true, already: true };
-      const before = to && body.before ? team(body.before) : null; if (before && before.up !== to.id) throw new Say(Sx('SayThatTeamStandsSomewhereElse', "That team stands somewhere else"));
-      room(to, teams.height(p, t.id));
-      if (!at.subteam) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
-      if (!to && !t.site && ![...t.people.values()].includes('admin')) throw new Say(Sx('SayGiveAnAdministratorFirstNobodyWouldRunItAtTh3low', "Give {} an administrator first: nobody would run it at the top", t.name));
-      await write(async run => { const had = await run(`SELECT id FROM mench.links WHERE type = $1 AND user_out = $2 AND user_in IS NOT NULL AND ${BARE('mench.links')} ORDER BY id`, [at.subteam, t.id]);
-        for (const l of to ? had.slice(0, -1) : had) await take(run, site, me, l.id);
-        if (to) await hang(run, to, t.id, before ? before.id : 0, had.length ? N(had[had.length - 1].id) : null); });
-      return done('put team ' + t.id + (to ? ' under ' + to.id : ' at the top') + (before ? ' before ' + before.id : ''));
+      const said = Array.isArray(body.steps) ? body.steps.slice(0, 200) : [body], steps = said.map(x => ({ t: team(x.workspace), to: x.under === undefined ? undefined : x.under ? team(x.under) : null, before: x.before === undefined ? undefined : x.before ? team(x.before) : null }));
+      const plan = arrange(p, { ...how, id: me.id }, await sorted(me), steps); if (!plan.hang.length && !plan.own.length) return { ok: true, already: true };
+      // at the top, a team is run by its own administrators and nobody above: there has to be one, and whoever gives it up is asked
+      const up = plan.hang.filter(x => x.moved), free = up.filter(x => !x.up).map(x => p.byId.get(x.id)), lone = free.find(t => !t.site && ![...t.people.values()].includes('admin'));
+      if (lone) throw new Say(Sx('SayGiveAnAdministratorFirstNobodyWouldRunItAtTh3low', "Give {} an administrator first: nobody would run it at the top", lone.name));
+      const gone = free.filter(t => !t.people.has(me.id) || (t.people.get(me.id) !== 'admin' && !how.boss));
+      if (gone.length && body.confirmed !== true) return { ok: false, ask: Sx('SayAtTheTopIsRunByItsOwnAdministratorsAlone9ulq', "At the top, {} is run by its own administrators alone.", gone.map(t => t.name).join(', ')) + (gone.some(t => !t.people.has(me.id)) ? ' ' + Sx('SayYouNoLongerOpenIt5tf0', "You no longer open it.") : '') };
+      const open = async () => { const out = new Map(); for (const x of up) out.set(x.id, await teams.readers([x.id], { only: true })); return out; }, was = await open();
+      const chains = await write(run => place(run, site, me, at, plan)), is = await open(), more = new Set(), fewer = new Set();
+      for (const x of up) { for (const w of is.get(x.id).keys()) if (!was.get(x.id).has(w)) more.add(w); for (const w of was.get(x.id).keys()) if (!is.get(x.id).has(w)) fewer.add(w); }
+      return done((up.length ? 'moved' : 'sorted') + ' team ' + steps.map(x => x.t.id + (x.to ? ' under ' + x.to.id : x.to === null ? ' to the top' : '')).join(', '), { chains, gained: more.size, lost: fewer.size });
     }
-    // Sorted among the teams it stands with: before one of them, or last. Under a team that is for everyone, by who runs that
-    // team; at the top it is this member's own order, and nobody else's
-    if (what === 'sort') {
-      const before = body.before ? team(body.before) : null, tops = await top(p, how, me), i = tops.findIndex(x => x.id === t.id);
-      if (i < 0) {
-        const up = mustRun(p.byId.get(t.up)); if (before && before.up !== t.up) throw new Say(Sx('SayThatTeamStandsSomewhereElse', "That team stands somewhere else"));
-        await write(run => hang(run, up, t.id, before ? before.id : 0, t.hung.id));
-        return done('sorted team ' + t.id + ' under ' + up.id);
-      }
-      if (!at.teamorder) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
-      const list = tops.filter(x => x.id !== t.id), k = before ? list.findIndex(x => x.id === before.id) : list.length; if (k < 0) throw new Say(Sx('SayThatTeamStandsSomewhereElse', "That team stands somewhere else"));
-      const s = seat(list, k); await write(async run => { for (const x of [{ ...tops[i], num: s.num }, ...s.moved]) await add(run, site, me, at.teamorder, { user_in: me.id, user_out: x.id, num: x.num, voids: x.link || null }); });
-      return done('sorted team ' + t.id + ' among their own');
-    }
+    const t = team(body.workspace);
     if (what === 'join') {
       if (how.in.has(t.id)) return { ok: true, already: true };
       // asking: the member places themself under it, saying so. It opens nothing (teams.js)
@@ -256,8 +282,8 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     if (what === 'delete') {
       mustRun(t); if (body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
       if (t.site || (await connections(me)).some(c => (c.workspaces || []).map(N).includes(t.id))) throw new Say(Sx('SayIsAlsoASiteOrHasConnectionsPutItAwayInstead6t4j', "{} is also a site, or has connections: put it away instead", t.name));
-      const to = t.up && t.kids.length ? p.byId.get(t.up) : null, row = to ? to.kids.flatMap(k => k === t.id ? t.kids : [k]) : [], chains = await write(async run => { let n = 0;
-        for (const [i, k] of row.entries()) { const h = p.byId.get(k).hung, up = t.kids.includes(k), num = (i + 1) * 1000; if (up || h.num !== num) { await add(run, site, me, at.subteam, { user_in: to.id, user_out: k, num, voids: up ? null : h.id }); n++; } }
+      const to = t.up ? p.byId.get(t.up) : null, plan = to && t.kids.length ? arrange(p, { ...how, id: me.id, runs: new Set(p.byId.keys()) }, new Map(), t.kids.map(k => ({ t: p.byId.get(k), to, before: t }))) : { hang: [], own: [] };
+      const chains = await write(async run => { let n = await place(run, site, me, at, { ...plan, own: [] });
         for (const l of await run(`SELECT id FROM mench.links WHERE (user_in = $1 OR user_out = $1) AND ${BARE('mench.links')} ORDER BY id`, [t.id])) { await take(run, site, me, l.id); n++; }
         const [u] = await run(`SELECT version FROM mench.users WHERE id = $1`, [t.id]); if (u && u.version) { await take(run, site, me, u.version); n++; }
         return n; });

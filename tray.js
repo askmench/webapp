@@ -31,20 +31,10 @@ module.exports = {
     ['download', 'Download'], ['badge-percent', 'Discount'], ['browser', 'Browser'], ['arrow-up', 'Up'], ['right-to-bracket', 'Enter'],
     ['tag', 'Tag']
   ].map(([icon, name], i) => ({ handle: 'Icon' + icon.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(''), name, cover: 'far fa-' + icon, bio: 'An icon of the site: its cover is the picture drawn.', under: [['Interface', 85 + i]] })).concat([
-    // who belongs to a team, and what that opens (teams.js; Shervin, 22 December 2026, 1:28 pm)
-    { handle: 'ClosedTeams', name: 'Closed teams', cover: 'far fa-lock', under: [['Interface']],
-      bio: 'The teams that are closed to the teams above them. Whoever is in a team above one sees its name and how many people are in it, and opens nothing of it: neither its notes and tasks, nor its connections, nor the teams under it.' },
-    { handle: 'OnlyThisTeam', name: 'Only this team', cover: 'far fa-people-group', under: [['Interface']],
-      bio: 'A note kept to a team is read in the teams under it too. One that references this is read by the team it is kept to and the teams above it alone. So is every note of a kind placed under this one: a task, a skill, an invoice.' },
-    { handle: 'OnlyWhoRunsTheTeam', name: 'Only who runs the team', cover: 'far fa-user-shield', under: [['Interface']],
-      bio: 'A note kept to a team that references this, or a kind of note placed under this one, is read by the administrators of the team and of the teams above it, and by the people it names. What a payroll writes is of this kind.' },
-    { handle: 'TeamOrder', name: 'Team order', cover: 'far fa-arrow-down-1-9', under: [['Follows'], ['HiddenTransaction']],
-      bio: 'Where a team stands in a member\'s own list of teams: a link from the member to the team, whose number is its place. The teams under a team stand in one order for everyone, by the number on their Subteam link.' }]),
-  /** @type {any[][]} */ links: [
-    // the kinds of note a team keeps to itself, and those only who runs it reads (teams.js, KEEPS)
-    ['OnlyThisTeam', 'todo'], ['OnlyThisTeam', 'Skill'], ['OnlyThisTeam', 'GenieInvoice'], ['OnlyWhoRunsTheTeam', 'Payroll'], ['OnlyWhoRunsTheTeam', 'PayrollAdjustment'], ['OnlyWhoRunsTheTeam', 'PayrollExpense'],
-    // every team takes the two AI profiles, as the ones Tasks made do, and an answer's cost is split by it (harness.js; 42178 is the source whose members take a profile)
-    [42178, 'Workspaces'], ['AIHarness', 'Workspaces'], ['AIGuardrails', 'Workspaces'], ['AIBilledTo', 'Workspaces']],
+    // the menu of a team, in Teams (apps/5734145.page.js; Shervin, 22 December 2026, 1:28 pm). The newer of two with one number stands first
+    { handle: 'TeamMenuMoveUnder', name: 'Move under…', cover: 'far fa-arrow-turn-down-right', under: [['TaskTeamMenu', 2]], bio: 'Puts the team under another one, or at the top.' },
+    { handle: 'TeamMenuAddUnder', name: 'Add a team under it', cover: 'far fa-plus', under: [['TaskTeamMenu', 2]], bio: 'Makes a new team under this one. A name is all it needs.' }]),
+  /** @type {any[][]} */ links: [],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[] }[]} */ skills: [],
 };

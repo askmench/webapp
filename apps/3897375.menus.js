@@ -4,7 +4,8 @@
 module.exports = {
   TaskMenu: { _: 'names', edit: 'TaskMenuEditTask', duplicate: 'TaskMenuDuplicate', copyHashtag: 'CopyHashtag', leave: 'TaskMenuStepOffThisTask', workspace: 'workspace',
     people: 'TaskMenuGivenTo', start: 'StartAfter', due: 'DueDate', unarchive: 'TaskMenuBringBack', archive: 'TaskMenuArchive', delete: 'TaskMenuDelete' },
-  TaskTeamMenu: { edit: 'TaskTeamMenuEdit', duplicate: 'TaskTeamMenuDuplicate', copyHandle: 'CopyHandle', unarchive: 'TaskTeamMenuBringBack', archive: 'TaskTeamMenuArchive',
+  // (the menu of a team, here and in Teams; adding a team under one and moving one are Teams' alone)
+  TaskTeamMenu: { edit: 'TaskTeamMenuEdit', add: 'TeamMenuAddUnder', move: 'TeamMenuMoveUnder', duplicate: 'TaskTeamMenuDuplicate', copyHandle: 'CopyHandle', unarchive: 'TaskTeamMenuBringBack', archive: 'TaskTeamMenuArchive',
     delete: 'TaskTeamMenuDelete' },
   TasksSelected: { state: 'TaskStatus', due: 'DueDate', people: 'TasksSelectedGivenTo', workspace: 'workspace', unarchive: 'TasksSelectedBringBack', archive: 'TasksSelectedArchive' },
 };

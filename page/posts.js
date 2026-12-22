@@ -521,8 +521,9 @@
     document.querySelectorAll('.toast').forEach(x => { clearTimeout(x._t); x.remove(); });
     const t = document.createElement('div'); t.className = 'toast' + (href ? ' way' : ''); t.setAttribute('role', 'status');
     if (!href) { t.textContent = text; document.body.appendChild(t); t._t = setTimeout(() => t.remove(), 2600); return; }
-    t.innerHTML = '<span class="tick">' + icon('check') + '</span><span class="said"><b></b><a></a></span><button type="button" aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button>';
-    t.querySelector('b').textContent = text; const a = t.querySelector('a'); a.href = href; a.textContent = label;
+    const does = typeof href === 'function';                  // a press that does something (Undo), where others lead somewhere
+    t.innerHTML = '<span class="tick">' + icon('check') + '</span><span class="said"><b></b>' + (does ? '<button type="button" class="linkbtn"></button>' : '<a></a>') + '</span><button type="button" aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button>';
+    t.querySelector('b').textContent = text; const a = t.querySelector('.said').lastElementChild; if (does) a.addEventListener('click', () => href()); else a.href = href; a.textContent = label;
     const leave = () => { clearTimeout(t._t); t._t = setTimeout(() => t.remove(), 12000); }, stay = () => clearTimeout(t._t);
     t.addEventListener('mouseenter', stay); t.addEventListener('mouseleave', leave); t.addEventListener('focusin', stay); t.addEventListener('focusout', leave);
     t.addEventListener('click', e => { if (e.target.closest('button, a')) { clearTimeout(t._t); t.remove(); } });

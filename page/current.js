@@ -53,7 +53,8 @@
       if (frame) { chrome(name); backdrop(name === 'home'); }
       if (QUIET.has(name)) { stale = false; if (renamed && name !== 'explore') render(); else if (frame) document.title = SITE.name; return; }
       // a box someone is typing in (the one that adds to a list) and an open dropdown are not pulled from under them: the next beat tries again
-      if (shown || tk.menu || tk.pop || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && ($('main').contains(document.activeElement) || ($('tdlg') && $('tdlg').contains(document.activeElement))))) return;
+      // (Teams draws only what changed, and keeps what is typed and where the caret is, so nothing there has to wait: apps/5734145.page.js)
+      if (shown || tk.menu || tk.pop || (name !== 'workspaces' && document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && ($('main').contains(document.activeElement) || ($('tdlg') && $('tdlg').contains(document.activeElement))))) return;
       const kept = ready, said = heard = [];
       ready = null;
       let html, after;
@@ -63,7 +64,7 @@
       if (said.join('\n') === read && !frame) return;          // the server answers as before: leave the page alone
       if (pressed || window.getSelection().toString()) { stale = true; return; }
       if (grown && window.scrollY > 400) return offer();        // deep in a list that has grown: offer the latest; at its top, simply show it
-      if (!(name === 'messages' && msgPatch())) swap(html);
+      if (!(name === 'messages' && msgPatch()) && !(name === 'workspaces' && teamsDraw())) swap(html);      // (these two draw what changed in place)
       read = said.join('\n'); grown = false;
       if (after) after();
       watchMore();
