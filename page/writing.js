@@ -124,7 +124,7 @@
   const proj = { at: 0, list: null, read: null };
   const projData = () => {
     if (proj.list && Date.now() - proj.at < 300000) return Promise.resolve(proj.list);
-    if (!proj.read) proj.read = get('/api/teams').then(r => { proj.read = null; if (r && Array.isArray(r.list)) { proj.list = r.list.filter(w => w.handle && !w.shut && !w.archived); proj.at = Date.now(); } return proj.list; }, () => { proj.read = null; return proj.list; });
+    if (!proj.read) proj.read = get('/api/teams?reads=1').then(r => { proj.read = null; if (r && Array.isArray(r.list)) { proj.list = r.list.filter(w => w.handle && !w.shut && !w.archived); proj.at = Date.now(); reachHeld.clear(); const ta = $('ta'); if (ta) lockSync(ta.value); } return proj.list; }, () => { proj.read = null; return proj.list; });
     return proj.list ? Promise.resolve(proj.list) : proj.read;      // an older list is shown at once, and read afresh behind it
   };
   // One project (17 December 2026, 1:51 pm: "they get to only select one if they want"): pressed, it is referenced on a line
@@ -134,7 +134,7 @@
   // the post. He merged it into the button that says who reads the post: "merge the project, which should also be called
   // 'team,' into public". A team is chosen there now, and the note is kept to its members: composer.js, whoPick.)
   // a button of the bar that says what is chosen, with a downwards arrow: Reply and Project
-  const wpick = (kind, id, word, tip) => '<button type="button" class="wpick" data-wdrop="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" title="' + esc(tip) + '"><span class="wpl" id="' + id + '">' + esc(word) + '</span>' + icon('chevron-down') + '</button>';
+  const wpick = (kind, id, word, tip, more = '') => '<button type="button" class="wpick" data-wdrop="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" title="' + esc(tip) + '"><span class="wpl" id="' + id + '">' + esc(word) + '</span>' + more + icon('chevron-down') + '</button>';
   const replySays = names => names && names.length ? Tx('SayTheRepliesThisPostAsksFor94a6', "The replies this post asks for: {}", names.join(', ')) : Tx('SayTheRepliesThisPostAsksForFromPeopleOrFromAI1qfr', "The replies this post asks for: from people or from AI");
   /* The bar and its menus are a tree on the ledger (menus.js): @NewNoteMenu, the entries placed under it, and what is placed
      under each of those. Shervin, 21 December 2026, 11:06 am: "This entire menu should be mapped ... all of that is stored
@@ -153,7 +153,7 @@
   const barAdd = e => '<button type="button" class="ins wplus" data-wdrop="add" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" aria-label="' + esc(e.name) + '" title="' + esc(e.name) + '">' + coverIcon(e.cover, 'plus') + '</button>';
   const replyBtn = e => { const L = wLists(); return (L.forms && L.forms.items.length) || (L.ai && L.ai.items.length) || e.kids.some(k => !k.k && k.kids.length) ? wpick('reply', 'wreplyl', e.name, replySays()) : ''; };
   // who can read the note: Public until it is limited to its writer or to a team (composer.js, lockSync says it as the words change)
-  const whoBtn = () => ME ? wpick('who', 'wwhol', W('NewNotePublic'), Tx('SayWhoCanReadThisPostEveryone8bs7', "Who can read this post: everyone")) : '';
+  const whoBtn = () => ME ? wpick('who', 'wwhol', W('NewNotePublic'), Tx('SayWhoCanReadThisPostEveryone8bs7', "Who can read this post: everyone"), '<span class="wpn" id="wwhon"></span>') : '';      // (wwhon: how many people that is, for teams)
   // an entry of the bar the ledger gained since: a button that says its name, and opens the users placed under it
   const barMore = e => e.kids.length ? wpick('n' + e.id, 'wnl' + e.id, e.name, e.about || e.name) : '';
   const barBtn = e => e.k === 'newnoteadd' ? barAdd(e) : e.k === 'newnotereply' ? replyBtn(e) : e.k === 'newnotewho' ? whoBtn() : barMore(e);
@@ -438,55 +438,59 @@
     const col = e => e.k === 'posttype' ? forms(e) : e.k === 'newnoteaireplies' || e.k === 'aiapps' || menuHolds(e, 'AIApps') ? ai(e) : e.k ? '' : any(e);
     return '<p class="wnote" id="wnote" role="status" hidden></p><div class="wcols">' + menuKids('NewNoteReply').map(col).join('') + '</div>';
   }
-  // (The list below was the Project button's own menu until 18 December 2026, 5:20 am; it is the teams of the menu of who
-  // reads a note now, whoMenu.) The projects, one list with no headline (Shervin, 18 December 2026, 2:15 am: "remove the headline because it's only one
-  // column, so there's no point in repeating ourselves": the button above it already says Project). With more projects
-  // than PROJMANY, a field above the list searches them by name and handle as it is typed in (the same message: "If there
-  // are more than 13 projects, then upgrade the menu to kind of an advanced search where they can even search their
-  // projects"): the list scrolls under it, the one chosen stands first, and Enter takes the first one found.
+  /* The teams of the menu of who reads a note (Shervin, 18 December 2026, 5:41 am: "First step, they select the team. They can see
+     if a team has subteams ... and then they get to expand that, and so on"; 22 December, 1:28 pm: "open the Public button, see my
+     teams, see which ones have subteams, and go down one level at a time. At every level, each team shows how many active users
+     it would reach"). A press on a team keeps the note to it alone, and the menu closes. Its box adds it to the ones chosen, or
+     takes it out again, and the menu stays. The number at its right is of everyone who can open the note (whoReach). In more
+     than PROJMANY teams, the ones this member keeps most notes to stand first, and a field finds a team at any level by the
+     words of its name or its handle; Enter takes the first one found. */
   const PROJMANY = 13;
   const projWords = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  // what is typed in the field leaves the projects that hold every word of it, in their name or their handle
-  const projFind = () => { const q = $('wprojq'), box = $('wgrpp'), none = $('wprojnone'); if (!q || !box) return;
-    const words = projWords(q.value).split(/\s+/).filter(Boolean); let left = 0;
-    box.querySelectorAll('.gsub:not(#wforteam)').forEach(g => { const b = box.querySelector('[data-gopen="' + g.id + '"]'); g.hidden = !words.length && !(b && b.getAttribute('aria-expanded') === 'true'); });      // while something is typed, the teams under teams are searched too
-    box.querySelectorAll('.gcount').forEach(b => { b.hidden = words.length > 0; });
-    box.querySelectorAll('[data-find]').forEach(b => { const is = words.every(w => b.dataset.find.includes(w)); (b.closest('.wline') || b).hidden = !is; if (is) left++; });
-    if (none) { none.hidden = left > 0; none.textContent = left ? '' : Tx('SayNoTeamOfYoursIsNamedLike73u0', "No team of yours is named like \u201c{}\u201d.", q.value.trim()); } };
+  const whoUnder = x => (proj.list || []).filter(k => k.under === x.id);
+  const whoWay = x => { const out = []; for (let t = x; t && t.under; ) { t = (proj.list || []).find(y => y.id === t.under); if (t) out.unshift(t.name); } return out.join(' › '); };
+  // one team; `flat`: out of the tree, so it says which teams it is under
+  function whoTeam(x, w, flat) {
+    const kids = flat ? [] : whoUnder(x), id = 'wteam' + x.id, has = w.ps.some(p => p.id === x.id), below = t => whoUnder(t).some(k => w.ps.some(p => p.id === k.id) || below(k)), open = kids.length > 0 && below(x), way = flat ? whoWay(x) : '', r = x.reach;
+    return '<div class="wai wteam' + (has ? ' on' : '') + '" data-whoof="' + esc(x.handle) + '"><button type="button" class="wtick" role="menuitemcheckbox" tabindex="-1" aria-checked="' + has + '" data-whoadd="' + esc(x.handle) + '" title="' + Hx('SayAlso4zyh', "Also {}", esc(x.name)) + '" aria-label="' + Hx('SayAlso4zyh', "Also {}", esc(x.name)) + '">' + icon('check') + '</button>'
+      + '<button type="button" role="menuitemradio" aria-checked="' + has + '" data-who="@' + esc(x.handle) + '" title="' + esc(r ? reachSay([x], r) : x.name) + '"><span class="wic">' + coverIcon(x.cover, 'building') + '</span><span>' + esc(x.name) + (way ? ' <small>' + esc(way) + '</small>' : '') + '</span>' + (r ? '<small class="wcnt">' + icon('user') + n(r.n) + '</small>' : '') + '</button>'
+      + (kids.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="' + open + '" aria-controls="' + id + '" title="' + Hx('SayTheTeamsUnder4iyw', "The teams under {}", esc(x.name)) + '" aria-label="' + Hx('SayTheTeamsUnder4iyw', "The teams under {}", esc(x.name)) + '">' + n(kids.length) + icon('chevron-down') + '</button>' : '') + '</div>'
+      + (kids.length ? '<div class="gsub" id="' + id + '"' + (open ? '' : ' hidden') + '>' + kids.map(k => whoTeam(k, w)).join('') + '</div>' : ''); }
+  function whoTeamsList(w) {
+    const list = proj.list || [], tops = list.filter(x => !x.under || !list.some(y => y.id === x.under)), often = list.length > PROJMANY ? list.filter(x => x.used).sort((a, b) => b.used - a.used).slice(0, 5) : [];
+    return (often.length ? '<p class="wgh">' + Hx('SayTheOnesYouUseMost', "The ones you use most") + '</p>' + often.map(x => whoTeam(x, w, true)).join('') + '<p class="wgh">' + Hx('SayAllYourTeams', "All your teams") + '</p>' : '') + tops.map(x => whoTeam(x, w)).join(''); }
+  // what is typed in the field: the teams that hold every word of it, at every level, in place of the menu's own lines
+  const projFind = () => { const q = $('wprojq'), box = $('wgrpp'), found = $('wfound'), ta = $('ta'); if (!q || !box || !found) return;
+    const words = projWords(q.value).split(/\s+/).filter(Boolean), hit = !words.length ? [] : (proj.list || []).filter(x => words.every(k => projWords(x.name + ' ' + x.handle).includes(k)));
+    box.hidden = words.length > 0; found.hidden = !words.length;
+    found.innerHTML = !words.length ? '' : hit.length ? hit.slice(0, 40).map(x => whoTeam(x, whoOf(ta ? ta.value : ''), true)).join('') : '<p class="wnote wnone" role="status">' + Hx('SayNoTeamOfYoursIsNamedLike73u0', "No team of yours is named like \u201c{}\u201d.", esc(q.value.trim())) + '</p>'; };
   document.addEventListener('input', e => { if (e.target.id === 'wprojq') projFind(); });
-  // Who can read the post, one of: Public, Just me, or one of the member's projects (its members). The one the words say
-  // now is ticked. A limit typed by hand is said above them. More than PROJMANY projects are searched, as in Project.
-  // (`count`, for a team: how many members it holds with the teams under it, so how many the note would reach there; Shervin,
-  // 18 December 2026, 5:50 am: "indicating how many active users would match within that team at each level of the hierarchy")
-  const whoRow = (to, ic, name, tip, on, find, count, who) => '<button type="button" role="menuitemradio" aria-checked="' + on + '" data-who="' + esc(to) + '"' + (find === null ? '' : ' data-find="' + esc(find) + '"') + ' title="' + esc(tip) + '"' + (on ? ' class="on"' : '') + '><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>'
-    + (count ? '<small class="wcnt">' + icon('user') + n(count) + '</small>' : '')
+  // the menu while it stays open: what is chosen now, said on every line
+  function whoTicks(w) {
+    const box = $('wdrop'); if (!box || box.hidden || box.dataset.kind !== 'who') return;
+    for (const row of box.querySelectorAll('.wteam')) { const has = w.ps.some(p => p.handle === row.dataset.whoof); row.classList.toggle('on', has); for (const b of row.querySelectorAll('[aria-checked]')) b.setAttribute('aria-checked', String(has)); }
+    const free = !w.others.length && !w.ps.length;
+    for (const [to, on] of [['public', free && !w.mine && !w.pub.length], ['me', free && w.mine]]) for (const b of box.querySelectorAll('[data-who="' + to + '"]')) { b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); const t = b.querySelector('.wsel'); if (t) t.hidden = !on; } }
+  // Who can read the post, one of: Public, Just me, or the member's teams. The one the words say now is ticked. A limit typed by hand is said above them
+  const whoRow = (to, ic, name, tip, on, who) => '<button type="button" role="menuitemradio" aria-checked="' + on + '" data-who="' + esc(to) + '" title="' + esc(tip) + '"' + (on ? ' class="on"' : '') + '><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>'
     + '<span class="wsel"' + (on ? '' : ' hidden') + '>' + icon('check') + '</span>' + (who ? '<small class="wwho">' + esc(who) + '</small>' : '') + '</button>';
   function whoMenu(mine) {
-    const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], many = list.length > PROJMANY, say = Tx('SaySearchYourTeams43er', "Search your {} teams", n(list.length));
+    const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], say = Tx('SaySearchYourTeams43er', "Search your {} teams", n(list.length));
     // a reply to a limited note: its readers are the first choice, ticked while the reply carries them (composer.js, whoLines)
     const kept = !!draft.keep && !draft.pub && draft.keep.lines.every(l => [...w.ps.map(x => ';@' + x.handle), ...w.others.map(x => x.mark), ...(w.mine ? [privLine()] : [])].some(m => m.toLowerCase() === markOfLine(l).toLowerCase()));
-    const lim = w.others.length > 0 && !kept, on = new Set(kept ? [] : w.ps.map(x => x.handle.toLowerCase())), free = !lim && !kept;
-    // A team that has teams under it says how many at its right, and opens them under it from there, level by level
-    // (Shervin, 18 December 2026, 5:41 am: "First step, they select the team. They can see if a team has subteams ... and
-    // then they get to expand that, and so on"). The way down to the team the note is kept to now stands open.
-    const kidsOf = x => x.id ? list.filter(k => k.under === x.id) : [], holds = x => kidsOf(x).some(k => on.has(k.handle.toLowerCase()) || holds(k));
-    const team = x => { const kids = kidsOf(x), id = 'wteam' + x.id, open = kids.length > 0 && !lim && holds(x);
-      const row = whoRow('@' + x.handle, coverIcon(x.cover, ''), x.name, x.members === 1 ? Tx('SayItBelongsToAndOnlyIts1MemberCanReadIt2jah', "It belongs to {}, and only its 1 member can read it", x.name) : x.members ? Tx('SayItBelongsToAndOnlyItsMembersCanReadItTheTeam0e3g', "It belongs to {}, and only its {} members can read it, the teams under it included", x.name, n(x.members)) : Tx('SayItBelongsToAndOnlyItsMembersCanReadIt4ogi', "It belongs to {}, and only its members can read it", x.name), !lim && on.has(x.handle.toLowerCase()), projWords(x.name + ' ' + x.handle), x.members);
-      return !kids.length ? row : '<div class="wai">' + row + '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="' + open + '" aria-controls="' + id + '" aria-label="' + Hx('SayTheTeamsUnder4iyw', "The teams under {}", esc(x.name)) + '">' + icon('chevron-down') + '</button></div>'
-        + '<div class="gsub" id="' + id + '"' + (open ? '' : ' hidden') + '>' + kids.map(team).join('') + '</div>'; };
+    const lim = w.others.length > 0 && !kept, free = !lim && !kept, shown = lim || kept ? { ...w, ps: [] } : w;
     // a team everyone may read the note for: its entry on the ledger opens the writer's teams under it (Shervin, 22 December 2026: "a team's note, but public")
     const forTeam = e => !list.length ? '' : '<div class="wai"><button type="button" role="menuitem" class="wopen" data-gopen="wforteam" aria-expanded="' + (free && w.pub.length > 0) + '" aria-controls="wforteam" title="' + esc(e.about) + '"><span class="wic">' + coverIcon(e.cover, 'users') + '</span><span>' + esc(e.name) + '</span>' + icon('chevron-down') + '</button></div>'
-      + '<div class="gsub" id="wforteam"' + (free && w.pub.length > 0 ? '' : ' hidden') + '>' + list.map(x => whoRow('+@' + x.handle, coverIcon(x.cover, ''), x.name, Tx('SayEveryoneCanReadItAndItBelongsTo6mi0', "Everyone can read it, and it belongs to {}", x.name), free && w.pub.some(t => t.handle === x.handle), null)).join('') + '</div>';
+      + '<div class="gsub" id="wforteam"' + (free && w.pub.length > 0 ? '' : ' hidden') + '>' + list.map(x => whoRow('+@' + x.handle, coverIcon(x.cover, 'building'), x.name, Tx('SayEveryoneCanReadItAndItBelongsTo6mi0', "Everyone can read it, and it belongs to {}", x.name), free && w.pub.some(t => t.handle === x.handle))).join('') + '</div>';
     return (lim ? '<p class="wnote">' + Hx('SayAlsoLimitedByWrittenInThePostPublicRemovesIt5tqx', "Also limited by {}, written in the post. Public removes it.", esc(whoMarks(w))) + '</p>' : '')
-      + (many ? '<div class="wfind">' + icon('magnifying-glass') + '<input type="search" id="wprojq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wgrpp"></div>'
-        + '<p class="wnote wnone" id="wprojnone" role="status" hidden></p>' : '')
+      + (list.length > PROJMANY ? '<div class="wfind">' + icon('search') + '<input type="search" id="wprojq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wfound"></div><div id="wfound" hidden></div>' : '')
       + '<div class="wcol" id="wgrpp" role="group" aria-label="' + esc(W('NewNoteWho')) + '">'
       // each as its entry on the ledger says it, in the order of @NewNoteWho's followers: its name, its cover, and its description when the pointer rests on it
-      + menuKids('NewNoteWho').map(e => e.k === 'newnoteasanswered' ? (draft.keep ? whoRow('keep', coverIcon(e.cover, 'comment'), e.name, e.about, kept, null, 0, draft.keep.names.join(', ')) : '')
-        : e.k === 'newnotepublic' ? whoRow('public', coverIcon(e.cover, 'globe'), e.name, e.about, free && !w.mine && !w.ps.length && !w.pub.length, projWords(e.name))
+      + menuKids('NewNoteWho').map(e => e.k === 'newnoteasanswered' ? (draft.keep ? whoRow('keep', coverIcon(e.cover, 'comment'), e.name, e.about, kept, draft.keep.names.join(', ')) : '')
+        : e.k === 'newnotepublic' ? whoRow('public', coverIcon(e.cover, 'globe'), e.name, e.about, free && !w.mine && !w.ps.length && !w.pub.length)
         : e.k === 'newnoteforteam' ? forTeam(e)
-        : e.k === 'newnotejustme' ? whoRow('me', coverIcon(e.cover, 'lock'), e.name, e.about, free && w.mine && !w.ps.length, projWords(e.name))
-        : e.k === 'workspaces' ? list.filter(x => !x.under || !list.some(y => y.id === x.under)).map(team).join('') : '').join('') + '</div>';
+        : e.k === 'newnotejustme' ? whoRow('me', coverIcon(e.cover, 'lock'), e.name, e.about, free && w.mine && !w.ps.length)
+        : e.k === 'workspaces' ? whoTeamsList(shown) : '').join('') + '</div>';
   }
   async function refDrop(btn, keyed) {
     const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
@@ -803,7 +807,7 @@
     if (who) { e.preventDefault(); const to = who.dataset.who; refShut(); whoPick(to); return; }
     const par = e.target.closest('#wdrop [data-wsub]');      // a line of the plus menu that opens a second level: a press opens it, and closes it
     if (par) { e.preventDefault(); clearTimeout(wsub.t); return subOpen(par.getAttribute('aria-expanded') === 'true' ? '' : par.dataset.wsub, e.detail === 0); }
-    const item = e.target.closest('#wdrop [role^="menuitem"]');
+    const item = e.target.closest('#wdrop [role^="menuitem"]'); if (e.target.closest('[data-whoadd], [data-whoonly]')) return;      // a team added or taken out: composer.js, and the menu stays
     // a press anywhere else closes the menu (the Reply menu stays open over the words of the post, so a reference taken out
     // there is seen unticked here)        (what was pressed and is gone already was inside)
     if (!item) { if (document.contains(e.target) && !e.target.closest('#wdrop') && !e.target.closest('dialog.sheet') && !(box.dataset.kind === 'reply' && e.target.id === 'ta')) refShut(); return; }
@@ -821,12 +825,17 @@
     if (e.key === 'ArrowRight' && par) { e.preventDefault(); return subOpen(par.dataset.wsub, true); }
     if (e.key === 'ArrowLeft' && sub) { e.preventDefault(); const p = box.querySelector('[aria-controls="' + sub.id + '"]'); subOpen(''); if (p) p.focus(); return; }
     if (e.target.id === 'wprojq') {                           // in the search of the projects: down goes into the list, Enter takes the first one found
-      const found = [...box.querySelectorAll('#wgrpp [data-find]')].filter(x => x.offsetParent !== null);
+      const found = [...box.querySelectorAll('#wfound [data-who], #wgrpp [data-who]')].filter(x => x.offsetParent !== null);
       if (e.key === 'Enter') { e.preventDefault(); if (found[0]) found[0].click(); }
       else if (e.key === 'ArrowDown' && found[0]) { e.preventDefault(); found[0].focus(); }
       return; }
+    // a team: the space bar is its box, right goes down to the teams under it, left back up to it
+    const row = e.target.closest('.wteam'), deep = row && row.querySelector('[data-gopen]'), over = row && row.parentNode.closest('.gsub');
+    if (row && e.key === ' ') { e.preventDefault(); return row.querySelector('.wtick').click(); }
+    if (deep && e.key === 'ArrowRight') { e.preventDefault(); gOpen(deep, true); const first = $(deep.getAttribute('aria-controls')).querySelector('[data-who]'); if (first) first.focus(); return; }
+    if (over && e.key === 'ArrowLeft') { e.preventDefault(); const up = box.querySelector('[data-gopen="' + over.id + '"]'); gOpen(up, false); up.closest('.wai').querySelector('[data-who]').focus(); return; }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    const items = [...(sub || box).querySelectorAll('[role^="menuitem"]')].filter(x => x.offsetParent !== null && (sub || !x.closest('.wsub')));
+    const items = [...(sub || box).querySelectorAll('[role^="menuitem"]:not(.wtick)')].filter(x => x.offsetParent !== null && (sub || !x.closest('.wsub')));
     const at = items.indexOf(e.target.closest('[role^="menuitem"]')); if (at < 0 || !items.length) return;
     e.preventDefault(); items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
   }, true);

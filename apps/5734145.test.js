@@ -111,6 +111,15 @@ test('what the page is sent: a tree in its order, a closed team with nothing but
   assert.deepStrictEqual((await of('fay')).map(w => [w.handle, w.runs || false, w.asking]), [['Ops', true, undefined], ['Canada', true, undefined], ['Cleaning', true, 1], ['HR', false, undefined]]);
   await assert.rejects(a.one({ id: P.cal, handle: 'cal' }, 'HR'), /do not belong/); await assert.rejects(a.one({ id: P.dee, handle: 'dee' }, 'Canada'), /do not belong/);
 });
+// Shervin, 22 December 2026, 1:28 pm: "What the number counts. It has to be the people who can open the note"
+test('a team says who a note kept to it reaches: everyone who can open the note, whoever administers the site too, each once and by where they stand', async () => {
+  const a = app(), got = (await a.list({ id: P.eve, handle: 'eve' }, { reads: true })).list.map(w => [w.handle, w.reach, w.used]);
+  assert.deepStrictEqual(got, [['Canada', { n: 5, in: 1, under: 1, above: 2, signed: 0, site: 1 }, 0], ['Cleaning', { n: 5, in: 1, under: 0, above: 3, signed: 0, site: 1 }, 0]]);
+  assert.deepStrictEqual(await a.reach({ id: P.eve, handle: 'eve' }, ['Canada'], { only: true }), { ok: true, n: 4, in: 1, under: 0, above: 2, signed: 0, site: 1 }, 'no further than the team: whoever opens it');
+  assert.deepStrictEqual(await a.reach({ id: P.fay, handle: 'fay' }, ['Ops', 'Cleaning']), { ok: true, n: 6, in: 3, under: 1, above: 1, signed: 0, site: 1 }, 'two teams: each person once (eve is under one and above the other)');
+  assert.deepStrictEqual(await a.reach({ id: P.eve, handle: 'eve' }, ['USA']), { ok: true, n: 0, in: 0, under: 0, above: 0, signed: 0, site: 0 }, 'a team that is not theirs says nothing');
+  assert.deepStrictEqual((await a.list({ id: P.lou, handle: 'lou' }, { find: 'cana' })).found.map(t => t.handle), ['Canada']);
+});
 test('the page moves a team only where the server would, and keeps its own tree', () => {
   const all = [{ id: 1, runs: true, under: 0, level: 1, below: 2, depth: 0 }, { id: 2, runs: true, under: 1, level: 2, below: 1, depth: 1 }, { id: 3, runs: true, under: 2, level: 3, below: 0, depth: 2 }, { id: 4, under: 0, level: 1, below: 1, depth: 0 }, { id: 6, runs: true, under: 4, level: 2, below: 0, depth: 1 }, { id: 5, runs: true, under: 0, level: 1, below: 0, depth: 0 }];
   const seen = { deepest: 3, list: all }, t = tree$(seen), ok = (w, to) => !!t.teamsFits(t.teamsBy(w), to ? t.teamsBy(to) : null), sits = (w, to) => !!t.teamsSits(t.teamsBy(w), to ? t.teamsBy(to) : null);

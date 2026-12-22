@@ -12,9 +12,13 @@
        Public               no limit on the note: everyone reads it. What a new note is
        Public, for a team   @Team on a line of its own: everyone reads it, and it is the team's
        Just me              ;@ and the writer's own handle, which limits the note to its author
-       a team               ;@ and the team's handle: the note is the team's and is kept to its members
+       teams, one or more   ;@ and the team's handle, a line each: the note is theirs, and is read by whoever opens one of
+                            them, by the people of the teams under them, and on a site's team by everyone who signed up there
+       only those teams     @OnlyThisTeam beside them: it goes no further than who opens them (teams.js)
        the note's readers   in a reply to a limited note alone: the limits of that note (readers.js), which the reply starts with
-     Choosing one takes out the others. A limit the writer typed themselves (another person named with ;@, a note that
+     Choosing one takes out the others; a team's box adds it to the ones chosen. How many people that is stands on the button,
+     and who they are in a line under the bar (whoReach; Shervin, 22 December 2026, 1:28 pm: "It has to be the people who can
+     open the note"). A limit the writer typed themselves (another person named with ;@, a note that
      limits) is not the button's to take out quietly: the button then names it, or says Limited, and Public asks first.
      What limits a note is found by the preview of its words, as the server reads them (lockSeen). */
   const privLine = () => ';@' + (ME ? ME.handle : '');
@@ -23,16 +27,17 @@
   const limitIn = (text, mark) => new RegExp('(^|[\\s(\\[{"\'])' + mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])', 'i').test(text);
   const lineIs = (text, line) => String(text || '').split('\n').some(l => l.trim().toLowerCase() === line.toLowerCase());
   const markOfLine = line => (/^\S+/.exec(line) || [''])[0];      // (a limit may carry a value after its name)
-  // what a choice of the menu writes in the note: a line of its own
-  const whoLine = to => to === 'me' ? privLine() : to[0] === '+' ? to.slice(1) : to[0] === '@' ? ';' + to : '';
+  const onlyLine = () => '@' + H('OnlyThisTeam');
+  // what a choice of the menu writes in the note, a line each: 'me'; '+@Team', public, for it; '@Team', or several with a space between, and ' !' where it goes no further than them
+  const whoLinesOf = to => to === 'me' ? [privLine()] : to[0] === '+' ? [to.slice(1)] : to[0] === '@' ? to.split(' ').map(x => x === '!' ? onlyLine() : ';' + x) : [];
   // the lines the first words will carry (whoDue): for a new note what its writer chose last, for a reply the readers of the note it answers
-  const whoLines = () => draft.edit ? [] : draft.reply ? (draft.keep && !draft.pub && !draft.kept ? draft.keep.lines : []) : draft.who ? [whoLine(draft.who)] : [];
-  // who reads the note as its words now stand: { mine, ps: [the member's teams it is kept to], pub: [their teams it is public for], others: [limits typed by hand, or the ones of the note a reply answers] }
+  const whoLines = () => draft.edit ? [] : draft.reply ? (draft.keep && !draft.pub && !draft.kept ? draft.keep.lines : []) : draft.who ? whoLinesOf(draft.who) : [];
+  // who reads the note as its words now stand: { mine, ps: [the member's teams it is kept to], only: no further than those, pub: [their teams it is public for], others: [limits typed by hand, or the ones of the note a reply answers] }
   function whoOf(text) {
     let seen = lockSeen, t = String(text || '');
     if (!t.trim() && whoLines().length) { t = whoLines().join('\n'); seen = draft.keep ? draft.keep.lines.map((l, i) => ({ mark: markOfLine(l), type: '', name: draft.keep.names[i] })) : []; }      // nothing written yet: the first words carry these
     const me = privLine().toLowerCase(), mine = !!ME && limitIn(t, privLine()), list = proj.list || [], ps = list.filter(w => limitIn(t, ';@' + w.handle)), own = new Set([me, ...ps.map(w => (';@' + w.handle).toLowerCase())]);
-    return { mine, ps, pub: list.filter(w => lineIs(t, '@' + w.handle)), others: seen.filter(x => !own.has(x.mark.toLowerCase()) && limitIn(t, x.mark)) };
+    return { mine, ps, only: ps.length > 0 && (limitIn(t, onlyLine()) || (!!draft.reply && !!draft.keep && draft.keep.stop === onlyLine())), pub: list.filter(w => lineIs(t, '@' + w.handle)), others: seen.filter(x => !own.has(x.mark.toLowerCase()) && limitIn(t, x.mark)) };
   }
   const whoList = xs => xs.length < 2 ? xs[0] || '' : Tx('SayAnd8uyy', "{} and {}", xs.slice(0, -1).join(', '), xs[xs.length - 1]);
   const whoMarks = w => whoList(w.others.map(x => x.name && x.mark.startsWith(';@') ? x.name : x.mark + (x.type ? ' (' + x.type + ')' : '')));
@@ -40,8 +45,30 @@
   const whoWord = w => w.others.length ? (w.others.every(x => x.mark.startsWith(';@')) ? whoNames(w).join(', ') : Tx('SayLimited', "Limited")) : w.ps.length ? whoNames(w).join(', ') : w.mine ? W('NewNoteJustMe')
     : W('NewNotePublic') + (w.pub.length ? ' · ' + w.pub.map(x => x.name || x.handle).join(', ') : '');
   const whoSays = w => w.others.length ? Tx('SayWhoCanReadThisNoteYouAndWhoeverNames34hk', "Who can read this note: you and whoever {} names", whoMarks({ others: [...w.ps.map(x => ({ mark: ';@' + x.handle, name: x.name })), ...w.others] }))
-    : w.ps.length ? Tx('SayWhoCanReadThisNoteTheMembersOf0fke', "Who can read this note: the members of {}", whoList(whoNames(w))) : w.mine ? Tx('SayWhoCanReadThisNoteOnlyYou2zi5', "Who can read this note: only you")
+    : w.ps.length ? (reachOf(w) ? reachSay(w.ps, reachOf(w)) : Tx('SayWhoCanReadThisNoteTheMembersOf0fke', "Who can read this note: the members of {}", whoList(whoNames(w)))) : w.mine ? Tx('SayWhoCanReadThisNoteOnlyYou2zi5', "Who can read this note: only you")
     : w.pub.length ? Tx('SayWhoCanReadThisNoteEveryoneItBelongsTo2p59', "Who can read this note: everyone. It belongs to {}", whoList(w.pub.map(x => x.name || x.handle))) : Tx('SayWhoCanReadThisNoteEveryone6cc9', "Who can read this note: everyone");
+  /* Who can open a note kept to these teams, counted (GET /api/teams?reads=1 gives it for each team, /api/teams/reach for several):
+     placed in one of them (`in`), in a team above, in a team under, signed up on its site, or administering the whole one. The number is of everyone who can
+     open the note, so it can be higher than the one Teams shows. The line that says who they are stands out where most of them
+     are in none of the teams that were chosen: that is when a note reaches further than its writer may think. */
+  const reachHeld = new Map(), reachKey = w => w.ps.map(x => x.handle.toLowerCase()).sort().join(',') + (w.only ? '!' : '');
+  const reachOf = w => { const one = w.ps.length === 1 && w.ps[0].reach; return !w.ps.length || w.others.length || (draft.reply && draft.keep && draft.keep.stop && draft.keep.stop !== onlyLine()) ? null : one ? (w.only ? { n: one.in + one.above + one.site, in: one.in, above: one.above, under: 0, signed: 0, site: one.site } : one) : reachHeld.get(reachKey(w)) || null; };
+  function reachSay(ps, r) {
+    const name = ps.length === 1 ? ps[0].name || ps[0].handle : '';
+    if (r.n < 2) return Tx('SayOnlyYouCanReadIt', "Only you can read it");
+    if (r.n === r.in) return name ? Tx('SayPeopleCanReadItAllIn71kc', "{} people can read it, all in {}", n(r.n), name) : Tx('SayPeopleCanReadItAllInTheseTeams4kiy', "{} people can read it, all in these teams", n(r.n));
+    const parts = [r.in && (name ? Tx('SayIn8hig', "{} in {}", n(r.in), name) : Tx('SayInTheseTeams5xzi', "{} in these teams", n(r.in))),
+      r.under && (r.under === 1 ? Tx('Say1InATeamUnder77qk', "1 in a team under") : Tx('SayInTeamsUnder8xc0', "{} in teams under", n(r.under))), r.above && (r.above === 1 ? Tx('Say1InATeamAbove6f2p', "1 in a team above") : Tx('SayInTeamsAbove3lk6', "{} in teams above", n(r.above))),
+      r.signed && Tx('SayWhoSignedUpThere6j7g', "{} who signed up there", n(r.signed)), r.site && (r.site === 1 ? Tx('Say1WhoAdministersTheSite3s5s', "1 who administers the site") : Tx('SayWhoAdministerTheSite52n4', "{} who administer the site", n(r.site)))].filter(Boolean);
+    return Tx('SayPeopleCanReadIt9sa4', "{} people can read it: {}", n(r.n), whoList(parts)); }
+  // the number on the button, and the line under the bar with what keeps the note to the teams themselves
+  function whoReach(w) {
+    const num = $('wwhon'), el = $('wreach'); if (!num || !el) return; const r = reachOf(w);
+    if (!r && w.ps.length > 1 && !w.others.length) { const key = reachKey(w); if (!reachHeld.has(key)) { reachHeld.set(key, null); ask('/api/teams/reach?to=' + encodeURIComponent(w.ps.map(x => x.handle).join(',')) + (w.only ? '&only=1' : '')).then(a => { if (a && a.ok) reachHeld.set(key, a); else reachHeld.delete(key); const ta = $('ta'); if (ta) lockSync(ta.value); }); } }
+    num.textContent = r ? '· ' + n(r.n) : '';
+    const further = r && (r.under || r.signed || w.only) && !(draft.reply && draft.keep && draft.keep.stop), html = !r ? '' : '<span>' + esc(reachSay(w.ps, r)) + '</span>' + (further ? '<button type="button" class="pfchip' + (w.only ? ' on' : '') + '" data-whoonly aria-pressed="' + w.only + '">' + (w.only ? icon('check') : '') + (w.ps.length > 1 ? Hx('SayOnlyTheseTeams', "Only these teams") : esc(W('OnlyThisTeam'))) + '</button>' : '');
+    if (el.wsHtml !== html) { el.wsHtml = html; el.innerHTML = html; } el.hidden = !html; el.classList.toggle('much', !!r && r.n > 2 && r.n - r.in > r.in);
+  }
   /* What was chosen for the last new note is where the next one starts (Shervin, 18 December 2026, 5:20 am: "whatever they
      choose from this list, you should remember for the future post ... It should not be the case for the reply"). It is a
      link of the member's on the ledger, so it is there on every device (apps/44403.js), and comes with who they are.
@@ -50,15 +77,15 @@
        a team they have left is not applied, and is forgotten */
   const whoKept = () => { if (!ME) return '';
     try { const k = 'mench.who.' + ME.id, was = localStorage.getItem(k); if (was) { localStorage.removeItem(k); if (!ME.writes) whoKeep(was); } } catch (e) { /* a browser that keeps nothing */ }      // chosen before 22 December 2026, when this browser alone kept it: carried over once
-    return /^(me|\+?@[A-Za-z0-9_]{1,80})$/.test(ME.writes || '') ? ME.writes : ''; };
+    return /^(me|\+@[A-Za-z0-9_]{1,80}|@[A-Za-z0-9_]{1,80}( @[A-Za-z0-9_]{1,80})*( !)?)$/.test(ME.writes || '') ? ME.writes : ''; };
   const whoKeep = to => { const v = to === 'public' ? '' : to; if (!ME || (ME.writes || '') === v) return; ME.writes = v; post('/api/newnote', { who: v }).catch(() => {}); };
   const whoFresh = () => !draft.edit && !draft.reply;
   function whoDue() {
     const ta = $('ta'), lines = whoLines(); if (!ta || !lines.length || !ta.value.trim()) return;
-    if (!draft.reply && draft.who !== 'me') {                 // a team of theirs: once their teams are read (composer), and only one they are still in
+    if (!draft.reply && draft.who !== 'me') {                 // teams of theirs: once their teams are read (composer), and only the ones they are still in
       if (!proj.list) return;
-      const h = draft.who.replace(/^\+?@/, '').toLowerCase();
-      if (!proj.list.some(x => x.handle.toLowerCase() === h)) { draft.who = ''; return whoKeep(''); }
+      const still = draft.who.split(' ').filter(x => x === '!' || proj.list.some(w => '@' + w.handle.toLowerCase() === x.replace(/^\+/, '').toLowerCase())), to = still.some(x => x !== '!') ? still.join(' ') : '';
+      if (to !== draft.who) { draft.who = to; whoKeep(to); return to ? whoDue() : undefined; }
     }
     draft.who = ''; if (draft.reply) draft.kept = true;
     if (lockSeen.some(x => limitIn(ta.value, x.mark)) || limitIn(ta.value, privLine())) return;      // it says who reads it already
@@ -71,6 +98,7 @@
   function lockSync(text) {
     const w = whoOf(text), on = w.mine || w.ps.length > 0 || w.others.length > 0, l = $('wwhol'), b = l && l.closest('button'), wait = !!draft.reply && draft.keep === undefined;
     if (l) { const word = wait ? '…' : whoWord(w); if (l.textContent !== word) l.textContent = word; b.classList.toggle('has', on || w.pub.length > 0); b.title = whoSays(w); }
+    whoReach(wait ? { ...w, ps: [] } : w); whoTicks(w);
     if (draft.reply) {                                        // and what the window calls the reply: public, or not
       const word = replyIs(), ta = $('ta'), pub = $('pub'), was = [replyWord(true), replyWord(false)];
       document.querySelectorAll('#wr [data-reword]').forEach(x => { if (x.textContent !== word) x.textContent = word; });
@@ -81,10 +109,11 @@
   }
   // A reply to a limited note is made public only once its writer has said so: true when they have
   const replyOpen = async () => draft.pub || !draft.reply || !draft.keep || (draft.pub = await sure(Tx('SayMakeYourReplyPublic2o8f', "Make your reply public?"), Tx('SayMakeItPublic', "Make it public"), Tx('SayTheNoteItAnswersCanBeReadByOnlyEveryoneWillB8nsc', "The note it answers can be read by {} only. Everyone will be able to read your reply.", whoList(draft.keep.names))));
-  // One chosen in the button's menu: 'public', 'me', a team by its handle ('@Handle'), a team the note is public for ('+@Handle'), or 'keep', the readers of the note a reply answers
-  async function whoPick(to) {
+  // One chosen in the button's menu: 'public', 'me', teams by their handles ('@Handle', '@Handle @Other !'), a team the note is public for ('+@Handle'), or 'keep', the
+  // readers of the note a reply answers. `stay`: chosen by a box of the menu, which stays open, so the caret is left where it is
+  async function whoPick(to, stay) {
     const ta = $('ta'); if (!ta) return;
-    const w = whoOf(ta.value), fresh = whoFresh(), keep = to === 'keep' ? (draft.keep ? draft.keep.lines : []) : [whoLine(to)].filter(Boolean), open = to === 'public' || to[0] === '+';
+    const w = whoOf(ta.value), fresh = whoFresh(), keep = to === 'keep' ? (draft.keep ? draft.keep.lines : []) : whoLinesOf(to), open = to === 'public' || to[0] === '+';
     if (open && draft.reply && draft.keep) { if (!(await replyOpen()) || !$('ta')) return; }
     else if (open && w.others.length) {                       // limits the writer typed: asked first, each named
       const ok = await sure(Tx('SayMakeThisNotePublic5v42', "Make this note public?"), Tx('SayRemoveAndMakePublic', "Remove and make public"), Tx('SayToBePublicTheOtherLimitsOnThisNoteHaveToBeRe9ibk', "To be public, the other limits on this note have to be removed: {}. Everyone will then be able to read it.", whoMarks(w)));
@@ -92,20 +121,27 @@
     }
     if (!open) draft.pub = false;
     if (fresh) whoKeep(to);                                   // where their next new note starts
-    if (!ta.value.trim() && (fresh || to === 'keep' || to === 'public')) { draft.who = fresh && to !== 'public' ? to : ''; draft.kept = false; lockSync(''); ta.focus(); return; }      // nothing written yet: the first words carry it
+    if (!ta.value.trim() && (fresh || to === 'keep' || to === 'public')) { draft.who = fresh && to !== 'public' ? to : ''; draft.kept = false; lockSync(''); if (!stay) ta.focus(); return; }      // nothing written yet: the first words carry it
     draft.who = ''; draft.kept = true;
     // what leaves the words: the writer's own limit, their teams', and where everyone or the note's readers are chosen every other limit too; and a team the note was public for
     const out = [privLine(), ...(proj.list || []).map(x => ';@' + x.handle), ...(open || to === 'keep' || draft.keep ? w.others.map(x => x.mark) : [])].filter(m => !keep.some(k => markOfLine(k).toLowerCase() === m.toLowerCase()));
-    const low = new Set(out.map(m => m.toLowerCase())), teams = new Set((proj.list || []).map(x => '@' + x.handle.toLowerCase())), inLine = out.map(m => new RegExp('(^|[\\s(\\[{"\'])' + m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])[ \\t]?', 'gi'));
+    const low = new Set(out.map(m => m.toLowerCase())), teams = new Set([onlyLine().toLowerCase(), ...(proj.list || []).map(x => '@' + x.handle.toLowerCase())]), inLine = out.map(m => new RegExp('(^|[\\s(\\[{"\'])' + m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])[ \\t]?', 'gi'));
     let text = ta.value.split('\n').filter(l => { const ws = l.trim().toLowerCase().split(/\s+/).filter(Boolean); return !ws.length || !(ws.every(x => low.has(x)) || (ws.length === 1 && teams.has(ws[0]) && !keep.some(k => k.toLowerCase() === ws[0]))); })      // a line that is only such limits, or only a team of theirs, goes whole
       .map(l => inLine.reduce((a, re) => a.replace(re, '$1'), l)).join('\n').replace(/\n+$/, '');                                                                       // one inside a line leaves the line
     for (const k of keep) if (k[0] === '@' ? !lineIs(text, k) : !limitIn(text, markOfLine(k))) text = text.replace(/\s+$/, '') + (text.trim() ? '\n' : '') + k;
     if (text === ta.value) return lockSync(text);
     ta.value = text;
-    draft.text = ta.value; grow(ta); planSoon(); lockSync(ta.value); clearTimeout(sg.timer); closeSug(); if (ta.form.dataset.named === '1') { const f = ta.form, box = $('tag'); f.dataset.named = ''; $('naming').hidden = true; if (box.value === f.dataset.auto) { box.value = ''; draft.hashtag = ''; } const p = $('pub'); p.textContent = pubWord(); p.disabled = false; } ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);      // not an input event: no list of names opens over the bar
+    draft.text = ta.value; grow(ta); planSoon(); lockSync(ta.value); clearTimeout(sg.timer); closeSug(); if (ta.form.dataset.named === '1') { const f = ta.form, box = $('tag'); f.dataset.named = ''; $('naming').hidden = true; if (box.value === f.dataset.auto) { box.value = ''; draft.hashtag = ''; } const p = $('pub'); p.textContent = pubWord(); p.disabled = false; } if (!stay) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }      // not an input event: no list of names opens over the bar
     aiSync();                                                // what the buttons of the bar say follows, as after any change of the words
   }
   document.addEventListener('input', e => { if (e.target.id === 'ta') { whoDue(); lockSync(e.target.value); } });
+  // the teams chosen, as a word whoPick takes: with one more or one less, and kept to those teams alone or not
+  const whoSaid = (hs, only) => hs.length ? hs.map(h => '@' + h).join(' ') + (only ? ' !' : '') : 'me';      // (the last one taken out leaves the note its writer's, never open to everyone)
+  document.addEventListener('click', e => {
+    const add = e.target.closest && e.target.closest('#wdrop [data-whoadd]'), only = e.target.closest && e.target.closest('[data-whoonly]'), ta = $('ta'); if ((!add && !only) || !ta) return;
+    e.preventDefault(); const w = whoOf(ta.value), hs = w.ps.map(x => x.handle), h = add && add.dataset.whoadd;
+    if (only) return whoPick(whoSaid(hs, !w.only), true);
+    whoPick(whoSaid(hs.some(x => x.toLowerCase() === h.toLowerCase()) ? hs.filter(x => x.toLowerCase() !== h.toLowerCase()) : [...hs, h], w.only), true); });
   const fullText = text => draft.reply ? String(text).replace(/\s+$/, '') + '\n' + replyMark() + draft.reply : text;      // a reply is a post that names the post it answers
   function composeForm() {
     // (the line break right after <textarea> is dropped by every HTML parser, so the words' own first line, empty where New Post
@@ -126,6 +162,7 @@
       + barBtns()
       + '<button class="btn" id="pub">' + (draft.edit ? Hx('SaySave', "Save") : draft.reply ? esc(replyIs()) : Hx('SayPublish', "Publish")) + '</button></div>'
       + '<div class="wdrop" id="wdrop" role="menu" hidden></div>'      // under the bar: the menu that is open
+      + '<p class="wreach" id="wreach" aria-live="polite" hidden></p>'      // and who can read the note, where it is kept to teams (whoReach)
       // a new post is named when it is done: its hashtag comes up under this row at the first press of Publish, and what its writer's AI suggests for it
       + (draft.edit ? '<div class="naming" id="naming" hidden><div class="refs" id="refs"></div></div>' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="tagai" id="tagai" aria-live="polite"></div><div class="refs" id="refs"></div></div>')      // an edit is read for the users it names too (readEdit)
       + '<div class="emo" id="emo" hidden></div></div></div></form>';

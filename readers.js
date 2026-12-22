@@ -87,8 +87,8 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin = me => !
       for a visitor, and for a note that is not open to them. */
   async function to(tag, me) {
     const [p] = me ? await q(`SELECT p.id, p.creator FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR $3 OR ${OPEN.replace('$L', '$4')} OR ${GRANTED('p', '$2')})`, [String(tag || '').replace(/^#/, ''), me.id, isAdmin(me), LIMITS]) : [];
-    const kept = p ? (await of(p, me)).filter(x => !x.stop) : [];
-    return { ok: true, id: p ? N(p.id) : 0, lines: kept.map(x => x.line), names: kept.map(x => x.name) };
+    const all = p ? await of(p, me) : [], kept = all.filter(x => !x.stop), stop = all.find(x => x.stop);
+    return { ok: true, id: p ? N(p.id) : 0, lines: kept.map(x => x.line), names: kept.map(x => x.name), stop: stop ? stop.line : undefined };      // (stop: what is added as it is published, where it goes no further than its team; the window counts by it)
   }
   return { of, due, to };
 };

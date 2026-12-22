@@ -20,7 +20,7 @@ const Sx = require('../say');                                  // what the serve
 const teams = require('../teams');
 const ledgerOrder = require('../ledgerorder');
 
-const N = Number, IN = teams.IN, VOID = 44395, USER = 12274, MOST = 60;
+const N = Number, IN = teams.IN, VOID = 44395, USER = 12274, KEPT = 27984, MOST = 60;      // (KEPT: Includes Any, `;@`, what keeps a note to a team)
 const BORN = ['Workspaces', 'workspace', 'SubTeam', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage'];
 /* The number that puts one at a place in a list its numbers order: the numbers of the others, in order (0 is none, and those
    come after the ones that have one), and the place. A thousand past the last, or before the first; between two, halfway. Only
@@ -69,7 +69,8 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
        members   everyone in it and in the teams under it who has an account, each once; direct: placed in the team itself
        staff     who the connections brought in, the same way: they have no account, and read nothing
        under     the nearest team above it that they open; level, below: where it stands in the whole tree
-       reads     with `reads`: how many can open a note kept to it, and `keeps` a task */
+       reach     with `reads`: who can open a note kept to it, { n, in, under, above, signed, site } as `reach` below says them, and
+                 `used`, how many of the newest four hundred notes that name the team are this member's, kept to it */
   async function list(me, { find: typed = '', reads = false } = {}) {
     signIn(me);
     const p = await teams.now(), how = await teams.of(me), see = new Set([...how.opens, ...how.shut]), say = oneLine(bare(typed), 60).toLowerCase();
@@ -83,7 +84,11 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
         ...(how.runs.has(id) ? { runs: true, asking: t.asking.length || undefined } : {}), ...(t.closed ? { closed: true } : {}), ...(t.archived ? { archived: true } : {}), ...(id === N(home) ? { everywhere: true } : {}) });
       for (const k of kids) row(k, depth + 1); };
     for (const t of top(p, how, await sorted(me))) row(t.id, 0);
-    if (reads) for (const w of out) if (!w.shut) { w.reads = (await teams.readers([w.id])).size; w.keeps = (await teams.readers([w.id], { only: true })).size; }
+    if (reads) {
+      const mine = out.filter(w => !w.shut), often = new Map((await q(`SELECT t.id, count(*) AS n FROM unnest($1::bigint[]) t(id), LATERAL (SELECT l.creator, l.type FROM mench.links l WHERE l.user_in = t.id AND l.post_in IS NOT NULL ORDER BY l.post_in DESC LIMIT 400) x
+          WHERE x.creator = $2 AND x.type = ${KEPT} GROUP BY t.id`, [mine.map(w => w.id), me.id])).map(r => [N(r.id), N(r.n)]));
+      for (const w of mine) { w.reach = await reached(me, [w.id]); w.used = often.get(w.id) || 0; }
+    }
     return { ok: true, list: out, asked: [...p.byId.values()].filter(t => t.asking.includes(me.id)).map(shown), deepest: teams.DEEPEST };
   }
   /* The teams drawn at the top for a member: those with no team above them that they open. Everyone sees the teams under one in
@@ -137,13 +142,17 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
   const runsTeam = async (me, u) => !!me && !!u && (await among([u.id])).size > 0 && (await teams.of(me)).runs.has(N(u.id));
   const count = async me => { if (!me) return 0; const p = await teams.now(); return [...(await teams.of(me)).opens].filter(id => !p.byId.get(id).archived).length; };
   /* Who can read a note kept to these teams (New Note): how many, and who they are: placed in one of them, only in a team under,
-     in a team above, or signed up on its site. `only`: the note goes no further than its team */
+     in a team above, signed up on its site, or an administrator of the whole site (`site`), who can open any note. `only`: the
+     note goes no further than its team */
   async function reach(me, handles, { only = false } = {}) {
     signIn(me);
-    const p = await teams.now(), how = await teams.of(me), list = [...new Set((handles || []).map(h => find(p, h)).filter(t => t && how.opens.has(t.id)).map(t => t.id))].slice(0, 20);
-    const who = await teams.readers(list, { only }), by = { in: 0, under: 0, above: 0, signed: 0 }; if (!who.has(me.id) && list.length) who.set(me.id, 'in');      // whoever writes a note reads it
+    const p = await teams.now(), how = await teams.of(me);
+    return { ok: true, ...await reached(me, [...new Set((handles || []).map(h => find(p, h)).filter(t => t && how.opens.has(t.id)).map(t => t.id))].slice(0, 20), only) };
+  }
+  async function reached(me, list, only = false) {
+    const who = await teams.readers(list, { only }), by = { in: 0, under: 0, above: 0, signed: 0, site: 0 }; if (list.length) { if (!who.has(me.id)) who.set(me.id, 'in'); for (const a of admins) if (!who.has(a)) who.set(a, 'site'); }      // whoever writes a note reads it, and so does who administers the site
     for (const w of who.values()) by[w]++;
-    return { ok: true, n: who.size, ...by };
+    return { n: who.size, ...by };
   }
 
   /* ---------- what is changed ---------- */
