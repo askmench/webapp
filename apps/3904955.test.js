@@ -51,7 +51,7 @@ function world(over = {}) {
     words: () => ({ want: 1087, held: 1087, lists: 47 }), icons: async () => ({ want: 57, missing: [] }), names: async () => ({ want: 240, missing: [] }), types: async () => ({ want: 30, missing: [] }),
     menu: async () => [{ says: {} }, { says: { follow: true } }, { says: { profile: true } }, { says: { button: true } }, { says: { button: true, visitor: true } }],
     importer: async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [], looked: t - 60000, every: 300000 }),
-    pagesHeld: async () => ({ want: 32, missing: [] }), site: async () => ({ id: 1, handle: 'MENCH', name: 'Mench', host: 'mench.com' }),
+    skills: () => ({ at: Date.now(), of: 47, held: 47, missing: [], troubles: [] }), lacking: () => [], pagesHeld: async () => ({ want: 32, missing: [] }), site: async () => ({ id: 1, handle: 'MENCH', name: 'Mench', host: 'mench.com' }),
     apps: async () => [{ handle: 'apps', name: 'Apps', cover: '🧩', about: 'The apps', path: '/apps', data: '/api/apps' }, { handle: 'Loops', name: 'Loops', cover: '', about: '', path: '/loops', data: '/api/loops' }, { handle: 'login', name: 'Login', cover: '', about: '', path: '/login', data: null }],
     endpoints: async () => [{ handle: 'APILedger', name: 'The ledger in numbers', cover: '', about: '', method: 'GET', path: '/api/v1/ledger', needs: 'none' }, { handle: 'APIMe', name: 'Who a key acts as', cover: '', about: '', method: 'GET', path: '/api/v1/me', needs: 'read' },
       { handle: 'APIWritePost', name: 'Publish a post', cover: '', about: '', method: 'POST', path: '/api/v1/posts', needs: 'write' }, { handle: 'APIPostList', name: 'Read a list of a post', cover: '', about: '', method: 'GET', path: '/api/v1/posts/{hashtag}/{list}', needs: 'none' },
@@ -94,7 +94,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     const failing = r.groups.flatMap(g => g.cases).filter(c => !c.ok).map(c => c.handle + ': ' + c.says);
     assert.deepStrictEqual(failing, []);
     assert.strictEqual(health.GROUPS.length, 10); assert.strictEqual(health.GROUPS[9][0], 'TestServer', 'a new group goes last, so the groups before it keep their place on the ledger');
-    assert.strictEqual(r.total, 39 + 3 + 6 + 2); assert.strictEqual(r.twice, 0); assert.strictEqual(r.passed, r.total); assert.strictEqual(r.failed, 0); assert.strictEqual(r.healthy, 100);
+    assert.strictEqual(r.total, 41 + 3 + 6 + 2); assert.strictEqual(r.twice, 0); assert.strictEqual(r.passed, r.total); assert.strictEqual(r.failed, 0); assert.strictEqual(r.healthy, 100);
     assert.deepStrictEqual(r.groups.map(g => g.handle), health.GROUPS.map(g => g[0]));
     assert.strictEqual(r.groups[0].name, 'The Chain, renamed', 'a group is called what the ledger calls it today');
     assert.strictEqual(caseOf(r, 'TestChainKept').name, 'the ledger\'s name for TestChainKept');
@@ -141,6 +141,8 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     await fails({ importer: async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [{ handle: 'GuestyCanada', why: 'its last import stopped on an error' }], looked: 1765270000000, every: 300000 }) }, 'TestImportsWhole', /@GuestyCanada: its last import stopped on an error/);
     await fails({ importer: async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [], looked: 1765270000000 - 1200000, every: 300000 }) }, 'TestUpdatesLooked', /last looked at 20 minutes ago/);
     await fails({ pagesHeld: async () => ({ want: 32, missing: ['/calendar'] }) }, 'TestAppsHeld', /1 page has no app on the ledger, so no address: \/calendar/);
+    await fails({ skills: () => ({ at: Date.now(), of: 47, held: 46, missing: ['ReviewAnAnswer'], troubles: [{ skill: 'RankTheSameThings', why: 'it has to keep "ranks"' }] }) }, 'TestSkillsHeld', /#ReviewAnAnswer, #RankTheSameThings \(it has to keep "ranks"\)/);
+    await fails({ lacking: () => ['nosuchsource'] }, 'TestSourcesHeld', /@nosuchsource/);
     await fails({ email: async () => ({ set: false }) }, 'TestEmailGoes', /No Amazon Web Services connection serves this site, so no sign-in code/);
     await fails({ email: async () => ({ set: true, via: 'OurAWS', sending: false }) }, 'TestEmailGoes', /stopped this account from sending/);
     await fails({ email: async () => ({ set: true, via: 'OurAWS', sending: true, max: 200, sent: 200 }) }, 'TestEmailGoes', /allowance of 200 emails is used up/);

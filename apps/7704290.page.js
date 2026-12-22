@@ -18,13 +18,14 @@
     if (!r.ready) return appHead('Skill') + empty(Tx('SaySkillsIsNotOnThisSiteYet', "Skills is not on this site yet"), Tx('SayItIsWrittenWhenTheServerStartsTryAgainInAMin9yhi', "It is written when the server starts. Try again in a minute."));
     sk.data = r; sk.project = r.project;
     if (r.loading) setTimeout(() => { if (route()[0] === 'skills' && !sk.busy && !sk.form) render(); }, 4000);
+    const none = !r.projects.some(x => !x.core);      // no team of theirs with a property Genie is on for: what Mench itself works by is still theirs to read
     if (!r.projects.length) return appHead('Skill') + empty(Tx('SayNoTeamWithPropertiesYet', "No team with properties yet"),
       Tx('SayASkillBelongsToATeamWhoseConnectionsBringIts9rqy', "A skill belongs to a team whose connections bring its listings in, and applies to the ones Genie is on for. Ask whoever runs this team to add you to it in Teams."));
     if (sk.prop && !r.listings.some(l => l.h === sk.prop)) sk.prop = '';
     if (sk.tag && !(r.tags || []).some(t => t.key === sk.tag)) sk.tag = '';
     sk.only = sk.only.filter(h => r.listings.some(l => l.h === h));
     const add = r.can.add ? '<button class="btn small" type="button" data-sknew>' + icon('plus') + ' ' + Hx('SayNewSkill', "New skill") + '</button>' : '';
-    return appHead('Skill', add) + '<div class="pf ex sk">' + skBar(r) + '<div id="skformat">' + (sk.form ? skForm(r) : '') + '</div><div id="sktagsat">' + skTags(r) + '</div><div id="sklistat">' + skList(r) + '</div></div>';
+    return appHead('Skill', add) + '<div class="pf ex sk">' + (none ? '<p class="skhint dim">' + Hx('SayASkillBelongsToATeamWhoseConnectionsBringIts9rqy', "A skill belongs to a team whose connections bring its listings in, and applies to the ones Genie is on for. Ask whoever runs this team to add you to it in Teams.") + '</p>' : '') + skBar(r) + '<div id="skformat">' + (sk.form ? skForm(r) : '') + '</div><div id="sktagsat">' + skTags(r) + '</div><div id="sklistat">' + skList(r) + '</div></div>';
   };
   const skText = t => esc(t || '').replace(/\n/g, '<br>');
   const skTitle = h => { const l = sk.data && sk.data.listings.find(x => x.h === h); return l ? l.t : ''; };
@@ -39,7 +40,7 @@
   const skTagName = (r, key) => { const t = (r.tags || []).find(x => x.key === key); return t ? t.name : key.replace(/^(@|f:)/, ''); };
   const skTagIcon = t => t.folder ? icon('folder') : coverIcon(t.cover, 'tag');
   function skTags(r) {
-    const tags = r.tags || []; if (!tags.length) return '';
+    const every = r.tags || [], tags = every.length > 24 ? every.filter(t => t.count > 1 || t.key === sk.tag) : every; if (!every.length) return '';      // of very many tags, the ones two skills or more carry (grouped, every one is a section)
     const chip = (key, label, count, pic) => '<button type="button" class="pfchip sktag" data-sktag="' + esc(key) + '" aria-pressed="' + (sk.tag === key) + '">' + (pic || '') + '<span>' + esc(label) + '</span> <b>' + n(count) + '</b></button>';
     return '<div class="sktags" role="group" aria-label="' + Hx('SayTags', "Tags") + '">' + chip('', Tx('SayAll', "All"), r.skills.length) + tags.map(t => chip(t.key, t.name, t.count, skTagIcon(t))).join('')
       + '<label class="skgroup"><input type="checkbox" data-skgroup' + (sk.grouped ? ' checked' : '') + '> ' + Hx('SayGroupByTag', "Group by tag") + '</label></div>';
@@ -54,7 +55,7 @@
     const shown = skShown(r), brought = r.skills.filter(s => s.by.connection).length, written = r.skills.length - brought;
     const sum = '<p class="sksum"><span>' + (r.skills.length === 1 ? Hx('Say1Skill5q76', "1 skill") : Hx('SaySkills1hvu', "{} skills", n(r.skills.length))) + '</span>'
       + (written ? '<span>' + Hx('SayWrittenHere2baz', "{} written here", n(written)) + '</span>' : '') + (brought ? '<span>' + Hx('SayBroughtInByAConnection775v', "{} brought in by a connection", n(brought)) + '</span>' : '')
-      + (r.loading ? '<span>' + Hx('SayYourListingsAreBeingRead4hhx', "Your listings are being read…") + '</span>' : r.listings.length === 1 ? '<span>' + Hx('SayGenieIsOnFor1PropertyInThisTeam7ceo', "Genie is on for 1 property in this team") + '</span>' : '<span>' + Hx('SayGenieIsOnForPropertiesInThisTeam4ovp', "Genie is on for {} properties in this team", n(r.listings.length)) + '</span>')
+      + (r.core ? '<span>' + Hx('SayWhatMenchItselfWorksByAnyoneMayReadItAndAdmi87s3', "What Mench itself works by: anyone may read it, and administrators change it") + '</span>' : r.loading ? '<span>' + Hx('SayYourListingsAreBeingRead4hhx', "Your listings are being read…") + '</span>' : r.listings.length === 1 ? '<span>' + Hx('SayGenieIsOnFor1PropertyInThisTeam7ceo', "Genie is on for 1 property in this team") + '</span>' : '<span>' + Hx('SayGenieIsOnForPropertiesInThisTeam4ovp', "Genie is on for {} properties in this team", n(r.listings.length)) + '</span>')
       + (shown.length !== r.skills.length ? '<span>' + Hx('SayShown68e3', "{} shown", n(shown.length)) + '</span>' : '') + '</p>';
     if (!r.skills.length) return sum + '<div class="empty"><b>' + Hx('SayNoSkillYet', "No skill yet") + '</b><span>' + Hx('SayASkillIsAPostThatReferencesItsFirstLineTheNa032x', "A skill is a post that references @{}: its first line the name, then when it applies, an empty line, and what Genie says or does.", esc(r.kind.handle)) + '</span>' + (r.can.add ? ' <span>' + Hx('SayAddTheFirstOneWithNewSkill85of', "Add the first one with New skill.") + '</span>' : '') + '</div>';
     if (!shown.length) return sum + '<p class="pad dim">' + Hx('SayNoSkillFits5dii', "No skill fits.") + '</p>';
@@ -62,7 +63,7 @@
     const tags = new Set(shown.map(s => s.tag)), kids = new Map(), tops = [];
     for (const s of shown) { if (s.under && tags.has(s.under) && s.under !== s.tag) kids.set(s.under, [...(kids.get(s.under) || []), s]); else tops.push(s); }
     const out = [], seen = new Set();
-    const walk = (s, depth) => { if (seen.has(s.tag)) return; seen.add(s.tag); out.push(skRow(s, depth)); for (const k of kids.get(s.tag) || []) walk(k, Math.min(depth + 1, 4)); };
+    const walk = (s, depth) => { if (seen.has(s.tag)) return; seen.add(s.tag); out.push(skRow(s, depth)); for (const k of (kids.get(s.tag) || []).sort((a, b) => a.place - b.place)) walk(k, Math.min(depth + 1, 4)); };      // (what it leads to, in the order it leads to them)
     for (const s of tops) walk(s, 0);
     for (const s of shown) walk(s, 0);      // (a ring of skills leading to each other has no top: drawn flat)
     if (sk.grouped && !sk.tag) {      // a section a tag, most used first, each skill under every tag it carries; then the ones with none
@@ -74,7 +75,7 @@
     return sum + '<ul class="sklist">' + out.join('') + '</ul>';
   }
   function skRow(s, depth) {
-    const open = sk.open.has(s.tag), where = s.every ? '<i class="skchip">' + Hx('SayEveryProperty', "Every property") + '</i>'
+    const open = sk.open.has(s.tag), where = sk.data && sk.data.core ? '' : s.every ? '<i class="skchip">' + Hx('SayEveryProperty', "Every property") + '</i>'
       : (s.listings || []).length === 1 ? '<i class="skchip">' + esc(skTitle(s.listings[0]) || Tx('SayOneProperty', "One property")) + '</i>'
       : (s.listings || []).length ? '<i class="skchip" title="' + esc(s.listings.map(skTitle).filter(Boolean).join(', ')) + '">' + Hx('SayProperties8ouj', "{} properties", n(s.listings.length)) + '</i>' : '';
     const from = s.by.connection ? '<i class="skchip soft">' + esc([s.by.connection, s.by.folder].filter(Boolean).join(' · ')) + '</i>' : '';

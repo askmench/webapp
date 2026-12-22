@@ -25,6 +25,7 @@
    A task the run did not make (written by hand, imported) is left as it is. A finished or cancelled task is not reopened.
    `dry`: what would be done, nothing written. */
 const Sx = require('./say');
+const skill = require('./skills').reads({ ReportTheCheckoutCleanings: { needs: 'said', may: 'title, renamed', lists: { created: 'note?, listing, day, start?, to?', retimed: 'note?, listing, day, start?, why?', cancelled: 'note?, listing, day, why?', adopted: 'note?, listing, day', already: 'note?, listing, day', skipped: 'listing, day, why?' } } });      // what an agent is told after a sync, as the ledger has it
 const N = Number;
 const MENTION = 31835, INCLUDE = 4230, VOID = 44395, ADMIN_MARK = '_@';
 const REF_LINE = /^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+(\s+\S.*)?$/;      // a line that only references (with a value after it, as @FixedPayoutCAD 40)
@@ -287,15 +288,9 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     + (r.already.length ? '; ' + r.already.length + ' already had a task in their group' : '') + (r.past ? '; ' + r.past + ' already past' : '')
     + (r.skipped.length ? '; ' + r.skipped.length + ' skipped (' + [...new Set(r.skipped.map(s => s.why))].slice(0, 2).join('; ') + ')' : '');
   // what an agent the loop also asks is told of the run, before it is asked: what Mench did, task by task, with no guest's name
-  const toldOf = r => 'Before you were asked, Mench synced the checkout cleaning tasks of this loop itself (@CheckoutCleaningSync), as its writer: ' + said(r) + '.'
-    + (r.created.length ? '\nCreated: ' + r.created.map(x => (x.hashtag ? '#' + x.hashtag + ' ' : '') + x.listing + ' on ' + x.day + ' from ' + x.start + (x.to.length ? ', given to ' + x.to.map(h => '@' + h).join(', ') : '')).join('; ') : '')
-    + (r.retitled && r.retitled.length ? '\nNamed again, as ' + r.title + ': ' + r.retitled.map(x => '#' + x.hashtag).join(', ') : '')
-    + (r.retimed.length ? '\nRetimed: ' + r.retimed.map(x => '#' + x.hashtag + ' ' + x.listing + ' on ' + x.day + ' from ' + x.start + ' (' + x.why + ')').join('; ') : '')
-    + (r.cancelled.length ? '\nCancelled: ' + r.cancelled.map(x => '#' + x.hashtag + ' ' + x.listing + ' on ' + x.day + ' (' + x.why + ')').join('; ') : '')
-    + (r.adopted && r.adopted.length ? '\nTaken over (a task made by hand or imported, given its template, its checklist and its reservation): ' + r.adopted.map(x => '#' + x.hashtag + ' ' + x.listing + ' on ' + x.day).join('; ') : '')
-    + (r.already.length ? '\nAlready a task in the group (left as it is): ' + r.already.map(x => '#' + x.hashtag + ' ' + x.listing + ' on ' + x.day).join('; ') : '')
-    + (r.skipped.length ? '\nSkipped: ' + r.skipped.map(x => x.listing + ' on ' + x.day + ': ' + x.why).join('; ') : '')
-    + '\nThese are done: do not write them again. Say what needs a person, if anything does.';
+  const toldOf = r => { const of = x => ({ note: x.hashtag, listing: x.listing, day: x.day, start: x.start, why: x.why });
+    return skill('ReportTheCheckoutCleanings', { said: said(r), title: r.title, renamed: (r.retitled || []).map(x => '#' + x.hashtag).join(', '), created: r.created.map(x => ({ ...of(x), to: x.to.map(h => '@' + h).join(', ') })), retimed: r.retimed.map(of),
+      cancelled: r.cancelled.map(of), adopted: (r.adopted || []).map(of), already: r.already.map(of), skipped: r.skipped.map(of) }); };
   return { sync, said, toldOf };
 };
 Object.assign(module.exports, { plan, times, clock, todayIn, addDays, managersOf, titleIn, fillTitle, TITLE, DAYS, NOT_BOOKED, ZONE, DUE });

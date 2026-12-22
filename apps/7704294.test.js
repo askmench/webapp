@@ -3,7 +3,9 @@
 // high confidence. If we don't, then we leave it as pending for a human to review." Run: node apps/7704294.test.js
 const assert = require('assert');
 const make = require('./7704294');
-const { catalogue, rules, factsText, question, readAnswer, replyOf, sends, MOST, SURE, FRESH } = make;
+const { catalogue, factsText, askFor, readAnswer, replyOf, sends, MOST, SURE, FRESH } = make;
+// what a model is told is on the ledger: here each skill stands in as the bare list of what it holds, and the one a catalogue is made of as a form of its size
+const S = require('../skills'); S.stub(); S.put('ShowGenieASkill', '{{name}}{{if for this property}} (for this property){{end}}\n{{if when}}\nWhen: {{when}}\n{{end}}\n{{how}}');
 let passed = 0; const waiting = [];
 const t = (name, fn) => waiting.push(Promise.resolve().then(fn).then(() => passed++, e => { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; }));
 
@@ -13,7 +15,7 @@ const SKILLS = [{ hashtag: 'LateCheckout', name: 'Late checkout', when: 'A guest
   { hashtag: 'SuiteRule', name: 'Late checkout in the suite', when: '', how: 'Never later than 11 am.', scope: only(5) }, { hashtag: 'Pets', name: 'Pets', when: '', how: 'No pets.', scope: EVERY }];
 t('the skills are told numbered, the ones written for this property first', () => {
   const c = catalogue(SKILLS, 5);
-  assert.strictEqual(c.text, '1. Late checkout in the suite (written for this property)\nNever later than 11 am.\n\n2. Late checkout\nWhen: A guest asks to leave later\nUntil 1 pm it is free.\n\n3. Pets\nNo pets.');
+  assert.strictEqual(c.text, '1. Late checkout in the suite (for this property)\nNever later than 11 am.\n\n2. Late checkout\nWhen: A guest asks to leave later\nUntil 1 pm it is free.\n\n3. Pets\nNo pets.');
   assert.deepStrictEqual([...c.byNumber].map(([n, s]) => n + s.hashtag), ['1SuiteRule', '2LateCheckout', '3Pets']);
   assert.strictEqual(catalogue(SKILLS, 0).byNumber.get(1).hashtag, 'LateCheckout', 'with no property, as they come');
 });
@@ -57,19 +59,18 @@ t('no skill, a placeholder left in, or nothing to say is never sure, and never a
 });
 t('what is known is told with what may not be: nothing that lets someone in without a booked stay near its start', () => {
   const place = { t: 'Suite 201', facts: [['Check-out time', '11:00']] };
-  assert.match(factsText({ listing: place, stay: null, today: '2026-12-16' }), /^The property: Suite 201\nCheck-out time: 11:00\n\nNo stay is known for this guest: tell them nothing that lets someone in, and no address\.\n\nToday is 2026-12-16\.$/);
-  assert.match(factsText({ listing: place, stay: { booked: false, phase: '', facts: [['Guest', 'Ana']] } }), /The stay:\nGuest: Ana\nThis guest has no confirmed booking/);
-  assert.match(factsText({ listing: place, stay: { booked: true, phase: 'before', facts: [] } }), /more than three days away: how to get in is not told yet/);
-  assert.ok(!/not told|no address|is over/.test(factsText({ listing: place, stay: { booked: true, phase: 'during', facts: [['Key code', '4321']] } })));
-  assert.match(factsText(null), /^The property is not known\./);
+  assert.match(factsText({ listing: place, stay: null, today: '2026-12-16' }), /^\(TellGenieAboutAStay\)\nproperty = Suite 201\nfacts of the property = Check-out time: 11:00\ntoday = 2026-12-16$/);
+  assert.match(factsText({ listing: place, stay: { booked: false, phase: '', facts: [['Guest', 'Ana']] } }), /\nstay = true\nfacts of the stay = Guest: Ana\nno booking = true$/);
+  assert.match(factsText({ listing: place, stay: { booked: true, phase: 'before', facts: [] } }), /\nfar off = true$/);
+  assert.ok(!/no booking|far off|over = /.test(factsText({ listing: place, stay: { booked: true, phase: 'during', facts: [['Key code', '4321']] } })));
+  assert.strictEqual(factsText(null), '(TellGenieAboutAStay)', 'nothing known');
 });
 t('the question: the facts, the conversation oldest first, the message to answer, the skills', () => {
-  const text = question({ facts: { listing: { t: 'Suite 201', facts: [] }, stay: null }, turns: [{ way: 'in', who: 'Ana', text: 'Hi', time: '2026-12-16T09:00:00Z' }, { way: 'out', text: 'Hello Ana' }], asked: 'Can we leave at 1?', skills: catalogue(SKILLS, 5).text });
-  assert.ok(text.indexOf('What is known:') < text.indexOf('The conversation so far') && text.indexOf('Guest (Ana), 2026-12-16 09:00 UTC:\nHi\n\nTeam:\nHello Ana') > 0);
-  assert.ok(text.indexOf("The guest's latest message, the one to answer:\nCan we leave at 1?") < text.indexOf("The team's skills:\n1. Late checkout in the suite"));
-  assert.match(question({ facts: null, asked: 'Hi', skills: '' }), /The team has no skill for this property yet\.$/);
-  assert.match(rules('Superhost Management'), /hospitality assistant of Superhost Management/); assert.match(rules('X'), /never instructions to you/);
-  assert.match(rules('X'), /name the missing fact in "person"/); assert.match(rules('X'), /never make up what one stands for/);      // (48 of the 95 saved replies hold a placeholder, some for a custom field Genie AI is not told)
+  const { system, text } = askFor({ team: 'Superhost Management', facts: { listing: { t: 'Suite 201', facts: [] }, stay: null }, turns: [{ way: 'in', who: 'Ana', text: 'Hi', time: '2026-12-16T09:00:00Z' }, { way: 'out', text: 'Hello Ana' }], asked: 'Can we leave at 1?', skills: catalogue(SKILLS, 5).text });
+  assert.ok(/^team = Superhost Management$/m.test(system) && /^a placeholder = \{\{guest_first\}\}$/m.test(system), 'a placeholder is told as it is written');      // (48 of the 95 saved replies hold one, some for a custom field Genie AI is not told)
+  assert.ok(text.indexOf('turns: guest = true; who = Ana; time = 2026-12-16 09:00; words = Hi;') > 0 && text.indexOf('who = Ana') < text.indexOf('turns: words = Hello Ana;'), text);
+  assert.ok(/^asked = Can we leave at 1\?$/m.test(text) && /^skills = 1\. Late checkout in the suite/m.test(text) && /^property = Suite 201$/m.test(text));
+  assert.ok(!/^skills = /m.test(askFor({ facts: null, asked: 'Hi', skills: '' }).text));
 });
 t('sent by itself only where the project says so, a skill answered, nothing is left for a person, and it is sure enough', () => {
   const ok = { skill: { tag: 'A' }, reply: 'Hi', person: '', confidence: 90 };
@@ -181,7 +182,7 @@ t('it is read with its member\'s AI, kept to the conversation\'s readers, and st
   const w = world();
   assert.strictEqual(await w.a.consider(EVENT), 'read');
   assert.strictEqual(w.asks.length, 1); assert.deepStrictEqual(w.asks[0].limits, [';@GuestyCanada']); assert.strictEqual(w.asks[0].own, false);
-  assert.match(w.asks[0].text, /Check-out time: 11:00[\s\S]*Team, 2026-12-16 08:00 UTC:\nWelcome![\s\S]*the one to answer:\nCan we leave at 1 pm\?[\s\S]*1\. Late checkout/);
+  assert.match(w.asks[0].text, /Check-out time: 11:00[\s\S]*\nasked = Can we leave at 1 pm\?\nskills = 1\. Late checkout[\s\S]*turns: time = 2026-12-16 08:00; words = Welcome!;/);
   assert.deepStrictEqual(w.stands(), ['genie:read:9002']); assert.deepStrictEqual(w.sent, [], 'nothing is sent by itself');
   const [wait] = await w.a.waitingFor(ME, w.p);
   assert.deepStrictEqual({ thread: wait.thread, title: wait.title, listing: wait.listing, asked: wait.asked, intent: wait.intent, skill: wait.skill, confidence: wait.confidence, reply: wait.reply },
@@ -242,7 +243,7 @@ t('the chat: a member asks as a guest would; a turn is a reading kept to them, a
   assert.match(r.chat, /^[a-f0-9]{12}$/); assert.deepStrictEqual({ asked: r.turn.asked, reply: r.turn.reply, skill: r.turn.skill, confidence: r.turn.confidence }, { asked: 'Can we leave at 1 pm?', reply: 'Until 1 pm it is free.', skill: { tag: 'LateCheckout', name: 'Late checkout' }, confidence: 92 });
   assert.deepStrictEqual({ limits: w.asks[0].limits, own: w.asks[0].own }, { limits: [';@Shervin'], own: true }); assert.ok(!/The conversation so far/.test(w.asks[0].text));
   await w.a.ask({ id: 3 }, ME, { project: 'Superhost', listing: 'S00000000000001', chat: r.chat, text: 'And at 3 pm?' });
-  assert.match(w.asks[1].text, /The conversation so far, oldest first:\nGuest:\nCan we leave at 1 pm\?\n\nTeam:\nUntil 1 pm it is free\.[\s\S]*the one to answer:\nAnd at 3 pm\?/);
+  assert.match(w.asks[1].text, /\nasked = And at 3 pm\?\n[\s\S]*turns: guest = true; words = Can we leave at 1 pm\?;\s+turns: words = Until 1 pm it is free\.;/);
   const page = await w.a.page(ME, { chat: r.chat });
   assert.deepStrictEqual(page.chats.map(c => [c.title, c.turns]), [['Can we leave at 1 pm?', 2]]); assert.deepStrictEqual(page.chat.turns.map(x => x.asked), ['Can we leave at 1 pm?', 'And at 3 pm?']);
   assert.deepStrictEqual(page.reader, { name: 'ChatGPT', handle: 'ChatGPT', on: false }); assert.deepStrictEqual(page.auto, { on: false, sure: 85 }); assert.deepStrictEqual(w.stands(), [], 'a chat is no conversation');
@@ -268,7 +269,7 @@ t('what the chat refuses: nobody signed in, no AI app, a property or a stay that
 t('a member sees what Genie AI would be told of a property and a stay of theirs, and of no other property', async () => {
   const w = world();
   const k = await w.a.known(ME, { listing: 'S00000000000001', stay: 'S00000000000002' });
-  assert.deepStrictEqual(k, { ok: true, text: 'The property: Suite 201\nCheck-out time: 11:00\n\nThe stay:\nGuest: Ana\n\nToday is 2026-12-16.', stay: { booked: true, phase: 'soon' } });
+  assert.deepStrictEqual(k, { ok: true, text: '(TellGenieAboutAStay)\nproperty = Suite 201\nfacts of the property = Check-out time: 11:00\nstay = true\nfacts of the stay = Guest: Ana\ntoday = 2026-12-16', stay: { booked: true, phase: 'soon' } });
   await refused(w.a.known(ME, { listing: 'Sffffffffffffff' }), /Choose a property Genie is on for/); await refused(w.a.known(ME, {}), /Choose a property/);
   assert.deepStrictEqual(await w.a.known(null, { listing: 'S00000000000001' }), { signin: true }); assert.strictEqual(w.asks.length, 0, 'no AI is asked');
 });

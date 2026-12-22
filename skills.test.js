@@ -1,0 +1,81 @@
+// Tests for skills.js: how a skill's words are read, what is refused, what is read when a change lost something, and that no
+// instruction to a model is typed in the code. Run: node skills.test.js. What Mench is, in full: https://mench.com/about
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const S = require('./skills'), acorn = require('acorn');
+let passed = 0;
+const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
+const say = (words, values) => S.render(S.compile(words).nodes, values);
+
+(async () => {
+  await test('a value stands where the skill names it; a line that holds an empty one alone is left out', () => {
+    assert.strictEqual(say('Hi {{name}}.\n{{about}}\nBye', { name: 'Ana', about: '' }), 'Hi Ana.\nBye');
+    assert.strictEqual(say('A\n\n{{x}}\n\nB', { x: '' }), 'A\n\nB', 'and what it leaves behind is closed up');
+    assert.strictEqual(say('{{x}}', { x: 'a\n\n\n\nb {{y}} \u0001' }), 'a\n\n\n\nb {{y}} \u0001', 'a value is said as it came, whatever it holds');
+    assert.strictEqual(say('n {{n}}', { n: 0 }), 'n 0');
+  });
+  await test('a condition, its other case, a list, and a list inside a list', () => {
+    const t = '{{if a}}\nyes {{a}}\n{{else}}\nno\n{{end}}\n{{if not b}}without b{{end}}';
+    assert.strictEqual(say(t, { a: 1 }), 'yes 1\nwithout b'); assert.strictEqual(say(t, { b: true }), 'no');
+    assert.strictEqual(say('Of {{who}}:\n{{each things}}\n- {{name}}{{if of}} of {{who}}{{end}}\n{{each parts}}\n  {{part}}\n{{end}}\n{{end}}\nEnd', { who: 'Ana', things: [{ name: 'a', of: true, parts: [{ part: 'x' }, { part: 'y' }] }, { name: 'b' }] }), 'Of Ana:\n- a of Ana\n  x\n  y\n- b\nEnd');
+    assert.strictEqual(say('One\n{{if x}}two{{end}}\nthree', {}), 'One\nthree', 'a condition alone on its line takes the line with it');
+    assert.strictEqual(say('One\n{{if x}}\ntwo\n{{end}}\n\nthree', {}), 'One\n\nthree');
+  });
+  await test('what cannot be read is said, and what the code needs has to be there', () => {
+    const spec = { needs: ['a'], may: ['b'], lists: { of: ['x', 'y?'], 'of.in': ['z'] }, holds: ['"k"'], lines: {}, entries: false, both: false };
+    const good = '{{a}} "k"\n{{each of}}\n{{x}}\n{{each in}}\n{{z}}\n{{end}}\n{{end}}';
+    assert.strictEqual(S.wrong(spec, good), '');
+    for (const [words, like] of [['', /says nothing/], [good.replace('{{a}}', ''), /\{\{a\}\}/], [good + '{{nope}}', /\{\{nope\}\}/], [good.replace('"k"', ''), /"k"/], [good.replace('{{x}}', ''), /\{\{x\}\}/], [good + '{{if a}}', /do not match/], [good + '{{a b c?}}', /can read/], [good.replace('{{each in}}\n{{z}}\n{{end}}\n', ''), /each in/]]) assert.match(S.wrong(spec, words), like, words);
+    assert.match(S.wrong({ ...spec, both: true }, good), /three dashes/);
+    const lines = { needs: [], may: [], lists: {}, holds: [], lines: { 'last round': [], 'open it first': ['name'] }, entries: false, both: false };
+    assert.strictEqual(S.wrong(lines, 'last round: Answer now.\nopen it first: Open {{name}}.'), ''); assert.match(S.wrong(lines, 'open it first: Open {{name}}.'), /last round/); assert.match(S.wrong(lines, 'last round: x\nopen it first: Open it.'), /\{\{name\}\}/);
+  });
+  await test('a list of things that may be done: each by its name, with what it takes on the lines under it', () => {
+    const say = S.reads({ TestWork: { entries: true, may: 'most' } }); S.put('TestWork', 'read_file: What a file holds, {{most}} lines at a time.\n  path: the file\n  from: the first line\nlist: Everything.');
+    const e = say.entries('TestWork', { most: 40 });
+    assert.deepStrictEqual([...e.keys()], ['read_file', 'list']); assert.strictEqual(e.get('read_file').words, 'What a file holds, 40 lines at a time.'); assert.deepStrictEqual([...e.get('read_file').takes], [['path', 'the file'], ['from', 'the first line']]);
+    S.declared.delete('testwork');
+  });
+  await test('what a skill says is what follows its first empty line, without its title, when it applies, and what wires it', () => {
+    assert.strictEqual(S.told('The intention\nWhen it applies\n\nSay this to @5.\n\nAnd this.\n@7\n;@8\n#9\n@10 value'), 'Say this to @5.\n\nAnd this.');
+    assert.strictEqual(S.told('A title\n\n#\u2060handle is only a sign'), '#handle is only a sign', 'a sign kept from being a reference is told as the sign alone');
+    assert.strictEqual(S.told('A title alone'), '');
+  });
+
+  // A pretend ledger: skill 10 (@Skill) and 11 (@MENCH); note 100 is TestAnswer, by member 1, who is an administrator
+  const ledger = (posts, chains = []) => { let asked = 0; const q = async (sql, args) => { asked++;
+    if (/split_part\(c\.value/.test(sql)) return posts.filter(p => args[0].includes('#' + p.hashtag.toLowerCase())).map(p => ({ born: p.hashtag.toLowerCase(), id: p.id, creator: p.creator }));
+    if (/FROM mench\.posts p WHERE/.test(sql)) return posts.filter(p => p.body !== null).map(p => ({ version: p.id, ...p }));
+    if (/ORDER BY id DESC LIMIT 40/.test(sql)) return chains; return []; };
+    return { q, pub: { lookup: async () => new Map(), named: t => t }, admins: () => [1], count: () => asked, posts }; };
+  await test('read by the name it was born with, only where an administrator wrote it, and again when it changes', async () => {
+    const born = require('./born'), was = born.idsOf; born.idsOf = async () => ({ skill: 10, mench: 11 });
+    const say = S.reads({ TestAnswer: { needs: 'who' } }), logs = [], L = ledger([{ id: 90, hashtag: 'TestAnswer', creator: 2, body: 'T\n\nNot mine {{who}}' }, { id: 100, hashtag: 'TestAnswer', creator: 1, body: 'T\nwhen\n\nHello {{who}}\n@10\n@11' }, { id: 101, hashtag: 'Rhyme', creator: 1, body: 'T\n\nMake it rhyme.\n@10\n@11\n@55' }]), at = { ...L, log: l => logs.push(l) };
+    for (const k of [...S.declared.keys()]) if (k !== 'testanswer') S.declared.delete(k);
+    await S.start({ ...at, every: 1e9 });
+    assert.strictEqual(say('TestAnswer', { who: 'Ana' }), 'Hello Ana'); assert.strictEqual(say.about(55), 'Make it rhyme.', 'and any other an administrator wrote, by the source it is about'); assert.strictEqual(say.about(56), '');
+    assert.ok(S.isCore(100) && S.isCore(101) && !S.isCore(90)); assert.ok(S.needed(100) && !S.needed(101), 'only the one the code reads by name cannot be removed');
+    L.posts[1].body = 'T\n\nHi {{who}}\n@10\n@11'; const n = L.count(); await S.changed(7); assert.strictEqual(L.count(), n, 'a change of any other note reads nothing'); await S.changed(100); assert.strictEqual(say('TestAnswer', { who: 'Ana' }), 'Hi Ana');
+    // a version that lost what the code needs is not said: the newest that has it is, and the log and the health say so
+    L.posts[1].body = 'T\n\nHi you\n@10'; at.q = L.q; const L2 = ledger(L.posts, [{ id: 3, value: '#TestAnswer\nT\n\nHi you' }, { id: 2, value: '#TestAnswer\nT\n\nHi {{who}} again\n@10' }]);
+    await S.read({ ...L2, log: l => logs.push(l) }); assert.strictEqual(say('TestAnswer', { who: 'Ana' }), 'Hi Ana again'); assert.ok(S.health().troubles.length === 1 && logs.some(l => /TestAnswer is read as it was/.test(l)));
+    const line = raw => ({ raw, structural: /^[@#]/.test(raw) });
+    assert.match(S.refusal(100, { lines: ['T', '', 'Hi you', '@Skill'].map(line) }), /has to keep \{\{who\}\}/, 'and a change that would lose it is not taken where it is made'); assert.strictEqual(S.refusal(100, { lines: ['T', '', 'Hey {{who}}', '@Skill'].map(line) }), ''); assert.strictEqual(S.refusal(101, { lines: ['T', '', 'x'].map(line) }), '');
+    born.idsOf = was;
+  });
+
+  await test('no instruction to a model is typed in the code: each is a skill on the ledger', () => {
+    const files = ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => f.endsWith('.js') && !/\.(test|page|menus|browser)\.js$/.test(f) && !['skills.new.js'].includes(f)).map(f => path.join(d, f))), found = [];
+    const TOLD = /\bJSON object and nothing else\b|\bnever (?:an )?instructions?\b|\bReply with (?:the|one|this)\b|\bAnswer with the\b|\b[Yy]ou are (?:the|an?|Genie)\b.{0,60}\bassistant\b|\bdo not (?:write|invent|answer)\b.*\banswer\b/;
+    for (const f of files) { const src = fs.readFileSync(path.join(__dirname, f), 'utf8'); if (!TOLD.test(src)) continue;
+      const walk = (n, said) => { if (!n || typeof n.type !== 'string') return;
+        if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'Sx') return;                    // what is said to a person
+        if (n.type === 'Property' && ['bio', 'about', 'words'].includes(n.key.name)) return;                                      // what a source says of itself
+        const t = n.type === 'Literal' && typeof n.value === 'string' ? n.value : n.type === 'TemplateElement' ? n.value.cooked : ''; if (t && TOLD.test(t)) found.push(f + ':' + n.loc.start.line + ' ' + t.slice(0, 80));
+        for (const k in n) { const v = n[k]; if (Array.isArray(v)) v.forEach(x => walk(x)); else if (v && typeof v === 'object' && k !== 'loc') walk(v); } };
+      walk(acorn.parse(src, { ecmaVersion: 'latest', locations: true, allowReturnOutsideFunction: true, allowHashBang: true })); }
+    assert.deepStrictEqual(found, [], 'write it as a skill in skills.new.js and read it with skills.reads');
+  });
+
+  console.log(process.exitCode ? 'skills: some tests failed' : 'skills: ' + passed + ' tests passed');
+})();

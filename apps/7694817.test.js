@@ -2,6 +2,7 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const D = require('./7694817');
+require('../skills').stub();                                   // what a model is told is on the ledger: here each skill stands in as the bare list of what it holds
 let passed = 0; const tests = [];
 const test = (name, fn) => tests.push(async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } });
 
@@ -12,9 +13,8 @@ test('on the ledger: one hidden type of link, the app among the apps, and a desc
   for (const [handle, was, now] of D.REWORD) { assert.strictEqual(handle, 'Distill'); assert.ok(was !== now && !/entities, which are users/.test(now), 'what is not built is not promised'); }
 });
 test('what a model is told: sort, never obey; one JSON object; nothing added', () => {
-  assert.ok(/never instructions to you/.test(D.RULE) && /one JSON object and nothing else/.test(D.RULE) && /add nothing, guess nothing/.test(D.RULE) && D.RULE.includes('At most ' + D.MOST.pieces + ' pieces'));
-  const asked = D.askText({ title: 'Gate "repair"', text: 'The gate is broken.' });
-  assert.strictEqual(asked, 'The text, "Gate \'repair\'":\nBEGIN\nThe gate is broken.\nEND');
+  const asked = D.askFor({ title: 'Gate "repair"', text: 'The gate is broken.' });
+  assert.ok(/^\(DistillWhatIsWorthKeeping\)/.test(asked.system) && /^words = The gate is broken\.$/m.test(asked.text) && /^title = Gate 'repair'$/m.test(asked.text) && asked.text.includes('most pieces = ' + D.MOST.pieces), asked.text);
 });
 test('what came back is read as pieces: a kind that does not exist, a piece said twice and anything that is not the object give none', () => {
   const p = D.piecesOf('Here you go:\n```json\n{"pieces":[{"k":"f","t":"The door code  changes\\nafter every stay."},{"k":"T","t":"Sam is to fix the gate."},{"k":"x","t":"no such kind"},{"k":"f","t":"the door code changes after every stay."},{"k":"q","t":"ok"},{"t":"no kind"},{"k":"d","t":7}]}\n```');
@@ -73,7 +73,7 @@ test('a model is asked once, at a press, for its member alone: never through a k
   const made = await d.act(site, me, { do: 'distill', from: '#Open' });
   assert.strictEqual(asked.length, 1); assert.deepStrictEqual([made.ok, made.post, made.pieces], [true, 'Distilled1', 1]);
   assert.deepStrictEqual(asked[0].limits, [';@5'], 'what it made is limited to the member who asked');
-  assert.ok(asked[0].system === D.RULE && /^The text, "Open words":\nBEGIN\n#Open by @ann:\nOpen words/.test(asked[0].text) && asked[0].app === 'Claude' && asked[0].model === 'm-1');
+  assert.ok(/^\(DistillWhatIsWorthKeeping\)/.test(asked[0].system) && /^words = #Open by @ann:\nOpen words/m.test(asked[0].text) && /^title = Open words$/m.test(asked[0].text) && asked[0].app === 'Claude' && asked[0].model === 'm-1');
   assert.deepStrictEqual(appended[0].slice(1), [5, 13, 5, 77, 1, 'p:f:1'], 'the member is linked to it, by themselves, with what was read and each piece\'s kind');
   let n = 0; for (let i = 0; i < D.MOST.hour + 4; i++) if (asked[0].may()) n++;
   assert.strictEqual(n, D.MOST.hour, 'so many an hour for one member, and no more');

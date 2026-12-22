@@ -106,6 +106,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 **AI**
 
+- `skills.js` the instructions the site works by: each a skill on the ledger, a note that references `@Skill`, read from memory. See "Telling a model something".
+- `skills.new.js` skills waiting to be written on the ledger. Empty once they are there.
 - `ai.js` AI apps: a member's own key, and the reply an AI app writes when a post references it.
 - `harness.js` the harness as the ledger holds it: routing, budgets, fallbacks.
 - `brief.js` what an AI is told beyond the post it answers: instructions, skills, memory, knowledge.
@@ -135,25 +137,24 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 ## The rules every change follows
 
-In full, with dates and his words: `docs/rules.md`. The ones that are broken most easily:
+**The rules are on the ledger, not in this file** (Shervin, 22 December 2026, 11:04 am: "That repository rule needs to be a
+node itself. Every instruction that controls the system must be written on-chain"). Each is a note, a skill of the team
+@MENCH, titled by its intention, and all of them stand under one note:
 
-1. **Nothing on screen is made from thin air.** A new label, list, menu entry or icon is a user on the ledger first.
-   The users are written by the code once (`registry.js`), then read live.
-2. **Every text the site writes is a user.** It is read through `Tx()`, `Hx()`, `Mx()` (the page), `Sx()` (the server)
-   or `W()` (a user's own name). See "Saying something to a reader".
-3. **No new table and no new column.** A thing is a user or a post; a setting is a field of a dynamic profile; a new
-   kind of event is a new type of link.
-4. **No word a member writes decides what the code does.** A user the post references does (`@EmailAnswer`, not the
-   word "email").
-5. **What the owner asks to be done on the ledger is written as him.** `@Shervin` is the creator of those chains. A
-   change an AI makes is written with the AI, its model and the exact version.
-6. **Mench pays for no AI.** Members bring their own keys. Nothing spends a token to decide something a fixed rule can
-   decide, and every use of an AI is written on the ledger with what it took.
-7. **Who sees and who does is said by following and blocking**, and administrators are the active humans who hold the
-   superpower of Ideation. Nothing is said by a setting on the server.
-8. **Taking something back is confirmed in a second step.** A window closes by its X only.
-9. **When a rule moves from a word in the code to a user on the ledger, what the ledger already holds is found first**
-   and goes on working.
+    https://mench.com/BuildMenchByTheseRules         as a page
+    https://mench.com/BuildMenchByTheseRules.md      as text: read it before you change anything
+
+A rule is changed there, by an administrator, and holds from then on. A new rule is a new note under one of these. What
+follows is only which rules there are, so that you know what to look for:
+
+- **Keep the ledger the source of truth, so anyone can see and change what Mench is** (`#KeepTheLedgerTheSourceOfTruth`): `#ShowNothingFromThinAir`, `#NameEverythingFromTheLedger`, `#WriteEveryInstructionOnTheLedger`, `#PutEverySourceTheCodeNamesOnTheLedger`, `#TitleEveryNoteByItsIntention`, `#KeepEverythingInTheMenchTables`, `#AddToTheLedgerAndNeverRewriteIt`, `#ReadTheLedgerFromMemory`, `#KeepOneOrderForEveryReader`, `#FollowEveryRename`, `#OpenByNumberAsWellAsName`, `#SayAllOfMenchOnAbout`.
+- **Write who did what on every chain, so it can always be traced** (`#WriteWhoDidWhatOnEveryChain`): `#WriteWhatAPersonAsksForAsThem`, `#WriteAnAIsChangeAsThatAI`, `#StampTheAppOnEveryChain`, `#PublishOnlyWhatItsAuthorHasRead`.
+- **Let the ledger decide who may see and do what, never a setting on the server** (`#LetTheLedgerDecideWhoMay`): `#ReadAdministratorsFromTheLedger`, `#IncludeByFollowingAndLeaveOutByBlocking`, `#LetTheWriterChooseWhoReads`, `#ActWithNoMoreThanAMembersRights`.
+- **Speak in words the ledger holds, and call each thing by one name** (`#SpeakInTheLedgersWords`): `#MakeEveryTextASource`, `#CallThingsByOneName`, `#LetAReferenceDecideAndNeverAWord`, `#FindWhatIsThereBeforeMovingARule`, `#LeaveEnglishUnsaid`, `#ShowANoteAsItWasWritten`.
+- **Spend AI tokens with care, and only the member's own** (`#SpendAITokensWithCare`): `#LetMembersBringTheirOwnAI`, `#SpendNoTokenARuleCanSave`, `#WriteOnEachAnswerWhatItTook`, `#KeepOneSourceForOneModel`.
+- **Keep secrets secret, and every other setting on the ledger** (`#KeepSecretsSecret`): `#KeepTwoSettingsOnTheServer`, `#ShowAPrivateValueToNobodyElse`, `#NeverPutASecretInTheCode`, `#NeverShareTheDatabase`.
+- **Make every screen behave the same way, so what is learned once holds everywhere** (`#MakeEveryScreenBehaveTheSame`): `#ConfirmBeforeTakingAnythingBack`, `#CloseAWindowByItsX`, `#OpenOneWindowAtATime`, `#ShowOrganisationsSquareAndPeopleRound`, `#LetAListGoOnByItself`.
+- **Keep the code small, plain and tested, so anyone can follow it** (`#KeepTheCodeSmallAndPlain`): `#MakeTheCodeAsSmallAsItCanBe`, `#NameAnAppsFilesByItsNumber`, `#AddNoFrameworkAndNoBuildStep`, `#TestEveryChangeBesideWhatItTests`, `#PushKnowingItIsLive`.
 
 ## How to
 
@@ -168,6 +169,23 @@ text (`[words]` in the log). `node tools/words.js` alone says what is still bare
 
 A text is read when it is needed, never once when a file is loaded: a text kept in a table from the start would not
 follow the ledger when its user is renamed.
+
+### Telling a model something
+
+Nothing a model, an agent or a guest-facing assistant is told is typed in the code: each instruction is a skill, a note on the
+ledger that references `@Skill`, `@MENCH` and each source it is about (`skills.js`; `skills.test.js` fails where one is typed).
+
+1. Beside the code that needs it, say what the skill has to hold: `const skill = require('./skills').reads({ ReviewAnAnswer:
+   { needs: 'answer', may: 'by' } })`. `needs` are the values the code fills in and the skill must keep, `may` the ones it may
+   leave out, `lists` what it repeats, `holds` the names the reply is read by, `both` that a line of dashes parts what is told
+   from what is shown. Then read it: `skill('ReviewAnAnswer', { answer, by })`.
+2. Write its first words in `skills.new.js`: the hashtag it is born with, a title that says its intention, one line that says
+   when it applies, the sources it is about, and what it says. The server writes it once, as `@Shervin`, at its next start.
+3. Once it is on mench.com, take it out of `skills.new.js`. From then on it is changed on the ledger, like any note, and the
+   site does as it says within five minutes. A change that loses what the code needs is refused where it is made.
+4. To give a skill something new the code needs, edit the note on mench.com first, then push the code that needs it.
+
+In a test, `require('./skills').stub()` stands each skill in as the bare list of what it holds, since a test has no ledger.
 
 ### Adding a user the code needs
 

@@ -6133,6 +6133,7 @@ dialog.cxtdlg .fl small { display: block; }
 
 /* Skills by tag (apps/7704290.page.js; Shervin, 18 December 2026, 5:26 am): a row of the tags its skills carry, most used
    first, that narrows the list, and the list drawn in a section a tag when it is grouped. */
+.sk .skhint { margin: 0; padding: 14px 16px 0; }
 .sk .sktags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 16px 10px; }
 .sk .sktag b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
 .sk .sktag[aria-pressed="true"] b { color: inherit; }

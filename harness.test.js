@@ -300,7 +300,7 @@ test('the answering code keeps each setting where it says it does', () => {
   assert.ok(/reasoning_effort: opts\.effort/.test(src) && /output_config: \{ effort \}/.test(src) && /thinkingConfig: \{ thinkingLevel: effort \}/.test(src), 'how hard to think, in each maker\'s own words');
   assert.ok(/if \(r\.status === 400 && body\.reasoning_effort\) \{ delete body\.reasoning_effort;/.test(src) && /if \(r\.status === 400 && effort\) \{ effort = ''; r = await send\(\); \}/.test(src) && /if \(r\.status === 400 && opts\.effort\) r = await send\(''\);/.test(src), 'a model that takes no such choice is asked again without it');
   assert.ok(/const ms = opts\.ms \|\| 180000;/.test(src) && (src.match(/ms: opts\.ms \|\| 240000/g) || []).length === 2, 'how long it is waited for');
-  assert.ok(/\{ web, cache: !!through, code, \.\.\.asking \}/.test(src) && /\(via\.rank \? '' : harness\.lengthRule\(chose\.length\)\)/.test(src));
+  assert.ok(/\{ web, cache: !!through, code, \.\.\.asking \}/.test(src) && /!via\.rank && harness\.lengthRule\(chose\.length\)/.test(src));
   assert.ok(/if \(!via\.got && chose\.retry && !retried && !spent && !rounds && harness\.retries\(got\)\)/.test(src), 'once, and never after something was read through a connection');
   assert.ok(/if \(replied\.length && !opts\.again\) \{ const c = await harnessOf\(me\)\.catch\(\(\) => null\);\n\s+if \(c && !c\.followUps\) \{ followUps = false;/.test(src) && /const ag = ag0 && \(followUps \|\| refs\.includes\(ag0\.id\)\) \? ag0 : null;/.test(src));
   assert.ok(/const no = harness\.mayAsk\(set, me\);/.test(src) && /harness\.BORN\.askedBy, harness\.BORN\.quiet\];/.test(src), 'a post a setting stopped is no failure of a model');

@@ -139,7 +139,7 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
 
   await test('every action says what it is for, and one that changes something can only be planned and then run', () => {
     const { A } = pretend();
-    for (const a of A.acts) { assert.ok(a.key && a.kind === 'PMSServices' && a.tells && a.takes && typeof a.run === 'function', a.key); assert.strictEqual(!!a.changes, typeof a.plan === 'function', a.key + ': a plan for a change, and for nothing else'); }
+    for (const a of A.acts) { assert.ok(a.key && a.kind === 'PMSServices' && Array.isArray(a.takes) && typeof a.run === 'function', a.key); assert.strictEqual(!!a.changes, typeof a.plan === 'function', a.key + ': a plan for a change, and for nothing else'); }
     assert.deepStrictEqual(A.acts.filter(a => a.changes).map(a => a.key), ['deploy', 'restart', 'rollback', 'cancel_deploy', 'suspend', 'resume']);
     assert.ok(!A.acts.some(a => /delete|create|scale|env|plan$/i.test(a.key) && a.changes), 'nothing makes, deletes or resizes, and no variable is written');
     assert.ok(!Object.keys(A.open({ lane: 'x', token: KEY })).some(k => /delete|create|scale|update|patch/i.test(k)));

@@ -57,6 +57,8 @@ const lq = async (sql, args = []) => {
   } finally { client.release(); }
 };
 const pub = require('./publish');
+const engine = require('./skills'), core = engine.reads({ AnswerALoopWithTrueNumbers: { needs: 'email', may: 'loops', lists: { numbers: 'name, now, before?, growth?' } } });      // skills.js: every instruction the site works by is a skill on the ledger, kept in memory. What a loop's agent is told is one
+pub.editWith({ check: (id, parsed) => engine.refusal(id, parsed), changed: id => { engine.changed(id).catch(e => console.error('[skills] not read again: ' + e.message)); } });      // a change of one that loses what the code needs is not taken; one that is taken is followed at once
 const answersOf = require('./answers');                       // several answers to one post, kept as one value (13 December)
 const registry = require('./registry');
 const born = require('./born');                              // a user the code knows by name is found by the handle it was born with: every handle can change
@@ -560,7 +562,7 @@ async function loopLinks(only) {
       ORDER BY l.id DESC`, only ? [id, kinds, only] : [id, kinds]);
   const out = [], met = new Set();
   for (const r of rows) {
-    if (met.has(String(r.post))) continue; met.add(String(r.post));                 // one schedule a post: its first @Loops line
+    if (met.has(String(r.post)) || engine.isCore(r.post)) continue; met.add(String(r.post));                 // one schedule a post: its first @Loops line (a skill about loops is no loop)
     const value = r.value;
     out.push({ post: Number(r.post), hashtag: r.hashtag, creator: Number(r.creator), version: r.version, value: String(value || '').trim(), spec: loopSpec(value) });
   }
@@ -736,7 +738,8 @@ async function aiChats(me, { before = '', n = 10 } = {}) {
   const guides = Object.values(await born.idsOf(q, ['PartialAccess', 'FullAccess']).catch(() => ({}))).map(Number).filter(Boolean);
   // a conversation brought in from another service (apps/7663199.js) is one of them: a post of theirs that carries an import's mark. It references no agent, and its answers are the posts it leads to
   const imports = await myData.importIds(me).catch(() => []), mine = imports.length ? imports : [0];
-  const START = `p.creator = $1 AND p.body IS NOT NULL AND (${myData.BROUGHT('p', '$4')} OR (EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL)
+  // (nor is a skill the core engine works by, which references what it is about: skills.js)
+  const START = `p.creator = $1 AND p.body IS NOT NULL AND p.id <> ALL('{${engine.all().join(',')}}'::bigint[]) AND (${myData.BROUGHT('p', '$4')} OR (EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL)
     AND NOT EXISTS (SELECT 1 FROM mench.links r JOIN mench.posts o ON o.id = r.post_out WHERE r.post_in = p.id AND r.type = ANY($3::bigint[]) AND r.user_in IS NULL AND o.creator = ANY($2::bigint[]))
     AND NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.post_in = p.id AND g.user_in = ANY('{${guides.join(',')}}'::bigint[]) AND g.user_out IS NULL AND g.post_out IS NULL)))`;
   const [c] = await q(`SELECT count(*)::int AS n FROM mench.posts p WHERE ${START}`, [me.id, all, REPLY, mine]);
@@ -780,7 +783,7 @@ async function ledgerWeek() {
     (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM mench.users u JOIN mench.chains c ON c.id = u.id WHERE c.time <= now() - interval '7 days') AS users0,
     (SELECT count(*) FROM mench.posts) AS posts, (SELECT count(*) FROM mench.posts p JOIN mench.chains c ON c.id = p.id WHERE c.time <= now() - interval '7 days') AS posts0,
     (SELECT count(*) FROM mench.links) AS links, (SELECT count(*) FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE c.time <= now() - interval '7 days') AS links0`);
-  return [['Chains', 'chains'], ['Users', 'users'], ['Posts', 'posts'], ['Links', 'links']].map(([name, k]) => { const now = Number(r[k]), before = Number(r[k + '0']);
+  return [[Sx('SayChains', "Chains"), 'chains'], [Sx('SaySources', "Sources"), 'users'], [Sx('SayNotes', "Notes"), 'posts'], [Sx('SayLinks', "Links"), 'links']].map(([name, k]) => { const now = Number(r[k]), before = Number(r[k + '0']);
     return { name, now, before, growth: before > 0 ? Math.round((now - before) / before * 1000) / 10 : null }; });
 }
 // the words a post's writer wrote: its lines that do not open with a reference
@@ -797,14 +800,9 @@ async function loopBrief(me, loop) {
   const referenced = !!mailer && (await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [loop.post, mailer.id])).length > 0;
   const older = !referenced && !!mailer && loops.olderThan(loop.post, mailer.id), [was] = older ? await q(`SELECT body FROM mench.posts WHERE id = $1`, [loop.post]) : [];
   const email = loops.emails({ referenced, post: loop.post, mailer: mailer ? mailer.id : 0, words: older ? ownWords(was && was.body) : '' });
-  const ideation = await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), rows = ideation ? await ledgerWeek() : null, told = [];
-  if (rows) told.push('The ledger\'s numbers, read by Mench just now for this run (the writer of the post holds the superpower of Ideation, which is what opens them). These four are every total the ledger keeps (ideas are posts). Use these exact numbers and no others, and estimate nothing:\n'
-    + rows.map(r => r.name + ': ' + r.now.toLocaleString('en-US') + ' now, ' + r.before.toLocaleString('en-US') + ' seven days ago, ' + mail.pct(r.growth)).join('\n')
-    + '\nSeven days ago counts what is here today and was already here then.');
-  else told.push('The ledger\'s numbers are not given to you: the writer of this post does not hold the superpower of Ideation, which is what opens them. Say so if the post asks for them, and estimate nothing.');
-  if (email) told.push('This post is a loop that asks for an email. Mench sends it: your answer is the email, sent to the members this post is limited to (to its writer alone when it has no limit)' + (rows ? ', with a bar chart of the numbers above that Mench draws under your words' : '')
-    + '. So write the email itself and nothing else: its first line is the subject, then the message. No placeholders, no instructions on how to send it, no schedule, and never a line that begins with @Loops.');
-  return { told: told.join('\n\n'), rows, email };
+  const ideation = await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), rows = ideation ? await ledgerWeek() : null, [l] = email ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [(await born.idsOf(q, ['Loops'])).loops || 0]) : [], n = v => v.toLocaleString('en-US');
+  const told = core('AnswerALoopWithTrueNumbers', { numbers: rows ? rows.map(r => ({ name: r.name, now: n(r.now), before: n(r.before), growth: mail.pct(r.growth) })) : [], email, loops: l ? l.handle : 'Loops' });
+  return { told, rows, email };
 }
 // Whom a loop's email goes to: the members its post is limited to (:@ every one of these, ;@ any of these), its writer
 // among them, and the writer alone when it has no limit. The writer must have authority over each user the limit names:
@@ -1323,7 +1321,7 @@ const menuCount = require('./menucount')({
 // their own from. Made from the ledger when first asked for, at most once in six hours; nothing of anyone is in it.
 let forkApp = null;
 const forkOf = () => forkApp || (forkApp = require('./apps/5705313')({ q, pool, GUEST, USER: USER_CHAIN, sites: loadSites, email: siteKey.email, phone: siteKey.phone, born, HOME: HOME.id, INCLUDE: pub.INCLUDE, FOLLOW: social.TYPE.follow, ACTIVE, NOTIFY, CONTACTS: [EMAIL, PHONE],
-  SECRET: [...SECRET_FIELDS], KINDS: [...Object.values(pub.KIND), 31770], LIMITS, DOMAINS: T.domains, privateFields, hiddenTypes,
+  SECRET: [...SECRET_FIELDS], KINDS: [...Object.values(pub.KIND), 31770], LIMITS, DOMAINS: T.domains, privateFields, hiddenTypes, skills: () => engine.all(),
   build: process.env.RENDER_GIT_COMMIT ? BUILD.slice(0, 7) : '', log: line => console.log('[fork] ' + line) }));
 const allModelsMemo = { at: 0, key: '', body: null };
 async function allModelsPage(html, site) {
@@ -3491,7 +3489,7 @@ const api = {
       for (let i = 0; i + n <= words.length && (users.size < 15 || posts.size < 20); i++) {
         const said = words.slice(i, i + n).join(' '), found = await api.search(site, said, null, true);
         for (const u of found.users) if (users.size < 15 && !quiet.has(Number(u.id)) && !users.has(u.handle.toLowerCase())) users.set(u.handle.toLowerCase(), { handle: u.handle, name: u.name || u.handle, about: String(u.bio || '').split('\n')[0].slice(0, 140) });
-        for (const c of found.posts) if (posts.size < 20 && !c.limited && Number(c.id) !== Number(postId) && !posts.has(c.hashtag.toLowerCase())) posts.set(c.hashtag.toLowerCase(), { hashtag: c.hashtag, title: (c.title || '#' + c.hashtag).slice(0, 140) });
+        for (const c of found.posts) if (posts.size < 20 && !c.limited && Number(c.id) !== Number(postId) && !engine.isCore(c.id) && !posts.has(c.hashtag.toLowerCase())) posts.set(c.hashtag.toLowerCase(), { hashtag: c.hashtag, title: (c.title || '#' + c.hashtag).slice(0, 140) });
       }
     return { users: [...users.values()], posts: [...posts.values()] };
   },
@@ -5140,6 +5138,7 @@ const health = require('./apps/3904955')({
   sealedLeft: memberKeysLeft,
   privates: async () => { const f = await privateFields(); return { id: privateValues.id, fields: f.size }; },
   words: () => ({ want: SAYS.want ? SAYS.want.words.length : 0, held: SAYS.ids.size, lists: SAYS.want ? SAYS.want.lists.length : 0 }),
+  skills: () => engine.health(), lacking: () => born.lacking(),
   icons: async () => { const w = (await legend()).words, want = registry.ICONS.map(([name]) => registry.iconHandle(name)); return { want: want.length, missing: want.filter(h => !w[h.toLowerCase()]) }; },
   names: async () => { const w = (await legend()).words, icons = new Set(registry.ICONS.map(([name]) => registry.iconHandle(name))), want = Object.keys(WORDS).filter(k => !icons.has(k)); return { want: want.length, missing: want.filter(k => !w[k.toLowerCase()]) }; },
   types: async () => { const want = [...new Set(Object.values(T).filter(v => Number.isInteger(v) && v > 0))], had = new Set((await q(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [want])).map(r => Number(r.id))); return { want: want.length, missing: Object.entries(T).filter(([, v]) => Number.isInteger(v) && v > 0 && !had.has(v)).map(([k, v]) => k + ' (' + v + ')') }; },
@@ -5958,6 +5957,8 @@ async function start() {
       .catch(e => console.error('[start] the index of contacts was not created: ' + e.message));
     await readAdmins('at the start').catch(e => console.error('[admins] not read at the start, tried again in a minute: ' + e.message));      // who is an administrator: the ledger says (see ADMINS)
     jobs.start(['JobAdministrators']);                         // and read again every minute, from now: a background job (apps/6172865.js)
+    // every instruction the site works by, read once and kept in memory, and again every five minutes (skills.js; Shervin, 22 December 2026)
+    await engine.start({ q, pub, admins: () => [...ADMINS, HOME.id], log: line => console.log('[skills] ' + line) }).then(r => console.log('[skills] ' + r.held + ' of the ' + r.of + ' skills the site works by are in memory, and ' + r.more + ' more' + (r.missing.length ? '; not on the ledger yet: ' + r.missing.map(k => '#' + k).join(', ') : '')), e => console.error('[skills] not read: ' + e.message));
     state.ready = true; state.trouble = '';
     console.log('[start] sign-in is open');
     // The projects that stand from the start (standProjects): before anything asks who belongs where, since belonging to
@@ -6250,6 +6251,9 @@ async function start() {
     social.TYPE.reaction = (await born.idOf(q, 'MessageReaction').catch(() => 0)) || 0;
     // first the calls the server before this one kept (a minute at the most), then the runs a restart cut short: a run under way holds calls back
     asApp('PMSImporter', () => pms.takeCalls()).catch(e => console.error('[pms] the calls kept by the server before were not taken up: ' + e.message)).then(() => asApp('PMSImporter', () => pms.resume())).catch(e => console.error('[pms] imports were not taken up again: ' + e.message)).finally(() => { state.resumed = Date.now(); });
+    // the skills a new part of the code works by, written once as @Shervin where the ledger never held them (skills.new.js), before anything asks an AI by itself
+    await engine.write({ pool, q, pub, site: HOME, log: line => console.log('[skills] ' + line) })
+      .then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written as @Shervin' + (done.led ? ', ' + done.led + ' of them led to by the one that gathers its like' : '')); } await engine.again(); }).catch(e => console.error('[skills] not written: ' + e.message));
     // What the server does by itself from here on is its background jobs (apps/6172865.js, and the list above start()): loops when
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.
@@ -6745,6 +6749,14 @@ http.createServer(async (req, res) => {
       const text = url === '/llms.txt' ? await aboutPage.index(site, where) : await aboutPage.text(site, where);
       res.writeHead(200, { 'content-type': (url === '/llms.txt' ? 'text/plain' : 'text/markdown') + '; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-powered-by': PLATFORM });
       return res.end(text);
+    }
+    // an open note and every note it leads to, as Markdown, at its own address with .md after it: how a program reads a skill, or all of them (#RunMenchFromTheLedger)
+    const asText = req.method === 'GET' && pool && state.ledger && /^\/([A-Za-z0-9]{1,55})\.md$/.exec(url), read = asText ? await api.tree(site, asText[1], null) : null;
+    if (read && !read.posts[0].closed) {
+      const REF = /^[ \t]*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_]+/, text = read.posts.filter(p => !p.closed).map(p => { const lines = String(p.text || '').split('\n'), says = lines.filter(l => !REF.test(l)).join('\n').trim(), refs = lines.filter(l => REF.test(l) && !p.next.includes(l.trim().slice(1))).map(l => l.trim());
+        return '#'.repeat(Math.min(p.depth + 1, 6)) + ' ' + p.title + '\n\n' + [says, '#' + p.hashtag + ' ' + refs.join(' ')].filter(Boolean).join('\n\n'); }).join('\n\n');
+      res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM });
+      return res.end(text + '\n');
     }
     if (url === await pathOf('logout')) {
       // Leaving: the session is removed here, on the server (the page cannot reach that cookie), and the reader is sent to the

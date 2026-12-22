@@ -182,10 +182,10 @@ function pretend({ expires = false } = {}) {
 
   await test('every action says what it is for, and one that changes something can only be planned and then run', () => {
     const { A, client } = pretend();
-    for (const a of A.acts) { assert.ok(a.key && a.kind === 'PMSRepositories' && a.tells && a.takes && typeof a.run === 'function', a.key); assert.strictEqual(!!a.changes, typeof a.plan === 'function', a.key); }
+    for (const a of A.acts) { assert.ok(a.key && a.kind === 'PMSRepositories' && Array.isArray(a.takes) && typeof a.run === 'function', a.key); assert.strictEqual(!!a.changes, typeof a.plan === 'function', a.key); }
     assert.deepStrictEqual(A.acts.filter(a => a.changes).map(a => a.key), ['commit_changes', 'open_pull_request', 'merge_pull_request']);
     assert.ok(!A.acts.some(a => /delete|force/i.test(a.key)) && !Object.keys(client).some(k => /delete|force/i.test(k)), 'nothing deletes a branch or a repository, or forces a push');
-    assert.ok(!Object.keys(A.acts.find(a => a.key === 'commit_changes').takes).some(k => /^(message|error|note|why)\??$/.test(k)), 'what an action takes is not named as something said to a person (tools/words.js)');
+    assert.ok(!A.acts.find(a => a.key === 'commit_changes').takes.some(k => /^(message|error|note|why)\??$/.test(k)), 'what an action takes is not named as something said to a person (tools/words.js)');
   });
 
   console.log(process.exitCode ? 'github: some tests failed' : 'github: ' + passed + ' tests passed');

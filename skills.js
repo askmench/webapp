@@ -1,0 +1,293 @@
+// @ts-check
+// Skills: every instruction the core engine works by is a skill, a note on the ledger that references @Skill. The code holds
+// none of their words. What Mench is, in full: https://mench.com/about
+'use strict';
+/* Shervin, 22 December 2026, 10:36 am: "all the notes and instructions that the codebase uses and its logical workflows must
+   be referenced on-chain as a note ... and also connected to any other users that it may be related to, such as AI Ranking,
+   Genie AI, or AIReview ... every single note and source must be on-chain and not referenced in the codebase ... they must be
+   cached and updated once every 5 or 10 minutes or so (and not constantly read from the database to slow the codebase down)".
+   10:56: "the title of the note is the intention behind that note". 11:04: "Every instruction that controls the system must be
+   written on-chain". 11:06: "I was referencing @skills which is system notes. Merge those ideas together and ensure that
+   everything that is part of the core engine references @skills and other sources that it's related to". Until that day what a
+   model was told was a sentence in the file that asked it.
+
+   A skill of the core engine is a skill like any other (apps/7704290.js):
+     - it references @Skill, the team it belongs to, and each source it is about (@AIRanking, @GenieAI ...). The team is
+       @MENCH, the platform itself: that is what tells it from the skills Genie answers a team's guests by
+     - its title says its intention; the lines under it, up to the first empty one, say when it applies; the rest is what it
+       says. Only the rest is told to a model. A line that begins with a reference wires the note, and is told to nobody
+     - it is found by the hashtag it was born with, which never changes; it may be given another
+     - it is changed by its writer or an administrator, as any note is, and the site does as it says from then on
+
+   What a skill may hold beside words
+     {{member}}                          a value the code fills in each time. A line that holds an empty one alone is left out
+     {{if files}} ... {{end}}            said only where there is one; {{if not files}}, and {{else}} for the other case
+     {{each parts}} ... {{end}}          said once for each of a list, whose own values stand inside it
+     a line of three dashes              above it what the model is told it is to do, below it what it is shown (both)
+     name: words                         a skill may be a list of short sayings, each found by its name (line), or of the
+                                         things that may be done, each with what it takes on the lines under it (entries)
+
+   What the code says of a skill is only what it has to hold for the code to work (`reads`, beside the code that reads it):
+   the values it fills in, and the names it looks for in the reply. A change that loses one of them is refused where it is
+   made (refusal, handed to publish.js), and should one reach the ledger some other way the newest version that does hold
+   them is read in its place, and said in the log and in Test Cases.
+
+   Kept in memory (`held`), all of them read in one question at a start, and again every five minutes in the background
+   (EVERY); one changed on this site is read again at once. Nobody waits for a reading but the first.
+
+   A skill a new part of the code needs is written once by the server, as @Shervin, from skills.new.js, which is emptied
+   once the ledger holds it: see that file. */
+const Sx = require('./say');                                  // what the server says in its own words: each text a source on the ledger
+const fresh = require('./skills.new');                        // the ones the ledger is still to be given
+const born = require('./born');
+
+const N = Number, POST = 12273, MENTION = 31835, EVERY = 300000;
+const OF = ['Skill', 'MENCH'];                                 // what every skill of the core engine references: the app's own source, and the team it belongs to
+
+/* ---------- a skill as a template: pure ---------- */
+const TAG = /\{\{\s*([^{}]*?)\s*\}\}/g, NAME = /^[A-Za-z][A-Za-z0-9 _-]*$/;
+const CONTROL = /^[ \t]*(\{\{\s*(?:if\b[^{}]*|else|end|each\b[^{}]*)\}\})[ \t]*(?:\n|$)/gm;      // a tag alone on its line takes the line with it
+const HOLD = '\u0001', SHUT = '\u0002', NOTHING = '\u0003';      // a value's place while the words around it are laid out, and the place of an empty one
+/**
+ * The words of a note read into what is to be said: { nodes, names, lists, error }
+ * @param {string} words
+ */
+function compile(words) {
+  const src = String(words || '').replace(CONTROL, '$1'), root = [], stack = [{ to: root, kind: '' }], names = new Set(), lists = new Set();
+  let at = 0, error = '';
+  const top = () => stack[stack.length - 1];
+  for (const m of src.matchAll(TAG)) {
+    if (m.index > at) top().to.push({ text: src.slice(at, m.index) });
+    at = m.index + m[0].length;
+    const say = m[1], cond = /^if\s+(not\s+)?(.+)$/.exec(say), each = /^each\s+(.+)$/.exec(say);
+    if (cond) { const node = { when: cond[2].trim(), not: !!cond[1], yes: [], no: [], at: m.index, inline: false }; names.add(node.when); top().to.push(node); stack.push({ to: node.yes, kind: 'if', node }); }
+    else if (each) { const node = { each: each[1].trim(), of: [] }; lists.add(node.each); top().to.push(node); stack.push({ to: node.of, kind: 'each', node }); }
+    else if (say === 'else') { const s = top(); if (s.kind !== 'if' || s.other) { error = error || 'else'; continue; } s.other = true; s.to = s.node.no; }
+    else if (say === 'end') { if (stack.length < 2) { error = error || 'end'; continue; } const s = stack.pop(); if (s.kind === 'if') s.node.inline = !src.slice(s.node.at, m.index).includes('\n'); }
+    else if (NAME.test(say)) { names.add(say); top().to.push({ value: say }); }
+    else error = error || say || '{{}}';
+  }
+  if (at < src.length) root.push({ text: src.slice(at) });
+  if (stack.length > 1) error = error || 'end';
+  return { nodes: root, names, lists, error };
+}
+const has = v => Array.isArray(v) ? v.length > 0 : v === undefined || v === null || v === false || v === '' || v === 0 ? false : true;
+// What a skill says with these values. Blank lines that what was left out leaves behind are closed up; a value is said as it came.
+function render(nodes, values) {
+  const kept = [];
+  const walk = (list, scope) => list.map(n => {
+    if (n.text !== undefined) return n.text;
+    if (n.value !== undefined) { const v = scope[n.value], s = v === undefined || v === null || v === false ? '' : String(v); if (s === '') return NOTHING; kept.push(s); return HOLD + (kept.length - 1) + SHUT; }
+    if (n.when !== undefined) { const said = walk(has(scope[n.when]) !== n.not ? n.yes : n.no, scope); return said === '' && n.inline ? NOTHING : said; }
+    return (Array.isArray(scope[n.each]) ? scope[n.each] : []).map(item => walk(n.of, { ...scope, ...item })).join('');
+  }).join('');
+  const laid = walk(nodes, values || {}).replace(new RegExp('^[ \\t]*(?:' + NOTHING + '[ \\t]*)+(?:\\n|$)', 'gm'), '').replace(new RegExp(NOTHING, 'g'), '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\s+$/g, '');
+  return laid.replace(new RegExp(HOLD + '(\\d+)' + SHUT, 'g'), (m, i) => kept[N(i)]);
+}
+const list = v => (Array.isArray(v) ? v : String(v || '').split(/\s*,\s*/)).map(s => s.trim()).filter(Boolean);
+// The short sayings of a skill, each by its name: Map(name → its words). A line that begins deeper than the one above it belongs to that one.
+function sayings(words) {
+  const out = new Map(); let last = null;
+  for (const l of String(words || '').split('\n')) {
+    const m = /^([ \t]*)([A-Za-z0-9][A-Za-z0-9 _.?-]{0,60}?):[ \t]+(.+)$/.exec(l); if (!m) { if (last && /^[ \t]+\S/.test(l)) last.words += '\n' + l.trim(); continue; }
+    if (m[1].length && last) { last.takes.set(m[2].trim(), m[3].trim()); continue; }
+    last = { words: m[3].trim(), takes: new Map() }; out.set(m[2].trim().toLowerCase(), last);
+  }
+  return out;
+}
+/**
+ * What is wrong with these words as this skill, in a few words for whoever changed them, or '' where nothing is
+ * @param {{ needs: string[], may: string[], lists: Record<string, string[]>, holds: string[], lines: Record<string, string[]>, entries: boolean, both: boolean }} spec
+ * @param {string} words
+ */
+function wrong(spec, words) {
+  const t = String(words || '');
+  if (!t.trim()) return Sx('SayItSaysNothingAfterItsFirstEmptyLine89y8', "it says nothing after its first empty line");
+  const c = compile(t);
+  if (c.error) return c.error === 'end' || c.error === 'else' ? Sx('SayAnAndItsDoNotMatch4re2', "an {} and its {} do not match", '{{if}}', '{{end}}') : Sx('SayIsNotSomethingMenchCanRead59ze', "{} is not something Mench can read", '{{' + c.error + '}}');
+  const known = new Set([...spec.needs, ...spec.may, ...Object.keys(spec.lists).map(n => n.split('.').pop()), ...[...Object.values(spec.lists), ...Object.values(spec.lines)].flat().map(v => v.replace(/\?$/, ''))]);
+  for (const n of c.names) if (!known.has(n)) return Sx('SayIsNothingMenchFillsInHere6mut', "{} is nothing Mench fills in here", '{{' + n + '}}');
+  const lists = new Map(Object.entries(spec.lists).map(([n, of]) => [n.split('.').pop(), of]));      // a list inside another is declared as actions.takes
+  for (const n of c.lists) if (!lists.has(n)) return Sx('SayIsNoListOfThisSkill4ytw', "{} is no list of this skill", '{{each ' + n + '}}');
+  for (const n of spec.needs) if (!c.names.has(n)) return Sx('SayItHasToKeep6lys', "it has to keep {}", '{{' + n + '}}');
+  for (const [n, of] of lists) if (!c.lists.has(n)) return Sx('SayItHasToKeep6lys', "it has to keep {}", '{{each ' + n + '}}'); else for (const v of of) if (!v.endsWith('?') && !c.names.has(v)) return Sx('SayItHasToKeep6lys', "it has to keep {}", '{{' + v + '}}');
+  for (const h of spec.holds) if (!t.includes(h)) return Sx('SayItHasToKeepWhichTheReplyIsReadBy114g', "it has to keep {}, which the reply is read by", h);
+  if (spec.both && !/^-{3,}[ \t]*$/m.test(t)) return Sx('SayItHasToKeepTheLineOfThreeDashesBetweenWhatIs9tc1', "it has to keep the line of three dashes between what is told and what is shown");
+  const said = Object.keys(spec.lines).length ? sayings(t) : null;
+  if (said) for (const [n, of] of Object.entries(spec.lines)) { const l = said.get(n); if (!l) return Sx('SayItHasToKeepTheLineThatBeginsWith42kd', "it has to keep the line that begins with \"{}:\"", n); for (const v of of) if (!v.endsWith('?') && !compile(l.words).names.has(v)) return Sx('SayTheLineHasToKeep06g6', "the line \"{}\" has to keep {}", n, '{{' + v + '}}'); }
+  return '';
+}
+
+/* ---------- the skills the code reads ---------- */
+const declared = new Map();                                  // the hashtag a skill was born with (lower case) → what it has to hold
+const held = new Map();                                      // the same → the skill as it was last read
+const abouts = new Map();                                    // a source's id → the skill that is about it, of those no code reads by name
+const clean = v => String(v ?? '').replace(/[\u200b\u2060]/g, '');      // a sign kept from being a reference by a character nobody sees is told as the sign alone
+class Missing extends Error {}
+const made = (words, more = {}) => { const t = clean(words).replace(/\r/g, ''), parts = t.split(/^-{3,}[ \t]*(?:\n|$)/m); return { words: t, whole: compile(t), told: compile(parts[0]), shown: compile(parts.slice(1).join('')), said: null, ...more }; };
+const keep = (key, words, more) => { held.set(key, made(words, more)); };
+// The skill of that name. One the ledger does not hold yet (the first minute of a server that needs a new one) is read from skills.new.js
+const waiting = k => { const n = fresh.SKILLS.find(x => x.key.toLowerCase() === k); if (n) keep(k, String(n.words).trim().replace(/@@(?=[A-Za-z0-9_])/g, '@'), { id: 0, hashtag: n.key }); return held.get(k); };
+const of = key => { const k = String(key).toLowerCase(), h = held.get(k) || waiting(k); if (!h) throw new Missing('the skill #' + key + ' is not in memory: the ledger does not hold it, or it was not read yet'); return h; };
+const linesOf = h => h.said || (h.said = sayings(h.words));
+
+/**
+ * Says which skills a file reads, and hands back the ways to read them. Written beside the code that reads them:
+ *   const skill = require('./skills').reads({ ReviewAnAnswer: { needs: 'answer, by' } });
+ *   skill('ReviewAnAnswer', { answer: 'ThatAnswer', by: 'Claude' })
+ * @param {Record<string, { needs?: string, may?: string, lists?: Record<string, string>, holds?: string[], lines?: Record<string, string>, entries?: boolean, both?: boolean }>} specs
+ */
+function reads(specs) {
+  for (const [key, s] of Object.entries(specs)) {
+    const lists = Object.fromEntries(Object.entries(s.lists || {}).map(([k, v]) => [k, list(v)])), lines = Object.fromEntries(Object.entries(s.lines || {}).map(([k, v]) => [k.toLowerCase(), list(v)]));
+    declared.set(key.toLowerCase(), { key, needs: list(s.needs), may: list(s.may), lists, holds: s.holds || [], lines, entries: !!s.entries, both: !!s.both });
+  }
+  return say;
+}
+/** what a skill says with these values @param {string} key @param {Record<string, any>} [values] */
+function say(key, values) { return render(of(key).whole.nodes, values); }
+/** what it tells and what it shows, apart: the two sides of its line of dashes @param {string} key @param {Record<string, any>} [values] */
+say.both = (key, values) => { const h = of(key); return { system: render(h.told.nodes, values), text: render(h.shown.nodes, values) }; };
+/** one of its short sayings, by its name ('' where the skill has no such line) @param {string} key @param {string} name @param {Record<string, any>} [values] */
+say.line = (key, name, values) => { const l = linesOf(of(key)).get(String(name).toLowerCase()); return l ? render(compile(l.words).nodes, values) : ''; };
+/** the things it lists, each with what it takes: Map(name → { words, takes: Map }) @param {string} key @param {Record<string, any>} [values] */
+say.entries = (key, values) => new Map([...linesOf(of(key))].map(([k, l]) => [k, { words: render(compile(l.words).nodes, values), takes: new Map([...l.takes].map(([p, w]) => [p.replace(/\?$/, ''), render(compile(w).nodes, values)])) }]));
+/** what the skill that references this source says ('' where none does): how a source placed in a list, such as an option of
+ *  AI Edit, brings its own instruction with it, with nothing said of it in the code @param {number} id @param {Record<string, any>} [values] */
+say.about = (id, values) => { const h = abouts.get(N(id)); return h ? render(h.whole.nodes, values) : ''; };
+/** is it here to be read? @param {string} key */
+say.has = key => { const k = String(key).toLowerCase(); return !!(held.get(k) || waiting(k)); };
+
+/* ---------- the ledger ---------- */
+// What a skill says, from its lines: what follows the first empty line after its title. Its title and when it applies are for
+// whoever reads the note, and a line that begins with a reference (`wires`) is the ledger's.
+function saysOf(lines, wires) {
+  const own = lines.filter(l => !wires(l)), at = own.findIndex(l => l.trim()), gap = own.findIndex((l, i) => i > at && !l.trim());
+  return at < 0 || gap < 0 ? '' : own.slice(gap + 1).join('\n').replace(/^\s*\n/, '').replace(/\s+$/, '');
+}
+const WIRE = /^[ \t]*[-+!?:;.,|=_~^*]?[@#]\d+(?![A-Za-z0-9])/;      // as the ledger keeps a line that begins with a reference: by id
+// ...from its words as the ledger keeps them. `named` puts the names back in the references inside a line
+const told = (body, named = /** @param {string} t */ t => t) => clean(named(saysOf(String(body || '').replace(/\r/g, '').split('\n'), l => WIRE.test(l))));
+const ids = new Map();                                       // a skill's id, by the hashtag it was born with: found once, it never changes
+const state = { at: 0, busy: null, timer: null, troubles: new Map(), all: new Set(), ask: null, of: [] };
+
+/**
+ * Reads every skill the code uses, in two questions: the notes, and the names of what they reference. The ids are found once.
+ * @param {{ q: Mench.Query, pub: any, admins?: () => Iterable<number>, log?: (line: string) => void }} at
+ */
+async function read({ q, pub, admins = () => [], log = () => {} }) {
+  const want = [...declared.keys()], lost = want.filter(k => !ids.has(k)), mine = new Set([...admins()].map(N));
+  if (!state.of.length) { const at = await born.idsOf(q, OF); state.of = OF.map(h => N(at[h.toLowerCase()]) || 0).filter(Boolean); if (state.of.length < OF.length) state.of = []; }
+  if (lost.length) for (const r of await q(`SELECT lower(substr(split_part(c.value, E'\n', 1), 2)) AS born, c.id, c.creator FROM mench.chains c
+      WHERE c.type IN (12273, 12274) AND lower(left(split_part(c.value, E'\n', 1), 130)) = ANY($1) AND c.type = ${POST} AND c.post_in = c.id AND c.voids IS NULL ORDER BY c.id`, [lost.map(k => '#' + k)])) {
+    // only what an administrator wrote is an instruction of the site's: a note of that name by anybody else is theirs
+    if (!ids.has(r.born) && mine.has(N(r.creator))) ids.set(r.born, N(r.id));
+  }
+  // every skill of the core engine: the ones the code reads by name, and any other an administrator wrote that references what they all reference
+  const byId = new Map(want.filter(k => ids.has(k)).map(k => [ids.get(k), k])), troubles = new Map(), said = [], each = state.of.map((id, i) => `AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = p.id AND k.user_in = $${i + 2} AND k.type = ${MENTION} AND k.user_out IS NULL AND k.post_out IS NULL AND k.value IS NULL)`).join(' ');
+  const rows = await q(`SELECT p.id, p.hashtag, p.version, p.body, p.creator FROM mench.posts p WHERE p.id = ANY($1::bigint[])${state.of.length ? ` OR (p.id IN (SELECT k.post_in FROM mench.links k WHERE k.user_in = $2) ${each})` : ''} ORDER BY p.id`, [[...byId.keys()], ...state.of]), names = await pub.lookup(q, rows.map(r => r.body), []);
+  for (const [id, key] of byId) {
+    const spec = declared.get(key), row = rows.find(r => N(r.id) === id), had = held.get(key);
+    let words = row ? told(row.body, t => pub.named(t, names)) : '', bad = row ? wrong(spec, words) : Sx('SayItWasRemoved9pfe', "it was removed"), version = row ? N(row.version) : 0;
+    if (bad) {                                               // the newest version that holds what the code needs, read in its place
+      troubles.set(key, bad); words = '';
+      for (const v of await q(`SELECT id, value FROM mench.chains WHERE post_in = $1 AND type = ${POST} AND user_in IS NULL AND user_out IS NULL AND post_out IS NULL AND value IS NOT NULL ORDER BY id DESC LIMIT 40`, [id])) {
+        const body = String(v.value).split('\n').slice(1).join('\n'), t = told(body, x => pub.named(x, names)); if (wrong(spec, t)) continue;
+        const nm = await pub.lookup(q, [body], []); words = told(body, x => pub.named(x, nm)); version = N(v.id); break;
+      }
+      if (!words) { if (!had) log('#' + spec.key + ' cannot be read: ' + bad); continue; }
+    }
+    if (!had || had.words !== clean(words)) { if (had) said.push(spec.key); keep(key, words, { id, hashtag: row ? row.hashtag : spec.key, version }); }
+    else Object.assign(had, { id, hashtag: row ? row.hashtag : had.hashtag, version });
+  }
+  // the others, by the sources each is about: the first line of each its reference stands on, as the note has it
+  const others = rows.filter(r => !byId.has(N(r.id)) && mine.has(N(r.creator))), found = new Map();
+  for (const r of others) {
+    const words = told(r.body, t => pub.named(t, names)); if (!words || compile(words).error) continue;
+    const h = made(words, { id: N(r.id), hashtag: r.hashtag, version: N(r.version) });
+    for (const m of String(r.body).matchAll(/^[ \t]*@(\d+)[ \t]*$/gm)) if (!state.of.includes(N(m[1])) && !found.has(N(m[1]))) found.set(N(m[1]), h);
+  }
+  abouts.clear(); for (const [id, h] of found) abouts.set(id, h);
+  for (const [k, why] of troubles) if (state.troubles.get(k) !== why) log('#' + declared.get(k).key + ' is read as it was before its last change: ' + why);
+  state.troubles = troubles; state.at = Date.now(); state.all = new Set([...ids.values(), ...others.map(r => N(r.id))]);
+  if (said.length) log('read again, and said as the ledger has them now: ' + said.map(k => '#' + k).join(', '));
+  return { of: want.length, held: want.filter(k => held.has(k)).length, more: others.length, missing: want.filter(k => !held.has(k)).map(k => declared.get(k).key), changed: said };
+}
+// One reading at a time: whoever asks while one is under way is handed that one
+const again = () => state.busy || (state.busy = Promise.resolve().then(() => state.ask()).finally(() => { state.busy = null; }));
+/** Read now, then every five minutes in the background. @param {Parameters<typeof read>[0] & { every?: number }} at */
+async function start({ every = EVERY, ...at }) {
+  state.ask = () => read(at);
+  const got = await again();
+  if (state.timer) clearInterval(state.timer);
+  state.timer = setInterval(() => { again().catch(e => (at.log || (() => {}))('not read again: ' + String(e && e.message).slice(0, 160))); }, every);
+  if (state.timer.unref) state.timer.unref();
+  return got;
+}
+/** A note was changed on this site: where it is one of these skills, all are read again at once. @param {number} id */
+const changed = async id => { if (state.ask && state.all.has(N(id))) await again().then(() => (state.busy ? again() : null)); };
+/** is this note a skill of the core engine? @param {number} id */
+const isCore = id => state.all.has(N(id));
+/** every skill of the core engine, by id */
+const all = () => [...state.all];
+/** ...and one the code reads by name, which the site cannot do without? @param {number} id */
+const needed = id => [...ids].some(([k, i]) => i === N(id) && declared.has(k));
+/** Why this change to a skill the site works by is not taken, or '' @param {number} id @param {{ lines: { raw: string, structural?: boolean }[] }} parsed the new words, as publish.js reads them */
+function refusal(id, parsed) {
+  const key = [...ids].find(([, i]) => i === N(id)); if (!key || !declared.has(key[0])) return '';
+  const wires = new Set(parsed.lines.filter(l => l.structural).map(l => l.raw)), why = wrong(declared.get(key[0]), clean(saysOf(parsed.lines.map(l => l.raw), l => wires.has(l))));
+  return why ? Sx('SayTheSiteWorksByThisSkillSoThisChangeWasNotTak63cr', "The site works by this skill, so this change was not taken: {}", why) : '';
+}
+const health = () => ({ at: state.at, of: declared.size, held: held.size, missing: [...declared].filter(([k]) => !held.has(k)).map(([, s]) => s.key), troubles: [...state.troubles].map(([k, why]) => ({ skill: declared.get(k).key, why })) });
+
+/* ---------- writing the ones the ledger does not hold yet ---------- */
+/**
+ * Writes the skills of skills.new.js that this ledger never held, once, as @Shervin: each as it is there, referencing @Skill,
+ * @MENCH and the sources it is about; then the ones that lead to them, so that all of them are one tree. One the ledger
+ * holds, or once held, is never written again and never changed.
+ * @param {{ pool: any, q: Mench.Query, pub: any, site: { id: number }, by?: string, admin?: boolean, all?: any[], log?: (line: string) => void }} at
+ */
+async function write({ pool, q, pub, site, by = 'Shervin', admin = true, all = fresh.SKILLS, log = () => {} }) {
+  if (!all.length) return { written: [], led: 0 };
+  const handles = [...new Set([...OF, ...all.flatMap(n => n.refs || []), ...all.flatMap(n => [...String(n.words).matchAll(/@@([A-Za-z0-9_]+)/g)].map(m => m[1]))])], at = await born.idsOf(q, [by, ...handles]), me = { id: at[by.toLowerCase()], admin };
+  if (!me.id || !at[OF[0].toLowerCase()]) return { written: [], led: 0 };
+  const today = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [handles.map(h => at[h.toLowerCase()]).filter(Boolean)])).map(u => [N(u.id), u.handle])), nameOf = h => today.get(at[h.toLowerCase()]) || '';
+  const had = new Set((await q(`SELECT DISTINCT lower(substr(split_part(value, E'\\n', 1), 2)) AS born FROM mench.chains WHERE type IN (12273, 12274) AND lower(left(split_part(value, E'\\n', 1), 130)) = ANY($1) AND type = ${POST}`, [all.map(n => '#' + n.key.toLowerCase())])).map(r => r.born));
+  const beside = all.flatMap(n => n.leads || []).filter(k => !all.some(x => x.key === k)), there = new Set((beside.length ? await q(`SELECT hashtag FROM mench.posts WHERE lower(hashtag) = ANY($1)`, [beside.map(k => k.toLowerCase())]) : []).map(r => r.hashtag.toLowerCase())), written = [];
+  // a sign in an instruction ("written as @handle") is words, not a reference: a character nobody sees keeps it so. @@Name is a reference
+  const inert = t => String(t || '').replace(/(^|[^@#])([@#])(?=[A-Za-z0-9])/g, '$1$2\u2060').replace(/@@([A-Za-z0-9_]+)/g, (m, h) => '@' + (nameOf(h) || '\u2060' + h));
+  const depth = n => (n.leads || []).length ? 1 + Math.max(0, ...n.leads.map(k => { const x = all.find(y => y.key === k); return x ? depth(x) : 0; })) : 0;      // what leads to others is written after them, since what it leads to has to be there
+  for (const n of all.filter(x => !had.has(x.key.toLowerCase())).sort((a, b) => depth(a) - depth(b))) {
+    const refs = [...new Set([...OF, ...(n.refs || [])])], missing = refs.filter(h => !nameOf(h));
+    if (missing.length) log('#' + n.key + ' does not reference ' + missing.map(h => '@' + h).join(', ') + ': the ledger holds no such source');
+    const text = [inert(n.title), inert(n.when), '', inert(n.words), '', ...refs.map(h => nameOf(h)).filter(Boolean).map(h => '@' + h), ...(n.leads || []).filter(k => !beside.includes(k) || there.has(k.toLowerCase())).map(k => '#' + k)].join('\n').replace(/\n{3,}/g, '\n\n');
+    try { const r = await pub.publish(pool, q, { site, me, text, hashtag: n.key, language: 'en', trusted: true }); written.push(r.hashtag); }
+    catch (e) { log('#' + n.key + ' was not written: ' + String(e && e.message).slice(0, 200)); }
+  }
+  // one written later than the one that gathers its like is led to by that one too, last
+  let led = 0;
+  for (const n of all.filter(x => x.after && written.includes(x.key))) {
+    const [up] = await q(`SELECT p.id, p.body FROM mench.posts p WHERE p.id = (SELECT min(c.id) FROM mench.chains c WHERE c.type IN (12273, 12274) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = $1 AND c.type = ${POST} AND c.post_in = c.id)`, ['#' + String(n.after).toLowerCase()]);
+    if (!up) continue;
+    await pub.publish(pool, q, { site, me, text: String(up.body).replace(/\s+$/, '') + '\n#' + n.key, edit: N(up.id), language: 'en', trusted: true }).then(() => { led++; }, e => log('#' + n.key + ' is not led to by #' + n.after + ': ' + String(e && e.message).slice(0, 160)));
+  }
+  return { written, led };
+}
+
+/* ---------- a test ---------- */
+// For a test, which has no ledger: each skill a file reads, standing in as the bare list of what it has to hold. The words
+// a model is told are on the ledger, so no test looks for them; a test finds the values where the skill puts them.
+function stub() {
+  const bare = v => v.replace(/\?$/, ''), line = (n, sep) => '{{if ' + n + '}}' + n + ' = {{' + n + '}}' + sep + '{{end}}';
+  for (const [key, s] of declared) {
+    const lists = Object.keys(s.lists), each = n => '{{each ' + n.split('.').pop() + '}}\n' + n.split('.').pop() + ': ' + s.lists[n].map(v => line(bare(v), '; ')).join('') + '\n' + lists.filter(x => x.startsWith(n + '.') && !x.slice(n.length + 1).includes('.')).map(each).join('\n') + '\n{{end}}';
+    const body = [...s.needs, ...s.may].map(n => line(bare(n), '')).concat(lists.filter(n => !n.includes('.')).map(each), s.holds.join(' ')).filter(Boolean).join('\n');
+    const lines = Object.entries(s.lines).map(([n, of1]) => n + ': (' + n + ') ' + of1.map(v => line(bare(v), '; ')).join('')).join('\n');
+    keep(key, '(' + s.key + ')\n' + body + (lines ? '\n' + lines : '') + (s.both ? '\n---\n(' + s.key + ', shown)\n' + body : ''));
+  }
+  return held.size;
+}
+/** For a test: these words as this skill, or as the skill about a source where a number is given. @param {string | number} key @param {string} words */
+const put = (key, words) => { if (typeof key === 'number') abouts.set(key, made(words)); else keep(String(key).toLowerCase(), words); };
+
+module.exports = { OF, EVERY, reads, say, start, read, again, changed, isCore, all, needed, refusal, health, write, stub, put, compile, render, sayings, wrong, told, saysOf, declared, Missing };

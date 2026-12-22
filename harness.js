@@ -62,6 +62,7 @@
 // @FailedAnswer whose value names the field that stopped it.
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const skill = require('./skills').reads({ KeepTheAnswerShort: {}, GiveTheAnswerRoom: {} });      // what a model is told, as the ledger has it
 
 const DECIMAL = 4319, TEXT = 4255, MULTI = 33332, SINGLE = 33331, PROFILES = 42145, FORM = 42179;      // @Decimal, @SingleChoiceSources, @DynamicProfiles, @DynamicInputField (profiles.js)
 const URL_TYPE = 4256, FLAG = 43940, DYNAMIC_USERS = 42178, AI_APPS = 3467924;      // the data types of a link and of a flag; the users whose members take a profile; @AIApps
@@ -131,7 +132,7 @@ const NUMBERS = [
 //   @AIActions            what an AI app may do through a connection a post names
 //   @AIMedia              whether pictures and video are made
 //   @AIPreferBatch        a loop's posts through the makers' batch services
-// What an AI is told because of one (the length) is in this file, in English, as every instruction to a model is.
+// What an AI is told because of one (the length) is a skill on the ledger, as every instruction to a model is (skills.js).
 CHOICES.push(
   ['AIAnswerLength', 'AI Answer Length', 'far fa-ruler-horizontal', 'How long your AI apps are asked to make their answers.', [
     ['AnswerLengthShort', 'Short', 'far fa-compress', 'Each AI app is told to answer in a few sentences and to leave out what was not asked for.'],
@@ -582,8 +583,7 @@ const asking = set => { const s = set || {}, out = {};
   if (WAITS[s.timeout]) out.ms = WAITS[s.timeout];
   return out; };
 // What a model is told of the length its member asked for, after the rules every answer is told
-const lengthRule = length => length === 'short' ? '\n\nLength: the member you answer asked for short answers. Answer in a few sentences, leave out what was not asked for, and write at most two idea posts, or none.'
-  : length === 'long' ? '\n\nLength: the member you answer asked for long answers. Where the post calls for it you may answer at length and in depth: you have room for it.' : '';
+const lengthRule = length => length === 'short' ? skill('KeepTheAnswerShort') : length === 'long' ? skill('GiveTheAnswerRoom') : '';
 // Whether an app that did not answer is worth asking once more (@AIRetry): it could not be reached, took too long, took no
 // more requests just then, or its service failed. Never a refused key, an account out of credit or a model it does not offer.
 const retries = got => !!got && !!got.error && (got.trouble === 'busy' || (!got.trouble && (got.how === 'no reply in time' || /^status 5\d\d$/.test(String(got.how || '')))));

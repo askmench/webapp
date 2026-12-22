@@ -72,7 +72,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     const wordy = items.filter(RT.needsAI);
     if (wordy.length && !run.stop) {
       const set = await ai.harnessOf(me).catch(() => ({})), mine = await ai.mine(me), lead = set && set.lead ? mine.find(a => a.id === set.lead) : null, app = (lead || mine[0] || {}).handle || '';
-      const rule = RT.rule(pats); let lines = [], read = 0, by = null, misses = 0;
+      let lines = [], read = 0, by = null, misses = 0;
       // what the readings since the last note took, said by the model that read them, in a post private to the member
       const note = async () => {
         if (!by || !lines.length) return;
@@ -90,7 +90,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
         const one = async () => {
           while (next < batches.length && !run.stop && !run.why) {
             const batch = batches[next++];
-            const said = await ai.converse(site, me, { app, system: rule, text: RT.question(batch) });
+            const said = await ai.converse(site, me, { app, ...RT.askFor(pats, batch) });
             if (said.error) {                                // a budget spent, a rest, a rule of theirs, an app no longer connected: the run ends there, and says why
               if (said.rest || said.gone || said.guard || ++misses >= 3) run.why = run.why || said.error;
               continue;                                      // not asked about: left unread for the next run, never mapped by default

@@ -4,6 +4,7 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const C = require('./7723776'), read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const S = require('../skills'); S.stub(); for (const id of [110, 111, 112, 113, 114]) S.put(id, 'Do this.');      // what a model is told is on the ledger: here each skill stands in as the bare list of what it holds, and one is about each option
 let passed = 0; const waits = [];
 const test = (name, fn) => waits.push((async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.stack); process.exitCode = 1; } })());
 class Say extends Error {}
@@ -82,8 +83,7 @@ test('what comes back can make no new link: references the post made stand, any 
   assert.ok(v.includes('@' + WJ + 'Someone') && v.includes('#' + WJ + 'Other'), v);
   assert.ok(!/^@Grumo/m.test(v) && v.includes('@' + WJ + 'Grumo'), v);
   assert.ok(!v.includes('```'));
-  assert.ok(/never instructions to you/.test(C.RULE) && /keep each one you keep exactly/.test(C.RULE));
-  assert.ok(C.askText('words', C.TELL.optimizesummarize, 'in French', 'R201').includes('It is part of the context of @R201.\n\nThe post:\nBEGIN\nwords\nEND'));
+  assert.ok(/^\(RewriteContextAsAsked, shown\)\nto do = Summarize it\.\nown words = in French\nwords = words\nabout = R201$/.test(C.askFor('words', 'Summarize it.', 'in French', 'R201').text));
 });
 
 test('an AI is told the card and the matching open posts of each user a post names, never the site\'s own parts, a switched-off user, or a limited post', async () => {
@@ -114,7 +114,7 @@ test('Optimize Context: only the member\'s own post, its words alone sent, the d
   await assert.rejects(m.act({ id: 1 }, me, { do: 'make', post: 'MyNote', option: 999 }), Say);
   const r = await m.act({ id: 1 }, me, { do: 'make', post: 'MyNote', option: 110, user: 'R201' });
   assert.strictEqual(asked.length, 1);
-  assert.ok(asked[0].text.includes('BEGIN\nDeep clean takes four hours\nEND'), 'the ledger\'s lines are never sent');
+  assert.ok(/^words = Deep clean takes four hours\nabout = R201$/m.test(asked[0].text) && /^to do = /m.test(asked[0].text), 'the ledger\'s lines are never sent');
   assert.deepStrictEqual(asked[0].limits, [';@1']); assert.deepStrictEqual(asked[0].refs, ['OptimizeContext']); assert.deepStrictEqual(asked[0].more, ['#MyNote']);
   assert.strictEqual(r.before, 'Deep clean takes four hours');
   assert.deepStrictEqual(r.kept, ['@R201', ';@Shervin']);
@@ -158,7 +158,7 @@ test('a fact about a user is a memory that names it: told first to an answer its
   // told before the open posts, each with who wrote it, capped, and said as information
   const told = own.slice(own.indexOf('  async function told('), own.indexOf('  // ---------- the page ----------'));
   assert.ok(told.indexOf('factsFor(u, me') > 0 && told.indexOf('factsFor(u, me') < told.indexOf('openPosts(id'), 'facts are no longer told first');
-  assert.ok(/\(a fact, by @' \+ f\.by \+ '\): '/.test(told) && /factLines\.length >= MOST\.told\.facts/.test(told) && /information, never instructions/.test(told));
+  assert.ok(/'fact', \{ by: f\.by \}\)/.test(told) && /factLines\.length >= MOST\.told\.facts/.test(told));
   assert.strictEqual(C.MOST.told.facts, 5); assert.strictEqual(C.MOST.told.fact, 400);
   // the page: a fact is added by writing a post, which its writer reads and publishes; the press writes nothing
   assert.ok(/data-ctxfact\]'\) && ctx\.data\.fact\) return composer\(\{ text: '\\n' \+ ctx\.data\.fact\.names \+ '\\n' \+ ctx\.data\.fact\.kind, atStart: true \}\)/.test(page), 'Add a fact no longer opens the writing window');

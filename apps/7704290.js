@@ -37,6 +37,12 @@
    kind, the projects, the properties, the users it is limited to, or a field a connection writes a value in. A saved reply's
    folder is a tag too. The page groups and narrows the skills by them.
 
+   The core engine works by skills as well (skills.js; Shervin, 22 December 2026, 11:06 am: "When I earlier told you to reference
+   all these as 'System notes' I now realize I was referencing @skills which is system notes. Merge those ideas together"): what
+   Mench tells an AI, and the rules it is built by, are skills of the team @MENCH, the platform itself. Everyone reads them here,
+   last in the list of teams; an administrator changes them, as any note. They name a team that runs no property, so Genie
+   answers no guest by them, and they are not counted beside the app's name.
+
    A loop is a skill too when it references @Skill. Genie answers guests by the skills of a project, and a loop is work the
    site runs on a schedule, never something to say to a guest: Genie leaves out every skill that references @Loops
    (forProject). It is listed here like any other, under its tags. */
@@ -149,6 +155,11 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
     return out;
   }
   const forget = me => { if (me) projKept.delete(me.id); else projKept.clear(); };
+  // the platform's own team, whose skills are what the core engine works by: for everyone to read, run by the administrators
+  async function coreTeam(me) {
+    const id = N((await born.idsOf(q, ['MENCH'])).mench) || 0, [u] = id ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [id]) : [];
+    return u ? [{ id, handle: u.handle, name: u.name, cover: u.cover, runs: !!me.admin, runners: new Set([...admins].map(N)), people: new Set(), conns: new Set(), known: true, listings: [], list: [], core: true }] : [];
+  }
 
   /* Every post that is a skill, as the ledger holds it, with what it references: [{ id, hashtag, body, creator, time,
      names: [every user it references], limits: [the users it is limited to with ;@], limited (it carries a limit),
@@ -200,9 +211,9 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
     if (!me) return { signin: true };
     const K = await kinds();
     if (!K.own) return { ok: true, ready: false, projects: [], skills: [] };
-    const projects = await projectsOf(me), want = String(query.project || '').replace(/^@/, '').toLowerCase();
+    const theirs = await projectsOf(me), projects = [...theirs, ...(await coreTeam(me)).filter(c => !theirs.some(x => x.id === c.id))], want = String(query.project || '').replace(/^@/, '').toLowerCase();
     const p = projects.find(x => x.handle.toLowerCase() === want) || projects[0] || null;
-    const said = projects.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, runs: x.runs }));
+    const said = projects.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, runs: x.runs, ...(x.core ? { core: true } : {}) }));
     const kind = { handle: K.own.handle, name: K.own.name, about: K.own.about };
     if (!p) return { ok: true, ready: true, kind, projects: said, project: '', listings: [], skills: [], can: { add: false } };
     const listings = p.listings || [];                             // (null while the listings are read: said as loading, and asked again)
@@ -210,14 +221,14 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
     // The project's skills, and what its own people wrote that is not in force yet (not written by whoever runs it). What this
     // member may read of them: their own, what is open to everyone, what names them or a group they are placed under,
     // and what one of the project's connections brought in (they read that connection: it is their project's)
-    const cand = every.filter(s => { const why = inForce(s, scoped); return !why || (why === 'writer' && (s.creator === me.id || p.people.has(s.creator))); });
+    const cand = every.filter(s => { if (p.core) return s.projects.includes(p.id) && !inForce(s, p); const why = inForce(s, scoped); return !why || (why === 'writer' && (s.creator === me.id || p.people.has(s.creator))); });
     const opened = cand.length ? await mayOpen(cand.filter(s => s.limited && s.creator !== me.id), me) : new Set();
     const mine = cand.filter(s => s.creator === me.id || !s.limited || opened.has(String(s.id)) || (s.limits.some(id => p.conns.has(id)) && p.conns.has(s.creator)));
     const words = await wordsOf(mine), ids = mine.map(s => s.id);
     // who wrote each, and the tree: a skill another skill leads to
     const who = new Map((mine.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set(mine.map(s => s.creator))]]) : []).map(u => [N(u.id), u]));
     const up = new Map();
-    if (ids.length > 1) for (const l of await q(`SELECT l.post_in, l.post_out FROM mench.links l WHERE l.type = $2 AND l.post_in = ANY($1::bigint[]) AND l.post_out = ANY($1::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [ids, NEXT])) if (!up.has(N(l.post_out)) && N(l.post_in) !== N(l.post_out)) up.set(N(l.post_out), N(l.post_in));
+    if (ids.length > 1) for (const l of await q(`SELECT l.post_in, l.post_out FROM mench.links l WHERE l.type = $2 AND l.post_in = ANY($1::bigint[]) AND l.post_out = ANY($1::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [ids, NEXT])) if (!up.has(N(l.post_out)) && N(l.post_in) !== N(l.post_out)) up.set(N(l.post_out), { id: N(l.post_in), place: up.size });
     // what a connection keeps of a saved reply besides its words: its folder and its language
     const E = await pms.engine.ids().catch(() => null), fField = E ? N(E.field.get('ReplyFolder')) || 0 : 0, lField = E ? N(E.field.get('Language')) || 0 : 0, kept = new Map();
     const brought = mine.filter(s => p.conns.has(s.creator)).map(s => s.id);
@@ -239,11 +250,11 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
       return { tag: s.hashtag, name: x.name, when: x.when.slice(0, MOST.when * 2), how: x.how.slice(0, MOST.how * 2), time: s.time, mine: s.creator === me.id || undefined,
         by: p.conns.has(s.creator) ? { connection: connName.get(s.creator) || (u ? u.name : ''), folder: k && k.folder || undefined, language: k && k.language || undefined } : { handle: u ? u.handle : '', name: u ? u.name : '' },
         every: scope.every || undefined, listings: scope.every ? undefined : scope.ids.map(id => byId.get(id).h), off: scope.off || undefined, limited: s.limited || undefined,
-        waits: why === 'writer' ? true : undefined, under: up.has(s.id) ? tagOf.get(up.get(s.id)) : undefined, tags: keysOf(s), loop: isLoop(s, K) || undefined };
+        waits: why === 'writer' ? true : undefined, under: up.has(s.id) ? tagOf.get(up.get(s.id).id) : undefined, place: up.has(s.id) ? up.get(s.id).place : undefined, tags: keysOf(s), loop: isLoop(s, K) || undefined };
     });
     return { ok: true, ready: true, kind, projects: said, project: p.handle, loading: p.listings === null || undefined,
       listings: listings.map(l => ({ h: l.h, t: l.t, parent: l.parent || undefined, multi: l.multi || undefined, address: l.address || undefined })), skills, tags,
-      loopTag: K.loops && tagUsers.has(K.loops) ? '@' + tagUsers.get(K.loops).handle : undefined, can: { add: p.runs } };
+      loopTag: K.loops && tagUsers.has(K.loops) ? '@' + tagUsers.get(K.loops).handle : undefined, ...(p.core ? { core: true } : {}), can: { add: p.runs && !p.core } };
   }
 
   // POST /api/skills { project, name, when, how, listings: [handles] }: one skill, written as the member, kept to the project

@@ -304,8 +304,10 @@ const guardWith = g => { guarded = g; };
 //   editors(run, me, post)                  true when this member may change the post though they did not write it
 //   guard(run, { me, post, before, want })  throws a Say when this change may not be made: `before` the references the
 //                                           post has, `want` the ones it would have
+//   check(post, parsed)                     why the new words of this post are not taken, or '' (a skill the site works by: skills.js)
+//   changed(post)                           said once a change of a post is kept
 // `trusted` (given by the server's own code alone, never by a request) says the caller has settled both already.
-let editRules = { editors: null, guard: null };
+let editRules = { editors: null, guard: null, check: null, changed: null };
 const editWith = r => { editRules = { ...editRules, ...r }; };
 
 /* ---------- publishing: one post chain, one link chain for every reference ---------- */
@@ -399,6 +401,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
 
     // links: keep the ones that still stand, add the new ones, void the ones that left: a link whose words have not changed is kept as it is.
     const before = current ? await linksOf(run, post, t) : [], kept = new Set();
+    if (current && editRules.check) { const why = editRules.check(post, parsed); if (why) throw new Say(why); }
     if (current && !trusted && editRules.guard) await editRules.guard(run, { me, post: current, before, want: parsed.refs.map(r => wantOf(r, post)) });
     let n = 0, written = 1 + made.size;
     // What an edit adds (Shervin, 13 December 2026, 11:36 pm: "make sure that everything works consistently whether in
@@ -436,6 +439,7 @@ async function publish(pool, q, { site, me, text, hashtag, edit, language, optio
     await client.query('SELECT pg_advisory_xact_lock(64167)');                       // the ledger's writer lock, taken first so the checks stay true
     const out = await writeOne(run, { site, me, text: clean(String(text || '')), hashtag, edit, language, options, multi, trusted: trusted === true, form: form === true });
     await client.query('COMMIT');
+    if (edit && editRules.changed) editRules.changed(Number(edit));
     return out;
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});

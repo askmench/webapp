@@ -38,18 +38,15 @@ function plans(replied, rows) {
   return out;
 }
 
-// The words a picture or a video is made from when it answers a reply. A model that makes pictures or video takes one
-// text and remembers nothing, so the reply alone ("not zoomed in this time") says too little: it is given what was asked
-// before, oldest first, and then what the reply asks. `what`: 'picture' or 'video'. `before`: the words of the posts the
-// reply answers, oldest first, without the posts of the model itself (they repeat the first line of what asked for them).
-function remake(what, before, words, most = 3000) {
-  const now = String(words || '').trim(), was = (before || []).map(s => String(s || '').trim()).filter(Boolean);
-  if (!was.length) return now.slice(0, most);
-  const head = 'Make this ' + what + ' again, changed as asked at the end.\n\nWhat was asked for:\n', tail = '\n\nWhat to change now:\n' + now.slice(0, 1500);
-  const room = Math.max(200, most - head.length - tail.length);
-  let said = was.join('\n\n');
-  if (said.length > room) said = said.slice(0, room - 1).trimEnd() + '…';
-  return (head + said + tail).slice(0, most);
+// What was asked before and what is asked now, cut to what a model that makes a picture or a video takes (it takes one text and
+// remembers nothing, so a reply alone, "not zoomed in this time", says too little). `before`: the words of the notes the reply
+// answers, oldest first, without the notes of the model itself (they repeat the first line of what asked for them). How the two
+// are put to it is the skill #MakeWhatANoteDescribes (ai.js).
+function remake(before, words, most = 3000) {
+  const now = String(words || '').trim(), was = (before || []).map(s => String(s || '').trim()).filter(Boolean).join('\n\n');
+  if (!was) return { words: now.slice(0, most) };
+  const kept = now.slice(0, 1500), room = Math.max(200, most - kept.length - 160);      // 160: the words around the two
+  return { before: was.length > room ? was.slice(0, room - 1).trimEnd() + '…' : was, words: kept };
 }
 
 module.exports = { plans, remake };

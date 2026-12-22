@@ -23,7 +23,7 @@ const BORN = alias => heirs.size ? `(CASE ${alias}.id ${[...heirs].map(([id, b])
 
 // The ids of the users born with these handles: { handle (lower case): id }. A user's birth never changes, so an id once
 // found is kept for as long as the server runs, or until a merge (forget).
-const known = new Map();
+const known = new Map(), absent = new Set();
 /**
  * @param {Mench.Query} q
  * @param {string[]} handles with or without their "@"
@@ -42,9 +42,11 @@ async function idsOf(q, handles) {
       for (const b of births) { const live = await heirOf(q, Number(b.id)); if (live) known.set(String(b.line).slice(1), live); }
     } catch (e) { /* a ledger that cannot say it: the handle is not found, as before merges were followed */ }
   }
-  for (const h of want) if (known.has(h)) out[h] = known.get(h);
+  for (const h of want) if (known.has(h)) { out[h] = known.get(h); absent.delete(h); } else absent.add(h);
   return out;
 }
+/** the handles this server looked for since it started and the ledger holds no source by (Test Cases says them) */
+const lacking = () => [...absent];
 /** @type {(q: Mench.Query, handle: string) => Promise<number | null>} */
 const idOf = async (q, handle) => (await idsOf(q, [handle]))[String(handle).replace(/^@/, '').toLowerCase()] || null;
 
@@ -91,4 +93,4 @@ async function settle(q, { keys, apps = [] }) {
 // What was found is found again: after a merge, a user born with a handle may be another one now
 function forget() { known.clear(); }
 
-module.exports = { BORN, OWN, idsOf, idOf, settle, forget, heirOf, heirs };
+module.exports = { BORN, OWN, idsOf, idOf, settle, forget, lacking, heirOf, heirs };

@@ -9,8 +9,9 @@
 //   in it        every user the code names (a handle it was born with, written in quotes anywhere in the code, or its
 //                id written as a number) that the founder wrote (whoever wrote the home site: @Shervin here), the site
 //                itself or another of these users; every link type under the four kinds; every version of each of these
-//                users as it was born and as it is now; and the live links between them. No post: the code writes the
-//                posts it needs at its first start.
+//                users as it was born and as it is now; and the live links between them. Of the posts, the skills the core
+//                engine works by and what they lead to (skills.js): the code holds none of their words, so a fork starts
+//                with them as they read here.
 //   not in it    anyone: no member, nobody with an email or a phone, nothing a member wrote, no site but the home one
 //                (user 2738), no workspace. No private value: nothing under a private field (@PrivateValues, the contacts, the old
 //                service secrets), no value kept on a Follow, no link of a hidden type, no value that reads like an
@@ -71,6 +72,10 @@ const CACHES = [
   "  FROM (SELECT DISTINCT ON (user_in) id, user_in, string_to_array(value, E'\\n') AS l FROM mench.chains",
   "        WHERE num_nonnulls(user_in, user_out, post_in, post_out) = 1 AND user_in IS NOT NULL ORDER BY user_in, id DESC) v",
   "  JOIN mench.chains b ON b.id = v.user_in;",
+  "INSERT INTO mench.posts (id, version, creator, hashtag, body)",
+  "  SELECT v.post_in, v.id, b.creator, substr(split_part(v.value, E'\\n', 1), 2), substr(v.value, strpos(v.value, E'\\n') + 1)",
+  "  FROM (SELECT DISTINCT ON (post_in) id, post_in, value FROM mench.chains WHERE num_nonnulls(user_in, user_out, post_in, post_out) = 1 AND post_in IS NOT NULL ORDER BY post_in, id DESC) v",
+  "  JOIN mench.chains b ON b.id = v.post_in;",
   "INSERT INTO mench.links (id, type, creator, user_in, user_out, post_in, post_out, num, value)",
   "  SELECT id, type, creator, user_in, user_out, post_in, post_out, num, value FROM mench.chains WHERE num_nonnulls(user_in, user_out, post_in, post_out) >= 2;",
   'SELECT mench.recount();',
@@ -78,9 +83,10 @@ const CACHES = [
 
 // One value in PostgreSQL's COPY text form
 const cell = v => v === null || v === undefined ? '\\N' : String(v).replace(/\\/g, '\\\\').replace(/\t/g, '\\t').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
+const NEXT = 4228;                                            // a post leading to another
 const COLUMNS = ['id', 'time', 'domain', 'creator', 'type', 'user_in', 'user_out', 'post_in', 'post_out', 'num', 'voids', 'value'];
 
-module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY, CONTACTS, SECRET, KINDS, LIMITS, DOMAINS = 0, GUEST = 14068, USER = 12274, privateFields, hiddenTypes, sites = async () => [], email = x => x, phone = x => x, build: commit = '', log = () => {} }) => {
+module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY, CONTACTS, SECRET, KINDS, LIMITS, DOMAINS = 0, GUEST = 14068, USER = 12274, privateFields, hiddenTypes, skills = () => [], sites = async () => [], email = x => x, phone = x => x, build: commit = '', log = () => {} }) => {
   const N = Number, S$ = x => String(x);
   const memo = { at: 0, made: null, running: null };
 
@@ -118,7 +124,12 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       changed = false;
       for (const id of [...keep]) { const w = writer.get(id); if (!types.has(id) && !site.has(id) && id !== S$(HOME) && w !== founder && w !== S$(HOME) && w !== id && !keep.has(w)) { keep.delete(id); changed = true; } }
     }
-    const userIds = [...keep], posts = [];
+    // the skills the core engine works by and every note they lead to, open ones alone, by whoever wrote the skills
+    const posts = (await q(`WITH RECURSIVE t AS (SELECT p.id FROM mench.posts p WHERE p.id = ANY($1::bigint[]) UNION
+        SELECT p.id FROM t JOIN mench.links l ON l.post_in = t.id AND l.type = ${NEXT} AND l.user_in IS NULL AND l.user_out IS NULL JOIN mench.posts p ON p.id = l.post_out AND p.creator IN (SELECT creator FROM mench.posts WHERE id = ANY($1::bigint[])))
+      SELECT t.id FROM t WHERE NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = t.id AND x.type = ANY($2::bigint[]))`, [skills().map(N), LIMITS])).map(r => S$(r.id));
+    for (const r of posts.length ? await q(`SELECT DISTINCT user_in AS id FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL`, [posts]) : []) if (!people.has(S$(r.id)) && !theirs.has(S$(r.id))) keep.add(S$(r.id));      // and what they are about
+    const userIds = [...keep];
 
     // what may not leave: the private fields and the hidden types
     const secret = new Set([...SECRET, ...(await privateFields())].map(S$)), hidden = new Set([...(await hiddenTypes())].map(S$));
@@ -129,9 +140,14 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       if (S$(r.id) !== S$(r.user_in)) r.voids = r.user_in;          // the version it reads as now replaces the one it was born with
       chains.push(r);
     }
+    for (const r of posts.length ? await q(`SELECT ${COLUMNS.join(', ')} FROM mench.chains WHERE id = ANY($1::bigint[]) OR id IN (SELECT version FROM mench.posts WHERE id = ANY($1::bigint[])) ORDER BY id`, [posts]) : []) {
+      if (S$(r.id) !== S$(r.post_in)) r.voids = r.post_in;
+      chains.push(r);
+    }
     let dropped = 0;
     const links = await q(`SELECT l.id, c.time, l.type, l.creator, l.user_in, l.user_out, l.post_in, l.post_out, l.num, l.value FROM mench.links l JOIN mench.chains c ON c.id = l.id
-      WHERE l.post_in IS NULL AND l.post_out IS NULL AND l.user_in = ANY($1::bigint[]) AND (l.user_out IS NULL OR l.user_out = ANY($1::bigint[]))`, [userIds]);
+      WHERE (l.post_in IS NULL AND l.post_out IS NULL AND l.user_in = ANY($1::bigint[]) AND (l.user_out IS NULL OR l.user_out = ANY($1::bigint[])))
+        OR (l.post_in = ANY($2::bigint[]) AND l.user_out IS NULL AND (l.user_in = ANY($1::bigint[]) OR (l.user_in IS NULL AND l.post_out = ANY($2::bigint[]))) AND l.creator = (SELECT creator FROM mench.posts WHERE id = l.post_in))`, [userIds, posts]);
     for (const l of links) {
       // a value under a private field is a link from that field (to whoever holds it); where the field is placed carries none
       if (!keep.has(S$(l.type)) || hidden.has(S$(l.type)) || secret.has(S$(l.user_in))) { dropped++; continue; }

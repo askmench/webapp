@@ -48,6 +48,7 @@
 //                    form, and the handshake follows. Which it was is remembered for the address
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const came = (as, values) => require('../skills').say.line('SayWhatAnActionCameTo', as, values);      // what a model is told of a tool that says too little, as the ledger has it (declared in acts.js)
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 const outbound = require('../outbound');
@@ -163,7 +164,7 @@ function takesOf(schema) {
   const props = plainObject(schema) && plainObject(schema.properties) ? schema.properties : {}, need = new Set(Array.isArray(schema && schema.required) ? schema.required : []), out = {};
   const keys = [...Object.keys(props).filter(k => need.has(k)), ...Object.keys(props).filter(k => !need.has(k))];
   for (const k of keys.slice(0, MOST.takes)) out[k + (need.has(k) ? '' : '?')] = sayOf(props[k]);
-  if (keys.length > MOST.takes) out['and more?'] = 'it also takes, not described here: ' + keys.slice(MOST.takes, MOST.takes + 24).join(', ');
+  if (keys.length > MOST.takes) out['and more?'] = came('tool takes more', { others: keys.slice(MOST.takes, MOST.takes + 24).join(', ') });
   return out;
 }
 // What a call came to → { failed, text }: the words it answered with, each thing that is not words named in a line,
@@ -371,8 +372,8 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
      which are then the only ones offered; `key` asks for one tool by the name a model used for it. */
   const compact = given => { const s = cutJSON(plainObject(given) ? given : {}, 160); return s === '{}' ? '' : s; };
   const actOf = t => ({ key: t.name.toLowerCase(), kind: 'PMSTools', changes: !t.reads, takes: takesOf(t.schema),
-    tells: oneLine((t.title && t.title !== t.name ? t.title + '. ' : '') + (t.about || 'Its server says nothing more of it.'), MOST.tells),
-    ...(t.reads ? { run: async (client, given) => { const r = await client.call(t, given); return r.failed ? { problem: r.text || 'The tool said it failed, and nothing more.', mind: 'The tool itself said this. Correct what you gave it and ask again, or say in your answer what it said.' } : { answered: r.text || '(nothing)' }; } }
+    tells: oneLine((t.title && t.title !== t.name ? t.title + '. ' : '') + (t.about || came('tool untold')), MOST.tells),
+    ...(t.reads ? { run: async (client, given) => { const r = await client.call(t, given); return r.failed ? { problem: r.text || came('tool silent'), mind: came('tool failed') } : { answered: r.text || '(nothing)' }; } }
       : { plan: async (client, given) => { const args = plainObject(given) ? given : {}, with_ = compact(args);
           return { on: t.title, with: { args, print: t.print }, says: with_ ? Sx('SayCallWith72eo', "Call {} with {}", t.title, with_) : Sx('SayCall3q2q', "Call {}", t.title),
             shows: [{ path: t.name, what: 'given', lines: JSON.stringify(args, null, 2).split('\n').slice(0, 80) }] }; },

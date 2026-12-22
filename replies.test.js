@@ -52,22 +52,18 @@ test('each writer is planned for once, in the order replied to, and a row with n
 
 test('a picture or video made in reply is made from what was asked before, and then from what the reply asks', () => {
   const first = 'Make me a 10 to 20 second video widescreen and ideal for my website\'s background to be on a loop which depicts a Genie lamp', now = 'Can you extend that video and not zoom in so that it\'s consistently the same when it loops?';
-  const said = remake('video', [first], now);
-  assert.ok(said.startsWith('Make this video again, changed as asked at the end.\n\nWhat was asked for:\n' + first), said);
-  assert.ok(said.endsWith('\n\nWhat to change now:\n' + now), said);
-  assert.ok(said.indexOf(first) < said.indexOf(now));
-  assert.strictEqual(remake('picture', ['A red door', 'Make it blue'], 'and taller').split('\n\n').join(' | '), 'Make this picture again, changed as asked at the end. | What was asked for:\nA red door | Make it blue | What to change now:\nand taller', 'every ask before it, oldest first');
+  assert.deepStrictEqual(remake([first], now), { before: first, words: now });
+  assert.deepStrictEqual(remake(['A red door', 'Make it blue'], 'and taller'), { before: 'A red door\n\nMake it blue', words: 'and taller' }, 'every ask before it, oldest first');
 });
 test('with nothing asked before, the reply\'s own words are what it is made from', () => {
-  assert.strictEqual(remake('video', [], 'A lamp on a table'), 'A lamp on a table');
-  assert.strictEqual(remake('video', ['', '  '], '  A lamp  '), 'A lamp');
-  assert.strictEqual(remake('picture', null, 'x'.repeat(5000)).length, 3000);
+  assert.deepStrictEqual(remake([], 'A lamp on a table'), { words: 'A lamp on a table' });
+  assert.deepStrictEqual(remake(['', '  '], '  A lamp  '), { words: 'A lamp' });
+  assert.strictEqual(remake(null, 'x'.repeat(5000)).words.length, 3000);
 });
 test('what was asked before is cut where it is long; what the reply asks is kept, and the whole stays within what a model takes', () => {
-  const said = remake('video', ['a'.repeat(4000), 'b'.repeat(4000)], 'no zoom this time');
-  assert.ok(said.length <= 3000 && said.endsWith('\n\nWhat to change now:\nno zoom this time') && said.includes('…'), String(said.length));
-  const tight = remake('video', ['a'.repeat(4000)], 'no zoom this time', 1500);
-  assert.ok(tight.length <= 1500 && tight.endsWith('no zoom this time'));
-  assert.ok(remake('video', ['short'], 'c'.repeat(4000)).length <= 3000);
+  const size = r => r.before.length + r.words.length, said = remake(['a'.repeat(4000), 'b'.repeat(4000)], 'no zoom this time'), tight = remake(['a'.repeat(4000)], 'no zoom this time', 1500);
+  assert.ok(size(said) <= 2840 && said.words === 'no zoom this time' && said.before.endsWith('…'), String(size(said)));
+  assert.ok(size(tight) <= 1340 && tight.words === 'no zoom this time');
+  assert.ok(size(remake(['short'], 'c'.repeat(4000))) <= 3000);
 });
 console.log('replies: ' + n + ' tests passed');

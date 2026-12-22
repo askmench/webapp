@@ -6,7 +6,7 @@ are what lies behind it.
 
 | File | What it is |
 |---|---|
-| `rules.md` | The rules Mench is built by, in the order the owner set them, with his words where they are kept. |
+| `rules.md` | Where the rules Mench is built by are read: they are notes on the ledger. |
 | `layout.md` | How the code is laid out since 15 December 2026, how it got there, and what is left to take apart. |
 
 `AGENTS.md` at the root is the place to start; `README.md` at the root is the full reference, feature by feature;

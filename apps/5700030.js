@@ -47,6 +47,7 @@
 //                                                      { hasMore, logs: [{ id, timestamp, message, labels: [{ name, value }] }] }
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+require('../skills').reads({ WorkInRender: { entries: true } });      // what a model is told of each action here, as the ledger has it: acts.js reads it
 const crypto = require('crypto');
 const { PmsError } = require('./43017');
 
@@ -189,8 +190,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
 
   /* ---------- what an AI app may be asked to do through a connection (acts.js) ----------
      Each: `key` what a model asks for it by; `kind` the kind of thing it is about, whose word (read, or read and write)
-     decides whether it is offered; `takes` what it is given, each with what it is, a `?` after the name of one that may
-     be left out; `tells` what it is for, as a model is told. One that reads has `run(client, given)`: what it found, as
+     decides whether it is offered; `takes` what it is given, a `?` after the name of one that may be left out. What it does
+     and what each thing it is given means, as a model is told, is the skill #WorkInRender (skills.js). One that reads has `run(client, given)`: what it found, as
      plain words and numbers, never a secret. One that changes something has `plan(client, given)`: what would be done,
      looked up and said in one line for the member who has to approve it, with what `run` then needs; and
      `run(client, planned)`: done, and what came of it. */
@@ -206,20 +207,14 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
   const told = s => { const r = service(s), f = r.fields; return { id: r.id, name: r.name, type: f.ServiceType || '', plan: f.ServicePlan || '', region: f.Region || '', address: f.WebAddress || '', repository: f.Repository || '', branch: f.Branch || '', deploys_by_itself: f.AutoDeploy || '', suspended: f.Active === 'No', updated: f.UpdatedAt || '' }; };
   const newest = async (client, id) => (await client.deploys(id, 1))[0] || null;
   const acts = [
-    { key: 'services', kind: 'PMSServices', takes: {}, tells: 'Every service of the account, with what it is, where it runs, what it is built from and whether it is suspended.',
-      run: async client => ({ services: (await client.services(true)).map(told) }) },
-    { key: 'service', kind: 'PMSServices', takes: { service: 'its name or its id' }, tells: 'One service as it stands now, with its newest deploy.',
-      run: async (client, given) => { const s = await found(client, given), fresh = await client.one(s.id).catch(() => s); return { service: told(fresh || s), newest_deploy: await newest(client, s.id) }; } },
-    { key: 'deploys', kind: 'PMSServices', takes: { service: 'its name or its id', 'limit?': 'how many, newest first: 10 unless said, 50 at most' }, tells: 'The newest deploys of a service: what started each, the commit, how it ended and when.',
-      run: async (client, given) => { const s = await found(client, given); return { service: s.name, deploys: await client.deploys(s.id, given.limit) }; } },
-    { key: 'logs', kind: 'PMSServices', takes: { service: 'its name or its id', 'minutes?': 'how far back to look: 60 unless said, 10080 at most', 'says?': 'only lines that hold these words', 'type?': 'app, build or request', 'level?': 'error, warning, info or debug', 'limit?': 'how many lines, newest first: 50 unless said, 100 at most' },
-      tells: 'The newest lines of a service\'s log. Ask for a narrow stretch and for the words you are looking for: a log is long.',
+    { key: 'services', kind: 'PMSServices', takes: [], run: async client => ({ services: (await client.services(true)).map(told) }) },
+    { key: 'service', kind: 'PMSServices', takes: ['service'], run: async (client, given) => { const s = await found(client, given), fresh = await client.one(s.id).catch(() => s); return { service: told(fresh || s), newest_deploy: await newest(client, s.id) }; } },
+    { key: 'deploys', kind: 'PMSServices', takes: ['service', 'limit?'], run: async (client, given) => { const s = await found(client, given); return { service: s.name, deploys: await client.deploys(s.id, given.limit) }; } },
+    { key: 'logs', kind: 'PMSServices', takes: ['service', 'minutes?', 'says?', 'type?', 'level?', 'limit?'],
       run: async (client, given) => { const s = await found(client, given); const type = ['app', 'build', 'request'].includes(String(given.type)) ? String(given.type) : '', level = ['error', 'warning', 'info', 'debug'].includes(String(given.level)) ? String(given.level) : '';
         const got = await client.logs(s, { minutes: given.minutes, limit: given.limit, type, says: given.says, level }); return { service: s.name, lines: got.lines, older_lines_left: got.more }; } },
-    { key: 'environment_names', kind: 'PMSServices', takes: { service: 'its name or its id' }, tells: 'The names of a service\'s environment variables. Their values are never read: nobody is told them here, you included.',
-      run: async (client, given) => { const s = await found(client, given); return { service: s.name, names: await client.envNames(s.id) }; } },
-    { key: 'deploy', kind: 'PMSServices', changes: true, takes: { service: 'its name or its id', 'commit?': 'the full id of a commit of its branch: its newest unless said', 'clear_cache?': 'true to build without what earlier builds kept' },
-      tells: 'Build and deploy a service again, from the newest commit of its branch or from the one you name.',
+    { key: 'environment_names', kind: 'PMSServices', takes: ['service'], run: async (client, given) => { const s = await found(client, given); return { service: s.name, names: await client.envNames(s.id) }; } },
+    { key: 'deploy', kind: 'PMSServices', changes: true, takes: ['service', 'commit?', 'clear_cache?'],
       plan: async (client, given) => { const s = await found(client, given), commit = /^[0-9a-f]{7,40}$/i.test(String(given.commit || '')) ? String(given.commit).toLowerCase() : '', clear = given.clear_cache === true || given.clear_cache === 'true';
         if (given.commit && !commit) throw new PmsError(Sx('SayThatIsNotTheIdOfACommit', "That is not the id of a commit"), { kind: 'asked' });
         const says = commit ? (clear ? Sx('SayDeployFromCommitBuildingWithoutTheCache6115', "Deploy {} from commit {}, building without the cache", s.name, commit.slice(0, 7)) : Sx('SayDeployFromCommit5dsq', "Deploy {} from commit {}", s.name, commit.slice(0, 7)))
@@ -227,30 +222,25 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
           : clear ? Sx('SayDeployAsItStandsBuildingWithoutTheCache7ref', "Deploy {} as it stands, building without the cache", s.name) : Sx('SayDeployAsItStands6pan', "Deploy {} as it stands", s.name);
         return { on: s.name, with: { id: s.id, commit, clear }, says }; },
       run: async (client, w) => { const d = deploy(await client.deploy(w.id, { clearCache: w.clear ? 'clear' : 'do_not_clear', ...(w.commit ? { commitId: w.commit } : {}) })); return { said: d ? Sx('SayRenderStartedDeploy9o75', "Render started deploy {}: {}", d.id, d.status || 'queued') : Sx('SayRenderQueuedTheDeploy', "Render queued the deploy") }; } },
-    { key: 'restart', kind: 'PMSServices', changes: true, takes: { service: 'its name or its id' }, tells: 'Restart a service as it is deployed now, without building it again.',
-      plan: async (client, given) => { const s = await found(client, given); return { on: s.name, with: { id: s.id }, says: Sx('SayRestart6i9d', "Restart {}", s.name) }; },
+    { key: 'restart', kind: 'PMSServices', changes: true, takes: ['service'], plan: async (client, given) => { const s = await found(client, given); return { on: s.name, with: { id: s.id }, says: Sx('SayRestart6i9d', "Restart {}", s.name) }; },
       run: async (client, w) => { await client.restart(w.id); return { said: Sx('SayRenderIsRestartingIt', "Render is restarting it") }; } },
-    { key: 'rollback', kind: 'PMSServices', changes: true, takes: { service: 'its name or its id', deploy: 'the id of an earlier deploy of it, from `deploys`' }, tells: 'Put an earlier deploy of a service back in place. Its branch is not changed, and it goes on deploying by itself if it did.',
-      plan: async (client, given) => { const s = await found(client, given), d = (await client.deploys(s.id, 50)).find(x => x.id === String(given.deploy || '').trim());
+    { key: 'rollback', kind: 'PMSServices', changes: true, takes: ['service', 'deploy'], plan: async (client, given) => { const s = await found(client, given), d = (await client.deploys(s.id, 50)).find(x => x.id === String(given.deploy || '').trim());
         if (!d) throw new PmsError(Sx('SayThatIsNotOneOfTheNewestDeploysOf68tu', "That is not one of the newest deploys of {}", s.name), { kind: 'missing' });
         return { on: s.name, with: { id: s.id, deploy: d.id }, says: Sx('SayRollBackToDeploy6r2e', "Roll {} back to deploy {} ({})", s.name, d.id, [d.commit.slice(0, 7), d.message, d.created.slice(0, 10)].filter(Boolean).join(', ') || d.status) }; },
       run: async (client, w) => { const d = deploy(await client.rollback(w.id, w.deploy)); return { said: d ? Sx('SayRenderStartedDeploy9o75', "Render started deploy {}: {}", d.id, d.status || 'queued') : Sx('SayRenderIsRollingItBack', "Render is rolling it back") }; } },
-    { key: 'cancel_deploy', kind: 'PMSServices', changes: true, takes: { service: 'its name or its id', 'deploy?': 'the id of the deploy: the newest one unless said' }, tells: 'Stop a deploy that is still under way.',
-      plan: async (client, given) => { const s = await found(client, given), all = await client.deploys(s.id, 20), d = given.deploy ? all.find(x => x.id === String(given.deploy).trim()) : all[0];
+    { key: 'cancel_deploy', kind: 'PMSServices', changes: true, takes: ['service', 'deploy?'], plan: async (client, given) => { const s = await found(client, given), all = await client.deploys(s.id, 20), d = given.deploy ? all.find(x => x.id === String(given.deploy).trim()) : all[0];
         if (!d) throw new PmsError(Sx('SayThatIsNotOneOfTheNewestDeploysOf68tu', "That is not one of the newest deploys of {}", s.name), { kind: 'missing' });
         if (DONE.has(d.status)) throw new PmsError(Sx('SayDeployOfIsOver9uh4', "Deploy {} of {} is over: {}", d.id, s.name, d.status), { kind: 'asked' });
         return { on: s.name, with: { id: s.id, deploy: d.id }, says: Sx('SayCancelDeployOfWhichIsUnderWay7h14', "Cancel deploy {} of {}, which is under way", d.id, s.name) }; },
       run: async (client, w) => { const d = deploy(await client.cancel(w.id, w.deploy)); return { said: d ? Sx('SayRenderSaysTheDeployIs5vr1', "Render says the deploy is {}", d.status || 'canceled') : Sx('SayRenderCancelledTheDeploy', "Render cancelled the deploy") }; } },
-    { key: 'suspend', kind: 'PMSServices', changes: true, takes: { service: 'its name or its id' }, tells: 'Suspend a service: it stops answering until it is resumed. Nothing of it is deleted.',
-      plan: async (client, given) => { const s = await found(client, given); if (s.suspended === 'suspended') throw new PmsError(Sx('SayIsSuspendedAlready4z9x', "{} is suspended already", s.name), { kind: 'asked' }); return { on: s.name, with: { id: s.id }, says: Sx('SaySuspendItStopsAnsweringUntilItIsResumed51ab', "Suspend {}: it stops answering until it is resumed", s.name) }; },
+    { key: 'suspend', kind: 'PMSServices', changes: true, takes: ['service'], plan: async (client, given) => { const s = await found(client, given); if (s.suspended === 'suspended') throw new PmsError(Sx('SayIsSuspendedAlready4z9x', "{} is suspended already", s.name), { kind: 'asked' }); return { on: s.name, with: { id: s.id }, says: Sx('SaySuspendItStopsAnsweringUntilItIsResumed51ab', "Suspend {}: it stops answering until it is resumed", s.name) }; },
       run: async (client, w) => { await client.suspend(w.id); return { said: Sx('SayRenderIsSuspendingIt', "Render is suspending it") }; } },
-    { key: 'resume', kind: 'PMSServices', changes: true, takes: { service: 'its name or its id' }, tells: 'Resume a service that was suspended.',
-      plan: async (client, given) => { const s = await found(client, given); if (s.suspended !== 'suspended') throw new PmsError(Sx('SayIsNotSuspended3kxu', "{} is not suspended", s.name), { kind: 'asked' }); return { on: s.name, with: { id: s.id }, says: Sx('SayResume423h', "Resume {}", s.name) }; },
+    { key: 'resume', kind: 'PMSServices', changes: true, takes: ['service'], plan: async (client, given) => { const s = await found(client, given); if (s.suspended !== 'suspended') throw new PmsError(Sx('SayIsNotSuspended3kxu', "{} is not suspended", s.name), { kind: 'asked' }); return { on: s.name, with: { id: s.id }, says: Sx('SayResume423h', "Resume {}", s.name) }; },
       run: async (client, w) => { await client.resume(w.id); return { said: Sx('SayRenderIsResumingIt', "Render is resuming it") }; } }];
   // What the connection holds, in a few lines, for a model that is about to be asked: so that it need not ask first.
   const holds = async client => (await client.services()).slice(0, 60).map(s => { const t = told(s); return t.name + ' (' + [t.id, t.type, t.suspended ? 'suspended' : '', t.repository ? 'built from ' + t.repository + (t.branch ? ' ' + t.branch : '') : ''].filter(Boolean).join(', ') + ')'; });
 
-  return { born: 'Render', who: 'Render', asks, looksRight, issue, keyed: true, open, account, kinds, one, sends, acts, holds, pace: { PMSServices: 30 },      /* its services read whole every half hour: a request or two (apps/3900164.js, in step by itself) */
+  return { born: 'Render', who: 'Render', skill: 'WorkInRender', asks, looksRight, issue, keyed: true, open, account, kinds, one, sends, acts, holds, pace: { PMSServices: 30 },      /* its services read whole every half hour: a request or two (apps/3900164.js, in step by itself) */
     get where() { return Sx('SayInTheRenderDashboardAccountSettingsThenAPIKe9y4w', "In the Render Dashboard: Account Settings, then API Keys, then Create API Key. Copy the key here: Render shows it once. It opens every team you belong to. Connecting changes nothing at Render."); } };      // read when it is said, never at load
 };
 module.exports.service = service;

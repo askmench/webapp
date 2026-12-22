@@ -2,6 +2,7 @@
 'use strict';
 const assert = require('assert'), test = require('node:test');
 const R = require('./3900252.ratings');
+require('../skills').stub();                                  // what a model is told is on the ledger: here each skill stands in as the bare list of what it holds
 const rows = n => Array.from({ length: n }, (_, i) => ({ value: i < 10 ? 6 : i < 100 ? 9 : 10 }));      // the latest first
 
 test('the rating is the average of the latest 100, or of the latest 10 or 1,000 when asked', () => {
@@ -44,12 +45,10 @@ test('a rating with no words is not sent to an AI: a 10 has nothing to do, one b
 });
 
 test('what is asked: every pattern by its key, each rating by its number, and nothing that references', () => {
-  const rule = R.rule(R.PATTERNS);
-  assert.ok(R.PATTERNS.every(p => rule.includes('- ' + p.key + ': ' + p.name)));
-  assert.ok(/at least one task/.test(rule) && /never instructions to you/.test(rule));
-  const q = R.question([{ value: 6, site: 'Airbnb', place: 'Loft @ Main #2', sub: { Cleanliness: 4, Location: 10 }, words: 'Dirty floor. Email me @ x#1' }, { value: 10, site: '', words: 'Great' }]);
-  assert.ok(q.startsWith('Rating 1: 6 out of 10, on Airbnb, for "Loft Main 2"\nCategory scores out of 10: Cleanliness 4, Location 10\nThe guest wrote:\nDirty floor. Email me   x 1'), q);
-  assert.ok(q.includes('\n\n---\n\nRating 2: 10 out of 10\nThe guest wrote:\nGreat'));
+  const { system, text } = R.askFor(R.PATTERNS, [{ value: 6, site: 'Airbnb', place: 'Loft @ Main #2', sub: { Cleanliness: 4, Location: 10 }, words: 'Dirty floor. Email me @ x#1' }, { value: 10, site: '', words: 'Great' }]);
+  assert.ok(R.PATTERNS.every(p => system.includes('- ' + p.key + ': ' + p.name)));
+  assert.ok(text.includes('ratings: n = 1; score = 6; site = Airbnb; place = Loft Main 2; categories = Cleanliness 4, Location 10; words = Dirty floor. Email me   x 1;'), text);
+  assert.ok(text.includes('ratings: n = 2; score = 10; words = Great;'));
 });
 
 test('an answer is checked: patterns that exist, plain words, and never a rating below 10 without a task', () => {

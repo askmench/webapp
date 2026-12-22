@@ -13,6 +13,7 @@
 // where they are changed (the Post Editor).
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const engine = require('./skills');                           // which notes the site works by: those are changed, never removed
 
 const USER = 12274, POST = 12273, VOID = 44395, INCLUDE = 4230;
 const DROPDOWNS = 14980;                                     // @Dropdowns: lists the eight dropdowns
@@ -368,7 +369,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   }
   async function postRemoval(run, p) {
     const [c] = await run(`SELECT (SELECT count(*) FROM mench.links WHERE post_in = $1 OR post_out = $1) AS links`, [p.id]);
-    const links = N(c.links), why = links > MOST ? Sx('SayHasLinksMoreThanOneRemovalMayVoid5auo', "#{} has {} links, more than one removal may void ({})", p.hashtag, links.toLocaleString('en'), MOST.toLocaleString('en')) : '';
+    const links = N(c.links), why = engine.needed(p.id) ? Sx('SayMenchWorksByTheSkillChangeItsWordsInstead4q7i', "Mench works by the skill {}: change its words instead", '#' + p.hashtag) : links > MOST ? Sx('SayHasLinksMoreThanOneRemovalMayVoid5auo', "#{} has {} links, more than one removal may void ({})", p.hashtag, links.toLocaleString('en'), MOST.toLocaleString('en')) : '';
     return { kind: 'post', id: N(p.id), name: '#' + p.hashtag, may: !why, why, links, posts: 0, typed: links > TYPED };
   }
   const findPost = async (run, ref) => {

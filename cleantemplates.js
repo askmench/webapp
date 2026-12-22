@@ -28,7 +28,7 @@ const TODO = ['todo', 'ViewPerStart'];
 const IDS = { FileUpload: 7637, Required: 28239, SingleChoice: 6684, MultipleChoice: 7231, LongText: 6683 };
 
 // @MinFileCount: how many photos or videos a step that asks for files needs at least, a field of @FileUpload's settings
-const SPEC = { users: [{ handle: 'MinFileCount', name: 'Minimum Files', cover: '🔢', under: [[IDS.FileUpload], ['DataDecimal']],
+const SPEC = { users: [{ handle: 'MinFileCount', name: 'Minimum Files', cover: '🔢', under: [[IDS.FileUpload], ['Decimal']],
   bio: 'How many photos or videos a step that asks for files needs at least. Written on a line of the step with the number: @MinFileCount 5.' }] };
 
 // { hashtag, title, words, refs: a handle, or [handle, value], each on a line; next: what it leads to }

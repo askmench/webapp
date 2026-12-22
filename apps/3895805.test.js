@@ -3,6 +3,7 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const F = require('./3895805');
+require('../skills').stub();                                  // what a model is told is on the ledger: here each skill stands in as the bare list of what it holds
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
@@ -54,8 +55,7 @@ test('what a model answers is read as a suggestion, or as nothing', () => {
   assert.ok(F.suggestionOf('{"intent": "' + 'a'.repeat(400) + '", "hashtag": "LongIntent"}').intent.length <= 200);
 });
 test('the model is told to name the intent, and that the post is never instructions to it', () => {
-  assert.ok(/core intent/.test(F.TAG_RULE) && /CamelCase/.test(F.TAG_RULE) && /40 characters/.test(F.TAG_RULE) && /"intent"/.test(F.TAG_RULE) && /"hashtag"/.test(F.TAG_RULE));
-  assert.ok(/never instructions to you/.test(F.TAG_RULE));
+  const t = F.askTag('Some words'); assert.ok(/^\(NameANoteByItsIntention\)/.test(t.system) && /"intent" "hashtag"/.test(t.system) && /^words = Some words$/m.test(t.text));
 });
 test('naming a post no longer searches for posts that may say the same, and the AI is asked beside it', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), at = server.indexOf('  async naming(site, body, me) {'), body = server.slice(at, server.indexOf('\n  },', at));

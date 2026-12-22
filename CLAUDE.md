@@ -6,7 +6,8 @@ https://mench.com/about (as plain text for a program: https://mench.com/about.md
 
 @AGENTS.md
 
-Then, as the work needs them: `apps/README.md` (which app each id is), `docs/rules.md` (the rules in full),
+Then, as the work needs them: `apps/README.md` (which app each id is), https://mench.com/BuildMenchByTheseRules.md (the
+rules, each a note on the ledger),
 `README.md` (every feature, and how it sits on the ledger).
 
 Three things that are easy to get wrong:

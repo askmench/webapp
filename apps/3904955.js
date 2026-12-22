@@ -69,7 +69,9 @@ const GROUPS = [
     ['TestTypesHeld', 'Every type the site writes is a user on the ledger', '🔣', 'A chain\'s type is a user. The types this code writes and reads are looked up.'],
     ['TestMenuHeld', 'The left menu is the ledger\'s list, with every part it needs', '☰', 'The users under @LeftMenu, and what the links that place them say: entries, the profile, the buttons.'],
     ['TestModelHeld', 'The model every import is written into is whole', '🧩', 'Every kind, profile, field and choice an import writes into has to be on the ledger before one starts.'],
-    ['TestAppsHeld', 'Every page this code can draw is an app on the ledger', '🧭', 'A page has no address of its own making: each is a user under @apps. The pages the code holds are looked up there.']]],
+    ['TestAppsHeld', 'Every page this code can draw is an app on the ledger', '🧭', 'A page has no address of its own making: each is a user under @apps. The pages the code holds are looked up there.'],
+    ['TestSkillsHeld', 'Every skill the site works by is on the ledger and holds what it needs', '🎓', 'What Mench tells an AI is a skill: a note that references @Skill. Each one the code reads is looked at: it has to be there, and to keep the values and the names the code fills in and looks for.'],
+    ['TestSourcesHeld', 'Every source the code looked for is on the ledger', '🔎', 'The code finds a source by the handle it was born with. The ones it looked for since the server started, and the ledger holds no source by, are named.']]],
   ['TestPages', 'Pages', '📄', 'Whether every page of the site answers a visitor who asks for it. Each case is an app the ledger lists.', [
     ['TestPageProfile', 'A user\'s profile opens', '👤', 'The profile of the site\'s own user is asked for as a visitor would.'],
     ['TestPagePost', 'A post opens', '📝', 'The newest post everyone may read is asked for by its hashtag.'],
@@ -238,6 +240,15 @@ const RUN = {
   async TestAppsHeld(x) {
     const a = await x.pagesHeld();
     return a.missing.length ? fail((a.missing.length === 1 ? Sx('Say1PageHasNoAppOnTheLedgerSoNoAddress7h6p', "1 page has no app on the ledger, so no address: {}", list(a.missing)) : Sx('SayPagesHaveNoAppOnTheLedgerSoNoAddress1s69', "{} pages have no app on the ledger, so no address: {}", a.missing.length, list(a.missing)))) : pass(Sx('SayPagesEachAnAppUnderApps0dlx', "{} pages, each an app under @apps", a.want));
+  },
+
+  async TestSkillsHeld(x) {
+    const s = x.skills(), said = [...s.missing.map(k => '#' + k), ...s.troubles.map(t => '#' + t.skill + ' (' + t.why + ')')];
+    return said.length ? fail(Sx('SayTheSiteIsWithoutTheseSkillsOrReadsThemAsThey2n4g', "The site is without these skills, or reads them as they were before their last change: {}", list(said))) : pass(Sx('SaySkillsEachANoteReadAgain1kvr', "{} skills, each a note, read again {}", s.of, ago(s.at, x.now())));
+  },
+  async TestSourcesHeld(x) {
+    const gone = x.lacking();
+    return gone.length ? fail(Sx('SayTheCodeLookedForTheseAndTheLedgerHoldsNoSour5ol7', "The code looked for these and the ledger holds no source born so: {}", list(gone.map(h => '@' + h)))) : pass(Sx('SayEveryOneItLookedForIsThere', "Every one it looked for is there"));
   },
 
   async TestPageProfile(x) {

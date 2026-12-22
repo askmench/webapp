@@ -36,7 +36,7 @@ test('it is wired where it must be', () => {
   assert.ok(/const ag0 = await agents\.asked\(me, post\.id, refs\)/.test(ai) && /const ag = ag0 && \(followUps \|\| refs\.includes\(ag0\.id\)\) \? ag0 : null;/.test(ai) && /add\(d\.app\.id, d\.model \|\| LATEST\); agentAsked = \{ agent: ag/.test(ai), 'a post that references an agent asks the agent\'s model');
   assert.ok(/r\.via = \{ \.\.\.\(r\.via \|\| \{\}\), agent: agentAsked\.agent \}/.test(ai), 'and that model is told it answers as the agent');
   assert.ok(/replied\.length = 0;/.test(ai), 'a reply to an agent\'s answer is the agent\'s alone to answer');
-  assert.ok(/const question = \(role \? role \+ '\\n\\n' : ''\) \+ [^\n]*'The post, #'/.test(ai));
+  assert.ok(/const question = skill\('ShowAnAIAllANoteAsks', \{ role, review: arenaSaid, /.test(ai));
   assert.ok(/if \(agent && notebook && notebook\.on && plan\.notebook\) agents\.noteKeep\(/.test(ai), 'a notebook is kept only where the agent keeps one');
   assert.ok(/said\.push\('@' \+ agent\.handle \+ ' '/.test(ai), 'the answer names the agent, so a reply to it is answered as the agent');
   assert.ok(/rows\.filter\(r => !at\.has\(r\.id\) \|\| \(agent && at\.get\(r\.id\)\.includes\(N\(agent\)\)\)\)/.test(brief), 'context that names an agent is told to that agent\'s answers and to no other');

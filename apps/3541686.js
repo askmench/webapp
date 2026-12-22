@@ -29,6 +29,7 @@
 //                     or an answer a stranger tacked on, is not read
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const skill = require('../skills').reads({ SummarizeAGuestConversation: { needs: 'messages', may: 'language, title, app', both: true }, ShowAMessageOfAConversation: { needs: 'words', may: 'time, from them, a note, to them, who' }, TranslateAGuestConversation: { needs: 'language', holds: ['"messages"', '"n"', '"text"'] } });      // what a model is told, as the ledger has it
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const M = require('./3900164.pmsmodel');
 const lang = require('../lang');                    // which language a text is in, told here with no service asked
@@ -418,13 +419,9 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
     const words = await wordsOf(f, 200);
     if (!words.length) throw new Say(Sx('SayNothingHasBeenSaidInItYet59wn', "Nothing has been said in it yet."));
     const tongue = (await primaryOf(me)) || { name: 'English', code: 'en' }, head = read(await open(f.post));
-    const text = 'The conversation, "' + head.title + '", brought in from ' + f.source.name + ', oldest message first:\n\n'
-      + words.map(m => '[' + m.time.slice(0, 16).replace('T', ' ') + ' UTC] ' + (m.way === 'in' ? 'From ' : m.way === 'note' ? 'Note by ' : 'To them, by ') + (m.who || 'someone') + ':\n' + m.text.slice(0, 3000)).join('\n\n').slice(-50000);
-    const system = 'You summarize a conversation that a short-term rental team had with a guest, an owner or another person, for the team member who asked. Write in ' + tongue.name + '. '
-      + 'In a few short lines say: who they are and what it is about (the property and the stay, where it is said), what they asked or told, what the team answered or promised, and what is still open or should be done next. '
-      + 'Say only what the conversation says; do not invent anything. Plain text, short lines, no headings and no markdown.';
+    const messages = words.map(m => skill('ShowAMessageOfAConversation', { time: m.time.slice(0, 16).replace('T', ' '), 'from them': m.way === 'in', 'a note': m.way === 'note', 'to them': m.way !== 'in' && m.way !== 'note', who: m.who, words: m.text.slice(0, 3000) })).join('\n\n').slice(-50000);
     const h = await handlesOf([k.ConversationSummary]);
-    const made = await aside(site, me, { title: Sx('SaySummaryOf8b7w', "Summary of {}", head.title), system, text, refs: [h.get(k.ConversationSummary)], limits: await limitsOf(f), language: tongue.code || 'en' });
+    const made = await aside(site, me, { title: Sx('SaySummaryOf8b7w', "Summary of {}", head.title), ...skill.both('SummarizeAGuestConversation', { language: tongue.name, title: head.title, app: f.source.name, messages }), refs: [h.get(k.ConversationSummary)], limits: await limitsOf(f), language: tongue.code || 'en' });
     await asideLink(site, me, made.id, f.row.post, 'summary:' + words[words.length - 1].tag);
     log('[inbox] member ' + me.id + ' had a conversation summarized as #' + made.hashtag);
     return { ok: true, summary: { text: made.text, hashtag: made.hashtag, by: made.by, time: new Date(now()).toISOString(), stale: false } };
@@ -464,8 +461,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
     left = left.reverse().filter(m => (size += Math.min(m.text.length, 3000)) <= 30000).reverse();      // the newest first, as much as one question holds
     if (left.length) {
       const asked = left.map((m, i) => ({ n: i + 1, text: m.text.slice(0, 3000) })), kept = [];
-      const system = 'You translate the messages of a conversation into ' + to.name + ' for a short-term rental team. Keep each message\'s meaning, tone and line breaks; add nothing and leave nothing out, no notes. '
-        + 'A message already in ' + to.name + ' is given back as it is. Reply with one JSON object and nothing else: {"messages": [{"n": 1, "text": "message 1, translated"}]}, one entry for each message you were given, by its number.';
+      const system = skill('TranslateAGuestConversation', { language: to.name });
       const reshape = said => {
         let j = null; try { j = JSON.parse(said.slice(said.indexOf('{'), said.lastIndexOf('}') + 1)); } catch (e) { return ''; }
         const got = new Map((Array.isArray(j && j.messages) ? j.messages : []).map(x => [N(x.n), String(x.text || '').replace(/\r/g, '').replace(/\n———\n/g, '\n').trim()]));

@@ -28,6 +28,7 @@
 // Not built yet, and said so on the page: the connections an agent may use, a limit of its own, sharing one with a project.
 'use strict';
 const Sx = require('../say');
+const skill = require('../skills').reads({ AnswerAsAnAgent: { needs: 'agent, about, keeps, notebook', may: 'name, maker, most', holds: ['"notebook"'] } });      // what a model is told, as the ledger has it
 const N = Number, INCLUDE = 4230;
 
 const MODEL = { handle: 'AgentModel', name: 'Agent Model', cover: 'far fa-microchip', under: [['Follows'], ['HiddenTransaction']],
@@ -47,12 +48,8 @@ const REWORD = [
 const MOST = { agents: 40, name: 60, about: 1200, notebook: 1500, told: 1800 };
 
 /* What the model is told when it answers as an agent, before the post (pure). notebook: { on, text } */
-function roleText(agent, notebook) {
-  const who = 'You answer as the agent @' + agent.handle + ' (' + agent.name + '), which @' + agent.maker + ' made.' + (String(agent.about || '').trim() ? ' What it is for:\n' + String(agent.about).trim().slice(0, MOST.about) : '');
-  if (!notebook || !notebook.on) return who;
-  return who + '\n\nIts notebook, kept between its answers (what it did, what it learned, what is pending):\n' + (String(notebook.text || '').trim().slice(0, MOST.told) || '(empty: this is its first entry)')
-    + '\n\nIn your JSON object add one more field, "notebook": the whole notebook as it should stand after this answer, in plain lines, at most ' + MOST.notebook + ' characters. Keep what still matters, add what you did and learned here and what is pending, and drop what is done with.';
-}
+const roleText = (agent, notebook) => skill('AnswerAsAnAgent', { agent: agent.handle, name: agent.name, maker: agent.maker, about: String(agent.about || '').trim().slice(0, MOST.about),
+  keeps: !!(notebook && notebook.on), notebook: notebook ? String(notebook.text || '').trim().slice(0, MOST.told) : '', most: MOST.notebook });
 // the notebook a model handed back, as it is kept: plain lines, cut at the most. '' where it handed back nothing usable
 const noteOf = said => { const t = String(said ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim(); return t.length > MOST.notebook ? t.slice(0, MOST.notebook).replace(/\s+\S*$/, '') + ' …' : t; };
 // a name a member typed for an agent: one line, no marks of the protocol
