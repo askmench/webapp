@@ -23,12 +23,14 @@ test('the New Note bar is a tree of three levels: the plus, Reply, who reads it,
   assert.deepStrictEqual(keys(add.kids[1]), ['mentions']); assert.deepStrictEqual(keys(add.kids[2]), ['ideas']);
 });
 
-test('every name is what the bar said on 21 December 2026, word for word', () => {
+test('every name is what the bar said on 21 December 2026, word for word, but the four that said post and user', () => {
   const bar = menus.plains().newnotemenu, [add, reply, who] = bar.kids;
-  assert.deepStrictEqual([add.name, reply.name], ['Add to your post', 'Reply']);
-  assert.deepStrictEqual(names(add), ['Upload', 'To a user', 'To a post', 'Emoji']);
+  assert.deepStrictEqual([add.name, reply.name], ['Add to your note', 'Reply']);
+  assert.deepStrictEqual(names(add), ['Upload', 'To a source', 'To a note', 'Emoji']);
   assert.strictEqual(reply.kids[1].name, 'AI Replies');
-  assert.strictEqual(who.name, 'Who can read this post');
+  assert.strictEqual(who.name, 'Who can read this note');
+  // Shervin's yes of 22 December 2026: each is renamed once, only while it still reads as it did, and the tree says the new name
+  for (const [handle, was, now, by] of menus.RENAMES) { assert.ok(/post|user/.test(was) && /note|source/.test(now) && by === 'Shervin', handle); assert.ok(menus.treeSpec().users.some(u => u.handle === handle && u.name === now), handle + ' is written with another name'); }
   assert.deepStrictEqual(who.kids.slice(0, 2).map(k => [k.name, k.about]), [['Public', 'Everyone can read it'], ['Just me', 'Only you can read it']]);
 });
 
@@ -45,19 +47,28 @@ test('every user a tree writes has a handle of letters and digits, a name, an ic
   }
 });
 
-test('every menu stands under @Menus, which stands under @Legend, so all of them are found in one place', () => {
+test('every menu stands in the group of its app, and every group under @Menus, which stands under @Legend', () => {
   const { users, place } = menus.treeSpec(), home = users.find(u => u.handle === 'Menus');
   assert.deepStrictEqual(home.under, [['Legend', null]]);
-  menus.TREES.forEach((t, i) => {
-    assert.ok(users.find(u => u.handle === t.root.handle).under.some(x => x[0] === 'Menus' && x[1] === i + 1), t.root.handle + ' is not written under @Menus');
-    assert.ok(place.some(p => p[0] === 'Menus' && p[1] === t.root.handle && p[2] === i + 1), t.root.handle + ' is not placed under @Menus where the ledger held it before');
-  });
+  menus.GROUPS.forEach((g, i) => { assert.ok(/^[A-Z][A-Za-z]+Menus$/.test(g.handle) && g.menus.length, g.handle); assert.deepStrictEqual(users.find(u => u.handle === g.handle).under, [['Menus', i + 1]]); });
+  assert.ok(menus.GROUPS.length <= 55, 'more groups than a list can be sorted by hand');
+  for (const t of menus.TREES) {
+    const g = menus.GROUPS.find(x => x.handle === t.group), at = g.menus.indexOf(t.root) + 1;
+    assert.ok(users.find(u => u.handle === t.root.handle).under.some(x => x[0] === t.group && x[1] === at), t.root.handle + ' is not written in its group');
+    assert.ok(place.some(p => p[0] === t.group && p[1] === t.root.handle && p[2] === at), t.root.handle + ' is not placed in its group where the ledger held it before');
+  }
+  // the eleven of 21 December leave @Menus itself once they stand in their group
+  assert.strictEqual(menus.MOVES.length, 11);
+  for (const [from, to, [h], by] of menus.MOVES) assert.ok(from === 'Menus' && by === 'Shervin' && menus.TREES.some(t => t.root.handle === h && t.group === to), h);
 });
 
 // a menu of one level, and the part of the page that draws it: [the menu, the file]
+// (every menu is drawn somewhere: found by its name in the page's own functions; the eleven of 21 December are held to their file)
 const DRAWN = [['ReservationsOrder', 'apps/3900264.page.js'], ['ReservationsQuick', 'apps/3900264.page.js'], ['RatingsTabs', 'apps/3900252.page.js'], ['PayrollTabs', 'apps/7687070.page.js'],
   ['GenieAITabs', 'apps/7704294.page.js'], ['ChannelsOrder', 'apps/5709957.page.js'], ['AppStoreGroups', 'page/screens.js'], ['LicensesTabs', 'apps/7676676.page.js'], ['LicensesShow', 'apps/7676676.page.js'],
   ['SortFollowersBy', 'page/sortfollowers.js']];
+const PAGE = require('./pageparts').code();
+const READS = /\bmenu(Node|Kids|Choices|Pairs|Entry|Say|Opts|Heads|Cells)\('([A-Za-z]+)'/g;
 
 test('a menu of one level gives each choice the key the code calls it by, and a handle made of the menu\'s and its own words', () => {
   const t = menus.plains();
@@ -69,7 +80,7 @@ test('a menu of one level gives each choice the key the code calls it by, and a 
 });
 
 test('a user of the ledger that is a choice of a menu is a place the read stops at', () => {
-  for (const h of ['posttype', 'aiapps', 'mentions', 'ideas', 'workspaces', 'listings', 'pmsconnections']) assert.ok(menus.stops().includes(h), h + ' would be read through');
+  for (const h of ['posttype', 'aiapps', 'mentions', 'ideas', 'workspaces', 'listings', 'pmsconnections', 'multicalendar', 'fileupload']) assert.ok(menus.stops().includes(h), h + ' would be read through');
 });
 
 test('the page draws each of these menus from the ledger and types none of its choices', () => {
@@ -81,9 +92,45 @@ test('the page draws each of these menus from the ledger and types none of its c
   }
 });
 
+test('the page reads no menu that is not declared, and every menu declared is read by the page', () => {
+  const declared = new Set(menus.TREES.map(t => t.root.handle)), read = new Set([...PAGE.matchAll(READS)].map(m => m[2]));
+  const entries = new Set(menus.entries());
+  assert.deepStrictEqual([...read].filter(h => !declared.has(h) && !entries.has(h)), [], 'the page asks for a menu nobody declares: it would be drawn empty');
+  const loose = [...declared].filter(h => !read.has(h) && !new RegExp("'" + h + "'").test(PAGE));
+  assert.deepStrictEqual(loose, [], 'a menu the page never draws');
+});
+
+test('every key the page asks a menu of names for is a key of that menu, and a menu asked one by one is one of names', () => {
+  const by = new Map(menus.TREES.map(t => [t.root.handle, t.root])), all = n => n.kids.flatMap(k => [k.key, ...(k.kids ? all(k) : [])]), wrong = [];
+  for (const m of PAGE.matchAll(/\bmenu(?:Say|Entry)\('([A-Za-z]+)', '([A-Za-z0-9_]*)'/g)) { const t = by.get(m[1]); if (!t || !all(t).includes(m[2])) wrong.push(m[1] + ' ' + m[2]); else if (!t.names && t.flat) wrong.push(m[1] + ' is not one of names'); }
+  assert.deepStrictEqual(wrong, []);
+  for (const m of PAGE.matchAll(/\bmenu(?:Say|Entry)\('([A-Za-z]+)', [^')]/g)) if (by.get(m[1]) && !by.get(m[1]).names) wrong.push(m[1] + ' is asked for a name, and is not one of names');
+  assert.deepStrictEqual([...new Set(wrong)], []);
+});
+
+test('a menu whose descriptions the page says is sent them, and no other menu is', () => {
+  const w = menus.wire(menus.plains());
+  for (const t of menus.TREES) { if (!t.root.flat) continue; const has = JSON.stringify(w[t.root.handle.toLowerCase()].s).includes('"a":'); assert.strictEqual(has, !!t.root.tips, t.root.handle); }
+  // where the page reads `.about` of a menu's choice, that menu is one of tips
+  for (const line of PAGE.split('\n')) for (const m of line.matchAll(/menuChoices\('([A-Za-z]+)'\)(?:\.filter\([^]*?\))?\.map\((\w+) => ([^]{0,900})/g)) if (new RegExp('\\b' + m[2] + '\\.about\\b').test(m[3].split('menuChoices(')[0])) assert.ok(menus.TREES.find(t => t.root.handle === m[1]).root.tips, m[1] + ' says a description it is not sent');
+});
+
+test('what the page is sent of a menu opens again to what the ledger said of it', () => {
+  const full = menus.plains(), w = menus.wire(full), r = reader({ tree: w });
+  assert.ok(w.newnotemenu.kids && !w.newnotemenu.s, 'the bar is no longer sent whole');
+  for (const t of menus.TREES) { if (!t.root.flat) continue;
+    const a = full[t.root.handle.toLowerCase()], b = r.menuNode(t.root.handle), same = (x, y) => { assert.deepStrictEqual(y.kids.map(k => [k.key, k.name, k.cover]), x.kids.map(k => [k.key, k.name, k.cover || x.cover]), t.root.handle); x.kids.forEach((k, i) => same(k, y.kids[i])); };
+    assert.strictEqual(b.name, a.name); same(a, b); }
+  // one placed since is not sent, and one taken out of a menu of names is sent aside, so what is in that state keeps its name
+  const tree = JSON.parse(JSON.stringify(full)); tree.checkoutstates.off = tree.checkoutstates.kids.splice(0, 1); tree.checkoutstates.kids.push({ k: '', id: 9, handle: 'Else', name: 'Else', cover: '', about: '', kids: [] });
+  const s = reader({ tree: menus.wire(tree) }), first = full.checkoutstates.kids[0];
+  assert.ok(!s.menuChoices('CheckoutStates').some(e => e.name === 'Else' || e.key === first.key));
+  assert.strictEqual(s.menuNode('CheckoutStates').off[0].name, first.name);
+});
+
 test('each entry is placed under the one above it at the place it stands in, a user of the ledger among them counted too', () => {
   const { users, place } = menus.treeSpec(), under = h => users.find(u => u.handle === h).under[0];
-  assert.deepStrictEqual(users.find(u => u.handle === 'NewNoteMenu').under, [['NewIdea', 1], ['Menus', 1]]);      // the bar belongs to the New Note window, and stands among the menus
+  assert.deepStrictEqual(users.find(u => u.handle === 'NewNoteMenu').under, [['NewIdea', 1], ['NotesMenus', 1]]);      // the bar belongs to the New Note window, and stands among the menus
   assert.deepStrictEqual([under('NewNoteAdd'), under('NewNoteReply'), under('NewNoteWho')], [['NewNoteMenu', 1], ['NewNoteMenu', 2], ['NewNoteMenu', 3]]);
   assert.deepStrictEqual(under('NewNoteAIReplies'), ['NewNoteReply', 2]);            // after the forms, which the ledger already holds
   assert.ok(place.some(p => p[0] === 'NewNoteReply' && p[1] === 'PostType' && p[2] === 1));
@@ -146,8 +193,8 @@ test('a tree whose root is on the ledger with nothing under it is answered as th
 
 // the page's side: the three small functions of page/start.js that read a tree, tried as they are written there
 const start = fs.readFileSync(path.join(__dirname, 'page', 'start.js'), 'utf8');
-const lines = ['let treeFrom = null, treeAt = new Map();', 'const menuNode = key => {', 'const menuKids = key =>', 'const menuChoices = list =>', 'const menuHolds = (n, key) =>'].map(head => { const i = start.indexOf(head); assert.ok(i >= 0, 'not in page/start.js: ' + head);
-  const end = head === 'const menuNode = key => {' ? start.indexOf('\n  };\n', i) + 6 : start.indexOf('\n', i) + 1; return start.slice(i, end); });
+const lines = ['let treeFrom = null, treeAt = new Map();', 'const menuOpen = (k, t) => {', 'const menuNode = key => {', 'const menuKids = key =>', 'const menuChoices = list =>', 'const menuHolds = (n, key) =>'].map(head => { const i = start.indexOf(head); assert.ok(i >= 0, 'not in page/start.js: ' + head);
+  const end = head === 'const menuOpen = (k, t) => {' ? start.indexOf(' };\n  const menuNode', i) + 4 : head === 'const menuNode = key => {' ? start.indexOf('\n  };\n', i) + 6 : start.indexOf('\n', i) + 1; return start.slice(i, end); });
 const reader = new Function('LEDGER', lines.join('') + '\nreturn { menuNode, menuKids, menuChoices, menuHolds, set: l => { LEDGER = l; } };');
 
 test('the page reads the choices of a menu with their keys, in the ledger\'s order, and leaves out one that has none', () => {
@@ -170,7 +217,7 @@ test('the page finds an entry by the handle it was born with, and what stands un
 test('when the ledger is read again the page reads the trees again, and a page with no trees draws none', () => {
   const r = reader({ tree: menus.plains() }), again = JSON.parse(JSON.stringify(menus.plains()));
   again.newnotemenu.kids.reverse(); again.newnotemenu.kids[0].name = 'Readers';
-  assert.strictEqual(r.menuNode('NewNoteWho').name, 'Who can read this post');
+  assert.strictEqual(r.menuNode('NewNoteWho').name, 'Who can read this note');
   r.set({ tree: again });
   assert.deepStrictEqual(r.menuKids('NewNoteMenu').map(e => e.k), ['newnotewho', 'newnotereply', 'newnoteadd']);
   assert.strictEqual(r.menuNode('NewNoteWho').name, 'Readers');

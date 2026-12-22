@@ -42,107 +42,159 @@ const MENUS = [
    was born with or by its id: it is placed there, once. A placement the ledger ever held is not made again, and a user
    it ever held is not written again, so every change made on the ledger since stands. */
 const T = (handle, name, cover, bio, kids = []) => ({ handle, name, cover, bio, kids });
-/* A menu of one level: a row of tabs, the choices of a filter, the orders a list can stand in.
-     M(handle, name, cover, description, [entries])
-   An entry is [key, name, description]: a user this file writes, born with the menu's handle and the entry's own words
-   after it (@ReservationsOrderByCheckIn), wearing the menu's icon. Or [key, '@Handle']: a user the ledger already holds,
-   by the handle it was born with, placed there. `key` is what the code calls the choice (the value a filter sends, the
-   name of a tab): the page reads it with the entry (menuChoices, page/start.js) and decides by it, so it never reads a
-   handle or a name to know what to do. A user somebody places under the menu on the ledger has no key, and is left out
-   where a press on it could mean nothing. */
+/* A menu of one level: a row of tabs, the choices of a filter, the orders a list can stand in, the columns of a table, the
+   names of the states a thing can be in.
+     M(handle, name, cover, description, [entries], { kind, names, tips })
+   An entry is [key, name, description, { cover, kids, step }]: a user this file writes, born with the menu's handle and the
+   entry's own words after it (@ReservationsOrderByCheckIn), wearing the menu's icon unless it has a `cover` of its own. Or
+   [key, '@Handle']: a user the ledger already holds, by the handle it was born with, placed there. `key` is what the code
+   calls the choice (the value a filter sends, the name of a tab): the page reads it with the entry (menuChoices,
+   page/start.js) and decides by it, so it never reads a handle or a name to know what to do. A user somebody places under
+   the menu on the ledger has no key, and is left out where a press on it could mean nothing.
+     kids    entries under the entry, a level further, each with a key of its own
+     step    the entry is a step told in a sentence: its handle takes this number, not the sentence's words
+     kind    what the entries are, for the description of one that has none: tabs, filters, choices, columns, facts, states,
+             names, actions, steps
+     names   its entries are also looked up one by one, to name a state or a kind (menuSay): one taken out of the list on the
+             ledger leaves the menu, and what is still in that state keeps its name
+     tips    the page says each entry's description too (its first line), so it is sent the page */
 const pascal = words => String(words).replace(/['\u2019]/g, '').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('');
-const M = (handle, name, cover, bio, entries) => ({ handle, name, cover, bio, kids: entries.map(([key, said, about]) => String(said).startsWith('@') ? { at: said.slice(1), key }
-  : { handle: (handle + pascal(said)).slice(0, 55), name: said, cover, bio: about || '', kids: [], key }) });
-// Where every menu stands, so that all of them are found in one place: @Menus, under @Legend beside @Interface. Each
-// tree and each menu of one level is placed under it, in the order of this file.
+const KIND = { tabs: 'A tab of', filters: 'A filter of', columns: 'A column of', facts: 'A line of', states: 'A state in', names: 'A name in', actions: 'An entry of', steps: 'A step of' };
+const M = (handle, name, cover, bio, entries, { kind = 'choices', names = false, tips = false } = {}) => {
+  const taken = new Set([low(handle)]);
+  const born = (said, key, more) => { const own = (handle + (more.step ? 'Step' + more.step : pascal(said))).slice(0, 55); let h = own; for (let n = 0; taken.has(low(h)); n++) h = own.slice(0, 40) + (n ? n + 1 : pascal(key) || 'Other'); taken.add(low(h)); return h; };
+  const node = ([key, said, about = '', more = {}]) => String(said).startsWith('@') ? { at: String(said).slice(1), key }
+    : { handle: born(said, key, more), name: said, cover: more.cover || cover, bio: about || (KIND[kind] || 'A choice of') + ' “' + name + '”, a menu of the site.', plainly: !about, kids: (more.kids || []).map(node), key };
+  return { handle, name, cover, bio, kids: entries.map(node), flat: true, names, tips };
+};
+const low = h => String(h).toLowerCase();
+// Where every menu stands, so that all of them are found in one place: @Menus, under @Legend beside @Interface. Under it
+// stands one group for each app (@ReservationsMenus), and under the group the app's menus, in the order of these files.
+// A group is for finding them: the page never draws it.
 const HOME = { handle: 'Menus', name: 'Menus', cover: 'far fa-list-tree', under: [['Legend', null]],
   bio: 'Every menu of the site that is a tree of sources: its bars, its tabs, the choices of its filters and the orders its lists stand in. A menu says the names of the sources placed under it, in the order of its followers. Rename one, sort them, take one out or place another, and the menu follows.' };
-const TREES = [
+// An app's own menus are in its own file, apps/<the app's id>.menus.js. What stands here belongs to several apps or to none.
+// A string or a number among them is a menu the ledger held before this file did: it is placed in its group, and what it
+// holds is read by whoever draws it.
+const own = id => require('./apps/' + id + '.menus')(M);
+const GROUPS = [
+  ['Notes', [
   // The bar of the New Note window (page/writing.js): the plus, Reply, and who reads the note. Every name below is what
-  // the bar said on 21 December 2026, word for word, so nothing changes on screen the day the ledger takes them over.
-  { under: [['NewIdea', 1]], root: T('NewNoteMenu', 'New Note Menu', 'far fa-bars-staggered',
+  // the bar said on 21 December 2026, word for word, but four that said post or user and say note or source since the next
+  // day (Shervin, 22 December 2026: "Yes"; RENAMES, below).
+  { ...T('NewNoteMenu', 'New Note Menu', 'far fa-bars-staggered',
     'The bar of the New Note window: what is added to a note, the replies it asks for, and who can read it. Its entries stand in the order of its followers, and each opens the entries placed under it.', [
-      T('NewNoteAdd', 'Add to your post', 'far fa-plus', 'What can be added to a note: an upload, a link to a source or to another note, an emoji.', [
+      T('NewNoteAdd', 'Add to your note', 'far fa-plus', 'What can be added to a note: an upload, a link to a source or to another note, an emoji.', [
         T('NewNoteUpload', 'Upload', 'far fa-cloud-plus fa-sharp', 'A photo or a video from this device, kept as a file and shown where the note references it.'),
-        T('NewNoteToSource', 'To a user', 'far fa-at', 'A link from the note to a source. It opens the kinds of link there are, each with the mark that writes it.', ['Mentions']),
-        T('NewNoteToNote', 'To a post', 'far fa-hashtag', 'A link from the note to another note. It opens the kinds of link there are, each with the mark that writes it.', ['Ideas']),
+        T('NewNoteToSource', 'To a source', 'far fa-at', 'A link from the note to a source. It opens the kinds of link there are, each with the mark that writes it.', ['Mentions']),
+        T('NewNoteToNote', 'To a note', 'far fa-hashtag', 'A link from the note to another note. It opens the kinds of link there are, each with the mark that writes it.', ['Ideas']),
         T('NewNoteEmoji', 'Emoji', 'far fa-face-smile', 'An emoji, put where the caret is.'),
       ]),
       T('NewNoteReply', 'Reply', 'far fa-reply', 'The replies a note asks for: from people, through one of the forms, and from AI.', [
         'PostType',                                           // the list of forms, which the ledger names Human Replies
         T('NewNoteAIReplies', 'AI Replies', 'far fa-message-bot fa-sharp', 'The AI that can be asked to answer a note, each with its versions.', ['AIApps']),
       ]),
-      T('NewNoteWho', 'Who can read this post', 'far fa-eye', 'Who can read a note: everyone, its writer alone, or the members of one of the writer\'s teams.', [
+      T('NewNoteWho', 'Who can read this note', 'far fa-eye', 'Who can read a note: everyone, its writer alone, or the members of one of the writer\'s teams.', [
         T('NewNotePublic', 'Public', 'far fa-globe', 'Everyone can read it'),
         T('NewNoteJustMe', 'Just me', 'far fa-lock', 'Only you can read it'),
         'Workspaces',                                         // the Teams app: the teams of whoever writes the note
       ]),
-    ]) },
-
-  // ---- menus of one level, each a row of tabs, the choices of a filter or the orders of a list (21 December 2026) ----
-  // Every name is what the page said that day, word for word. The key is what the page's code calls the choice.
-  { root: M('ReservationsOrder', 'Order', 'far fa-arrow-down-wide-short', 'The orders the bookings of Reservations can be listed in.', [
-    ['', 'Coming up first', 'The stays that begin soonest stand first.'],
-    ['in', 'By check-in', 'The bookings stand in the order of the day each stay begins.'],
-    ['booked', 'Newest booked first', 'The bookings made most recently stand first.'],
-    ['price', 'Highest price first', 'The bookings that cost the most stand first.']]) },
-  { root: M('ReservationsQuick', 'Reservations quick views', 'far fa-calendar-day', 'The quick views above the bookings of Reservations: one press narrows them to a day.', [
-    ['in-today', 'Today\'s check-ins', 'The stays that begin today.'],
-    ['in-tomorrow', 'Tomorrow\'s check-ins', 'The stays that begin tomorrow.'],
-    ['out-today', 'Today\'s check-outs', 'The stays that end today.'],
-    ['staying', 'Staying today', 'The guests who are staying today.'],
-    ['all', 'All dates', 'Every booking, whatever its dates.']]) },
-  { root: M('RatingsTabs', 'Ratings tabs', 'far fa-star', 'The tabs of the ratings guests left: what each one shows of them.', [
-    ['ratings', 'Ratings', 'Every rating, the latest first.'],
-    ['listings', '@Listings'],
-    ['patterns', 'Patterns', 'What the ratings find lacking again and again, with the tasks suggested for it.'],
-    ['connections', '@PMSConnections'],
-    ['channels', 'Channels', 'The ratings by the channel they came through.']]) },
-  { root: M('PayrollTabs', 'Payroll tabs', 'far fa-money-check-dollar', 'The tabs of Payroll: whose payroll is shown, and what it is made of.', [
-    ['mine', 'My payroll', 'What you are paid for each period: your hours, your tasks and your reimbursements.'],
-    ['payroll', 'Team payroll', 'What every member of the team is paid for each period.'],
-    ['team', 'Team members', 'The members of the team, each with their rate and what they are paid besides it.'],
-    ['tasks', 'Tasks', 'The tasks the payroll counts.']]) },
-  { root: M('GenieAITabs', 'Genie AI tabs', 'far fa-wand-magic-sparkles', 'The tabs of Genie AI.', [
-    ['chat', 'Chat', 'Ask Genie AI about your properties and your guests.'],
-    ['waiting', 'Waiting for you', 'The answers Genie AI wrote for guests and set aside for you to read before they are sent.'],
-    ['how', 'How it works', 'How Genie AI answers a guest, and what it reads to do so.']]) },
-  { root: M('ChannelsOrder', 'Order', 'far fa-arrow-down-wide-short', 'The orders the listings of Channels can stand in.', [
-    ['', 'By name', 'The listings stand by their names.'],
-    ['few', 'Fewest live channels first', 'The listings that are live on the fewest channels stand first.'],
-    ['many', 'Most live channels first', 'The listings that are live on the most channels stand first.'],
-    ['need', 'Most needing attention first', 'The listings with the most channels that need attention stand first.']]) },
-  // (each group of the App Store says the first line of its description under its name, as the page said it that day)
-  { root: M('AppStoreGroups', 'App Store groups', 'far fa-layer-group', 'The groups the apps of the App Store stand in, by how far each one is.', [
-    ['live', 'Live', 'Working here now.'],
-    ['ready', 'Ready to build', 'They read what the ledger already holds.'],
-    ['waiting', 'Waiting', 'Each one names the piece it waits for.'],
-    ['retire', 'To retire', 'Replaced by how this platform works.']]) },
-  { root: M('LicensesTabs', 'Licenses tabs', 'far fa-id-card', 'The tabs of Licenses: by listing, or by who holds the license.', [
-    ['listings', '@Listings'],
-    ['holders', 'License holders', 'Everyone who holds a license, each with the listings it covers.']]) },
-  { root: M('LicensesShow', 'Licenses filters', 'far fa-filter', 'What the listings of Licenses can be narrowed to, by how each one\'s license stands.', [
-    ['', 'Every listing', 'Every listing, whatever its license.'],
-    ['none', 'No license', 'The listings that need a license and have none.'],
-    ['soon', 'Expires soon', 'The listings whose license expires soon.'],
-    ['expired', 'Expired', 'The listings whose license has expired.'],
-    ['unseen', 'Not shown live', 'The listings whose license is not shown on a channel where they are live.'],
-    ['exempt', 'License exempt', 'The listings that need no license.'],
-    ['unread', 'Not read', 'The listings whose license could not be read.'],
-    ['required', 'License Required', 'The listings that need a license.'],
-    ['set', 'License Set', 'The listings that have a license.']]) },
-  { root: M('SortFollowersBy', 'Put them all in one order', 'far fa-arrow-down-a-z', 'The orders the followers of a source can all be put in at once, in the window that sorts them.', [
-    ['recent', 'Most recent', 'The ones placed most recently stand first.'],
-    ['name', 'Name', 'By their names, from A to Z.'],
-    ['handle', 'Handle', 'By their handles, from A to Z.']]) },
-];
+    ]), under: [['NewIdea', 1]] },
+    M('EmojiGroups', 'Groups of emoji', 'far fa-face-smile',
+      'The groups of the emoji list, as Unicode names them, each with the icon that stands for it.', [
+      ['Smileys & Emotion', 'Smileys & Emotion', '', { cover: 'far fa-face-smile' }], ['People & Body', 'People & Body', '', { cover: 'far fa-hand' }],
+      ['Animals & Nature', 'Animals & Nature', '', { cover: 'far fa-paw' }], ['Food & Drink', 'Food & Drink', '', { cover: 'far fa-burger' }],
+      ['Travel & Places', 'Travel & Places', '', { cover: 'far fa-plane' }], ['Activities', 'Activities', '', { cover: 'far fa-futbol' }],
+      ['Objects', 'Objects', '', { cover: 'far fa-lightbulb' }], ['Symbols', 'Symbols', '', { cover: 'far fa-heart' }],
+      ['Flags', 'Flags', '', { cover: 'far fa-flag' }]], { kind: 'names', names: true })]],
+  ['Sources', [
+    M('CoverKinds', 'Kinds of cover', 'far fa-image-portrait',
+      'What the cover of a source can be chosen from.', [['emoji', '😀 Emoji'], ['icon', '🦄 Icon'], ['upload', '@FileUpload']], { kind: 'choices' }),
+    M('MergeKeeps', 'What the merged source keeps', 'far fa-code-merge',
+      'The details chosen between when two sources are merged, where they differ.', [
+      ['name', 'Name'], ['handle', 'Handle'], ['cover', 'Picture'], ['bio', 'Description']]),
+    M('SortFollowersBy', 'Put them all in one order', 'far fa-arrow-down-a-z',
+      'The orders the followers of a source can all be put in at once, in the window that sorts them.', [
+      ['recent', 'Most recent', 'The ones placed most recently stand first.'],
+      ['name', 'Name', 'By their names, from A to Z.'],
+      ['handle', 'Handle', 'By their handles, from A to Z.']]),
+    M('MassEditorAsks', 'What the Mass editor asks for', 'far fa-square-check',
+      'What a change to many sources or notes at once asks for. The first line of each one\'s description stands in its box.', [
+      ['user', 'Handle', '@handle of the source'],
+      ['text', 'Text', 'The text to add'],
+      ['find', 'Find', 'The text to look for'],
+      ['with', 'Replace with', 'What to put in its place'],
+      ['cover', '@usercover']], { kind: 'facts', names: true, tips: true }),
+    M('SearchGuide', 'How to search', 'far fa-magnifying-glass',
+      'The guide under the search box, in parts, each with its examples. The first line of an example\'s description says what it finds.', [
+      ['words', 'Words', '', { kids: [
+        ['every', 'Every word', 'Every word must be there, in any order.'],
+        ['quotes', 'Exact words', 'In quotes: these exact words, side by side.'],
+        ['minus', 'Left out', 'A minus leaves out whatever holds that word. It works on quotes too: <code>-"two words"</code>.']] }],
+      ['kinds', 'One kind only', '', { kids: [
+        ['at', 'People and sources', 'Starts with @: people and sources only.'],
+        ['hash', 'Notes', 'Starts with #: notes only.']] }],
+      ['inside', 'Inside a part of {}', 'A note is limited to some readers with a mark in front of a name. The same marks narrow a search to what belongs to that name.', { kids: [
+        ['all', 'All of them', 'Only what belongs to this source: the people under it, and the notes that reference it or that they wrote. Name several and all must hold.'],
+        ['any', 'Any of them', 'What belongs to any of them.'],
+        ['none', 'None of them', 'Leave out what belongs to it.'],
+        ['notall', 'Not all of them', 'Leave out only what belongs to all of them.'],
+        ['post', 'One note', 'Only the notes joined to this note: the ones it leads to, and the ones that reply to it or reference it.'],
+        ['posts', 'Several notes', 'With {}, {} and {} a note narrows a search as a source does: any, none, not all.']] }]], { kind: 'steps', tips: true })]],
+  ['First steps', [
+    M('FirstStepsList', 'The first steps', 'far fa-shoe-prints',
+      'What a new member is shown to do first. The first line of each one\'s description is said under it.', [
+      ['people', 'Follow three people', '{} followed so far. Their notes come into your Following.'],
+      ['tags', 'Follow a hashtag', 'A #hashtag is one note. Follow it and every note that references it comes into your Following.'],
+      ['ai', 'Connect an AI model', 'Follow one and add your own key. It then answers the notes where you reference it, in public, on your key.'],
+      ['photo', 'Add your photo', 'A real photo gets you followed far more often than an icon.'],
+      ['posts', 'Write your first note', 'Say who you are or what you are working on. Reference @handles and #hashtags as you write.']], { kind: 'steps', tips: true })]],
+  ['Listings', own(3900242)], ['People', own(5699101)], ['Reservations', own(3900264)], ['Reviews', own(3900252)], ['Channels', own(5709957)],
+  ['Messages', own(3541686)], ['Tasks', own(3897375)], ['Calendar', ['CalendarViews', 'CalendarShow', 'CalendarSettings', 'CalendarKinds']], ['Teams', own(5734145)],
+  ['Payroll', own(7687070)], ['Task Mapper', own(7691979)], ['Licenses', own(7676676)], ['Genie Billing', own(5733853)], ['Genie AI', own(7704294)],
+  ['All Models', own(3895802)], ['AI Settings', own(3895805)], ['Context', own(7694814)], ['Connectors', own(3900164)], ['Credentials', own(5840354)],
+  ['My Data', own(7663199)], ['Forms', own(6016312)], ['Agreements', own(7660434)], ['Share Results', own(7694844)], ['Duplicate Contacts', own(7704966)],
+  ['About', own(3895523)], ['History', own(3445693)], ['Mench for Chrome', own(7722704)], ['Background View', own(6172865)], ['Loops', ['LoopViewKinds']],
+  ['Apps', [
+    M('AppStoreGroups', 'App Store groups', 'far fa-layer-group',
+      'The groups the apps of the App Store stand in, by how far each one is.', [
+      ['live', 'Live', 'Working here now.'],
+      ['ready', 'Ready to build', 'They read what the ledger already holds.'],
+      ['waiting', 'Waiting', 'Each one names the piece it waits for.'],
+      ['retire', 'To retire', 'Replaced by how this platform works.']], { tips: true })]],
+  ['Sites', [
+    M('SiteMenuParts', 'Parts of a site\'s menu', 'far fa-bars',
+      'The groups a site\'s Default Left Menu is set in.', [
+      ['apps', 'In the menu'], ['appsadd', 'Apps to add'], ['widgets', 'Widgets shown'], ['widgetsadd', 'Widgets to add']], { kind: 'names', names: true }),
+    'LeftMenu', 'LeftMenuWidgets', 14980]],                    // (14980 is @Dropdowns: the menus on a source, a note and a link, which manage.js reads)
+  ['Dates', [
+    M('Months', 'Months', 'far fa-calendar',
+      'The twelve months, as a short date says them.', [
+      ['1', 'Jan'], ['2', 'Feb'], ['3', 'Mar'], ['4', 'Apr'], ['5', 'May'], ['6', 'Jun'], ['7', 'Jul'], ['8', 'Aug'], ['9', 'Sep'], ['10', 'Oct'],
+      ['11', 'Nov'], ['12', 'Dec']], { kind: 'names', names: true }),
+    M('DaysOfTheWeek', 'Days of the week', 'far fa-calendar-week',
+      'The days of the week, as something that comes back every week says them.', [
+      ['0', 'Sundays'], ['1', 'Mondays'], ['2', 'Tuesdays'], ['3', 'Wednesdays'], ['4', 'Thursdays'], ['5', 'Fridays'], ['6', 'Saturdays']], { kind: 'names', names: true }),
+    M('DaysInShort', 'Days in short', 'far fa-calendar-week',
+      'The days of the week in three letters.', [
+      ['0', 'Sun'], ['1', 'Mon'], ['2', 'Tue'], ['3', 'Wed'], ['4', 'Thu'], ['5', 'Fri'], ['6', 'Sat']], { kind: 'names', names: true })]],
+].map(([app, menus]) => ({ handle: pascal(app) + 'Menus', name: app + ' menus', cover: 'far fa-list-tree', menus,
+  bio: 'Every menu, filter, column and name that ' + app + ' shows as a list of sources. Each says the names of the sources under it, in the order of its followers.' }));
+const TREES = GROUPS.flatMap(g => g.menus.filter(m => typeof m === 'object').map(root => ({ root, group: g.handle, under: root.under || [] })));
+// The eleven menus of 21 December stood under @Menus themselves; each stands in its app's group since the next day, when
+// there were more than a hundred. registry.move takes the first link back once the second is there.
+const MOVES = ['NewNoteMenu', 'ReservationsOrder', 'ReservationsQuick', 'RatingsTabs', 'PayrollTabs', 'GenieAITabs', 'ChannelsOrder', 'AppStoreGroups', 'LicensesTabs', 'LicensesShow', 'SortFollowersBy']
+  .map(h => [HOME.handle, TREES.find(t => t.root.handle === h).group, [h], 'Shervin']);
+// Four entries of the New Note bar said post and user. Shervin, 22 December 2026, 1:07 am, of the four names proposed to him
+// the day before: "Yes". [the user, its name before, its name now, who asked] (registry.rename)
+const RENAMES = [['NewNoteAdd', 'Add to your post', 'Add to your note', 'Shervin'], ['NewNoteToSource', 'To a user', 'To a source', 'Shervin'], ['NewNoteToNote', 'To a post', 'To a note', 'Shervin'],
+  ['NewNoteWho', 'Who can read this post', 'Who can read this note', 'Shervin']];
 // Lists the page reads its own way, so the tree stops at them: a list of the ledger that is long, or that differs from
 // one member to the next (their own teams). Each a handle as it was born. A user of the ledger that is a choice of a menu
 // of one level (@Listings among the tabs of the ratings) is one too: what stands under it is no part of the menu.
 const STOPS = ['PostType', 'AIApps', 'Mentions', 'Ideas', 'Workspaces'];
 const DEPTH = 3, WIDE = 60;                                  // how far under a root the ledger is read, and how many entries of one list at the most
 
-const low = h => String(h).toLowerCase();
 // an entry that is a user the ledger already holds: 'Handle' or 12345, or { at: 'Handle', key } where the code has a name for the choice
 const held = k => typeof k === 'string' || typeof k === 'number' ? k : k && k.at !== undefined ? k.at : null;
 const mine = k => !!k && typeof k === 'object' && k.at === undefined;      // a user this file writes
@@ -150,20 +202,27 @@ const walk = (node, fn, up = null, at = 1) => { fn(node, up, at); (node.kids || 
 // every user the trees write, and every placement they make of a user the ledger already holds
 function treeSpec() {
   const users = [{ handle: HOME.handle, name: HOME.name, cover: HOME.cover, bio: HOME.bio, under: HOME.under }], place = [];
-  TREES.forEach((t, i) => {
+  GROUPS.forEach((g, i) => {
+    users.push({ handle: g.handle, name: g.name, cover: g.cover, bio: g.bio, under: [[HOME.handle, i + 1]] });
+    g.menus.forEach((m, at) => { if (typeof m !== 'object') place.push([g.handle, m, at + 1, null]); });
+  });
+  for (const t of TREES) {
+    const g = GROUPS.find(x => x.handle === t.group), spot = g.menus.indexOf(t.root) + 1;
     walk(t.root, (n, up, at) => {
-      users.push({ handle: n.handle, name: n.name, cover: n.cover, bio: n.bio, under: up ? [[up.handle, at]] : [...(t.under || []), [HOME.handle, i + 1]] });
+      users.push({ handle: n.handle, name: n.name, cover: n.cover, bio: n.bio, under: up ? [[up.handle, at]] : [...t.under, [t.group, spot]] });
       n.kids.forEach((k, j) => { if (!mine(k)) place.push([n.handle, held(k), j + 1, null]); });
     });
-    place.push([HOME.handle, t.root.handle, i + 1, null]);  // (a tree the ledger held before @Menus was there is placed under it too)
-  });
+    place.push([t.group, t.root.handle, spot, null]);        // (a menu the ledger held before its group was there is placed in it too)
+  }
   return { users, place };
 }
 const spec = () => { const t = treeSpec(); return { users: t.users, place: [...MENUS.flatMap(([app, items]) => items.map((h, i) => [app, h, i + 1, null])), ...t.place] }; };
-// the handles a tree names: its own users, and the users of the ledger it places under them
 // every list the read stops at, by the handle it was born with in lower case
 const stops = () => { const out = new Set(STOPS.map(low)); for (const t of TREES) walk(t.root, n => { for (const k of n.kids) if (k && typeof k === 'object' && k.at !== undefined && typeof k.at === 'string') out.add(low(k.at)); }); return [...out]; };
+// the handles a tree names: its own users, and the users of the ledger it places under them
 const named = () => { const out = new Set(STOPS.map(low)); for (const t of TREES) walk(t.root, n => { out.add(low(n.handle)); for (const k of n.kids) if (typeof held(k) === 'string') out.add(low(held(k))); }); return [...out]; };
+// the entries the trees write, without the menus themselves: what a search leaves out for whoever only looks for a source
+const entries = () => { const out = []; for (const t of TREES) walk(t.root, (n, up) => { if (up) out.push(n.handle); }); return out; };
 // what the code calls an entry of a menu: { the menu's handle as it was born, in lower case: { the entry's: its key } }
 const KEYS = () => { const out = {}; for (const t of TREES) walk(t.root, n => { for (const k of n.kids) if (k && typeof k === 'object' && k.key !== undefined) (out[low(n.handle)] || (out[low(n.handle)] = {}))[low(mine(k) ? k.handle : k.at)] = k.key; }); return out; };
 
@@ -179,7 +238,8 @@ const plain = (n, known = new Map()) => {
 };
 
 /* The trees as the ledger holds them now: { <the root's handle as it was born, in lower case>: node }.
-     node = { k, id, handle, name, cover, about, kids }
+     node = { k, id, handle, name, cover, about, kids }, and `off` where the menu is one of names: its entries that are not
+     in it now, so what is still in that state is named
    `k` is the handle the user was born with, in lower case, where this file names it (so the code knows what the entry
    does whatever it is called today), and '' for a user somebody placed there on the ledger. One read for all of them.
      q         asks the database
@@ -213,12 +273,45 @@ async function tree(q, { idsOf, include, order }) {
     up.kids.push(n);
   }
   let known = null;                                          // what the ledger says of the users a tree places, read only where a tree is not on the ledger yet
+  const off = [];
   for (const t of TREES) {
     const key = low(t.root.handle), id = Number(ids[key]) || 0, on = id ? at.get(String(id)) : null;
-    if (on && on.kids.length) { out[key] = on; continue; }
+    if (on && on.kids.length) {
+      out[key] = on;
+      if (t.root.names) { on.off = []; for (const k of t.root.kids) { const h = low(mine(k) ? k.handle : k.at); if (!on.kids.some(x => x.k === h)) off.push([on, k, Number(ids[h]) || 0]); } }
+      continue;
+    }
     if (!known) { known = new Map(); const there = Object.entries(ids).filter(([, v]) => Number(v) > 0);
       for (const r of there.length ? await q(`SELECT id, handle, name, cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.users WHERE id = ANY($1::bigint[])`, [there.map(([, v]) => Number(v))]) : []) known.set(keyOf.get(Number(r.id)), r); }
     out[key] = plain(t.root, known);
+  }
+  if (off.length) {
+    const is = new Map(), look = off.map(x => x[2]).filter(Boolean);
+    for (const r of look.length ? await q(`SELECT id, handle, name, cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.users WHERE id = ANY($1::bigint[])`, [look]) : []) is.set(Number(r.id), r);
+    for (const [on, k, id] of off) { const p = plain(k), r = is.get(id); on.off.push(r ? { ...p, id, handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', kids: [] } : { ...p, kids: [] }); }
+  }
+  return out;
+}
+
+/* What the page is sent of them. A bar (T) goes as it is. A menu of one level goes in as few words as say it, since every
+   page carries every menu: { h: its handle, n: its name, c: its icon, s: [entries], o: [the ones not in it now] }, an entry
+   being [key, name] or [key, name, { c: an icon that is not the menu's, a: its description where the page says it, h: the
+   handle of a user the menu holds but did not write, s: what stands under it }]. A user somebody placed there has no key
+   and is not sent: the page has nothing to do with it. `menuNode` (page/start.js) opens it again. */
+function wire(trees) {
+  const out = {};
+  for (const t of TREES) {
+    const key = low(t.root.handle), n = trees[key]; if (!n) continue;
+    if (!t.root.flat) { out[key] = n; continue; }
+    const wrote = new Set(), auto = new Map(); walk(t.root, x => { wrote.add(low(x.handle)); if (x.plainly) auto.set(low(x.handle), x.bio); });      // (a description this file only put together from the menu's name is not said)
+    const entry = (e, cover) => { const more = {};
+      if (e.cover && e.cover !== cover) more.c = e.cover;
+      if (t.root.tips && e.about && e.about !== auto.get(e.k)) more.a = e.about;
+      if (!wrote.has(e.k) && e.handle) more.h = e.handle;
+      if (e.kids && e.kids.some(k => k.key !== undefined)) more.s = e.kids.filter(k => k.key !== undefined).map(k => entry(k, e.cover));
+      return Object.keys(more).length ? [e.key, e.name, more] : [e.key, e.name]; };
+    const o = (n.off || []).map(e => entry(e, n.cover));
+    out[key] = { h: n.handle, n: n.name, c: n.cover, s: n.kids.filter(k => k.key !== undefined).map(e => entry(e, n.cover)), ...(o.length ? { o } : {}) };
   }
   return out;
 }
@@ -226,4 +319,4 @@ async function tree(q, { idsOf, include, order }) {
 // every tree as this file has it: what the page is given where the ledger cannot be read
 const plains = () => Object.fromEntries(TREES.map(t => [low(t.root.handle), plain(t.root)]));
 
-module.exports = { MENUS, TREES, STOPS, HOME, spec, treeSpec, named, stops, tree, plain, plains, KEYS };
+module.exports = { M, MENUS, GROUPS, TREES, STOPS, HOME, MOVES, RENAMES, spec, treeSpec, named, stops, tree, wire, plain, plains, entries, KEYS };

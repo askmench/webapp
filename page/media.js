@@ -35,10 +35,10 @@
     let failed = '';
     for (let i = 0; i < list.length; i++) {
       const f = list[i], video = /^video\//.test(f.type), label = (list.length > 1 ? (i + 1) + ' of ' + list.length + ': ' : '') + (f.name || (video ? 'video' : 'photo'));
-      if (!/^(image|video)\//.test(f.type)) { failed = (f.name || Tx('SayThatFile', "That file")) + ' is not a photo or a video'; continue; }
+      if (!/^(image|video)\//.test(f.type)) { failed = Tx('SayIsNotAPhotoOrAVideo0dff', "{} is not a photo or a video", f.name || Tx('SayThatFile', "That file")); continue; }
       say(Tx('SayPreparing1gz1', "Preparing {}…", label));
       const blob = video ? f : await smaller(f);
-      if (blob.size > (video ? lim.video : lim.photo)) { failed = (f.name || Tx('SayThatFile', "That file")) + ' is too large: a ' + (video ? 'video' : 'photo') + ' can be up to ' + sizeOf(video ? lim.video : lim.photo); continue; }
+      if (blob.size > (video ? lim.video : lim.photo)) { failed = (video ? Tx('SayIsTooLargeAVideoCanBeUpTo9c8l', "{} is too large: a video can be up to {}", f.name || Tx('SayThatFile', "That file"), sizeOf(lim.video)) : Tx('SayIsTooLargeAPhotoCanBeUpTo4jhq', "{} is too large: a photo can be up to {}", f.name || Tx('SayThatFile', "That file"), sizeOf(lim.photo))); continue; }
       const r = await sendFile(blob, part => say(Tx('SaySendingOf3ese', "Sending {}: {}% of {}", label, (Math.round(part * 100)), sizeOf(blob.size))));
       if (!r.ok) { failed = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); continue; }
       if (!$('ta')) break;                                   // the reader left the page while it was on its way

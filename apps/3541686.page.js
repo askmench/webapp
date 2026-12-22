@@ -97,7 +97,7 @@
     if (chatState.group && !showAsks && src !== 'dm') { const rank = new Map(msgSide.groups.map((g, i) => [g.key, i])), gr = x => rank.has(x.t.group) ? rank.get(x.t.group) : 1e6; rows = rows.sort((x, y) => gr(x) - gr(y) || when(y) - when(x)); }
     else rows = rows.sort((x, y) => when(y) - when(x));
     const line = (href, av, many, name, last, group, ai) => '<li data-t="' + esc(String(last ? Date.parse(last.time) || 0 : 0)) + '"><a href="' + esc(href) + '"' + (at === href ? ' aria-current="page"' : '') + '><span class="chatav' + (many ? ' many' : '') + '">' + av + '</span><span class="chatmid"><b>' + name + (ai ? ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i>' : '') + '</b><small>'
-      + (last ? (last.by === ME.handle ? Hx('SayYou0yqt', "You:") + ' ' : group ? '@' + esc(last.by) + ': ' : '') + esc((last.text || (last.files ? 'A photo or a video' : '')).replace(/\s+/g, ' ').slice(0, 90)) : '') + '</small></span><span class="dim chatwhen">' + (last ? ago(last.time) : '') + '</span></a></li>';
+      + (last ? (last.by === ME.handle ? Hx('SayYou0yqt', "You:") + ' ' : group ? '@' + esc(last.by) + ': ' : '') + esc((last.text || (last.files ? Tx('SayAPhotoOrAVideo', "A photo or a video") : '')).replace(/\s+/g, ' ').slice(0, 90)) : '') + '</small></span><span class="dim chatwhen">' + (last ? ago(last.time) : '') + '</span></a></li>';
     let was = null;
     const html = rows.map(x => {
       let head = '';

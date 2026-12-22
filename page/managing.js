@@ -5,9 +5,7 @@
      edits and removes their own post. The server decides again when it is asked.
      History, which the ledger lists in every one of them and keeps for administrators, opens the ledger page on what the
      dropdown is about: every chain that names that user or that post, or the chain of that link, shown whole. */
-  const EXTRA = { post: ['reportPost', 'massEditor'], postLink: ['reportPost'], postUser: ['reportPost'], user: ['subscribe', 'mute', 'block', 'reportUser', 'sortFollowers', 'massEditor'], userLink: ['reportUser'] };      // not in the ledger's dropdown lists; each is a type of link the ledger has
-  const EXTRA_WORD = { reportPost: 'ReportPost', reportUser: 'ReportUser', subscribe: Tx('SaySubscribe', "Subscribe"), mute: Tx('SayMute', "Mute"), block: 'Block' };
-  const SAYS = { sortFollowers: Tx('SaySortFollowers', "Sort followers"), massEditor: Tx('SayMassEditor', "Mass editor") };      // entries of the code's own, with no user on the ledger
+  const TOGGLES = new Set(['subscribe', 'mute', 'block', 'reportUser', 'reportPost']);      // the entries that are a link of the member's own: on, or off
   const LACKS = { loginAs: 'user-secret', verifyWebsite: 'check', inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', linkValues: 'feather', mergeUsers: 'user', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', aiEdit: 'feather', aiSources: 'list-ul', addContext: 'plus', duplicate: 'plus', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
   const mayDo = (does, c) => does === 'copyHandle' ? !!c.user : does === 'copyHashtag' ? !!c.post : !!ME && (
     does === 'inviteLink' || does === 'downloadData' || does === 'verifyWebsite' ? !!c.user && !!c.own && !!c.page :      // on a member's own profile: their invite link, and their data
@@ -29,8 +27,8 @@
     : does === 'aiEdit' ? !!c.post && !!ME.aiApps && !ME.viaKey                       // AI Edit: a member who connected an AI app, on any post they can open (the server asks again)
     : does === 'reportPost' ? !!c.post && !c.mine : does === 'reportUser' ? !!c.user && !c.own
     : does === 'subscribe' || does === 'mute' || does === 'block' ? !!c.user && !c.own && !!c.rel : false);
-  const itemsOf = (kind, c) => { const m = (LEDGER.menus || {})[kind]; if (!m) return [];
-    return [...m.items, ...(EXTRA[kind] || []).map(does => ({ does, name: SAYS[does] || W(EXTRA_WORD[does]), cover: '', on: SAYS[does] ? undefined : !!(c.rel && c.rel[does]) }))].filter(i => mayDo(i.does, c)); };
+  const itemsOf = (kind, c) => { const m = (LEDGER.menus || {})[kind]; return !m ? [] : m.items.filter(i => mayDo(i.does, c)).map(i => TOGGLES.has(i.does) ? { ...i, on: !!(c.rel && c.rel[i.does]) } : i); };
+  const doName = does => { for (const m of Object.values(LEDGER.menus || {})) { const i = (m.items || []).find(x => x.does === does); if (i) return i.name; } return ''; };      // what the ledger calls an entry, whichever dropdown it stands in
   const dd = (kind, c) => {
     const m = (LEDGER.menus || {})[kind];
     if (!m || !itemsOf(kind, c).length) return '';

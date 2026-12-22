@@ -44,7 +44,7 @@
     selBar();
   }, true);
   // what a change asks for: the entries of @MassEditorAsks on the ledger (menus.js), each with what stands in its box
-  const askOf = k => { const e = menuEntry('MassEditorAsks', k) || { name: k, about: '' }; return [e.name, k === 'cover' ? Tx('', "An emoji, an icon such as far fa-user, or the https address of an image") : e.about || '']; };
+  const askOf = k => { const e = menuEntry('MassEditorAsks', k) || { name: k, about: '' }; return [e.name, k === 'cover' ? Tx('SayAnEmojiAnIconSuchAsFarFaUserOrTheHttpsAddres3cml', "An emoji, an icon such as far fa-user, or the https address of an image") : e.about || '']; };
   document.addEventListener('change', e => {
     if (e.target.id !== 'selact' || !e.target.value) return;
     const a = bulkOf().find(x => String(x.id) === e.target.value), count = sel.items.size;

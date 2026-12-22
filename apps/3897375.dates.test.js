@@ -19,7 +19,8 @@ test('the icon is drawn by the site and is a user on the ledger', () => {
 test('Start After comes before Due Date in a row and in its menu', () => {
   const row = page.slice(page.indexOf("+ '<div class=\"tinfo\">'"), page.indexOf("+ '</div></li>'"));
   assert.ok(row.indexOf('<span class="tsa"') > 0 && row.indexOf('<span class="tsa"') < row.indexOf('<span class="td"'), 'the start is not before the due date in a row');
-  const menu = page.slice(page.indexOf("t.set && ['start', pic('StartAfter'"));
-  assert.ok(menu.indexOf("['start'") < menu.indexOf("['due'"), 'the start is not before the due date in the menu');
+  const menu = require('../menus').plains().taskmenu.kids.map(e => e.key);      // the menu of a task is the ledger's (@TaskMenu), in the order it starts in
+  assert.ok(menu.indexOf('start') >= 0 && menu.indexOf('start') < menu.indexOf('due'), 'the start is not before the due date in the menu');
+  assert.ok(page.includes("menuChoices('TaskMenu')"), 'the menu of a task is not drawn from the ledger');
 });
 console.log(passed + ' task date tests passed');

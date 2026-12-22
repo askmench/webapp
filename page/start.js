@@ -43,13 +43,18 @@
   // on it does, whatever it is called today), and '' for a user somebody placed there on the ledger since. Nothing of a
   // menu is typed here: its names, its icons, its order and what it holds are the ledger's.
   let treeFrom = null, treeAt = new Map();                  // the entries of the trees by their `k`, found again when the ledger was read again
+  // (a menu of one level comes in as few words as say it, menus.js wire: { h, n, c, s: [[key, name, { c, a, h, s }]], o }; opened here into the same shape)
+  const menuOpen = (k, t) => { if (t.kids) return t;
+    const entry = ([key, name, m = {}], cover) => { const c = m.c || cover; return { k: '', key, id: 0, handle: m.h || '', name, cover: c, about: m.a || '', kids: (m.s || []).map(x => entry(x, c)) }; };
+    return { k, id: 0, handle: t.h, name: t.n, cover: t.c, about: '', kids: (t.s || []).map(e => entry(e, t.c)), off: (t.o || []).map(e => entry(e, t.c)) }; };
   const menuNode = key => {
-    if (treeFrom !== LEDGER.tree) { treeFrom = LEDGER.tree; treeAt = new Map(); const walk = n => { if (n.k && !treeAt.has(n.k)) treeAt.set(n.k, n); (n.kids || []).forEach(walk); }; Object.values(treeFrom || {}).forEach(walk); }
+    if (treeFrom !== LEDGER.tree) { treeFrom = LEDGER.tree; treeAt = new Map(); const walk = n => { if (n.k && !treeAt.has(n.k)) treeAt.set(n.k, n); (n.kids || []).forEach(walk); }; Object.entries(treeFrom || {}).forEach(([k, t]) => walk(menuOpen(k, t))); }
     return treeAt.get(String(key).toLowerCase()) || null;
   };
   const menuKids = key => (menuNode(key) || {}).kids || [];
-  // (a page the server of before a deploy sent, read by this script: it has no trees, so they are asked for once, now)
-  if (!LEDGER.tree) fetch('/api/legend', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(l => { if (l && l.tree && !LEDGER.tree) LEDGER = l; }).catch(() => {});
+  // (a page the server of before a deploy sent, read by this script: it has not every menu, so they are asked for once, now)
+  const menusWhole = l => !!(l && l.tree && l.tree.months);
+  if (!menusWhole(LEDGER)) fetch('/api/legend', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(l => { if (menusWhole(l) && !menusWhole(LEDGER)) LEDGER = l; }).catch(() => {});
   // The choices of a menu of one level (a row of tabs, the choices of a filter, the orders of a list), in the ledger's order:
   // each { key, name, cover, about, handle }. `key` is what this code calls the choice (menus.js says it once, where the
   // entry is declared), so the code decides by the key and says the name. A user somebody placed under the menu on the
@@ -110,7 +115,7 @@
   const get = async path => {
     const r = await fetch(path, { headers: asked({ accept: 'application/json' }) });
     if (r.status === 404) { if (heard) heard.push(path + ' 404'); return null; }
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The server did not answer');
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || Tx('SayTheServerDidNotAnswer', "The server did not answer"));
     const text = await r.text();
     if (heard) heard.push(path + ' ' + text);
     return JSON.parse(text);

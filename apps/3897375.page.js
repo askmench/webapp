@@ -245,7 +245,7 @@
       const ta = $('tadd');
       if (ta) { ta.value = tk.add.text; taskAddSync(true); if (tk.focusAdd) { ta.focus(); tk.focusAdd = false; } }
     };
-    return appHead('tasks', '<button type="button" class="btn small" data-tnew>' + icon('plus') + ' New task</button>') + tasksHtml(r);
+    return appHead('tasks', '<button type="button" class="btn small" data-tnew>' + icon('plus') + ' ' + Hx('SayNewTask', "New task") + '</button>') + tasksHtml(r);
   }
 
   // A task, opened in a window over the list: its address is the list's, with ?task= and its hashtag
@@ -288,8 +288,8 @@
   }
   const closeOnly = (tag, title, line) => '<div class="wrhead"><h2>' + icon('list-check') + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div><div class="tbody">' + empty(title, line) + '</div>';
   function taskPanel(t, tag) {
-    if (!t) return closeOnly(tag, '#' + tag + ' does not exist', Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The hashtag may have been renamed or removed."));
-    if (t.locked) return closeOnly(tag, '#' + t.hashtag + ' is private', Tx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people."));
+    if (!t) return closeOnly(tag, Tx('SayDoesNotExist966y', "#{} does not exist", tag), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The hashtag may have been renamed or removed."));
+    if (t.locked) return closeOnly(tag, Tx('SayIsPrivate75nz', "#{} is private", t.hashtag), Tx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people."));
     if (t.preparing) return closeOnly(tag, Tx('SayTasksAreBeingPrepared', "Tasks are being prepared"), Tx('SayTryAgainInAMinute2ogv', "Try again in a minute."));
     // the description leaves out a line that only names steps: the checklist below shows each of them (Shervin, 14 December 2026, 3:05 pm)
     const stepTags = new Set((t.steps || []).map(s => s.hashtag.toLowerCase())), onlySteps = line => { const w = String(line).trim().split(/\s+/).filter(Boolean); return w.length > 0 && w.every(x => stepTags.has(x.replace(/^[+\-!?:;.,|=_~^*]?#/, '').toLowerCase()) && /#/.test(x)); };
@@ -343,7 +343,7 @@
         + (s.task && s.due ? '<small class="' + (!on && s.state !== 'Cancelled' && taskGroup(s) === 'past' ? 'late' : 'dim') + '">' + esc(dueLabel(s.due)) + '</small>' : '')
         + stepBody(s) + (s.ask ? askForm(s, on) : '') + '</div></li>'; };
     const whenAgo = h => '<time class="dim" datetime="' + esc(h.time) + '" title="' + esc(new Date(h.time).toLocaleString()) + '">' + ago(h.time) + '</time>';
-    const did = h => h.what === 'created' ? 'wrote the task' : h.what === 'edited' ? 'changed the task' : h.what === 'comment' ? 'commented'
+    const did = h => h.what === 'created' ? Hx('SayWroteTheTask86o1', "wrote the task") : h.what === 'edited' ? Hx('SayChangedTheTask50xk', "changed the task") : h.what === 'comment' ? Hx('SayCommented5y4p', "commented")
       : h.what === 'state' ? Hx('SaySetItTo31po', "set it to {}", '<b>' + (esc(W(h.state))) + '</b>')
       : Hx('SaySet7fxi', "set") + ' <a href="/' + esc(h.step.hashtag) + '">' + esc(h.step.title || '#' + h.step.hashtag) + '</a> ' + Hx('SayTo8yns', "to {}", '<b>' + (esc(W(h.state))) + '</b>');
     // its steps: how far they are, each one, and a line that adds another
@@ -408,7 +408,7 @@
   const termSays = x => { const v = String(x.value || '').trim(), n = Number(v), h = String(x.handle || '').toLowerCase();
     if (/minutes$/.test(h) && n > 0) return n >= 60 ? Tx('SayMinHMin46q3', "{} min ({} h {} min)", n, Math.floor(n / 60), n % 60) : Tx('SayMin1ukc', "{} min", n);
     const cur = /payout(cad|usd)$/.exec(h); return cur && n >= 0 && v !== '' ? n.toLocaleString(undefined, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' ' + cur[1].toUpperCase() : v; };
-  const leftSay = n => (n === 1 ? Tx('SayOneOfItsStepsIsStillOpen', "One of its steps is still open") : n + ' of its steps are still open') + '. A task is finished after its steps';
+  const leftSay = n => (n === 1 ? Tx('SayOneOfItsStepsIsStillOpenATaskIsFinishedAfter6fup', "One of its steps is still open. A task is finished after its steps") : Tx('SayOfItsStepsAreStillOpenATaskIsFinishedAfterIt4wih', "{} of its steps are still open. A task is finished after its steps", n));
   // A step that asks something (photos, a choice, words), answered right in the checklist (Shervin, 14 December 2026, 3:15 pm:
   // the cleaner's guest review first, "photos are a must"). What the step asks comes with it from the server (s.ask); what
   // is chosen, written and sent waits here, by task and step, until it is sent, so the window can be drawn again meanwhile.

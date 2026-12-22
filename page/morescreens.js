@@ -12,13 +12,13 @@
     const who = u => u ? '<b>' + esc(u.name || u.handle) + '</b>' : Tx('SaySomeone', "Someone");
     const titled = c => c ? (c.closed ? '#' + esc(c.hashtag) : esc(c.title || '#' + c.hashtag)) : '';
     const line = x => {
-      const [ic, says, href] = x.kind === 'task' ? ['list-check', who(x.by) + ' gave you a task', urlOf('tasks') + '?task=' + encodeURIComponent(x.post.hashtag)]
-        : x.kind === 'message' ? ['comment', who(x.by) + ' sent you a message' + (x.more ? ' <span class="dim">' + Hx('SayAndMore9k2r', "and {} more", x.more) + '</span>' : ''), x.chat ? chatHref(x.chat) : '/' + x.post.hashtag]
-        : x.kind === 'reply' ? ['share', who(x.by) + ' replied to ' + (x.yours ? '<i>' + titled(x.yours) + '</i>' : 'your post'), '/' + x.post.hashtag]
-        : x.kind === 'follow' ? ['user', who(x.by) + ' followed you', '/@' + x.by.handle]
+      const [ic, says, href] = x.kind === 'task' ? ['list-check', Hx('SayGaveYouATask9cjh', "{} gave you a task", who(x.by)), urlOf('tasks') + '?task=' + encodeURIComponent(x.post.hashtag)]
+        : x.kind === 'message' ? ['comment', Hx('SaySentYouAMessage6f6g', "{} sent you a message", who(x.by)) + (x.more ? ' <span class="dim">' + Hx('SayAndMore9k2r', "and {} more", x.more) + '</span>' : ''), x.chat ? chatHref(x.chat) : '/' + x.post.hashtag]
+        : x.kind === 'reply' ? ['share', (x.yours ? Hx('SayRepliedTo102n', "{} replied to {}", who(x.by), '<i>' + titled(x.yours) + '</i>') : Hx('SayRepliedToYourNote4lq0', "{} replied to your note", who(x.by))), '/' + x.post.hashtag]
+        : x.kind === 'follow' ? ['user', Hx('SayFollowedYou044k', "{} followed you", who(x.by)), '/@' + x.by.handle]
         : x.kind === 'available' ? ['hand', (x.more ? Hx('SayTasksNobodyHasTakenYet3wa6', "{} tasks nobody has taken yet", x.more + 1) : Hx('SayANewTaskNobodyHasTakenYet', "A new task nobody has taken yet")) + (x.ws ? ' ' + Hx('SayIn2tg4', "in {}", '<b>' + esc(x.ws.name) + '</b>') : ''),
           x.more || !x.post ? urlOf('tasks') + '?' + (x.ws ? 'ws=' + encodeURIComponent(x.ws.handle) + '&' : '') + 'view=free' : urlOf('tasks') + '?task=' + encodeURIComponent(x.post.hashtag)]
-        : ['at', who(x.by) + ' mentioned you', '/' + x.post.hashtag];
+        : ['at', Hx('SayMentionedYou9hpm', "{} mentioned you", who(x.by)), '/' + x.post.hashtag];
       const quote = x.post && x.kind !== 'follow' ? '<span class="ntext">' + titled(x.post) + '</span>' : '';
       return '<li' + (x.fresh ? ' class="unread"' : '') + '><a href="' + esc(href) + '"><span class="nic">' + icon(ic) + '</span>' + (x.by ? avatar(x.by) : '')
         + '<span class="nmid"><span>' + says + '</span>' + quote + '</span><span class="dim nwhen">' + (x.at ? ago(x.at) : '') + '</span></a></li>';

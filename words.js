@@ -118,4 +118,17 @@ function saidNow(word, user) {
   return now && now !== born ? now : null;
 }
 
-module.exports = { NAME_MAX, oneLine, handleOf, calls, wrong, fix, parts, lastHead, sources, serverPart, want, saidNow, ROOT };
+// Texts the site no longer says, whose users leave the ledger. The words of the first eleven menus became the names of their
+// entries on 21 December 2026 (menus.js), and the forty-three texts they had been were left with nothing to say. Shervin,
+// 22 December 2026, 1:07 am, asked whether to take them off: "Yes". A text said again one day is written again (server.js,
+// seedWords), and is not taken off while the site says it.
+const GONE = ('SayAIReplies3jtu SayAddToYourPost SayAllDates SayByCheckIn4xbe SayByName SayChat SayComingUpFirst ' +
+  'SayEachOneNamesThePieceItWaitsFor15g5 SayEmoji SayEveryoneCanReadIt SayFewestLiveChannelsFirst ' +
+  'SayHighestPriceFirst SayHowItWorks SayJustMe SayLicenseHolders SayLicenseRequired3usd SayLicenseSet43f4 ' +
+  'SayMostLiveChannelsFirst SayMostNeedingAttentionFirst SayMostRecent SayMyPayroll SayNewestBookedFirst ' +
+  'SayNotShownLive SayOnlyYouCanReadIt SayOrder SayPatterns SayPublic SayPutThemAllInOneOrder SayReadyToBuild ' +
+  'SayReplacedByHowThisPlatformWorks9e3u SayReply SayStayingToday SayTeamMembers SayTeamPayroll ' +
+  'SayTheyReadWhatTheLedgerAlreadyHolds5jv4 SayToRetire SayTodaysCheckIns5mro SayTodaysCheckOuts20yu ' +
+  'SayTomorrowsCheckIns3ovx SayUpload SayWaitingForYou SayWhoCanReadThisPost SayWorkingHereNow25wt').split(' ');
+
+module.exports = { GONE, NAME_MAX, oneLine, handleOf, calls, wrong, fix, parts, lastHead, sources, serverPart, want, saidNow, ROOT };

@@ -114,9 +114,9 @@
   const pmsRunLine = (run, handle) => {
     const live = run.state === 'running', mark = live ? '<span class="pmsdot"></span>' : icon(run.state === 'done' ? 'check' : 'circle-xmark'), what = run.how ? Tx('SayUpdate', "Update") : Tx('SayImport', "Import");
     const text = run.what === 'import'
-      ? (live ? (run.how ? Tx('SayUpdating', "Updating") + (run.how === 'schedule' ? ' by itself' : '') : Tx('SayImporting', "Importing")) + ': ' + n(run.done) + ' of ' + n(run.of) + ' kinds, ' + n(run.requests) + ' requests, ' + n(run.chains) + ' chains written'
+      ? (live ? (run.how ? (run.how === 'schedule' ? Tx('SayUpdatingByItself', "Updating by itself") : Tx('SayUpdating', "Updating")) : Tx('SayImporting', "Importing")) + ': ' + Tx('SayOfKindsRequestsChainsWritten0a63', "{} of {} kinds, {} requests, {} chains written", n(run.done), n(run.of), n(run.requests), n(run.chains))
           + (run.again ? ' (taken up again after a restart)' : '') + (run.stopping ? ' ' + Tx('SayStoppingAfterThisPart5czz', "· stopping after this part…") : ' <button type="button" class="btn small line" data-pmsstop="' + esc(handle || '') + '">' + esc(W('PMSStop')) + '</button>')
-        : run.state === 'done' ? Tx('SayFinishedAfterRequests5i94', "{} finished {}: {} after {} requests.", what, pmsAgo(run.finished), (run.chains ? n(run.chains) + ' chains written' : 'nothing had changed, so nothing was written'), n(run.requests))
+        : run.state === 'done' ? Tx('SayFinishedAfterRequests5i94', "{} finished {}: {} after {} requests.", what, pmsAgo(run.finished), (run.chains ? Tx('SayChainsWritten810d', "{} chains written", n(run.chains)) : Tx('SayNothingHadChangedSoNothingWasWritten8v97', "nothing had changed, so nothing was written")), n(run.requests))
         : run.state === 'stopped' ? Tx('SayStoppedAfterChainsWhatItWroteStaysAndTheNext4eaj', "{} stopped {} after {} chains. What it wrote stays, and the next one goes on from there.", what, pmsAgo(run.finished), n(run.chains))
         : esc(run.error || Tx('SayTheImportStopped', "The import stopped")))
       : (live ? Tx('SayReadingOfKindsRequestsSoFar4hf4', "Reading: {} of {} kinds, {} requests so far", n(run.done), n(run.of), n(run.requests))
@@ -124,12 +124,12 @@
         : esc(run.error || Tx('SayThePreviewStopped', "The preview stopped")));
     return '<p class="pmsrun' + (run.state === 'failed' ? ' bad' : '') + '">' + mark + '<span>' + text + '</span></p>';
   };
-  const pmsCopy = r => r.name + ': preview\n' + r.kinds.map(k => k.name + ': ' + (k.state === 'read' ? (k.exact ? '' : 'at least ') + k.total + (k.note ? ' (' + k.note + ')' : '') : k.note || k.state)
+  const pmsCopy = r => r.name + ': ' + Tx('SayPreview962j', "preview") + '\n' + r.kinds.map(k => k.name + ': ' + (k.state === 'read' ? (k.exact ? k.total : Tx('SayAtLeast9gu3', "at least {}", k.total)) + (k.note ? ' (' + k.note + ')' : '') : k.note || k.state)
     + (k.est ? ' · would write about ' + k.est.users + ' users, ' + k.est.posts + ' posts, ' + k.est.links + ' links' + (pmsHeld(k.est.held, r) ? ' (' + pmsHeld(k.est.held, r) + ')' : '') : '')
     + (k.fields.length ? '\n  fields (of ' + k.sampled + ' read): ' + k.fields.map(f => f.path + ' ' + f.filled).join(', ') : '')).join('\n');
   // about what a kind would write: users, posts and links, as the import counts them
   // who holds what a run brings in, as its report names them: "@Site, @Company and @Member"
-  const pmsHolders = r => { const hs = ((r && r.holders) || []).map(h => h.handle ? '@' + h.handle : h.name).filter(Boolean); return hs.length > 1 ? hs.slice(0, -1).join(', ') + ' and ' + hs[hs.length - 1] : hs[0] || 'its holders'; };
+  const pmsHolders = r => { const hs = ((r && r.holders) || []).map(h => h.handle ? '@' + h.handle : h.name).filter(Boolean); return hs.length > 1 ? Tx('SayAnd8uyy', "{} and {}", hs.slice(0, -1).join(', '), hs[hs.length - 1]) : hs[0] || Tx('SayItsHolders41tr', "its holders"); };
   // how many links go to each of them: "43 each to …" when they are the same number, as they are for anything new
   const pmsHeld = (held, r) => { const hs = (r && r.holders) || [], ns = (held || []).slice(0, hs.length); if (!ns.some(Boolean)) return '';
     return ns.every(x => x === ns[0]) ? n(ns[0]) + (ns.length > 1 ? ' each' : '') + ' to ' + pmsHolders(r) : ns.map((x, i) => n(x) + ' to ' + (hs[i].handle ? '@' + hs[i].handle : hs[i].name)).join(', '); };
@@ -159,7 +159,7 @@
   // An import as far as it has come: each kind with what was read, written new, found already there, changed and left as it was.
   function pmsImportHtml(handle, r) {
     const live = r.run.state === 'running', sum = key => r.kinds.reduce((t, k) => t + (k[key] || 0), 0), t = r.totals;
-    const said = k => [k.made ? n(k.made) + ' new' + (k.posts && k.posts !== k.made ? ' (in ' + n(k.posts) + ' posts)' : '') : '', k.matched ? n(k.matched) + ' already on the ledger' : '', k.changed ? n(k.changed) + ' changed' : '', k.same ? n(k.same) + ' unchanged' : '', k.failed ? n(k.failed) + ' failed' : '', k.gone ? n(k.gone) + ' no longer in the PMS' : '', k.left ? n(k.left) + ' left out' : ''].filter(Boolean).join(', ');
+    const said = k => [k.made ? (k.posts && k.posts !== k.made ? Tx('SayNewInNotes8jwu', "{} new (in {} notes)", n(k.made), n(k.posts)) : Tx('SayNew704c', "{} new", n(k.made))) : '', k.matched ? Tx('SayAlreadyOnTheLedger82oh', "{} already on the ledger", n(k.matched)) : '', k.changed ? Tx('SayChanged1gge', "{} changed", n(k.changed)) : '', k.same ? Tx('SayUnchanged2me5', "{} unchanged", n(k.same)) : '', k.failed ? Tx('SayFailed47k7', "{} failed", n(k.failed)) : '', k.gone ? Tx('SayNoLongerInThePMS9e0f', "{} no longer in the PMS", n(k.gone)) : '', k.left ? Tx('SayLeftOut4gqd', "{} left out", n(k.left)) : ''].filter(Boolean).join(', ');
     const row = k => '<div class="pmsrow' + (k.state === 'refused' || k.state === 'failed' ? ' off' : '') + '"><span class="pmsck">' + (k.state === 'done' ? icon('check') : k.state === 'reading' ? '<span class="pmsdot"></span>' : k.state === 'waiting' ? '' : icon('circle-xmark')) + '</span>'
       + '<span class="pmsk">' + coverIcon(k.cover, 'cube') + '<a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + esc(k.name) + '</a></span><span class="pmsn">' + (k.state === 'waiting' ? '' : n(k.read) + (live && k.state === 'reading' && k.total ? ' / ' + n(k.total) : '')) + '</span>'
       + '<span class="pmsw dim">' + esc(k.note || said(k) || (k.state === 'done' ? Tx('SayNothingThere', "Nothing there") : '')) + (k.opens && !live && (k.made || k.same || k.changed || k.matched) ? ' · <button type="button" class="u" data-pmsbrowse="' + esc(handle) + '" data-kind="' + esc(k.handle) + '">' + Hx('SayReadThem', "Read them") + '</button>' : '') + '</span></div>' + pmsLeft(k);
@@ -237,8 +237,8 @@
     if (again) { if (again.disabled) return; again.disabled = true; tcFresh = true; return render(); }
     if (copy && tcKept) {
       const lines = tcKept.groups.flatMap(g => g.cases.filter(c => !c.ok).map(c => '- ' + g.name + ' › ' + c.name + ' (@' + c.handle + '): ' + c.says));
-      const text = SITE.name + ', ' + W('TestCases') + ', ' + new Date(tcKept.at).toISOString() + ': ' + tcKept.failed + ' of ' + tcKept.total + ' do not pass\n' + lines.join('\n');
-      try { await navigator.clipboard.writeText(text); toast('Copied'); } catch (err) { toast('Copying is not allowed here'); }
+      const text = SITE.name + ', ' + W('TestCases') + ', ' + new Date(tcKept.at).toISOString() + ': ' + Tx('SayOfDoNotPass5ool', "{} of {} do not pass", tcKept.failed, tcKept.total) + '\n' + lines.join('\n');
+      try { await navigator.clipboard.writeText(text); toast(Tx('SayCopied', "Copied")); } catch (err) { toast(Tx('SayCopyingIsNotAllowedHere', "Copying is not allowed here")); }
     }
   });
   // Occupancy (Shervin, 9 December, 12:46 pm): the listings the member's pricing tools price, read from them as they stand,
@@ -346,7 +346,7 @@
     sayIn(f, ''); go.disabled = true;
     const r = await post('/api/pms/settings', { connection: pmsSet.conn, listing: pmsSet.listing, set }).catch(() => null);
     go.disabled = false;
-    if (!r || !r.ok) return sayIn(f, (r && r.error) || 'That did not reach the server. Try again');
+    if (!r || !r.ok) return sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     if (!r.review.length) return sayIn(f, Tx('SayNothingWouldChangeItAlreadyHoldsThis6v6z', "Nothing would change: it already holds this"));
     pmsSet.set = set; pmsSet.typed = typed;
     pmsSetReview(r);

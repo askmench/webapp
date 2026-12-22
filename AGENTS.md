@@ -98,8 +98,9 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `mymenu.js` a member's own left menu on a site.
 - `widgets.js` the widgets of the left menu, and the window that edits the menu.
 - `menucount.js` the number beside each entry of the left menu.
-- `menus.js` every other menu, as the ledger lists it: a list of one level under an app's user, and the menus of several
-  levels, each a tree of users (the bar of the New Note window is the first). See "Adding a menu".
+- `menus.js` every other menu, as the ledger lists it: the bar of the New Note window (a tree), and every row of tabs,
+  filter, order, column and state the site shows, in one group for each app. It loads each app's own from
+  `apps/<id>.menus.js`. See "Adding a menu".
 - `fonts.js` the header font, the body font and the size of the text.
 - `ranges.js` the ranges of time a page adds its numbers up over.
 
@@ -190,28 +191,35 @@ Until the id is known the files may carry a working name at the root; rename the
 
 ### Adding a menu
 
-A menu, a row of tabs, the lines of a dropdown: whatever a person chooses from is a list of users on the ledger, never a
-list typed in the page (the owner, 21 December 2026: "any type of menu which represents a form of a decision tree,
-should be mapped on Mench ... there's only code that reads the chain").
+A menu, a row of tabs, the choices of a filter, the columns of a table, the states a thing can be in, the lines of a
+dropdown: whatever a person chooses or reads from is a list of users on the ledger, never a list typed in the page (the
+owner, 21 December 2026: "any type of menu which represents a form of a decision tree, should be mapped on Mench ...
+there's only code that reads the chain"; 22 December: "Nothing should be hard-coded in the code").
+`menus.typed.test.js` fails where one is typed.
 
-1. Declare it in `menus.js`. A menu of one level (tabs, the choices of a filter, the orders of a list) is
-   `M(handle, name, cover, description, [[key, name, description], ...])`: `key` is what the code calls the choice, and
-   `[key, '@Handle']` places a user the ledger already holds. A menu of several levels is a tree:
-   `T(handle, name, cover, description, [what stands under it])`, where a string is a user the ledger already holds, by
-   the handle it was born with. The registry writes the users and places them once, as `@Shervin`, in that order, and
-   every menu under `@Menus`. What is changed on the ledger afterwards stands: a start never renames, re-sorts or puts
-   back. Name each entry as the page says it today, so nothing changes on screen the day the ledger takes it over.
-2. On the page, draw it from the ledger's answer. For a menu of one level, `menuChoices('TheHandleItWasBornWith')` gives
-   the choices in the order of their followers, each `{ key, name, cover, about, handle }`: decide by `e.key`, say
-   `e.name` (escaped). For a tree, `menuKids(...)` gives the entries, each `{ k, id, handle, name, cover, about, kids }`:
-   decide what a press does by `e.k`, the handle the entry was born with in lower case. An entry with no `k` (or no
-   `key`) was placed on the ledger by somebody since: draw it where a press can mean something (it is referenced), and
-   leave it out where it cannot. The menu's own title is `W('TheHandleItWasBornWith')`.
-3. Type no title in the page: not the menu's, not an entry's. Add the menu to `DRAWN` in `menus.test.js`, which holds
-   every menu to that; `page/writing.bar.test.js` shows the same for a tree, and checks the order it starts in where it
-   is written once (`menus.plains()`).
+1. Declare it: an app's own in `apps/<id>.menus.js` (a new file is loaded by its line in `GROUPS`, in `menus.js`, and has its
+   line in `apps/README.md`), one of several apps or none in `menus.js`. It is
+   `M(handle, name, cover, description, [[key, name, description], ...], { kind, names, tips })`: `key` is what the code
+   calls the choice, and `[key, '@Handle']` places a user the ledger already holds. Say `names: true` where the page asks
+   for one name at a time (`menuSay`), and `tips: true` where it says the descriptions; the tests say so when it is
+   missing. A menu of several levels whose entries do things by themselves is a tree, `T(...)`, as the New Note bar is.
+   The registry writes the users and places them once, as `@Shervin`, in that order. What is changed on the ledger
+   afterwards stands: a start never renames, re-sorts or puts back. A new name says note and source, not post and user.
+2. On the page (`page/start.js`), by the handle the menu was born with:
+   - `menuPairs('X', { key: extra }, { key: [values] })` gives `[key, name (safe for HTML), extra]` for each choice;
+     `menuOpts('X', now)` the options of a select; `menuHeads('X')` the headings of a table and `menuCells('X', { key: html })`
+     one row of it, in the same order; `menuSay('X', key, ...values)` one name, as plain text.
+   - `menuChoices('X')` gives the choices whole, each `{ key, name, cover, about, handle, kids }`: decide by `e.key`, say
+     `e.name` (escaped). For a tree, `menuKids(...)` gives the entries, each `{ k, id, handle, name, cover, about, kids }`:
+     decide what a press does by `e.k`. An entry with no `k` was placed on the ledger by somebody since: draw it where a
+     press can mean something (it is referenced).
+   - The menu's own title is `W('X')`.
+   Read a menu when it is drawn, never once when a file is loaded.
+3. Type no title in the page: not the menu's, not an entry's.
 4. Never place a menu under an app's own user: what stands under an app often means something else (the reservations
-   under `@Reservations`, the apps under `@apps`). Every menu stands under `@Menus`.
+   under `@Reservations`, the apps under `@apps`). Every menu stands in its app's group, under `@Menus`.
+5. An entry of a dropdown (on a source, a note, a link) is a user placed under that dropdown (`JOIN` in `registry.js` puts
+   one after what the list holds), named in `DOES` or `BORN_DOES` of `manage.js`, with who may in `mayDo` (`page/managing.js`).
 
 The trees are part of the legend (`LEDGER.tree` on the page, `(await legend()).tree` on the server). The legend is
 kept by the second pulse (`pulse.js`): it is read again when a user or a link between two users was written, and not

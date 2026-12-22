@@ -136,7 +136,8 @@ test('one server asks again, twice a minute, and a loop\'s answers are asked as 
 
 test('the page says it of both kinds', () => {
   const page = read('page/screens.js');
-  assert.ok(/again: Hx\('[A-Za-z0-9]+', "the server restarted before it answered: it is being asked again"\)/.test(page));
+  assert.strictEqual(require('./menus').plains().aianswertroubles.kids.find(e => e.key === 'again').name, 'the server restarted before it answered: it is being asked again');      // the reasons are the ledger's (@AIAnswerTroubles, menus.js)
+  assert.ok(page.includes("'restart', 'again'].map(k => [k, esc(menuSay('AIAnswerTroubles', k))])"));
   assert.ok(page.includes('TROUBLE.againloop = TROUBLE.again;'));
 });
 

@@ -412,7 +412,7 @@
       const [list, box, main] = await Promise.all([get('/api/messages'), get(inboxUrl()).catch(() => null), key ? threadOf(key) : Promise.resolve('')]);
       msgSide.at = at; msgSide.main = main || msgNone();
       ready = (was => () => { if (was) was(); msgSide.shown = msgSide.main; sideWatch(); })(ready);
-      return appHead('Messages', (box && (box.sources || []).some(x => x.lines === 'twilio') ? '<button type="button" class="btn small line" data-innewtext>' + pic('PMSNewThread', 'comment') + '<span>' + esc(W('PMSNewThread')) + '</span></button>' : '') + '<button type="button" class="btn small" data-chatnew>New message</button>')
+      return appHead('Messages', (box && (box.sources || []).some(x => x.lines === 'twilio') ? '<button type="button" class="btn small line" data-innewtext>' + pic('PMSNewThread', 'comment') + '<span>' + esc(W('PMSNewThread')) + '</span></button>' : '') + '<button type="button" class="btn small" data-chatnew>' + Hx('SayNewMessage', "New message") + '</button>')
         + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your conversations") + '">' + fold2Btn('messages') + chatList(list, at, box) + '</nav><section class="mmain">'
         + msgSide.main + '</section></div>';
     },
@@ -426,7 +426,7 @@
       // the groups are the ledger's (@AppStoreGroups, menus.js): each under its own name, with the first line of its description under it, in the order of the menu's followers
       const GROUP = menuChoices('AppStoreGroups').map(e => [e.key, esc(e.name), esc(e.about)]);
       appShelf = new Map(r.apps.map(x => [x.handle.toLowerCase(), x]));
-      const tile = x => { const can = !!(x.href || x.open), tag = can ? 'a' : 'div', flags = [x.power ? 'Needs ' + x.power : '', x.scheduled ? 'Runs on a schedule' : '', x.hidden ? 'Hidden' : ''].filter(Boolean).join(' · ');
+      const tile = x => { const can = !!(x.href || x.open), tag = can ? 'a' : 'div', flags = [x.power ? Tx('SayNeeds6mqw', "Needs {}", x.power) : '', x.scheduled ? Tx('SayRunsOnASchedule', "Runs on a schedule") : '', x.hidden ? Tx('SayHidden', "Hidden") : ''].filter(Boolean).join(' · ');
         return '<' + tag + ' class="app' + (can ? '' : ' off') + '"' + (can ? ' href="' + esc(x.href || '/@' + x.handle) + '"' : ' tabindex="0"') + ' data-glance="@' + esc(x.handle) + '" data-appq="' + esc([x.name, x.handle, x.about || x.bio || ''].join(' ').toLowerCase()) + '"' + (x.open && (x.inputs || !x.href) ? ' data-appin="' + esc(x.handle) + '"' : '')
           + (r.admin && (x.note || flags) ? ' title="' + esc([x.note, flags].filter(Boolean).join(' · ')) + '"' : '') + '><span class="appic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><b>' + esc(x.name) + '</b>' + '</' + tag + '>'; };
       document.title = W('apps') + ' | ' + SITE.name;
@@ -458,7 +458,7 @@
       document.title = W('TestCases') + ' | ' + SITE.name;
       const fresh = tcFresh; tcFresh = false;
       const r = await get('/api/testcases' + (fresh ? '?fresh=1' : '')).catch(() => null);
-      if (!r || !r.ok) return appHead('TestCases') + empty(Tx('SayTheTestCasesCouldNotBeRun', "The test cases could not be run"), 'Try again in a moment.');
+      if (!r || !r.ok) return appHead('TestCases') + empty(Tx('SayTheTestCasesCouldNotBeRun', "The test cases could not be run"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
       if (r.never) return appHead('TestCases') + '<div class="tcs"><p class="hint">' + icon('lock') + ' ' + Hx('SayNotCheckedSinceTheServerStartedTheCasesAreCh9fe9', "Not checked since the server started. The cases are checked when an administrator opens this page.") + '</p></div>';
       tcKept = r;
       const whole = !r.failed, sum = '<div class="tcsum' + (whole ? ' ok' : ' bad') + '"><b>' + (whole ? '100' : esc(String(r.healthy))) + '%</b><div><span>' + (whole ? Hx('SayEveryOneOfTheTestCasesPasses8hbz', "Every one of the {} test cases passes.", n(r.total)) : r.failed === 1 ? Hx('Say1OfTestCasesDoesNotPass9tp4', "1 of {} test cases does not pass.", n(r.total)) : Hx('SayOfTestCasesDoNotPass03mo', "{} of {} test cases do not pass.", n(r.failed), n(r.total)))
@@ -581,11 +581,11 @@
       if (sheet.by && sheet.by !== 'name' && !s.columns.some(c => c.key === sheet.by)) sheet.by = '';
       document.title = W('sheet') + ': ' + s.title + ' | ' + SITE.name;
       const h = s.hidden, notes = [
-        s.capped ? 'Only the latest ' + n(s.count) + ' members are listed.' : '',
-        h.users ? n(h.users) + (h.users === 1 ? ' column that is' : ' columns that are') + ' members\' own details ' + (h.users === 1 ? 'is' : 'are') + ' shown to administrators only.' : '',
-        h.posts ? n(h.posts) + (h.posts === 1 ? ' column is a post by someone else with nothing in it that is yours to see.' : ' columns are posts by someone else with nothing in them that is yours to see.') : '',
-        h.apps ? 'The ' + (h.apps === 1 ? 'column for an app is' : n(h.apps) + ' columns for apps are') + ' left out until that app is rebuilt.' : '',
-        h.more ? n(h.more) + ' more columns do not fit and are left out.' : ''].filter(Boolean);
+        s.capped ? Tx('SayOnlyTheLatestMembersAreListed5tu0', "Only the latest {} members are listed.", n(s.count)) : '',
+        h.users ? (h.users === 1 ? Tx('Say1ColumnThatIsMembersOwnDetailsIsShownToAdmin581l', "1 column that is members' own details is shown to administrators only.") : Tx('SayColumnsThatAreMembersOwnDetailsAreShownToAdm5j15', "{} columns that are members' own details are shown to administrators only.", n(h.users))) : '',
+        h.posts ? (h.posts === 1 ? Tx('Say1ColumnIsANoteBySomeoneElseWithNothingInItTh91vw', "1 column is a note by someone else with nothing in it that is yours to see.") : Tx('SayColumnsAreNotesBySomeoneElseWithNothingInThe0qyi', "{} columns are notes by someone else with nothing in them that is yours to see.", n(h.posts))) : '',
+        h.apps ? (h.apps === 1 ? Tx('SayTheColumnForAnAppIsLeftOutUntilThatAppIsRebu7p7m', "The column for an app is left out until that app is rebuilt.") : Tx('SayTheColumnsForAppsAreLeftOutUntilThoseAppsAre3rh0', "The {} columns for apps are left out until those apps are rebuilt.", n(h.apps))) : '',
+        h.more ? Tx('SayMoreColumnsDoNotFitAndAreLeftOut81px', "{} more columns do not fit and are left out.", n(h.more)) : ''].filter(Boolean);
       return head(W('sheet'), true, '<a class="btn line small" href="/' + esc(s.hashtag) + '">#' + esc(s.hashtag) + '</a>')
         + '<div class="sheethead"><h2><a href="/' + esc(s.hashtag) + '">' + esc(s.title) + '</a></h2><p>' + ruleOf(s) + '</p>'
         + '<p class="dim">' + icon('lock') + ' ' + (s.admin ? Hx('SayOnlyAdministratorsCanOpenThisSheet2h01', "Only administrators{} can open this sheet.", (s.mine ? ' ' + Hx('SayAndYouAsItsAuthor8axz', "and you, as its author,") : ' ' + Hx('SayAndThePostsAuthor6u5g', "and the post's author"))) : Hx('SayOnlyYouAsItsAuthorAndAdministratorsCanOpenTh91cw', "Only you, as its author, and administrators can open this sheet."))

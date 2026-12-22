@@ -60,7 +60,7 @@
     menu.className = 'ddmenu tsmenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', W('TaskStatus'));
     // Working starts their clock and every other state stops it: the menu says which it would do
     const t = taskOf(btn.dataset.tstate), early = t && t.start && Date.parse(t.start.replace(' ', 'T')) > Date.now() ? ', though it is to start after ' + dueLabel(t.start).toLowerCase() : '';
-    const note = s => btn.dataset.tin ? '' : s === 'Working' ? (mine ? 'your clock is running' : 'starts your clock' + early) : mine || now === 'Working' ? 'stops the clock' : '';      // a step's status keeps no clock
+    const note = s => btn.dataset.tin ? '' : s === 'Working' ? (mine ? Tx('SayYourClockIsRunning5711', "your clock is running") : Tx('SayStartsYourClock1ug6', "starts your clock") + early) : mine || now === 'Working' ? Tx('SayStopsTheClock7ui6', "stops the clock") : '';      // a step's status keeps no clock
     menu.innerHTML = inOrder('TaskStatus', T_STATES).map(s => '<button type="button" role="menuitemradio" aria-checked="' + (s === now) + '" data-tset="' + s + '">' + stateIcon(s) + '<span>' + esc(W(s)) + (note(s) && (s !== now || s === 'Working') ? '<small>' + note(s) + '</small>' : '') + '</span>' + (s === now ? icon('check') : '') + '</button>').join('');
     (btn.closest('dialog') || document.body).appendChild(menu);
     const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
