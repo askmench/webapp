@@ -2383,18 +2383,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return out;
   }
 
-  // What every AI answer on the ledger has taken, added up: public numbers, since each answer says them on its own post.
-  async function totals() {
-    const f = await fields();
-    if (!f.input || !f.output) return null;
-    const ids = [f.input.id, f.output.id, ...[f.image, f.video].filter(Boolean).map(x => x.id), ...f.costs.map(c => c.id)];
-    const rows = await q(`SELECT l.user_in AS field, count(*)::int AS n, sum(CASE WHEN l.value ~ '^[0-9]+(\\.[0-9]+)?$' THEN l.value::numeric ELSE 0 END)::float8 AS total
-      FROM mench.links l WHERE l.user_in = ANY($1) AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL GROUP BY 1`, [ids]);
-    const of = id => rows.find(r => N(r.field) === N(id)) || { n: 0, total: 0 };
-    return { answers: of(f.input.id).n, input: { handle: f.input.handle, total: of(f.input.id).total }, output: { handle: f.output.handle, total: of(f.output.id).total }, usage: f.app ? f.app.handle : '',
-      images: f.image ? { handle: f.image.handle, total: of(f.image.id).total } : null, video: f.video ? { handle: f.video.handle, total: of(f.video.id).total } : null,
-      prices: [f.inPrice, f.outPrice, f.imgPrice, f.vidPrice].filter(Boolean).map(x => x.handle), costs: f.costs.map(c => ({ handle: c.handle, name: c.name, currency: c.currency.name, total: Math.round(of(c.id).total * 1e6) / 1e6 })) };
-  }
   // A member's own usage: every answer their keys paid for, by app, by version and by month, read back from the ledger:
   // the answers that name them as the one who asked, and what each references under @InputTokens, @OutputTokens and a cost user.
   // `range`: { from, to, tz } (ranges.js). The answers written from one instant up to another, either left open, and the
@@ -4219,7 +4207,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     connectionsFor: me => connectionsLine({ me, outside: true }),      // the connections line as an app outside Mench is given it (apps/7694841.js)
     answeredFor: async (me, ids) => new Set(ids.length ? (await q(`SELECT DISTINCT k.post_in FROM mench.links k WHERE k.post_in = ANY($1::bigint[]) AND k.user_in = $2 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($3)`, [ids, me.id, ASKS])).map(r => N(r.post_in)) : []),      // which of these posts are answers an AI wrote for this member (apps/7694844.js)
     resolveModel: async (me, typed) => features.resolve(me, typed ? await features.choiceId(me, typed) : 0), modelChoices: me => features.choices(me),      // who answers for a member: the app or version they name, else their Default AI (apps/7694817.js)
-    whoHears, standingAt, askOnceMore, hiddenCounts, offRecordAmong, contextKinds, setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
+    whoHears, standingAt, askOnceMore, hiddenCounts, offRecordAmong, contextKinds, setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

@@ -245,22 +245,27 @@ const health = () => ({ at: state.at, of: declared.size, held: held.size, missin
  * Writes the skills of tray.js that this ledger never held, once, as `by` (the site itself where it names nobody): each as it is there, referencing @Skill,
  * @MENCH and the sources it is about; then the ones that lead to them, so that all of them are one tree. One the ledger
  * holds, or once held, is never written again and never changed.
- * @param {{ pool: any, q: Mench.Query, pub: any, site: { id: number }, by?: string, admin?: boolean, all?: any[], log?: (line: string) => void }} at
+ * `of`: what each of them references besides its own. The notes of the tray, which are no skills (About's), are written the same way with none
+ * @param {{ pool: any, q: Mench.Query, pub: any, site: { id: number }, by?: string, admin?: boolean, all?: any[], of?: string[], log?: (line: string) => void }} at
  */
-async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tray.skills, log = () => {} }) {
+async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tray.skills, of = OF, log = () => {} }) {
   if (!all.length) return { written: [], led: 0 };
-  const handles = [...new Set([...OF, ...all.flatMap(n => n.refs || []), ...all.flatMap(n => [...String(n.words).matchAll(/@@([A-Za-z0-9_]+)/g)].map(m => m[1]))])], at = await born.idsOf(q, [by, ...handles].filter(Boolean)), me = { id: by ? at[by.toLowerCase()] : site.id, admin };
-  if (!me.id || !at[OF[0].toLowerCase()]) return { written: [], led: 0 };
+  const handles = [...new Set([...of, ...all.flatMap(n => n.refs || []), ...all.flatMap(n => [...String(n.words).matchAll(/@@([A-Za-z0-9_]+)/g)].map(m => m[1]))])], at = await born.idsOf(q, [by, ...handles].filter(Boolean)), me = { id: by ? at[by.toLowerCase()] : site.id, admin };
+  if (!me.id || (of.length && !at[of[0].toLowerCase()])) return { written: [], led: 0 };
+  // written once, so none is written before a source that this tray lays itself, and that one of them references, is there
+  const waits = tray.sources.map(s => s.handle).filter(h => handles.includes(h) && !at[h.toLowerCase()]);
+  if (waits.length) { log('nothing is written until the ledger holds ' + waits.map(h => '@' + h).join(', ')); return { written: [], led: 0 }; }
   const today = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [handles.map(h => at[h.toLowerCase()]).filter(Boolean)])).map(u => [N(u.id), u.handle])), nameOf = h => today.get(at[h.toLowerCase()]) || '';
   const had = new Set((await q(`SELECT DISTINCT lower(substr(split_part(value, E'\\n', 1), 2)) AS born FROM mench.chains WHERE type IN (12273, 12274) AND lower(left(split_part(value, E'\\n', 1), 130)) = ANY($1) AND type = ${POST}`, [all.map(n => '#' + n.key.toLowerCase())])).map(r => r.born));
-  const beside = all.flatMap(n => n.leads || []).filter(k => !all.some(x => x.key === k)), there = new Set((beside.length ? await q(`SELECT hashtag FROM mench.posts WHERE lower(hashtag) = ANY($1)`, [beside.map(k => k.toLowerCase())]) : []).map(r => r.hashtag.toLowerCase())), written = [];
-  // a sign in an instruction ("written as @handle") is words, not a reference: a character nobody sees keeps it so. @@Name is a reference
-  const inert = t => String(t || '').replace(/(^|[^@#])([@#])(?=[A-Za-z0-9])/g, '$1$2\u2060').replace(/@@([A-Za-z0-9_]+)/g, (m, h) => '@' + (nameOf(h) || '\u2060' + h));
+  const beside = all.flatMap(n => [...(n.leads || []), ...[...String(n.words).matchAll(/##([A-Za-z0-9]+)/g)].map(m => m[1])]).filter(k => !all.some(x => x.key === k)), there = new Set((beside.length ? await q(`SELECT hashtag FROM mench.posts WHERE lower(hashtag) = ANY($1)`, [beside.map(k => k.toLowerCase())]) : []).map(r => r.hashtag.toLowerCase())), written = [];
+  // a sign in an instruction ("written as @handle") is words, not a reference: a character nobody sees keeps it so, but in an address
+  // (mench.com/@handle), which is no reference and has to stay one that can be copied. @@Name is a reference to a source, and ##Name to a note that is there
+  const inert = t => String(t || '').replace(/(^|[^@#/])([@#])(?=[A-Za-z0-9])/g, '$1$2\u2060').replace(/@@([A-Za-z0-9_]+)/g, (m, h) => '@' + (nameOf(h) || '\u2060' + h)).replace(/##([A-Za-z0-9]+)/g, (m, h) => '#' + (there.has(h.toLowerCase()) ? '' : '\u2060') + h);
   const depth = n => (n.leads || []).length ? 1 + Math.max(0, ...n.leads.map(k => { const x = all.find(y => y.key === k); return x ? depth(x) : 0; })) : 0;      // what leads to others is written after them, since what it leads to has to be there
   for (const n of all.filter(x => !had.has(x.key.toLowerCase())).sort((a, b) => depth(a) - depth(b))) {
-    const refs = [...new Set([...OF, ...(n.refs || [])])], missing = refs.filter(h => !nameOf(h));
+    const refs = [...new Set([...of, ...(n.refs || [])])], missing = refs.filter(h => !nameOf(h));
     if (missing.length) log('#' + n.key + ' does not reference ' + missing.map(h => '@' + h).join(', ') + ': the ledger holds no such source');
-    const text = [inert(n.title), inert(n.when), '', inert(n.words), '', ...refs.map(h => nameOf(h)).filter(Boolean).map(h => '@' + h), ...(n.leads || []).filter(k => !beside.includes(k) || there.has(k.toLowerCase())).map(k => '#' + k)].join('\n').replace(/\n{3,}/g, '\n\n');
+    const text = [inert(n.title), ...(of.length ? [inert(n.when), ''] : []), inert(n.words), '', ...refs.map(h => nameOf(h)).filter(Boolean).map(h => '@' + h), ...(n.leads || []).filter(k => !beside.includes(k) || there.has(k.toLowerCase())).map(k => '#' + k)].join('\n').replace(/\n{3,}/g, '\n\n');
     try { const r = await pub.publish(pool, q, { site, me, text, hashtag: n.key, language: 'en', trusted: true }); written.push(r.hashtag); }
     catch (e) { log('#' + n.key + ' was not written: ' + String(e && e.message).slice(0, 200)); }
   }

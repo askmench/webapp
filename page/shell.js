@@ -5,7 +5,12 @@
     if (!path) return ['home'];
     if (path.startsWith('@')) return ['user', path.slice(1)];
     const [first, second] = path.split('/'), spelled = '/' + first.toLowerCase();
+    // an entry of the left menu that is a note and no app (About) leads to that note as a document, and so does its bare address
+    const noted = second ? null : (LEDGER.leftMenu || []).find(e => e.note && spelled === '/' + String(e.handle).toLowerCase());
+    if (noted) { history.replaceState(null, '', noted.href + location.search + location.hash); return ['doc', noted.href.split('/')[2]]; }
+    if (spelled === urlOf('doc') && !second) { appsOpen = 'doc'; return ['apps', '']; }      // a document is of a note: with none named, the Apps page asks which
     for (const view of PAGES) if (spelled === urlOf(view)) return [view, second || ''];      // an app, at the handle the ledger gives it
+    if (spelled === '/doc') { history.replaceState(null, '', urlOf('doc') + (second ? '/' + second : '') + location.search + location.hash); return route(); }      // Documents was Document, at /doc, until 22 December 2026: its old address still leads to it
     // A post's page and a user's page are apps too (@Post, @Profile): each also opens at its app's own address followed by
     // what it opens on, like every app that asks for a post or a user. /profile alone is the member's own; /post alone
     // has nothing to open, so it is the Apps page asking which post.
@@ -51,7 +56,7 @@
   let designTry = null, designSeen = null, designAll = null;
   // the rules a design comes to: the same text the server writes (fonts.js, rules)
   const designRules = d => { const root = (d.head ? '--head:' + d.head.css + ';' : '') + (d.body ? '--font:' + d.body.css + ', system-ui, -apple-system, "Segoe UI", sans-serif;' : '') + (d.size && d.size.scale !== 1 ? '--fs:' + d.size.scale + ';' : '');
-    return (root ? ':root{' + root + '}' : '') + (d.head ? 'h1,h2,h3,h4,.text .t{font-synthesis-weight:none}.hero h2,.about h2{font-family:var(--head)}' : '')
+    return (root ? ':root{' + root + '}' : '') + (d.head ? 'h1,h2,h3,h4,.text .t{font-synthesis-weight:none}.hero h2{font-family:var(--head)}' : '')
       + (d.size && d.size.scale < 1 ? '@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{font-size:16px!important}}' : ''); };
   function designSet(d) {
     const key = JSON.stringify(d);
@@ -152,8 +157,8 @@
     const opens = e => !!e.page || Object.values(APP_VIEWS).some(v => String(v).toLowerCase() === e.key);      // a page of its own that a menu can lead to
     const ledgers = listed.some(e => plain(e) && !e.says.follow && opens(e));
     const hrefOf = e => e[0].startsWith('/') ? e[0] : urlOf(e[0]);
-    // the open page: its own entry, or the member's own profile when that is what is open
-    const isCur = e => e[0] === name || (!!e[6] && !!e[6].pin && decodeURIComponent(location.pathname).toLowerCase() === String(e[0]).toLowerCase()) || (!!e[5] && !!APP_VIEWS[name] && String(APP_VIEWS[name]).toLowerCase() === e[5]) || (!!ME && e[0] === '/@' + ME.handle && name === 'user' && decodeURIComponent(location.pathname).toLowerCase() === ('/@' + ME.handle).toLowerCase());
+    // the open page: the entry that leads to its address (an app, a pin, the member's own profile, a note such as About), or to its app
+    const openAt = decodeURIComponent(location.pathname).toLowerCase(), isCur = e => e[0] === name || String(e[0]).toLowerCase() === openAt || (!!e[5] && !!APP_VIEWS[name] && String(APP_VIEWS[name]).toLowerCase() === e[5]);
     const cur = e => isCur(e) ? ' aria-current="page"' : '';
     const label = e => e[1] ? W(e[1]) : e[3], draw = e => (e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]))) + (e[0] === 'notifications' || e[5] === 'notifications' ? '<i class="nbadge" data-nbadge hidden></i>' : '');
     // The menu as the site and the member shape it on the ledger: an app either of them blocks is left out, and an entry

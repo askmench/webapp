@@ -107,8 +107,7 @@
       if (at !== render.at) { render.at = at; appLoaded(appPage, name === 'user' && on ? { user: on } : (name === 'post' || ON_A_POST.has(name)) && /^[A-Za-z0-9]{1,55}$/.test(on) ? { post: on } : null); } }
     if (mine > 1 || !pulseSeen) ask('/api/pulse').then(p => { if (p && mine === turn) pulseSeen = p.v; });       // read as the page starts to load, so a change made meanwhile is not missed (the first page came with it)
     clearInterval(live); live = 0; ready = null;
-    for (const g of [grove, aboutGrove]) if (g.stop) g.stop(); // a tree stops listening when its page is left or drawn again
-    if (spy) { spy(); spy = null; }
+    for (const g of [grove, docAt]) if (g.stop) g.stop();     // a tree stops listening when its page is left or drawn again
     chrome(name); backdrop(name === 'home');
     document.title = SITE.name;
     const page = name + '/' + String(arg || '').split(/[?#]/)[0].toLowerCase();

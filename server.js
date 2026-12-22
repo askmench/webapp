@@ -1676,6 +1676,8 @@ async function listsInOrder(keyById) {
 // The server's main cache: everything a page names and lists, made of what the memory holds of the ledger (memory.js). It is
 // sent inside every page, so drawing a menu asks the server nothing, and it carries a mark of its own, `mark`, which
 // /api/pulse repeats: an open page reads it again only when the mark it holds is no longer the server's.
+// where an entry of the left menu leads: to its app, or, for one that is a note and no app, to that note as a document (leftmenu.js)
+const menuHref = (e, doc) => e.note ? '/' + String((doc || {}).handle || 'doc').toLowerCase() + '/' + String(e.note).toLowerCase() : '/' + String(e.handle).toLowerCase();
 const legendHeld = { data: null, trees: null, inline: '', read: 0, at: 0 };      // `inline`: as it is written into a page, made once for every page sent until something in it changes
 const legend = () => made('the legend', legendRead);
 async function legendRead() {
@@ -1696,8 +1698,8 @@ async function legendRead() {
     codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2),
     menus: await manage.menus(),
     // the left menu, as the ledger lists it under @LeftMenu (leftmenu.js). `key`: what this code calls the entry, where it has a name for it; `page`: it is a page of its own that a menu can lead to
-    leftMenu: (await leftmenu.list(q).catch(e => { console.error('[menu] ' + e.message); return []; })).map(e => ({ born: e.born, key: keyById.get(e.id) || '', handle: e.handle, name: e.name, cover: e.cover, about: e.about, href: '/' + String(e.handle).toLowerCase(),
-      says: e.says, members: e.members || undefined, gated: e.gated || undefined, page: !!(APP_STATE[e.born] && APP_STATE[e.born][0] === 'live' && APP_STATE[e.born][1] === 'self') || undefined })),
+    leftMenu: (await leftmenu.list(q).catch(e => { console.error('[menu] ' + e.message); return []; })).map(e => ({ born: e.born, key: keyById.get(e.id) || '', handle: e.handle, name: e.name, cover: e.cover, about: e.about, href: menuHref(e, words.doc),
+      says: e.says, members: e.members || undefined, gated: e.gated || undefined, note: e.note || undefined, page: !!e.note || !!(APP_STATE[e.born] && APP_STATE[e.born][0] === 'live' && APP_STATE[e.born][1] === 'self') || undefined })),
     // what a post can reference to become something more: the forms of @PostType, and the AI apps of @AIApps, as the ledger lists them
     // (projects: the Projects app itself, for the button of the writing window that lists a member's own projects; who they are is asked as the member, /api/teams)
     lists: { forms: await ledgerList(4737), ai: await aiList(), projects: await born.idOf(q, 'Workspaces').then(id => id ? ledgerList(id) : null).then(l => l ? { ...l, items: [] } : null).catch(() => null) },
@@ -2158,7 +2160,7 @@ const APP_STATE = { chromeextension: ['live', 'self', () => Sx('SayMenchInChrome
   newidea: ['live', '', () => Sx('SayTheWindowAPostOrAReplyIsWrittenIn', "The window a post or a reply is written in")], newsource: ['live', '', () => Sx('SayTheWindowANewUserIsMadeInForMembersWhoHoldTh21e1', "The window a new user is made in, for members who hold the superpower of Ideation")],
   ideaeditor: ['live', '', () => Sx('SayTheWindowWhereAnAuthorChangesAPost', "The window where an author changes a post")], sourceeditor: ['live', '', () => Sx('SayTheWindowWhereAUserIsChangedItsNameHandlePic719d', "The window where a user is changed: its name, handle, picture and description")],
   backgroundview: ['live', 'self', () => Sx('SayEverythingTheServerDoesByItselfEachBackgroun6h5l', "Everything the server does by itself: each background job with when it last ran and will next, what it did, and whether one is late, failing or paused")],
-  testcases: ['live', 'self', () => Sx('SayEverythingThatHasToHoldForMenchAndItsChainTo2de2', "Everything that has to hold for Mench and its chain to work, checked each time it is opened")], loops: ['live', 'self', () => Sx('SayPostsThatRunAgainAndAgainAtTheTimesEachOneSa880n', "Posts that run again and again, at the times each one says: the AI apps a loop references answer it afresh every time")], api: ['live', 'self', () => Sx('SayKeysAndDocumentationForReadingAndWritingTheL2hv7', "Keys and documentation for reading and writing the ledger from your own code")], allaiagents: ['live', 'self', () => Sx('SayEveryAIAgentInOnePlaceWhichYouFollowWhichAre3c60', "Every AI agent in one place: which you follow, which are connected, and how to connect each")], firststeps: ['live', 'self', () => Sx('SayWhereANewMemberStartsPeopleAndHashtagsToFoll1pml', "Where a new member starts: people and hashtags to follow, an AI app to connect, a first post")], feed: ['live', 'self', () => Sx('SayPostsFromAcrossMenchForYouRankedForEachReade23ku', "Posts from across Mench: For You, ranked for each reader, and Following")], aiusage: ['live', 'self', () => Sx('SayTheTokensAndCostOfYourAIAnswersByAppVersionA4lnt', "The tokens and cost of your AI answers, by app, version and month")], pmsimporter: ['live', 'self', () => Sx('SayConnectThePropertyManagementSystemsYouUseAnd6t8n', "Connect the property management systems you use, and preview what each holds")], whotofollow: ['live', 'self', () => Sx('SayWhoToFollowStartingWithTheAIAppsAtTheFootOfT08b2', "Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own")], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', () => Sx('SaySignOutOfThisSiteFromAnyPageItsAddressSignsY8qfe', "Sign out of this site, from any page: its address signs you out")], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', () => Sx('SayMenchExplainedOnOnePage', "Mench explained on one page")], ideation: ['live', '', () => Sx('SayWritingAndEditingPostsInAWindowOverAnyPage261v', "Writing and editing posts, in a window over any page")], search: ['live', 'self', () => Sx('SayPeopleAndPostsWhileYouType02d3', "People and posts, while you type")], saved: ['live', 'self'], moderation: ['live', 'self'], media: ['live', '', () => Sx('SayWhereAPhotoOrAVideoIsReadFromWhenTheFileStor9bh9', "Where a photo or a video is read from when the file store keeps its files closed")],
+  testcases: ['live', 'self', () => Sx('SayEverythingThatHasToHoldForMenchAndItsChainTo2de2', "Everything that has to hold for Mench and its chain to work, checked each time it is opened")], loops: ['live', 'self', () => Sx('SayPostsThatRunAgainAndAgainAtTheTimesEachOneSa880n', "Posts that run again and again, at the times each one says: the AI apps a loop references answer it afresh every time")], api: ['live', 'self', () => Sx('SayKeysAndDocumentationForReadingAndWritingTheL2hv7', "Keys and documentation for reading and writing the ledger from your own code")], allaiagents: ['live', 'self', () => Sx('SayEveryAIAgentInOnePlaceWhichYouFollowWhichAre3c60', "Every AI agent in one place: which you follow, which are connected, and how to connect each")], firststeps: ['live', 'self', () => Sx('SayWhereANewMemberStartsPeopleAndHashtagsToFoll1pml', "Where a new member starts: people and hashtags to follow, an AI app to connect, a first post")], feed: ['live', 'self', () => Sx('SayPostsFromAcrossMenchForYouRankedForEachReade23ku', "Posts from across Mench: For You, ranked for each reader, and Following")], aiusage: ['live', 'self', () => Sx('SayTheTokensAndCostOfYourAIAnswersByAppVersionA4lnt', "The tokens and cost of your AI answers, by app, version and month")], pmsimporter: ['live', 'self', () => Sx('SayConnectThePropertyManagementSystemsYouUseAnd6t8n', "Connect the property management systems you use, and preview what each holds")], whotofollow: ['live', 'self', () => Sx('SayWhoToFollowStartingWithTheAIAppsAtTheFootOfT08b2', "Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own")], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', () => Sx('SaySignOutOfThisSiteFromAnyPageItsAddressSignsY8qfe', "Sign out of this site, from any page: its address signs you out")], stats: ['live', 'self'], apps: ['live', 'self'], ideation: ['live', '', () => Sx('SayWritingAndEditingPostsInAWindowOverAnyPage261v', "Writing and editing posts, in a window over any page")], search: ['live', 'self', () => Sx('SayPeopleAndPostsWhileYouType02d3', "People and posts, while you type")], saved: ['live', 'self'], moderation: ['live', 'self'], media: ['live', '', () => Sx('SayWhereAPhotoOrAVideoIsReadFromWhenTheFileStor9bh9', "Where a photo or a video is read from when the file store keeps its files closed")],
   history: ['live', 'self', () => Sx('SayEveryChainNewestFirstWithFiltersAndOrdersAdm7y9n', "Every chain, newest first, with filters and orders (administrators)")], ideachains: ['word'], chainusertype: ['word'],      /* words of the ledger, not apps (Shervin, 11 December, 12:24 pm): the chain itself and a chain's type are users History and Stats name their parts by. The old platform listed them under @apps, and each was given the other page's address: they are left out of the Apps list, and have no address but their user's */ 
   json: ['live', '', () => Sx('SayAPostsWholeSequenceAsJSONAtItsAddressFollowe1htj', "A post's whole sequence as JSON, at its address followed by a hashtag")], doc: ['live', '', () => Sx('SayAPostsWholeSequenceAsOneDocumentAtItsAddress8bw4', "A post's whole sequence as one document, at its address followed by a hashtag")], checkmy: ['live', '', () => Sx('SayYourOwnLinksUnderFollowingOnYourProfile96ow', "Your own links, under Following on your profile")],
   up: ['live', '', () => Sx('SayFollowingOnAProfile5rin', "Following, on a profile")], community: ['live', '', () => Sx('SayFollowersOnAProfile58rx', "Followers, on a profile")], 
@@ -2190,26 +2192,12 @@ async function countsOf(ids, full) {
   return out;
 }
 const profileCounts = new Map();                            // a profile's post counts, remembered for a minute
-let statsMemo = { key: '', at: 0, data: null, busy: null }, aboutMemo = { key: '', at: 0, data: null };
+let statsMemo = { key: '', at: 0, data: null, busy: null };
 let statsLoose = '';                                      // the link types no kind lists, as the log last said them
 let countsMemo = { key: '', data: null };                    // the totals on the ledger page, counted again only when the pulse has moved
-// Where this version stands, as the About page says it: what works, and what is being built. Kept in this one place;
-// move a line from the second list to the first when its piece ships. (Brought up to date on 15 December 2026: the three
-// that were still to come had shipped, and nothing built since 7 December was listed.)
-const WORKS = [() => Sx('SayTasksPostsThatReferenceTodoByWhenTheyAreDueW8km9', "tasks: posts that reference @todo, by when they are due, with steps to check off"), () => Sx('SayMenchForChromeYourCredentialsOfferedAndSaved3h2t', "Mench for Chrome: your credentials offered and saved where you sign in, and any page snapped to see what Mench holds of it"), () => Sx('SayDirectAndGroupMessages41pd', "direct and group messages"), () => Sx('SayReadingPostsAndWholeSequences2yi7', "reading posts and whole sequences"), () => Sx('SayWalkingASequenceWithYourStepsAndAnswersKept6cj4', "walking a sequence with your steps and answers kept"), () => Sx('SaySearchByWordsExactWordsAndTheLedgersRestrict0oa1', "search by words, exact words and the ledger's restrictors"), () => Sx('SayWritingAndEditingPosts7j7x', "writing and editing posts"), () => Sx('SayPhotosAndVideosInPosts9mzq', "photos and videos in posts"),
-  () => Sx('SayRepliesLikesSavesAndFollows2d46', "replies, likes, saves and follows"), () => Sx('SayAIAppsThatAnswerWithYourOwnKeyVersionByVersi1440', "AI apps that answer with your own key, version by version, with their tokens and cost"), () => Sx('SayALanguageReferencedOnEveryPostThatIsNotInEng49e3', "a language referenced on every post that is not in English"), () => Sx('SayReportsToModerators1cub', "reports to moderators"),
-  () => Sx('SaySignInAndNewAccountsByACode62qa', "sign-in and new accounts by a code"), () => Sx('SayTheLedgerInNumbersLiveAndChainByChainForAdmi1h13', "the ledger in numbers, live, and chain by chain for administrators"), () => Sx('SaySheetsForAuthors8yv5', "sheets for authors"), () => Sx('SayManySitesOnOneLedger2ard', "many sites on one ledger"), () => Sx('SayYourOwnWebsiteUnderYourOwnDomainMadeByYouInD85ww', "your own website under your own domain, made by you in Domains and live by itself once two DNS records are added"), () => Sx('SayAnAPIWithKeysAMemberMakesToReadAndWriteTheLe4fpm', "an API with keys a member makes, to read and write the ledger from code"),
-  () => Sx('SayNotificationsOfWhatConcernsYou2s7z', "notifications of what concerns you"), () => Sx('SayTranslationsOfAPostEachAPostOfItsOwn6wya', "translations of a post, each a post of its own"), () => Sx('SayPostsLimitedToTheMembersOfAGroup27ln', "posts limited to the members of a group"), () => Sx('SayUsersAndPostsOpenedByTheirNumberAsWellAsByTh0i6m', "users and posts opened by their number as well as by their name"), () => Sx('SayLoopsPostsThatRunAgainByThemselvesEachRunOnT93zv', "loops: posts that run again by themselves, each run on the record"), () => Sx('SayContextYourAIsAreToldKeptAsPostsInstructions1tc9', "context your AIs are told, kept as posts: instructions, skills, memory and documents"), () => Sx('SayAIAgentsThatWorkWithAMembersKeyAtMcpAndAgent26v7', "AI agents that work with a member's key at /mcp, and agents that call this site at /a2a"), () => Sx('SayTeamsWithTheirPeoplePayrollAndACalendarOfEve1f8v', "teams with their people, payroll and a calendar of every date"), () => Sx('SayAgreementsSignedOnAPostFormsAndADriveOfYourF0o5k', "agreements signed on a post, forms, and a drive of your files"), () => Sx('SayConversationsBroughtInFromOtherAIServicesAnd1e6n', "conversations brought in from other AI services, and yours written out"), () => Sx('SayConnectorsToBookingSystemsMailboxesPhoneNumb0jc6', "connectors to booking systems, mailboxes, phone numbers, payments and code"), () => Sx('SayTestCasesCheckedEveryFifteenMinutes8695', "test cases checked every fifteen minutes"), () => Sx('SayAMenchOfYourOwnFromOneFile96om', "a Mench of your own from one file"), () => Sx('SayGenieAIAGuestsMessageMatchedToASkillAndAnswe3ro0', "Genie AI: a guest's message matched to a skill and answered in a draft, with your own AI app"), () => Sx('SaySkillsPostsThatReferenceSkillEachSomethingGe40ew', "skills: posts that reference @Skill, each something Genie AI holds true for a team's properties")];
-const SOON = [() => Sx('SayTheContextFeaturesMarkedAsBeingBuiltOnThisPa7ouz', "the context features marked as being built on this page"), () => Sx('SayConnectorsThatWereAskedForAndAreNotBuiltYet20un', "connectors that were asked for and are not built yet")];
-// The users that hold Mench's logic together, as the About page introduces them: by the handles they were born with, so a
-// renamed one is still found. [group, the handles] — what each one does is said on the page (the page's code, KEY_SAYS).
-const KEY_USERS = [
-  ['ledger', ['ideachains', 'stats', 'nodes', 'links', 'chainvoid', 'chainusertype', 'users', 'posts', 'usertype', 'hiddentransaction']],
-  ['ai', ['aiapps', 'aicommands', 'allaiagents', 'allmodels', 'allphotoagents', 'allvideoagents', 'aiusage', 'inputtokens', 'outputtokens', 'imagesmade', 'videoseconds', 'aicostusd', 'aicostcad', 'inputprice', 'outputprice', 'imageprice', 'videoprice', 'paymentcurrency', 'translation']],
-  ['forms', ['posttype', 'start', 'singlechoice', 'multiplechoice', 'longtext', 'fileupload', 'required', 'todo', 'viewperstart', 'image', 'video']],
-  ['people', ['languages', 'whotofollow', 'sourceloadingorder', 'sourcemenu', 'ideationmenu', 'hometree', 'emailus', 'sourcesettings']],
-  ['apps', ['apps', 'appinputs', 'dropdowns', 'search', 'saved', 'moderation']]];
 const TREE_MOST = 2000;                                     // the most posts one tree is read to: its map, its document, its JSON
+// the note `p` leads on by the link `l` on a line of its own, with no words beside it (a body keeps its references by number)
+const ON_A_LINE = (l, p) => `(E'\\n' || ${p}.body || E'\\n') ~ (E'\\n[ \\t]*#' || ${l}.post_out || E'[ \\t]*\\n')`;
 // How long each tree is to walk (shape.js): the fewest and the most posts, and choices, from a post to the end of its
 // tree. A post asks a choice when it mentions a user the ledger lists under @Choose; @MultipleChoice lets the reader take
 // any or all, every other one (@SingleChoice) one. Remembered per post until the pulse moves.
@@ -3127,9 +3115,6 @@ const api = {
     if (typesAsk) { const rows = await typesAsk; if (rows instanceof Error) throw rows; if (rows) out.types = rows.map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) })); }
     return out;
   },
-  // What the About page reads. Its words are in the app; every number, every name of a kind or a type, the newest chains
-  // and the example it offers come from the ledger, so the page describes the ledger as it stands. Remembered until the
-  // pulse moves, a minute at the most.
   // What the guide to searching says besides its own words (Shervin, 10 December, 4:18 pm: Search opens at once): the
   // names of the marks that narrow a search, as the ledger names them, and a post of this site to try them on. Nothing
   // is counted for it, so it is light: until then the guide read the stats and About, which count the whole ledger.
@@ -3139,64 +3124,6 @@ const api = {
     let post = '';
     try { const lead = (await homeFeed(site)).posts.find(p => p.counts.next > 0 && !p.limited); if (lead) post = lead.hashtag; } catch (e) { console.error('[search] ' + e.message); }
     return { ok: true, marks, post };
-  },
-  async about(site) {
-    const key = site.id + '/' + await pulse();
-    if (aboutMemo.data && aboutMemo.key === key && Date.now() - aboutMemo.at < 60000) return aboutMemo.data;
-    const s = await api.stats();
-    const tail = await q(`SELECT id, time FROM mench.chains ORDER BY id DESC LIMIT 3`);        // the three newest chains, to show
-    const { apps } = await api.apps(site, null);
-    // a sequence to try: the first open post on this site's home that leads somewhere
-    let example = null;
-    try {
-      const lead = (await homeFeed(site)).posts.find(p => p.counts.next > 0 && !p.limited);
-      if (lead) example = { id: Number(lead.id), hashtag: lead.hashtag, title: lead.title, posts: Number((await q(REACH, [lead.id, T.next]))[0].n) };
-    } catch (e) { console.error('[about] ' + e.message); }
-    const data = { chains: s.chains, users: s.users, posts: s.posts, links: s.links, voided: s.voided, last: s.last,
-      tail: tail.reverse().map(r => ({ id: String(r.id), time: r.time })),
-      kinds: s.kinds.map(k => ({ key: k.key, handle: k.handle, name: k.name, about: k.about, count: k.count, types: k.types.map(t => ({ handle: t.handle, name: t.name, mark: t.mark, about: t.about, count: t.count })) })),
-      sites: (await loadSites()).length, apps: apps.length, example, works: WORKS.map(say => say()), soon: SOON.map(say => say()) };
-    // what the newer parts of the page are about, each as the ledger holds it today
-    try {
-      const bots = await ai.apps(), [home] = await q(`SELECT handle, name FROM mench.users WHERE id = $1`, [ai.AI_APPS]);
-      data.ai = { handle: home ? home.handle : '', name: home ? home.name : '', took: await ai.totals(), apps: [] };
-      for (const a of bots) { const vs = a.service ? await ai.versions(a) : []; data.ai.apps.push({ handle: a.handle, name: a.name, answers: !!a.service, all: !!a.all, every: !!a.every, auto: !!a.auto, dflt: !!a.dflt, batch: !!a.batch, team: !!a.team, flow: !!a.flow, sandbox: !!a.sandbox, beside: !!a.beside || undefined, rank: !!a.rank || undefined, makes: a.makes || undefined, versions: vs.length, newest: vs[0] ? { handle: vs[0].handle, name: vs[0].name } : null, second: vs[1] ? { handle: vs[1].handle, name: vs[1].name } : null }); }
-      const every = s.kinds.flatMap(k => k.types.map(t => ({ ...t, kind: k.key })));
-      data.limits = every.filter(t => LIMITS.includes(t.id)).map(t => ({ handle: t.handle, name: t.name, mark: t.mark, about: t.about, count: t.count, on: t.kind === 'ideas' ? 'post' : 'user' }));
-      const g = every.find(t => t.id === GRANT); data.grant = g ? { handle: g.handle, name: g.name, mark: g.mark, count: g.count } : null;
-      const tongues = await pub.languages(q), [lu] = await q(`SELECT handle, name FROM mench.users WHERE id = $1`, [pub.LANGUAGES]);
-      const used = tongues.ids.size ? await q(`SELECT l.user_in AS id, count(DISTINCT l.post_in)::int AS n FROM mench.links l WHERE l.user_in = ANY($1) AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 6`, [[...tongues.ids]]) : [];
-      data.languages = { handle: lu ? lu.handle : '', name: lu ? lu.name : '', count: tongues.ids.size, used: used.map(r => ({ ...tongues.byId.get(Number(r.id)), posts: r.n })).filter(x => x.handle).map(({ id, ...x }) => x) };
-    } catch (e) { console.error('[about] ' + e.message); }
-    // the users that hold the logic together, each with how many users it lists and how many posts reference it
-    try {
-      const ids = await born.idsOf(q, KEY_USERS.flatMap(([, hs]) => hs)), list = Object.values(ids);
-      const rows = list.length ? await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
-          (SELECT count(*) FROM mench.links l WHERE l.user_in = u.id AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND l.user_out IS NOT NULL)::int AS holds,
-          (SELECT count(DISTINCT l.post_in) FROM mench.links l WHERE l.user_in = u.id AND l.post_in IS NOT NULL)::int AS posts
-        FROM mench.users u WHERE u.id = ANY($1)`, [list, pub.INCLUDE]) : [];
-      const byId = new Map(rows.map(r => [Number(r.id), r]));
-      data.keys = KEY_USERS.map(([group, hs]) => ({ group, users: hs.map(h => byId.get(ids[h])).filter(Boolean).map(r => ({ born: Object.keys(ids).find(k => ids[k] === Number(r.id)), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about, holds: r.holds, posts: r.posts })) }));
-    } catch (e) { console.error('[about] ' + e.message); }
-    // context management: the stages and their features, as the ledger lists them, and which are still being built
-    try { data.context = await contextMap.read(); } catch (e) { console.error('[about] ' + e.message); }
-    // What the parts of About that are written once say (apps/3895523.js, guide; Shervin, 15 December 2026, 11:57 am):
-    // the apps this site opens to everyone, each in its own user's words; the groups of connectors with how many apps each
-    // holds; how many texts the site writes; and the users those parts name, found by the handles they were born with, so
-    // the page says the handle and the name each has today.
-    try {
-      data.appList = apps.map(x => ({ id: x.id, handle: x.handle, name: x.name, about: x.about, href: x.href, cover: x.cover }));
-      const BORN_NAMED = ['apps', 'Points', 'Words', 'NewNoteMenu', 'todo', 'tasks', 'Loops', 'EmailAnswer', 'SuperpowerOfIdeation', 'MyData', 'PMSImporter', 'ConnectorGroups', 'CustomAgents', 'KnowledgeSources', 'Distill', 'ModelArena', 'AIReview', 'AIConsensus', 'ShareResults', 'ContextStore', 'ContextServer', 'OffTheRecord', 'SendPreview', 'AIConnectionsLine', 'Context', 'ChromeExtension', 'NewSource', 'Domains'];
-      const ids = await born.idsOf(q, BORN_NAMED), byId = new Map((await q(`SELECT id, handle, name FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(ids)])).map(u => [Number(u.id), u]));
-      data.named = Object.fromEntries(Object.entries(ids).filter(([, id]) => byId.has(Number(id))).map(([was, id]) => [was, { handle: byId.get(Number(id)).handle, name: byId.get(Number(id)).name || byId.get(Number(id)).handle }]));
-      data.connectorGroups = !ids.connectorgroups ? [] : (await q(`SELECT g.handle, g.name, (SELECT count(*) FROM mench.links x WHERE x.user_in = g.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS apps
-        FROM mench.links l JOIN mench.users g ON g.id = l.user_out WHERE l.user_in = $1 AND l.type = ${pub.INCLUDE} AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [ids.connectorgroups]))
-        .map(g => ({ handle: g.handle, name: g.name || g.handle, apps: Number(g.apps) })).filter(g => g.apps > 0);
-      data.words = SAYS.want ? { texts: SAYS.want.words.length, lists: SAYS.want.lists.length } : null;
-      data.guide = aboutPage.guide(data, site);
-    } catch (e) { console.error('[about] ' + e.message); }
-    aboutMemo = { key, at: Date.now(), data };
-    return data;
   },
   // The apps of the old platform, read from the ledger (the users under @apps), each with where it stands here.
   // Members see the ones that are live. The members in ADMINS see all of them: it is the list of what is left to bring over.
@@ -3648,7 +3575,8 @@ const api = {
     if (others.length === 1) emailMessage(site, me, others[0], words, files.length).catch(e => console.error('[message] the email was not sent: ' + quiet(e)));      // a direct message also reaches the other member by email
     return done;
   },
-  async tree(site, tag, me) {
+  // own: only the notes led to by a #hashtag on a line of its own, as a document has them (apps/44348.js); one named inside a sentence is not followed
+  async tree(site, tag, me, { own = false } = {}) {
     const mine = me ? me.id : 0, admin = !!me && isAdmin(me);
     const [root] = await q(`SELECT p.id, p.hashtag FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag]);
     if (!root) return null;
@@ -3657,7 +3585,7 @@ const api = {
     const edges = [], met = new Set([String(root.id)]);
     let front = [String(root.id)], cut = false;
     for (let level = 0; front.length && !cut && level < 1000; level++) {
-      const rows = await q(`SELECT l.post_in AS parent, l.post_out AS id, l.num FROM mench.links l WHERE l.type = $2 AND l.post_in = ANY($1) AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY ${ledgerOrder.LEADS('l')}`, [front, T.next]);
+      const rows = await q(`SELECT l.post_in AS parent, l.post_out AS id, l.num FROM mench.links l${own ? ' JOIN mench.posts p ON p.id = l.post_in' : ''} WHERE l.type = $2 AND l.post_in = ANY($1) AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL${own ? ' AND ' + ON_A_LINE('l', 'p') : ''} ORDER BY ${ledgerOrder.LEADS('l')}`, [front, T.next]);
       front = [];
       for (const r of rows) {
         const id = String(r.id);
@@ -3684,7 +3612,7 @@ const api = {
       if (!c || seen.has(id)) return;
       seen.add(id);
       const may = !c.limited || granted.has(id) || c.author.id === mine || admin, next = may ? (kids.get(id) || []).filter(k => cards.has(k)) : [];
-      out.push(may ? { ...sizeOf(id), id: c.id, hashtag: c.hashtag, depth, parent, title: c.title, text: c.text, known: c.known, files: c.files, time: c.time, author: { handle: c.author.handle, name: c.author.name, cover: c.author.cover || '' }, limited: c.limited, next: next.map(k => cards.get(k).hashtag) }
+      out.push(may ? { ...sizeOf(id), id: c.id, hashtag: c.hashtag, depth, parent, title: c.title, text: c.text, known: c.known, files: c.files, time: c.time, author: { handle: c.author.handle, name: c.author.name, cover: c.author.cover || '' }, limited: c.limited, closed: c.closed, next: next.map(k => cards.get(k).hashtag) }
         : { id: c.id, hashtag: c.hashtag, depth, parent, limited: true, closed: true, next: [] });
       for (const k of next) walk(k, depth + 1, c.hashtag);
     };
@@ -3944,10 +3872,12 @@ const api = {
   }
 };
 
-/* ---------- the About page as plain text ---------- */
-// What /about.md and /llms.txt answer is the About app's own file (apps/3895523.js). It is handed what the About page
-// shows, read live from the ledger as the page reads it.
-const aboutPage = require('./apps/3895523')({ about: site => api.about(site), T });
+/* ---------- documents: a note and all it leads to, as one page and as plain text ---------- */
+// The app @Documents (apps/44348.js; Shervin, 22 December 2026, 3:52 pm). About is one of them: the note born #about, which an
+// entry of the left menu opens (leftmenu.js), which /llms.txt is the index of, and which every file of the code points to
+const documents = require('./apps/44348')({ q, tree: (site, tag, me, o) => api.tree(site, tag, me, o), idsOf: born.idsOf, apps: async (site, me) => (await api.apps(site, me)).apps, include: pub.INCLUDE, order: ledgerOrder.UNDER('l'), leads: T.next, line: ON_A_LINE, seen: FILE_SEEN, pulse: contentPulse,
+  cards: async (ids, me) => present(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', me ? me.id : 0)} AS granted FROM mench.posts p WHERE p.id = ANY($1)`, [ids, LIMITS])) });
+const explained = async () => { const id = (await born.notesOf(q, ['about'])).get('about'), [p] = id ? await q(`SELECT hashtag FROM mench.posts WHERE id = $1`, [id]) : []; return p ? p.hashtag : ''; };
 
 /* ---------- search: what is indexed, and making sure the indexes are there ---------- */
 // The words inside a name ("AtlasCamp2025" is "atlas camp 2025"), the name itself, and the title or the text beside them.
@@ -4787,7 +4717,7 @@ const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && 
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
 // (Who to Follow notes what it showed). A page with no line here fails apps/3904955.test.js: a new app says what it reads.
 const PAGE_DATA = { context: '/api/context', chromeextension: '/api/ext/browsers', payroll: '/api/payroll?view=mine', contexthub: '/api/contexthub', customagents: '/api/customagents', knowledgesources: '/api/knowledgesources', distill: '/api/distill', modelarena: '/api/modelarena', shareresults: '/api/shareresults', contextstore: '/api/contextstore', contextserver: '/api/contextserver', duplicatecontacts: '/api/duplicatecontacts', domains: '/api/domains', supplyorders: '/api/supplyorders', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/teams', geniebilling: '/api/geniebilling', fork: '/api/fork', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', taskmapper: '/api/taskmapper', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
-  whotofollow: null, login: null, logout: null, stats: '/api/stats', apps: '/api/apps', about: '/api/about', search: '/api/search?full=1&q=mench', saved: '/api/saved',
+  whotofollow: null, login: null, logout: null, stats: '/api/stats', apps: '/api/apps', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/chains', sourceduplicates: null,
   messages: '/api/messages', tasks: '/api/tasks', notifications: '/api/notifications', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
 function healthGet(path, { host, method = 'GET', body, api, me = null } = {}) {
@@ -5073,15 +5003,14 @@ const dupes = require('./apps/7704966')({ q, pub, uniq, merging, Refuse: manage.
 async function menuOffer(site, me) {
   const out = new Map(), page = b => { const st = APP_STATE[b]; return !!st && st[0] === 'live' && st[1] === 'self'; };
   for (const e of await leftmenu.list(q).catch(() => [])) {
-    if (e.says.profile || e.says.button || e.says.fold || e.says.foot || !page(e.born) || (e.says.follow && e.gated && !me.admin)) continue;
-    out.set(e.id, { id: e.id, born: e.born, handle: e.handle, name: e.name, cover: e.cover, about: e.about || '', href: '/' + String(e.handle).toLowerCase() });
+    if (e.says.profile || e.says.button || e.says.fold || e.says.foot || !(e.note || page(e.born)) || (e.says.follow && e.gated && !me.admin)) continue;
+    out.set(e.id, { id: e.id, born: e.born, handle: e.handle, name: e.name, cover: e.cover, about: e.about || '', href: menuHref(e, (await legend().catch(() => ({}))).words?.doc) });
   }
   const apps = (await api.apps(site, me)).apps.filter(a => a.status === 'live' && a.href && !a.hidden && (!a.power || me.admin) && !out.has(a.id));
   const borns = new Map((apps.length ? await q(`SELECT u.id, ${born.BORN('u')} AS born FROM mench.users u WHERE u.id = ANY($1::bigint[])`, [apps.map(a => a.id)]) : []).map(r => [Number(r.id), r.born]));
   for (const a of apps) out.set(a.id, { id: a.id, born: borns.get(a.id) || String(a.handle).toLowerCase(), handle: a.handle, name: a.name, cover: a.cover, about: a.about || '', href: a.href, featured: a.featured || 0 });
   return [...out.values()];
 }
-const contextMap = require('./contextmap')({ q });      // context management as one list on the ledger, read by the About page (15 December)
 const widgetsApp = require('./widgets')({ q });      // the widgets of the left menu, and its editor (13 December)
 /* A site's own order and widgets, from its Default Left Menu (leftmenu.js siteDefault; Shervin, 16 December 2026, 1:35 am:
    "sort the apps and the widgets (the ones that I selected) so that it can store that order properly for everyone to load
@@ -5538,6 +5467,8 @@ async function start() {
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, sources: tray.sources, links: tray.links, log: line => console.log('[registry] ' + line) }).then(made => { if (made.users || made.links) { console.log('[registry] ' + made.users + ' sources and ' + made.links + ' links written'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
     await seedWords().catch(failed('words', 'nothing was written: '));
     await engine.write({ pool, q, pub, site: HOME, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written as ' + (tray.by ? '@' + tray.by : 'the site itself')); await engine.again(); } }).catch(failed('skills', 'not written: '));
+    // the notes the ledger is still to be given (tray.js, notes): the ones About leads to, when something new is to be said there
+    await engine.write({ pool, q, pub, site: HOME, all: tray.notes, of: [], log: line => console.log('[notes] ' + line) }).then(done => { if (done.written.length || done.led) { beat.at = 0; kept.forget(); documents.forget(); console.log('[notes] ' + done.written.length + ' notes written as ' + (tray.by ? '@' + tray.by : 'the site itself')); } }).catch(failed('notes', 'not written: '));
     // what is looked up once and used all the time
     await standProjects().catch(failed('workspaces', 'the standing projects were not written: '));
     await teams.now().catch(failed('teams', 'the teams were not read: '));      // (teams.js, read by GRANTED above)
@@ -6035,19 +5966,19 @@ const serve = async (req, res) => {
     // /relaunch.md was the briefing handed to an AI joining the work, until Relaunch left on 16 December 2026. About's plain
     // text says all of it now, so whoever still holds the old address is sent on to it.
     if (url === '/relaunch.md') { res.writeHead(301, { location: '/about.md', 'cache-control': 'public, max-age=86400', 'x-powered-by': PLATFORM }); return res.end(); }
-    if (url === '/about.md' || url === '/llms.txt') {                              // the About page as plain text, for a reader that does not run pages: an AI, a crawler, a terminal
-      const host = String(req.headers.host || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || 'mench.com', where = (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host;
-      const text = url === '/llms.txt' ? await aboutPage.index(site, where) : await aboutPage.text(site, where);
-      res.writeHead(200, { 'content-type': (url === '/llms.txt' ? 'text/plain' : 'text/markdown') + '; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-powered-by': PLATFORM });
+    // An open note and every note it leads to, as Markdown, at its own address with .md after it: how a program reads About
+    // (/about.md), a skill, or all the rules (#RunMenchFromTheLedger). /llms.txt is the index of About: each part, and where its text is
+    const asText = req.method === 'GET' && pool && state.ledger ? url === '/llms.txt' ? ['', await explained()] : /^\/([A-Za-z0-9]{1,55})\.md$/.exec(url) : null, read = asText && asText[1] ? await documents.read(site, asText[1], null) : null;
+    if (read && !read.posts[0].closed) {
+      const text = url === '/llms.txt' ? documents.index(read, site.name, whereOf(req)) : documents.markdown(read);
+      res.writeHead(200, { 'content-type': (url === '/llms.txt' ? 'text/plain' : 'text/markdown') + '; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM });
       return res.end(text);
     }
-    // an open note and every note it leads to, as Markdown, at its own address with .md after it: how a program reads a skill, or all of them (#RunMenchFromTheLedger)
-    const asText = req.method === 'GET' && pool && state.ledger && /^\/([A-Za-z0-9]{1,55})\.md$/.exec(url), read = asText ? await api.tree(site, asText[1], null) : null;
-    if (read && !read.posts[0].closed) {
-      const REF = /^[ \t]*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_]+/, text = read.posts.filter(p => !p.closed).map(p => { const lines = String(p.text || '').split('\n'), says = lines.filter(l => !REF.test(l)).join('\n').trim(), refs = lines.filter(l => REF.test(l) && !p.next.includes(l.trim().slice(1))).map(l => l.trim());
-        return '#'.repeat(Math.min(p.depth + 1, 6)) + ' ' + p.title + '\n\n' + [says, '#' + p.hashtag + ' ' + refs.join(' ')].filter(Boolean).join('\n\n'); }).join('\n\n');
-      res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM });
-      return res.end(text + '\n');
+    // An entry of the left menu that is a note and no app leads to that note as a document, and so does its bare address
+    // (/about to /documents/about; Shervin, 22 December 2026: "the About tab should simply be a redirect to /documents/about")
+    if ((req.method === 'GET' || req.method === 'HEAD') && pool && state.ledger && /^\/[A-Za-z0-9]{1,55}$/.test(url)) {
+      const e = (((await legend().catch(() => null)) || {}).leftMenu || []).find(x => x.note && String(x.handle).toLowerCase() === url.slice(1).toLowerCase());
+      if (e) { res.writeHead(302, { location: e.href + u.search, 'cache-control': 'no-cache', 'x-powered-by': PLATFORM }); return res.end(); }
     }
     if (url === await pathOf('logout')) {
       // Leaving: the session is removed here, on the server (the page cannot reach that cookie), and the reader is sent to the
@@ -7089,7 +7020,7 @@ const serve = async (req, res) => {
         : name === 'searchguide' ? await api.searchGuide(site)
         : name === 'points' ? await (async () => { const [u] = rest[0] ? await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [rest[0].replace(/^@/, '')]) : me ? [me] : [];      // (a person's alone: an AI model and a site write notes too)
             return (u && (await realPeople([u.id])).human.has(Number(u.id)) && await points.of(Number(u.id))) || { points: 0 }; })()
-        : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'report' ? await api.report(site, rest[0], { post: arg('post'), q: arg('q') }, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)
+        : name === 'stats' ? await api.stats() : name === 'document' ? await documents.read(site, rest.join('/'), me) : name === 'apps' ? await api.apps(site, me) : name === 'report' ? await api.report(site, rest[0], { post: arg('post'), q: arg('q') }, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)
         : name === 'chains' ? await api.chains(site, me, arg)
         : name === 'sheet' ? await api.sheet(site, rest.join('/'), me)
         : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, quietUsers('u', arg('q'), false, me ? me.id : 0)

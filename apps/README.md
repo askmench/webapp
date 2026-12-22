@@ -39,7 +39,6 @@ So:
 | Id | App | Files |
 |---|---|---|
 | 5707369 | **A2A Agent** `@A2AAgent`<br>an AI tool app of Connectors | `5707369.js` how an A2A agent is asked (was `a2aagent.js`)<br>`5707369.a2aout.js` a post sent to a connected A2A agent, and its answer published (was `a2aout.js`)<br>tests: `5707369.test.js`, `5707369.a2aout.test.js` |
-| 3895523 | **About** `@about`<br>an app of the App Store | `3895523.js` the About page as plain text (what /about.md and /llms.txt answer), and the parts of About written once for the page and the plain text alike<br>`3895523.page.js` its part of the page<br>`3895523.menus.js` its menus on the ledger |
 | 7660434 | **Agreements** `@Agreements`<br>an app of the App Store | `7660434.js` agreements signed on a post, and the page that lists them (was `agreements.js`)<br>`7660434.page.js` its part of the page<br>`7660434.menus.js` its menus on the ledger<br>tests: `7660434.test.js` |
 | 5992479 | **AI Chats** `@AIChats`<br>a hidden app | `5992479.page.js` its part of the page |
 | 3895805 | **AI Settings** `@AISettings`, born `@AIUsage`<br>an app of the App Store | `3895805.js` its AI Features: the list on the ledger, who does each for a member, their choices, how a suggested hashtag is read<br>`3895805.test.js` its tests<br>`3895805.page.js` its part of the page<br>`3895805.menus.js` its menus on the ledger |
@@ -60,6 +59,7 @@ So:
 | 7704290 | **Skills** `@Skill`<br>an app of the App Store | `7704290.js` the skills of a project: every post that references @Skill (and the saved replies a PMS connection brought in), which project each belongs to, the properties it applies to, who wrote it; one added as the member, kept to its project<br>`7704290.page.js` its part of the page<br>tests: `7704290.test.js` |
 | 7703989 | **Unassign** `@Unassign`<br>an app of the App Store | `7703989.js` the reservations a PMS holds on a multi-unit itself, under @Unassigned, kept by a loop that references it (read again from the PMS), with a task for the administrators of each one's project<br>`7703989.page.js` its part of the page<br>tests: `7703989.test.js` |
 | 44328 | **Discovery Tree** `@tree`<br>an app of the App Store | `44328.js` walking a tree of posts, one post at a time (was `discover.js`)<br>`44328.page.js` its part of the page |
+| 44348 | **Documents** `@Documents`, born `@doc`<br>an app of the App Store | `44348.js` a note and every note it leads to, read as one document: for the page, as Markdown (`/hashtag.md`) and as the index `/llms.txt`. About is one: the note `#about`<br>`44348.page.js` its page, and the tree beside it<br>tests: `44348.test.js` |
 | 5990204 | **Drive** `@Drive`<br>an app of the App Store | `5990204.js` a member's files, sheets and documents in one place (was `drive.js`)<br>`5990204.page.js` its part of the page |
 | 7694814 | **Context Hub** `@ContextHub`<br>an app of the App Store, with Context Costs `@ContextCosts` | `7694814.js` everything a member's AIs are told beyond a post, with how often each item was told and what that cost (`@AITold`), and the switch that turns one off (`@AIContextOff`)<br>`7694814.page.js` its page<br>`7694814.test.js`<br>`7694814.menus.js` its menus on the ledger |
 | 7694817 | **Distill** `@Distill`<br>an app of the App Store | `7694817.js` one of a member's models reads what they point at and breaks it into facts, decisions, tasks and open questions; the pieces they tick are kept as posts of theirs<br>`7694817.page.js` its page<br>`7694817.test.js` |
@@ -113,7 +113,7 @@ Their code is in the shared files: their screens in `page/screens.js` and the pa
 for them in `server.js` and `portfolio.js`. Moving an app's code out of those into a file here is ordinary work, done
 one app at a time (see "Taking an app out of the shared files" in `AGENTS.md`).
 
-`1727532` Check My · `1637076` Community · `44348` Document · `7268` Duplicate Users · `3901319` First Steps · `14565` Home · `44184` JSON · `4269` Login / Register · `7291` Logout · `3895567` Moderation · `42819` New User · `5736771` Post · `31911` Post Editor · `5736774` Profile · `5736954` Recently Created · `3895562` Saved · `7256` Search · `33292` Stats · `44335` Tree Map · `1645292` UP · `12524` Uploads · `31912` User Editor · `3895642` Who to Follow
+`1727532` Check My · `1637076` Community · `7268` Duplicate Users · `3901319` First Steps · `14565` Home · `44184` JSON · `4269` Login / Register · `7291` Logout · `3895567` Moderation · `42819` New User · `5736771` Post · `31911` Post Editor · `5736774` Profile · `5736954` Recently Created · `3895562` Saved · `7256` Search · `33292` Stats · `44335` Tree Map · `1645292` UP · `12524` Uploads · `31912` User Editor · `3895642` Who to Follow
 
 ## From an id to its app
 

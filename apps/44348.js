@@ -1,0 +1,104 @@
+// @ts-check
+// Documents: a note and every note it leads to, read as one document. What Mench is, in full: https://mench.com/about
+'use strict';
+/* Shervin, 22 December 2026, 3:52 pm: "The Documents app is essentially an app that you give the top of a note tree, and it
+   loads the entire note tree in the form of a document, which essentially is what about should be all about, because the
+   about should be a decision tree ... It should reference source groups, as you do right now. It should reference other notes.
+   The whole tree should be navigable through a note tree as his primary method of navigation". Until then About was a page of
+   its own, its words typed in the code. It is the note #about now, and the notes it leads to.
+
+   What a document holds
+     - the note it is given, and every note it leads to by a #hashtag on a line of its own, in the order their writers gave
+       them. A note named inside a sentence is a reference to press: what that one leads to is a document of its own
+     - under a source a note references on a line of its own, where the note also references @SourceList: the sources that one
+       lists, as the ledger has them now (the kinds of link, the AI models, the shelves of Connectors). For @apps, the apps
+       the reader is offered
+   It is read as its reader may read it. A note they may not open is there by its hashtag alone, with nothing under it.
+
+   The same document is a page (apps/44348.page.js), Markdown at /hashtag.md for a reader that runs no page, and, for the
+   note that stands for the site itself, the index at /llms.txt. */
+const N = Number, low = s => String(s).toLowerCase(), LIST = 'SourceList';
+const REF = /^[ \t]*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_]/, ALONE = /^[ \t]*@([A-Za-z0-9_.]+)[ \t]*$/;
+const plain = t => String(t || '').replace(/[\u200b\u2060]/g, '');      // a sign kept from being a reference by a character nobody sees is the sign alone, where nothing reads references
+const MOST = 500, KEEP = 20000;                              // the most sources one list shows; how long a visitor's reading is given again while the ledger moves, in milliseconds
+
+/**
+ * q         asks the database
+ * tree      a note's whole tree as this reader may read it (api.tree)
+ * cards     notes by their ids, as this reader may read them (present)
+ * idsOf     sources by the handles they were born with
+ * apps      the apps a reader is offered on a site: [{ handle, name, cover, about, href }]
+ * include   the type of link that places a source under another; order: the order of what stands under one, in SQL
+ * leads     the type of link by which a note leads on to another; line: that it does so on a line of its own, in SQL
+ * seen      the condition, in SQL, that a reader may see a source that is a file: (alias, reader's id) => SQL
+ * pulse     the ledger's pulse
+ * @param {{ q: Mench.Query, tree: (site: any, tag: string, me: any, o: any) => Promise<any>, cards: (ids: any[], me: any) => Promise<any[]>, idsOf: (q: Mench.Query, handles: string[]) => Promise<Record<string, number>>,
+ *   apps: (site: any, me: any) => Promise<any[]>, include: number, order: string, leads: number, line: (link: string, post: string) => string, seen: (alias: string, reader: number) => string, pulse: () => Promise<any> }} at
+ */
+module.exports = ({ q, tree, cards, idsOf, apps, include, order, leads, line, seen, pulse }) => {
+  /** @type {Map<string, any>} */ const kept = new Map();
+
+  /** @param {any} site @param {string} tag @param {any} me */
+  async function read(site, tag, me) {
+    if (me) return make(site, tag, me);
+    // a visitor's reading is the same for every visitor: made again when the ledger has moved, and not more than three times a minute
+    const key = N(site.id) + '/' + low(tag), at = Date.now(), now = String(await pulse()), had = kept.get(key);
+    if (had && (had.pulse === now || at - had.at < KEEP)) return had.said;
+    const said = make(site, tag, null); if (kept.size > 200) kept.clear();
+    kept.set(key, { at, pulse: now, said }); said.catch(() => kept.delete(key));
+    return said;
+  }
+
+  /** @param {any} site @param {string} tag @param {any} me */
+  async function make(site, tag, me) {
+    const t = await tree(site, tag, me, { own: true });
+    if (!t || !t.posts.length) return null;
+    const posts = t.posts.map(({ id, hashtag, depth, parent, title, text, known, files, limited, closed, next }) => ({ id, hashtag, depth, parent, title, text, known, files, limited: limited || undefined, closed, next }));
+    // the sources that open a line of these notes: what each is called and its picture, for the page to draw beside the line
+    const opens = p => p.closed ? [] : String(p.text).split('\n').map(l => /^[ \t]*@([A-Za-z0-9_.]+)(?=[ \t]|$)/.exec(l)).filter(m => m && p.known.includes('@' + m[1])).map(m => ({ handle: m[1], alone: ALONE.test(m.input) }));
+    const names = [...new Set(posts.flatMap(p => opens(p).map(o => low(o.handle))))], sources = {};
+    const rows = names.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.users WHERE lower(handle) = ANY($1)`, [names]) : [];
+    for (const r of rows) sources[low(r.handle)] = { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about };
+    const ids = await idsOf(q, [LIST, 'apps']), mark = N(ids[low(LIST)]) || 0, shelf = N(ids.apps) || 0;
+    // the lists: of each source alone on its line, in a note that asks for them
+    const want = new Map();
+    for (const p of posts) { const alone = opens(p).filter(o => o.alone).map(o => sources[low(o.handle)]).filter(Boolean); if (mark && alone.some(s => s.id === mark)) want.set(p, alone.filter(s => s.id !== mark)); }
+    const of = [...new Set([...want.values()].flat().map(s => s.id))], lists = new Map();
+    if (of.length) for (const r of await q(`SELECT x.* FROM (SELECT l.user_in AS list, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, row_number() OVER (PARTITION BY l.user_in ORDER BY ${order}) AS place
+        FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = ANY($1::bigint[]) AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND ${seen('u', me ? N(me.id) : 0)}) x WHERE x.place <= ${MOST} ORDER BY x.list, x.place`, [of.filter(id => id !== shelf), include])) {
+      const list = lists.get(N(r.list)) || []; if (!list.some(x => low(x.handle) === low(r.handle))) list.push({ handle: r.handle, name: r.name, cover: r.cover, about: r.about }); lists.set(N(r.list), list); }
+    if (shelf && of.includes(shelf)) lists.set(shelf, (await apps(site, me)).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, href: a.href || undefined })));
+    for (const [p, all] of want) { const has = all.filter(s => (lists.get(s.id) || []).length); if (has.length) p.lists = Object.fromEntries(has.map(s => [low(s.handle), lists.get(s.id)])); }
+    const drop = Object.values(sources).find(s => s.id === mark);      // @SourceList has done its work once the lists stand there: it is not shown beside them
+    return { root: t.root, count: t.count, more: t.more || undefined, up: await above(posts[0], me), mark: drop ? drop.handle : undefined, posts, sources: Object.fromEntries(Object.entries(sources).map(([k, { id, ...s }]) => [k, s])) };
+  }
+  // the documents this one is a part of: the notes that lead to the one at its top on a line of their own, as this reader may read them
+  async function above(top, me) {
+    if (top.closed) return [];
+    const rows = await q(`SELECT DISTINCT l.post_in AS id FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND ${line('l', 'p')} ORDER BY l.post_in LIMIT 6`, [top.id, leads]);
+    return rows.length ? (await cards(rows.map(r => r.id), me)).filter(c => !c.closed && c.id !== top.id).slice(0, 3).map(c => ({ hashtag: c.hashtag, title: c.title })) : [];
+  }
+
+  /* ---------- the same as text ---------- */
+  // One note of it: its title, its words, the lists it shows, and last its own hashtag with what it references besides
+  const said = (/** @type {any} */ p, /** @type {any} */ d) => {
+    const says = [], refs = ['#' + p.hashtag], leads = new Set(p.next.map(h => '#' + low(h)));
+    for (const l of String(p.text || '').split('\n')) {
+      const t = l.trim(), m = ALONE.exec(l), list = m && p.lists ? p.lists[low(m[1])] : null;
+      if (leads.has(low(t)) || (m && d.mark && p.lists && low(m[1]) === low(d.mark))) continue;      // said below as a heading of its own, or done
+      if (list) says.push('', '@' + m[1] + ':', '', ...list.map(x => '- **' + x.name + '** (@' + x.handle + ')' + (x.about ? ': ' + x.about : '')), '');
+      else if (REF.test(l) && /^\S+$/.test(t)) refs.push(t);
+      else says.push(/^@[A-Za-z0-9_]/.test(t) ? '- ' + t : l);
+    }
+    return { says: plain(says.join('\n')).replace(/\n{3,}/g, '\n\n').trim(), refs: refs.join(' ') };
+  };
+  /** the whole of a document as Markdown @param {any} d */
+  const markdown = d => d.posts.filter(p => !p.closed).map(p => { const s = said(p, d); return '#'.repeat(Math.min(p.depth + 1, 6)) + ' ' + plain(p.title) + '\n\n' + [s.says, s.refs].filter(Boolean).join('\n\n'); }).join('\n\n') + '\n';
+  /** what a program reads first (/llms.txt): the note at the top, and each it leads to with where its text is @param {any} d @param {string} name @param {string} where */
+  const index = (d, name, where) => {
+    const [top] = d.posts, first = p => said(p, d).says.split('\n').find(l => l.trim()) || '', at = p => '[' + plain(p.title).replace(/[[\]]/g, '') + '](' + where + '/' + p.hashtag + '.md)', line = p => '- ' + at(p) + (first(p) ? ': ' + first(p) : '');
+    return ['# ' + name, '> ' + first(top), line(top), ...d.posts.filter(p => !p.closed && p.depth === 1).flatMap(p => { const under = d.posts.filter(x => !x.closed && x.parent === p.hashtag); return ['## ' + plain(p.title), [line(p), ...under.map(line)].join('\n')]; })].join('\n\n') + '\n';
+  };
+  return { read, markdown, index, forget: () => kept.clear() };
+};
+Object.assign(module.exports, { LIST });

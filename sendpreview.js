@@ -8,7 +8,7 @@
 // On the ledger:
 //
 //   @SendPreview        the feature: its name is the button's and the window's. A feature of context management, under
-//                       Assemble Context (contextmap.js), so the About page lists it by itself
+//                       Assemble Context (@ContextAssemble), so About lists it by itself
 //   @AIContextLeftOut   a hidden type of link, a view: the member at a post of their context, its number the post of
 //                       theirs it is left out for. Written as that post is published, from what they switched off in the
 //                       preview. It holds for the answers to that one post and for nothing else (brief.js, leftOutFor).

@@ -7,7 +7,7 @@
 //
 // Kept wholly on the ledger:
 //
-//   @ContextHub       the app (written with the rest of context management: contextmap.js). Placed under @apps here
+//   @ContextHub       the app (written with the rest of context management). Placed under @apps here
 //   @ContextCosts     the part of its page that adds up what was told: its name is that part's title
 //   @AITold           a hidden type of link, a view: the member who asked, at a post an answer of theirs was told. Its
 //                     number is the answer's post; its value the characters told and, where the model that answered is

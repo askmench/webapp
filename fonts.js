@@ -106,7 +106,7 @@ function rules(d) {
   const root = (d.head ? '--head:' + d.head.css + ';' : '') + (d.body ? '--font:' + d.body.css + ', system-ui, -apple-system, "Segoe UI", sans-serif;' : '') + (d.size && d.size.scale !== 1 ? '--fs:' + d.size.scale + ';' : '');
   return (root ? ':root{' + root + '}' : '')
     // a heading in a font that has one weight is drawn in it, not thickened by the browser
-    + (d.head ? 'h1,h2,h3,h4,.text .t{font-synthesis-weight:none}.hero h2,.about h2{font-family:var(--head)}' : '')
+    + (d.head ? 'h1,h2,h3,h4,.text .t{font-synthesis-weight:none}.hero h2{font-family:var(--head)}' : '')
     // on a phone, a box someone types in is never under 16px: Safari would zoom the page to it
     + (d.size && d.size.scale < 1 ? '@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{font-size:16px!important}}' : '');
 }

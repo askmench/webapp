@@ -36,8 +36,6 @@ function typed(src) {
   return out;
 }
 
-// what is let stand, and why: the answers of the About page's glossary and its sentences about the parts of Mench are prose
-const PROSE = { 'apps/3895523.page.js': 'About is prose: what the code does with each user, said in sentences' };
 let passed = 0; const test = (what, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + what + '\n  ' + e.message); process.exitCode = 1; } };
 
 test('the check sees a list written out, in each of the shapes one is written in', () => {
@@ -48,7 +46,7 @@ test('the check sees a list written out, in each of the shapes one is written in
   assert.deepStrictEqual(typed(`const h = '<select>' + menuOpts('Orders', now) + '</select><button>' + Hx('SaySave', "Save") + '</button>', t = [Tx('SayN', "{} of {}", a, b), Tx('SayM', "{} left", c)];`), []);
 });
 test('no list a person chooses or reads from is typed in the page', () => {
-  const found = typed(pageparts.code()).map(x => ({ ...x, ...pageparts.where(x.line) })).filter(x => !PROSE[x.file]);
+  const found = typed(pageparts.code()).map(x => ({ ...x, ...pageparts.where(x.line) }));
   assert.deepStrictEqual(found.map(x => x.file + ':' + x.line + ' ' + x.what + ': ' + x.names.join(', ')), [], 'declare it as a menu, so it is a list of sources on the ledger ("Adding a menu", AGENTS.md)');
 });
 console.log('menus.typed: ' + passed + ' tests passed');

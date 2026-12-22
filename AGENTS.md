@@ -8,10 +8,10 @@ the working notes behind each decision.
 ## What Mench is
 
 An open-source social network and protocol (AGPL-3.0), live at https://mench.com. **Its About page,
-https://mench.com/about, is the full account**: what Mench is, the ideas it is built on, how the protocol works and how
-to use it, with every name and number read live from the ledger. A program or an AI model reads the same page as plain
-text at https://mench.com/about.md, and a short index of where to read more at https://mench.com/llms.txt. Read it
-before the code; what follows here is only what someone changing the code needs on top of it.
+https://mench.com/about, is the full account**: a tree of notes on the ledger that says what Mench is, how the protocol
+works, how to use it and how to build on it, shown by the app Documents. A program or an AI model reads the same notes as
+plain text at https://mench.com/about.md, and a short index of them at https://mench.com/llms.txt. Read it before the
+code; what follows here is only what someone changing the code needs on top of it.
 
 One Node.js process answers for many domains; each domain is a user on the ledger.
 
@@ -64,7 +64,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `server.js` the web server (above).
 - `publish.js` writing a post: what a member typed becomes one post chain and one link chain per reference.
 - `manage.js` changing the ledger by hand: editing and removing users and posts, and the links between users.
-- `tray.js` what the code needs and the ledger does not hold yet: sources, links, texts and skills to be written once. Usually empty. See "Adding a source the code needs".
+- `tray.js` what the code needs and the ledger does not hold yet: sources, links, texts, skills and notes to be written once. Usually empty. See "Adding a source the code needs".
 - `registry.js` writes what is in the tray, once, where the ledger never held it.
 - `memory.js` what the server has read of the ledger's sources and lists, kept: read once, again every five minutes behind whoever asks, and at once when a chain changes what it was made of. See "Reading the ledger from memory".
 - `sources.js` a source by its birth, what stands under it, and a tree of both, as the ledger says them now.
@@ -93,7 +93,6 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `shape.js` how long a tree of posts is to walk.
 - `lang.js` which language a text is written in, worked out offline.
 - `answers.js` the answers to a post that asks several things at once.
-- `contextmap.js` context management as one list on the ledger, read by the About page.
 
 **The words of the site**
 
@@ -263,12 +262,20 @@ sort a menu on the ledger, rename an entry or take one out, and every page follo
 
 ### Changing About
 
-About is the page every person and every bot is sent to (`/about`, `/about.md`, `/llms.txt`), so it is kept up to date
-with the code: a change that adds or ends something a member can do says so there, in the same commit. It is the About
-app's own two files. `apps/3895523.js` writes the Markdown, and holds `guide()`: the parts written once and said by
-both the page and the Markdown (how to use Mench, the ideas, apps, connectors, who may do what, addresses, the code).
-`apps/3895523.page.js` draws the page. Lists and numbers are read from the ledger when the page is asked for, never
-typed in: a new app shows by itself. "Where things stand" is `WORKS` and `SOON` in `server.js`.
+About is where every person and every bot is sent (`/about`, `/about.md`, `/llms.txt`), so it is kept up to date with the
+code: a change that adds or ends something a member can do is said there the same day. It is no page and no file. It is
+the note `#about` on mench.com and the notes it leads to, shown by the app Documents (`apps/44348.js`).
+
+- **To change what it says**, edit that note on mench.com, like any note. About follows at once.
+- **To add to it**, write a note titled by its intention and lead to it from the branch it belongs to, on a line of its
+  own. When it goes live with a push, lay it in `tray.js` under `notes` instead: `{ key: 'ItsHashtag', title, words, refs,
+  after: 'TheBranchItStandsUnder' }`. In `words`, `@@Handle` references a source by the handle it was born with, `##Hashtag`
+  a note, and any other sign is only a sign. The server writes it once, in the name the tray says (the site's
+  own until the owner has read it). Once mench.com holds it, take it out of the tray.
+- **To show a list the ledger holds** (the kinds of link, the AI models), reference the source that lists it alone on a line,
+  and reference `@SourceList`: never write the list out.
+- **Which references make a note act** (`@start`, `@todo`, `@Domains`, an AI model) is on the pages of those sources: name
+  one in a note of About and the note does what it says.
 
 ### Changing the page
 
@@ -299,7 +306,7 @@ a time, with no change in what the site does:
   program must stay the same, statement for statement. A screen written inside the table `views` in `page/screens.js`
   becomes `views.<name> = …` in the app's part.
 - **On the server**, a group of functions moves to `apps/<id>.js` as a function handed what it reads from `server.js`
-  (see `apps/3895523.js`, the first one moved). `docs/layout.md` lists the sections of `server.js` by how much each
+  (see `apps/44348.js`). `docs/layout.md` lists the sections of `server.js` by how much each
   needs from the rest, cheapest first.
 
 Check with `npm test`, then start the server on a development copy and compare what it answers before and after.

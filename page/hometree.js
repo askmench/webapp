@@ -6,18 +6,18 @@
   // What a site's home states under its name (@HomeFacts; Shervin, 14 December 2026, 5:04 pm): each with its name and value
   // as the ledger gives them, leading to the post that explains it, or to the user itself
   const heroFacts = () => (SITE.facts || []).length ? '<p class="hfacts">' + SITE.facts.map(f => '<a class="hfact" href="' + esc(f.post ? '/' + f.post : '/@' + f.handle) + '"><span>' + esc(f.name) + '</span><b>' + esc(f.value) + '</b></a>').join('') + '</p>' : '';
-  const grove = { path: null, grown: false, stop: null }, aboutGrove = { path: null, grown: false, stop: null };      // where the reader is in each tree: the home page's, and the one on the About page
+  const grove = { path: null, grown: false, stop: null };      // where the reader is in the tree of the home page
   function groveHtml(forest) {
     const hint = (word('HomeTree') || {}).about || '', more = word('LearnMore');
     return '<section class="grove' + (ME ? ' brief' : '') + '" id="grove">'
       + '<div class="hero"><div>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p>' + heroFacts()
-      + '<div class="go">' + (more ? '<a class="btn" href="' + urlOf('about') + '">' + esc(more.name) + icon('arrow-right') + '</a>' : '') + (ME ? '' : '<a class="btn line" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div></div></div>'
+      + '<div class="go">' + (more ? '<a class="btn" href="/' + esc(String(H('about')).toLowerCase()) + '">' + esc(more.name) + icon('arrow-right') + '</a>' : '') + (ME ? '' : '<a class="btn line" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div></div></div>'
       + '<div class="trail" id="trail" aria-live="polite"></div>'
       + '<div class="canopy" id="canopy" role="group" aria-label="' + esc(hint || SITE.name) + '" tabindex="-1"><svg class="edges" aria-hidden="true"></svg></div>'
       + '<a class="down" href="#feed" data-down aria-label="' + esc(W('posts')) + '">' + icon('chevron-down') + '</a></section>';
   }
   function groveStart(forest, sec, grove) {
-    const box = sec && sec.querySelector('.canopy'), trail = sec && sec.querySelector('.trail'), svg = box && box.querySelector('svg'), inset = !!sec && sec.classList.contains('inset');
+    const box = sec && sec.querySelector('.canopy'), trail = sec && sec.querySelector('.trail'), svg = box && box.querySelector('svg');
     if (!box || !svg) return;
     if (grove.stop) grove.stop();
     const P = forest.posts, hint = (word('HomeTree') || {}).about || '', calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches, NS = 'http://www.w3.org/2000/svg';
@@ -139,8 +139,8 @@
     };
     // the tree reaches from the column to the edge of the window, and stands beside the words when there is room
     const fit = () => {
-      const main = sec.parentElement.getBoundingClientRect(), lit = document.body.classList.contains('lit'), bleed = lit && !inset ? Math.max(0, document.documentElement.clientWidth - main.right - 20) : 0;
-      sec.style.setProperty('--bleed', bleed + 'px'); sec.classList.toggle('beside', !inset && main.width + bleed >= 880);
+      const main = sec.parentElement.getBoundingClientRect(), lit = document.body.classList.contains('lit'), bleed = lit ? Math.max(0, document.documentElement.clientWidth - main.right - 20) : 0;
+      sec.style.setProperty('--bleed', bleed + 'px'); sec.classList.toggle('beside', main.width + bleed >= 880);
       if (box.clientWidth && nodes.size) { const [next, ln] = layout(); want = next; lines = ln; for (const [id, w] of next) if (at.has(id)) at.set(id, { x: w.x, y: w.y, r: w.r, o: 1 }); paint(); signals(); }
     };
     sec.addEventListener('click', onClick); box.addEventListener('keydown', onKey);

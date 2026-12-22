@@ -563,17 +563,6 @@
           posts: '<p><button type="button" class="btn small" data-compose>' + pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span></button></p>' })
         + '<p class="fend"><a class="btn' + (s.left ? ' line' : '') + '" href="' + urlOf('feed') + '">' + (s.left ? Hx('SaySkipToTheFeed', "Skip to the feed") : Hx('SayOpenTheFeed', "Open the feed")) + '</a></p></div>';
     },
-    async doc(tag) {
-      const t = tag ? await get('/api/tree/' + encodeURIComponent(tag)) : null;
-      if (!t) return head(W('doc'), true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", (tag || '')), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The hashtag may have been renamed or removed."));
-      if (t.posts[0] && t.posts[0].closed) return head(W('doc'), true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsLimited6huj', "#{} is limited", esc(t.root)) + '</b>' + Hx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people.") + '</div>';
-      document.title = ((t.posts[0] || {}).title || '#' + t.root) + ' | ' + SITE.name;
-      return head(W('doc'), true, '<a class="btn line small" href="/' + esc(t.root) + '">#' + esc(t.root) + '</a>') + '<div class="doc">' + t.posts.map(p => {
-        if (p.closed) return '<p class="hint">' + icon('lock') + ' ' + Hx('SayIsLimited05yz', "#{} is limited.", esc(p.hashtag)) + '</p>';
-        const body = rich(p.text, p.known, p.files), h = 'h' + Math.min(p.depth + 2, 5);
-        return '<section class="d' + Math.min(p.depth, 3) + '"><' + h + '><a href="/' + esc(p.hashtag) + '">' + esc(p.title || '#' + p.hashtag) + '</a></' + h + '><div class="text">' + body.html + '</div>' + mediaOf(p, body.media) + '</section>';
-      }).join('') + '<p class="hint">' + n(t.count) + (t.count === 1 ? ' ' + Hx('SayPost90sz', "post") : ' ' + Hx('SayPosts0hxy', "posts")) + (t.more ? Hx('SayAndTheSequenceGoesOnBeyondWhatIsShownHere31ym', ", and the sequence goes on beyond what is shown here") : '') + '.</p></div>';
-    },
     async sheet(tag) {
       const s = tag ? await get('/api/sheet/' + encodeURIComponent(tag)) : null;
       if (!s || s.locked) sheet.data = null;
@@ -601,14 +590,6 @@
       const s = await get('/api/stats');
       ready = () => { live = setInterval(tick, s.every || 8000); };      // how often is the ledger's to say (@PlatformDefault lists it for @stats)
       return statsPage(s);
-    },
-    async about() {
-      const [a, forest] = await Promise.all([get('/api/about'), get('/api/forest').catch(() => null)]);
-      document.title = Tx('SayAbout6yr0', "About | {}", SITE.name);
-      aboutShape = shapeOfAbout(a);
-      aboutForest = forest && forest.roots && forest.roots.length ? forest : null;
-      ready = () => { watchParts(); live = setInterval(aboutTick, 5000); if (aboutForest && $('abtree')) groveStart(aboutForest, $('abtree'), aboutGrove); };
-      return aboutHtml(a);
     },
     async login() {
       // an invite link (Shervin, 8 December): ?invite=handle is kept through the sign-up, so whoever joins is linked to who invited them

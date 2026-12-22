@@ -2,7 +2,7 @@
 
 Mench is an open-source social network built on one idea: every `#hashtag` is one post and every `@handle` is one user. A post can reference other posts, so its author decides what a reader discovers next. Everything that happens, a post, a follow, a view, is one link in a single append-only ledger.
 
-**What Mench is, in full: https://mench.com/about.** That page says what Mench is, the ideas it is built on, how the protocol works and how to use it, with every name and number read live from the ledger. A program or an AI model reads the same page as plain text at https://mench.com/about.md, and a short index of where to read more at https://mench.com/llms.txt. This file is the reference for the code: what every file is, and how each feature sits on the ledger.
+**What Mench is, in full: https://mench.com/about.** That page is a tree of notes on the ledger, shown by the app Documents: what Mench is, how the protocol works, how to use it and how to build on it. A program or an AI model reads the same notes as plain text at https://mench.com/about.md, and a short index of where to read more at https://mench.com/llms.txt. This file is the reference for the code: what every file is, and how each feature sits on the ledger.
 
 This repository is the new version of the platform. It replaces the PHP code base at [askmench/ideachain](https://github.com/askmench/ideachain).
 
@@ -79,15 +79,21 @@ This repository is the new version of the platform. It replaces the PHP code bas
 
 Tests: `npm test` runs the engine's tests (including a hash vector written by `mench.append()`), the tests of the site key and of opening what was encrypted until 10 December, and the tests of who an email is from. `apps/43017.test.js` checks the pacing, the paging and the token against a stand-in for Guesty, with a clock that only moves when the code sleeps; `apps/3900164.test.js` checks that a preview keeps names and counts only; `apps/3900164.pmsimport.test.js` checks the model, how Guesty's answers are brought into it, and that every listing and booking is read once. `sources.test.js` reads every source and fails when one name is given to two functions in one scope: JavaScript lets the later one take the place of the earlier without a word, and several hands write these files at once.
 
-## About: Mench explained, for people and for programs
+## Documents, and About
 
-`/about` is the app `@about`: one page that says what Mench is, the ideas it is built on, how the protocol works and how to use it. Every other document points to it (Shervin, 15 December 2026, 11:57 am: "don't just reference mench.com, but rather reference mench.com/about where we give a further full insight on that about page to all the bots"), and it is kept up to date with the code: a change that adds or ends something a member can do says so there.
+**Documents** (`@Documents`, born `@doc`, id 44348; `apps/44348.js` and `apps/44348.page.js`) is given the top of a tree of notes and shows the whole tree as one document, at `/documents/hashtag`. Shervin, 22 December 2026, 3:52 pm: "The Documents app is essentially an app that you give the top of a note tree, and it loads the entire note tree in the form of a document ... The whole tree should be navigable through a note tree as his primary method of navigation".
 
-- **Three addresses.** `/about` is the page, `/about.md` the same as Markdown for a reader that runs no page (an AI, a crawler, a terminal), and `/llms.txt` a short index of where to read more.
-- **Read live.** Every name, mark and number on it is read from the ledger when it is asked for (`api.about` in `server.js`): the types of link with their counts, the AI apps and their versions, the stages of context, the apps a site opens to everyone with what each one's own user says, the groups of connectors, how many texts the site writes.
-- **Written once where it can be.** The parts added on 15 December (How to use Mench, The ideas it is built on, Apps, Connectors, Who may do what, Addresses a program can ask, The code) are written once, in `guide()` of `apps/3895523.js`, and said by both the page (`apps/3895523.page.js`) and the Markdown. A user they name is found by the handle it was born with and said by the handle it has today. The older parts are written in each of the two files.
-- **What it says of privacy is what the code does** (brought up to date on 15 December). A limited post opens to its author, to the people its limits name and to the site's administrators; a member's email and phone are shown to the member, to whoever made that user and to an administrator; keys, credentials and drafts to nobody. Until then the page still said what held while limited posts were encrypted (7 to 10 December): that not even an administrator could open one, and that every chain carried a hash.
-- **Where things stand** is the two lists `WORKS` and `SOON` in `server.js`.
+- **What it holds.** The note it is given and every note it leads to by a `#hashtag` on a line of its own, in the order their writers gave them, each note once. A note named inside a sentence is a reference to press: what that one leads to is a document of its own. A note's title is its heading, and its depth in the tree is the size of that heading.
+- **The tree beside it** is how a reader gets around: each note by its title, open where the reader is, the note being read marked as they scroll. A press goes to that note in the document, and the address then names it (`/documents/about#SayWhatALinkMeans`). On a phone the tree is a bar under the head that opens at a press.
+- **Lists of sources.** A note that references `@SourceList` shows, under each source it references alone on a line, the sources that one lists on the ledger: the kinds of link, the AI models, the shelves of Connectors. Rename one, add one or sort them on the ledger, and every document that lists them follows.
+- **It is read as its reader may read it.** A note they may not open is there by its hashtag alone, with nothing under it.
+- **For a program** the same document is Markdown at `/hashtag.md`, for any note.
+
+**About** is the note [#about](https://mench.com/about) and all it leads to: 88 notes on 22 December 2026, written by the site itself. It was a page of its own until then, its words typed in the code (`apps/3895523.js` and two more files, 136,000 characters). Every other document points to it (Shervin, 15 December 2026, 11:57 am: "don't just reference mench.com, but rather reference mench.com/about where we give a further full insight on that about page to all the bots"), and it is kept up to date with the code: a change that adds or ends something a member can do says so there. See "Changing About" in `AGENTS.md`.
+
+- **Three addresses.** `/about` leads to `/documents/about`. `/about.md` is the same as Markdown for a reader that runs no page (an AI, a crawler, a terminal), and `/llms.txt` a short index of its notes, each with its own address.
+- **How the entry opens it.** An entry of the left menu whose handle is also the hashtag of a note opens that note as a document (`leftmenu.js`, `menuHref` in `server.js`). `@about` is such an entry, and no app any more. Nothing about About is typed for it: a site that gives another entry a note of its name gets the same. The page of the note itself, with its replies and likes, is then at `/post/about`.
+- **What it says of privacy is what the code does.** A limited post opens to its author and to the people its limits name; an administrator sees that it is there and not what it says (study of 22 December 2026). A member's email and phone are shown to the member, to whoever made that user and to an administrator; keys, credentials and drafts to nobody.
 
 ## Run it
 
@@ -541,7 +547,7 @@ The site invents no names, and that holds for its own sentences too. Every text 
 | `Hx('SayOpenTheChat', "Open the chat")` | Inside HTML. The words are made safe, a value is put in as it is |
 | `Mx('SayPress…609e', "Press <b>New message</b>, then write.")` | Inside HTML, with plain `<b>`, `<i>`, `<code>` and the like kept as tags |
 | `Tx('SaySavedItems8liy', "Saved {} items", n)` | A place that takes plain text: a toast, `textContent`, a title |
-| `Sx('SayEnterAName', "Enter a name")` | The server (`say.js`): what it answers, an email, a line of `/about.md` |
+| `Sx('SayEnterAName', "Enter a name")` | The server (`say.js`): what it answers, an email |
 
 - **Nobody writes these calls by hand.** Write the text plainly and run `node tools/words.js --write`: it reads the page's code (`page/` and `apps/<id>.page.js`, joined by `pageparts.js`) with a parser, reads each joined chain of strings as HTML, and wraps what a reader is shown (the words between tags, `aria-label`, `title`, `placeholder` and `alt`, and strings handed to something that shows them). A sentence that runs across a `<b>` or a link stays one text. Run twice, it changes nothing the second time. On a merge conflict in the page's code (`page/` and `apps/<id>.page.js`, joined by `pageparts.js`), keep your own line and run it again. The parser, acorn, is a development package of this project: `npm install` brings it, and nothing the server runs needs it.
 - **A text's handle is made from the text** (`handleOf` in `words.js`): `Say` and its words run together, plus four characters when the text is anything but plain sentence case. The same text is the same user wherever it is written. Edit a text in the source and `node tools/words.js --fix` gives it the handle of its new words, which is a new user; the old one stays on the ledger.
@@ -613,7 +619,7 @@ A site's home page is its name, its words, its background and the posts it pins.
 - **Give a site this home, or take it away.** On `@HomeTree`'s profile, add the site under it or unlink it (see "Managing by hand"). The change shows within five minutes.
 - **Grow the tree.** Pin posts to the site, or reference more posts from the ones in it. Nothing is drawn that is not a post on the ledger, and a post behind a limit is left out with everything after it.
 - **The words.** The line under the site's name is the first line of `@HomeTree`'s description. The button to `/about` says the name of `@LearnMore`. Rename either on the ledger and the page follows.
-- `GET /api/forest` answers the tree for the site asked: `{ roots, posts: { hashtag: { title, text, by, next } } }`. The About page shows the same tree under "Posts that lead somewhere".
+- `GET /api/forest` answers the tree for the site asked: `{ roots, posts: { hashtag: { title, text, by, next } } }`.
 
 A reader who asked their device for less motion gets the tree standing still.
 
@@ -641,7 +647,7 @@ At start the server writes one one-pixel picture to the bucket and says in its l
 
 ## Trees
 
-A post and everything it leads to is read level by level to its whole depth, each post once however many ways lead to it, up to 2,000 posts (`TREE_MOST` in `server.js`). That is what the Tree Map, `/doc/hashtag`, `/json/hashtag` and `GET /api/tree/hashtag` show. A tree that is cut off says so.
+A post and everything it leads to is read level by level to its whole depth, each post once however many ways lead to it, up to 2,000 posts (`TREE_MOST` in `server.js`). That is what the Tree Map, `/documents/hashtag`, `/json/hashtag` and `GET /api/tree/hashtag` show. A tree that is cut off says so.
 
 ## A glance, and visits
 
@@ -1167,14 +1173,13 @@ Asked on 16 December 2026: the Left Menu Editor took a few seconds to open, and 
 - A window shown while another is open closes the other. A confirmation, a choice or a window asked for from inside the open one stays above it, so answering it returns to where the member was.
 - The same window asked for twice is shown once.
 
-### Context management on the About page
+### Context management, as one list on the ledger
 
-Asked on 15 December 2026: every feature of context management, collectively referenced on the ledger and shown under a Context section of `/about`.
+Asked on 15 December 2026: every feature of context management, collectively referenced on the ledger and shown in About.
 
 - `@ContextManagement` lists five stages in order: `@ContextBuild`, `@ContextAssemble`, `@ContextRun`, `@ContextTest`, `@ContextShare`.
-- Each stage lists its features. A feature is a user: one the ledger had already (AI Instructions, My Data, Auto, AI Settings, AI Packs) or one of the twelve chosen that day.
-- A feature that is not live yet is also listed under `@ContextBeingBuilt`, and the page marks it "Being built". When one ships, take it off that list (`registry.unlist`); nothing else changes.
-- `contextmap.js` writes the list once as @Shervin and reads it; `api.about` hands it on as `context`; `/about` and `/about.md` draw it. No feature is named in the page's code.
+- Each stage lists its features, each a source of its own.
+- About shows them in the notes under [#TellEveryAIModelTheSameContext](https://mench.com/TellEveryAIModelTheSameContext), one for each stage, as it shows any list (`@SourceList`). A feature that is added to a stage on the ledger shows there by itself. `@ContextBeingBuilt`, the list of what was not live yet, is empty and no longer read.
 
 ### The Left Menu Editor, pins among the apps, and the widgets
 
@@ -1223,13 +1228,13 @@ The columns are told by their headings (LastPass, Apple Passwords, Chrome, Bitwa
 
 Asked by Shervin on 12 December 2026 (`apps/5990204.js`). Drive is one page for a member's files and for every post they opened as a sheet, a document or a presentation.
 
-- **Its folders are the followers of `@Drive`** (13 December 2026, 7:33 pm), in their order on the ledger, each drawn with its own name and picture: `@users` (the users the member made), `@posts` (the posts they wrote), `@Uploads` (born `@media`: the files they sent, and My Data's kept files), and the apps Sheet, Document, Presentation, Agreements and Forms. The first three were placed under `@Drive` that day, as Shervin, numbered after the apps. Re-sorting `@Drive`'s followers re-sorts the folders; a follower the code has no folder for is left out. `?tab=data`, the address of My Data's folder before, opens Files.
+- **Its folders are the followers of `@Drive`** (13 December 2026, 7:33 pm), in their order on the ledger, each drawn with its own name and picture: `@users` (the users the member made), `@posts` (the posts they wrote), `@Uploads` (born `@media`: the files they sent, and My Data's kept files), and the apps Sheet, Documents, Presentation, Agreements and Forms. The first three were placed under `@Drive` that day, as Shervin, numbered after the apps. Re-sorting `@Drive`'s followers re-sorts the folders; a follower the code has no folder for is left out. `?tab=data`, the address of My Data's folder before, opens Files.
 
-- **Three apps open on a post**, each a view of its whole tree read from the ledger as it stands: Sheet (`/sheet/hashtag`, the members of a post and what each answered, for its author and administrators), Document (`/doc/hashtag`, the tree as one document) and Presentation (`/presentation/hashtag`, the tree as slides, one post a slide; arrow keys, the space bar, two buttons or a swipe). The presentation is the ledger's own app `@presentation`, which had no page until now.
+- **Three apps open on a post**, each a view of its whole tree read from the ledger as it stands: Sheet (`/sheet/hashtag`, the members of a post and what each answered, for its author and administrators), Documents (`/documents/hashtag`, the tree as one document with its outline beside it) and Presentation (`/presentation/hashtag`, the tree as slides, one post a slide; arrow keys, the space bar, two buttons or a swipe). The presentation is the ledger's own app `@presentation`, which had no page until now.
 - **Opening one is remembered.** The page says which app it arrived at and on which post (`/api/seen`); for one of Drive's apps the server writes a link of the hidden type `@DriveShortcut`: the member at the post, its number the app. One for a member, a post and an app, the first time only.
 - **Under the post.** From then on the post shows that app as a button right below its words, for everyone who can open the post (the sheet only for who may open the sheet). A signed-in member is also offered the apps the post has not been opened with yet, more quietly: pressing one opens it, and so writes it.
 - **In Drive** (`/drive`, `/api/drive`): the member's own shortcuts and the files they sent (the users they created under `@Image`, `@Video` and `@Audio`), newest first, with a tab for each app and one for files. A shortcut taken out is the member's own link voided, asked first; the post keeps its button while anyone else's link stands.
-- **Six folders** (Shervin, 12 December, 4:43 pm): Drive opens on Users, Posts, Files, Sheet, Document and Presentation, each with how many it holds, and the newest of everything under them. Users are the users the member made (the site's texts and their own files left out), Posts every post they wrote, opened with one of the three apps or not. Inside a folder the rows are the same as everywhere in Drive, with the way back. `/api/drive?tab=users|posts|files|<app>`.
+- **Six folders** (Shervin, 12 December, 4:43 pm): Drive opens on Users, Posts, Files, Sheet, Documents and Presentation, each with how many it holds, and the newest of everything under them. Users are the users the member made (the site's texts and their own files left out), Posts every post they wrote, opened with one of the three apps or not. Inside a folder the rows are the same as everywhere in Drive, with the way back. `/api/drive?tab=users|posts|files|<app>`.
 - **Forms** (Shervin, 12 December, 5:08 pm). A post that references `@Start` is a form: it is where the form begins, and the tree it leads to is the form. `@Forms` opens it at `/forms/hashtag`: the first step, how many steps there are and how many ask something, how far the reader has come, and every step as the tree has it now with what it asks (a choice, several, words, a number, a date, a link, files, or nothing but reading). Fill in the form walks it step by step, and which step comes next follows what is picked. Forms is the first of Drive's four apps that open a tree: forms, sheets, documents and presentations. Under a post that starts a form, the Forms button is shown filled to everyone; no other post is offered as a form, and opening one as a form keeps nothing. The Forms folder of a member's Drive holds every form they wrote and every one they opened; only an opened one can be taken out. `@Start` says so on the ledger.
 - **All nine, and a plus** (Shervin, 18 December 2026, 6:09 am: "they should be able to see all nine types that you have. Also, with a plus icon, they should be able to add any of those nine items"). Drive's first page shows the nine folders; inside a folder the same nine stand in a row under the way back, the open one marked and scrolled into view. The plus beside Drive's count opens a menu of those same users, in their order with their own names and pictures, and each starts what already makes one of its kind: a user, New User; a post, New Post; an upload, Drive's own file chooser; a credential, the vault's Add a credential; a form, New Post with a line that references `@Start` under the empty line its title goes on; an agreement, the same with `@AgreementSign`; a sheet, a document or a presentation, New Post. A form, an agreement, a sheet, a document or a presentation started there opens as that kind as soon as it is published (`/sheet/hashtag` and the rest), which is what keeps it in its folder; an agreement is counted in Drive's Agreements once it is signed in full, as before. Nothing is written until Publish. "Open a post as" no longer offers Credentials, which opens no post.
 - **Which apps Drive collects is a list on the ledger**: the users placed under `@Drive`, in the order of those links. Who opened what is hidden, as visits are; that a post has been opened as one of them is all a reader is shown.
@@ -1384,7 +1389,6 @@ Greenlit on 16 December 2026: two of the twelve context features chosen on 15 De
 - **`@AIContextOff`**, a hidden type of link (a view): the member at a post they switched off. While it stands, `brief.js` tells that post to no answer of theirs. Switching on voids it. Only their own posts, what they saved and what a pack leads to can be switched; what a site or a project sets cannot.
 - **Worth a look**, by fixed rules: cut short (longer than one answer is told of it), repeated (another item of the kind says the same words), unused (not told in 30 days, once counting has run 14 days and the item is 14 days old).
 - A size in tokens is the characters divided by four, and the page says so. No AI is asked and no token is spent.
-- Both came off `@ContextBeingBuilt` at the start that wrote them, so About no longer marks them "Being built".
 
 ### Project Context
 
@@ -2121,7 +2125,7 @@ An entry is asked for by its handle (`/@handle?tab=Followers`, `/hashtag?links=Q
 
 `GET /api/legend` answers the words a page borrows. They also travel inside the page itself (`window.MENCH_WORDS`), so a menu is named from its first moment.
 
-`/about` explains Mench on one page, with parts to jump to. Its numbers, the names of the kinds and types, the newest chains and the sequence it offers as an example are read from the ledger.
+`/about` explains Mench as a tree of notes, which the app Documents shows with the names of the kinds and types as the ledger has them. See "Documents, and About".
 
 `registry.js` lists the few users the platform needs to exist (the user of a new app, for one). The server writes one, as the site's own user, only when the ledger has never held that handle. After that the ledger decides: a user renamed or removed there is not put back.
 
@@ -2214,7 +2218,7 @@ The 2017 to 2026 platform had some eighty apps, each a user under `@apps` with a
 
 **The left menu's widgets are hidden as apps** (Shervin, 13 December 2026, 3:54 pm: "All the left menu widgets should be hidden as apps and not shown in the App Store"). The five widgets that are apps are placed under `@HiddenApp`, written as `@Shervin`: AI Chats, Recently Created, Who to Follow, Saved and AI Usage. The other four (Trending Posts, My Tasks Due, Recently Viewed, Upcoming Events) are users under `@LeftMenuWidgets` alone and were on no shelf. Each still opens at its address, which is where its widget's title leads. In the Left Menu Editor they are no longer offered among the apps to add, so a widget is in the widgets' column alone; Saved stays in the menu, where the ledger's own list has it. One that is unlinked from `@HiddenApp` on the ledger is on the shelf again, and the registry does not hide it a second time.
 
-Two are back as they were addressed before: `/json/hashtag` answers a post and everything it leads to as JSON, each post once and in reading order, and `/doc/hashtag` shows the same as one document.
+Two are back as they were addressed before: `/json/hashtag` answers a post and everything it leads to as JSON, each post once and in reading order, and `/doc/hashtag` showed the same as one document. That address leads to `/documents/hashtag` since 22 December 2026.
 
 `/sheet/hashtag` is the sheet of a post (`/list/hashtag`, its second address, left with the List app on 13 December 2026): its members down the side, its columns across the top.
 

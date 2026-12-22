@@ -399,14 +399,68 @@ mark { background: color-mix(in srgb, var(--yellow) 55%, transparent); color: in
 .who b { flex: 0 1 auto; max-width: 72%; }
 .who span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ---------- a sequence as one document; the apps list ---------- */
-.doc { padding: 4px 16px 34px; }
-.doc section { padding: 14px 0 12px; border-bottom: 1px solid var(--line); }
-.doc .d1 { padding-left: 16px; } .doc .d2 { padding-left: 32px; } .doc .d3 { padding-left: 48px; }
-.doc h2, .doc h3, .doc h4, .doc h5 { margin: 0 0 6px; line-height: 1.25; }
-.doc h2 { font-size: 26px; } .doc h3 { font-size: 20px; } .doc h4, .doc h5 { font-size: 17px; }
+/* ---------- Documents: a note and all it leads to (apps/44348.page.js); the apps list ----------
+   Two columns inside the page's one width: the tree of its notes, which stays in view and scrolls by itself, and the document. */
+.docs { display: grid; grid-template-columns: 218px minmax(0, 1fr); align-items: start; }
+.docs.one { grid-template-columns: minmax(0, 1fr); }
+.dtree { position: sticky; top: 61px; max-height: calc(100vh - 61px); overflow-y: auto; overscroll-behavior: contain; padding: 14px 8px 30px 10px; font-size: 13.5px; line-height: 1.32; }
+.dtree ul { list-style: none; margin: 0; padding: 0; }
+.dtree li > ul { display: none; margin: 1px 0 6px 10px; padding-left: 5px; border-left: 1px solid var(--line); }
+.dtree li.open > ul { display: block; }
+.dtree > ul > li > ul { margin-left: 0; padding-left: 0; border-left: 0; }
+.dtl { display: flex; align-items: flex-start; border-radius: 9px; }
+.dtl:hover { background: var(--hover); }
+.dtl > i { flex: none; width: 6px; }
+.dtf { flex: none; display: grid; place-items: center; width: 20px; height: 29px; color: var(--muted); }
+.dtf .ic, .dtf i { width: 10px; height: 10px; font-size: 10px; transition: transform .15s ease; }
+.dtf[aria-expanded="true"] .ic, .dtf[aria-expanded="true"] i { transform: rotate(90deg); }
+.dtl a { flex: 1; min-width: 0; padding: 6px 8px 6px 4px; color: var(--muted); overflow-wrap: anywhere; }
+.dtree > ul > li > .dtl a, .dtree > ul > li > ul > li > .dtl a { color: var(--ink); }
+.dtl a[aria-current] { color: var(--ink); font-weight: 600; }
+.dtl:has(> a[aria-current]) { background: var(--soft); box-shadow: inset 3px 0 0 var(--yellow); }
+.dtnow { display: none; }
+.doc { min-width: 0; padding: 4px 20px 60vh; border-left: 1px solid var(--line); }
+.docs.one .doc { padding-bottom: 34px; border-left: 0; }
+.doc section { padding: 13px 0; }
+.doc section.d1 { margin-top: 26px; padding-top: 26px; border-top: 1px solid var(--line); }
+.doc h2, .doc h3, .doc h4, .doc h5 { margin: 0 0 7px; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; }
+.doc h2 { margin: 10px 0 14px; font-size: 27px; line-height: 1.18; } .doc h3 { font-size: 22px; } .doc h4, .doc h5 { font-size: 16.5px; }
+.doc .d0 > .text { font-size: 17px; line-height: 1.5; }
+.doc .text p { margin: 0 0 8px; } .doc .text p:empty { margin: 0; height: 4px; } .doc .text p:last-child { margin-bottom: 0; }
 .doc a:hover { text-decoration: underline; }
-.doc > .hint { margin: 14px 0 0; }
+.doc > .hint, .doc section > .hint { margin: 14px 0 0; }
+.dup { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 14px 0 0; font-size: 14px; color: var(--muted); }
+/* what a note references: alone on its line, with its picture beside the others; and the lists, a line for each source */
+.dico { display: inline-grid; place-items: center; flex: none; width: 22px; min-height: 20px; color: var(--muted); }
+.dico img { width: 20px; height: 20px; border-radius: 5px; object-fit: cover; }
+.dico code { font: 500 13px var(--mono); color: var(--ink); }
+.drefs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 9px 0 0; font-size: 14.5px; }
+.drefs > span { display: inline-flex; align-items: center; gap: 3px; min-width: 0; }
+.doc .drefs a, .doc .dlist a.at { color: var(--blue); font-weight: 500; }
+.dlist { list-style: none; margin: 10px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; font-size: 14.5px; line-height: 1.4; }
+.dlist li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; padding: 9px 12px; }
+.dlist li + li { border-top: 1px solid var(--line); }
+.dlist .dico { padding-top: 1px; }
+.dlist p { margin: 2px 0 0; color: var(--muted); overflow-wrap: anywhere; } .dlist .dim { overflow-wrap: anywhere; }
+.dlist li.dmore { display: block; padding: 0; } .dlist .dmore button { width: 100%; padding: 10px 12px; text-align: center; }
+/* the ways on from the top of a document: each note it leads to, by its title and its first words */
+.dways { list-style: none; margin: 20px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.dways li + li { border-top: 1px solid var(--line); }
+.dways a { display: grid; gap: 2px; padding: 12px 14px; } .doc .dways a:hover { background: var(--hover); text-decoration: none; }
+.dways span { font-size: 14.5px; color: var(--muted); }
+@media (max-width: 690px) {
+  .docs { display: block; }
+  .dtree { top: 110px; z-index: 4; max-height: none; overflow: visible; padding: 0; background: var(--bg); font-size: 15px; }
+  .dtnow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 16px; border-bottom: 1px solid var(--line); font-size: 14.5px; font-weight: 500; text-align: left; }
+  .dtnow span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dtnow > .ic:last-child, .dtnow > i:last-child { width: 12px; height: 12px; font-size: 12px; color: var(--muted); transition: transform .15s ease; }
+  .dtree.up .dtnow > .ic:last-child, .dtree.up .dtnow > i:last-child { transform: rotate(180deg); }
+  .dtree > ul { display: none; }
+  .dtree.up > ul { display: block; position: absolute; top: 100%; left: 0; right: 0; max-height: 62vh; overflow-y: auto; overscroll-behavior: contain; padding: 8px 10px 16px; background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: 0 18px 30px rgba(0, 0, 0, .18); }
+  .dtl a { padding: 9px 8px 9px 4px; } .dtf { width: 28px; height: 39px; }
+  .doc { padding-inline: 16px; border-left: 0; }
+}
+@media print { .rail, .tabbar, .mhead, .dtree, .head { display: none !important; } .docs, .shell { display: block !important; } .doc { padding-bottom: 0; } }
 .hint a.at { color: var(--blue); }
 div.rel:hover { background: none; }
 .rel .dim { overflow-wrap: anywhere; }
@@ -444,96 +498,6 @@ body.wide .shell { grid-template-columns: var(--menu) minmax(0, 1fr); justify-co
 .sheet.full { white-space: normal; }
 .sheet.full .tx { max-width: 320px; min-width: 140px; white-space: pre-wrap; overflow: visible; }
 @media (max-width: 690px) { .sheet .mem { min-width: 130px; max-width: 150px; } .sheetbox { max-height: calc(100vh - 210px); } }
-
-/* ---------- Mench on one page (/about) ---------- */
-/* The title bar carries the row of parts; a part scrolled to stops just below it. */
-.head .chips { border-bottom: 0; padding: 0 16px 10px; }
-.about section { padding: 32px 16px 30px; border-bottom: 1px solid var(--line); scroll-margin-top: 104px; }
-.about h2 { margin: 0 0 12px; font: 700 29px/1.12 "Bodoni Moda", Georgia, serif; }
-.about .lede h2 { margin-bottom: 18px; font-size: clamp(40px, 9.6vw, 60px); line-height: 1; letter-spacing: -.012em; }
-.about h3 { margin: 30px 0 0; font-size: 17px; }
-.about p { margin: 0 0 12px; max-width: 62ch; }
-.about p:last-child { margin-bottom: 0; }
-.about .big { font-size: 19px; line-height: 1.5; }
-.about .c { font: 500 .88em var(--mono); background: var(--soft); padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
-.about .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 0; }
-.about a.u { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--yellow); text-decoration-thickness: 2px; }
-.about a.u:hover { text-decoration-color: currentColor; }
-/* a term and what it means, side by side; one under the other on a phone */
-.pts { margin: 14px 0 0; }
-.pts > div { display: grid; grid-template-columns: minmax(0, 11.5rem) minmax(0, 1fr); gap: 2px 20px; padding: 12px 0; border-top: 1px solid var(--line); }
-.pts dt { font-weight: 700; }
-.pts dd { margin: 0; color: var(--muted); }
-.pts dd b { color: var(--ink); font-weight: 500; }
-.pts + p { margin-top: 14px; }
-/* the two signs */
-.signs { display: grid; grid-template-columns: 1fr 1fr; margin: 16px 0 14px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-.signs > div { padding: 18px 16px 16px; }
-.signs > div + div { border-left: 1px solid var(--line); }
-.signs .av { width: 46px; height: 46px; font: 700 23px/1 var(--mono); }
-.signs h3 { margin: 14px 0 4px; font-size: 19px; }
-.signs p { color: var(--muted); font-size: 15px; }
-.signs p.own { color: var(--ink); font-style: italic; }       /* the ledger's own words for it */
-.signs h3 a:hover { text-decoration: underline; }
-.signs .n { display: inline-block; margin-top: 2px; font: 500 14px var(--mono); }
-.signs .n:hover { text-decoration: underline; }
-/* the four kinds of link, laid out by where a link starts and where it ends */
-.matrix { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin: 16px 0 14px; }
-.matrix .mh, .matrix .mv { font-size: 13.5px; color: var(--muted); }
-.matrix .mh { padding: 0 2px 2px; }
-.matrix .mv { align-self: center; line-height: 1.3; }
-.matrix code { font: 500 13px var(--mono); color: var(--ink); }
-.kcell { display: flex; flex-direction: column; gap: 3px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; }
-.kcell:hover { background: var(--soft); border-color: var(--ink); }
-.kcell .kd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.kcell .kd code { color: var(--muted); }
-.kcell .kd b { font: 500 14px var(--mono); font-variant-numeric: tabular-nums; border-radius: 5px; }
-.kcell .kn { font-size: 20px; line-height: 1.2; }
-.kcell .ks { color: var(--muted); font-size: 14.5px; line-height: 1.4; }
-.kcell .km { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 10px; }
-.kcell .km i { font-style: normal; font-size: 12.5px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }
-.kcell .km code { margin-right: 4px; font-size: 12px; }
-/* a sequence, drawn */
-.seqfig { display: block; width: 100%; max-width: 600px; height: auto; margin: 18px 0 6px; }
-.seqfig .e { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.seqfig .nd { fill: var(--yellow); }
-.seqfig .ng { font: 700 18px var(--mono); fill: #000; text-anchor: middle; }
-.seqfig .nl { font: 400 12.5px var(--font); fill: var(--muted); text-anchor: middle; }
-.about .try { margin-top: 16px; }
-/* a post as typed, beside what it writes */
-.spec { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 12px; align-items: start; margin: 16px 0 14px; }
-.typed { margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); font: 400 14px/1.75 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.typed b { font-weight: 500; }
-.typed .at { color: var(--blue); }
-.typed .tg { box-shadow: inset 0 -.6em 0 color-mix(in srgb, var(--yellow) 60%, transparent); }
-.spec .refl li { grid-template-columns: 34px minmax(0, 1fr); font-size: 14.5px; }
-.allrefs { margin-top: 14px; border: 1px solid var(--line); border-radius: 14px; }
-.allrefs summary { padding: 11px 16px; cursor: pointer; font-weight: 500; }
-.allrefs .gcols { padding: 0 16px 14px; }
-.allrefs h3 { margin: 6px 0 6px; font-size: 14px; font-weight: 500; color: var(--muted); }
-.allrefs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
-.allrefs li { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 14.5px; }
-/* the newest chains: a hash wears one colour where it is made and where the next chain repeats it */
-.chainfig { list-style: none; margin: 16px 0 6px; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; font: 400 13px/1.5 var(--mono); }
-.chainfig li { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px 14px; }
-.chainfig li + li { border-top: 1px solid var(--line); }
-.chainfig .id { font-weight: 500; }
-.chainfig span { color: var(--muted); white-space: nowrap; }
-.chainfig .h { margin-left: 4px; padding: 2px 7px; border-radius: 6px; color: var(--ink); background: var(--soft); }
-.chainfig .p0 { background: color-mix(in srgb, var(--yellow) 42%, transparent); }
-.chainfig .p1 { background: color-mix(in srgb, var(--blue) 24%, transparent); }
-.chainfig .p2 { background: color-mix(in srgb, var(--green) 26%, transparent); }
-.about b[data-n] { font-variant-numeric: tabular-nums; border-radius: 5px; }
-@media (max-width: 690px) { .about section { scroll-margin-top: 154px; padding-top: 26px; } }
-@media (max-width: 600px) { .seqfig .nl { font-size: 19px; } .seqfig .ng { font-size: 20px; } }       /* the drawing is smaller on a phone, so its words are set larger */
-@media (max-width: 600px) {
-  .pts > div { grid-template-columns: 1fr; }
-  .signs, .spec { grid-template-columns: 1fr; }
-  .signs > div + div { border-left: 0; border-top: 1px solid var(--line); }
-  .matrix { grid-template-columns: 1fr; }
-  .matrix .mh, .matrix .mv, .matrix > span:first-child { display: none; }      /* each cell says its own direction, so the two headings step aside */
-  .chainfig li { grid-template-columns: 1fr; gap: 3px; }
-}
 
 /* ---------- managing: the ledger's dropdowns, the editor, the box that adds to a list ---------- */
 .dots { width: 34px; height: 34px; display: inline-grid; place-items: center; border-radius: 50%; color: var(--muted); font-size: 16px; }
@@ -923,12 +887,6 @@ body.ink-dark .grove .down { color: #000; filter: none; }
   .canopy { padding-bottom: 40px; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 26px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 26px), transparent 100%); }
 }
 @media (prefers-reduced-motion: reduce) { .nd.next .g::after, .grove .down { animation: none; } .nd .g { transition: none; } }
-/* the same tree inside the About page: a panel of its own */
-.grove.inset { min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 300px; margin: 18px 0 12px; padding-top: 16px; border-radius: 18px; overflow: hidden; }
-.grove.inset .canopy { min-height: 0; padding-bottom: 0; }
-.grove.inset .trail .said { -webkit-line-clamp: 2; min-height: 2.9em; }
-.about .grove.inset a.open { color: #fff; }
-@media (max-width: 690px) { .grove.inset { grid-template-rows: auto 270px; border-radius: 14px; } }
 
 /* ---------- photos and videos in the composer ---------- */
 .write .ins.up { display: inline-grid; place-items: center; }
@@ -1388,10 +1346,6 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 @media (max-width: 560px) { .stats .kids { margin-left: 12px; } .stats .kind > .kids { margin-left: 14px; } .stats .grp > .kids { margin-left: 8px; } .stmap .stall { margin-left: 0; } .stats .kind .hint.pad, .stats .part > .hint.pad { padding-left: 44px; } }
 @media (prefers-reduced-motion: reduce) { .stats .lit > summary, .stats div.part.lit { animation: none; } }
 
-/* about: the restrictors, each with what it means */
-.about .lims { margin: 0; }
-.about .lims li { align-items: baseline; }
-.about section h3 { margin-top: 22px; }
 
 /* the conversation above a reply, as on X: each post above, its picture joined to the next by a line down the side */
 .thread { border-bottom: 0; }
@@ -1428,12 +1382,6 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .rtab td a + a, .rtab th a + a { margin-left: 4px; }
 .rtab td, .rtab th { white-space: normal; text-align: left; }
 .rtab td:nth-child(2):last-child { text-align: right; }
-/* About: the users that run Mench, each with what it holds */
-.about .refl.keys li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: start; }
-.about .refl.keys .ico { text-align: center; padding-top: 2px; }
-.about .refl.keys code { font-size: 12.5px; }
-.about ol.steps { padding-left: 22px; display: grid; gap: 10px; max-width: 760px; }
-.about ol.steps li { line-height: 1.5; }
 
 /* a glance: the link groups a user or a post has */
 .glgroups { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 2px; font-size: 13.5px; }
@@ -5020,11 +4968,6 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .cfwin .cfval { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); font: 13.5px/1.5 var(--font); white-space: pre-wrap; word-break: break-word; max-height: 50vh; overflow: auto; }
 @media (max-width: 640px) { .cftab .cfl { min-width: 120px; max-width: 150px; } }
 
-/* About, the Context section (15 December): a numbered stage, its features, and the mark on one not live yet */
-.about h3.cxh { display: flex; align-items: center; gap: 10px; }
-.about .cxn { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 700; flex: none; }
-.about .cxs { margin: 6px 0 4px; }
-.about .cxb { display: inline-block; margin-left: 4px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 
 /* AI Features on AI Settings (apps/3895805.js; 15 December 2026): a tick, the feature, who does it, and what it is */
 .aifs { display: grid; gap: 14px; margin-top: 6px; }

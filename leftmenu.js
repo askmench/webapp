@@ -24,6 +24,12 @@
 //     site       only on a site that follows it: a site adopts it by following it on the ledger, and a member's own
 //                follow does not bring it to another site (Shervin, 10 December: Who to Follow on four sites alone)
 //
+// An entry is an app, or it is a note: one that stands under no @apps and says none of the words above, but was born with
+// the name a note was born with, leads to that note as a document. About is such an entry (Shervin, 22 December 2026, 3:52
+// pm: "the About tab should simply be a redirect to /documents/about, which is a post with a hashtag #about"): write the
+// note, place a source of its name under @LeftMenu, and the menu opens that note and all it leads to, whatever either is
+// called later.
+//
 // Who is offered an entry is the ledger's to say as well. An entry of everyone's menu is not offered to a visitor when
 // the ledger keeps the app for members (@RequireMemberApps). An entry had by following is in the menu of the member who
 // follows it, and on a site that follows it of everyone there who may open the app: members where it is under
@@ -48,19 +54,23 @@ function says(value) {
   return out;
 }
 
-// The menu as the ledger lists it, in its order: [{ id, born, handle, name, cover, about, says, members, gated }].
+// The menu as the ledger lists it, in its order: [{ id, born, handle, name, cover, about, says, members, gated, note }].
 // `born` is the handle the entry was born with, in lower case: what a site's or a member's follows and blocks are
-// matched by. `members` and `gated`: placed under @RequireMemberApps, placed under a superpower.
+// matched by. `members` and `gated`: placed under @RequireMemberApps, placed under a superpower. `note`: the hashtag of the note it leads to, or ''.
 async function list(q) {
   const id = await born.idOf(q, LIST).catch(() => 0);
   if (!id) return [];
-  const need = N(await born.idOf(q, 'RequireMemberApps').catch(() => 0)) || 0, seen = new Set();
+  const at = await born.idsOf(q, ['RequireMemberApps', 'apps']).catch(() => ({})), need = N(at.requirememberapps) || 0, seen = new Set();
   const rows = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value, ${born.BORN('u')} AS born,
       EXISTS (SELECT 1 FROM mench.links m WHERE m.user_in = $3 AND m.user_out = u.id AND m.type = $2 AND ${LIVE('m')}) AS members,
-      EXISTS (SELECT 1 FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.type = $2 AND ${LIVE('x')} AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated
-    FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')} LIMIT 200`, [id, INCLUDE, need]);
-  return rows.filter(r => !seen.has(N(r.id)) && seen.add(N(r.id))).map(r => ({ id: N(r.id), born: r.born || String(r.handle).toLowerCase(), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about,
-    says: says(r.value), members: !!r.members, gated: !!r.gated }));
+      EXISTS (SELECT 1 FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.type = $2 AND ${LIVE('x')} AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated,
+      EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = $4 AND a.user_out = u.id AND a.type = $2 AND ${LIVE('a')}) AS app
+    FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')} LIMIT 200`, [id, INCLUDE, need, N(at.apps) || 0]);
+  const all = rows.filter(r => !seen.has(N(r.id)) && seen.add(N(r.id))).map(r => ({ id: N(r.id), born: r.born || String(r.handle).toLowerCase(), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about,
+    says: says(r.value), members: !!r.members, gated: !!r.gated, app: !!r.app, note: '' }));
+  const bare = all.filter(e => !e.app && !['profile', 'button', 'fold', 'foot'].some(w => e.says[w])), notes = bare.length ? await born.notesOf(q, bare.map(e => e.born)) : new Map();
+  if (notes.size) { const now = new Map((await q(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1::bigint[])`, [[...notes.values()]])).map(p => [N(p.id), p.hashtag])); for (const e of bare) e.note = now.get(notes.get(e.born)) || ''; }
+  return all;
 }
 
 

@@ -117,7 +117,7 @@ const ledger = () => {
 
   await test('the rules a design comes to, and what goes in the head of a page', async () => {
     const { fonts } = ledger(), d = resolve(await fonts.pieces(600), await fonts.pieces(500));
-    assert.strictEqual(rules(d), ':root{--head:"DM Serif Display", serif;--font:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;--fs:1.15;}h1,h2,h3,h4,.text .t{font-synthesis-weight:none}.hero h2,.about h2{font-family:var(--head)}');
+    assert.strictEqual(rules(d), ':root{--head:"DM Serif Display", serif;--font:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;--fs:1.15;}h1,h2,h3,h4,.text .t{font-synthesis-weight:none}.hero h2{font-family:var(--head)}');
     const h = head(d);
     assert.ok(h.startsWith('<link rel="stylesheet" id="design-head" href="https://fonts.googleapis.com/css?family=DM+Serif+Display:400,500,700&amp;display=swap"><link rel="stylesheet" id="design-body" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&amp;display=swap"><style id="design">:root{'));
     assert.ok(h.endsWith('</style>') && (h.match(/</g) || []).length === 4);
@@ -125,7 +125,7 @@ const ledger = () => {
     assert.strictEqual(head(null), '');
     assert.strictEqual(rules({ head: null, body: null, size: { scale: 1 } }), '', 'the usual size is no rule at all');
     assert.ok(/pointer:coarse/.test(rules({ head: null, body: null, size: { scale: 0.9 } })) && !/pointer:coarse/.test(rules({ head: null, body: null, size: { scale: 1.15 } })), 'only a size under the usual one looks after a phone\'s typing boxes');
-    assert.strictEqual(head({ head: { css: '"Georgia", serif', href: '' }, body: null, size: null }), '<style id="design">:root{--head:"Georgia", serif;}h1,h2,h3,h4,.text .t{font-synthesis-weight:none}.hero h2,.about h2{font-family:var(--head)}</style>');
+    assert.strictEqual(head({ head: { css: '"Georgia", serif', href: '' }, body: null, size: null }), '<style id="design">:root{--head:"Georgia", serif;}h1,h2,h3,h4,.text .t{font-synthesis-weight:none}.hero h2{font-family:var(--head)}</style>');
   });
 
   await test('the page writes the same rules the server does', async () => {

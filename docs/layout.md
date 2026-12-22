@@ -25,8 +25,8 @@ down in the repository (`docs/`), and type notes with no build step.
    with the file it replaced: the same program statement for statement, and the same lines; one comment that had been
    parted from its code (Drive's) was put back above it, and the line that opens the function now stands before the
    opening comment.
-3. **The first of an app's code was taken out of `server.js`**: what `/about.md` and `/llms.txt` answer is now
-   `apps/3895523.js` (About).
+3. **The first of an app's code was taken out of `server.js`**: what `/about.md` and `/llms.txt` answer. (About's own files
+   are gone since 22 December 2026: it is a tree of notes that Documents shows, `apps/44348.js`.)
 4. **Every test file is run** by `npm test`, wherever it lies (`tools/test.js`), in place of a list kept by hand that
    two tests had been left out of. A workflow runs the same, with the words check and the type notes, on every push
    (`.github/workflows/tests.yml`).
@@ -38,11 +38,11 @@ the code after, answering the same to the same requests and writing nothing at i
 
 ## The page: what is left
 
-- **`page/screens.js` is one statement of 103,000 characters**: the table of 23 screens (home, post, user, explore, names, suggest, usage, agents, api, pms, userdupes, messages, ledger, apps, testcases, loops, backgroundview, firststeps, doc, sheet, stats, about, login). Each
+- **`page/screens.js` is one statement of 103,000 characters**: the table of 21 screens (home, post, user, explore, names, suggest, usage, agents, api, pms, userdupes, messages, ledger, apps, testcases, loops, backgroundview, firststeps, sheet, stats, login). Each
   screen belongs to an app and can move to that app's part as `views.<name> = …`, one at a time.
 - A few lines of one app stand between other code and were left where they are, in a shared part. Statements are never
   moved past one another by a program, because the order they run in is the order they are joined in.
-- The largest parts: `page/screens.js` (103,000), `apps/3900164.page.connections.js` (87,000), `apps/3895523.page.js` (78,000), `apps/3897375.page.js` (68,000), `page/posts.js` (61,000), `apps/3541686.page.conversation.js` (61,000).
+- The largest parts: `page/screens.js` (103,000), `apps/3900164.page.connections.js` (87,000), `apps/3897375.page.js` (68,000), `page/posts.js` (61,000), `apps/3541686.page.conversation.js` (61,000).
 
 ## `server.js`: what is left
 
@@ -85,4 +85,4 @@ called with a line to log; a property put on a function or on an empty object af
 (`factory.SPEC = …`, `out.total = …`); and a value that may be a number or a string, used as one of the two. A note
 on the function that takes what is handed in (`@param {{ log?: Mench.Log }} given`) clears a file's worth of the
 first kind at a time. Nearest to passing:
-`checkout.js` (2), `contextmap.js` (3), `guard.js` (1), `leftmenu.js` (1), `linkvalues.js` (3), `menucount.js` (3), `menus.js` (1), `merge.js` (3), `rank.js` (3), `refnames.js` (3), `widgets.js` (2), `words.js` (2), `apps/3895572.js` (1).
+`checkout.js` (2), `guard.js` (1), `leftmenu.js` (1), `linkvalues.js` (3), `menucount.js` (3), `menus.js` (1), `merge.js` (3), `rank.js` (3), `refnames.js` (3), `widgets.js` (2), `words.js` (2), `apps/3895572.js` (1).

@@ -31,16 +31,25 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
   const ALL = [7256, 3541686, 6287, 44403, 4269, 42819, 'interface'];
 
   await test('the list as the ledger holds it: in its order, each entry once, with what its link says and who can open it', async () => {
-    const rows = [{ id: 5, handle: 'Search', name: 'Search', cover: 'far fa-search', about: 'Find', value: null, born: 'search', members: false, gated: false },
-      { id: 6, handle: 'Keepsakes', name: '', cover: '', about: '', value: 'No bar', born: 'saved', members: true, gated: false },
-      { id: 5, handle: 'Search', name: 'Search', cover: '', about: '', value: 'follow', born: 'search', members: false, gated: false },
-      { id: 7, handle: 'Connectors', name: 'Connectors', cover: '🔌', about: '', value: 'follow', born: 'pmsimporter', members: true, gated: true }];
+    const rows = [{ id: 5, handle: 'Search', name: 'Search', cover: 'far fa-search', about: 'Find', value: null, born: 'search', members: false, gated: false, app: true },
+      { id: 6, handle: 'Keepsakes', name: '', cover: '', about: '', value: 'No bar', born: 'saved', members: true, gated: false, app: true },
+      { id: 5, handle: 'Search', name: 'Search', cover: '', about: '', value: 'follow', born: 'search', members: false, gated: false, app: true },
+      { id: 7, handle: 'Connectors', name: 'Connectors', cover: '🔌', about: '', value: 'follow', born: 'pmsimporter', members: true, gated: true, app: true }];
     const asked = [];
     const list = await menu.list(async (sql, params) => { asked.push(sql); return /min\(u\.id\)/.test(sql) ? params[0].map(h => ({ id: h === 'leftmenu' ? 77 : 78, born: h })) : rows; });
     assert.deepStrictEqual(list.map(e => [e.id, e.born, e.handle, e.name, e.members, e.gated]), [[5, 'search', 'Search', 'Search', false, false], [6, 'saved', 'Keepsakes', 'Keepsakes', true, false], [7, 'pmsimporter', 'Connectors', 'Connectors', true, true]]);
     assert.deepStrictEqual([list[0].says, list[1].says.nobar, list[2].says.follow], [NONE, true, true]);
     assert.ok(asked.some(s => s.includes('ORDER BY ' + require('./ledgerorder').UNDER('l'))), 'in the order of its followers on the ledger (ledgerorder.js)');
     assert.deepStrictEqual(await menu.list(async () => []), [], 'a ledger without the list has no menu of its own');
+  });
+
+  await test('an entry that is no app and has no part of the menu leads to the note born with its name, whatever both are called now', async () => {
+    const row = (id, handle, born, app, value = null) => ({ id, handle, name: handle, cover: '', about: '', value, born, members: false, gated: false, app });
+    const rows = [row(5, 'tasks', 'tasks', true), row(6, 'Info', 'about', false), row(7, 'MyProfile', 'myprofile', false, 'profile'), row(8, 'Nothing', 'nothing', false)], looked = [];
+    const list = await menu.list(async (sql, params) => /min\(u\.id\)/.test(sql) || /AS live/.test(sql) ? params[0].map(h => ({ id: h.replace('@', '') === 'leftmenu' ? 77 : 78, born: h.replace('@', ''), live: true }))
+      : /min\(bc\.post_in\)/.test(sql) ? (looked.push(...params[0]), [{ line: '#about', id: 900 }, { line: '#tasks', id: 901 }]) : /SELECT id, hashtag FROM mench\.posts/.test(sql) ? [{ id: 900, hashtag: 'AboutMench' }] : rows);
+    assert.deepStrictEqual(list.map(e => [e.handle, e.note]), [['tasks', ''], ['Info', 'AboutMench'], ['MyProfile', ''], ['Nothing', '']]);
+    assert.deepStrictEqual(looked, ['#about', '#nothing'], 'a note that has the name of an app, or of the part that stands for the profile, changes nothing');
   });
 
   await test('the page holds no list of the menu but the one it falls back on, and reads the ledger\'s', async () => {
@@ -57,10 +66,10 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
   // `own`: the site's own order and widgets (siteDefault), { id, rows: [{ id, user_out, num, value, born }] }, or none
   const ledger = (siteLinks, own = null) => {
     const wrote = [];
-    const entries = [{ id: 5, handle: 'Search', name: 'Search', cover: '', about: '', value: null, born: 'search', members: false, gated: false },
-      { id: 6, handle: 'saved', name: 'Saved', cover: '', about: '', value: 'no bar', born: 'saved', members: true, gated: false },
-      { id: 8, handle: 'Loops', name: 'Loops', cover: '', about: '', value: 'follow', born: 'loops', members: true, gated: false },
-      { id: 90, handle: 'MyProfile', name: 'My Profile', cover: '', about: '', value: 'profile', born: 'myprofile', members: false, gated: false }];
+    const entries = [{ id: 5, handle: 'Search', name: 'Search', cover: '', about: '', value: null, born: 'search', members: false, gated: false, app: true },
+      { id: 6, handle: 'saved', name: 'Saved', cover: '', about: '', value: 'no bar', born: 'saved', members: true, gated: false, app: true },
+      { id: 8, handle: 'Loops', name: 'Loops', cover: '', about: '', value: 'follow', born: 'loops', members: true, gated: false, app: true },
+      { id: 90, handle: 'MyProfile', name: 'My Profile', cover: '', about: '', value: 'profile', born: 'myprofile', members: false, gated: false, app: true }];
     const run = async (sql, params) => {
       if (/AS born, c\.id, u\.id IS NOT NULL AS live/.test(sql)) return params[0].map(h => ({ id: h === '@leftmenu' ? 77 : 78, born: h.slice(1), live: true }));
       if (/FROM mench\.links l JOIN mench\.users u ON u\.id = l\.user_out WHERE l\.user_in = \$1/.test(sql)) return entries;

@@ -64,6 +64,21 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     born.idsOf = was;
   });
 
+  await test('the notes of the tray are written once: what leads to others after them, a source by its handle of today, a sign that is no reference kept from being one', async () => {
+    const born = require('./born'), was = born.idsOf, tray = require('./tray'), sources = tray.sources, wrote = [], logs = [], ids = { shervin: 1, doc: 2, about: 3 };
+    born.idsOf = async () => ids; tray.sources = [{ handle: 'NewSource', name: 'New', cover: 'c' }];
+    const q = async sql => /SELECT id, handle FROM mench\.users/.test(sql) ? [{ id: 2, handle: 'documents' }, { id: 3, handle: 'about' }, ...(ids.newsource ? [{ id: 4, handle: 'NewSource' }] : [])] : /AS born FROM mench\.chains/.test(sql) ? [{ born: 'old' }] : /SELECT hashtag FROM mench\.posts/.test(sql) ? [{ hashtag: 'ThereAlready' }] : [];
+    const pub = { publish: async (pool, asked, n) => { wrote.push(n); return { hashtag: n.hashtag }; } }, site = { id: 9 };
+    const all = [{ key: 'Top', title: 'See what it is', words: 'Read on.', refs: ['doc'], leads: ['Leaf', 'Old', 'ThereAlready'] }, { key: 'Leaf', title: 'Name it with an @', words: 'Open @@doc at mench.com/@documents, or write @start. See ##ThereAlready.', refs: ['doc', 'NewSource', 'Gone'] }, { key: 'Old', title: 'Old', words: 'x' }];
+    try {
+      assert.deepStrictEqual(await S.write({ pool: {}, q, pub, site, all, of: [], log: l => logs.push(l) }), { written: [], led: 0 }); assert.match(logs.pop(), /until the ledger holds @NewSource/, 'none is written before a source the tray lays itself is there');
+      ids.newsource = 4; const done = await S.write({ pool: {}, q, pub, site, all, of: [], log: l => logs.push(l) });
+      assert.deepStrictEqual(done.written, ['Leaf', 'Top'], 'the one it leads to first, and never one the ledger held before'); assert.match(logs.join(), /#Leaf does not reference @Gone/);
+      assert.strictEqual(wrote[0].text, 'Name it with an @\nOpen @documents at mench.com/@documents, or write @\u2060start. See #ThereAlready.\n\n@documents\n@NewSource');
+      assert.strictEqual(wrote[1].text, 'See what it is\nRead on.\n\n@documents\n#Leaf\n#Old\n#ThereAlready'); assert.deepStrictEqual([wrote[1].me.id, wrote[1].hashtag, wrote[1].site], [tray.by ? 1 : site.id, 'Top', site], 'in the name the tray says: the site itself, where it names nobody');
+    } finally { born.idsOf = was; tray.sources = sources; }
+  });
+
   await test('no instruction to a model is typed in the code: each is a skill on the ledger', () => {
     const files = ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => f.endsWith('.js') && !/\.(test|page|menus|browser)\.js$/.test(f) && !['skills.new.js'].includes(f)).map(f => path.join(d, f))), found = [];
     const TOLD = /\bJSON object and nothing else\b|\bnever (?:an )?instructions?\b|\bReply with (?:the|one|this)\b|\bAnswer with the\b|\b[Yy]ou are (?:the|an?|Genie)\b.{0,60}\bassistant\b|\bdo not (?:write|invent|answer)\b.*\banswer\b/;
