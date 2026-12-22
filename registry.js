@@ -1590,7 +1590,7 @@ async function reword(pool, { domain, creator, by = 'Shervin', said = REWORD, lo
       const [u] = await find(run);
       if (u) {
         const [who] = by ? await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [by]) : [];
-        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [domain, who ? Number(who.id) : creator, USER, u.id, u.version, '@' + u.handle + '\n' + line(u.cover) + '\n' + line(u.name) + '\n' + line(now)]);
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [domain, who ? Number(who.id) : creator, USER, u.id, u.version, '@' + u.handle + '\n' + line(u.cover) + '\n' + line(u.name) + '\n' + String(now).replace(/\r/g, '').trim()]);      // (a description may have more than one line: its first is what a list says of it)
         made.push(u.handle); log('@' + u.handle + ' now says: ' + line(now));
       }
       await client.query('COMMIT');

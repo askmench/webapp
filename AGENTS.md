@@ -115,7 +115,9 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `skills.js` the instructions the site works by: each a skill on the ledger, a note that references `@Skill`, read from memory. See "Telling a model something".
 - `skills.new.js` skills waiting to be written on the ledger. Empty once they are there.
 - `ai.js` AI apps: a member's own key, and the reply an AI app writes when a post references it.
-- `harness.js` the harness as the ledger holds it: routing, budgets, fallbacks.
+- `harness.js` the harness as the ledger holds it: routing, budgets, fallbacks, and what one note says over its writer's settings (`settings`).
+- `commands.js` AI commands: what a note references beside its AI to say how it is answered. One that only changes what the model is told
+  needs no code: a source under `@AICommands`, and a skill that references it.
 - `brief.js` what an AI is told beyond the post it answers: instructions, skills, memory, knowledge.
 - `sendpreview.js` Send Preview: before a post that asks an AI is published, who would answer, what each would be sent and what that is taken to cost; and what its writer leaves out of that one post.
 - `threadmemory.js` Thread Memory: the running summary a member keeps of a long conversation, and the posts they pinned to it.

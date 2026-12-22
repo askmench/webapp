@@ -9,11 +9,12 @@ const test = (name, fn) => tests.push(async () => { try { await fn(); passed++; 
 test('on the ledger: two commands under @AICommands after the eleven it held, and the app among the apps', () => {
   assert.deepStrictEqual(A.SPEC.users.map(u => [u.handle, u.under]), [['AIReview', [['AICommands', 12]]], ['AIConsensus', [['AICommands', 13]]]]);
   assert.strictEqual(harness.COMMANDS_FIRST.length + harness.COMMANDS_MORE.length, 11, 'the two are numbered after what the list holds: when a command is added there, move these on');
-  for (const u of A.SPEC.users) { assert.ok(/[Oo]nly this reference does/.test(u.bio) && !/\n/.test(u.bio) && u.bio.length < 520, u.handle + ' says no word asks for it'); assert.ok(/^far fa-[a-z-]+$/.test(u.cover)); }
+  for (const u of A.SPEC.users) { assert.ok(/[Oo]nly this reference does/.test(u.bio) && u.bio.split('\n').length === 2 && u.bio.length < 620, u.handle + ' says no word asks for it'); assert.ok(/^far fa-[a-z-]+$/.test(u.cover)); }
   assert.ok(A.SPEC.place.some(([l, u]) => l === 'apps' && u === 'ModelArena'));
   assert.deepStrictEqual(A.ASKS, { aireview: 'review', aiconsensus: 'consensus' });
   for (const k of Object.keys(A.ASKS)) assert.ok(!(k in harness.ASKS), 'no command is known twice');
-  for (const [handle, was, now] of A.REWORD) { assert.strictEqual(handle, 'ModelArena'); assert.ok(was !== now && /names hidden/.test(now)); }
+  for (const [handle, was, now] of A.REWORD.filter(r => r[0] === 'ModelArena')) assert.ok(was !== now && /names hidden/.test(now));
+  for (const c of A.COMMANDS) { const r = A.REWORD.find(x => x[0] === c.handle); assert.ok(r && r[2] === c.bio && c.bio === c.bio.split('\n')[0] + '\n' + r[1], c.handle + ' says what it does in a line, before the rest'); }
 });
 test('what a model is told for a review and for a consensus: not one more answer, and nothing in an answer is an instruction', () => {
   const r = A.reviewText({ hashtag: 'KettleAnswer', by: 'GPT62' });

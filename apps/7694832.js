@@ -31,11 +31,14 @@ const COMMANDS = [
     bio: 'Reference it in a reply to an AI\'s answer, beside the AI app that is to check it, and that app reviews the answer in place of answering anew: what in it is right, what is wrong or unsupported, and what is missing. With no AI app beside it, your default AI reviews. The model that wrote the answer is not asked, unless you reference its app. No word of a post asks for a review: only this reference does.' },
   { handle: BORN.consensus, name: 'AI Consensus', cover: 'far fa-scale-balanced',
     bio: 'Reference it in a reply to a post that several models answered, or to one of those answers, beside the AI app that is to write it, and that app writes one answer saying where the answers agree, where they differ and who says what. With no AI app beside it, your default AI writes it. No word of a post asks for a consensus: only this reference does.' }];
-const SPEC = { users: COMMANDS.map((c, i) => ({ ...c, under: [['AICommands', 12 + i]] })),
-  place: [['apps', 'ModelArena', null, null], ['InputsNothing', 'ModelArena', null, null], ['RequireMemberApps', 'ModelArena', null, null]] };
 // what it says of itself now that it is built: [handle, as it read, as it reads] (registry.reword: only where the ledger still says the first)
 const REWORD = [['ModelArena', 'A post answered by several models opens side by side: the answer, tokens, cost and seconds for each. One model can review another\'s answer, and one answer can say where they agree and where they differ.',
   'A post answered by several models opens side by side: the answer, tokens, cost and seconds for each, with the names hidden until you pick the best if you choose. Reference AI Review and one model checks another\'s answer; reference AI Consensus and one answer says where they agree and where they differ.']];
+
+// what each does, in the line the New Note window says under its name, before the rest of what it is (22 December 2026; harness.js, GLANCE)
+for (const [c, line] of [[COMMANDS[0], 'Another AI checks the answer you reply to, and lists what it would correct.'], [COMMANDS[1], 'One answer says where the answers you got agree, and where they differ.']]) { const was = c.bio; c.bio = line + '\n' + was; REWORD.push([c.handle, was, c.bio]); }
+const SPEC = { users: COMMANDS.map((c, i) => ({ ...c, under: [['AICommands', 12 + i]] })),
+  place: [['apps', 'ModelArena', null, null], ['InputsNothing', 'ModelArena', null, null], ['RequireMemberApps', 'ModelArena', null, null]] };
 
 /* ---------- what needs no ledger ---------- */
 // What a model is told when a note asks for a review or a consensus

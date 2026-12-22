@@ -757,8 +757,7 @@ async function pinSet(site, me, body = {}) {
 // each: its first line, how many answers the agents wrote anywhere under it, and which agents. Only the member's own.
 async function aiChats(me, { before = '', n = 10 } = {}) {
   const from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0, most = Math.min(Math.max(Number(n) || 10, 1), 60), REPLY = [31834, 42337, 1734047];
-  // (a command that only says something beside an AI app asks nobody: a post that references it alone starts no chat)
-  const apps = (await ai.apps()).filter(a => !a.beside), sets = await api.aiSets(), appOf = new Map(apps.map(a => [Number(a.id), a]));
+  const every = await ai.apps(), apps = every.filter(a => !a.beside), sets = await api.aiSets(), appOf = new Map(apps.map(a => [Number(a.id), a]));
   for (const s of sets) for (const id of s.ids) if (!appOf.has(Number(id))) appOf.set(Number(id), s.app);
   const all = [...appOf.keys()];
   if (!all.length) return { ok: true, total: 0, rows: [], more: null };
@@ -767,7 +766,9 @@ async function aiChats(me, { before = '', n = 10 } = {}) {
   // a conversation brought in from another service (apps/7663199.js) is one of them: a post of theirs that carries an import's mark. It references no agent, and its answers are the posts it leads to
   const imports = await myData.importIds(me).catch(() => []), mine = imports.length ? imports : [0];
   // (nor is a skill the core engine works by, which references what it is about: skills.js)
-  const START = `p.creator = $1 AND p.body IS NOT NULL AND p.id <> ALL('{${engine.all().join(',')}}'::bigint[]) AND (${myData.BROUGHT('p', '$4')} OR (EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL)
+  // a command with no AI beside it is answered by the Default AI (commands.js), so it starts one too; not in a note that is itself what an AI is told
+  const cmds = every.filter(a => a.beside && a.command && !a.emails).map(a => Number(a.id)), told = (await ai.contextKinds().catch(() => [])).map(Number), named1 = ids => `EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = ANY('{${ids.join(',')}}'::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL)`;
+  const START = `p.creator = $1 AND p.body IS NOT NULL AND p.id <> ALL('{${engine.all().join(',')}}'::bigint[]) AND (${myData.BROUGHT('p', '$4')} OR ((EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL)${cmds.length ? ` OR (${named1(cmds)} AND NOT ${named1(told.length ? told : [0])})` : ''})
     AND NOT EXISTS (SELECT 1 FROM mench.links r JOIN mench.posts o ON o.id = r.post_out WHERE r.post_in = p.id AND r.type = ANY($3::bigint[]) AND r.user_in IS NULL AND o.creator = ANY($2::bigint[]))
     AND NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.post_in = p.id AND g.user_in = ANY('{${guides.join(',')}}'::bigint[]) AND g.user_out IS NULL AND g.post_out IS NULL)))`;
   const [c] = await q(`SELECT count(*)::int AS n FROM mench.posts p WHERE ${START}`, [me.id, all, REPLY, mine]);
@@ -1857,12 +1858,14 @@ async function formSettings() {
   const cid = await ai.commandsId().catch(() => 0);
   const cmds = cid ? await q(`SELECT s.id, s.handle, s.name, coalesce(s.cover, '') AS cover, split_part(coalesce(s.bio, ''), E'\n', 1) AS about,
       (SELECT dl.user_in FROM mench.links dl JOIN mench.links dd ON dd.user_in = $3 AND dd.user_out = dl.user_in AND dd.type = $2 AND dd.post_in IS NULL AND dd.post_out IS NULL
-        WHERE dl.user_out = s.id AND dl.type = $2 AND dl.post_in IS NULL AND dl.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('dd')} LIMIT 1) AS kind
+        WHERE dl.user_out = s.id AND dl.type = $2 AND dl.post_in IS NULL AND dl.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('dd')} LIMIT 1) AS kind,
+      (SELECT dl.value FROM mench.links dl JOIN mench.links dd ON dd.user_in = $3 AND dd.user_out = dl.user_in AND dd.type = $2 AND dd.post_in IS NULL AND dd.post_out IS NULL
+        WHERE dl.user_out = s.id AND dl.type = $2 AND dl.post_in IS NULL AND dl.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('dd')} LIMIT 1) AS hint
     FROM mench.links fl JOIN mench.users s ON s.id = fl.user_out WHERE fl.user_in = $1 AND fl.type = $2 AND fl.post_in IS NULL AND fl.post_out IS NULL
     ORDER BY ${ledgerOrder.UNDER('fl')}`, [cid, pub.INCLUDE, DATA_TYPES]) : [];
-  const asked = [];
+  const asked = [], known = new Map((await ai.apps().catch(() => [])).filter(a => a.command).map(a => [a.id, a]));      // `of`: the list one of holds at a time; `k`: the handle it was born with
   for (const r of cmds) { if (asked.some(x => x.handle === r.handle)) continue; const k = r.kind ? kinds.get(Number(r.kind)) : null;
-    asked.push({ handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about || '', kind: k ? { handle: k.handle, name: k.name, sample: k.sample } : undefined }); }
+    asked.push({ handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about || '', k: (known.get(Number(r.id)) || {}).born || '', of: (known.get(Number(r.id)) || {}).of, kind: k ? { handle: k.handle, name: k.name, sample: String(r.hint || '').slice(0, 80) || k.sample } : undefined }); }
   settingsMemo.key = key; settingsMemo.data = { forms, ai: asked };
   return settingsMemo.data;
 }
@@ -4957,6 +4960,7 @@ const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contac
 const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: async (me, u) => (await tasks.ownsWorkspace(me, u)) || (await pms.runsTeam(me, u)), asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise });      // like, save, follow, subscribe, mute, block, report
+const commandRules = require('./commands');      // AI commands: what a note references beside its AI to say how it is answered
 const readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the note it answers, until its writer says otherwise
 const newNote = require('./apps/44403')({ q, pool, idsOf: born.idsOf, isAdmin: me => isAdmin(me), VOID: pub.VOID, Say: pub.Say, Refuse: social.Refuse });      // New Note: who read a member's last new note, where their next one starts
 // PMS Importer: a member's connections to the property management systems they use (apps/3900164.js), and the one it speaks to so far (apps/43017.js)
@@ -6065,6 +6069,12 @@ async function start() {
     // what a PMS import writes into (apps/3900164.pmsmodel.js): its profiles, fields and options, written once like the rest
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./apps/3900164.pmsmodel').ledger(), log: line => console.log('[registry] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[registry] the PMS model: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[registry] the PMS model was not written: ' + e.message));
+    // The AI commands of 22 December 2026 (commands.js), the settings listed among them, and the names and the handles those are
+    // referenced by. Before the menus, which place them in the groups the New Note window shows
+    { const base = { domain: HOME.id, creator: HOME.id, log: line => console.log('[commands] ' + line) }, moved = made => { if (made.users || made.links) base.log('the AI commands: ' + made.users + ' users and ' + made.links + ' links written'); if (made.length || made.users || made.links) { beat.at = 0; settingsMemo.key = null; } };
+      await registry.model(pool, { ...base, by: 'Shervin', spec: commandRules.SPEC }).then(moved, e => console.error('[commands] the AI commands were not written: ' + e.message));
+      await registry.rename(pool, { ...base, names: commandRules.RENAMES }).then(moved, e => console.error('[commands] a setting was not renamed: ' + e.message));
+      await registry.rehandle(pool, { ...base, moves: commandRules.REHANDLES }).then(moved, e => console.error('[commands] a setting was not given its handle: ' + e.message)); }
     // the menus apps draw from users the ledger holds, placed under each app's user in the order they start in (menus.js; Shervin, 13 December, 7:33 pm)
     // and the menus of several levels, each a tree of users written once as @Shervin (21 December 2026, 11:06 am): the bar of the New Note window first
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: menuTrees.spec(), log: line => console.log('[menus] ' + line) })
@@ -6985,6 +6995,7 @@ http.createServer(async (req, res) => {
             if (url === '/api/preview') {
               const pv = await pub.preview(q, body.text, me, edit), files = await filesAmong(pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id)));
               for (const x of pv.refs) { const f = x.sign === '@' && x.id ? files.get(Number(x.id)) : null; if (f) x.file = { url: f.url, kind: f.kind }; }      // a reference to a photo or a video: shown as one
+              pv.problems = [...(pv.problems || []), ...commandRules.missing(pv.refs, (await formSettings().catch(() => ({ ai: [] }))).ai || [])];      // an AI command that takes a value and has none
               return json(res, 200, { ok: true, ...pv });
             }
             if (!mayPost(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfPostsInOneHourTryAgainALittleLat5mlr', "That is a lot of posts in one hour. Try again a little later") });

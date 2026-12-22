@@ -197,7 +197,8 @@ test('six commands stand where a test on the words of a post stood: each a user 
     const u = by.get(c.handle); assert.ok(u, c.handle);
     assert.deepStrictEqual(u.under, [['AICommands', harness.COMMANDS_FIRST.length + i + 1]], c.handle + ' follows the five the list began with');
     assert.ok(!('asks' in u), 'what the code is told of it is no part of what the ledger is asked to hold');
-    assert.ok(/[Oo]nly this reference does/.test(u.bio) && !/\n/.test(u.bio) && u.bio.length < 520, c.handle + ' says no word asks for it');
+    assert.ok(/[Oo]nly this reference does/.test(u.bio) && u.bio.length < 680, c.handle + ' says no word asks for it');
+    assert.ok(u.bio.split('\n').length === 2 && u.bio.split('\n')[0].length <= 90, c.handle + ' says what it does in one line first, for who is choosing among them');
     assert.ok(/^far fa-[a-z-]+$/.test(u.cover) && /^[A-Za-z0-9]+$/.test(u.handle) && !/versions$|models$/i.test(u.handle));
   });
   assert.deepStrictEqual(harness.ASKS, { deepthinking: 'deep', quickanswer: 'quick', websearch: 'web', makepicture: 'draws', makevideo: 'films', offtherecord: 'offrecord' });
@@ -239,10 +240,9 @@ test('a post is one question of the hour, however many models it is asked of (15
 // it on the same line, so "Stop Asking" when a budget is spent, the budget for one answer, the least minutes between runs
 // of a loop and who goes first in a ranking were read as nothing. What a member chose is read where no comment hides it.
 test('every setting harnessOf reads is one it hands back, with none behind a comment', () => {
-  const src = fs.readFileSync(path.join(__dirname, 'ai.js'), 'utf8'), from = src.indexOf('  async function harnessOf(me) {'), body = src.slice(from, src.indexOf('\n  }\n', from));
-  assert.ok(from > 0 && body.length > 500);
-  const code = body.split('\n').map(l => l.replace(/\s\/\/ .*$/, '')).join('\n'), handed = code.slice(code.lastIndexOf('return {'));
-  const keys = new Set([...handed.matchAll(/(?:\{|,)\s*([A-Za-z]+):/g)].map(m => m[1]));
+  const src = fs.readFileSync(path.join(__dirname, 'ai.js'), 'utf8'), from = src.indexOf('  async function harnessOf(me, note) {'), body = src.slice(from, src.indexOf('\n  }\n', from));
+  assert.ok(from > 0 && /return harness\.settings\(at, rows,/.test(body));      // (read by one pure function since 22 December 2026: harness.settings)
+  const keys = new Set(Object.keys(harness.settings({}, [])));
   for (const k of ['policy', 'fallback', 'day', 'week', 'month', 'alerts', 'over', 'answer', 'loopEvery', 'lead', 'delay', 'length', 'effort', 'timeout', 'retry', 'followUps', 'askedBy', 'maxModels', 'quiet', 'actions', 'media', 'batchLoops', 'email', 'showCost']) assert.ok(keys.has(k), 'harnessOf hands back "' + k + '"');
 });
 // ---- the settings of AI Settings (chosen 13 December, written 18 December) ----
@@ -321,7 +321,7 @@ test('an answer is emailed once for a post, to a member who chose so, and the co
 // Off the Record (18 December)
 test('Off the Record: a command under @AICommands, and what is the member\'s own is left out wherever an answer would be told or kept it', () => {
   const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), src = read('ai.js'), brief = read('brief.js'), distill = read('apps/7694817.js');
-  const u = by.get('OffTheRecord'); assert.deepStrictEqual(u.under, [['AICommands', 14]]); assert.ok(!('asks' in u) && /[Oo]nly this reference does/.test(u.bio) && /is still told/.test(u.bio) && !/\n/.test(u.bio));
+  const u = by.get('OffTheRecord'); assert.deepStrictEqual(u.under, [['AICommands', 14]]); assert.ok(!('asks' in u) && /[Oo]nly this reference does/.test(u.bio) && /is still told/.test(u.bio) && u.bio.split('\n').length === 2);
   assert.strictEqual(harness.OFF_RECORD.asks, 'offrecord'); assert.ok(/off the record/.test(harness.offRecordSays()));
   // what is theirs to switch is not told; what a site, a workspace or a project sets still is
   assert.ok(/&& !\(bare && SWITCHED\.has\(r\.from\)\)\)/.test(brief) && /const SWITCHED = new Set\(\['own', 'saved', 'pack'\]\);/.test(brief));

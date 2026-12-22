@@ -115,7 +115,7 @@ const NUMBERS = [
   // Shervin, 13 December 2026, 2:35 pm, chosen for AI Settings: a weekly overall limit (written 15 December)
   ['AIBudgetWeekly', 'AI Budget for 7 Days', 'far fa-calendar-week', 'The most your AI answers may cost in any 7 days, in US dollars at list price. Left empty, there is no limit.', 'US dollars, such as 10'],
   ['AIBudgetMonthly', 'AI Budget for 30 Days', 'far fa-calendar-days', 'The most your AI answers may cost in any 30 days, in US dollars at list price. Left empty, there is no limit.', 'US dollars, such as 25'],
-  ['AIBudgetAnswer', 'AI Budget for One Answer', 'far fa-coins', 'The most one answer may be taken to cost before it is asked, in US dollars at list price, worked out from the size of the post. @Auto chooses among the models that stay under it; a model asked by name that would cost more is not asked, and you are told. Left empty, there is no limit. A model with no price on the ledger cannot be checked.', 'US dollars, such as 0.25'],
+  ['AIBudgetAnswer', 'Max Cost per Answer', 'far fa-coins', 'The most one answer may be taken to cost before it is asked, in US dollars at list price, worked out from the size of the post. @Auto chooses among the models that stay under it; a model asked by name that would cost more is not asked, and you are told. Left empty, there is no limit. A model with no price on the ledger cannot be checked.', 'US dollars, such as 0.25'],
   ['AILoopEvery', 'Least Minutes Between Runs of a Loop', 'far fa-hourglass-start', 'The least time between two runs of any one of your loops, in minutes, whatever its schedule says. A loop asks your AI apps with your own keys each time it runs. Left empty, a loop runs as often as its schedule says.', 'Minutes, such as 60']];
 // Any model, one key (10 December)
 // The settings of AI Settings (Shervin, 13 December 2026, 2:35 pm, chosen from a list; greenlit 16 December; written 18
@@ -135,9 +135,9 @@ const NUMBERS = [
 // What an AI is told because of one (the length) is a skill on the ledger, as every instruction to a model is (skills.js).
 CHOICES.push(
   ['AIAnswerLength', 'AI Answer Length', 'far fa-ruler-horizontal', 'How long your AI apps are asked to make their answers.', [
-    ['AnswerLengthShort', 'Short', 'far fa-compress', 'Each AI app is told to answer in a few sentences and to leave out what was not asked for.'],
+    ['AnswerLengthShort', 'Short Answer', 'far fa-compress', 'Each AI app is told to answer in a few sentences and to leave out what was not asked for.'],
     ['AnswerLengthStandard', 'Standard', 'far fa-equals', 'As long as the post calls for, within 6,000 tokens. Chosen where nothing is.'],
-    ['AnswerLengthLong', 'Long', 'far fa-expand', 'Each AI app is told it may answer at length, and is given room for 12,000 tokens in place of 6,000. A longer answer costs more.']]],
+    ['AnswerLengthLong', 'Detailed Answer', 'far fa-expand', 'Each AI app is told it may answer at length, and is given room for 12,000 tokens in place of 6,000. A longer answer costs more.']]],
   ['AIReasoningEffort', 'AI Reasoning Effort', 'far fa-brain', 'How hard a model that thinks before it answers is asked to think, where its maker lets that be chosen: Claude, ChatGPT, Gemini and the services spoken to as ChatGPT is. A model that takes no such choice answers as it always does.', [
     ['EffortOfTheModel', 'Each Model\'s Own', 'far fa-circle-dot', 'Nothing is asked of the model: it thinks as much as its maker has it think. Chosen where nothing is.'],
     ['EffortLow', 'Low', 'far fa-gauge-simple', 'Less thinking: a faster answer at a lower cost.'],
@@ -189,7 +189,7 @@ CHOICES.push(
     ['CostHidden', 'Hide It From Me', 'far fa-eye-slash', 'Those lines are not shown to you on posts. They stay on the ledger, for everyone else, and added up for you here in AI Settings.']]]);
 // [handle, name, cover, what it is, what the empty box says]: a number that is no amount of money
 const COUNTS = [
-  ['AIMaxModels', 'Most Models for One Post', 'far fa-arrow-down-short-wide', 'The most models one post of yours is answered by. Where a post asks more, such as one that references every version of an app, the best scored among them answer and the rest are not asked. Left empty, every model a post asks answers.', 'A number, such as 3']];
+  ['AIMaxModels', 'Max Models', 'far fa-arrow-down-short-wide', 'The most models one post of yours is answered by. Where a post asks more, such as one that references every version of an app, the best scored among them answer and the rest are not asked. Left empty, every model a post asks answers.', 'A number, such as 3']];
 // [handle, name, cover, what it is, what the empty box says]: words read by a fixed rule (quietOf)
 const WORDS = [
   ['AIQuietHours', 'AI Quiet Hours', 'far fa-moon', 'Hours of the day in which nothing but you asks your AI apps: a run of one of your loops, and a post written through an API key or by an agent you connected, ask no AI app then. The rest of a loop still runs. Written as two times and a time zone, such as 22:00-07:00 America/Vancouver. Without a time zone the times are taken as UTC. Left empty, there are none.', '22:00-07:00 America/Vancouver']];
@@ -367,6 +367,29 @@ for (const [u, from, to] of [[AUTO, 'Set how it chooses under AI Harness in your
   const was = u.bio; u.bio = was.replace(from, to); REWORD.push([u.handle, was, u.bio]);
 }
 
+/* What each command does, in one line somebody choosing among them takes in at a glance, before the rest of what it is
+   (Shervin, 22 December 2026, 1:27 pm: "How someone who has never seen them finds the right one in New Note, on a phone
+   too"): the window says it under the command's name. A description on the ledger changes only where it still reads as it
+   was written. `from` and `to`: what is no longer so of it. */
+const GLANCE = [
+  [RANKING, 'Several AIs rank the very same things, and one table sums them up.'],
+  [TEAM, 'Each note this one leads to is a part: one AI answers each, and one draws them together.'],
+  [FLOW, 'The notes this one leads to are steps, done in order.'],
+  [SANDBOX, 'The AI may run code to work it out.'],
+  [BATCH, 'For an answer that can wait up to a day, at about half the price.'],
+  ['DeepThinking', 'The AI thinks harder before it answers. Slower, and it costs more.',
+    'Beside an AI app you name yourself, that app answers as always.', 'Beside an AI you name yourself, that AI is asked to think hard, as High is under AI Reasoning Effort, where its maker lets that be chosen.'],
+  ['QuickAnswer', 'The AI thinks less. Faster, and it costs less.',
+    'Referenced together with Deep Thinking, Deep Thinking holds.', 'Beside an AI you name yourself, that AI is asked to think little, as Low is under AI Reasoning Effort. Referenced together with Deep Thinking, the one written last holds.'],
+  ['WebSearch', 'The AI searches the web before it answers. For administrators, for now.'],
+  ['MakePicture', 'The answer comes with a picture.', 'Reference it beside @Auto and', 'Reference it beside the AI you ask and it is told to come with a picture, where it makes them. Beside @Auto'],
+  ['MakeVideo', 'The answer comes with a video, which costs far more than a picture.', 'Reference it beside @Auto and', 'Reference it beside the AI you ask and it is told to come with a video, where it makes them. Beside @Auto'],
+  ['EmailAnswer', 'In a loop: what each run answers is emailed.'],
+  [OFF_RECORD, 'Answered with nothing you keep: no instructions, no memories, no documents.']];
+for (const [who, line, from, to] of GLANCE) { const u = typeof who === 'string' ? COMMANDS_MORE.find(c => c.handle === who) : who, was = u.bio; u.bio = line + '\n' + (from ? was.replace(from, to) : was); REWORD.push([u.handle, was, u.bio]); }
+{ const n = NUMBERS.find(x => x[0] === 'AIBudgetAnswer'), c = COUNTS.find(x => x[0] === 'AIMaxModels');      // two settings that a note may say for itself (settings, below)
+  for (const [x, line] of [[n, 'The most each answer may cost, in US dollars. An AI taken to cost more is not asked.'], [c, 'The most AIs that answer one note: the best scored among those it asks.']]) { const was = x[3]; x[3] = line + '\n' + was + ' Reference it in a note, on a line of its own with the number after it, and it holds for that note.'; REWORD.push([x[0], was, x[3]]); } }
+
 // @AIActions said "a connection of yours that a post names" until 18 December 2026: an answer may now open one the post does not name
 REWORD.push(['AIActions', 'What an AI app may do through a connection of yours that a post names.', 'What an AI app may do through a connection of yours.']);
 // What the ledger is asked to hold, in the shape registry.model() takes.
@@ -501,7 +524,7 @@ const TROUBLE = t => t === 'credit' ? Sx('SayWasOutOfCredit2dld', "was out of cr
 // Guardrails (guard.js): what a rule that stopped or changed something says. `field` is the rule's name as the ledger has it.
 const plainName = t => String(t ?? '').replace(/[@#]/g, '').replace(/\s+/g, ' ').trim();
 const neverSays = (who, word, field) => Sx('SayNotSentToThePostOrOneItAnswersOrLeadsToHolds3ncs', "Not sent to {}: the post, or one it answers or leads to, holds \u201c{}\u201d, and {} in your profile says such a post is sent to no AI.", plainName(who), plainName(word).slice(0, 80), plainName(field)).slice(0, 400);
-const capSays = (who, cost, cap, field) => Sx('SayNotAskedOfThisAnswerIsTakenToCostAboutMoreTh33xw', "Not asked of {}: this answer is taken to cost about {}, more than the {} that {} in your profile allows for one answer.", plainName(who), money(cost), money(cap), plainName(field)).slice(0, 400);
+const capSays = (who, cost, cap, field, inNote) => (inNote ? Sx('SayNotAskedOfThisAnswerIsTakenToCostAboutMoreTh87tw', "Not asked of {}: this answer is taken to cost about {}, more than the {} this note allows for one answer ({}).", plainName(who), money(cost), money(cap), plainName(field)) : Sx('SayNotAskedOfThisAnswerIsTakenToCostAboutMoreTh33xw', "Not asked of {}: this answer is taken to cost about {}, more than the {} that {} in your profile allows for one answer.", plainName(who), money(cost), money(cap), plainName(field))).slice(0, 400);
 const capNoneSays = (cap, least, field) => Sx('SayNotAskedTheLowestCostModelYourKeysOfferIsTak1wrv', "Not asked: the lowest cost model your keys offer is taken to cost about {} for this answer, more than the {} that {} in your profile allows for one answer.", money(least), money(cap), plainName(field)).slice(0, 400);
 const maskSays = (who, what) => Sx('SayMaskedBeforeSawThisPost6j5s', "Masked before {} saw this post: {}.", plainName(who), plainName(what)).slice(0, 300);
 const heldTitle = who => Sx('SayAnAnswerByWasHeldBack4lsy', "An answer by {} was held back", plainName(who));
@@ -573,6 +596,47 @@ function quietOf(value, at = new Date()) {
   const two = n => String(Math.floor(n / 60) % 24).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
   return { from, until, zone, now: from < until ? minute >= from && minute < until : minute >= from || minute < until, says: two(from) + '\u2013' + two(until) + ' ' + zone };
 }
+/* ---- a member's settings, and what one note says over them (22 December 2026) ----
+   A setting is its member's link to a source and holds for every note. A note that references the same source says it for
+   that note alone, and what the note says holds over the setting: of two choices of one field it references, the one it
+   says last. A budget for a day, a week or a month, what happens when one is spent, who may ask, the quiet hours and the
+   guardrails are not among them: they hold whatever a note says. A note written through a key or by an agent may only ask
+   for less than its member allows: a lower cost, fewer models, less through a connection, fewer pictures.
+     ANY_NOTE   the fields a note may say for itself, each a choice of one; and AMOUNTS, the two numbers
+     TWINS      two commands older than the setting they are: Deep Thinking is High, Quick Answer is Low */
+const ANY_NOTE = ['AIRouting', 'AIFallback', 'AIResponseDelay', 'AIAnswerLength', 'AIReasoningEffort', 'AIAnswerTimeout', 'AIRetry', 'AIActions', 'AIMedia', 'AIAnswerEmail', 'AIConnectionsLine'];
+const AMOUNTS = ['aibudgetanswer', 'aimaxmodels'], TWINS = { deepthinking: 'efforthigh', quickanswer: 'effortlow' };
+const FIELD_OF = new Map(CHOICES.filter(c => ANY_NOTE.includes(c[0])).flatMap(c => c[4].map((o, i) => [o[0].toLowerCase(), { field: c[0].toLowerCase(), at: i }])));      // a choice, by the handle it was born with → its field, and its place there
+for (const [twin, h] of Object.entries(TWINS)) FIELD_OF.set(twin, FIELD_OF.get(h));
+const LESS = new Set(['aiactions', 'aimedia']);              // of these fields each choice allows less than the one before it
+const CHOSEN = [...new Set([...FIELD_OF.keys(), ...AMOUNTS, 'aibudgetdaily', 'aibudgetweekly', 'aibudgetmonthly', 'budgetcheapest', 'ailoopevery', 'alertathalf', 'alertat80', 'alertatspent', 'followupsoff', 'askedbysiteandloops', 'askedbysiteonly', 'aiquiethours', 'batchforloops', 'costhidden'])];      // everything read of a member, by the handle it was born with
+// rows, note: [{ user_in, value }], oldest first; `ids`: the id of each of CHOSEN
+function settings(ids, rows, note = [], { lead = null, byKey = false } = {}) {
+  const N = Number, bornAt = new Map(Object.entries(ids || {}).filter(([, id]) => id).map(([h, id]) => [N(id), h])), said = new Map(), amounts = new Map();
+  for (const r of note || []) { const h = bornAt.get(N(r.user_in)), f = h && FIELD_OF.get(h);
+    if (f) said.set(f.field, f.at);
+    else if (h && AMOUNTS.includes(h)) { const v = amountOf(h, r.value); if (v) amounts.set(h, v); } }
+  const mine = h => !!ids[h] && rows.some(r => N(r.user_in) === N(ids[h]));
+  if (byKey) for (const f of LESS) if (said.has(f)) { const own = Math.max(0, ...[...FIELD_OF].filter(([h, x]) => x.field === f && !TWINS[h] && mine(h)).map(([, x]) => x.at)); if (said.get(f) < own) said.delete(f); }
+  const on = h => { const f = FIELD_OF.get(h); return f && said.has(f.field) ? said.get(f.field) === f.at : mine(h); };
+  const last = h => rows.filter(x => ids[h] && N(x.user_in) === N(ids[h])).pop(), own = h => { const r = last(h); return r ? number(r.value) : null; };
+  const most = h => { const m = own(h), n = amounts.get(h); return n === undefined ? m : byKey && m ? Math.min(m, n) : n; };
+  const B = BORN, words = h => { const r = last(h); return r ? String(r.value || '').replace(/\s+/g, ' ').trim().slice(0, 120) : ''; }, models = most(B.maxModels);
+  return { policy: on(B.lowest) ? 'lowest' : on(B.best) ? 'best' : on(B.picks) ? 'picks' : 'balanced', fallback: !on(B.fallbackOff), day: own(B.day), week: own(B.week), month: own(B.month),
+    alerts: [[0.5, B.alertHalf], [0.8, B.alert80], [1, B.alertSpent]].filter(([, h]) => on(h)).map(([share]) => share),      // the shares of a budget an email is sent at (@AISpendAlerts; 15 December)
+    over: on(B.cheapest) ? 'cheapest' : 'stop', answer: most(B.answerCap), loopEvery: own(B.loopEvery), lead,
+    delay: on(B.delay30) ? 30 : on(B.delay10) ? 10 : on(B.delay5) ? 5 : 0,      // seconds between a post and its answer (@AIResponseDelay; 13 December)
+    length: on(B.lengthShort) ? 'short' : on(B.lengthLong) ? 'long' : 'standard', effort: on(B.effortHigh) ? 'high' : on(B.effortMedium) ? 'medium' : on(B.effortLow) ? 'low' : '',
+    timeout: on(B.timeout30) ? 30 : on(B.timeout1) ? 60 : on(B.timeout2) ? 120 : 0, retry: on(B.retryOnce), followUps: !on(B.followUpsOff),
+    askedBy: on(B.askedBySite) ? 'site' : on(B.askedByLoops) ? 'loops' : 'all', maxModels: models && models >= 1 ? Math.floor(models) : null, quiet: words(B.quiet),
+    actions: on(B.actionsOff) ? 'off' : on(B.actionsRead) ? 'read' : 'connections', media: on(B.mediaNone) ? 'none' : on(B.mediaPictures) ? 'pictures' : 'all', batchLoops: on(B.batchLoops), email: on(B.answerEmail), showCost: !on(B.costHidden),
+    line: !on(B.lineOff),                                    // whether every answer is told their connections (@AIConnectionsLine; 18 December 2026): told where nothing is chosen
+    inNote: { answer: amounts.get(B.answerCap) || null, maxModels: amounts.get(B.maxModels) || null } };      // what the note itself says, for the words that say why
+}
+// a number as a member writes one: "2.50", "$2.50", "US$ 1,200", "3 models". Null where it does not begin with one
+const number = v => { const m = /^\s*(?:US)?\$?\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?!\d|[.,]\d)/i.exec(String(v ?? '')), n = m ? Number(m[1].replace(/,/g, '')) : NaN; return Number.isFinite(n) && n > 0 ? n : null; };
+// ...and as it stands after a reference in a note: an amount of money is the number alone ("10 cents" is not 10 dollars)
+const amountOf = (born, v) => born === BORN.answerCap && !/^\s*(?:US)?\$?\s*[\d.,]+\s*$/i.test(String(v ?? '')) ? null : number(v);
 // What a model is asked with, from what its member chose: the room for its answer (in tokens; a model that thinks hard is
 // given the room a long answer is, since its thinking is counted with its words), how hard it is asked to think, and how
 // long it is waited for. Only what was chosen is here: with nothing chosen it is {}, and every service asks as it did.
@@ -605,6 +669,6 @@ const answerMailTitle = by => Sx('SayAnsweredYourPost5igb', "{} answered your po
 const answerMailFoot = (field, app, at) => Sx('SayYouGetThisEmailBecauseYouChoseOnChooseOtherw0iek', "You get this email because you chose {} on {}: {}. Choose otherwise there and nothing more is sent.", plainName(field), plainName(app), at);
 const askedBySays = (field, loop) => (loop ? Sx('SayNotAskedInYourProfileSaysARunOfALoopAsksNoAI93rx', "Not asked: {} in your profile says a run of a loop asks no AI app.", plainName(field)) : Sx('SayNotAskedInYourProfileSaysAPostWrittenThrough8o7d', "Not asked: {} in your profile says a post written through a key or by an agent asks no AI app.", plainName(field))).slice(0, 300);
 const quietSays = (field, hours) => Sx('SayNotAskedItIsInsideYourWhenOnlyAPostYouWriteY7edy', "Not asked: it is inside your {} ({}), when only a post you write yourself asks an AI app.", plainName(field), String(hours || '')).slice(0, 300);
-const mostSays = (field, asked, of) => Sx('SayOfTheModelsThisPostAsksAnsweredTheBestScored8g2x', "{} of the {} models this post asks answered, the best scored among them: {} in your profile says so.", asked, of, plainName(field)).slice(0, 300);
+const mostSays = (field, asked, of, inNote) => (inNote ? Sx('SayOfTheModelsThisNoteAsksAnsweredTheBestScored4o1c', "{} of the {} models this note asks answered, the best scored among them: it says so itself ({}).", asked, of, plainName(field)) : Sx('SayOfTheModelsThisPostAsksAnsweredTheBestScored8g2x', "{} of the {} models this post asks answered, the best scored among them: {} in your profile says so.", asked, of, plainName(field))).slice(0, 300);
 const mediaSays = (field, video) => (video ? Sx('SayNoVideoWasMadeInYourProfileSaysNoneIs89p0', "No video was made: {} in your profile says none is.", plainName(field)) : Sx('SayNoPictureWasMadeInYourProfileSaysNoneIs5b63', "No picture was made: {} in your profile says none is.", plainName(field))).slice(0, 300);
-module.exports = { OFF_RECORD, OFF_RECORD_PLACE, offRecordSays, answerMailTitle, answerMailFoot, COUNTS, WORDS, LATER, quietOf, asking, lengthRule, retries, RETRY_WAIT, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, ROOM, turn, turns, ALERTS, LIMITS, ORDER_WAS, BEFORE, limitSays, alertTitle, alertLine, alertFoot, stretch, REWORD, RANKING, RANKED, COMMANDS, COMMANDS_FIRST, COMMANDS_MORE, ASKS, LEAD, leadOptions, leadHandle, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankFewSays, rankLeftSays, SANDBOX, SANDBOX_APPS, CODE_RUNS, sandboxNoneSays, sandboxBatchSays, FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { SINGLE, settings, number, amountOf, ANY_NOTE, CHOSEN, FIELD_OF, TWINS, AMOUNTS, GLANCE, OFF_RECORD, OFF_RECORD_PLACE, offRecordSays, answerMailTitle, answerMailFoot, COUNTS, WORDS, LATER, quietOf, asking, lengthRule, retries, RETRY_WAIT, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, ROOM, turn, turns, ALERTS, LIMITS, ORDER_WAS, BEFORE, limitSays, alertTitle, alertLine, alertFoot, stretch, REWORD, RANKING, RANKED, COMMANDS, COMMANDS_FIRST, COMMANDS_MORE, ASKS, LEAD, leadOptions, leadHandle, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankFewSays, rankLeftSays, SANDBOX, SANDBOX_APPS, CODE_RUNS, sandboxNoneSays, sandboxBatchSays, FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };

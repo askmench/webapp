@@ -7,12 +7,13 @@ let n = 0; const test = (name, fn) => { try { fn(); n++; } catch (e) { console.e
 
 test('no word of a post asks for a ranking: the rules hold no test of its words, and the reference to @AIRanking is what asks (ai.js)', () => {
   assert.strictEqual(require('./rank').asksFor, undefined);
-  assert.ok(/^Reference it in a post/.test(harness.RANKING.bio), 'its description on the ledger says how it is asked for');
+  assert.ok(/\nReference it in a post/.test(harness.RANKING.bio), 'its description on the ledger says how it is asked for, after the line that says what it does');
   assert.ok(!/\bthe word\b/i.test(harness.RANKING.bio), 'and names no word that would ask for it');
   // what the ledger held before is brought up to date where nobody changed it since: both earlier wordings lead to today's
   const moves = harness.REWORD.filter(r => r[0] === harness.RANKING.handle);
-  assert.strictEqual(moves.length, 2);
-  for (const [, was, now] of moves) { assert.ok(/the word rank/.test(was)); assert.strictEqual(now, harness.RANKING.bio); }
+  assert.strictEqual(moves.length, 3);
+  for (const [, was, now] of moves.slice(0, 2)) { assert.ok(/the word rank/.test(was)); assert.strictEqual(now, moves[2][1]); }
+  assert.strictEqual(moves[2][2], harness.RANKING.bio);      // (since 22 December 2026 it begins with what it does, in a line)
   assert.notStrictEqual(moves[0][1], moves[1][1]);
 });
 test('plain words hold nothing a post would read as a reference, on one line, cut to their most', () => {

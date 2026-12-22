@@ -114,8 +114,8 @@
                   Human Replies) and from AI (the AI apps, each with its versions under it). What the post references of
                   them is said on the button itself, with commas between several
        Project    for a member who is in one project or more: one of them, said on the button by its name once chosen
-     The AI commands are no longer a list of a menu: they are the options of an AI reply, offered under the bar once the
-     post asks an AI app, as a form's settings are once it references the form (aiSets). Everything listed is read from
+     The AI commands are no list of a menu: they stand in the line of the AI they change, as a form's settings stand in
+     the form's (aiAsked). Everything listed is read from
      the ledger: the marks from its type tree, the forms and the AI apps from its own lists, the projects as the member's. */
   const wLists = () => LEDGER.lists || {};
   // everything of the AI list a post can ask: the apps, each of their versions, and the entries that ask several of them
@@ -322,7 +322,7 @@
       box.querySelectorAll('[data-insline]').forEach(b => { const is = pon.has(b.dataset.insline.slice(1).trim().toLowerCase()); b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is; });
       box.querySelectorAll('.wai').forEach(w => { const g = w.querySelector('.gcount'), sub = w.nextElementSibling; if (g) g.classList.toggle('has', !!sub && sub.classList.contains('gsub') && !!sub.querySelector('[data-insline].on')); });
     }
-    setsSync(on, ta.value); aiSetsSync(on); choiceSync(on); pickSync(on); };
+    setsSync(on, ta.value); choiceSync(on); pickSync(on); };
   document.addEventListener('input', e => { if (e.target.id === 'ta') aiSync(); });
   /* The answers of a choice (Shervin, 13 December 2026, 1:32 pm): "Remove the poll functionality ... still have the poll
      functionality, but in the form of single choice or multiple choice. When they ... select single choice or multiple
@@ -378,7 +378,7 @@
       if (me0 === all && has(every)) return aiNote(Tx('SayIsInYourPostAlreadyAndIncludesThisItAsksEver92zo', "{} is in your post already and includes this: it asks every model of every AI app you have connected.", every.name));
       const gone = (me0 === every ? [...agents, ...models, all] : agents).filter(has);
       if (gone.length) refTake(gone.map(u => u.handle));
-      insLine('@' + h); aiSets();
+      insLine('@' + h);
       if (gone.length) aiNote(what(me0) + ' ' + Tx('SaySoLeftYourPost1pca', "So {} left your post.", namesOf(gone.map(u => u.name))));
       return;
     }
@@ -388,18 +388,16 @@
       if (c !== 'a') { if (c === 'b') aiNote(Tx('SayKeptAnswersWithTheRest5edi', "Kept {}: {} answers with the rest.", wide.name, me0.name)); return; }
       refTake([wide.handle]);
     }
-    insLine('@' + h); aiSets();                              // asked: the options of an AI reply open under the bar
+    insLine('@' + h);                                       // (how it answers shows with it: setsSync, as the words change)
   }
   // A list of a menu, headed by the list's own name and information button: one side of the Reply menu, the projects.
-  // (Until 17 December 2026 the AI commands were such a list too, beside the AI apps: they are the options of an AI reply now, aiSets.)
+  // (Until 17 December 2026 the AI commands were such a list too, beside the AI apps: they stand in the line of the AI they change now, aiAsked.)
   const wcol = (l, id, rows) => !l || !rows ? '' : '<div class="wcol" role="group" aria-labelledby="' + id + '"><div class="wline whead"><span class="wht" id="' + id + '">' + wic(l.cover) + '<span>' + esc(l.name) + '</span></span>'
     + '<button type="button" class="winfo" data-winfo="' + esc(l.handle) + '" aria-label="' + Hx('SayWhatIs6kxw', "What is @{}?", esc(l.handle)) + '" aria-expanded="false">' + icon('circle-info') + '</button></div>' + rows + '</div>';
-  // (the panels above the bar are their first line alone while a menu is open, so the menu has the room, and whole again as
-  // it closes: styles.css, .write.wmenu)
-  const refShut = () => { wiClose(); clearTimeout(wsub.t); wsub.open = ''; const box = $('wdrop'), was = box && !box.hidden, f = box && box.closest('.write');
-    if (box) box.hidden = true; if (f) f.classList.remove('wmenu'); wfree();
+  const refShut = () => { wiClose(); clearTimeout(wsub.t); wsub.open = ''; const box = $('wdrop'), was = box && !box.hidden;
+    if (box) box.hidden = true; wfree();
     document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', 'false'));
-    if (was && f) { wbar.near = true; wbarSeen(); } };
+    if (was && box.closest('.write')) { wbar.near = true; wbarSeen(); } };
   // The plus: what is added to a post, a line each, in this order. An upload, where the site keeps files; the lock; a link
   // to a user and a link to a post, each with its kinds of link one level further (subOpen); an emoji.
   const wline = (attr, ic, name, more) => '<button type="button" role="menuitem" ' + attr + '><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>' + (more || '') + '</button>';
@@ -502,9 +500,8 @@
     const more = /^n\d+$/.test(kind);                         // a button the ledger added to the bar
     box.classList.toggle('fit', kind === 'add' || more);     // the plus menu is as wide as its lines, and as those beside them once a second level is open
     box.innerHTML = kind === 'add' ? addMenu() : kind === 'reply' ? replyMenu() : more ? moreMenu(kind) : whoMenu(mine);
-    box.dataset.kind = kind; box.hidden = false; setsShut(); { const f = box.closest('.write'); if (f) f.classList.add('wmenu'); }
+    box.dataset.kind = kind; box.hidden = false; setsShut();
     const ta = $('ta'); if (kind === 'add' && ta) lockSync(ta.value);
-    if (kind === 'reply') panelsShow();                      // what the post asks already shows its options again, where they were closed
     aiSync(); wdropFit();
     document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', String(b === btn)));
     wplace(btn); wkeep('open');
@@ -572,7 +569,7 @@
        takes a value       (a number, words, an address, a day ...): pressing it first asks for the value, right in the
                            panel, with OK and Cancel. Only OK adds the setting, whole, as "@Setting value" on a line of
                            its own. Pressed again it shows its value, to change it or to remove the setting.
-     The options of an AI reply are a second panel of the same make (aiSets, below). */
+     How an AI answers is a panel of the same make (aiAsked, below). */
   const formsOf = () => (((LEDGER.lists || {}).forms || {}).items || []), setsOf = id => refHeld && refHeld.fs ? (refHeld.fs.forms || {})[String(id)] || [] : [];
   const lineOf = (text, handle) => { const m = new RegExp('^[ \\t]*@' + String(handle).replace(/[^A-Za-z0-9_]/g, '') + '(?![A-Za-z0-9_])[ \\t]*(.*)$', 'im').exec(String(text || '')); return m ? m[1].trim() : null; };
   // whole lines that begin with one of these references, taken out of the words
@@ -582,7 +579,6 @@
   // one entry of a panel: its name, the tick, and what it takes (a data type's name, or its value once it is set)
   const wsetRow = (x, pic) => { const kind = x.kind ? x.kind.name.replace(/^Data\s+/i, '') : '';
     return wrow('data-wset="' + esc(x.handle) + '"', (pic ? wic(x.cover) : '') + '<span>' + esc(x.name) + '</span>' + wsel() + '<small data-kind="' + esc(kind) + '">' + esc(kind) + '</small>', x.handle); };
-  const wsetsX = () => '<button type="button" class="ins" data-wsetsx aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button>';
   /* A form's settings stand inside the form's own line of the list of references under the words (Shervin, 18 December
      2026, 2:17 am: "show the settings for that form within the reference box that you already show ... There should not be
      an X ... Settings are kind of a fixed package of the reference, and if they delete the reference ... the whole thing
@@ -602,16 +598,22 @@
   function setsSync(on, text) {
     const hold = $('wsets'), ta = $('ta'); if (!hold || !ta) return;
     if (!on) { on = aiRefs(ta.value); text = ta.value; }
-    const want = formsOf().filter(x => on.has(x.handle.toLowerCase()) && setsOf(x.id).length), keep = new Set(want.map(u => String(u.id)));
+    const want = formsOf().filter(x => on.has(x.handle.toLowerCase()) && setsOf(x.id).length), asked = aiAsked(on), keep = new Set([...want.map(u => String(u.id)), ...(asked ? ['ai'] : [])]);
+    const lineAt = h => document.querySelector('#plan .refl li[data-ref="' + String(h).toLowerCase().replace(/[^a-z0-9_]/g, '') + '"]') || hold;
     const a = document.activeElement, typing = setsTyping || (a && a.closest && a.closest('.wsets.wsin') ? a : null); setsTyping = null;
     for (const [id, el] of formSets) if (!keep.has(id) || !document.contains(el)) { el.remove(); formSets.delete(id); }      // its form left the post (or the window was closed): gone with it
     for (const u of want) {
       let el = formSets.get(String(u.id));
       if (!el) { el = document.createElement('div'); el.className = 'wsets wsin'; el.dataset.form = String(u.id); el.setAttribute('role', 'group'); el.setAttribute('aria-label', Tx('SayTheSettingsOf6er6', "The settings of {}", u.name));
         el.innerHTML = '<div class="wslist">' + setsOf(u.id).map(x => wsetRow(x)).join('') + '</div><div class="wsval" hidden></div>'; formSets.set(String(u.id), el); }
-      const home = document.querySelector('#plan .refl li[data-ref="' + u.handle.toLowerCase().replace(/[^a-z0-9_]/g, '') + '"]') || hold;
+      const home = lineAt(u.handle);
       if (el.parentNode !== home) home.appendChild(el);
       wsetTicks(el, on, text);
+    }
+    if (asked) {                                              // how the AI answers, in the line of the first the note names
+      let el = formSets.get('ai'); if (!el) { el = aiPanel(); formSets.set('ai', el); }
+      const home = lineAt(asked.at); if (el.parentNode !== home) home.appendChild(el);
+      aiTicks(el, on, text, asked);
     }
     const was = hold.hidden; hold.hidden = !hold.children.length;
     if (typing && document.activeElement !== typing && document.contains(typing)) typing.focus({ preventScroll: true });
@@ -621,39 +623,50 @@
   const wsetTicks = (box, on, text) => box.querySelectorAll('[data-wset]').forEach(b => { const is = on.has(b.dataset.wset.toLowerCase()), v = is ? lineOf(text, b.dataset.wset) : null, sm = b.querySelector('small');
     b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is;
     if (sm) { sm.textContent = is && v ? v : sm.dataset.kind; sm.classList.toggle('val', !!(is && v)); } });
-  /* The options of an AI reply (Shervin, 17 December 2026, 1:51 pm: "The AI commands need to be reformatted so it becomes in
-     the form of a dynamic profile, and it gets suggested after a user selects an AI app ... if they select one of the AI
-     app replies, we give them additional options ... such as AI rankings, AI team, or AI workflow, which would become
-     available in the same way that the form settings become available if they select that form").
-       what they are       the users the ledger places under @AICommands, in its order (server.js, formSettings): one placed
-                           under a data type takes a value, asked for in the panel as a form's setting is; one under none
-                           is a switch, added when pressed and taken out when pressed again
-       when                the panel opens once the post asks an AI app, a version of one, or an entry that asks several,
-                           and it follows the words: when the post asks no AI any more, it closes. What it added stays in
-                           the words, ticked again when an AI is asked again
-     Until that day they were a second list of the AI menu, beside the AI apps. */
+  /* How the AI a note asks is to answer it: the AI commands (commands.js), inside the line of that AI in the list of
+     references under the words, as a form's settings stand in the form's (Shervin, 17 December 2026: "after a user selects
+     an AI app ... we give them additional options"; 22 December: "Move the AI commands into the reference box"). Until
+     then they were a panel above the bar, closed by an X.
+       where         in the line of the first AI the note names, and it holds for every AI the note names: the panel says
+                     which. A command with no AI beside it is answered by the writer's Default AI, and then the panel
+                     stands in the line of that command
+       in groups     the menu @AICommandGroups on the ledger, a button for each, which says what is chosen in it. One is
+                     open at a time, and says what each of its commands does. A command the ledger places in no group
+                     stands in the last
+       one of two    of two commands that cannot both hold (`of`: two lengths, say), choosing one takes out the other */
   const aiSetsOf = () => { const held = refHeld && refHeld.fs && Array.isArray(refHeld.fs.ai) && refHeld.fs.ai.length ? refHeld.fs.ai : null, l = (wLists().ai || {}).commands; return held || (l && l.items) || []; };
-  const asksAI = on => aiEntries().some(u => on.has(String(u.handle).toLowerCase()));
-  function aiSets() {
-    const box = $('wsai'), l = (wLists().ai || {}).commands, list = aiSetsOf(), ta = $('ta'); if (!box) return;
-    if (!l || !list.length) { box.hidden = true; return; }
-    box.innerHTML = '<div class="wshead">' + coverIcon(l.cover, 'robot') + '<b>' + esc(l.name) + '</b><span class="dim">' + Hx('SayHowTheAIYouAskedAnswersThisPostAddTheOnesYou4iq1', "How the AI you asked answers this post: add the ones you want.") + '</span>' + wsetsX() + '</div><div class="wslist">'
-      + list.map(x => wsetRow(x, true)).join('') + '</div><div class="wsval" hidden></div>';
-    box.hidden = false; if (ta) wsetTicks(box, aiRefs(ta.value), ta.value); wdropFit();
-    if (($('wdrop') || {}).hidden !== false) box.scrollIntoView({ block: 'nearest' });
+  const hasRef = (on, h) => on.has(String(h).toLowerCase());
+  // the AIs the words name, in the order they name them, and the line the panel stands in; null where the note asks no AI
+  function aiAsked(on) {
+    const order = [...on], cmds = aiSetsOf(); if (!cmds.length) return null;
+    const names = aiEntries().filter(u => hasRef(on, u.handle)).sort((a, b) => order.indexOf(a.handle.toLowerCase()) - order.indexOf(b.handle.toLowerCase())), one = names[0] || cmds.find(x => hasRef(on, x.handle));
+    return one ? { at: one.handle, names: names.map(u => u.name) } : null;
   }
-  function aiSetsSync(on) {
-    const box = $('wsai'), ta = $('ta'); if (!box || box.hidden || !ta) return;
-    if (!asksAI(on)) { box.hidden = true; box.innerHTML = ''; wdropFit(); return; }      // the post asks no AI any more
-    wsetTicks(box, on, ta.value);
+  const aiGroups = () => { const cmds = aiSetsOf(), used = new Set(), take = h => { const x = cmds.find(c => c.handle.toLowerCase() === String(h).toLowerCase()); if (!x || used.has(x)) return null; used.add(x); return x; };
+    const all = menuKids('AICommandGroups').map(g => ({ key: String(g.id || g.k), name: g.name, cover: g.cover, about: g.about, items: (g.kids || []).map(k => take(k.handle)).filter(Boolean) })), rest = cmds.filter(x => !used.has(x));
+    if (rest.length && all.length) all[all.length - 1].items.push(...rest);
+    return all.filter(g => g.items.length); };
+  // a command: its name, what it does, the value it has where it takes one, and the tick
+  const aiRow = x => '<button type="button" role="menuitemcheckbox" aria-checked="false" class="wsrw" data-wset="' + esc(x.handle) + '">' + wic(x.cover) + '<span class="wsn"><b>' + esc(x.name) + '</b><span>' + esc(x.about) + '</span></span><small data-kind=""></small>' + wsel() + '</button>';
+  function aiPanel() {
+    const el = document.createElement('div'); el.className = 'wsets wsin wsaib'; el.dataset.form = 'ai'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', W('AICommandGroups'));
+    el.innerHTML = '<p class="wsaih"></p><div class="wsgs">' + aiGroups().map(g => '<button type="button" class="wsg" data-wsg="' + esc(g.key) + '" aria-expanded="false" title="' + esc(g.about) + '">' + coverIcon(g.cover, 'gear') + '<span>' + esc(g.name) + '</span><b hidden></b></button>').join('') + '</div><div class="wslist" id="wsgl" hidden></div><div class="wsval" hidden></div>';
+    return el;
   }
-  // the options of the AI reply the post asks for already, shown again where they were closed: as the Reply menu opens
-  // (a form's settings are never closed: they stand with the form's reference, setsSync)
-  function panelsShow() {
-    const ta = $('ta'), abox = $('wsai'); if (!ta) return;
-    if (abox && abox.hidden && asksAI(aiRefs(ta.value))) aiSets();
+  const wsgOpen = (el, key) => { const list = el.querySelector('.wslist'), g = aiGroups().find(x => x.key === key); setsShut();
+    el.dataset.open = g ? key : ''; list.hidden = !g; list.innerHTML = g ? g.items.map(aiRow).join('') : '';
+    el.querySelectorAll('.wsg').forEach(b => b.setAttribute('aria-expanded', String(!!g && b.dataset.wsg === key))); };
+  // the panel as the words now stand: which AIs it is about, what each group has chosen, and the ticks of the open one
+  function aiTicks(el, on, text, asked) {
+    const h = el.querySelector('.wsaih'), k = asked.names.length, say = !k ? Tx('SayHowYourDefaultAIAnswers2hga', "How your Default AI answers") : k > 3 ? Tx('SayHowTheAIsYouAskedAnswer8n88', "How the {} AIs you asked answer", n(k)) : k > 1 ? Tx('SayHowAnswer95xd', "How {} answer", namesOf(asked.names)) : Tx('SayHowAnswers06j4', "How {} answers", asked.names[0]);
+    if (h.textContent !== say) h.textContent = say;
+    const by = new Map(aiGroups().map(g => [g.key, g.items]));
+    el.querySelectorAll('.wsg').forEach(b => { const got = (by.get(b.dataset.wsg) || []).filter(x => hasRef(on, x.handle)).map(x => { const v = x.kind ? lineOf(text, x.handle) : ''; return x.name + (v ? ' ' + v : ''); }), t = b.querySelector('b');
+      b.classList.toggle('has', got.length > 0); t.hidden = !got.length; if (t.textContent !== got.join(', ')) t.textContent = got.join(', '); });
+    wsetTicks(el, on, text);
+    el.querySelectorAll('.wsrw').forEach(b => b.setAttribute('aria-checked', String(b.classList.contains('on'))));
   }
-  const setsIn = box => !box ? [] : box.id === 'wsai' ? aiSetsOf() : setsOf(box.dataset.form);
+  const setsIn = box => !box ? [] : box.dataset.form === 'ai' ? aiSetsOf() : setsOf(box.dataset.form);
   // what a setting takes, by the data type it is placed under: how it is asked for, and whether what was typed will do
   const SET_KINDS = {
     decimal: { type: 'text', mode: 'decimal', ok: v => /^-?\d+(\.\d+)?$/.test(v), bad: () => Tx('SayEnterANumber', "Enter a number") },
@@ -696,8 +709,10 @@
       if (sg.open) closeSug();
       if (setKind(x)) return setAsk(x, box);                  // it takes a value: asked for first
       setsShut();
-      if (!aiRefs(ta.value).has(x.handle.toLowerCase())) return insLine('@' + x.handle);
-      return box.id === 'wsai' ? refTake([x.handle]) : linesTake([x.handle]); }      // (an AI command is a reference wherever it stands in the words; a form's setting is a line of its own)
+      const on = aiRefs(ta.value), ai = box.dataset.form === 'ai';
+      if (on.has(x.handle.toLowerCase())) return ai ? refTake([x.handle]) : linesTake([x.handle]);
+      const other = ai && x.of ? aiSetsOf().filter(s => s !== x && s.of === x.of && on.has(s.handle.toLowerCase())).map(s => s.handle) : []; if (other.length) refTake(other);      // one of two that cannot both hold
+      return insLine('@' + x.handle); }      // (an AI command is a reference wherever it stands in the words; a form's setting is a line of its own)
     if (e.target.closest('[data-wsvx]')) return setsShut();
     const gone = e.target.closest('[data-wsvgone]');
     if (gone) { const v = gone.closest('.wsval'); if (v && v.dataset.set) linesTake([v.dataset.set]); return setsShut(); }
@@ -734,11 +749,9 @@
     if (b) { e.preventDefault(); return gOpen(b, b.getAttribute('aria-expanded') !== 'true'); }
     const drop = e.target.closest('[data-wdrop]');
     if (drop && drop.closest('[data-write]')) { e.preventDefault(); return refDrop(drop, e.detail === 0); }
-    const shut = e.target.closest('[data-wsetsx]');
-    if (shut) { const s = shut.closest('.wsets'); if (s) { s.hidden = true; wdropFit(); } return; }
+    const grp = e.target.closest('[data-wsg]');              // a group of what an AI can be asked: opened, or closed again
+    if (grp) { e.preventDefault(); const el = grp.closest('.wsets'), ta = $('ta'), key = grp.dataset.wsg; wsgOpen(el, el.dataset.open === key ? '' : key); if (ta) { const on = aiRefs(ta.value), asked = aiAsked(on); if (asked) aiTicks(el, on, ta.value, asked); } return wdropFit(); }
     const box = $('wdrop'); if (!box || box.hidden) return;
-    const head = e.target.closest('.wsets .wshead');         // a panel that is its first line while a menu is open: a press on it closes the menu, and the panel opens whole
-    if (head) { const s = head.closest('.wsets'); refShut(); if (s) s.scrollIntoView({ block: 'nearest' }); return; }
     const who = e.target.closest('#wdrop [data-who]');       // who can read the post: chosen, the menu closes and the button says it
     if (who) { e.preventDefault(); const to = who.dataset.who; refShut(); whoPick(to); return; }
     const par = e.target.closest('#wdrop [data-wsub]');      // a line of the plus menu that opens a second level: a press opens it, and closes it

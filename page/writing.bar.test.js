@@ -129,7 +129,7 @@ test('what is chosen is said on the buttons: replies with commas between, a proj
   const list = [{ handle: 'SingleChoice', name: 'Single Choice' }, { handle: 'ChatGPT', name: 'ChatGPT' }, { handle: 'Claude', name: '' }];
   assert.deepStrictEqual(pickedOf(list, new Set(['claude', 'singlechoice'])), ['Single Choice', 'Claude']);
   assert.deepStrictEqual(pickedOf(list, new Set()), []);
-  assert.ok(writing.includes('setsSync(on, ta.value); aiSetsSync(on); choiceSync(on); pickSync(on); };'), 'the buttons no longer follow the words as they change');
+  assert.ok(writing.includes('setsSync(on, ta.value); choiceSync(on); pickSync(on); };'), 'the buttons no longer follow the words as they change');
 });
 
 test('a reply pressed in the menu is a form or an AI; a project is one of them only', () => {
@@ -138,16 +138,20 @@ test('a reply pressed in the menu is a form or an AI; a project is one of them o
 
 });
 
-test('the AI commands are the options of an AI reply: offered once the post asks an AI, read as a form\'s settings are', () => {
-  const pick = piece(writing, 'async function aiPick(b) {', '\n  }\n');
-  assert.strictEqual((pick.match(/insLine\('@' \+ h\); aiSets\(\);/g) || []).length, 2, 'an AI chosen no longer opens its options');
-  const sets = piece(writing, 'function aiSets() {', '\n  }\n');
-  assert.ok(sets.includes('list.map(x => wsetRow(x, true))') && sets.includes('class="wsval"'), 'the options are no longer drawn as a form\'s settings are, with a place to ask for a value');
-  assert.ok(writing.includes("if (!asksAI(on)) { box.hidden = true;"), 'the options stay when the post asks no AI any more');
-  assert.ok(writing.includes("const setsIn = box => !box ? [] : box.id === 'wsai' ? aiSetsOf() : setsOf(box.dataset.form);"), 'a press on an option no longer finds it');
+test('how an AI answers stands in the line of that AI in the list of references, in groups, with no X', () => {
+  // Shervin, 22 December 2026, 1:27 pm: "Move the AI commands into the reference box"
+  assert.ok(!/id="wsai"|aiSets\(\)|data-wsetsx/.test(writing + composer), 'the panel above the bar, or its X, is back');
+  const sync = piece(writing, 'function setsSync(on, text) {', '\n  }\n');
+  assert.ok(sync.includes("formSets.get('ai')") && sync.includes('lineAt(asked.at)') && sync.includes("...(asked ? ['ai'] : [])"), 'the panel no longer stands in the line of the AI, or stays when the note asks no AI any more');
+  const asked = piece(writing, 'function aiAsked(on) {', '\n  }\n');
+  assert.ok(asked.includes('cmds.find(x => hasRef(on, x.handle))'), 'a command with no AI beside it no longer shows the panel: the Default AI answers it');
+  assert.ok(writing.includes("menuKids('AICommandGroups')") && writing.includes('all[all.length - 1].items.push(...rest)'), 'the groups are no longer the ledger\'s, or a command in none of them is not shown');
+  const row = /const aiRow = x => ([^\n]+)\n/.exec(writing); assert.ok(row && row[1].includes('esc(x.about)'), 'a command no longer says what it does');
+  assert.ok(writing.includes("s.of === x.of && on.has(s.handle.toLowerCase())"), 'two commands that cannot both hold can both be chosen');
+  assert.ok(writing.includes("const setsIn = box => !box ? [] : box.dataset.form === 'ai' ? aiSetsOf() : setsOf(box.dataset.form);"), 'a press on a command no longer finds it');
   const served = piece(server, 'async function formSettings() {', '\n}\n');
-  assert.ok(served.includes('ai.commandsId()') && served.includes('settingsMemo.data = { forms, ai: asked };') && /dl\.user_out = s\.id[\s\S]*AS kind\s+FROM mench\.links fl/.test(served), 'the server no longer reads the AI commands with the data type each is placed under');
-  assert.ok(rising(order(composer, ['id="wsets"', 'id="wsai"', "'<div class=\"row\">'", 'id="wdrop"'])), 'the panels no longer stand above the bar, a form\'s settings first, with the open menu under the bar');
+  assert.ok(served.includes('ai.commandsId()') && served.includes('settingsMemo.data = { forms, ai: asked };') && /dl\.user_out = s\.id[\s\S]*AS hint\s+FROM mench\.links fl/.test(served), 'the server no longer reads the AI commands with the data type each is placed under');
+  assert.ok(rising(order(composer, ['id="wsets"', "'<div class=\"row\">'", 'id="wdrop"'])), 'the list no longer stands above the bar, with the open menu under the bar');
 });
 
 test('the bar keeps its place while a menu is open', () => {
@@ -171,7 +175,7 @@ test('a form\'s settings stand inside its reference, with no X; a previewed phot
   // Shervin, 18 December 2026, 2:17 am
   const sync = piece(writing, 'function setsSync(on, text) {', '\n  }\n');
   assert.ok(sync.includes("'#plan .refl li[data-ref=\"'") && sync.includes('home.appendChild(el)'), 'a form\'s settings are no longer put into its line of the list of references');
-  assert.ok(!sync.includes('wsetsX()') && !sync.includes('wshead'), 'a form\'s settings have an X or a headline again');
+  assert.ok(!sync.includes('wshead'), 'a form\'s settings have a headline again');
   assert.ok(sync.includes('formSets.delete(id)') && sync.includes('!keep.has(id)'), 'the settings no longer leave with their form\'s reference');
   assert.ok(writing.includes('setsHold();') && /function setsHold\(\)/.test(writing), 'the settings are not set aside while the list is written again');
   const media = read('page/media.js'), pre = piece(media, 'function upPreview(refs) {', '\n  }\n');

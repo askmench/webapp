@@ -116,11 +116,8 @@
       + (draft.edit ? tagLine() : '')
       + '<div class="pollin" id="pollin">' + pollIn() + '</div>'
       + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
-      // (#wsets: where a form's settings wait until the list of references names their form; then they stand inside its line, writing.js setsSync)
+      // (#wsets: where a form's settings, and how an AI answers, wait until the list of references names it; then they stand inside its line, writing.js setsSync)
       + '<div class="plan" id="plan" aria-live="polite"></div><div class="wshold" id="wsets" hidden></div><p class="err" data-msg role="alert"></p>'
-      // above the bar: the options of an AI reply the post asks for. They open as an AI is chosen in the bar's Reply menu,
-      // which stays where it is under the bar (writing.js, wkeep)
-      + '<div class="wsets" id="wsai" hidden></div>'
       + '<div class="row">'
       // The bar (Shervin, 17 December 2026, 1:51 pm): a plus that holds what is added to a post (an upload, the lock, a link to
       // a user, a link to a post, an emoji), then the replies the post asks for, then its project (writing.js, barBtns).

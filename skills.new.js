@@ -919,5 +919,65 @@ A test lies beside the file it tests. All of them run before a change is pushed 
 The main branch is the live site: a push builds it and restarts it. Several people and agents push to it every day, so fetch what they pushed first, put your change on top of it, and run the tests again. Say in the commit what changed for whoever uses the site, who asked for it and when, and which AI wrote it. Afterwards read the server's log and open what you changed. Never rewrite the history of the main branch.` },
   { key: 'BuildMenchByTheseRules', title: "Build Mench by the rules its owner set, so every change keeps to them", when: "Before anything about Mench is changed, by a person or an AI. Each rule is a note under this one.", refs: ['about', 'OpenSource'], leads: ['KeepTheLedgerTheSourceOfTruth', 'WriteWhoDidWhatOnEveryChain', 'LetTheLedgerDecideWhoMay', 'SpeakInTheLedgersWords', 'SpendAITokensWithCare', 'KeepSecretsSecret', 'MakeEveryScreenBehaveTheSame', 'KeepTheCodeSmallAndPlain'] },
   { key: 'RunMenchFromTheLedger', title: "Run Mench from the ledger, so whoever reads these notes knows how it works and can improve it", when: "Every skill the core engine works by is a note under this one: the rules Mench is built by, and what it tells an AI. The code holds none of their words. It reads them here, and does as they say within five minutes of a change.", refs: ['about', 'AIHarness'], leads: ['BuildMenchByTheseRules', 'ImproveWhatMenchTellsAIs', 'WalkMembersThroughAJob'] },
+
+  /* ---------- what each AI command tells the AI (commands.js; Shervin, 22 December 2026, 1:27 pm: "A command that only changes what a model is told should need no code: a source, and a note on the ledger that says what to tell the model") ---------- */
+  { key: 'AnswerTheWayANoteAsks', title: 'Answer the way the note asks, whatever its writer chose for every note', when: "When a note references an AI command, such as Step by Step, that changes how it is answered.", refs: ['AICommands'], after: 'AnswerEveryNoteWell', words: `
+The note asks for this answer in a particular way, by the commands it references. Each one below holds for this answer, over anything above that says how to write, and never over the JSON shape of your reply. Where two of them pull apart, the later one holds.
+{{each asks}}
+
+{{name}}. {{says}}
+{{end}}` },
+
+  { key: 'AnswerInStepsToFollow', title: 'Answer in steps to follow in order, so nothing is skipped', when: "When a note references Step by Step.", refs: ['StepByStep'], words: `
+Answer as steps to follow in order. Each step is one idea note: its title begins with its number and says the action, and its text says how to do it and how to know it worked. One action a step. Say in the summary what has to be ready before the first one. Where the note asks for no doing, take the reader through the reasoning one step at a time in the same way.` },
+
+  { key: 'ExplainToSomeoneNew', title: 'Explain it to someone who is new to the subject', when: "When a note references Explain Simply.", refs: ['ExplainSimply'], words: `
+Write for someone who has never met the subject: everyday words, short sentences, one thing at a time. Say what a term means the first time you need it, or do without the term. Use one comparison with something ordinary where it helps. Never leave something important out because it is hard: say it more plainly.` },
+
+  { key: 'WeighBothSides', title: 'Weigh both sides, then give a verdict', when: "When a note references Pros and Cons.", refs: ['ProsAndCons'], words: `
+Weigh it. Write what speaks for it and what speaks against it, each as an idea note whose title says which side it is on, in the language of the note, and whose text says why it matters here and how sure you are. Keep to what would change the decision, the weightiest first on each side. Give your verdict in the title of the whole answer, and say in the summary what tipped it and what would change your mind.` },
+
+  { key: 'ArgueAgainstTheNote', title: 'Argue against what the note says, so its writer hears the strongest objections', when: "When a note references Devil's Advocate.", refs: ['DevilsAdvocate'], words: `
+Argue against what the note says or leans towards, as its most capable critic would. Give the strongest objections that are true, not every one you can think of: each is an idea note whose title is the objection and whose text says what it rests on. Do not soften them, and never invent a fact to win. End the summary with the one objection to answer first. Your answer says on itself that it was asked to argue this side.` },
+
+  { key: 'AskBeforeAnswering', title: 'Ask what you need to know before you answer', when: "When a note references Ask Me First.", refs: ['AskMeFirst'], words: `
+Do not answer yet. Ask the questions whose answers would change your answer most: three at most, fewer where fewer will do, each short enough to be answered in a line. Write them numbered in the summary, one to a line, say in the title what you need to know, and write no idea notes. The reply comes back to you, and then you answer in full. Where the note leaves nothing to ask, say so in one line and answer it.` },
+
+  { key: 'ThinkItThroughFirst', title: 'Think it through before you answer, and say how sure you are', when: "When a note references Deep Thinking.", refs: ['DeepThinking'], words: `
+Take your time with this one. Work out what is really being asked, weigh more than one answer, and check your facts and your reasoning before you write. Say in the summary how sure you are and what it rests on.` },
+
+  { key: 'SearchTheWebForThisNote', title: 'Search the web for this note before you answer it', when: "When a note references Web Search.", refs: ['WebSearch'], words: `
+{{if web}}
+Search the web before you answer, even for what you think you know, and name the site each fact comes from.
+{{else}}
+The note asks for a search of the web, and you cannot search here. Say so in one line of the summary, and say which parts of your answer may be out of date.
+{{end}}` },
+
+  { key: 'MakeAPictureWithTheAnswer', title: 'Make a picture with the answer', when: "When a note references Make a Picture.", refs: ['MakePicture'], words: `
+{{if pictures}}
+Your answer comes with at least one picture: ask for it in "pictures", made from what the note describes.
+{{else}}
+The note asks for a picture, and you cannot make one here. Say so in one line of the summary, and describe in words what it would show.
+{{end}}` },
+
+  { key: 'MakeAVideoWithTheAnswer', title: 'Make a video with the answer', when: "When a note references Make a Video.", refs: ['MakeVideo'], words: `
+{{if videos}}
+Your answer comes with a video: ask for it in "videos", made from what the note describes.
+{{else}}
+The note asks for a video, and you cannot make one here. Say so in one line of the summary, and describe in words what it would show.
+{{end}}` },
+
+  { key: 'MakeAVideoOfThatLength', title: 'Make a video as long as the note asks', when: "When a note references Video Length, with the seconds after it.", refs: ['VideoLength'], words: `
+{{if videos}}
+Your answer comes with a video of {{value}} seconds: ask for it in "videos" with that length, and give it no more to show than fits in the time.
+{{else}}
+The note asks for a video of {{value}} seconds, and you cannot make one here. Say so in one line of the summary, and describe in words what it would show.
+{{end}}` },
+
+  { key: 'SayWhatEachAICommandTells', title: 'Say here what each AI command tells the AI, so a new one needs no code', when: "When you want to change what a command does, or add one of your own.", refs: ['AICommands'], after: 'AnswerEveryNoteWell',
+    leads: ['AnswerInStepsToFollow', 'ExplainToSomeoneNew', 'WeighBothSides', 'ArgueAgainstTheNote', 'AskBeforeAnswering', 'ThinkItThroughFirst', 'SearchTheWebForThisNote', 'MakeAPictureWithTheAnswer', 'MakeAVideoWithTheAnswer', 'MakeAVideoOfThatLength'], words: `
+A command is a source under @@AICommands. What the AI is told because of it is the note here that references it. Change that note, and the command changes with it within five minutes.
+To add one: make a source under @@AICommands, named by what it does, with one line that says it. Then write a note like the ones below: a title that says its intention, a line that says when it applies, an empty line, what to tell the AI, and at its end, each on a line of its own, the same two references these notes end with and the new source.
+Where the command takes a value, place its source under a data type too, such as a number, and write {{value}} where the value goes.` },
 ];
 module.exports = { SKILLS };

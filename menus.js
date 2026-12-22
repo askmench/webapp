@@ -102,6 +102,18 @@ const GROUPS = [
         'Workspaces',                                         // the Teams app: the teams of whoever writes the note
       ]),
     ]), under: [['NewIdea', 1]] },
+  // How the AI a note asks is to answer it: the AI commands (commands.js), in groups small enough to choose from on a phone
+  // (Shervin, 22 December 2026, 1:27 pm: "How someone who has never seen them finds the right one in New Note"). A command
+  // is one because it stands under @AICommands; here is only where the window shows it. One that stands in no group is shown in the last
+  T('AICommandGroups', 'How it answers', 'far fa-sliders', 'What a note can ask of the AI it names, beside an answer. The New Note window shows these groups under the AI as soon as a note names one.', [
+    T('CommandsOfLength', 'Length', 'far fa-ruler-horizontal', 'How long the answer is.', ['AnswerLengthShort', 'AnswerLengthLong']),
+    T('CommandsOfStyle', 'Style', 'far fa-pen-nib', 'How the answer is written.', ['StepByStep', 'ExplainSimply', 'ProsAndCons', 'DevilsAdvocate', 'AskMeFirst']),
+    T('CommandsOfThinking', 'Thinking', 'far fa-brain', 'How hard the AI thinks before it answers.', ['QuickAnswer', 'DeepThinking']),
+    T('CommandsOfCost', 'Cost', 'far fa-coins', 'What the answer may cost, and how many AIs give one.', ['AIBudgetAnswer', 'AIMaxModels', 'Batch']),
+    T('CommandsOfTools', 'Tools', 'far fa-toolbox', 'What the AI may use, and what it makes.', ['WebSearch', 'CodeSandbox', 'MakePicture', 'MakeVideo', 'VideoLength']),
+    T('CommandsOfSeveral', 'Several AIs', 'far fa-people-group', 'How several AIs work on one note.', ['AIRanking', 'AITeam', 'AIWorkflow', 'AIReview', 'AIConsensus']),
+    T('CommandsOfMore', 'More', 'far fa-ellipsis', 'Every command that stands in no other group.', ['OffTheRecord', 'EmailAnswer']),
+  ]),
     M('EmojiGroups', 'Groups of emoji', 'far fa-face-smile',
       'The groups of the emoji list, as Unicode names them, each with the icon that stands for it.', [
       ['Smileys & Emotion', 'Smileys & Emotion', '', { cover: 'far fa-face-smile' }], ['People & Body', 'People & Body', '', { cover: 'far fa-hand' }],
@@ -196,7 +208,7 @@ const RENAMES = [['NewNoteAdd', 'Add to your post', 'Add to your note', 'Shervin
 // Lists the page reads its own way, so the tree stops at them: a list of the ledger that is long, or that differs from
 // one member to the next (their own teams). Each a handle as it was born. A user of the ledger that is a choice of a menu
 // of one level (@Listings among the tabs of the ratings) is one too: what stands under it is no part of the menu.
-const STOPS = ['PostType', 'AIApps', 'Mentions', 'Ideas', 'Workspaces'];
+const STOPS = ['PostType', 'AIApps', 'Mentions', 'Ideas', 'Workspaces', 'Batch', 'CodeSandbox', 'AIBudgetAnswer', 'AIMaxModels'];
 const DEPTH = 3, WIDE = 60;                                  // how far under a root the ledger is read, and how many entries of one list at the most
 
 // an entry that is a user the ledger already holds: 'Handle' or 12345, or { at: 'Handle', key } where the code has a name for the choice
