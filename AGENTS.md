@@ -124,7 +124,9 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `threadmemory.js` Thread Memory: the running summary a member keeps of a long conversation, and the posts they pinned to it.
 - `guard.js` guardrails: what is masked before a model sees a post, and what an answer is held back for.
 - `rank.js` a ranking: several models rank the same things.
-- `replies.js` who answers a reply to a post an AI wrote.
+- `replies.js` who answers a reply to a note an AI wrote.
+- `conversation.js` a conversation: the notes above a reply up to the first, and how much of them an AI is told. An answer, Send Preview, Thread
+  Memory and the page of a note all read it here.
 - `aiedit.js` AI Edit, from a post's dropdown: one of a member's models writes a new version of the post, which the member publishes as their reply.
 - `acts.js` AI actions: an AI app acts through the apps its member connected.
 - `outbound.js` a request to an address somebody typed: https and a public host only.
@@ -186,7 +188,8 @@ ledger that references `@Skill`, `@MENCH` and each source it is about (`skills.j
    leave out, `lists` what it repeats, `holds` the names the reply is read by, `both` that a line of dashes parts what is told
    from what is shown. Then read it: `skill('ReviewAnAnswer', { answer, by })`.
 2. Write its first words in `tray.js`, under `skills`: the hashtag it is born with, a title that says its intention, one line that says
-   when it applies, the sources it is about, and what it says. The server writes it once, as `@Shervin`, at its next start.
+   when it applies, the sources it is about, and what it says. The server writes it once at its next start, in the name the tray says (`by`: the
+   site's own, `''`, until the owner has read it).
 3. Once it is on mench.com, take it out of the tray. From then on it is changed on the ledger, like any note, and the
    site does as it says within five minutes. A change that loses what the code needs is refused where it is made.
 4. To give a skill something new the code needs, edit the note on mench.com first, then push the code that needs it.

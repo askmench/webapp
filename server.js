@@ -104,6 +104,7 @@ const pub = require('./publish');
 const engine = require('./skills'), core = engine.reads({ AnswerALoopWithTrueNumbers: { needs: 'email', may: 'loops', lists: { numbers: 'name, now, before?, growth?' } } });      // skills.js: every instruction the site works by is a skill on the ledger, kept in memory. What a loop's agent is told is one
 pub.editWith({ check: (id, parsed) => engine.refusal(id, parsed), changed: id => { engine.changed(id).catch(e => console.error('[skills] not read again: ' + e.message)); } });      // a change of one that loses what the code needs is not taken; one that is taken is followed at once
 const answersOf = require('./answers');                       // several answers to one post, kept as one value (13 December)
+const conversation = require('./conversation');      // the notes above a note, up to the one it began with: what its page shows and an AI is told
 const registry = require('./registry'), tray = require('./tray');      // what the code needs and the ledger does not hold yet, and the one writer of it
 const sources = require('./sources');                      // what the ledger says of a source and of what stands under it
 const born = require('./born'); born.keep.lacks = true;                              // a user the code knows by name is found by the handle it was born with: every handle can change
@@ -1850,6 +1851,12 @@ const quietIds = () => made('what a note leaves unsaid', async () => {
   for (const r of await q(`SELECT user_out FROM mench.links WHERE user_in = ANY($1) AND type = $2 AND post_in IS NULL AND post_out IS NULL`, [QUIET_UNDER, pub.INCLUDE])) ids.add(Number(r.user_out));
   return ids;
 });
+// The parts of the site itself: what stands under @Interface, and the groups of @Words, @Menus and @TestCases with what stands under each
+const innerIds = () => made('the parts of the site itself', async () => {
+  const at = await born.idsOf(q, ['Interface', 'Words', 'Menus', 'TestCases']), under = async list => (list.length ? await q(`SELECT DISTINCT user_out AS id FROM mench.links WHERE user_in = ANY($1::bigint[]) AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [list, pub.INCLUDE]) : []).map(r => Number(r.id));
+  const groups = await under([at.words, at.menus, at.testcases].filter(Boolean));
+  return new Set([...await under([at.interface].filter(Boolean)), ...groups, ...await under(groups)]);
+});
 // A post as it reads: every line as it is written, each reference by its name, nothing left out, so the Mench protocol is
 // seen as it is used. A line that references a photo or video is where the page shows it.
 function readable(body, names, known) {
@@ -2677,20 +2684,11 @@ const api = {
       }
       if (!paging) list.types = (await counted(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args) || []).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
     }
-    // The conversation above it, as X shows it: the post it replies to, the one that replies to, and so on up to where the
-    // conversation began, oldest first. A reply is a link from the reply to the post it answers, of the three types that
-    // answer a post: Public Reply (+#), Community Notes (!#) and Private Reply (-#). The ledger's Replies list (@Quoted)
-    // is wider (it holds Repost and the restrictors), so it is not the one followed here. A post above this reader may
-    // not open is shown as closed, by its hashtag alone.
-    const thread = [], replyTypes = [social.TYPE.reply, social.TYPE.notes, social.TYPE.privateReply], metUp = new Set([String(p.id)]);
-    let up = p.id, more = false;
-    for (let i = 0; i < 40 && replyTypes.length; i++) {
-      const [r] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out
-        WHERE l.post_in = $1 AND l.type = ANY($2) AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id LIMIT 1`, [up, replyTypes, LIMITS]);
-      if (!r || metUp.has(String(r.id))) break;
-      if (thread.length >= 12) { more = true; break; }
-      metUp.add(String(r.id)); thread.unshift(r); up = r.id;
-    }
+    // The conversation above it, as X shows it: the note it answers, the one that answers, and so on up to where the
+    // conversation began, oldest first (conversation.js, as an AI that is replied to is told it: an idea of an answer stands
+    // under that answer). A note above this reader may not open is shown as closed, by its hashtag alone.
+    const over = await conversation.up(q, p.id, 40), near = over.slice(0, 12).map(r => r.id).reverse(), more = over.length > near.length;
+    const thread = near.length ? await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.posts p WHERE p.id = ANY($1::bigint[]) ORDER BY array_position($1::bigint[], p.id)`, [near, LIMITS]) : [];
     const shownUp = await present(thread.filter(r => r.open || r.granted || Number(r.creator) === mine || admin), { embeds: true }), byId = new Map(shownUp.map(c => [c.id, c]));
     const above = thread.map(r => byId.get(Number(r.id)) || { id: Number(r.id), hashtag: r.hashtag, locked: true });
     // its translations, and whether this reader can ask for one: only with an AI app of their own connected
@@ -2704,7 +2702,7 @@ const api = {
     const pk = await ai.brief.pack(me, p.hashtag).catch(() => null), pack = pk ? { mine: pk.mine, saved: pk.saved, items: pk.items.map(x => ({ hashtag: x.hashtag, title: x.title, name: x.name, by: x.by, own: x.own, copy: x.copy })) } : undefined;
     // who follows this hashtag, and whether this reader does (Shervin, 8 December: follow a #topic as a person)
     const [tf] = await q(`SELECT count(*) AS n, coalesce(bool_or(user_in = $3), false) AS mine FROM mench.links WHERE type = $1 AND post_out = $2 AND user_in IS NOT NULL AND user_out IS NULL AND post_in IS NULL`, [social.TYPE.follow, p.id, mine]);
-    return { ...card, follow: { count: Number(tf.n), on: !!tf.mine }, above, aboveMore: more || undefined, translations, translators, tongues, pack, flow, ranking, drive: driveAt, agreement: agreementAt, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, readers: me && !p.open ? (await readers.of(p, me).catch(() => [])).filter(x => !x.stop).map(x => x.name) : undefined, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
+    return { ...card, follow: { count: Number(tf.n), on: !!tf.mine }, above, aboveMore: more || undefined, ais: Number(p.creator) === mine ? await ai.standingAt(me, p.id).catch(e => { console.error('[ai] what stands at a note was not read: ' + quiet(e)); return undefined; }) : undefined, translations, translators, tongues, pack, flow, ranking, drive: driveAt, agreement: agreementAt, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, readers: me && !p.open ? (await readers.of(p, me).catch(() => [])).filter(x => !x.stop).map(x => x.name) : undefined, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
       input: marks.includes(T.single) ? 'single' : marks.includes(T.multi) ? 'multi' : marks.includes(T.text) ? 'text' : null,
       start: marks.includes(T.startUser), tree: Number(size.n) };
   },
@@ -3245,8 +3243,10 @@ const api = {
   // who liked, saved or viewed a post is for its author and administrators, so anyone else is told the number alone.
   // What on Mench bears on a post, for an AI that answers it: the users and posts the post names, then those a search on
   // its words finds. Only what is open to everyone, so an answer never points into a post its readers may not open.
+  // (The site's own parts are left out: its icons, its words, its menus and its test cases. A search on the word "list" finds
+  // fifteen of them, and no answer has use for one.)
   async aiAround(site, me, text, postId) {
-    const quiet = await quietIds(), users = new Map(), posts = new Map(), files = new Set();
+    const quiet = await quietIds(), inner = await innerIds(), users = new Map(), posts = new Map(), files = new Set();
     const named = await q(`SELECT u.id, u.handle, u.name, u.bio FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id`, [postId]);
     for (const f of (await filesAmong(named.map(r => Number(r.id)))).keys()) files.add(f);
     for (const r of named) if (!quiet.has(Number(r.id)) && !files.has(Number(r.id))) users.set(r.handle.toLowerCase(), { handle: r.handle, name: r.name || r.handle, about: String(r.bio || '').split('\n')[0].slice(0, 140) });
@@ -3256,7 +3256,7 @@ const api = {
     for (let n = Math.min(words.length, 3); n >= 1 && (users.size < 15 || posts.size < 20); n--)
       for (let i = 0; i + n <= words.length && (users.size < 15 || posts.size < 20); i++) {
         const said = words.slice(i, i + n).join(' '), found = await api.search(site, said, null, true);
-        for (const u of found.users) if (users.size < 15 && !quiet.has(Number(u.id)) && !users.has(u.handle.toLowerCase())) users.set(u.handle.toLowerCase(), { handle: u.handle, name: u.name || u.handle, about: String(u.bio || '').split('\n')[0].slice(0, 140) });
+        for (const u of found.users) if (users.size < 15 && !quiet.has(Number(u.id)) && !inner.has(Number(u.id)) && !users.has(u.handle.toLowerCase())) users.set(u.handle.toLowerCase(), { handle: u.handle, name: u.name || u.handle, about: String(u.bio || '').split('\n')[0].slice(0, 140) });
         for (const c of found.posts) if (posts.size < 20 && !c.limited && Number(c.id) !== Number(postId) && !engine.isCore(c.id) && !posts.has(c.hashtag.toLowerCase())) posts.set(c.hashtag.toLowerCase(), { hashtag: c.hashtag, title: (c.title || '#' + c.hashtag).slice(0, 140) });
       }
     return { users: [...users.values()], posts: [...posts.values()] };
@@ -5534,7 +5534,7 @@ async function start() {
     // what the code needs and the ledger never held (tray.js), written once: the sources, then the texts, then the skills, which reference them
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, sources: tray.sources, links: tray.links, log: line => console.log('[registry] ' + line) }).then(made => { if (made.users || made.links) { console.log('[registry] ' + made.users + ' sources and ' + made.links + ' links written'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
     await seedWords().catch(failed('words', 'nothing was written: '));
-    await engine.write({ pool, q, pub, site: HOME, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written as @Shervin'); await engine.again(); } }).catch(failed('skills', 'not written: '));
+    await engine.write({ pool, q, pub, site: HOME, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written as ' + (tray.by ? '@' + tray.by : 'the site itself')); await engine.again(); } }).catch(failed('skills', 'not written: '));
     // what is looked up once and used all the time
     await standProjects().catch(failed('workspaces', 'the standing projects were not written: '));
     await teams.now().catch(failed('teams', 'the teams were not read: '));      // (teams.js, read by GRANTED above)
@@ -6353,6 +6353,11 @@ const serve = async (req, res) => {
             console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
           }
         }
+        if (url === '/api/ai/again') {      // the AIs a note asked that did not answer, asked once more by whoever wrote it (ai.js, askOnceMore)
+          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
+          try { return json(res, 200, await ai.askOnceMore(site, me, body && body.post)); }
+          catch (e) { if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+        }
         if (url === '/api/ai/best') {      // the answer its asker picks as the best of those their post was given (@BestAnswer)
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { const done = await ai.pickBest(site, me, body); beat.at = 0; return json(res, 200, done); }
@@ -7025,7 +7030,7 @@ const serve = async (req, res) => {
         : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'shares' ? await ai.shares(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say || e instanceof ai.Refuse ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'usage' ? await usageOf(me, { range: arg('range'), from: arg('from'), to: arg('to'), tz: arg('tz') })
         : name === 'skill' ? await ai.brief.skillMd(me, arg('post')).then(x => x ? { ok: true, ...x } : { ok: false, error: Sx('SayThereIsNoSuchSkillOrItIsNotOpenToYou7o1j', "There is no such skill, or it is not open to you") }) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await homeFeed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('inside') === '1' ? INSIDE_ONLY : arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
-        : name === 'readers' ? await readers.to(rest.join('/'), me)      // who a reply to this note starts with: the window of a reply says it before it is published
+        : name === 'readers' ? await readers.to(rest.join('/'), me).then(async r => ({ ok: true, lines: r.lines, names: r.names, ai: r.id ? (await ai.whoHears(me, r.id).catch(e => { console.error('[ai] who hears a reply was not read: ' + quiet(e)); return null; })) || undefined : undefined }))      // who reads a reply to this note, and which AI answers it: its window says both before it is published
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'messages' ? (me ? (rest[0] && /^ai:/i.test(decodeURIComponent(rest[0])) ? await api.aiThread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before'))
             : rest[0] && /^in:/i.test(decodeURIComponent(rest[0])) ? await inbox.thread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before')).then(async t => t && t.ok ? { ...t, genie: (await Promise.race([genie.ofThread(me, t.tag).catch(() => null), new Promise(r => setTimeout(() => r(null), 2500))])) || undefined } : t)      // a thread a connection brought in, with what Genie AI made of it (never waited for long: a conversation opens without it)

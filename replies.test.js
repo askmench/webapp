@@ -1,7 +1,7 @@
-// node replies.test.js: who answers a reply to a post an AI wrote, and what a picture or video made in reply is made from
+// node replies.test.js: who answers a reply to a post an AI wrote
 'use strict';
 const assert = require('assert');
-const { plans, remake } = require('./replies');
+const { plans } = require('./replies');
 let n = 0; const test = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
 
 // the ledger of 13 December, as it stood for the reply that was not answered: @GeminiOmni12Flash is a video model of
@@ -22,10 +22,10 @@ test('a reply to a video an AI made is asked of the app that made it, with the m
   assert.deepStrictEqual(plans([6100], [omni, carbon, imagine]), [{ id: 6100, handle: 'GeminiOmni12Flash', name: 'Gemini Omni 1.2 Flash', app: GEMINI, kind: 'video', model: 'gemini-omni-1.2-flash', listed: true, how: 'make' }]);
   assert.deepStrictEqual(plans([6102], [omni, carbon, imagine]).map(p => [p.app, p.kind, p.how]), [[GROK, 'video', 'make']], 'only the app whose model wrote the post replied to');
 });
-test('a reply to a picture is the same, and a picture model its app lists no more leaves the choice of model to the app', () => {
+test('a reply to a picture is the same, also by a picture model its app lists no more', () => {
   const pic = { id: 6103, handle: 'NanoBanana3', name: 'Nano Banana 3', app: GEMINI, kind: 'image', model: 'nano-banana-3', listed: true };
   assert.deepStrictEqual(plans([6103], [pic]).map(p => [p.kind, p.model, p.how]), [['image', 'nano-banana-3', 'make']]);
-  assert.deepStrictEqual(plans([6103], [{ ...pic, listed: false }]).map(p => [p.kind, p.model, p.listed, p.how]), [['image', '', false, 'make']]);
+  assert.deepStrictEqual(plans([6103], [{ ...pic, listed: false }]).map(p => [p.app, p.kind, p.listed, p.how]), [[GEMINI, 'image', false, 'make']]);
   // listed on one list and taken off another: the one it is on today
   assert.deepStrictEqual(plans([6103], [{ ...pic, listed: false, model: 'old' }, { ...pic, kind: 'video', model: 'now' }]).map(p => [p.kind, p.model]), [['video', 'now']]);
 });
@@ -50,20 +50,11 @@ test('each writer is planned for once, in the order replied to, and a row with n
   assert.deepStrictEqual(plans([6100], [{ ...omni, app: 0 }]), []);
 });
 
-test('a picture or video made in reply is made from what was asked before, and then from what the reply asks', () => {
-  const first = 'Make me a 10 to 20 second video widescreen and ideal for my website\'s background to be on a loop which depicts a Genie lamp', now = 'Can you extend that video and not zoom in so that it\'s consistently the same when it loops?';
-  assert.deepStrictEqual(remake([first], now), { before: first, words: now });
-  assert.deepStrictEqual(remake(['A red door', 'Make it blue'], 'and taller'), { before: 'A red door\n\nMake it blue', words: 'and taller' }, 'every ask before it, oldest first');
-});
-test('with nothing asked before, the reply\'s own words are what it is made from', () => {
-  assert.deepStrictEqual(remake([], 'A lamp on a table'), { words: 'A lamp on a table' });
-  assert.deepStrictEqual(remake(['', '  '], '  A lamp  '), { words: 'A lamp' });
-  assert.strictEqual(remake(null, 'x'.repeat(5000)).words.length, 3000);
-});
-test('what was asked before is cut where it is long; what the reply asks is kept, and the whole stays within what a model takes', () => {
-  const size = r => r.before.length + r.words.length, said = remake(['a'.repeat(4000), 'b'.repeat(4000)], 'no zoom this time'), tight = remake(['a'.repeat(4000)], 'no zoom this time', 1500);
-  assert.ok(size(said) <= 2840 && said.words === 'no zoom this time' && said.before.endsWith('…'), String(size(said)));
-  assert.ok(size(tight) <= 1340 && tight.words === 'no zoom this time');
-  assert.ok(size(remake(['short'], 'c'.repeat(4000))) <= 3000);
+test('a reply under a video asks a model that reads it, and never the model that makes video', () => {
+  // Shervin, 22 December 2026, 1:27 pm: "'Thanks' under a video makes a new video today, at about 40 cents"
+  const ai = require('fs').readFileSync(require('path').join(__dirname, 'ai.js'), 'utf8');
+  assert.ok(/else if \(w\.how !== 'make' \|\| !all\.some\(a => a\.makes && refs\.includes\(a\.id\)\)\) add\(app\.id, LATEST\);/.test(ai), 'the app that made it reads the reply first');
+  assert.ok(!/makers\.push\(\{[^}]*reply/.test(ai), 'nothing is made from a reply that no model has read');
+  assert.ok(/makes\.length && !via\.rank && skill\('MakeOnlyWhatAReplyAsksFor'/.test(ai) && /const madeIn|async function madeIn/.test(ai), 'only what an AI made is changed or gone on from');
 });
 console.log('replies: ' + n + ' tests passed');

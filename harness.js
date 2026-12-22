@@ -230,12 +230,12 @@ function quietOf(value, at = new Date()) {
      TWINS      two commands older than the setting they are: Deep Thinking is High, Quick Answer is Low */
 const ANY_NOTE = { airouting: 'routebalanced routelowestcost routebestquality routemypicks', aifallback: 'fallbackon fallbackoff', airesponsedelay: 'delayinstant delay5seconds delay10seconds delay30seconds',
   aianswerlength: 'answerlengthshort answerlengthstandard answerlengthlong', aireasoningeffort: 'effortofthemodel effortlow effortmedium efforthigh', aianswertimeout: 'timeoutusual timeout2minutes timeout1minute timeout30seconds',
-  airetry: 'retryoff retryonce', aiactions: 'actionsasconnections actionsreadonly actionsoff', aimedia: 'mediaall mediapictures medianone', aiansweremail: 'answeremailoff answeremailon', aiconnectionsline: 'connectionslineon connectionslineoff' };
+  airetry: 'retryoff retryonce', aiactions: 'actionsasconnections actionsreadonly actionsoff', aimedia: 'mediaall mediapictures medianone', aiansweremail: 'answeremailoff answeremailon', aiconnectionsline: 'connectionslineon connectionslineoff', aifollowups: 'followupson followupsoff' };
 const AMOUNTS = ['aibudgetanswer', 'aimaxmodels'], TWINS = { deepthinking: 'efforthigh', quickanswer: 'effortlow' };
 const FIELD_OF = new Map(Object.entries(ANY_NOTE).flatMap(([field, choices]) => choices.split(' ').map((h, at) => [h, { field, at }])));      // a choice, by the handle it was born with → its field, and its place there
 for (const [twin, h] of Object.entries(TWINS)) FIELD_OF.set(twin, FIELD_OF.get(h));
-const LESS = new Set(['aiactions', 'aimedia']);              // of these fields each choice allows less than the one before it
-const CHOSEN = [...new Set([...FIELD_OF.keys(), ...AMOUNTS, 'aibudgetdaily', 'aibudgetweekly', 'aibudgetmonthly', 'budgetcheapest', 'ailoopevery', 'alertathalf', 'alertat80', 'alertatspent', 'followupsoff', 'askedbysiteandloops', 'askedbysiteonly', 'aiquiethours', 'batchforloops', 'costhidden'])];      // everything read of a member, by the handle it was born with
+const LESS = new Set(['aiactions', 'aimedia', 'aifollowups']);      // of these fields each choice allows less than the one before it
+const CHOSEN = [...new Set([...FIELD_OF.keys(), ...AMOUNTS, 'aibudgetdaily', 'aibudgetweekly', 'aibudgetmonthly', 'budgetcheapest', 'ailoopevery', 'alertathalf', 'alertat80', 'alertatspent', 'askedbysiteandloops', 'askedbysiteonly', 'aiquiethours', 'batchforloops', 'costhidden'])];      // everything read of a member, by the handle it was born with
 // rows, note: [{ user_in, value }], oldest first; `ids`: the id of each of CHOSEN
 function settings(ids, rows, note = [], { lead = null, byKey = false } = {}) {
   const N = Number, bornAt = new Map(Object.entries(ids || {}).filter(([, id]) => id).map(([h, id]) => [N(id), h])), said = new Map(), amounts = new Map();

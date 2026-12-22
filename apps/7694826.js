@@ -62,11 +62,12 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
       .map(r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, maker: me.handle }));
   }
   // the agent a post asks: one of its writer's that it references, or one that the answer it replies to was written as
-  async function asked(me, postId, refs) {
+  // (`wholes`: the answers whose ideas it replies to, since an idea does not name the agent)
+  async function asked(me, postId, refs, wholes = []) {
     const all = await mine(me); if (!all.length) return null;
     const named = all.find(a => (refs || []).includes(a.id)); if (named) return named;
-    const [r] = await q(`SELECT m.user_in FROM mench.links l JOIN mench.links m ON m.post_in = l.post_out AND m.user_in = ANY($2::bigint[]) AND m.user_out IS NULL AND m.post_out IS NULL
-      WHERE l.post_in = $1 AND l.post_out IS NOT NULL AND l.type = ANY($3) AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id LIMIT 1`, [postId, all.map(a => a.id), [31834, 42337, 1734047]]);
+    const [r] = await q(`SELECT m.user_in FROM mench.links m WHERE m.user_in = ANY($2::bigint[]) AND m.user_out IS NULL AND m.post_out IS NULL AND (m.post_in = ANY($4::bigint[])
+      OR m.post_in IN (SELECT l.post_out FROM mench.links l WHERE l.post_in = $1 AND l.post_out IS NOT NULL AND l.type = ANY($3) AND l.user_in IS NULL AND l.user_out IS NULL)) ORDER BY m.id LIMIT 1`, [postId, all.map(a => a.id), [31834, 42337, 1734047], wholes]);
     return r ? all.find(a => a.id === N(r.user_in)) || null : null;
   }
   // who answers as an agent: what its maker chose while it is connected, else their Default AI. Null with no AI app connected

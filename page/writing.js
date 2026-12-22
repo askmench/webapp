@@ -322,7 +322,7 @@
       box.querySelectorAll('[data-insline]').forEach(b => { const is = pon.has(b.dataset.insline.slice(1).trim().toLowerCase()); b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is; });
       box.querySelectorAll('.wai').forEach(w => { const g = w.querySelector('.gcount'), sub = w.nextElementSibling; if (g) g.classList.toggle('has', !!sub && sub.classList.contains('gsub') && !!sub.querySelector('[data-insline].on')); });
     }
-    setsSync(on, ta.value); choiceSync(on); pickSync(on); };
+    hearsSync(on); setsSync(on, ta.value); choiceSync(on); pickSync(on); };
   document.addEventListener('input', e => { if (e.target.id === 'ta') aiSync(); });
   /* The answers of a choice (Shervin, 13 December 2026, 1:32 pm): "Remove the poll functionality ... still have the poll
      functionality, but in the form of single choice or multiple choice. When they ... select single choice or multiple
@@ -612,7 +612,7 @@
     }
     if (asked) {                                              // how the AI answers, in the line of the first the note names
       let el = formSets.get('ai'); if (!el) { el = aiPanel(); formSets.set('ai', el); }
-      const home = lineAt(asked.at); if (el.parentNode !== home) home.appendChild(el);
+      const home = (asked.home && $(asked.home)) || lineAt(asked.at || ''); if (el.parentNode !== home) home.appendChild(el);
       aiTicks(el, on, text, asked);
     }
     const was = hold.hidden; hold.hidden = !hold.children.length;
@@ -636,12 +636,59 @@
        one of two    of two commands that cannot both hold (`of`: two lengths, say), choosing one takes out the other */
   const aiSetsOf = () => { const held = refHeld && refHeld.fs && Array.isArray(refHeld.fs.ai) && refHeld.fs.ai.length ? refHeld.fs.ai : null, l = (wLists().ai || {}).commands; return held || (l && l.items) || []; };
   const hasRef = (on, h) => on.has(String(h).toLowerCase());
-  // the AIs the words name, in the order they name them, and the line the panel stands in; null where the note asks no AI
+  // the AIs the words name, in the order they name them, and the line the panel stands in; null where the note asks no AI.
+  // The AI a reply is answered by is named by no word: the panel then stands at the top, where the window says who answers,
+  // once its member asks for it or the words hold a command
   function aiAsked(on) {
     const order = [...on], cmds = aiSetsOf(); if (!cmds.length) return null;
-    const names = aiEntries().filter(u => hasRef(on, u.handle)).sort((a, b) => order.indexOf(a.handle.toLowerCase()) - order.indexOf(b.handle.toLowerCase())), one = names[0] || cmds.find(x => hasRef(on, x.handle));
-    return one ? { at: one.handle, names: names.map(u => u.name) } : null;
+    const names = aiEntries().filter(u => hasRef(on, u.handle)).sort((a, b) => order.indexOf(a.handle.toLowerCase()) - order.indexOf(b.handle.toLowerCase())), said = cmds.find(x => hasRef(on, x.handle)), one = names[0] || said, by = hearsBy(on);
+    if (by && !names.length) return said || draft.how ? { home: 'rehow', names: [by.name] } : null;
+    return one ? { at: one.handle, names: [...(by ? [by.name] : []), ...names.map(u => u.name)] } : null;
   }
+  /* Who answers a reply (ai.js, whoHears; Shervin, 22 December 2026, 1:27 pm: "Several models answered, and I reply to one.
+     Should the others hear it? How do I ask all of them to go on? ... Give me one rule for who answers"). The rule: the AI
+     you reply to answers, told the whole conversation, and nobody else hears it unless you name them.
+       the row     every AI of the conversation is a button at the top of the window, and the ones ticked answer. The one
+                   whose note is replied to is ticked from the start. Another, ticked, is referenced in the reply; All ticks
+                   every one of them. The first, with its tick taken off, leaves the reference that says a reply is answered
+                   only by the AIs it names (`none`, a choice of @AIFollowUps)
+       under it    who answers, in words, and the way to say how (the AI commands, aiPanel) */
+  const hearsOf = () => (draft.reply && draft.hears) || null;
+  const hearsBy = on => { const h = hearsOf(); return h && h.by && !h.off && !hasRef(on, h.none) && !hasRef(on, h.by.handle) ? h.by : null; };      // the one that answers without being named, as the words now stand
+  const hearsAll = h => [...(h.by ? [h.by] : []), ...h.others];
+  const hearsOn = (u, on) => hasRef(on, u.handle) || hearsBy(on) === u;
+  // references put under the words, each on a line of its own, with the caret where it was
+  const refAdd = handles => { const ta = $('ta'); if (!ta || !handles.length) return; const at = ta.selectionStart;
+    ta.value = ta.value.replace(/\s+$/, '') + '\n' + handles.map(h => '@' + h).join('\n'); ta.setSelectionRange(Math.min(at, ta.value.length), Math.min(at, ta.value.length));
+    ta.dispatchEvent(new Event('input', { bubbles: true })); clearTimeout(sg.timer); closeSug(); ta.focus(); };
+  function hearsSync(on) {
+    const el = $('rewho'), h = hearsOf(); if (!el) return;
+    const all = h ? hearsAll(h) : []; el.hidden = !all.length && !(h && h.not); if (el.hidden) return;
+    if (el.dataset.of !== draft.reply) { el.dataset.of = draft.reply;
+      el.innerHTML = '<div class="rews" role="group" aria-label="' + Hx('SayWhoAnswersThisReply', "Who answers this reply") + '">' + all.map(u => '<button type="button" class="rew" data-rew="' + esc(u.handle) + '" aria-pressed="false">' + icon('check') + coverIcon(u.cover, 'robot') + '<span>' + esc(u.name) + '</span></button>').join('')
+        + (all.length > 2 ? '<button type="button" class="rew all" data-rewall aria-pressed="false">' + Hx('SayAll2svz', "All {}", n(all.length)) + '</button>' : '') + '</div><p class="rewsay"><span></span> <button type="button" class="linkish" data-rehow aria-expanded="false" aria-controls="rehow">' + Hx('SayHowItAnswers', "How it answers") + '</button></p><div id="rehow"></div>'; }
+    const ticked = all.filter(u => hearsOn(u, on)), who = [...ticked, ...aiEntries().filter(u => hasRef(on, u.handle) && !all.some(a => a.handle.toLowerCase() === u.handle.toLowerCase()))].map(u => u.name);
+    el.querySelectorAll('[data-rew]').forEach(b => { const is = ticked.some(u => u.handle === b.dataset.rew); b.classList.toggle('on', is); b.setAttribute('aria-pressed', String(is)); });
+    const every = el.querySelector('[data-rewall]'); if (every) { const is = ticked.length === all.length; every.classList.toggle('on', is); every.setAttribute('aria-pressed', String(is)); }
+    const shut = !!draft.keep && !!draft.pub;      // a reply made public under a note that is not: no AI is told what everyone who reads the answer may not read (conversation.js)
+    const say = who.length ? (h.notes > 1 && !shut ? (who.length > 1 ? Tx('SayAnswerEachToldThisConversationFromItsFirstNo9aqv', "{} answer, each told this conversation from its first note on.", namesOf(who)) : Tx('SayAnswersToldThisConversationFromItsFirstNoteO524u', "{} answers, told this conversation from its first note on.", who[0]))
+        : who.length > 1 ? Tx('SayAnswerYourReply0dp3', "{} answer your reply.", namesOf(who)) : Tx('SayAnswersYourReply3g71', "{} answers your reply.", who[0])) + (shut ? ' ' + Tx('SayYourReplyIsPublicAndTheNotesAboveItAreNotSoT0fsi', "Your reply is public and the notes above it are not, so their words are not told.") : '')
+      : h.not && !hasRef(on, h.none) ? Tx('SayWroteThatNoteConnectItWithYourOwnKeyAndItAns2f4j', "{} wrote that note. Connect it with your own key, and it answers your reply.", h.not.name) : Tx('SayNoAIAnswersThisReply9d8o', "No AI answers this reply.");
+    const out = el.querySelector('.rewsay span'); if (out.textContent !== say) out.textContent = say;
+    const how = el.querySelector('[data-rehow]'); how.hidden = !hearsBy(on) || !aiSetsOf().length || aiEntries().some(u => hasRef(on, u.handle)); how.setAttribute('aria-expanded', String(!!draft.how));
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#rewho [data-rew], #rewho [data-rewall], #rewho [data-rehow]'), ta = $('ta'), h = hearsOf(); if (!b || !ta || !h) return;
+    e.preventDefault(); const on = aiRefs(ta.value);
+    if (b.matches('[data-rehow]')) { draft.how = !draft.how; if (!draft.how) { const said = aiSetsOf().filter(x => hasRef(on, x.handle)).map(x => x.handle); if (said.length) return refTake(said); } aiSync(); return wdropFit(); }      // closed, it takes the commands with it: the panel says how the answer is asked for as long as one is there
+    const all = hearsAll(h), off = all.filter(u => !hearsOn(u, on));
+    const tick = us => { const own = us.find(u => u === h.by && !h.off && hasRef(on, h.none)); if (own) refTake([h.none]); const rest = us.filter(u => u !== own); if (rest.length) refAdd(rest.map(u => u.handle)); };
+    if (b.matches('[data-rewall]')) return off.length ? tick(off) : refTake(h.others.map(u => u.handle));
+    const u = all.find(x => x.handle === b.dataset.rew); if (!u) return;
+    if (!hearsOn(u, on)) return tick([u]);
+    if (hasRef(on, u.handle)) refTake([u.handle]);
+    if (u === h.by && !h.off && !hasRef(aiRefs(ta.value), h.none)) refAdd([h.none]);
+  });
   const aiGroups = () => { const cmds = aiSetsOf(), used = new Set(), take = h => { const x = cmds.find(c => c.handle.toLowerCase() === String(h).toLowerCase()); if (!x || used.has(x)) return null; used.add(x); return x; };
     const all = menuKids('AICommandGroups').map(g => ({ key: String(g.id || g.k), name: g.name, cover: g.cover, about: g.about, items: (g.kids || []).map(k => take(k.handle)).filter(Boolean) })), rest = cmds.filter(x => !used.has(x));
     if (rest.length && all.length) all[all.length - 1].items.push(...rest);

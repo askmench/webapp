@@ -117,11 +117,11 @@ test('each note is taken back before its answer is asked, so none is asked twice
 });
 
 test('asked again, an answer is the question it was: no new question of the hour, no second wait, no ranking, team or workflow begun again', () => {
-  assert.ok(ai.includes('const may = opts.again ? () => true : turnOf(me);'));
+  assert.ok(ai.includes('const may = opts.again && !opts.hand ? () => true : turnOf(me);'), 'asked again by hand, it is a question of the hour like any other');
   assert.ok(/!via\.teamSaid && !via\.again\) \{ const set = await harnessOf\(me, p\.id\)/.test(ai), 'an answer asked again waits the member\'s response delay a second time');
   assert.ok(ai.includes("if (opts.again && ((flowApp && (refs.includes(flowApp.id) || above)) || (teamApp && parts.length) || (ranksNamed && !me.viaKey && !me.viaLoop))) return out0([]);"));
-  assert.ok(ai.includes('if (opts.again) makers.length = 0;'), 'a picture or a video would be made a second time');
-  assert.ok(ai.includes("these = ready.filter(r => cut.has(r.app.id + ':' + cutModel(r.h.model)))"), 'more than what was cut off is asked');
+  assert.ok(ai.includes('if (opts.again) for (const r of makers.splice(0)) { const lost = opts.hand ?'), 'a picture or a video would be made a second time');
+  assert.ok(ai.includes("these = ready.filter(r => cut.has(r.app.id + ':' + cutModel(r.h.model))"), 'more than what was cut off is asked');
 });
 
 test('one server asks again, twice a minute, and a loop\'s answers are asked as its run asked them', () => {

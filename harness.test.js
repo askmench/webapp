@@ -128,7 +128,7 @@ test('the answering code keeps each setting where it says it does', () => {
   assert.ok(/const ms = opts\.ms \|\| 180000;/.test(src) && (src.match(/ms: opts\.ms \|\| 240000/g) || []).length === 2, 'how long it is waited for');
   assert.ok(/\{ web, cache: !!through, code, \.\.\.asking \}/.test(src) && /!via\.rank && harness\.lengthRule\(chose\.length\)/.test(src));
   assert.ok(/if \(!via\.got && chose\.retry && !retried && !spent && !rounds && harness\.retries\(got\)\)/.test(src), 'once, and never after something was read through a connection');
-  assert.ok(/if \(replied\.length && !opts\.again\) \{ const c = await harnessOf\(me\)\.catch\(\(\) => null\);\n\s+if \(c && !c\.followUps\) \{ followUps = false;/.test(src) && /const ag = ag0 && \(followUps \|\| refs\.includes\(ag0\.id\)\) \? ag0 : null;/.test(src));
+  assert.ok(/if \(replied\.length && !opts\.again\) \{ const c = await harnessOf\(me, post\.id\)\.catch\(\(\) => null\);\n\s+if \(c && !c\.followUps\) \{ followUps = false;/.test(src) && /const ag = ag0 && \(followUps \|\| refs\.includes\(ag0\.id\)\) \? ag0 : null;/.test(src));
   assert.ok(/const no = harness\.mayAsk\(set, me\);/.test(src) && /harness\.BORN\.askedBy, harness\.BORN\.quiet\];/.test(src), 'a post a setting stopped is no failure of a model');
   assert.ok(/chose\.actions !== 'off'\) \{ try \{ through = await acts\.acting\([^\n]+readOnly: chose\.actions === 'read',/.test(src) && /const offer = c => offered\(c\)\.filter\(a => !readOnly \|\| !a\.changes\);/.test(acts) && !/[^.]offered\(c\)\.find/.test(acts.replace(/const offer = [^\n]+/, '')));
   assert.ok(/if \(chose\.media === 'none' \|\| \(chose\.media === 'pictures' && x\.kind === 'video'\)\)/.test(src) && /if \(k\.kind !== 'video' && set\.media !== 'none'\) continue;/.test(src));
@@ -158,6 +158,6 @@ test('Off the Record: what is the member\'s own is left out wherever an answer w
   assert.ok(/if \(offRecord && around\.posts\.length\) try \{/.test(src) && /around = \{ \.\.\.around, posts: around\.posts\.filter\(x => !ctx\.has\(/.test(src) && /\} catch \(e\) \{ around = \{ \.\.\.around, posts: \[\] \};/.test(src));
   // the answer says so on itself, and that reference is how a later summary and Distill pass both posts over
   assert.ok(/if \(offRecord && offAsk\.handles && offAsk\.handles\.offrecord\) said\.push\('@' \+ offAsk\.handles\.offrecord \+ ' ' \+ harness\.offRecordSays\(\)\);/.test(src));
-  assert.ok(/for \(const r of rows\) \{ if \(quiet\.has\(N\(r\.id\)\)\) continue; const text = await readAs\(r, me\);/.test(src) && /for \(const id of order\) \{ if \(quiet\.has\(id\)\) continue;/.test(distill) && /if \(quiet\.has\(N\(p\.id\)\)\) throw new Say/.test(distill));
+  assert.ok(/quiet = await offRecordAmong\(notes\.map\(n => n\.id\)\)/.test(src) && /const posts = notes\.filter\(n => !quiet\.has\(n\.id\)\)/.test(src) && /for \(const id of order\) \{ if \(quiet\.has\(id\)\) continue;/.test(distill) && /if \(quiet\.has\(N\(p\.id\)\)\) throw new Say/.test(distill));
 });
 if (!process.exitCode) console.log('harness: ' + passed + ' tests passed');

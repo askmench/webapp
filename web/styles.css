@@ -5542,6 +5542,31 @@ dialog.cxtdlg .fl small { display: block; }
 .wshold { display: grid; gap: 6px; margin-top: 6px; }
 .wshold[hidden] { display: none; }
 .wshold > .wsets.wsin { margin: 0; padding: 6px 10px 8px; }
+/* who answers a reply (writing.js, hearsSync): a button for each AI of the conversation, the ones ticked answer; under them the same in words */
+.write .rewho { margin: 0 0 8px; }
+.write .rewho[hidden] { display: none; }
+.rews { display: flex; flex-wrap: wrap; gap: 5px; }
+.rew { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; padding: 3px 11px 3px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.rew > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rew > svg, .rew > i, .rew > img { flex: none; width: 15px; height: 15px; font-size: 13px; }
+.rew > :first-child:not(:only-child) { display: none; width: 11px; height: 11px; font-size: 11px; color: var(--green); }
+.rew.on > :first-child:not(:only-child) { display: inline-block; }
+.rew.on { border-color: var(--green); color: var(--ink); font-weight: 600; }
+.rew.all { padding: 3px 11px; }
+.rew:hover, .rew:focus-visible { background: var(--hover); }
+.rewsay { margin: 5px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+.rewsay .linkish { font-size: 12.5px; }
+.rewsay .linkish[hidden] { display: none; }
+#rehow:empty { display: none; }
+#rehow > .wsets.wsin { display: block; margin-top: 6px; padding: 6px 10px 8px; }
+#rehow .wslist, #rehow .wsval { width: 100%; box-sizing: border-box; }
+@media (max-width: 690px) { .rew { min-height: 34px; padding: 4px 12px 4px 10px; } }
+/* what stands at a note its writer asked an AI with (posts.js, aisOf): the answers on their way, and the ones that did not come */
+.aist { display: grid; gap: 4px; margin: 10px 0 2px; }
+.aist p { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+.aist .pagespin { flex: none; width: 13px; height: 13px; border-width: 2px; }
+.aist .ailost > svg, .aist .ailost > i { flex: none; width: 13px; height: 13px; font-size: 13px; color: var(--red); }
+.aist b { color: var(--ink); font-weight: 600; }
 /* how the AI a note asks is to answer it, inside that AI's line (writing.js, aiAsked): a small button for each group, and the open one's commands with what each does */
 .wsaib .wsaih { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .wsaib .wsgs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }

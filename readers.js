@@ -88,7 +88,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin = me => !
   async function to(tag, me) {
     const [p] = me ? await q(`SELECT p.id, p.creator FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR $3 OR ${OPEN.replace('$L', '$4')} OR ${GRANTED('p', '$2')})`, [String(tag || '').replace(/^#/, ''), me.id, isAdmin(me), LIMITS]) : [];
     const kept = p ? (await of(p, me)).filter(x => !x.stop) : [];
-    return { ok: true, lines: kept.map(x => x.line), names: kept.map(x => x.name) };
+    return { ok: true, id: p ? N(p.id) : 0, lines: kept.map(x => x.line), names: kept.map(x => x.name) };
   }
   return { of, due, to };
 };

@@ -6,20 +6,20 @@ require('./skills').stub();                                   // what a model is
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
-test('a summary is due once the conversation is longer than what the next answer is told whole, and four posts came since the last', () => {
-  assert.strictEqual(T.due({ depth: 4, fresh: 4 }), false, 'two turns: the next answer is told all of it');
-  assert.strictEqual(T.due({ depth: 5, fresh: 5 }), false);
-  assert.strictEqual(T.due({ depth: 6, fresh: 6 }), true, 'three turns: the first post would fall out of sight');
-  assert.strictEqual(T.due({ depth: 8, fresh: 2 }), false, 'two posts since the summary: still among the four told whole');
-  assert.strictEqual(T.due({ depth: 10, fresh: 4 }), true);
-  assert.strictEqual(T.MOST.every, T.MOST.window, 'so nothing is ever in neither: what the summary lacks is among the posts told whole');
+test('a summary is due once the next reply could not be told the whole conversation, and four notes came since the last', () => {
+  const most = require('./conversation').MOST.all;
+  assert.strictEqual(T.due({ next: 18600, most, fresh: 10 }), false, 'five exchanges of the usual length: the next answer is told all of it, so a summary would say it twice');
+  assert.strictEqual(T.due({ next: most, most, fresh: 20 }), false);
+  assert.strictEqual(T.due({ next: most + 1, most, fresh: 20 }), true, 'the notes in the middle are told in short from here on');
+  assert.strictEqual(T.due({ next: most + 9000, most, fresh: 2 }), false, 'two notes since the summary: both are told whole');
+  assert.strictEqual(T.due({ next: most + 9000, most, fresh: T.MOST.every }), true);
 });
 test('what the model reads, and what is kept of what it wrote', () => {
-  const t = T.ask({ before: 'They want a quote.', posts: [{ by: '@Ann', text: 'How much for 20?' }, { by: 'Bot', text: 'x'.repeat(5000) }], skipped: 3 }).text;
+  const t = T.ask({ before: 'They want a quote.', posts: [{ by: '@Ann', text: 'How much for 20?' }, { by: 'Bot', text: 'x'.repeat(9000) }], skipped: 3 }).text;
   assert.ok(/^before = They want a quote\.$/m.test(t) && /^skipped = 3$/m.test(t) && /@Ann:\nHow much for 20\?/.test(t) && !/@@Ann/.test(t), t);
-  assert.ok(t.length < 3200, 'each post is cut');
+  assert.ok(t.length < T.MOST.each + 700, 'each post is cut');
   assert.ok(!/before = /.test(T.ask({ posts: [{ by: 'a', text: 'b' }] }).text));
-  assert.strictEqual(T.ask({ posts: Array.from({ length: 30 }, (_, i) => ({ by: 'u', text: 'p' + i })) }).text.split('@u:').length - 1, T.MOST.posts, 'the newest posts only');
+  assert.strictEqual(T.ask({ posts: Array.from({ length: 60 }, (_, i) => ({ by: 'u', text: 'p' + i })) }).text.split('@u:').length - 1, T.MOST.posts, 'the newest posts only');
   assert.strictEqual(T.clean('```\nSummary:\nThey agreed on Friday.\n```'), 'They agreed on Friday.');
   assert.strictEqual(T.clean('  They agreed.  '), 'They agreed.');
   assert.ok(T.clean('w '.repeat(3000)).length <= T.MOST.summary + 2);

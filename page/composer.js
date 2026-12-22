@@ -111,7 +111,7 @@
     // (the line break right after <textarea> is dropped by every HTML parser, so the words' own first line, empty where New Post
     // opens with the title still to write above a reference, comes after it: 18 December 2026)
     return '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
-      + (draft.reply ? '<p class="reto">' + icon('comment') + ' <span data-reword>' + esc(replyIs()) + '</span> <a class="tag" href="/' + esc(draft.reply) + '">' + esc(draft.reply) + '</a></p>' : '')
+      + (draft.reply ? '<p class="reto">' + icon('comment') + ' <span data-reword>' + esc(replyIs()) + '</span> <a class="tag" href="/' + esc(draft.reply) + '">#' + esc(draft.reply) + '</a></p><div class="rewho" id="rewho" hidden></div>' : '')      // (#rewho: which AI answers it, writing.js hearsSync)
       + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayPostText', "Post text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>'
       + (draft.edit ? tagLine() : '')
       + '<div class="pollin" id="pollin">' + pollIn() + '</div>'
@@ -305,7 +305,7 @@
     if (o.text && !draft.edit && !String(draft.text || '').trim()) draft.text = o.text;      // opened with words to start from (an AI app asked about a post)
     if (!draft.edit && !draft.reply) draft.open = /^\/[a-z0-9]{1,55}\/$/.test(String(o.open || '')) ? o.open : '';      // opened from Drive's plus: the address the post opens at once it is published (/sheet/), else none
     draft.who = whoFresh() && !/(^|[\s(\[{"'])[;:_]@[A-Za-z0-9_]/.test(draft.text || '') ? whoKept() : '';      // a new note starts with who read the last one: Just me or a team (whoDue)
-    if (draft.reply && draft.keep === undefined) { const to = draft.reply; get('/api/readers/' + encodeURIComponent(to)).then(r => { if (draft.reply === to) draft.keep = r && r.lines && r.lines.length ? r : null; }, () => { if (draft.reply === to) draft.keep = null; }).then(() => { const t = $('ta'); if (t && draft.reply === to) { whoDue(); lockSync(t.value); } }); }      // a reply starts with the readers of the note it answers (whoLines). Not read: the server gives them as it is published
+    if (draft.reply && draft.keep === undefined) { const to = draft.reply; get('/api/readers/' + encodeURIComponent(to)).then(r => { if (draft.reply === to) { draft.keep = r && r.lines && r.lines.length ? r : null; draft.hears = (r && r.ai) || null; } }, () => { if (draft.reply === to) draft.keep = null; }).then(() => { const t = $('ta'); if (t && draft.reply === to) { whoDue(); lockSync(t.value); aiSync(); } }); }      // a reply starts with the readers of the note it answers (whoLines). Not read: the server gives them as it is published
     let d = $('wr');
     if (!d) {
       d = document.createElement('dialog'); d.id = 'wr'; d.className = 'dlg wr'; document.body.appendChild(d);
@@ -328,7 +328,7 @@
     d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span' + (draft.reply ? ' data-reword' : '') + '>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>' + composeForm();
     if (!d.open) d.showModal();
     const ta = $('ta'); grow(ta); ta.focus(); const at = o.atStart ? 0 : ta.value.length; ta.setSelectionRange(at, at); plan();
-    pickSync(aiRefs(ta.value));      // what Reply and Project say, where the words reference some already (a post being changed)
+    pickSync(aiRefs(ta.value)); hearsSync(aiRefs(ta.value));      // what Reply and Project say, where the words reference some already (a post being changed); and who answers a reply
     wwatch();                        // the bar is kept where it is while one of its menus is open, and in view while its writer works from it (writing.js)
     { const t = $('ta'); if (t) { whoDue(); lockSync(t.value); } }
     if (ME && (LEDGER.lists || {}).projects) projData().then(() => { const t = $('ta'); if (t) { whoDue(); lockSync(t.value); } }, () => {});      // the member's teams: the button that says who reads the note names one of them

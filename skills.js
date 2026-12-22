@@ -35,8 +35,8 @@
    Kept in memory (`held`), all of them read in one question at a start, and again every five minutes in the background
    (EVERY); one changed on this site is read again at once. Nobody waits for a reading but the first.
 
-   A skill a new part of the code needs is written once by the server, as @Shervin, from tray.js, which is emptied
-   once the ledger holds it: see that file. */
+   A skill a new part of the code needs is written once by the server from tray.js, in the name given there: the site's own
+   until its owner has read it. The tray is emptied once the ledger holds it: see that file. */
 const Sx = require('./say');                                  // what the server says in its own words: each text a source on the ledger
 const tray = require('./tray');                                // the ones the ledger is still to be given
 const born = require('./born');
@@ -242,14 +242,14 @@ const health = () => ({ at: state.at, of: declared.size, held: held.size, missin
 
 /* ---------- writing the ones the ledger does not hold yet ---------- */
 /**
- * Writes the skills of tray.js that this ledger never held, once, as @Shervin: each as it is there, referencing @Skill,
+ * Writes the skills of tray.js that this ledger never held, once, as `by` (the site itself where it names nobody): each as it is there, referencing @Skill,
  * @MENCH and the sources it is about; then the ones that lead to them, so that all of them are one tree. One the ledger
  * holds, or once held, is never written again and never changed.
  * @param {{ pool: any, q: Mench.Query, pub: any, site: { id: number }, by?: string, admin?: boolean, all?: any[], log?: (line: string) => void }} at
  */
-async function write({ pool, q, pub, site, by = 'Shervin', admin = true, all = tray.skills, log = () => {} }) {
+async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tray.skills, log = () => {} }) {
   if (!all.length) return { written: [], led: 0 };
-  const handles = [...new Set([...OF, ...all.flatMap(n => n.refs || []), ...all.flatMap(n => [...String(n.words).matchAll(/@@([A-Za-z0-9_]+)/g)].map(m => m[1]))])], at = await born.idsOf(q, [by, ...handles]), me = { id: at[by.toLowerCase()], admin };
+  const handles = [...new Set([...OF, ...all.flatMap(n => n.refs || []), ...all.flatMap(n => [...String(n.words).matchAll(/@@([A-Za-z0-9_]+)/g)].map(m => m[1]))])], at = await born.idsOf(q, [by, ...handles].filter(Boolean)), me = { id: by ? at[by.toLowerCase()] : site.id, admin };
   if (!me.id || !at[OF[0].toLowerCase()]) return { written: [], led: 0 };
   const today = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [handles.map(h => at[h.toLowerCase()]).filter(Boolean)])).map(u => [N(u.id), u.handle])), nameOf = h => today.get(at[h.toLowerCase()]) || '';
   const had = new Set((await q(`SELECT DISTINCT lower(substr(split_part(value, E'\\n', 1), 2)) AS born FROM mench.chains WHERE type IN (12273, 12274) AND lower(left(split_part(value, E'\\n', 1), 130)) = ANY($1) AND type = ${POST}`, [all.map(n => '#' + n.key.toLowerCase())])).map(r => r.born));

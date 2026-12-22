@@ -225,6 +225,26 @@
     + '<p class="as"' + (a.said ? '' : ' hidden') + '>' + esc(a.said || '') + '</p>'
     + (a.can ? '<div class="abtn"><button type="button" class="btn small" data-askdo="1">' + icon('check') + ' ' + Hx('SayApproveAndRun', "Approve and run") + '</button><button type="button" class="btn small line" data-askdo="0">' + Hx('SayDecline', "Decline") + '</button></div>' : '')
     + '</div>';
+  /* What stands at a note its writer asked an AI with (ai.js, standingAt; Shervin, 22 December 2026, 1:27 pm: "An answer cut off
+     by a deploy, or a key out of credit: what do I see, and what happens next?"): the answers on their way, and the AIs that
+     did not answer, each with why and a press that asks it once more. Its writer alone is shown it, on the note's own page. */
+  function aisOf(p) {
+    const a = p.ais; if (!a) return '';
+    const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget', aiaskedby: 'AIAskedBy', aiquiethours: 'AIQuietHours' };
+    const who = x => '<b>' + esc(x.name) + '</b>', why = x => esc(RULE[x.why] ? W(RULE[x.why]) : menuSay('AIAnswerTroubles', x.why === 'againloop' ? 'again' : ['credit', 'busy', 'key', 'empty', 'batch', 'restart', 'again'].includes(x.why) ? x.why : 'error'));
+    return '<div class="aist" aria-live="polite">' + a.coming.map(x => '<p class="aion"><span class="pagespin" aria-hidden="true"></span><span>' + Hx('SayIsAnswering5qcj', "{} is answering…", who(x)) + '</span></p>').join('')
+      + a.lost.map(x => '<p class="ailost">' + icon('triangle-exclamation') + '<span>' + (RULE[x.why] ? Hx('SayWasNotAsked3vou', "{} was not asked: {}.", who(x), why(x)) : Hx('SayDidNotAnswer1x4t', "{} did not answer: {}.", who(x), why(x))) + '</span></p>').join('')
+      + (a.lost.some(x => x.again) ? '<p><button type="button" class="btn small line" data-aiagain="' + esc(p.hashtag) + '">' + Hx('SayAskAgain', "Ask again") + '</button></p>' : '') + '</div>';
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-aiagain]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation(); b.disabled = true;
+    const r = await post('/api/ai/again', { post: b.dataset.aiagain }).catch(() => null);
+    if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
+    if (r.stopped) toast(Tx('SayNotSentToAnAIItHolds16zj', ". Not sent to an AI: it holds \u201c{}\u201d ({})", r.stopped.word, r.stopped.field).replace(/^\. /, ''));
+    else if ((r.held || []).length) toast(r.held.map(h => '@' + h.handle + ': ' + h.why).join('. '));
+    render();
+  });
   const askedOf = p => !p.asked || !p.asked.length ? '' : '<div class="asked" data-asked="' + Number(p.id) + '">' + p.asked.map(askedRow).join('') + '</div>';
   document.addEventListener('click', async e => {
     const b = e.target.closest('.asked [data-askdo]');
