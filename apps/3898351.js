@@ -53,7 +53,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
   }
   // every notification as a row: the chain that made it, its kind, who, and the post it is about
   async function rows(me, since = 0, most = MOST, spaces = since) {      // spaces: from which chain the tasks nobody has taken are counted
-    const todo = await born.idOf(q, 'todo'), said = await born.idOf(q, 'PMSMessageAt'), m = await messageSql(me);
+    const todo = await born.idOf(q, 'todo'), said = await born.idOf(q, 'PMSMessageAt'), m = await messageSql(me, 'SELECT post FROM named UNION ALL SELECT post FROM answered');
     const fresh = Number(ruleFrom) || await born.idOf(q, 'UnassignedTasks'), shelf = await born.idOf(q, 'ArchivedTasks'), fin = await born.idOf(q, 'Finished'), can = await born.idOf(q, 'Cancelled'), states = [await born.idOf(q, 'Pending'), await born.idOf(q, 'Working'), fin, can].filter(Boolean);
     // done: the statuses @CompletedTasks (DONE) lists on the ledger; until it lists any, Finished and Cancelled
     const doneList = await born.idOf(q, 'CompletedTasks'), listed = doneList && states.length ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = 4230 AND user_out = ANY($2::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [doneList, states])).map(r => Number(r.user_out)) : [];
@@ -62,8 +62,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     const base = m.args.length;                            // messageSql takes $1..$3; what follows here is numbered after them
     const P = i => '$' + (base + i);
     const isTask = at => `(${P(6)}::bigint IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = ${at} AND t.user_in = ${P(6)} AND t.user_out IS NULL AND t.post_out IS NULL))`;
-    const sql = `${m.sql},
-      named AS (SELECT l.id, l.post_in AS post, CASE WHEN ${isTask('l.post_in')} THEN l.creator ELSE p.creator END AS by, (l.type = ${GRANT} OR l.post_in < ${P(11)}::bigint) AS given
+    const sql = `WITH named AS (SELECT l.id, l.post_in AS post, CASE WHEN ${isTask('l.post_in')} THEN l.creator ELSE p.creator END AS by, (l.type = ${GRANT} OR l.post_in < ${P(11)}::bigint) AS given
         FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
         WHERE l.user_in = $1 AND l.type = ANY(${P(1)}::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL AND l.creator <> $1 AND (p.creator <> $1 OR ${isTask('l.post_in')}) AND l.id > ${P(5)}
           AND ((${isOpen(P(2))}) OR ${GRANTED('p', '$1')})
@@ -80,6 +79,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
           -- one idea of an answer that also answers the post (a loop's, 14 December 2026) is told once, as that answer
           AND NOT EXISTS (SELECT 1 FROM mench.links nx JOIN mench.posts lp ON lp.id = nx.post_in WHERE nx.post_out = l.post_in AND nx.type = ${P(16)} AND nx.user_in IS NULL AND nx.user_out IS NULL AND lp.creator = r.creator
             AND EXISTS (SELECT 1 FROM mench.links lr WHERE lr.post_in = nx.post_in AND lr.post_out = l.post_out AND lr.type = ANY(${P(3)}::bigint[]) AND lr.user_in IS NULL AND lr.user_out IS NULL))),
+      ${m.sql.replace(/^WITH /, '')},      -- which of those are a message of a chat
       followed AS (SELECT l.id, l.user_out AS by FROM mench.links l WHERE l.type = ${P(4)} AND l.user_in = $1 AND l.user_out IS NOT NULL AND l.user_out <> $1 AND l.post_in IS NULL AND l.post_out IS NULL AND l.id > ${P(5)}),
       -- the workspaces this member is one of the people of, and in each the newest three hundred tasks: those nobody has taken
       spaces AS (SELECT w.user_out AS id FROM mench.links w JOIN mench.users u ON u.id = w.user_out

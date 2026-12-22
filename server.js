@@ -3752,9 +3752,10 @@ const api = {
   // names and the site's administrators read its words (administrators since 10 December 2026, when nothing on the ledger
   // was encrypted any more), and its hashtag is made at random. An AI that a member of the chat asked keeps the chat's limits,
   // so its answer is in the chat too.
-  async messageSql(me) {
+  // `among`: a question whose answers are the only posts asked about, so that not every message of a member is gathered to tell which of a few are one
+  async messageSql(me, among = '') {
     const versions = await aiVersionIds();
-    return { sql: `WITH mine AS (SELECT DISTINCT post_in AS id FROM mench.links WHERE type = ${NAMED} AND user_in = $1 AND post_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL),
+    return { sql: `WITH mine AS (SELECT DISTINCT post_in AS id FROM mench.links WHERE type = ${NAMED} AND user_in = $1 AND post_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL${among ? ` AND post_in IN (${among})` : ''}),
       sets AS (SELECT m.id, array_agg(DISTINCT x.user_in ORDER BY x.user_in) AS who FROM mine m JOIN mench.links x ON x.post_in = m.id AND x.type = ${NAMED} AND x.user_in IS NOT NULL AND x.user_out IS NULL AND x.post_out IS NULL GROUP BY m.id),
       msgs AS (SELECT s.id, s.who FROM sets s JOIN mench.posts p ON p.id = s.id WHERE cardinality(s.who) >= 2 AND (p.creator = ANY(s.who) OR p.creator = ANY($2::bigint[]))
         AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.post_in = s.id AND o.type = ANY($3::bigint[])))`, args: [me.id, versions, LIMITS.filter(t => t !== NAMED)] };
