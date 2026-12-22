@@ -1241,10 +1241,27 @@ Asked by Shervin on 13 December 2026. In the AI menu of the writing window, what
 
 ### Who can read a note: the third button of the bar, which remembers
 
+**As it is since 22 December 2026, 1:27 pm.** The menu is `@NewNoteWho` on the ledger, one choice of:
+
+| Choice | What it writes in the note, on a line of its own | Who reads it |
+|---|---|---|
+| Same as the note (in a reply to a limited note alone, where it is what the reply starts with) | the limits of the note it answers, as they are written there | whoever may read that note |
+| Public | nothing | everyone |
+| Public, for a team | `@Team` | everyone; the note is the team's |
+| Just me | `;@` and the writer's handle | its writer |
+| a team of the writer's | `;@Team` | the team's members, those of the teams under it and above it; the note is the team's |
+
+- **A reply starts with the readers of the note it answers** (`readers.js`). Until then a reply to a note kept to a team, or to two people, was public, and nothing said so. The rule is kept by the server as the reply is published, so it holds for the window, the box under a note, a task's comments, the API and an agent alike: a reply whose words say nothing of who reads it is given the limits of the note it answers, and that note's writer where the limits leave them out. Whom the note's work is given to (`=@`, `_@`) may read it, so they may read the reply: they are named with `;@`, which gives them no work. A limit that cannot be written again as it stands keeps the reply to the two who speak.
+- **Public asks first in such a reply**, and so does publishing one whose limits were taken out of its words by hand. The window then sends `public: true`, which is the only way past the rule.
+- **The window and the box say it**: a reply that is not public is called Reply, never Public Reply, and the box under the note says who will read it. `GET /api/readers/<hashtag>` is what the window asks.
+- **What was chosen last is a link of the member's on the ledger** (`apps/44403.js`: from the member, of the kind `@NewNoteWho`, or `@NewNoteForTeam` for a public note of a team's), so a new note starts the same on every device. It comes with `/api/me` (`writes`) and is kept by `POST /api/newnote`. What a browser kept before is carried over once. The link names no note, and both kinds are hidden transactions.
+
+What follows is how it came to be.
+
 Shervin, 18 December 2026, 5:20 am: "In the new post model, which should now be named 'new note,' merge the project, which should also be called 'team,' into public. Initially, it's public or everyone, but then they can select only themselves or they can select the team. If they do that, whatever they choose from this list, you should remember for the future post ... It should not be the case for the reply."
 
 - **The Team button is gone from the bar** (it was Project until 5:15 am): the bar is the plus, **Reply**, and the button that says who reads the note. A team is chosen in that button's menu: Public, Just me, then the member's teams. A team chosen keeps the note to its members (`;@` and the team's handle), which also makes it the team's.
-- **What was chosen is remembered for the next new note**, in the browser, for that member (`mench.who.<id>`, `whoKeep`/`whoKept` in `page/composer.js`). A new note opens with the button saying it; the limit is written under the first words typed (`whoDue`), so an empty note holds nothing and closes without a question. Public chosen is remembered too. A team the member has left is not applied.
+- **What was chosen is remembered for the next new note** (on the ledger since 22 December 2026; until then in the browser, as `mench.who.<id>`). A new note opens with the button saying it; the limit is written under the first words typed (`whoDue`), so an empty note holds nothing and closes without a question. Public chosen is remembered too. A team the member has left is not applied.
 - **Not a reply, not a change to a note**: neither is given the remembered choice, and what is chosen in one is not remembered (`whoFresh`). What Reply asks for is never remembered.
 - **The window is named New Note** on the ledger: `@NewIdea` renamed from New Post, once, as `@Shervin` (`RENAME` in `registry.js`).
 
@@ -1974,7 +1991,7 @@ Every icon the page draws is a user's cover too. An app, a field or a person sho
 | unlink an entry | it leaves the menu, and the next start does not put it back |
 | place another user under an entry | it joins: pressed, it is referenced in the note; one that has users under it opens them one level further |
 
-The first tree is the bar of the New Note window, `@NewNoteMenu`, placed under `@NewPost`. Under it stand its three buttons, `@NewNoteAdd` (the plus), `@NewNoteReply` and `@NewNoteWho` (who can read the note). Under the plus: `@NewNoteUpload`, `@NewNoteToSource` (which holds `@Mentions`, the ledger's kinds of link to a user), `@NewNoteToNote` (which holds `@Ideas`, the kinds of link to a post) and `@NewNoteEmoji`. Under Reply: the list of forms the ledger names Human Replies, and `@NewNoteAIReplies`, which holds the list of AI. Under who can read it: `@NewNotePublic`, `@NewNoteJustMe` and the Teams app, where the writer's own teams stand. The page types none of these titles: it reads the tree (`menuKids`, `page/start.js`) and keeps only what a press on an entry does, found by the handle the entry was born with, so a renamed handle moves nothing. The server reads every tree in one question (`menus.tree`) and keeps it with the rest of what it remembers of the ledger's names (the legend, below), so drawing a menu asks the database nothing.
+The first tree is the bar of the New Note window, `@NewNoteMenu`, placed under `@NewPost`. Under it stand its three buttons, `@NewNoteAdd` (the plus), `@NewNoteReply` and `@NewNoteWho` (who can read the note). Under the plus: `@NewNoteUpload`, `@NewNoteToSource` (which holds `@Mentions`, the ledger's kinds of link to a user), `@NewNoteToNote` (which holds `@Ideas`, the kinds of link to a post) and `@NewNoteEmoji`. Under Ask (`@NewNoteReply`, named Reply until 22 December 2026, since Reply also means answering a note): the list of forms the ledger names Human Replies, and `@NewNoteAIReplies`, which holds the list of AI. Under who can read it: `@NewNoteAsAnswered`, `@NewNotePublic`, `@NewNoteForTeam`, `@NewNoteJustMe` and the Teams app, where the writer's own teams stand. The page types none of these titles: it reads the tree (`menuKids`, `page/start.js`) and keeps only what a press on an entry does, found by the handle the entry was born with, so a renamed handle moves nothing. The server reads every tree in one question (`menus.tree`) and keeps it with the rest of what it remembers of the ledger's names (the legend, below), so drawing a menu asks the database nothing.
 
 **Menus of one level, and where every menu is found.** Everything a person chooses or reads from is a menu too, of one level: a row of tabs, the choices of a filter, the orders a list can stand in, the columns of a table, the lines of a list of facts, the states a thing can be in, the entries of a dropdown, the steps of a guide, the months. Each is a user for the menu and one for each choice (`M(...)`). Each choice carries a key, which is what the page's code calls it (the name of a tab, the value a filter sends); the page reads the choices with their keys, decides by the key and says the name, so renaming, sorting or unlinking one on the ledger changes the menu and nothing else: sort the columns of a table there and the cells move with their headings. A user somebody places under such a menu has no key and is left out, since a press on it could mean nothing.
 
@@ -2026,7 +2043,7 @@ Under every post there is a row named by the ledger's own types: Public Reply, V
 | Vote Up | the member → the post (`user_in` the member, `post_out` the post) |
 | Save | the member → the post (`user_in` the member, `post_in` and `post_out` the post). `/saved` lists them. |
 | Follow, Subscribe, Mute, Block | a link with the user above and the member under it |
-| Reply | a post like any other, whose text names the post it answers with `+#` (Public Reply) |
+| Reply | a post like any other, whose text names the post it answers with `+#` (Public Reply). A reply to a limited post carries that post's limits (`readers.js`), so it is not public |
 | Report | a post the reporter writes with `?@handle` or `?#hashtag`, limited with `:@` to the users under `@SuperpowerOfIdeation`. Administrators read them at `/moderation`. |
 
 - **Who sees what.** Public replies and community notes are read by everyone who can open the post; the rest of a post's Replies entry stays with its author and administrators. Who follows whom (the Follow type alone, without values) is public on a profile, with the two counts; every other link there stays private.

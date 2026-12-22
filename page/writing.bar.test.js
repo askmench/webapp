@@ -68,19 +68,35 @@ test('who can read a post is a third button: Public by default, Just me, or a pr
   assert.ok(!writing.includes('data-private') && !composer.includes('data-private'), 'the lock is a line of the plus menu again');
   assert.strictEqual(under('newnotemenu')[2], 'newnotewho', 'who can read the note is no longer the third button');
   assert.ok(/const whoBtn = \(\) => ME \? wpick\('who', 'wwhol', W\('NewNotePublic'\)/.test(writing), 'the button no longer says Public (as the ledger names it) until the post is limited');
-  assert.ok(composer.includes("w.mine ? W('NewNoteJustMe') : W('NewNotePublic');"), 'the button no longer says who reads the note by the names the ledger gives Just me and Public');
+  assert.ok(composer.includes("w.mine ? W('NewNoteJustMe')\n    : W('NewNotePublic') + (w.pub.length"), 'the button no longer says who reads the note by the names the ledger gives Just me and Public');
   const menu = piece(writing, 'function whoMenu(mine) {', '\n  }\n');
-  assert.deepStrictEqual(under('newnotewho'), ['newnotepublic', 'newnotejustme', 'workspaces'], 'the menu no longer starts as Public, Just me, then the teams');
-  assert.ok(menu.includes("menuKids('NewNoteWho').map(e => e.k === 'newnotepublic' ? whoRow('public'") && rising(order(menu, ["whoRow('public'", "whoRow('me'", "e.k === 'workspaces' ? list.filter(x => !x.under"])), 'the menu is no longer the entries the ledger places under @NewNoteWho');
+  assert.deepStrictEqual(under('newnotewho'), ['newnoteasanswered', 'newnotepublic', 'newnoteforteam', 'newnotejustme', 'workspaces'], 'the menu no longer starts as the readers of the note a reply answers, Public, Public for a team, Just me, then the teams');
+  assert.ok(menu.includes("menuKids('NewNoteWho').map(e => e.k === 'newnoteasanswered' ? (draft.keep ? whoRow('keep'") && rising(order(menu, ["whoRow('keep'", "whoRow('public'", 'forTeam(e)', "whoRow('me'", "e.k === 'workspaces' ? list.filter(x => !x.under"])), 'the menu is no longer the entries the ledger places under @NewNoteWho');
   // Shervin, 18 December 2026, 5:41 am: a team shows that it has teams under it, and opens them level by level
   assert.ok(menu.includes("list.filter(x => !x.under || !list.some(y => y.id === x.under)).map(team)") && menu.includes('data-gopen="\' + id + \'"') && menu.includes("kids.map(team).join('')"), 'a team no longer opens the teams under it');
   assert.ok(writing.includes("if (o !== b && !($(o.getAttribute('aria-controls')) || o).contains(b)) gOpen(o, false);"), 'opening a team under a team closes the team above it');
   const pick = piece(composer, 'async function whoPick(to) {', '\n  }\n');
-  assert.ok(/if \(to === 'public' && w\.others\.length\) \{[\s\S]*await sure\(/.test(pick) && pick.includes("if (!ok || !$('ta')) return;"), 'Public removes limits the writer typed without asking first');
-  assert.ok(pick.includes("...(to === 'public' ? w.others.map(x => x.mark) : [])"), 'Just me or a project takes out a limit the writer typed');
-  assert.ok(composer.includes("ps = (proj.list || []).filter(w => limitIn(t, ';@' + w.handle))"), 'a project no longer limits a post with ;@');
+  assert.ok(/else if \(open && w\.others\.length\) \{[\s\S]*await sure\(/.test(pick) && pick.includes("if (!ok || !$('ta')) return;"), 'Public removes limits the writer typed without asking first');
+  assert.ok(pick.includes("...(open || to === 'keep' || draft.keep ? w.others.map(x => x.mark) : [])"), 'Just me or a team takes out a limit the writer typed in a note of their own');
+  assert.ok(composer.includes("ps = list.filter(w => limitIn(t, ';@' + w.handle))"), 'a team no longer limits a note with ;@');
   assert.ok(composer.includes("if (fresh) whoKeep(to);") && composer.includes("const whoFresh = () => !draft.edit && !draft.reply;") && composer.includes("draft.who = whoFresh() &&"), 'what was chosen is no longer remembered for the next new note, or is applied to a reply or a change');
-  assert.ok(/const whoKey = \(\) => 'mench\.who\.' \+ \(ME \? ME\.id : 0\);/.test(composer) && piece(composer, 'function whoDue() {', '\n  }\n').includes("if (to[0] === '@' && !team) return whoKeep('');"), 'a team its member left is applied to a new note');
+  const due = piece(composer, 'function whoDue() {', '\n  }\n');
+  assert.ok(due.includes("if (!proj.list.some(x => x.handle.toLowerCase() === h)) { draft.who = ''; return whoKeep(''); }"), 'a team its member left is applied to a new note');
+  // Shervin, 22 December 2026, 1:27 pm: remembered on the ledger, so on every device (apps/44403.js)
+  assert.ok(composer.includes("post('/api/newnote', { who: v })") && !composer.includes('localStorage.setItem'), 'what was chosen is kept by one browser again');
+});
+
+test('a reply starts with the readers of the note it answers, and Public asks first', () => {
+  // Shervin, 22 December 2026, 1:27 pm
+  assert.ok(composer.includes("draft.reply ? (draft.keep && !draft.pub && !draft.kept ? draft.keep.lines : [])"), 'a reply no longer carries the limits of the note it answers under its first words');
+  assert.ok(composer.includes("get('/api/readers/' + encodeURIComponent(to))"), 'the window of a reply no longer asks who may read the note it answers');
+  const pick = piece(composer, 'async function whoPick(to) {', '\n  }\n'), typing = read('page/typing.js');
+  assert.ok(pick.includes('if (open && draft.reply && draft.keep) { if (!(await replyOpen()) || !$(\'ta\')) return; }'), 'a reply to a limited note is made public without a question');
+  assert.ok(typing.includes('if (draft.reply && draft.keep && !draft.pub && !lockSync(f.text.value) && !(await replyOpen()))'), 'a reply whose limits were taken out by hand is published without a question');
+  assert.ok(typing.includes("...(draft.reply && draft.pub ? { public: true } : {})") && server.includes("const kept = edit || body.public === true ? [] : await readers.due(body.text, me);"), 'the server no longer keeps a reply to the readers of the note it answers');
+  const menu = piece(writing, 'function whoMenu(mine) {', '\n  }\n');
+  assert.ok(menu.includes("draft.keep ? whoRow('keep'"), 'the readers of the note are no choice of the menu');
+  assert.ok(read('page/manyatonce.js').includes('p.readers && p.readers.length'), 'the box under a limited note no longer says who reads a reply');
 });
 
 test('the emoji list opens from its line, and closes by a button of its own', () => {
@@ -164,10 +180,10 @@ test('a form\'s settings stand inside its reference, with no X; a previewed phot
 
 test('no title of the bar or of its menus is typed in the page: each is the name of its entry on the ledger', () => {
   // Shervin, 21 December 2026, 11:06 am: "a platform that has very little code or any titles written inside of it"
-  for (const said of ['Reply', 'Public', 'Just me', 'Upload', 'To a source', 'To a note', 'Emoji', 'AI Replies', 'Add to your note', 'Who can read this note', 'Everyone can read it', 'Only you can read it'])
+  for (const said of ['Ask', 'Public', 'Just me', 'Upload', 'To a source', 'To a note', 'Emoji', 'AI Replies', 'Add to your note', 'Who can read this note', 'Everyone can read it', 'Only you can read it'])
     assert.ok(!(writing + composer).includes(', "' + said + '")'), '"' + said + '" is typed in the page again: it is the name of a user under @NewNoteMenu');
   const all = []; (function walk(n) { all.push(n.name); n.kids.forEach(walk); })(TREE);
-  for (const said of ['Reply', 'Public', 'Just me', 'Upload', 'To a source', 'To a note', 'Emoji', 'AI Replies', 'Add to your note', 'Who can read this note']) assert.ok(all.includes(said), '"' + said + '" is no entry of the tree menus.js writes');
+  for (const said of ['Ask', 'Public', 'Just me', 'Upload', 'To a source', 'To a note', 'Emoji', 'AI Replies', 'Add to your note', 'Who can read this note']) assert.ok(all.includes(said), '"' + said + '" is no entry of the tree menus.js writes');
   assert.ok(server.includes("tree: menuTrees.wire(trees = await menuTrees.tree(q, { idsOf: born.idsOf, include: pub.INCLUDE, order: ledgerOrder.UNDER })"), 'the trees are no longer part of what the server remembers of the ledger and sends with every page');
 });
 

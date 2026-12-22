@@ -2979,7 +2979,7 @@ const api = {
     const pk = await ai.brief.pack(me, p.hashtag).catch(() => null), pack = pk ? { mine: pk.mine, saved: pk.saved, items: pk.items.map(x => ({ hashtag: x.hashtag, title: x.title, name: x.name, by: x.by, own: x.own, copy: x.copy })) } : undefined;
     // who follows this hashtag, and whether this reader does (Shervin, 8 December: follow a #topic as a person)
     const [tf] = await q(`SELECT count(*) AS n, coalesce(bool_or(user_in = $3), false) AS mine FROM mench.links WHERE type = $1 AND post_out = $2 AND user_in IS NOT NULL AND user_out IS NULL AND post_in IS NULL`, [social.TYPE.follow, p.id, mine]);
-    return { ...card, follow: { count: Number(tf.n), on: !!tf.mine }, above, aboveMore: more || undefined, translations, translators, tongues, pack, flow, ranking, drive: driveAt, agreement: agreementAt, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
+    return { ...card, follow: { count: Number(tf.n), on: !!tf.mine }, above, aboveMore: more || undefined, translations, translators, tongues, pack, flow, ranking, drive: driveAt, agreement: agreementAt, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, readers: me && !p.open ? (await readers.of(p, me).catch(() => [])).map(x => x.name) : undefined, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
       input: marks.includes(T.single) ? 'single' : marks.includes(T.multi) ? 'multi' : marks.includes(T.text) ? 'text' : null,
       start: marks.includes(T.startUser), tree: Number(size.n) };
   },
@@ -4929,6 +4929,8 @@ const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contac
 const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: async (me, u) => (await tasks.ownsWorkspace(me, u)) || (await pms.runsTeam(me, u)), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise });      // like, save, follow, subscribe, mute, block, report
+const readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the note it answers, until its writer says otherwise
+const newNote = require('./apps/44403')({ q, pool, idsOf: born.idsOf, isAdmin: me => isAdmin(me), VOID: pub.VOID, Say: pub.Say, Refuse: social.Refuse });      // New Note: who read a member's last new note, where their next one starts
 // PMS Importer: a member's connections to the property management systems they use (apps/3900164.js), and the one it speaks to so far (apps/43017.js)
 const standIn = name => process.env.RENDER ? undefined : process.env[name] || undefined;      // a test points Guesty's addresses at a stand-in; on Render they are never anything but Guesty's own
 // A request for a connector that is not built yet, told to who decides and to who asked (Shervin, 12 December 2026, 4:28
@@ -5350,7 +5352,7 @@ async function usageOf(me, asked) {
 }
 const calendar = require('./apps/44349')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpen: (...a) => tasks.mineOpen(...a) });      // every date that bears on a member
 const notify = require('./apps/3898351')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageUsers: (...a) => api.messageUsers(...a), members: () => members(), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // what others did that concerns a member
-const tasks = require('./apps/3897375')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
+const tasks = require('./apps/3897375')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, readers, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
   idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE, NOTIFY, members,
   superOf: me => (me && me.id && !me.viaKey ? holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false),      // a super admin: who holds the superpower of Ideation
   ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // (ruleFrom: a local check alone; on Render it is never set)
@@ -6024,6 +6026,7 @@ async function start() {
       .then(made => { if (made.users || made.links) { console.log('[menus] menus placed on the ledger: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[menus] the menus were not placed: ' + e.message));
     // (the menus that stood under @Menus themselves stand in their app's group; and the names he said yes to on 22 December 2026)
     await registry.move(pool, { domain: HOME.id, creator: HOME.id, moves: menuTrees.MOVES, log: line => console.log('[menus] ' + line) }).then(made => { if (made.length) beat.at = 0; }, e => console.error('[menus] nothing was moved to its group: ' + e.message));
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', spec: require('./apps/44403').SPEC, log: line => console.log('[newnote] ' + line) }).then(made => { if (made.links) { console.log('[newnote] who reads a new note is kept on the ledger: ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[newnote] nothing was written: ' + e.message));      // two entries of the menu are hidden kinds of link too
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, names: menuTrees.RENAMES, log: line => console.log('[menus] ' + line) }).then(made => { if (made.length) beat.at = 0; }, e => console.error('[menus] nothing was renamed: ' + e.message));
     await menuEntriesFound().catch(e => console.error('[menus] the entries were not found: ' + e.message));
     // what each PMS asks for when it is connected: the fields they share, and each PMS's own questions (registry.js)
@@ -6192,7 +6195,7 @@ async function start() {
     await registry.rehandle(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).then(made => { if (made.length) { beat.at = 0; menuMemo.clear(); } }).catch(e => console.error('[registry] a handle was not given: ' + e.message));
     await registry.describe(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a description was not written: ' + e.message));
     // descriptions the code wrote and has since changed (a review's ratings are from 1 to 10 now): brought up to date where nobody changed them on the ledger
-    await registry.reword(pool, { domain: HOME.id, creator: HOME.id, said: [...registry.REWORD, ...require('./apps/3900164.pmsmodel').REWORD, ...require('./apps/3900164.connectors').REWORD, ...fontsOf.REWORD, ...require('./apps/3904955').REWORD, ...require('./harness').REWORD, ...require('./leftmenu').REWORD], log: line => console.log('[registry] ' + line.slice(0, 300)) })
+    await registry.reword(pool, { domain: HOME.id, creator: HOME.id, said: [...registry.REWORD, ...require('./apps/3900164.pmsmodel').REWORD, ...require('./apps/3900164.connectors').REWORD, ...fontsOf.REWORD, ...require('./apps/3904955').REWORD, ...require('./harness').REWORD, ...require('./leftmenu').REWORD, ...require('./apps/3901682').REWORD], log: line => console.log('[registry] ' + line.slice(0, 300)) })
       .then(made => { if (made.length) beat.at = 0; }, e => console.error('[registry] a description was not brought up to date: ' + e.message));
     await registry.arrange(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not put in order: ' + e.message));
     await registry.join(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).then(made => { if (made.length) beat.at = 0; }, e => console.error('[registry] the dropdowns were not added to: ' + e.message));
@@ -6940,7 +6943,10 @@ http.createServer(async (req, res) => {
             await social.guard(me, body.text);                                       // nobody replies to, or references, the posts of someone who blocked them
             await loopCheck(me, body.text, !!edit);                                  // a loop says when it runs
             const options = Array.isArray(body.options) ? body.options.slice(0, 12).map(String) : undefined;
-            const done = await pub.publish(pool, q, { site, me, text: body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi });
+            // a reply that does not say who reads it is read by whoever may read the note it answers (readers.js), unless its writer made it public
+            const kept = edit || body.public === true ? [] : await readers.due(body.text, me);
+            const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi });
+            if (kept.length) done.kept = kept.map(x => x.name);
             beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
             console.log('[post] member ' + me.id + ' ' + (edit ? 'changed' : 'published') + ' #' + done.hashtag + ' in ' + done.chains + ' chains');
             // an AI app or agent the post references answers it, whether the post is new or edited (Shervin, 13 December, 11:36 pm:
@@ -7440,6 +7446,10 @@ http.createServer(async (req, res) => {
           try { return json(res, 200, await widthSave(site, me, body)); }
           catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
         }
+        if (url === '/api/newnote') {      // who reads the note being written, chosen: where the member's next new note starts, on every device (apps/44403.js)
+          try { return json(res, 200, await newNote.choose(site, me, body.who)); }
+          catch (e) { if (e instanceof social.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+        }
         if (url === '/api/act' || url === '/api/report') {                            // one press: like, save, follow, subscribe, mute, block; and a report
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try {
@@ -7625,7 +7635,7 @@ http.createServer(async (req, res) => {
         if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
         return exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
       }
-      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined), ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})) } : me });
+      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined), ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})), writes: await newNote.who(me).catch(() => '') } : me });
       // (a page that was open since before 22 December 2026 asks without `menus`: it draws its menus from whole trees)
       if (url === '/api/legend') { const l = await legend(); return json(res, 200, new URLSearchParams(String(req.url).split('?')[1] || '').get('menus') ? l : { ...l, tree: legendMemo.trees || l.tree }); }
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(callerOf(req))) return json(res, 429, { error: Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute") });
@@ -7746,6 +7756,7 @@ http.createServer(async (req, res) => {
         : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'shares' ? await ai.shares(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say || e instanceof ai.Refuse ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'usage' ? await usageOf(me, { range: arg('range'), from: arg('from'), to: arg('to'), tz: arg('tz') })
         : name === 'skill' ? await ai.brief.skillMd(me, arg('post')).then(x => x ? { ok: true, ...x } : { ok: false, error: Sx('SayThereIsNoSuchSkillOrItIsNotOpenToYou7o1j', "There is no such skill, or it is not open to you") }) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await homeFeed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('inside') === '1' ? INSIDE_ONLY : arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
+        : name === 'readers' ? await readers.to(rest.join('/'), me)      // who a reply to this note starts with: the window of a reply says it before it is published
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'messages' ? (me ? (rest[0] && /^ai:/i.test(decodeURIComponent(rest[0])) ? await api.aiThread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before'))
             : rest[0] && /^in:/i.test(decodeURIComponent(rest[0])) ? await inbox.thread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before')).then(async t => t && t.ok ? { ...t, genie: (await Promise.race([genie.ofThread(me, t.tag).catch(() => null), new Promise(r => setTimeout(() => r(null), 2500))])) || undefined } : t)      // a thread a connection brought in, with what Genie AI made of it (never waited for long: a conversation opens without it)

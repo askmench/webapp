@@ -101,9 +101,11 @@
   });
 
   // A reply is a post like any other, whose text names the post it answers with the mark of Public Reply ("+#").
-  const replyBox = p => !ME ? '<p class="replyin" id="reply"><a class="at" href="' + urlOf('login') + '">' + esc(W('login')) + '</a> ' + Hx('SayToReply4fb7', "to reply.") + '</p>'
-    : '<form class="reply" id="reply" data-reply="' + esc(p.hashtag) + '">' + avatar(ME) + '<textarea class="field" name="text" rows="1" maxlength="5000" placeholder="' + esc(W('PublicReply')) + '" aria-label="' + esc(W('PublicReply')) + '"></textarea>'
-      + '<button class="btn small" type="submit">' + esc(W('PublicReply')) + '</button><p class="err" role="alert" hidden></p></form>';
+  const replyBox = p => { if (!ME) return '<p class="replyin" id="reply"><a class="at" href="' + urlOf('login') + '">' + esc(W('login')) + '</a> ' + Hx('SayToReply4fb7', "to reply.") + '</p>';
+    const kept = !!(p.readers && p.readers.length), word = esc(replyWord(kept));      // (who reads it comes with the note: readers.js)
+    return '<form class="reply" id="reply" data-reply="' + esc(p.hashtag) + '">' + avatar(ME) + '<textarea class="field" name="text" rows="1" maxlength="5000" placeholder="' + word + '" aria-label="' + word + '"></textarea>'
+      + '<button class="btn small" type="submit">' + word + '</button><p class="err" role="alert" hidden></p>'
+      + (kept ? '<p class="hint replyto">' + icon('lock') + ' ' + Hx('SayYourReplyIsReadByOnlyAsThisNoteIs9iy5', "Your reply is read by {} only, as this note is.", esc(whoList(p.readers))) + '</p>' : '') + '</form>'; };
   document.addEventListener('input', e => { const t = e.target; if (t.matches && t.matches('.reply textarea')) { t.style.height = 'auto'; t.style.height = Math.min(240, t.scrollHeight + 2) + 'px'; } });
   document.addEventListener('submit', async e => {
     const form = e.target.closest('[data-reply]');
@@ -116,7 +118,7 @@
       const mark = ((word('PublicReply') || {}).cover || '').trim();
       const r = await post('/api/posts', { text: text + '\n' + (/^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#') + form.dataset.reply });
       if (!r.ok) { btn.disabled = false; return say(r.error || Tx('SayThatDidNotGoThrough', "That did not go through")); }
-      toast(W('PublicReply') + ': #' + r.hashtag);
+      toast(replyWord(r.limited) + ': #' + r.hashtag);
       history.replaceState(null, '', '/' + form.dataset.reply + '?links=' + encodeURIComponent(H('Quoted')) + '#links');
       render();
     } catch (err) { btn.disabled = false; say(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }

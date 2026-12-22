@@ -52,7 +52,7 @@ const given = require('../given');      // who the work of a note is given to: =
 // and the ledger answers in an order of its own (a photo's handle is made of its hash)
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], superOf = async () => false, source, read, ruleFrom = 0, IS_FILE = null }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], superOf = async () => false, source, read, ruleFrom = 0, IS_FILE = null, readers = null }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const N = Number;
@@ -1048,12 +1048,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const [task] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.task), LIMITS, me.id]);
     if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That task no longer exists"));
     if (!may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
-    const t = await pub.types(q), markOf = id => { const x = t.byId.get(id); return x && x.prefix !== null ? x.prefix + x.sign : null; };
-    const limits = await q(`SELECT l.type, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.type = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.LEADS('l')}`, [task.id, [...LIMITS, ...given.TYPES()]]);
-    // a task that is not private has nothing to carry. On one that is, whoever it names with _@ (the people it is given
-    // to) reads the comment as they read the task: named ;@ there, because _@ would make them admins of the comment
-    const kept = !limits.some(r => LIMITS.includes(N(r.type))) ? [] : [...new Set(limits.map(r => { const mk = markOf(given.TYPES().includes(N(r.type)) ? NAMED : N(r.type)); return mk ? mk + r.handle : null; }).filter(Boolean))];
-    const text = [words, (markOf(REPLY) || '+#') + task.hashtag, ...kept].join('\n');
+    const t = await pub.types(q), answer = t.byId.get(REPLY);
+    // a task that is not private has nothing to carry; on one that is, whoever reads the task reads its comments (readers.js)
+    const text = [words, (answer && answer.prefix !== null ? answer.prefix + answer.sign : '+#') + task.hashtag, ...(await readers.of(task, me)).map(x => x.line)].join('\n');
     await social.guard(me, text);
     const done = await pub.publish(pool, q, { site, me, text });
     try { await wake(site, me, done); } catch (e) { /* as above */ }

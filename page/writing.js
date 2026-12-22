@@ -52,7 +52,7 @@
     if (mine !== planSeq || !$('plan')) return;
     if (!r.ok) { setsHold(); box.innerHTML = '<p class="warn">' + esc(r.error || Tx('SayThePreviewDidNotLoad', "The preview did not load")) + '</p>'; return; }
     $('tag').placeholder = r.hashtag || Tx('SayChosenFromYourFirstLine0o38', "chosen from your first line");
-    lockSeen = r.refs.filter(x => x.limit).map(x => ({ mark: x.prefix + x.sign + x.name, type: x.type })); lockSync(ta.value);
+    lockSeen = r.refs.filter(x => x.limit).map(x => ({ mark: x.prefix + x.sign + x.name, type: x.type, name: x.sign === '@' ? x.title || x.name : '' })); lockSync(ta.value);
     upPreview(r.refs);
     const made = new Set(r.refs.filter(x => x.creates).map(x => x.name.toLowerCase())).size, links = r.refs.length;
     const added = r.refs.filter(x => x.state === 'new').length, gone = r.removes.length, lk = k => '<b>' + (k === 1 ? Hx('Say1Link0ilm', "1 link") : Hx('SayLinks0a8w', "{} links", k)) + '</b>', nw = k => '<b>' + (k === 1 ? Hx('Say1NewNote83dt', "1 new note") : Hx('SayNewNotes0m5p', "{} new notes", k)) + '</b>';
@@ -451,7 +451,7 @@
   // what is typed in the field leaves the projects that hold every word of it, in their name or their handle
   const projFind = () => { const q = $('wprojq'), box = $('wgrpp'), none = $('wprojnone'); if (!q || !box) return;
     const words = projWords(q.value).split(/\s+/).filter(Boolean); let left = 0;
-    box.querySelectorAll('.gsub').forEach(g => { const b = box.querySelector('[data-gopen="' + g.id + '"]'); g.hidden = !words.length && !(b && b.getAttribute('aria-expanded') === 'true'); });      // while something is typed, the teams under teams are searched too
+    box.querySelectorAll('.gsub:not(#wforteam)').forEach(g => { const b = box.querySelector('[data-gopen="' + g.id + '"]'); g.hidden = !words.length && !(b && b.getAttribute('aria-expanded') === 'true'); });      // while something is typed, the teams under teams are searched too
     box.querySelectorAll('.gcount').forEach(b => { b.hidden = words.length > 0; });
     box.querySelectorAll('[data-find]').forEach(b => { const is = words.every(w => b.dataset.find.includes(w)); (b.closest('.wline') || b).hidden = !is; if (is) left++; });
     if (none) { none.hidden = left > 0; none.textContent = left ? '' : Tx('SayNoTeamOfYoursIsNamedLike73u0', "No team of yours is named like \u201c{}\u201d.", q.value.trim()); } };
@@ -460,12 +460,14 @@
   // now is ticked. A limit typed by hand is said above them. More than PROJMANY projects are searched, as in Project.
   // (`count`, for a team: how many members it holds with the teams under it, so how many the note would reach there; Shervin,
   // 18 December 2026, 5:50 am: "indicating how many active users would match within that team at each level of the hierarchy")
-  const whoRow = (to, ic, name, tip, on, find, count) => '<button type="button" role="menuitemradio" aria-checked="' + on + '" data-who="' + esc(to) + '" data-find="' + esc(find) + '" title="' + esc(tip) + '"' + (on ? ' class="on"' : '') + '><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>'
+  const whoRow = (to, ic, name, tip, on, find, count, who) => '<button type="button" role="menuitemradio" aria-checked="' + on + '" data-who="' + esc(to) + '"' + (find === null ? '' : ' data-find="' + esc(find) + '"') + ' title="' + esc(tip) + '"' + (on ? ' class="on"' : '') + '><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>'
     + (count ? '<small class="wcnt">' + icon('user') + n(count) + '</small>' : '')
-    + '<span class="wsel"' + (on ? '' : ' hidden') + '>' + icon('check') + '</span></button>';
+    + '<span class="wsel"' + (on ? '' : ' hidden') + '>' + icon('check') + '</span>' + (who ? '<small class="wwho">' + esc(who) + '</small>' : '') + '</button>';
   function whoMenu(mine) {
     const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], many = list.length > PROJMANY, say = Tx('SaySearchYourTeams43er', "Search your {} teams", n(list.length));
-    const lim = w.others.length > 0, on = new Set(w.ps.map(x => x.handle.toLowerCase()));
+    // a reply to a limited note: its readers are the first choice, ticked while the reply carries them (composer.js, whoLines)
+    const kept = !!draft.keep && !draft.pub && draft.keep.lines.every(l => [...w.ps.map(x => ';@' + x.handle), ...w.others.map(x => x.mark), ...(w.mine ? [privLine()] : [])].some(m => m.toLowerCase() === markOfLine(l).toLowerCase()));
+    const lim = w.others.length > 0 && !kept, on = new Set(kept ? [] : w.ps.map(x => x.handle.toLowerCase())), free = !lim && !kept;
     // A team that has teams under it says how many at its right, and opens them under it from there, level by level
     // (Shervin, 18 December 2026, 5:41 am: "First step, they select the team. They can see if a team has subteams ... and
     // then they get to expand that, and so on"). The way down to the team the note is kept to now stands open.
@@ -474,13 +476,18 @@
       const row = whoRow('@' + x.handle, coverIcon(x.cover, ''), x.name, x.members === 1 ? Tx('SayItBelongsToAndOnlyIts1MemberCanReadIt2jah', "It belongs to {}, and only its 1 member can read it", x.name) : x.members ? Tx('SayItBelongsToAndOnlyItsMembersCanReadItTheTeam0e3g', "It belongs to {}, and only its {} members can read it, the teams under it included", x.name, n(x.members)) : Tx('SayItBelongsToAndOnlyItsMembersCanReadIt4ogi', "It belongs to {}, and only its members can read it", x.name), !lim && on.has(x.handle.toLowerCase()), projWords(x.name + ' ' + x.handle), x.members);
       return !kids.length ? row : '<div class="wai">' + row + '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="' + open + '" aria-controls="' + id + '" aria-label="' + Hx('SayTheTeamsUnder4iyw', "The teams under {}", esc(x.name)) + '">' + icon('chevron-down') + '</button></div>'
         + '<div class="gsub" id="' + id + '"' + (open ? '' : ' hidden') + '>' + kids.map(team).join('') + '</div>'; };
+    // a team everyone may read the note for: its entry on the ledger opens the writer's teams under it (Shervin, 22 December 2026: "a team's note, but public")
+    const forTeam = e => !list.length ? '' : '<div class="wai"><button type="button" role="menuitem" class="wopen" data-gopen="wforteam" aria-expanded="' + (free && w.pub.length > 0) + '" aria-controls="wforteam" title="' + esc(e.about) + '"><span class="wic">' + coverIcon(e.cover, 'users') + '</span><span>' + esc(e.name) + '</span>' + icon('chevron-down') + '</button></div>'
+      + '<div class="gsub" id="wforteam"' + (free && w.pub.length > 0 ? '' : ' hidden') + '>' + list.map(x => whoRow('+@' + x.handle, coverIcon(x.cover, ''), x.name, Tx('SayEveryoneCanReadItAndItBelongsTo6mi0', "Everyone can read it, and it belongs to {}", x.name), free && w.pub.some(t => t.handle === x.handle), null)).join('') + '</div>';
     return (lim ? '<p class="wnote">' + Hx('SayAlsoLimitedByWrittenInThePostPublicRemovesIt5tqx', "Also limited by {}, written in the post. Public removes it.", esc(whoMarks(w))) + '</p>' : '')
       + (many ? '<div class="wfind">' + icon('magnifying-glass') + '<input type="search" id="wprojq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wgrpp"></div>'
         + '<p class="wnote wnone" id="wprojnone" role="status" hidden></p>' : '')
       + '<div class="wcol" id="wgrpp" role="group" aria-label="' + esc(W('NewNoteWho')) + '">'
       // each as its entry on the ledger says it, in the order of @NewNoteWho's followers: its name, its cover, and its description when the pointer rests on it
-      + menuKids('NewNoteWho').map(e => e.k === 'newnotepublic' ? whoRow('public', coverIcon(e.cover, 'globe'), e.name, e.about, !lim && !w.mine && !w.ps.length, projWords(e.name))
-        : e.k === 'newnotejustme' ? whoRow('me', coverIcon(e.cover, 'lock'), e.name, e.about, !lim && w.mine && !w.ps.length, projWords(e.name))
+      + menuKids('NewNoteWho').map(e => e.k === 'newnoteasanswered' ? (draft.keep ? whoRow('keep', coverIcon(e.cover, 'comment'), e.name, e.about, kept, null, 0, draft.keep.names.join(', ')) : '')
+        : e.k === 'newnotepublic' ? whoRow('public', coverIcon(e.cover, 'globe'), e.name, e.about, free && !w.mine && !w.ps.length && !w.pub.length, projWords(e.name))
+        : e.k === 'newnoteforteam' ? forTeam(e)
+        : e.k === 'newnotejustme' ? whoRow('me', coverIcon(e.cover, 'lock'), e.name, e.about, free && w.mine && !w.ps.length, projWords(e.name))
         : e.k === 'workspaces' ? list.filter(x => !x.under || !list.some(y => y.id === x.under)).map(team).join('') : '').join('') + '</div>';
   }
   async function refDrop(btn, keyed) {

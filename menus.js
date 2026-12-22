@@ -90,12 +90,14 @@ const GROUPS = [
         T('NewNoteToNote', 'To a note', 'far fa-hashtag', 'A link from the note to another note. It opens the kinds of link there are, each with the mark that writes it.', ['Ideas']),
         T('NewNoteEmoji', 'Emoji', 'far fa-face-smile', 'An emoji, put where the caret is.'),
       ]),
-      T('NewNoteReply', 'Reply', 'far fa-reply', 'The replies a note asks for: from people, through one of the forms, and from AI.', [
+      T('NewNoteReply', 'Ask', 'far fa-reply', 'The replies a note asks for: from people, through one of the forms, and from AI.', [
         'PostType',                                           // the list of forms, which the ledger names Human Replies
         T('NewNoteAIReplies', 'AI Replies', 'far fa-message-bot fa-sharp', 'The AI that can be asked to answer a note, each with its versions.', ['AIApps']),
       ]),
       T('NewNoteWho', 'Who can read this note', 'far fa-eye', 'Who can read a note: everyone, its writer alone, or the members of one of the writer\'s teams.', [
+        T('NewNoteAsAnswered', 'Same as the note', 'far fa-reply', 'Whoever can read the note it answers can read your reply'),      // in a reply to a limited note alone (readers.js)
         T('NewNotePublic', 'Public', 'far fa-globe', 'Everyone can read it'),
+        T('NewNoteForTeam', 'Public, for a team', 'far fa-people-group', 'Everyone can read it, and it belongs to one of your teams'),      // Shervin, 22 December 2026, 1:27 pm: "a team's note, but public"
         T('NewNoteJustMe', 'Just me', 'far fa-lock', 'Only you can read it'),
         'Workspaces',                                         // the Teams app: the teams of whoever writes the note
       ]),
@@ -188,7 +190,9 @@ const MOVES = ['NewNoteMenu', 'ReservationsOrder', 'ReservationsQuick', 'Ratings
 // Four entries of the New Note bar said post and user. Shervin, 22 December 2026, 1:07 am, of the four names proposed to him
 // the day before: "Yes". [the user, its name before, its name now, who asked] (registry.rename)
 const RENAMES = [['NewNoteAdd', 'Add to your post', 'Add to your note', 'Shervin'], ['NewNoteToSource', 'To a user', 'To a source', 'Shervin'], ['NewNoteToNote', 'To a post', 'To a note', 'Shervin'],
-  ['NewNoteWho', 'Who can read this post', 'Who can read this note', 'Shervin']];
+  ['NewNoteWho', 'Who can read this post', 'Who can read this note', 'Shervin'],
+  // Shervin, 22 December 2026, 1:27 pm, of the word proposed to him on 18 December, since Reply also means answering a note
+  ['NewNoteReply', 'Reply', 'Ask', 'Shervin']];
 // Lists the page reads its own way, so the tree stops at them: a list of the ledger that is long, or that differs from
 // one member to the next (their own teams). Each a handle as it was born. A user of the ledger that is a choice of a menu
 // of one level (@Listings among the tabs of the ratings) is one too: what stands under it is no part of the menu.
