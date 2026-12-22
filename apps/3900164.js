@@ -1837,6 +1837,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       try { run.totals = await totalsOf(conn.id); } catch (e) { run.totals = null; }
       moved();
       { const t = setTimeout(() => { sendWaiting(conn.id).catch(() => {}); }, 1500); if (t.unref) t.unref(); }      // what was changed on Mench while it ran is sent, and read back
+      if (c && run.state === 'done') try { checkLost(conn, [...c.lost].filter(([born]) => run.kinds.some(k => k.born === born && k.state === 'done'))); } catch (e) { log('[pms] what the lists of connection ' + conn.id + ' left out was not asked for: ' + String(e && e.message).slice(0, 160)); }
       if (after) { try { await after(told, run); } catch (e) { log('[pms] what followed the run of connection ' + conn.id + ' did not go through: ' + String(e && e.message).slice(0, 160)); } }
       log('[pms] ' + (how === 'schedule' ? 'scheduled update' : how === 'sync' ? 'sync' : how === 'loop' ? 'update by a loop' : how === 'update' ? 'update' : 'import') + ' of connection ' + conn.id + ' by member ' + me.id + ' on site ' + site.id + ' for company ' + conn.company + ' ' + run.state + ' after ' + run.requests + ' requests and ' + run.chains + ' chains, ' + sum('placed') + ' links to its holders: ' + run.kinds.map(k => k.born + ' ' + k.state + ' read ' + k.read + ', new ' + k.made + ', matched ' + k.matched + ', changed ' + k.changed + ', same ' + k.same + (k.failed ? ', failed ' + k.failed : '') + (k.left ? ', left out ' + k.left : '')).join('; '));
     })();
@@ -2204,16 +2205,17 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // One at a time for a connection, in the order they were asked for: a text that arrives by a call and by the next look
   // at once is written once, by whichever came first.
   const writing = new Map();
-  function writeOne(at, conn, me, born, recs, kinds) {
-    const work = (writing.get(conn.id) || Promise.resolve()).then(() => writeNow(at, conn, me, born, recs, kinds));
+  function writeOne(at, conn, me, born, recs, kinds, gone = '') {      // gone: the id of a record its PMS no longer has, marked so instead of written
+    const work = (writing.get(conn.id) || Promise.resolve()).then(() => writeNow(at, conn, me, born, recs, kinds, gone));
     const mark = work.then(() => {}, () => {}).then(() => { if (writing.get(conn.id) === mark) writing.delete(conn.id); });
     writing.set(conn.id, mark);
     return work;
   }
-  async function writeNow(at, conn, me, born, recs, kinds) {
+  async function writeNow(at, conn, me, born, recs, kinds, gone = '') {
     const own = { id: conn.site }, all = await pmss(at), acct = await openOf(q, conn, at.pmsaccount);
     if (!acct) throw new Say(Sx('SayThisConnectionsAccountCanNoLongerBeOpened6ota', "This connection's account can no longer be opened"));
     const c = await engine.open({ site: own, me, conn, company: conn.company, pmsId: conn.pms.id, account: acct.text.split('\n')[0], others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: null, wanted: new Set([...kinds.map(k => k.born), born]), few: true });
+    if (gone) { const got = await engine.markGone(c, born, gone, new Date(now()).toISOString()); if (got.chains) { totalsMemo.delete(conn.id); moved(); } return got; }
     const row = { read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, posts: 0, chains: 0 };
     await engine.kind(c, born, row, (async function* () { yield recs; })());
     totalsMemo.delete(conn.id); moved();
@@ -2420,10 +2422,32 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const token = crypto.randomBytes(24).toString('hex');
     let got; try { got = await hk.on(client, hookBase + '/api/pms/hook/' + token); } catch (e) { if (e instanceof PmsError) throw said(e); throw e; }
     await write(async run => { const k = await keys();
-      await add(run, own, me.id, INCLUDE, { user_in: at.pmswebhook, user_out: conn.id, num: sitekey.blind(k, at.pmswebhook, token), value: (JSON.stringify({ id: got.id, secret: got.secret, token })) }); });
+      await add(run, own, me.id, INCLUDE, { user_in: at.pmswebhook, user_out: conn.id, num: sitekey.blind(k, at.pmswebhook, token), value: (JSON.stringify({ id: got.id, secret: got.secret, token, ev: crypto.createHash('sha256').update(hk.events.join(' ')).digest('hex').slice(0, 12) })) }); });
     moved();
     log('[pms] member ' + me.id + ' switched live updates on for connection ' + conn.id + ': @' + conn.pms.handle + ' calls for ' + hk.events.length + ' kinds of change');
     return { ok: true, connection: conn.handle, live: true };
+  }
+  // The calls a connection was switched on for, when the site has come to follow more of them since (Shervin, 22 December 2026, 2:05 pm:
+  // "Mench follows Guesty's delete calls"): the subscription it has at its PMS is given the ones asked for now, by itself, once.
+  // Kept beside its key (`ev`), so it is not asked about again. Nothing is made where the PMS no longer holds the subscription.
+  async function freshCalls() {
+    const at = await ids(); let n = 0;
+    if (!at.pmswebhook || !at.pmsconnections) return 0;
+    for (const l of await q(`SELECT l.id, l.user_out AS conn, l.num, l.value FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.num IS NOT NULL AND l.value IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [at.pmswebhook, INCLUDE])) {
+      let j = null; try { j = JSON.parse(l.value); } catch (e) { j = null; }
+      const conn = j && j.id && j.token ? await connById(at, l.conn) : null, hk = conn && conn.company && conn.pms && conn.pms.adapter && conn.pms.adapter.hooks;
+      if (!hk || !hk.again) continue;
+      const ev = crypto.createHash('sha256').update(hk.events.join(' ')).digest('hex').slice(0, 12);
+      if (j.ev === ev || !(await allowed({ id: conn.creator }, at))) continue;
+      try {
+        const client = await clientOf({ id: conn.site }, { id: conn.creator }, at, conn);
+        if (!(await hk.again(client, j.id, hookBase + '/api/pms/hook/' + j.token))) { log('[pms] the calls of connection ' + conn.id + ' were left as they are: @' + conn.pms.handle + ' holds no such subscription for this address'); continue; }
+        await write(async run => { await add(run, { id: conn.site }, conn.creator, VOID, { voids: N(l.id) }); await add(run, { id: conn.site }, conn.creator, INCLUDE, { user_in: at.pmswebhook, user_out: conn.id, num: l.num, value: JSON.stringify({ ...j, ev }) }); });
+        moved(); n++;
+        log('[pms] @' + conn.pms.handle + ' now calls connection ' + conn.id + ' for ' + hk.events.length + ' kinds of change, deletions among them');
+      } catch (e) { log('[pms] the calls of connection ' + conn.id + ' were not widened: ' + String(e && e.message).slice(0, 160)); }
+    }
+    return n;
   }
   // A call from a PMS: the HTTP status to answer with. A call signed right is answered at once; what it names is read and written afterwards.
   const hookSeen = new Map(), hookLine = new Map(), hookStat = new Map(), hookStop = { at: 0 };
@@ -2446,7 +2470,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     let body; try { body = JSON.parse(raw); } catch (e) { return 400; }
     const event = String((body && body.event) || '').slice(0, 60), what = hk.route(body);
     stat.calls++; stat.last = now(); stat.event = event;
-    if (!what.length) { log('[pms] a call from @' + conn.pms.handle + ' (' + event + ') to connection ' + conn.id + ' names nothing that is read: ' + Object.keys(body || {}).slice(0, 12).join(', ')); return 200; }
+    if (!what.length) { const why = conn.id + ':' + (what.why || ''); if (!what.why || !lookSaid.has(why)) log('[pms] a call from @' + conn.pms.handle + ' (' + event + ') to connection ' + conn.id + ' names nothing that is read: ' + (what.why ? 'it is with an ' + what.why + ', and only what is said with guests is brought in' : Object.keys(body || {}).slice(0, 12).join(', '))); lookSaid.add(why); return 200; }
     const line = hookLine.get(conn.id) || { items: new Map(), busy: false }; hookLine.set(conn.id, line);
     for (const w of what) if (line.items.size < 5000) line.items.set(w.born + ':' + (w.id || JSON.stringify(w.hint || {})), { ...w, event });
     if (!line.busy) drain(conn.id).catch(e => log('[pms] the calls to connection ' + conn.id + ' were not followed: ' + String(e && e.message).slice(0, 160)));
@@ -2469,9 +2493,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   }
   // One record a member just made at the app through this connection (a booking, apps/3900264.reserve.js): read on its own and written
   // as a call from the app about it would be, in the same line, so a run under way is waited for and nothing is written twice.
-  function readSoon(connId, born, id, hint = {}, event = 'made on Mench') {
+  function readSoon(connId, born, id, hint = {}, event = 'made on Mench', more = {}) {
     const key = N(connId), line = hookLine.get(key) || { items: new Map(), busy: false }; hookLine.set(key, line);
-    if (id && line.items.size < 5000 && !line.items.has(born + ':' + id)) line.items.set(born + ':' + id, { born, id: String(id), hint, event });
+    if (id && line.items.size < 5000 && !line.items.has(born + ':' + id)) line.items.set(born + ':' + id, { born, id: String(id), hint, event, ...more });
     if (!line.busy) drain(key).catch(e => log('[pms] what was made through connection ' + key + ' was not read back: ' + String(e && e.message).slice(0, 160)));
   }
   // A look at a connection's listings between syncs (Shervin, 15 December 2026, 9:05 am: "every other field that we've imported, such
@@ -2480,7 +2504,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // change makes it call; a whole read of the listings comes every six hours. In between, every ten minutes, the PMS's own list
   // of listings is read (a few requests) and each listing is compared, field by field, with what the ledger holds of it: one
   // that differs, in a field of its own or in a custom field, or that the ledger does not hold yet, is read again on its own,
-  // in the same line a call's record is read in. Nothing is written by the look itself. A listing that still differs after it
+  // in the same line a call's record is read in (since 22 December 2026 its tags, amenities, channels, types, owners and multi-unit
+  // are compared as well). Nothing is written by the look itself. A listing that still differs after it
   // was read again for what the list shows is not read a second time for it: it is left to the next sync.
   const LOOKED = 'a look at the listings', GLANCE = 600000, lastGlance = new Map(), glancing = new Set(), glanced = new Map(), lookSaid = new Set();
   async function glance(at, conn, me, kinds) {
@@ -2491,14 +2516,16 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const client = await clientOf({ id: conn.site }, me, at, conn), ctx = await ctxOf(conn, client, kinds), E = await engine.ids();
     const fid = new Map(M.keysOf('Listings').filter(k => !M.partKeys('Listings').has(k)).map(k => [k, N(E.field.get(k))]).filter(x => x[1]));
     const marks = kinds.some(k => k.born === 'ListingCustomFields') ? await engine.customUsers(conn.id, 'ListingCustomFields') : new Map();
-    const changed = [], why = new Map(), said = k => why.set(k, (why.get(k) || 0) + 1);
+    // its tags, amenities, channels and types, its owners and its multi-unit (22 December 2026, 2:05 pm: the look "compares everything")
+    const apart = await engine.placesOf(conn.id, 'Listings', kinds.map(k => k.born));
+    const changed = [], why = new Map(), said = k => why.set(k, (why.get(k) || 0) + 1), which = [];
     let seen = 0;
     for await (const rows of look(client, ctx)) for (const raw of rows || []) {
       let rec = null; try { rec = kind.shape(raw, ctx); } catch (e) { rec = null; }
       if (!rec || rec.unchanged || rec.id === undefined || rec.id === null || rec.id === '') continue;
       seen++;
       const h = held.get(String(rec.id)), mine = f => (h && h.values.get(f)) || [];
-      let differs = '';
+      let differs = '', ofList = false;                      // ofList: a value only the list's copy shows, which can lag behind what the listing holds
       if (!h) differs = 'new';
       else {
         for (const [key, f] of fid) { const text = sayValue((rec.fields || {})[key]); if (text !== '' ? !mine(f).includes(text) : mine(f).length > 0) { differs = key; break; } }
@@ -2507,18 +2534,27 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
           const up = ((rec.links || {}).Listings || []).find(Boolean), parent = up ? held.get(String(up)) : null, doc = new Map((rec.custom || []).map(x => [String(x.id), sayValue(x.value)]));
           for (const [id, u] of marks) {
             const text = doc.get(id) || '', own = mine(u), inherited = !!parent && text !== '' && (parent.values.get(u) || []).includes(text);
-            if (up ? ((own.length > 0 && !own.includes(text)) || (text !== '' && !own.includes(text) && !inherited && !!parent)) : (text !== '' ? !own.includes(text) : own.length > 0)) { differs = 'a custom field'; break; }
+            if (up ? ((own.length > 0 && !own.includes(text)) || (text !== '' && !own.includes(text) && !inherited && !!parent)) : (text !== '' ? !own.includes(text) : own.length > 0)) { differs = 'a custom field'; ofList = true; break; }
           }
         }
+        if (!differs || ofList) { const at$ = apart(rec, h.obj); if (at$) { differs = at$; ofList = false; } }
       }
       if (!differs) continue;
-      const key = conn.id + ':' + rec.id, sig = crypto.createHash('sha256').update(JSON.stringify([rec.fields || {}, rec.custom || []])).digest('hex').slice(0, 16);
+      const key = conn.id + ':' + rec.id, sig = crypto.createHash('sha256').update(JSON.stringify([rec.fields || {}, rec.custom || [], rec.options || {}, rec.links || {}])).digest('hex').slice(0, 16);
       if (glanced.get(key) === sig) continue;
       if (glanced.size > 20000) glanced.clear();
-      glanced.set(key, sig); changed.push(String(rec.id)); said(differs);
+      glanced.set(key, sig);
+      // What the list's copy of a custom field says is checked with the values the listing itself holds, one request: only one
+      // that differs there is a change. Until 22 December 2026 the copies of four rooms, which still showed values that neither
+      // they nor their multi-unit held, were found "different" again after every restart
+      if (ofList && adapter.glance.custom) {
+        const held$ = new Map((await adapter.glance.custom(client, rec.id).catch(e => { if (e instanceof PmsError && e.kind !== 'pair' && e.kind !== 'busy') return []; throw e; })).map(x => [String(x.id), sayValue(x.value)]));
+        if ([...marks].every(([id, u]) => { const text = held$.get(id) || '', own = mine(u); return text !== '' ? own.includes(text) : own.length === 0; })) continue;
+      }
+      changed.push(String(rec.id)); said(differs); if (h && which.length < 5) which.push(h.obj);
     }
     for (const id of changed.slice(0, 80)) readSoon(conn.id, 'Listings', id, {}, LOOKED);
-    if (changed.length) log('[pms] a look at the ' + seen + ' listings of connection ' + conn.id + ' found ' + changed.length + ' that differ from what the ledger holds (' + [...why].map(([k, n]) => k + ' ' + n).join(', ') + '): ' + Math.min(80, changed.length) + ' are read again');
+    if (changed.length) log('[pms] a look at the ' + seen + ' listings of connection ' + conn.id + ' found ' + changed.length + ' that differ from what the ledger holds (' + [...why].map(([k, n]) => k + ' ' + n).join(', ') + (which.length ? '; user ' + which.join(', ') + (changed.length > which.length ? ' ...' : '') : '') + '): ' + Math.min(80, changed.length) + ' are read again');
     else if (!lookSaid.has(conn.id)) log('[pms] a look at the ' + seen + ' listings of connection ' + conn.id + ': each as the ledger holds it. They are looked at every ten minutes; only a look that finds a change is said from here on');
     lookSaid.add(conn.id);
     return changed.length;
@@ -2544,7 +2580,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     let n = 0;
     for (const [connId, line] of hookLine) {
       const items = [...(line.now ? [line.now] : []), ...line.items.values(), ...(line.later ? line.later.values() : [])].slice(0, 400)
-        .map(w => ({ born: w.born, id: w.id || '', hint: w.hint && Object.keys(w.hint).length ? w.hint : undefined, event: w.event || '', tries: w.tries || undefined }));
+        .filter(w => !w.check)                                  // (what a whole read left out is found again by the next one)
+        .map(w => ({ born: w.born, id: w.id || '', hint: w.hint && Object.keys(w.hint).length ? w.hint : undefined, event: w.event || '', tries: w.tries || undefined, gone: w.gone || undefined }));
       if (!items.length) continue;
       const conn = await connById(at, connId);
       if (!conn) continue;
@@ -2567,7 +2604,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const line = hookLine.get(conn.id) || { items: new Map(), busy: false }; hookLine.set(conn.id, line);
       for (const w of items) {
         if (!w || !w.born || line.items.size >= 5000) continue;
-        line.items.set(w.born + ':' + (w.id || JSON.stringify(w.hint || {})), { born: String(w.born), id: String(w.id || ''), hint: w.hint && typeof w.hint === 'object' ? w.hint : {}, event: String(w.event || '').slice(0, 60), tries: N(w.tries) || 0 }); n++;
+        line.items.set(w.born + ':' + (w.id || JSON.stringify(w.hint || {})), { born: String(w.born), id: String(w.id || ''), hint: w.hint && typeof w.hint === 'object' ? w.hint : {}, event: String(w.event || '').slice(0, 60), tries: N(w.tries) || 0, ...(w.gone === true ? { gone: true } : {}) }); n++;
       }
       if (!line.busy) waits.push(drain(conn.id).catch(e => log('[pms] the calls kept for connection ' + conn.id + ' were not followed: ' + String(e && e.message).slice(0, 160))));
     }
@@ -2600,7 +2637,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const at = await ids(), conn = await connById(at, connId);
     if (!conn || !conn.pms || !conn.pms.adapter || !conn.company) return;
     const me = { id: conn.creator }, kind = conn.pms.adapter.kinds.find(k => k.born === item.born), read = conn.pms.adapter.one && conn.pms.adapter.one[item.born];
-    if (!kind || !read || !(await allowed(me, at))) return;
+    if (!kind || !(read || item.gone || item.check) || !(await allowed(me, at))) return;
     const { kinds } = await lastKinds(at, conn);
     if (!kinds.some(k => k.born === item.born)) return;      // a kind its member left out of the import stays out
     const client = await clientOf({ id: conn.site }, me, at, conn), ctx = await ctxOf(conn, client, kinds);
@@ -2612,15 +2649,81 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const code = f ? (await engine.valuesOf(connId, obj, [f])).get(f) : '';
       if (code) hint = { ...hint, code: String(code) };
     }
-    const raw = await read(client, ctx, item.id, hint);
+    if (item.gone || item.check) return goneOne(at, conn, me, client, kinds, item);
+    hint = { ...hint, last: (item.tries || 0) >= 2, tried: [] };
+    let raw = null;
+    try { raw = await read(client, ctx, item.id, hint); } catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; }
     // what the PMS cannot give yet (a booking made a second ago is not in its lists at once) is asked for again, after 20 seconds
     // and then after two minutes, before it is left to the next update
     if (!raw && (item.tries || 0) < 2) return again(connId, item, item.tries ? 120000 : 20000);
-    if (!raw) { log('[pms] a call from @' + conn.pms.handle + ' (' + item.event + ') named one ' + item.born + ' of connection ' + connId + ' that could not be read on its own: left to the next update'); return; }
+    if (!raw) {
+      // one it no longer holds at all: deleted there since it called
+      if (item.id && item.born !== 'Reservations' && await goneOne(at, conn, me, client, kinds, { ...item, check: true })) return;
+      log('[pms] a call from @' + conn.pms.handle + ' (' + item.event + ') named one ' + item.born + ' of connection ' + connId + ' that could not be read on its own' + (hint.tried.length ? ' (asked by ' + hint.tried.join(', ') + ')' : '') + ': left to the next update'); return;
+    }
     const rec = kind.shape(raw, ctx); if (!rec) return;
+    const about = await aboutFirst(at, conn, me, client, ctx, kinds, item.born, rec);
     await fieldsFirst(at, conn, me, client, ctx, kinds, item.born, [rec]);
     const res = await writeOne(at, conn, me, item.born, [rec], kinds), stat = hookStat.get(connId); if (stat) stat.read++;
-    log((item.event === 'made on Mench' ? '[pms] one ' + item.born + ' made on Mench through connection ' + connId + ' was read back from @' + conn.pms.handle : item.event === LOOKED ? '[pms] one ' + item.born + ' of connection ' + connId + ' that a look found changed was read again from @' + conn.pms.handle : '[pms] a call from @' + conn.pms.handle + ' (' + item.event + ') about one ' + item.born + ' of connection ' + connId) + ': ' + (res.made ? 'new' : res.changed || res.posts ? 'changed' : 'the same') + ', ' + res.chains + ' chains');
+    log((item.event === 'made on Mench' ? '[pms] one ' + item.born + ' made on Mench through connection ' + connId + ' was read back from @' + conn.pms.handle : item.event === LOOKED ? '[pms] one ' + item.born + ' of connection ' + connId + ' that a look found changed was read again from @' + conn.pms.handle : '[pms] a call from @' + conn.pms.handle + ' (' + item.event + ') about one ' + item.born + ' of connection ' + connId) + ': ' + (res.made ? 'new' : res.changed || res.posts ? 'changed' : 'the same') + ', ' + res.chains + ' chains'
+      + (res.made && hint.tried.length > 1 ? ', found by ' + hint.tried[hint.tried.length - 1] : '') + (about.length ? '; ' + about.join(', ') + ' it names read first' : ''));
+  }
+  // What a record names and the ledger does not hold yet is read and written before it, so it is tied to it from the start (Shervin,
+  // 22 December 2026: a new guest's first question names a booking, and that booking a guest, that no call had told of yet). Two
+  // steps deep and a few records at the most: what is left over is tied by the next whole read, as before.
+  async function aboutFirst(at, conn, me, client, ctx, kinds, born, rec, deep = 0) {
+    const adapter = conn.pms.adapter, out = [];
+    for (const target of ['Listings', 'Guests', 'Reservations']) {
+      const read = adapter.one && adapter.one[target], kind = adapter.kinds.find(k => k.born === target), rel = (M.KINDS[born] || {}).rel || {};
+      if (!read || !kind || !rel[target] || rel[target].over || target === born || !kinds.some(k => k.born === target)) continue;
+      for (const id of [...new Set(((rec.links || {})[target] || []).filter(Boolean).map(String))].slice(0, 3)) {
+        if (await engine.objOf(conn.id, target, id)) continue;
+        let raw = null; try { raw = await read(client, ctx, id, { tried: [] }); } catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; }
+        const more = raw && kind.shape(raw, ctx); if (!more) continue;
+        if (deep < 1) out.push(...await aboutFirst(at, conn, me, client, ctx, kinds, target, more, deep + 1));
+        await fieldsFirst(at, conn, me, client, ctx, kinds, target, [more]);
+        const res = await writeOne(at, conn, me, target, [more], kinds);
+        if (res.made || res.matched) out.push('one ' + target);
+      }
+    }
+    return out;
+  }
+  // A record its PMS says it deleted (a call), or that a whole read of its kind left out (`check`). The PMS is asked for it by its id
+  // first, and one it still gives is left as it is: a call that came late, a record brought back, a list that leaves something out
+  // for a reason of its own. One a list left out is marked only where the PMS answers that it has none; a call it signed is taken
+  // at its word where the answer says neither. Gives whether the record is marked.
+  const stillThere = new Map();
+  async function goneOne(at, conn, me, client, kinds, item) {
+    const ask = conn.pms.adapter.there && conn.pms.adapter.there[item.born], key = conn.id + ':' + item.born + ':' + item.id;
+    if (!item.id || (item.check && !ask)) return false;
+    const is = ask ? await ask(client, item.id) : false;
+    if (is === true || (is === undefined && !item.gone)) {
+      // still given a moment after the call: asked again, as any other call is
+      if (item.gone && (item.tries || 0) < 2) { again(conn.id, item, item.tries ? 120000 : 20000); return false; }
+      if (item.gone) log('[pms] a call from @' + conn.pms.handle + ' (' + item.event + ') said one ' + item.born + ' of connection ' + conn.id + ' was deleted, and it is still there: left as it is');
+      if (stillThere.size > 20000) stillThere.clear();
+      stillThere.set(key, now());
+      return false;
+    }
+    const res = await writeOne(at, conn, me, item.born, null, kinds, String(item.id));
+    if (res.marked) log('[pms] one ' + item.born + ' of connection ' + conn.id + ' that @' + conn.pms.handle + ' no longer has is marked as deleted there (' + (item.event || 'asked by its id') + '): ' + res.chains + ' chains');
+    return res.marked > 0 || res.was;
+  }
+  // After a whole read: the records the ledger holds that the PMS's list left out are asked for by their id, some of them each time,
+  // at random, so a long list of them is worked through however often the server restarts. One found there is not asked for again for
+  // twenty hours. Only of the kinds the PMS can be asked about.
+  const LOST_MOST = 40;
+  function checkLost(conn, lost) {
+    const can = (conn.pms.adapter.there) || {}; let n = 0;
+    for (const [born, ids$] of lost || []) {
+      if (!can[born]) continue;
+      const open$ = ids$.filter(id => !(stillThere.get(conn.id + ':' + born + ':' + id) > now() - 20 * 36e5));
+      for (let i = open$.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [open$[i], open$[j]] = [open$[j], open$[i]]; }
+      const some = open$.slice(0, LOST_MOST); n += some.length;
+      for (const id of some) readSoon(conn.id, born, id, {}, 'left out of a whole read', { check: true });
+      if (some.length) log('[pms] ' + ids$.length + ' ' + born + ' of connection ' + conn.id + ' were not in the list @' + conn.pms.handle + ' gave: ' + some.length + ' are asked for by their id');
+    }
+    return n;
   }
   // The preview as far as it has come, for the member who owns the connection.
   async function report(site, me, handle) {
@@ -2762,7 +2865,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     return out;
   }
-  return { isPms, customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, runsTeam, teamsReady: ids, projectsAmong, projectsOf, project, teamsConnected, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, overview, engine, signin, oauthBack, startedAt,
+  return { isPms, customFields, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, runsTeam, teamsReady: ids, projectsAmong, projectsOf, project, teamsConnected, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, overview, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

@@ -93,13 +93,16 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
       const r = by.get(N(l.post_in)); if (r) r.starred = String(l.value) === '1';
     }
     const t = now();
+    // a conversation its app no longer has (22 December 2026, apps/3900164.pmsimport.js markGone): marked by its connection. It waits for nobody
+    const goneType = N(((await engine.ids()).field || new Map()).get('DeletedAt'));
+    if (goneType) for (const l of await q(`SELECT l.post_in, l.value FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.post_out = l.post_in AND l.user_out IS NULL AND l.creator = ANY($3::bigint[]) ORDER BY l.id`, [posts, goneType, [...new Set(sources.flatMap(s => [s.id, ...(s.kin || [])]))]])) { const r = by.get(N(l.post_in)); if (r) r.gone = String(l.value || '').slice(0, 10) || '-'; }
     for (const r of rows) {
       r.snoozed = !r.done && r.snoozeUntil > t;
       const back = !r.snoozed && r.snoozeUntil && r.snoozeUntil <= t ? Math.floor(r.snoozeUntil / 1000) : 0;      // a snooze that ran out brings it back unread
       r.read = r.readAt > 0 && r.readAt >= Math.max(r.last || 0, back);
     }
   }
-  const stateOf = r => r.done ? 'done' : r.snoozed ? 'snoozed' : 'pending';
+  const stateOf = r => r.done || r.gone ? 'done' : r.snoozed ? 'snoozed' : 'pending', waits = r => stateOf(r) === 'pending';      // (one its app no longer has can be answered by nobody: it stands with the done ones)
   // the team users a thread can be given to: those Genie is on for that its connection brought in
   async function teamOf(me, source, wait) {
     if (!team) return null;
@@ -113,7 +116,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
      and which message an answer is about, go by what somebody said: the newest post that is no note. Read for what moved in
      the last 30 days, once for each newest post, since what came before a post never changes.
      A guest waits for a reply where they had the last word within the last 7 days and nobody closed the conversation. */
-  const WORD = { days: 30, waits: 7, back: 60 }, wordKept = new Map();      // a thread's newest post → { post, way, at }: the newest that somebody said, which way it went and when
+  const WORD = { days: 30, owed: 7, back: 60 }, wordKept = new Map();      // a thread's newest post → { post, way, at }: the newest that somebody said, which way it went and when
   const waysOf = async ids => new Map((ids.length ? await q(`SELECT id, left(body, 6000) AS body FROM mench.posts WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [ids]) : []).map(p => [N(p.id), read(p.body).way]));
   async function lastWords(sources, rows) {
     const t = now() / 1000, byId = new Map(sources.map(s => [s.id, s])), near = rows.filter(r => r.last >= t - WORD.days * 86400);
@@ -131,7 +134,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
     for (const r of rows) {
       const w = r.last >= t - WORD.days * 86400 ? wordKept.get(r.tail) : null;
       Object.assign(r, { said: w ? w.post : r.tail, way: w ? w.way : '', saidAt: w ? w.at : r.last });
-      r.waits = r.way === 'in' && r.kind !== 'GuestReviews' && !r.done && !r.snoozed && r.saidAt >= t - WORD.waits * 86400;
+      r.owed = waits(r) && r.way === 'in' && r.kind !== 'GuestReviews' && r.saidAt >= t - WORD.owed * 86400;
     }
   }
 
@@ -237,7 +240,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
     const mk = MARKS.has(mark) ? mark : '';
     const byId = new Map(ix.sources.map(s => [s.id, s]));
     const counts = new Map(ix.sources.map(s => [s.id, { pending: 0, done: 0 }]));
-    for (const r of ix.rows) counts.get(r.source)[r.done || r.snoozed ? 'done' : 'pending']++;
+    for (const r of ix.rows) counts.get(r.source)[waits(r) ? 'pending' : 'done']++;
     // who each thread is given to: the team users its connections brought in, by name
     const given = ix.rows.some(r => r.assigned) || assignee ? await teamOf(me, null, 3000) : null, teamName = new Map((given || []).map(t => [N(t.id), t]));
     const wantWho = String(assignee || '').replace(/^@/, '').toLowerCase(), whoOf = r => r.assigned ? teamName.get(r.assigned) || null : null;
@@ -251,14 +254,14 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
       date: r => (lo === null || r.last * 1000 >= lo) && (hi === null || r.last * 1000 < hi + DAY),
       kind: r => !kind || r.kind === kind,
       listing: r => !wantList || (wantList === 'none' ? !listOf(r) : !!listOf(r) && listOf(r).handle.toLowerCase() === wantList),
-      state: r => st === 'all' || (st === 'waiting' ? r.waits : st === 'snoozed' ? r.snoozed : st === 'done' ? r.done || r.snoozed : !r.done && !r.snoozed),
+      state: r => st === 'all' || (st === 'waiting' ? r.owed : st === 'snoozed' ? r.snoozed : st === 'done' ? !waits(r) : waits(r)),
       mark: r => !mk || (mk === 'unread' ? !r.read : mk === 'priority' ? r.priority : mk === 'starred' ? r.starred : !!r.assigned),
       assignee: r => !wantWho || (!!whoOf(r) && String(whoOf(r).handle).toLowerCase() === wantWho),
     };
     const pass = (r, but) => Object.keys(f).every(k => k === but || f[k](r));
     const total = { waits: 0, pending: 0, done: 0, snoozed: 0 }, lc = new Map(), kc = new Map(), marks = { unread: 0, priority: 0, starred: 0, assigned: 0 }, ac = new Map();
     for (const r of ix.rows) {
-      if (pass(r, 'state')) { total[r.done || r.snoozed ? 'done' : 'pending']++; if (r.snoozed) total.snoozed++; if (r.waits) total.waits++; }
+      if (pass(r, 'state')) { total[waits(r) ? 'pending' : 'done']++; if (r.snoozed) total.snoozed++; if (r.owed) total.waits++; }
       if (pass(r, 'mark')) { if (!r.read) marks.unread++; if (r.priority) marks.priority++; if (r.starred) marks.starred++; if (r.assigned) marks.assigned++; }
       if (pass(r, 'assignee') && whoOf(r)) { const w = whoOf(r); ac.set(w.handle, { handle: w.handle, name: w.name, count: ((ac.get(w.handle) || {}).count || 0) + 1 }); }
       if (pass(r, 'listing')) { const l = listOf(r), k = l ? l.handle : ''; lc.set(k, (lc.get(k) || 0) + 1); }
@@ -300,7 +303,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
       const head = posts.get(r.post), tail = posts.get(r.tail) || head; if (!head) continue;
       const h = read(await open(head)), t = tail === head ? h : read(await open(tail)), src = byId.get(r.source), l = listOf(r);
       const w = whoOf(r);
-      threads.push({ tag: head.hashtag, source: src.handle, kind: r.kind, title: h.title, time: r.last ? new Date(r.last * 1000).toISOString() : null, done: r.done, waits: r.waits || undefined,
+      threads.push({ tag: head.hashtag, source: src.handle, kind: r.kind, title: h.title, time: r.last ? new Date(r.last * 1000).toISOString() : null, done: r.done, waits: r.owed || undefined, gone: r.gone,
         read: !!r.read, priority: !!r.priority, starred: !!r.starred, snoozed: r.snoozed ? new Date(r.snoozeUntil).toISOString() : undefined, assigned: w ? { handle: w.handle, name: w.name } : undefined,
         listing: l ? { handle: l.handle, name: l.name } : undefined, group: g ? keyOf(r) : undefined,
         last: { way: t.way, who: t.who, via: t.via, text: t.words.replace(/\s+/g, ' ').slice(0, 160) } });
@@ -312,7 +315,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
   }
   // how many people wait for a reply from this member's connections: the left menu's number for Messages (22 December 2026; until
   // then every pending conversation was counted, 10,031 of them)
-  async function waiting(me) { if (!me) return null; const ix = await index(me); return ix.ready && !ix.waiting ? ix.rows.filter(r => r.waits).length : null; }      // no number while it is not known which properties Genie is on for
+  async function waiting(me) { if (!me) return null; const ix = await index(me); return ix.ready && !ix.waiting ? ix.rows.filter(r => r.owed).length : null; }      // no number while it is not known which properties Genie is on for
 
   // The first post of a thread this member reads, by its hashtag: its row of the index, or null.
   async function found(me, tag) {
@@ -361,7 +364,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
     const theirs = messages.filter(m => m.way === 'in').map(m => m.text).join('\n').slice(-4000), spoken = theirs.length >= 12 ? lang.detect(theirs) : null;
     return { ok: true, tag: f.post.hashtag, title: head.title, kind: f.row.kind, source: sourceSaid(f.source), done: f.row.done, count: all.length, time: f.row.last ? new Date(f.row.last * 1000).toISOString() : null,
       about: about.filter(opaque).map(said).filter(Boolean).slice(0, 12), messages, older: cut - PER > 0 ? String(cut - PER) : '',
-      read: !!r.read, priority: !!r.priority, starred: !!r.starred, snoozed: r.snoozed ? new Date(r.snoozeUntil).toISOString() : undefined,
+      read: !!r.read, priority: !!r.priority, starred: !!r.starred, gone: r.gone, snoozed: r.snoozed ? new Date(r.snoozeUntil).toISOString() : undefined,
       assigned: given ? { handle: given.handle, name: given.name } : r.assigned ? { handle: '', name: '' } : undefined,
       team: tm ? tm.map(t => ({ handle: t.handle, name: t.name, job: t.job || undefined })) : undefined,
       ...(await asidesOf(me, f, all.length ? all[all.length - 1].id : 0)), primary: await primaryOf(me), spoken: spoken || undefined };

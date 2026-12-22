@@ -48,10 +48,10 @@ const PEOPLE = ['Guests', 'TeamUsers', 'HomeOwners', 'Vendors', 'PhoneBook'];
 const SECTIONS = {
   listings: { kinds: ['Listings'], choices: ['ListingTags', 'ListingType', 'Channels', 'PropertyType', 'RoomType'],      // (the room type: whether a channel that takes only some of them takes the listing, 13 December 2026)
     fields: ['Nickname', 'Title', 'Picture', 'Address', 'City', 'State', 'Country', 'Bedrooms', 'Bathrooms', 'Accommodates', 'Active', 'Listed', 'BasePrice', 'Currency', 'AirbnbLink', 'BookingLink', 'VrboLink', 'CreatedAt', 'ChannelStatus',
-      'LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration'] },      // licensing (14 December 2026)
-  people: { kinds: PEOPLE, choices: [], fields: ['FullName', 'Email', 'Phone', 'Picture', 'City', 'Country', 'Company', 'JobTitle', 'BusinessName'] },
+      'LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration', 'DeletedAt'] },      // licensing (14 December 2026); and when its PMS was found to have deleted it (22 December)
+  people: { kinds: PEOPLE, choices: [], fields: ['FullName', 'Email', 'Phone', 'Picture', 'City', 'Country', 'Company', 'JobTitle', 'BusinessName', 'DeletedAt'] },
   bookings: { kinds: ['Reservations'], choices: ['ReservationStatus', 'Channels'],
-    fields: ['ConfirmationCode', 'GuestName', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount', 'Subtotal', 'TotalTaxes', 'AccommodationFare', 'CleaningFare', 'TotalPaid', 'HostPayout', 'Currency', 'BookedAt', 'Source'] }
+    fields: ['ConfirmationCode', 'GuestName', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount', 'Subtotal', 'TotalTaxes', 'AccommodationFare', 'CleaningFare', 'TotalPaid', 'HostPayout', 'Currency', 'BookedAt', 'Source', 'DeletedAt'] }
 };
 // a booking that holds no nights: asked about, turned down, run out or taken back
 const NOT_BOOKED = new Set(['inquiry', 'canceled', 'cancelled', 'declined', 'expired', 'closed']);
@@ -261,7 +261,10 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
         o.f[key] = text; from.set(at, by);
         if (++work % 1500 === 0) await breathe();
       }
-      for (const o of recs.values()) st.objs.set(o.id, o);
+      // What its PMS has deleted (Shervin, 22 December 2026, 2:05 pm: "marks those records as gone") stays on the ledger with all it
+      // held. A booking is then in no list, calendar or count; a listing or a person keeps its name for what is told of them, and
+      // is in no list of what there is now (`gone`; Listings shows its deleted ones when asked for them)
+      for (const o of recs.values()) { o.gone = !!o.f.DeletedAt; if (o.gone && o.kind === 'Reservations') st.objs.delete(o.id); else st.objs.set(o.id, o); }
       if (progress) progress.done += part.length;
       await breathe();
     }
@@ -309,7 +312,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     if (!id) return out;
     for (const r of await q(`SELECT l.id, l.user_out, l.creator, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [id, INCLUDE])) {
       const o = st.objs.get(N(r.user_out));
-      if (!o || o.kind !== 'Listings') continue;
+      if (!o || o.kind !== 'Listings' || o.gone) continue;      // (on for none its PMS has deleted; one that comes back is on again)
       const can = new Set((await readerOf({ id: N(r.creator), admin: admins.has(N(r.creator)) }, true)).keepers);
       if (![...o.keepers].some(k => can.has(k))) continue;
       const had = out.get(o.id);
@@ -356,7 +359,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   // Genie first (Shervin, 11 December, 11:21 am): "the first step is for Genie to activate listings. Then, for those
   // related listings, you would generate all these other statistics." Ratings, Reservations and People count and show
   // only what belongs to a listing Genie is on for: itself, or the multi-unit it is a unit of.
-  const liveOf = (st, on) => id => { if (on.has(id)) return true; const x = st.objs.get(id), p = x && x.kind === 'Listings' ? parentOf(st, x) : null; return !!(p && on.has(p.id)); };
+  const liveOf = (st, on) => id => { if ((st.objs.get(id) || {}).gone) return false; if (on.has(id)) return true; const x = st.objs.get(id), p = x && x.kind === 'Listings' ? parentOf(st, x) : null; return !!(p && on.has(p.id)); };
   // Every listing Genie is on for, by id, a unit of an activated multi-unit included: the properties Messages lists
   // conversations about (Shervin, 14 December 2026, 10:53 am: "only be pulling the messages from the properties that are
   // Genie-activated"). null while the listings are still being read. Kept fifteen seconds for a store: Messages asks often.
@@ -826,12 +829,12 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     if (!(await ensure(st, ['listings']))) return waiting(st);
     const on = await genieOf(st), who = await peopleById([...on.values()].map(g => g.by)), units = new Map();
     const all = [...st.objs.values()].filter(o => o.kind === 'Listings');
-    for (const o of all) { const p = parentOf(st, o); if (p) units.set(p.id, (units.get(p.id) || 0) + 1); }
+    for (const o of all) { const p = o.gone ? null : parentOf(st, o); if (p) units.set(p.id, (units.get(p.id) || 0) + 1); }
     const rows = all.map(o => {
       const f = o.f, p = parentOf(st, o), g = on.get(o.id) || (p && on.get(p.id) ? { via: true, ...on.get(p.id) } : null);
       return { h: o.handle, t: titleOf(o), full: f.Title && f.Title !== titleOf(o) ? f.Title : '', pic: /^https:\/\//.test(f.Picture || '') ? f.Picture : '',
         where: [f.City, f.State || f.Country].filter(Boolean).join(', '), type: kindOfListing(o), parent: p ? { h: p.handle, t: titleOf(p) } : null, units: units.get(o.id) || 0,
-        tags: o.o.ListingTags || [], ch: o.o.Channels || [], ptype: (o.o.PropertyType || [])[0] || '', active: yes(f.Active), listed: yes(f.Listed),
+        tags: o.o.ListingTags || [], ch: o.o.Channels || [], ptype: (o.o.PropertyType || [])[0] || '', active: yes(f.Active), listed: yes(f.Listed), gone: o.gone ? day(f.DeletedAt) || '-' : undefined,
         beds: num(f.Bedrooms), baths: num(f.Bathrooms), guests: num(f.Accommodates), price: num(f.BasePrice), cur: f.Currency || '', src: sources(r, o),
         genie: g ? { on: true, via: !!g.via || undefined, by: who.get(g.by) || null, at: g.at } : null };
     }).sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' }));
@@ -894,7 +897,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const counted = new Map(kinds.map(k => [k.kind, k])), genie = { on: 0, off: 0 }, srcN = new Map(), list = [], bulk = { on: 0, off: 0 };
     const isOn = x => x === 'auto' || x === 'on';
     for (const o of st.objs.values()) {
-      if (!PEOPLE.includes(o.kind) || ((o.kind === 'Guests' || o.kind === 'HomeOwners') && !tied.has(o.id))) continue;
+      if (!PEOPLE.includes(o.kind) || o.gone || ((o.kind === 'Guests' || o.kind === 'HomeOwners') && !tied.has(o.id))) continue;
       const f = o.f, name = f.FullName || f.BusinessName || f.Company || f.Email || f.Phone || '';
       if (asked.length) { const hay = words([f.FullName, f.BusinessName, f.Company, f.Email, f.Phone, String(f.Phone || '').replace(/\D/g, ''), f.JobTitle].filter(Boolean).join(' ')).join(' '); if (!asked.every(w => hay.includes(w))) continue; }
       const says = genieSays(o, on), hs = handlesOf(r, o);
@@ -1288,7 +1291,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
         .sort((a, b) => b.ratings - a.ratings || a.name.localeCompare(b.name)) };
     }
     // the properties: every listing that is not a unit of another, as its PMS says it stands
-    const props = [...st.objs.values()].filter(o => o.kind === 'Listings' && kindOfListing(o) !== 'sub' && !parentOf(st, o) && on.has(o.id)), active = o => yes(o.f.Active) !== false;
+    const props = [...st.objs.values()].filter(o => o.kind === 'Listings' && !o.gone && kindOfListing(o) !== 'sub' && !parentOf(st, o) && on.has(o.id)), active = o => yes(o.f.Active) !== false;
     if (tab === 'channels') {
       const by = sums(x => x.site), on = new Map();
       for (const o of props) if (active(o)) for (const c of new Set(o.o.Channels || [])) if (c) on.set(c, (on.get(c) || 0) + 1);

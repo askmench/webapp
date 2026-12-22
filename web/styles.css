@@ -196,7 +196,7 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 .hero > div { padding: var(--menu-top) 16px 20px; }
 .hero h2 { margin: 12px 0 4px; font: 700 34px/1.05 "Bodoni Moda", Georgia, serif; }
 .hero p { margin: 0; max-width: 34rem; }
-.hero .av.l { border: 0; background: rgba(255, 255, 255, .16); }
+.hero .av.l { border: 0; background: rgba(255, 255, 255, .16); color: #fff; }
 /* what a site's home states under its name (@HomeFacts): a pill a fact, its name small and its value large */
 .hero p.hfacts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
 .hero .hfact { display: inline-flex; align-items: baseline; gap: 8px; padding: 7px 14px; border-radius: 999px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .28); color: inherit; text-decoration: none; backdrop-filter: blur(6px); }
@@ -281,6 +281,7 @@ body.lit .nav a:hover { background: rgba(255, 255, 255, .16); }
 body.lit .rail .btn.big, body.lit .brand .av.b { background: #fff; color: #000; text-shadow: none; }
 body.lit .rail .btn.big { box-shadow: 0 2px 14px rgba(0, 0, 0, .22); }                 /* so a white button does not vanish into a bright sky */
 /* A site the ledger lists under @HomeBlackFont has a bright picture: its menu and its name are written in black, as before. */
+body.ink-dark .hero .av.l { color: #000; }
 body.ink-dark .hero { color: #000; text-shadow: 0 1px 2px rgba(255, 255, 255, .85), 0 0 12px rgba(255, 255, 255, .6); }
 body.ink-dark .nav a:hover { background: rgba(0, 0, 0, .1); }
 body.ink-dark .rail .btn.big { background: #000; color: #fff; }
@@ -6302,3 +6303,35 @@ button.wsgrip::before { content: ""; position: absolute; left: 3px; top: 50%; wi
 /* Context (apps/7723776.page.js): adding a fact about a user */
 .ctxfact { display: grid; gap: 6px; margin: 4px 0 12px; justify-items: start; }
 .ctxfact .hint { margin: 0; }
+
+/* Domains (apps/7763693.page.js): the maker with its preview beside it, and how far a domain is */
+.dm { display: grid; gap: 22px; padding: 18px 16px 48px; }
+.dmform { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.dmask, .dmask > #dmrest { display: grid; gap: 18px; } .dmask > #dmrest[hidden] { display: none; }
+.dmf { display: grid; gap: 6px; border: 0; margin: 0; padding: 0; min-width: 0; } .dmf > span, .dmf > legend { font-weight: 600; padding: 0; } .dmf small { color: var(--muted); } .dmf small.bad { color: var(--red, #e02424); }
+.dmdom { font-size: 20px; }
+.dmkinds { gap: 8px; } .dmkinds legend { margin-bottom: 6px; }
+.dmkind { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; } .dmkind.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.dmkind input { margin: 3px 0 0; flex: none; } .dmkind > span { display: grid; gap: 2px; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; } .dmkind small { grid-column: 1 / -1; }
+.dmpic { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.dmgo { display: grid; gap: 8px; justify-items: start; }
+.dmpreview { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--bg); }
+.dmbar { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); background: var(--hover, rgba(127, 127, 127, .08)); } .dmbar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dmpage { display: grid; grid-template-columns: 46px minmax(0, 1fr); min-height: 330px; }
+.dmpage nav { border-right: 1px solid var(--line); padding: 12px 0; display: grid; gap: 14px; align-content: start; justify-items: center; font-size: 15px; } .dmpage nav span { display: flex; }
+.dmhome { min-width: 0; } .dmhero { background: #000; color: #fff; padding: 48px 16px 20px; }
+.dmhero img, .dmletter { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; display: block; } .dmletter { display: grid; place-items: center; background: rgba(255, 255, 255, .16); font-size: 30px; font-weight: 700; }
+.dmhero h3 { margin: 12px 0 4px; font: 700 26px/1.1 "Bodoni Moda", Georgia, serif; overflow-wrap: anywhere; } .dmhero p { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.dmfirst { padding: 16px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; } .dmfirst b { font-size: 17px; } .dmfirst[hidden] { display: none; } .dmfirst p { margin: 6px 0 0; }
+.dmform.one { grid-template-columns: minmax(0, 1fr); max-width: 620px; } .dmpreview[hidden], .dmfor[hidden] { display: none; } .dmfor { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.dmsite { border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 12px; } .dmsite h2 { margin: 0; font-size: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .dmsite h2 .btn { margin-left: auto; }
+.dmhost { display: grid; gap: 10px; } .dmline { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .dmacts { margin-left: auto; display: flex; gap: 8px; }
+.dmstate:empty { display: none; } .dmstate { font-size: 13px; padding: 2px 10px; border-radius: 99px; background: var(--hover, rgba(127, 127, 127, .12)); } .dmstate.live { background: #15803d; color: #fff; } .dmstate.off { background: #b91c1c; color: #fff; }
+.dmgood { margin: 0; color: var(--green, #15803d); }
+.dmsteps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; } .dmsteps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; color: var(--muted); } .dmsteps li.dmon, .dmsteps li.dmdone { color: inherit; } .dmsteps p { margin: 4px 0 8px; }
+.dmdot { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 13px; } .dmsteps li.dmon .dmdot { background: var(--ink); color: var(--bg); border-color: var(--ink); } .dmsteps li.dmdone .dmdot { background: #15803d; color: #fff; border-color: #15803d; }
+.dmtw { overflow-x: auto; } .dmt { width: 100%; border-collapse: collapse; font-size: 14px; } .dmt th, .dmt td { text-align: left; vertical-align: top; padding: 9px 10px 9px 0; border-bottom: 1px solid var(--line); } .dmt code { overflow-wrap: anywhere; } .dmt .dmnm, .dmt th { white-space: nowrap; } .dmt tr.ok .dmnow { color: var(--green, #15803d); }
+.dmcopy { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 4px 8px; }
+@media (max-width: 999px) { .dmask { display: contents; } .dmpreview { order: 1; } .dmask > #dmrest { order: 2; } .dmgo { order: 3; } }      /* on a phone the site is seen right under its domain */
+@media (min-width: 1000px) { .dmform { grid-template-columns: minmax(0, 1fr) minmax(0, 360px); } .dmpreview { position: sticky; top: 16px; } }
+@media (max-width: 640px) { .dmt thead { display: none; } .dmt td[data-l]::before { content: attr(data-l); display: inline-block; min-width: 58px; color: var(--muted); font-size: 13px; } .dmt, .dmt tbody, .dmt tr, .dmt th, .dmt td { display: block; } .dmt tr { padding: 10px 0; border-bottom: 1px solid var(--line); } .dmt th, .dmt td { border: 0; padding: 2px 0; } }

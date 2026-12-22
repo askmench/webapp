@@ -881,7 +881,7 @@ async function loopRun(loop, minute, by, { done = null } = {}) {      // done():
   const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [loop.creator]); if (!u) return null;
   const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
   const [dom] = await q(`SELECT domain FROM mench.chains WHERE id = $1`, [loop.version]), home = dom ? (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(dom.domain)) : null;
-  const site = await siteFor({ headers: { host: (home && home.hosts && home.hosts[0]) || 'mench.com' } }), type = await born.idOf(q, 'LoopRun').catch(() => 0);
+  const site = await siteFor({ headers: { host: (home && hostsOf(home)[0]) || 'mench.com' } }), type = await born.idOf(q, 'LoopRun').catch(() => 0);
   // the views so far that say how a run stands or ended (one that says a run was cut off and is made again does not): a
   // minute is run once, whatever restarts in it, and not once a view of a later minute stands: another server made this
   // run since it was found owed
@@ -1294,6 +1294,7 @@ const menuCount = require('./menucount')({
   recentlycreated: async (site, me) => (await createdBy(me, 0, 1)).total,      // Recently Created: every user and post the member made
   workspaces: async (site, me) => pms.workspaceCount(me),      // Workspaces: the workspaces they belong to, their own included      // Genie Billing: invoices of their companies still to be paid
   duplicatecontacts: async (site, me) => dupes.count(me),                            // Duplicate Contacts: the groups of users that share an email or a phone number, still to look over (Shervin, 16 December 2026, 4:07 am)
+  domains: async (site, me) => domains.count(me),
   supplyorders: async (site, me) => supplyOrders.count(me),
   genieai: async (site, me) => Promise.race([genie.count(me), new Promise(r => setTimeout(() => r(null), 3000))]),      // Genie AI: its answers that wait for the member (Shervin, 16 December 2026, 1:44 am). No number rather than a menu that waits, while the properties are still being read after a start
   skill: async (site, me) => skills.count(me),                                        // Skills: the skills in force in the member's projects (Shervin, 16 December 2026, 1:44 am)
@@ -1501,7 +1502,7 @@ async function batchesDue() {
     for (const run of await ai.batchRuns()) {
       const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [run.member]); if (!u) continue;
       const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
-      const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === run.site), site = await siteFor({ headers: { host: (home && home.hosts && home.hosts[0]) || 'mench.com' } });
+      const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === run.site), site = await siteFor({ headers: { host: (home && hostsOf(home)[0]) || 'mench.com' } });
       const did = await ai.batchLook(site, me, run).catch(e => { console.error('[ai] a batch of member ' + me.id + ' was not looked at: ' + quiet(e)); return ''; });
       if (did) { beat.at = 0; n++; }
     }
@@ -1521,7 +1522,7 @@ async function answersDue() {
     for (const run of await ai.cutRuns()) {
       const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [run.member]); if (!u) continue;
       const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
-      const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === run.site), site = await siteFor({ headers: { host: (home && home.hosts && home.hosts[0]) || 'mench.com' } });
+      const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === run.site), site = await siteFor({ headers: { host: (home && hostsOf(home)[0]) || 'mench.com' } });
       // An answer a loop asked for is asked as that loop's run asked it: by Loops, told what its writer may read, and
       // answering the loop (loopRun). A loop paused since, or a post that is no longer a loop, asks nothing.
       let who = me, leave = '', as = work => work();
@@ -1549,7 +1550,7 @@ async function agentsDue() {
     for (const run of await ai.agentRuns()) {
       const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [run.member]); if (!u) continue;
       const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
-      const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === run.site), site = await siteFor({ headers: { host: (home && home.hosts && home.hosts[0]) || 'mench.com' } });
+      const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === run.site), site = await siteFor({ headers: { host: (home && hostsOf(home)[0]) || 'mench.com' } });
       const did = await ai.agentLook(site, me, run).catch(e => { console.error('[a2a] a task an agent works at for member ' + me.id + ' was not looked at: ' + quiet(e)); return ''; });
       if (did) { beat.at = 0; n++; }
     }
@@ -1996,6 +1997,7 @@ async function legendRead(key) {
 // What a domain is called, its tagline, picture and background are the ledger's to say: the site's own user, its links
 // under @Domains and @Background. Until 12 December 2026 a setting, SITES, could say otherwise for a host; what it still
 // held was moved onto the ledger that day, as @Shervin, and the setting is deleted: nothing reads it.
+const hostsOf = s => require('./apps/7763693').hostsIn(s.hosts);      // the hosts a site holds, each whole: brand.com is no part of mybrand.com
 const HOME = { id: 2738, handle: 'MENCH', name: 'Mench', tagline: '', cover: '', background: '' };
 let sites = { at: 0, list: [] };
 async function loadSites() {
@@ -2053,7 +2055,7 @@ async function factsOf(siteId) {
 async function siteFor(req) {
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(':')[0].replace(/^www\./, '');
   let found = null;
-  try { found = (await loadSites()).find(s => host && s.hosts.includes(host)) || null; } catch (e) { console.error('sites', e.message); }
+  try { found = (await loadSites()).find(s => host && hostsOf(s).includes(host)) || null; } catch (e) { console.error('sites', e.message); }
   // a host no site names (the server's own address at its host, a new domain not yet on the ledger) is the home site, as the ledger describes it
   if (!found) { try { found = (await loadSites()).find(x => Number(x.id) === HOME.id) || null; } catch (e) { found = null; } }
   const s = { ...HOME, ...(found || {}), host };
@@ -2344,7 +2346,9 @@ const APP_OPEN = { forms: '/forms/{post}', presentation: '/presentation/{post}',
   // every view is an app (Shervin, 12 December): a post's page and a user's page open on what they are given, and the windows that write a post or a user open as windows (new: and edit:, see appEnter in the page's code)
   post: '/{post}', profile: '/@{user}', newidea: 'new:post', newsource: 'new:user', ideaeditor: 'edit:{post}', sourceeditor: 'edit:@{user}',
   // two pages of their own that open on a post they are given: a task in its window over Tasks, a loop opened in Loops
-  tasks: '/tasks?task={post}', loops: '/loops?loop={post}' };
+  tasks: '/tasks?task={post}', loops: '/loops?loop={post}',
+  // and Domains, which asks for nothing: a note that names it leads to the maker of a site (the note #ConnectYourDomain does)
+  domains: '/domains?from={post}' };
 // Where each live app that opens on a post opens with one, by the handle the app has today (Shervin, 14 December 2026,
 // 5:23 pm: "if a certain post references a user that is an app, then that reference in the preview should transform to a
 // link to that app (where this post is loaded), so they can essentially load this post via the app directly as well. In
@@ -2419,6 +2423,7 @@ const APP_STATE = { chromeextension: ['live', 'self', () => Sx('SayMenchInChrome
   owners: ['live', 'self', () => Sx('SayEachHomeownerWithTheirHomesAndTheirMonthStay78ei', "Each homeowner with their homes and their month, stay by stay, to print or keep as a PDF")],
   hostfinance: ['live', 'self', () => Sx('SayWhatCameInAndWhatGoesOutInAMonthIncomeCleani033l', "What came in and what goes out in a month: income, cleaning, taxes, payroll and Genie")],
   unassign: ['live', 'self', () => Sx('SayTheReservationsParkedOnAMultiUnitWaitingForO4d9u', "The reservations parked on a multi-unit, waiting for one of its units, each with a task to assign it")],
+  domains: ['live', 'self', () => Sx('SayYourOwnWebsiteUnderYourOwnDomainFromItsNameT9o7z', "Your own website under your own domain, from its name to live: type the domain, see the site, add two records")],
   supplyorders: ['live', 'self', () => Sx('SayPlaceASupplyOrderForAPropertyGenieIsOnForDel7vx5', "Place a supply order for a property Genie is on for, delivered today or at its next checkout")],
   contextserver: ['live', 'self', () => Sx('SayTheAIAppsYouConnectFromOutsideMenchAreGivenT8q34', "The AI apps you connect from outside Mench are given the context Mench would tell, of the kinds you turn on, and can send back memories")],
   contextstore: ['live', 'self', () => Sx('SayAPublicShelfOfThePacksAndSkillsThatAreOpenTo2cf5', "A public shelf of the packs and skills that are open to everyone: follow one to stay on its maker's latest version, or copy it to make it your own")],
@@ -2478,7 +2483,7 @@ let countsMemo = { key: '', data: null };                    // the totals on th
 // that were still to come had shipped, and nothing built since 7 December was listed.)
 const WORKS = [() => Sx('SayTasksPostsThatReferenceTodoByWhenTheyAreDueW8km9', "tasks: posts that reference @todo, by when they are due, with steps to check off"), () => Sx('SayMenchForChromeYourCredentialsOfferedAndSaved3h2t', "Mench for Chrome: your credentials offered and saved where you sign in, and any page snapped to see what Mench holds of it"), () => Sx('SayDirectAndGroupMessages41pd', "direct and group messages"), () => Sx('SayReadingPostsAndWholeSequences2yi7', "reading posts and whole sequences"), () => Sx('SayWalkingASequenceWithYourStepsAndAnswersKept6cj4', "walking a sequence with your steps and answers kept"), () => Sx('SaySearchByWordsExactWordsAndTheLedgersRestrict0oa1', "search by words, exact words and the ledger's restrictors"), () => Sx('SayWritingAndEditingPosts7j7x', "writing and editing posts"), () => Sx('SayPhotosAndVideosInPosts9mzq', "photos and videos in posts"),
   () => Sx('SayRepliesLikesSavesAndFollows2d46', "replies, likes, saves and follows"), () => Sx('SayAIAppsThatAnswerWithYourOwnKeyVersionByVersi1440', "AI apps that answer with your own key, version by version, with their tokens and cost"), () => Sx('SayALanguageReferencedOnEveryPostThatIsNotInEng49e3', "a language referenced on every post that is not in English"), () => Sx('SayReportsToModerators1cub', "reports to moderators"),
-  () => Sx('SaySignInAndNewAccountsByACode62qa', "sign-in and new accounts by a code"), () => Sx('SayTheLedgerInNumbersLiveAndChainByChainForAdmi1h13', "the ledger in numbers, live, and chain by chain for administrators"), () => Sx('SaySheetsForAuthors8yv5', "sheets for authors"), () => Sx('SayManySitesOnOneLedger2ard', "many sites on one ledger"), () => Sx('SayAnAPIWithKeysAMemberMakesToReadAndWriteTheLe4fpm', "an API with keys a member makes, to read and write the ledger from code"),
+  () => Sx('SaySignInAndNewAccountsByACode62qa', "sign-in and new accounts by a code"), () => Sx('SayTheLedgerInNumbersLiveAndChainByChainForAdmi1h13', "the ledger in numbers, live, and chain by chain for administrators"), () => Sx('SaySheetsForAuthors8yv5', "sheets for authors"), () => Sx('SayManySitesOnOneLedger2ard', "many sites on one ledger"), () => Sx('SayYourOwnWebsiteUnderYourOwnDomainMadeByYouInD85ww', "your own website under your own domain, made by you in Domains and live by itself once two DNS records are added"), () => Sx('SayAnAPIWithKeysAMemberMakesToReadAndWriteTheLe4fpm', "an API with keys a member makes, to read and write the ledger from code"),
   () => Sx('SayNotificationsOfWhatConcernsYou2s7z', "notifications of what concerns you"), () => Sx('SayTranslationsOfAPostEachAPostOfItsOwn6wya', "translations of a post, each a post of its own"), () => Sx('SayPostsLimitedToTheMembersOfAGroup27ln', "posts limited to the members of a group"), () => Sx('SayUsersAndPostsOpenedByTheirNumberAsWellAsByTh0i6m', "users and posts opened by their number as well as by their name"), () => Sx('SayLoopsPostsThatRunAgainByThemselvesEachRunOnT93zv', "loops: posts that run again by themselves, each run on the record"), () => Sx('SayContextYourAIsAreToldKeptAsPostsInstructions1tc9', "context your AIs are told, kept as posts: instructions, skills, memory and documents"), () => Sx('SayAIAgentsThatWorkWithAMembersKeyAtMcpAndAgent26v7', "AI agents that work with a member's key at /mcp, and agents that call this site at /a2a"), () => Sx('SayTeamsWithTheirPeoplePayrollAndACalendarOfEve1f8v', "teams with their people, payroll and a calendar of every date"), () => Sx('SayAgreementsSignedOnAPostFormsAndADriveOfYourF0o5k', "agreements signed on a post, forms, and a drive of your files"), () => Sx('SayConversationsBroughtInFromOtherAIServicesAnd1e6n', "conversations brought in from other AI services, and yours written out"), () => Sx('SayConnectorsToBookingSystemsMailboxesPhoneNumb0jc6', "connectors to booking systems, mailboxes, phone numbers, payments and code"), () => Sx('SayTestCasesCheckedEveryFifteenMinutes8695', "test cases checked every fifteen minutes"), () => Sx('SayAMenchOfYourOwnFromOneFile96om', "a Mench of your own from one file"), () => Sx('SayTheHomesGenieIsOnForAsABusinessTodayIssuesAc7p3s', "the homes Genie is on for as a business: Today, Issues, Access, Pricing, Reports, Owners and Finance, read from what your property system brings in"), () => Sx('SayGenieAIAGuestsMessageMatchedToASkillAndAnswe3ro0', "Genie AI: a guest's message matched to a skill and answered in a draft, with your own AI app"), () => Sx('SaySkillsPostsThatReferenceSkillEachSomethingGe40ew', "skills: posts that reference @Skill, each something Genie AI holds true for a team's properties")];
 const SOON = [() => Sx('SayTheContextFeaturesMarkedAsBeingBuiltOnThisPa7ouz', "the context features marked as being built on this page"), () => Sx('SayConnectorsThatWereAskedForAndAreNotBuiltYet20un', "connectors that were asked for and are not built yet")];
 // The users that hold Mench's logic together, as the About page introduces them: by the handles they were born with, so a
@@ -3342,6 +3347,7 @@ const api = {
         realPeople([u.id]).catch(() => null)]);                                       // a person: their points are asked for once the page is drawn
       if (own) out.contact = contact;
       out.made = !!mine && Number(u.creator) === mine && !own;                        // the reader wrote this user (a photo they sent): they are offered to remove it
+      if (out.made) out.runs = (await tasks.ownsWorkspace(me, u).catch(() => false)) || undefined;      // a team or a site they made: they are offered to edit it too, as the server lets them (manage.js, `owns`; 22 December 2026)
       out.file = files.get(Number(u.id)) || null;
       if (aiState) out.ai = aiState;
       out.social = around;
@@ -3473,7 +3479,7 @@ const api = {
     // the page says the handle and the name each has today.
     try {
       data.appList = apps.map(x => ({ id: x.id, handle: x.handle, name: x.name, about: x.about, href: x.href, cover: x.cover }));
-      const BORN_NAMED = ['apps', 'Points', 'Words', 'NewNoteMenu', 'todo', 'tasks', 'Loops', 'EmailAnswer', 'SuperpowerOfIdeation', 'MyData', 'PMSImporter', 'ConnectorGroups', 'CustomAgents', 'KnowledgeSources', 'Distill', 'ModelArena', 'AIReview', 'AIConsensus', 'ShareResults', 'ContextStore', 'ContextServer', 'OffTheRecord', 'SendPreview', 'AIConnectionsLine', 'Context', 'ChromeExtension', 'NewSource'];
+      const BORN_NAMED = ['apps', 'Points', 'Words', 'NewNoteMenu', 'todo', 'tasks', 'Loops', 'EmailAnswer', 'SuperpowerOfIdeation', 'MyData', 'PMSImporter', 'ConnectorGroups', 'CustomAgents', 'KnowledgeSources', 'Distill', 'ModelArena', 'AIReview', 'AIConsensus', 'ShareResults', 'ContextStore', 'ContextServer', 'OffTheRecord', 'SendPreview', 'AIConnectionsLine', 'Context', 'ChromeExtension', 'NewSource', 'Domains'];
       const ids = await born.idsOf(q, BORN_NAMED), byId = new Map((await q(`SELECT id, handle, name FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(ids)])).map(u => [Number(u.id), u]));
       data.named = Object.fromEntries(Object.entries(ids).filter(([, id]) => byId.has(Number(id))).map(([was, id]) => [was, { handle: byId.get(Number(id)).handle, name: byId.get(Number(id)).name || byId.get(Number(id)).handle }]));
       data.connectorGroups = !ids.connectorgroups ? [] : (await q(`SELECT g.handle, g.name, (SELECT count(*) FROM mench.links x WHERE x.user_in = g.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS apps
@@ -5116,7 +5122,7 @@ const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && 
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
 // (Who to Follow notes what it showed). A page with no line here fails apps/3904955.test.js: a new app says what it reads.
-const PAGE_DATA = { context: '/api/context', chromeextension: '/api/ext/browsers', payroll: '/api/payroll?view=mine', contexthub: '/api/contexthub', customagents: '/api/customagents', knowledgesources: '/api/knowledgesources', distill: '/api/distill', modelarena: '/api/modelarena', shareresults: '/api/shareresults', contextstore: '/api/contextstore', contextserver: '/api/contextserver', duplicatecontacts: '/api/duplicatecontacts', supplyorders: '/api/supplyorders', today: '/api/today', homeissues: '/api/homeissues', hostreports: '/api/hostreports', pricing: '/api/pricing', access: '/api/access', owners: '/api/owners', hostfinance: '/api/hostfinance', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/teams', geniebilling: '/api/geniebilling', fork: '/api/fork', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', taskmapper: '/api/taskmapper', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
+const PAGE_DATA = { context: '/api/context', chromeextension: '/api/ext/browsers', payroll: '/api/payroll?view=mine', contexthub: '/api/contexthub', customagents: '/api/customagents', knowledgesources: '/api/knowledgesources', distill: '/api/distill', modelarena: '/api/modelarena', shareresults: '/api/shareresults', contextstore: '/api/contextstore', contextserver: '/api/contextserver', duplicatecontacts: '/api/duplicatecontacts', domains: '/api/domains', supplyorders: '/api/supplyorders', today: '/api/today', homeissues: '/api/homeissues', hostreports: '/api/hostreports', pricing: '/api/pricing', access: '/api/access', owners: '/api/owners', hostfinance: '/api/hostfinance', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/teams', geniebilling: '/api/geniebilling', fork: '/api/fork', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', taskmapper: '/api/taskmapper', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
   whotofollow: null, login: null, logout: null, stats: '/api/stats', apps: '/api/apps', about: '/api/about', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/chains', sourceduplicates: null,
   messages: '/api/messages', tasks: '/api/tasks', notifications: '/api/notifications', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
@@ -5530,6 +5536,22 @@ async function listingCustom(site, me, handle) {
   return { ok: true, listing: l.handle, fields: users.map(u => ({ field: u.user.name || u.user.handle, handle: u.user.handle, value: (vals.get(Number(u.user.id)) || {}).value || '' })) };
 }
 // Checkout cleaning tasks kept in step with the reservations (checkout.js; Shervin, 14 December 2026, 10:42 pm), by a loop that references @CheckoutCleaningSync, or by hand
+// Domains (apps/7763693.js; Shervin, 22 December 2026, 1:30 pm): a member's own domain, from typed to live with nobody in between
+const domainLab = DEV && process.env.DOMAINS_STAND_IN ? require(process.env.DOMAINS_STAND_IN) : {};      // on a developer's machine: a stand-in for DNS, Render and the outside world
+const domains = require('./apps/7763693')({ q, pool, pub, born, uses, pms, tasks, sites: loadSites, forget: () => { sites.at = 0; beat.at = 0; }, freeHandle, token: websiteToken, guard: (me, text) => social.guard(me, text), HOME, isAdmin, admins: ADMINS,
+  choices: async (menu, key) => { await legend(); const t = (legendMemo.trees || {})[String(menu).toLowerCase()], e = t && [...t.kids, ...(t.off || [])].find(k => k.key === key); return e ? e.name : key; },
+  email: async (id, subject, text) => { const to = await contactOf(Number(id), EMAIL).catch(() => ''); if (!to) return false; if (DEV) { console.log('[dev] email to member ' + id + ': ' + subject + '\n' + text); return true; } await sendEmail(to, subject, text, HOME); return true; },
+  Resolver: require('dns').promises.Resolver, service: async () => process.env.RENDER_SERVICE_ID || '', target: { ...require('./apps/7763693').TARGET, ...(process.env.RENDER_EXTERNAL_HOSTNAME ? { host: process.env.RENDER_EXTERNAL_HOSTNAME.toLowerCase() } : {}) },
+  answers: async (host, handle) => { const r = await require('./outbound').call('https://' + host + '/api/site', { ms: 9000, most: 400000 }); return r.status === 200 && !!r.data && String(r.data.handle || '').toLowerCase() === String(handle).toLowerCase(); },
+  log: line => console.log('[domains] ' + line), ...domainLab });
+// What a domain is, asked while it is typed: a few times a second at the most for one member, since each question goes out to name servers
+async function domainLook(me, typed) { if (!mayLook('domain:' + me.id)) return { ok: false, bad: 'busy', say: Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute") }; return domains.look(me, String(typed).slice(0, 300)); }
+// The left menu each kind of site starts with, for the preview: everyone's, then what that kind has beside it
+async function domainMenus() {
+  const everyone = ['Search', 'Notifications', 'Messages', 'tasks', 'apps'], M$ = require('./apps/7763693').MENU, all = [...new Set([...everyone, ...Object.values(M$).flat()])], at = await born.idsOf(q, all);
+  const named = new Map((await q(`SELECT id, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(at).map(Number).filter(Boolean)])).map(u => [Number(u.id), { name: u.name, cover: u.cover }]));
+  return Object.fromEntries(Object.entries(M$).map(([k, more]) => [k, [...everyone.slice(0, 4), ...more, ...everyone.slice(4)].map(h => named.get(Number(at[h.toLowerCase()]))).filter(Boolean)]));
+}
 const checkout = require('./checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, read: (...a) => api.sourceRead(...a), admins: ADMINS, members, log: m => console.log(m) });
 // The list of Projects, each with how many team users it has beside its members: one list of members in the app (Shervin, 15 December 2026, 8:25 am)
 async function projectsList(me, find) {
@@ -5580,7 +5602,7 @@ async function readNewRatings() {
       const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) }, now = ratingsRead.status(me);
       if (now && now.state === 'running') continue;
       const got = await portfolio.ratingsToRead(me, 1); if (!got || !got.items.length) continue;
-      const s = sites.find(x => Number(x.id) === Number(r.domain)), site = await siteFor({ headers: { host: (s && s.hosts && s.hosts[0]) || '' } });
+      const s = sites.find(x => Number(x.id) === Number(r.domain)), site = await siteFor({ headers: { host: (s && hostsOf(s)[0]) || '' } });
       await ratingsRead.start(site, me, {});
       console.log('[ratings] new ratings of member ' + me.id + ' are being read on their own');
     } catch (e) { if (!(e instanceof pub.Say)) console.error('[ratings] the new ratings of member ' + r.creator + ' were not read: ' + e.message); }
@@ -5941,6 +5963,7 @@ jobs.add({ key: 'JobConnections', kept: 'Connectors', reads: async () => { const
     trouble: (h.troubled || []).filter(c => !c.cut || state.resumed).map(c => '@' + c.handle + ': ' + c.why).join('; ') }; } });
 jobs.add({ key: 'JobGenieBilling', every: 3600000, first: 600000, app: 'GenieBilling', single: true, run: async () => { await genieBilling.tick({ id: HOME.id }); await genieCommission().catch(e => console.error('[genie] the commission posts were not kept in step: ' + quiet(e))); return ''; } });      // a month's Genie invoices, made once it is over
 jobs.add({ key: 'JobGenieCatchUp', every: 600000, first: 120000, app: 'GenieAI', single: true, most: 1200000, run: async () => { const n = await genie.catchUp(); return n ? n + (n === 1 ? ' message read' : ' messages read') : ''; } });      // a guest's message nobody read: one that came just before a restart, or before reading was turned on (Shervin, 22 December 2026, 1:18 pm)
+jobs.add({ key: 'JobDomains', every: 60000, first: 90000, app: 'Domains', single: true, most: 600000, run: () => domains.tick() });               // a domain on its way is looked at, by one server (apps/7763693.js)
 jobs.add({ key: 'JobTestCases', every: 900000, first: 240000, app: 'TestCases', single: true, most: 300000, run: () => testCasesByClock() });
 jobs.add({ key: 'JobAdministrators', every: 60000, fixed: true, run: async () => { await readAdmins('a minute on'); return ''; } });      // who is an administrator: the ledger says, and each server reads it
 jobs.add({ key: 'JobFileStore', every: 60000, fixed: true, run: async () => { await readFileStore('a minute on'); return ''; } });        // the connection that keeps files
@@ -6283,10 +6306,9 @@ async function start() {
     await require('./cleantemplates')({ pool, q, pub, tasks, born, log: line => console.log('[cleaning] ' + line) }).unworkspace(HOME)
       .then(done => { if (done.length) { console.log('[cleaning] @CleanVancouver taken off: #' + done.join(', #')); beat.at = 0; } },
         e => console.error('[cleaning] the workspace was not taken off the templates: ' + e.message));
-    // The form that connects a member's own domain (domainform.js; Shervin, 13 December, 7:45 pm): a tree that starts with
-    // @start, asks what the site needs, and gives the DNS records that point at this Render service; written once as @Shervin
-    await require('./domainform')({ pool, q, pub, born, log: line => console.log('[domain form] ' + line) }).write(HOME)
-      .then(done => { if (done) { console.log('[domain form] #' + done.root + ': ' + done.posts + ' posts written as @Shervin'); beat.at = 0; } }, e => console.error('[domain form] the form was not written: ' + e.message));
+    // what Domains keeps on the ledger: the sites on their way, the proof asked of some, and how many there may be (apps/7763693.js)
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./apps/7763693').SPEC, log: line => console.log('[registry] ' + line) })
+      .then(made => { if (made.users || made.links) { console.log('[domains] ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[domains] what it keeps was not written: ' + e.message));
     // The form Supply Orders reads (apps/7703601.js; Shervin, 16 December 2026, 12:56 am): #SupplyOrderForm, written once as @Shervin in his words
     await supplyOrders.write(HOME)
       .then(done => { if (done) { console.log('[supply orders] #' + done.root + ': ' + done.posts + ' posts written as @Shervin'); beat.at = 0; } }, e => console.error('[supply orders] the form was not written: ' + e.message));
@@ -6296,7 +6318,8 @@ async function start() {
       { acceptMessages: await born.idOf(q, 'MessageAccepted').catch(() => 0) });
     social.TYPE.reaction = (await born.idOf(q, 'MessageReaction').catch(() => 0)) || 0;
     // first the calls the server before this one kept (a minute at the most), then the runs a restart cut short: a run under way holds calls back
-    asApp('PMSImporter', () => pms.takeCalls()).catch(e => console.error('[pms] the calls kept by the server before were not taken up: ' + e.message)).then(() => asApp('PMSImporter', () => pms.resume())).catch(e => console.error('[pms] imports were not taken up again: ' + e.message)).finally(() => { state.resumed = Date.now(); });
+    asApp('PMSImporter', () => pms.takeCalls()).catch(e => console.error('[pms] the calls kept by the server before were not taken up: ' + e.message)).then(() => asApp('PMSImporter', () => pms.resume())).catch(e => console.error('[pms] imports were not taken up again: ' + e.message)).finally(() => { state.resumed = Date.now(); })
+      .then(() => asApp('PMSImporter', () => pms.freshCalls())).catch(e => console.error('[pms] the calls of the connections were not looked at: ' + e.message));      // and each app that calls is asked to call for all the site follows today
     // the skills a new part of the code works by, written once as @Shervin where the ledger never held them (skills.new.js), before anything asks an AI by itself
     await engine.write({ pool, q, pub, site: HOME, log: line => console.log('[skills] ' + line) })
       .then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written as @Shervin' + (done.led ? ', ' + done.led + ' of them led to by the one that gathers its like' : '')); } await engine.again(); }).catch(e => console.error('[skills] not written: ' + e.message));
@@ -7292,6 +7315,13 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/domains/make' || url === '/api/domains/check' || url === '/api/domains/close') {      // Domains: a member's own site under their own domain (apps/7763693.js; Shervin, 22 December 2026, 1:30 pm)
+          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
+          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
+          try { const verb = url.slice(13); if (verb === 'check' && !mayLook('domain:' + me.id)) throw new pub.Say(Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute"));
+            const done = verb === 'check' ? await domains.check(me, body) : await domains[verb](site, me, body); beat.at = 0; menuCount.forget(me); return json(res, 200, done); }
+          catch (e) { if (e instanceof domains.Refuse) return json(res, 403, { ok: false, error: e.message }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+        }
         if (url === '/api/supplyorders') {                                              // Supply Orders: one order, written as the member (apps/7703601.js; Shervin, 16 December 2026, 12:56 am)
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
           if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
@@ -7764,7 +7794,7 @@ http.createServer(async (req, res) => {
         // on to it once, with what the maker gave, and finishes there, where they are signed in. Only to a site this server serves.
         const from = arg('via') ? '' : await pms.startedAt(arg('state')).catch(() => ''), here = cameAt(req);
         if (from && from !== here) {
-          const host = from.replace(/^https?:\/\//, '').split(':')[0].replace(/^www\./, ''), ours = /^(localhost|127\.)/.test(host) || (await loadSites().catch(() => [])).some(x => x.hosts.includes(host));
+          const host = from.replace(/^https?:\/\//, '').split(':')[0].replace(/^www\./, ''), ours = /^(localhost|127\.)/.test(host) || (await loadSites().catch(() => [])).some(x => hostsOf(x).includes(host));
           if (ours) { res.writeHead(302, { location: from + '/api/pms/oauth?' + new URLSearchParams({ ...(arg('code') ? { code: arg('code') } : {}), ...(arg('error') ? { error: arg('error') } : {}), state: arg('state'), via: '1' }).toString(), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); return res.end(); }
         }
         const back = await pms.oauthBack(site, me, { code: arg('code'), state: arg('state'), error: arg('error') }).catch(e => { console.error('[pms] ' + quiet(e)); return { ok: false, say: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment"), connection: '' }; });
@@ -7825,6 +7855,7 @@ http.createServer(async (req, res) => {
         : name === 'context' ? await contextApp.page(site, me && !me.viaKey ? me : null, { user: rest[0] || arg('user') || '', before: arg('before') }).catch(e => { if (e instanceof pub.Say) return { ok: false, error: e.message }; throw e; })      // Context: any user's context (apps/7723776.js)
         : name === 'contexthub' ? (!me || me.viaKey ? { signin: true } : await (arg('sources') ? ai.hub.sources(site, me, arg('sources')) : arg('thread') ? ai.hub.thread(me, arg('thread')) : ai.hub.page(site, me)))      // Context Hub: everything a member's AIs are told, with what was told and what it cost (apps/7694814.js)
         : name === 'duplicatecontacts' ? (!me || me.viaKey ? { signin: true } : await dupes.page(site, me, { later: arg('later') }))      // Duplicate Contacts: ten groups of users that share an email or a phone number (apps/7704966.js)
+        : name === 'domains' ? (!me || me.viaKey ? { signin: true } : arg('look') !== null ? await domainLook(me, arg('look')) : { ...(await domains.page(me)), menus: await domainMenus() })
         : name === 'supplyorders' ? (!me || me.viaKey ? { signin: true } : await supplyOrders.page(me, { project: arg('project') }))
         : name === 'genieai' ? (!me || me.viaKey ? { signin: true } : await (rest[0] === 'stays' ? genie.stays(me, { listing: arg('listing') }) : rest[0] === 'facts' ? genie.known(me, { listing: arg('listing'), stay: arg('stay') }) : rest[0] === 'tells' ? genie.tells(site, me, { project: arg('project') }) : genie.page(me, { project: arg('project'), chat: arg('chat') })).catch(e => { if (e instanceof pub.Say || e instanceof pms.Refuse) return { ok: false, error: e.message }; throw e; }))
         : name === 'skills' ? (!me || me.viaKey ? { signin: true } : await skills.page(me, { project: arg('project') }).catch(e => { if (e instanceof pub.Say || e instanceof pms.Refuse) return { ok: false, error: e.message }; throw e; }))

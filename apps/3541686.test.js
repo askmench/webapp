@@ -53,23 +53,24 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
 
   // Who waits for a reply (Shervin, 22 December 2026, 1:18 pm): the last word is what somebody said, not a note the PMS wrote after it
   await test('a guest waits where they had the last word in the last 7 days, a note of the PMS after it or not, and nobody closed it', async () => {
-    const DAY = 86400, NOW = Date.UTC(2026, 11, 22, 21, 0) / 1000, at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61]]) };
+    const DAY = 86400, NOW = Date.UTC(2026, 11, 22, 21, 0) / 1000, at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61], ['DeletedAt', 62]]) };
     // the newest post of each, its way, and for the ones that end on a note what came before it
-    const rows = [[100, 200, NOW - 3600, '←'], [101, 201, NOW - DAY, '→'], [102, 202, NOW - 2 * DAY, '•'], [103, 203, NOW - 3 * DAY, '•'], [104, 204, NOW - 9 * DAY, '←'], [105, 205, NOW - DAY, '←', true], [106, 206, NOW - DAY, '•'], [107, 207, NOW - DAY, '←', false, 51]];
+    const rows = [[100, 200, NOW - 3600, '←'], [101, 201, NOW - DAY, '→'], [102, 202, NOW - 2 * DAY, '•'], [103, 203, NOW - 3 * DAY, '•'], [104, 204, NOW - 9 * DAY, '←'], [105, 205, NOW - DAY, '←', true], [106, 206, NOW - DAY, '•'], [107, 207, NOW - DAY, '←', false, 51], [108, 208, NOW - DAY, '←']];
     const before = { 102: [[300, NOW - 3 * DAY, '←'], [301, NOW - 4 * DAY, '→']], 103: [[302, NOW - 4 * DAY, '→']], 106: [[303, NOW - 60 * DAY, '←']] }, way = new Map([...rows.map(r => [r[1], r[3]]), ...Object.values(before).flat().map(x => [x[0], x[2]])]);
     let asked = 0;
     const q = async (sql, args) => {
       if (/AS kind,/.test(sql)) return rows.map(([post, tail, last, w, done, kind]) => ({ post, kind: kind || 50, source: 7, act: last + ':' + tail, done: !!done }));
+      if (args[1] === 62) return [{ post_in: 108, value: '2026-12-22T10:00:00Z' }];      // one the PMS no longer has
       if (/left\(body/.test(sql)) { asked += args[0].length; return args[0].map(id => ({ id, body: 'Thread\n;@7\n\n[' + way.get(id) + ' 2026-12-20 10:00 UTC · Someone · Airbnb]\nHello' })); }
       return [];
     };
     const threadRows = async (run, conns, post) => { const own = rows.find(r => r[0] === post); return [[own[1], own[2]], ...(before[post] || [])].map(([id, t], i) => ({ id, at: t, depth: 9 - i, blind: 'b' })); };
     const inbox = inboxOf({ q, pool: null, pub, now: () => NOW * 1000, engine: { ids: async () => at, threadRows }, pms: { readable: async () => [{ id: 7, kin: [], handle: 'G', name: 'G' }] } });
     const ix = await inbox.index({ id: 1 });
-    assert.deepStrictEqual(ix.rows.filter(r => r.waits).map(r => r.post).sort(), [100, 102], 'the guest wrote last, with a note after it or without; not the answered, the old, the closed, or a review');
+    assert.deepStrictEqual(ix.rows.filter(r => r.owed).map(r => r.post).sort(), [100, 102], 'the guest wrote last, with a note after it or without; not the answered, the old, the closed, a review, or one its app no longer has');
     const of = post => ix.rows.find(r => r.post === post);
     assert.deepStrictEqual([of(102).said, of(102).way, of(102).saidAt], [300, 'in', NOW - 3 * DAY], 'what an answer is about: the message, not the note');
-    assert.deepStrictEqual([of(103).way, of(106).way, of(106).waits], ['out', 'in', false], 'a note of yesterday does not bring back a question of two months ago');
+    assert.deepStrictEqual([of(103).way, of(106).way, of(106).owed], ['out', 'in', false], 'a note of yesterday does not bring back a question of two months ago');
     const first = asked; inbox.forget(); await inbox.index({ id: 1 }); assert.strictEqual(asked, first, 'read once for each newest post');
   });
 

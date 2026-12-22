@@ -12,7 +12,7 @@ const svc = (id, name, more = {}) => ({ id, name, ownerId: 'tea-1', type: 'web_s
   serviceDetails: { url: 'https://' + name + '.onrender.com', plan: 'starter', region: 'oregon', runtime: 'node' }, ...more });
 // A pretend Render: what it holds, what it was asked, and how it answers.
 function pretend({ services = [svc('srv-1', 'mench'), svc('srv-2', 'genie')], fails = {} } = {}) {
-  const sent = [], deploys = [{ id: 'dep-2', status: 'live', trigger: 'new_commit', commit: { id: 'd8fcbb9' + '0'.repeat(33), message: 'Second\n\nbody' }, createdAt: '2026-12-09T17:32:40Z', finishedAt: '2026-12-09T17:33:10Z' }, { id: 'dep-1', status: 'deactivated', commit: { id: '5fee373' + '0'.repeat(33), message: 'First' }, createdAt: '2026-12-09T17:04:20Z' }];
+  const domains = [], sent = [], deploys = [{ id: 'dep-2', status: 'live', trigger: 'new_commit', commit: { id: 'd8fcbb9' + '0'.repeat(33), message: 'Second\n\nbody' }, createdAt: '2026-12-09T17:32:40Z', finishedAt: '2026-12-09T17:33:10Z' }, { id: 'dep-1', status: 'deactivated', commit: { id: '5fee373' + '0'.repeat(33), message: 'First' }, createdAt: '2026-12-09T17:04:20Z' }];
   const j = (x, status = 200, headers = {}) => ({ status, headers: { get: k => headers[k.toLowerCase()] ?? null }, text: async () => (x === undefined ? '' : JSON.stringify(x)) });
   const fetch = async (url, o) => {
     const u = new URL(url), p = u.pathname; sent.push({ method: o.method, path: p, query: u.search, body: o.body ? JSON.parse(o.body) : undefined, auth: o.headers.authorization });
@@ -25,6 +25,15 @@ function pretend({ services = [svc('srv-1', 'mench'), svc('srv-2', 'genie')], fa
     if (/\/deploys$/.test(p) && o.method === 'GET') return j(deploys.map(d => ({ deploy: d, cursor: d.id })));
     if (/\/deploys$/.test(p) && o.method === 'POST') return j({ id: 'dep-3', status: 'build_in_progress' }, 201);
     if (/\/env-vars$/.test(p)) return j([{ envVar: { key: 'DATABASE_URL', value: SECRET }, cursor: 'e1' }, { envVar: { key: 'MENCH_SECRET', value: SECRET }, cursor: 'e2' }]);
+    if ((m = /^\/services\/srv-1\/custom-domains(?:\/([^/]+))?(\/verify)?$/.exec(p))) {      // a root domain brings its www, which is sent on to it
+      const out = d => ({ id: 'cdm-' + d.name, name: d.name, domainType: d.name.startsWith('www.') ? 'subdomain' : 'apex', redirectForName: d.name.startsWith('www.') ? d.name.slice(4) : '', verificationStatus: d.ok ? 'verified' : 'unverified', createdAt: '2026-12-22T20:00:00Z' }), had = domains.find(d => d.name === m[1]);
+      if (!m[1] && o.method === 'GET') return j(domains.map(d => ({ customDomain: out(d), cursor: d.name })));
+      if (!m[1] && o.method === 'POST') { const name = JSON.parse(o.body).name; if (domains.some(d => d.name === name)) return j({ message: 'custom domain already exists' }, 409); const made = [{ name }, { name: 'www.' + name }]; domains.push(...made); return j(made.map(out), 201); }
+      if (!had) return j({ message: 'not found' }, 404);
+      if (m[2]) { had.ok = true; return j(undefined, 202); }
+      if (o.method === 'DELETE') { domains.splice(domains.indexOf(had), 1); return j(undefined, 204); }
+      return j(out(had));
+    }
     if (p === '/logs') return j({ hasMore: true, logs: [{ id: 'l1', timestamp: '2026-12-09T17:33:52Z', message: 'clientIP="203.0.113.7" requestID="b9" responseTimeMS=37', labels: [{ name: 'type', value: 'request' }, { name: 'method', value: 'GET' }, { name: 'path', value: '/api/post/x?secret=1' }, { name: 'statusCode', value: '200' }] }] });
     if (/\/(restart|suspend|resume|rollback|cancel)$/.test(p)) return j(/rollback|cancel/.test(p) ? { id: 'dep-4', status: /cancel/.test(p) ? 'canceled' : 'update_in_progress' } : undefined, /restart/.test(p) ? 200 : 202);
     return j({ message: 'not found' }, 404);
@@ -143,6 +152,16 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
     assert.deepStrictEqual(A.acts.filter(a => a.changes).map(a => a.key), ['deploy', 'restart', 'rollback', 'cancel_deploy', 'suspend', 'resume']);
     assert.ok(!A.acts.some(a => /delete|create|scale|env|plan$/i.test(a.key) && a.changes), 'nothing makes, deletes or resizes, and no variable is written');
     assert.ok(!Object.keys(A.open({ lane: 'x', token: KEY })).some(k => /delete|create|scale|update|patch/i.test(k)));
+  });
+
+  await test('a domain is added to a service, looked at, and taken off again (Domains, 22 December 2026)', async () => {
+    const { client, sent } = pretend();
+    assert.strictEqual(await client.oneDomain('srv-1', 'mybrand.com'), null, 'one that is not there is no fault');
+    assert.deepStrictEqual((await client.addDomain('srv-1', 'mybrand.com')).map(d => [d.name, d.root, d.verified, d.goesTo]), [['mybrand.com', true, false, ''], ['www.mybrand.com', false, false, 'mybrand.com']]);
+    assert.strictEqual((await client.checkDomain('srv-1', 'mybrand.com')).verified, true); assert.deepStrictEqual((await client.domains('srv-1')).map(d => d.name), ['mybrand.com', 'www.mybrand.com']);
+    const e = await client.addDomain('srv-1', 'mybrand.com').catch(x => x); assert.ok(e instanceof PmsError && e.said === 'custom domain already exists', 'what Render refuses is said in its own words');
+    assert.strictEqual(await client.dropDomain('srv-1', 'mybrand.com'), true); assert.strictEqual(await client.dropDomain('srv-1', 'mybrand.com'), false, 'taken off twice is no fault');
+    assert.deepStrictEqual(sent.filter(x => x.method !== 'GET').map(x => x.method + ' ' + x.path), ['POST /services/srv-1/custom-domains', 'POST /services/srv-1/custom-domains/mybrand.com/verify', 'POST /services/srv-1/custom-domains', 'DELETE /services/srv-1/custom-domains/mybrand.com', 'DELETE /services/srv-1/custom-domains/mybrand.com']);
   });
 
   console.log(process.exitCode ? 'render: some tests failed' : 'render: ' + passed + ' tests passed');

@@ -32,7 +32,7 @@ const Sx = require('../say');
 const N = Number;
 const ROOT = 'SupplyOrderForm';
 const MOST = { qty: 999, custom: 2000 };
-// users known by id: the forms a step references (as domainform.js has them; @InputNumber as apps/44328.js lists it)
+// users known by id: the forms a step references (@InputNumber as apps/44328.js lists it)
 const IDS = { start: 4235, single: 6684, text: 6683, number: 31794, required: 28239 };
 // users known by the handle they were born with
 const BORN = ['GenieActivated', 'PMSCheckOutDate', 'SupplyOrders'];

@@ -30,7 +30,7 @@
   // under the head: what it is marked with, the summary made of it, and a translation offered where its other side writes in another language
   let inGenieSaid = '';                                     // Genie AI's answer to the conversation on screen, while it waits for a person
   function inAside(r) {
-    const marks = [r.snoozed ? '<span class="inmark">' + icon('clock') + Hx('SaySnoozedUntil3mhs', "Snoozed until {}", esc(whenSaid(r.snoozed))) + '</span>' : '',
+    const marks = [r.gone ? '<span class="inmark">' + icon('trash') + "Deleted in its app" + '</span>' : '', r.snoozed ? '<span class="inmark">' + icon('clock') + Hx('SaySnoozedUntil3mhs', "Snoozed until {}", esc(whenSaid(r.snoozed))) + '</span>' : '',
       r.assigned && r.assigned.name ? '<span class="inmark">' + icon('user') + Hx('SayAssignedTo0ikz', "Assigned to {}", '<b>' + esc(r.assigned.name) + '</b>') + '</span>' : '',
       r.priority ? '<span class="inmark pri">' + icon('flag') + esc(W('MessagesPriority')) + '</span>' : ''].filter(Boolean).join('');
     const own = (r.primary && r.primary.code) || (navigator.language || 'en').slice(0, 2).toLowerCase(), other = r.spoken && r.spoken !== own && !inTr.to;

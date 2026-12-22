@@ -135,7 +135,6 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `checkout.js` checkout cleaning tasks, kept in step with the reservations.
 - `cleaning.js` the studio cleaning template: a task tree a cleaner walks.
 - `cleantemplates.js` cleaning task templates by property type.
-- `domainform.js` the form that connects a member's own domain.
 - `homenumbers.js` the numbers of the homes, month by month: Reports, Owners and Finance, with `homenumbers.menus.js` (their
   menus) and `page/homenumbers.js` (their page). One arithmetic for the three, and for Genie Billing.
 - `today.js` Today, `issues.js` Issues, `pricing.js` Pricing and `access.js` Access, pages of Genie's menu, each with its `.menus.js` and its part in

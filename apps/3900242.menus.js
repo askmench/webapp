@@ -22,7 +22,7 @@ module.exports = M => [
   M('ListingsInThePMS', 'In the PMS', 'far fa-plug',
     'How a listing stands with its PMS\'s two switches, active and listed.', [
     ['', 'Active or not, listed or not'], ['active-listed', 'Active and listed'], ['active-unlisted', 'Active, unlisted'],
-    ['inactive-listed', 'Inactive, listed'], ['inactive-unlisted', 'Inactive and unlisted']]),
+    ['inactive-listed', 'Inactive, listed'], ['inactive-unlisted', 'Inactive and unlisted'], ['deleted', 'Deleted there', 'A listing its PMS no longer has. It keeps what it held, and is in no other list.']]),
   M('ListingFacts', 'Facts of a listing', 'far fa-circle-info',
     'What the window of a listing says of it, line by line.', [
     ['where', 'Where'], ['kind', 'Kind'], ['active', 'Active in the PMS'], ['listed', 'Listed on channels'], ['genie', 'Genie'], ['sleeps', 'Sleeps'],

@@ -180,6 +180,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     if (driver === 'pms') {
       const A = answersOf(r.conn), app = r.conn.pms.name || 'The PMS';
       if (text.length > A.most) throw new Say(Sx('SayAnAnswerIsCharactersAtMost4bva', "An answer is {} characters at most", A.most.toLocaleString('en-US')));
+      if (t.f.row.gone) throw new Say(Sx('SayNoLongerHasThisConversationSoItCantBeAnswere2mvi', "{} no longer has this conversation, so it can't be answered from here", app));
       if (!t.wires.conv) throw new Say(Sx('SayThisConversationWasBroughtInBeforeItCouldBeA2quy', "This conversation was brought in before it could be answered from here. It can be once its connection has read it again"));
       const was = await saidIn(t), ways = A.ways(was.said), way = (body.way && ways.find(w => w.key === String(body.way))) || ways[0];
       const got = await ask(() => A.send(client, t.wires.conv, { text, way }));
@@ -271,10 +272,10 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     let t; try { t = await threadFor(me, tag); } catch (e) { if (e instanceof Say) return { ok: true, can: {} }; throw e; }
     const at = await engine.ids(), phone = T.phoneOf(t.wires.their);
     if (t.driver === 'pms') {                                // a PMS's conversation: answered through the PMS, by one of the ways it offers
-      const A = answersOf(t.r.conn), kind = A.born, sends = !!at.ready && (await pms.permOf(t.r.conn.id, kind)) === 'write', held = !!t.wires.conv;
+      const A = answersOf(t.r.conn), kind = A.born, gone = !!t.f.row.gone, sends = !!at.ready && !gone && (await pms.permOf(t.r.conn.id, kind)) === 'write', held = !!t.wires.conv;
       return { ok: true, app: 'pms', can: { text: sends && held }, through: t.r.conn.pms.name || '', with: '', member: null, most: A.most,
         ways: sends && held ? A.ways((await saidIn(t)).said).map(w => ({ key: w.key, name: w.name })) : undefined,
-        why: !sends ? Sx('SayToAnswerFromHereItsConnectionNeedsReadAndWri1fse', "To answer from here, its connection needs Read and write for {} in Connectors", await called(kind))
+        why: gone ? Sx('SayNoLongerHasThisConversationSoItCantBeAnswere2mvi', "{} no longer has this conversation, so it can't be answered from here", t.r.conn.pms.name || 'Its app') : !sends ? Sx('SayToAnswerFromHereItsConnectionNeedsReadAndWri1fse', "To answer from here, its connection needs Read and write for {} in Connectors", await called(kind))
           : !held ? Sx('SayItCanBeAnsweredFromHereOnceItsConnectionHasR0xbe', "It can be answered from here once its connection has read it again") : undefined };
     }
     // "wrote in themselves": a post of the thread that came from the other side
