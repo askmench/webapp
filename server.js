@@ -15,7 +15,8 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
   '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon' };
 
 /* ---------- the database ---------- */
-let pool = null, slowPool = null, answerPool = null;
+let pool = null, pagePool = null, slowPool = null, answerPool = null;
+const reading = new (require('node:async_hooks').AsyncLocalStorage)();      // whether the work in hand answers a page that only reads (GET)
 if (process.env.DATABASE_URL) {
   const { Pool } = require('pg');
   const url = process.env.DATABASE_URL, ssl = /render\.com/.test(url) ? { rejectUnauthorized: false } : false;
@@ -27,6 +28,13 @@ if (process.env.DATABASE_URL) {
   // Everything this pool sends, itself or through a connection taken from it, carries the app the work in hand belongs to:
   // each mench.append leaves as mench.append_via(app, ...), so every chain says the app it was written through (applayer.js).
   applayer.track(pool);
+  // What a page reads goes through six connections of its own, and the database stops a question there after thirty seconds.
+  // Between 18 and 22 December 2026 one count of a member's notes ran for hours; eight of those held every connection there
+  // was, and mench.com answered nobody for nearly eight hours in all. What is written, and what works by itself, never waits
+  // for a page's question now, and no page waits longer than that for another's.
+  pagePool = new Pool({ connectionString: url, max: 6, ssl, options, statement_timeout: 30000, connectionTimeoutMillis: 30000 });
+  pagePool.on('error', e => console.error('database', e.message));
+  applayer.track(pagePool);
   // One page reads the ledger itself, the one large table, narrowed however its reader asks (see chains, below). It does so
   // through two connections of its own, each stopped by the database after five seconds, so it cannot slow the rest of the site.
   slowPool = new Pool({ connectionString: url, max: 2, ssl, options, statement_timeout: 5000, connectionTimeoutMillis: 8000 });
@@ -40,7 +48,7 @@ if (process.env.DATABASE_URL) {
   answerPool.on('error', e => console.error('database', e.message));
   applayer.track(answerPool);
 }
-const q = async (sql, args = []) => (await pool.query(sql, args)).rows;
+const q = async (sql, args = []) => (await (pagePool && reading.getStore() ? pagePool : pool).query(sql, args)).rows;
 // Claims (claims.js): what this server is doing that no other may do meanwhile (a loop being run, a background job that is
 // one server's at a time). Each is a lock held on one connection this server keeps for that alone, so no page waits for
 // it, and every claim is free the moment the server stops: that is how a run its server left unfinished is known.
@@ -4305,15 +4313,7 @@ async function importedNames(rows, me, admin = false) {
 async function prepareSearch() {
   const run = async (sql, what) => { try { await q(sql); return true; } catch (e) { console.error('[search] ' + what + ': ' + e.message); return false; } };
   const t0 = Date.now();
-  // the function is used inside indexes, so it is created once and never replaced
-  searching.ready = await run(`DO $do$ BEGIN IF to_regprocedure('mench.words(text)') IS NULL THEN
-      CREATE FUNCTION mench.words(name text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE AS
-      $f$ SELECT lower(regexp_replace(regexp_replace(regexp_replace(coalesce($1, ''), '([a-z0-9])([A-Z])', '\\1 \\2', 'g'), '([A-Z])([A-Z][a-z])', '\\1 \\2', 'g'), '([A-Za-z])([0-9])', '\\1 \\2', 'g')) $f$;
-    END IF; END $do$`, 'the words function')
-    && await run(`CREATE INDEX IF NOT EXISTS users_name_search ON mench.users USING gin (${DOC(U_NAME(''))})`, 'index on names of users')
-    && await run(`CREATE INDEX IF NOT EXISTS users_bio_search ON mench.users USING gin (${DOC(U_BIO(''))})`, 'index on bios')
-    && await run(`CREATE INDEX IF NOT EXISTS posts_name_search ON mench.posts USING gin (${DOC(P_NAME(''))})`, 'index on hashtags and titles')
-    && await run(`CREATE INDEX IF NOT EXISTS posts_text_search ON mench.posts USING gin (${DOC(P_TEXT(''))})`, 'index on the text of posts');
+  searching.ready = (await q(`SELECT bool_and(to_regclass('mench.' || i) IS NOT NULL) AS there FROM unnest('{users_name_search,users_bio_search,posts_name_search,posts_text_search}'::text[]) i`))[0].there;      // (db/schema.sql has them; db/keep.js makes what is missing)
   // names spelled nearly the same: an extension the database may or may not offer
   // (in the database's usual schema if this role may create there, otherwise beside the ledger)
   if (searching.ready) {
@@ -4334,17 +4334,7 @@ async function prepareSearch() {
 // whatever its reader asks. Type, creator, domain and time each have an index that ends with the chain id, so a list
 // narrowed by one of them is read from the index already in order, however rare or old its chains are. The four places
 // where a chain names a user or a post have a plain index each: those chains are gathered first and put in order after.
-// One more serves the order "longest values first". db/schema.sql creates the same indexes in a new database; a database
-// that is already running gets them here, once.
-const LEDGER_INDEXES = [
-  ['chains_type', '(type, id)'], ['chains_creator', '(creator, id)'], ['chains_domain', '(domain, id)'], ['chains_time', '(time, id)'],
-  ['chains_user_in', '(user_in) WHERE user_in IS NOT NULL'], ['chains_user_out', '(user_out) WHERE user_out IS NOT NULL'],
-  ['chains_post_in', '(post_in) WHERE post_in IS NOT NULL'], ['chains_post_out', '(post_out) WHERE post_out IS NOT NULL'],
-  ['chains_size', '(octet_length(value), id) WHERE value IS NOT NULL'],
-  // the chains written through an app, in order (the column is db/app.js's: until the ledger has it, this one waits)
-  ['chains_app', '(app, id) WHERE app <> 0'],
-  // the handle or hashtag each chain of a user or a post was written under, so an old name is found (see formerly)
-  ['chains_old_name', "(lower(left(split_part(value, E'\\n', 1), 130))) WHERE type IN (12273, 12274)"]];
+// One more serves the order "longest values first". They are in db/schema.sql.
 // A handle or a hashtag that changed keeps leading to its user or post (Shervin, 8 December): every chain that wrote the
 // user or the post is still on the ledger under the name it had then. The newest chain written under an old name says
 // whose it was; the answer is the name that user or post goes by today, or nothing if it is gone or nobody had it.
@@ -4363,7 +4353,6 @@ async function prepareLedger() {
   const t0 = Date.now(), made = [];
   const there = async name => (await q(`SELECT to_regclass($1) IS NOT NULL AS there`, ['mench.' + name]))[0].there;
   try {
-    for (const [name, on] of LEDGER_INDEXES) if (!(name === 'chains_app' && !applayer.isReady()) && !(await there(name))) { await q(`CREATE INDEX IF NOT EXISTS ${name} ON mench.chains ${on}`); made.push(name); }
     // the words inside values, found with the same extension that finds names spelled nearly the same. Its condition dates
     // from when some values were encrypted; it holds for every value now, and is kept so a ledger that has the index does not build it again
     if (searching.trgm && !(await there('chains_value_like'))) {
@@ -5154,7 +5143,7 @@ const health = require('./apps/3904955')({
   now: Date.now, started: STARTED, q, get state() { return state; }, keys: () => keys().catch(() => null), get: healthGet,
   // where the site key is read from: the setting, a keyring table a ledger still holds, or made for this run alone
   keyKept: async () => (await q(`SELECT to_regclass('mench.keyring') IS NOT NULL AS there`))[0].there ? 'table' : process.env.MENCH_SITE_KEY ? 'setting' : 'run', limits: LIMITS,
-  room: () => ({ total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount, most: pool.options.max }),
+  room: () => ({ total: pagePool.totalCount, idle: pagePool.idleCount, waiting: pagePool.waitingCount, most: pagePool.options.max }),
   // the member keys still kept: they are deleted once nothing on the ledger is encrypted (db/unseal.js)
   sealedLeft: memberKeysLeft,
   privates: async () => { const f = await privateFields(); return { id: privateValues.id, fields: f.size }; },
@@ -5673,7 +5662,7 @@ async function appColumn() {
     if (appLate.was) {                                        // it came after the start had gone on: the view and the index follow it
       appLate.was = false;
       await q(ledgerView()).catch(e => console.error('[start] the mench.ledger view was not created: ' + e.message));
-      await prepareLedger();
+      await bring();
       console.log('[start] the app column is there now: every chain says the app it was written through');
     }
   } catch (e) {
@@ -5685,7 +5674,9 @@ async function appColumn() {
 // Merging users (db/merge.js; Shervin, 14 December 2026): mench.project as db/schema.sql has it, set at every start. A ledger
 // that cannot be had now is asked again in a minute, and until then nothing is merged; one that holds chains of the merge's
 // shape from before is left as it is, and merging stays off.
-const { installMerge } = require('./db/merge'), schema = require('./db/keep');      // (schema.keep: the database's own functions and indexes, as db/schema.sql has them)
+const { installMerge } = require('./db/merge'), schema = require('./db/keep');
+// the database's own functions and its indexes, as db/schema.sql has them (db/keep.js)
+const bring = () => applayer.as(0, () => schema.keep(pool, line => console.log('[start] ' + line))).catch(e => console.error('[start] the database was not brought to db/schema.sql: ' + quiet(e)));
 async function mergeColumn() {
   try {
     const r = await applayer.as(0, () => installMerge(pool, line => console.log('[start] ' + line)));
@@ -5861,7 +5852,7 @@ const SERVER = String(process.env.RENDER_INSTANCE_ID || '').split('-').pop().rep
 setInterval(() => { try {
   const m = vitals.memory(), l = vitals.since(), a = vitals.answers(10), mb = n => Math.round(n / 1048576);
   console.log('[server] ' + SERVER + ' on code ' + BUILD.slice(0, 7) + ', in the last 10 min: memory ' + mb(m.used) + ' of ' + mb(m.most) + ' MB (' + mb(m.heap) + ' MB held by the code), held up at most ' + l.max + ' ms (' + l.mean + ' ms on average), '
-    + a.total + ' answers of which ' + a.bad + ' errors' + (a.bad ? ' (' + a.last.map(e => e.status + ' at ' + e.path).join(', ') + ')' : '') + (a.early ? ' and ' + a.early + ' "not ready yet" while it started' : '') + (pool ? ', ' + (pool.totalCount - pool.idleCount) + ' of ' + pool.options.max + ' connections in use and ' + pool.waitingCount + ' waited for' : '') + ', ' + claims.mine().length + ' claims held' + aiTurnsSay());
+    + a.total + ' answers of which ' + a.bad + ' errors' + (a.bad ? ' (' + a.last.map(e => e.status + ' at ' + e.path).join(', ') + ')' : '') + (a.early ? ' and ' + a.early + ' "not ready yet" while it started' : '') + (pool ? ', ' + [[pagePool, 'pages'], [pool, 'everything else']].map(([p, whose]) => (p.totalCount - p.idleCount) + ' of ' + p.options.max + ' connections for ' + whose + ' in use' + (p.waitingCount ? ' and ' + p.waitingCount + ' waited for' : '')).join(', ') : '') + ', ' + claims.mine().length + ' claims held' + aiTurnsSay());
 } catch (e) { console.error('[server] ' + quiet(e)); } }, 600000).unref();
 // what the ten-minute line says of AI answers taking turns (ai.js): only when one waited a second or more for its turn, or some are in line now
 function aiTurnsSay() {
@@ -5969,13 +5960,11 @@ async function start() {
     console.log('[start] ledger: ' + last.chains + ' chains, latest ' + last.id);
     await applayer.as(0, () => dropHash(pool, line => console.log('[start] ' + line)));      // once: no chain carries a hash (Shervin, 10 December). Not done: the start is tried again in a minute
     await appColumn();                                                 // every chain says the app it was written through (Shervin, 12 December): its column, once, and the write path
-    mergeColumn().then(() => applayer.as(0, () => schema.keep(pool, line => console.log('[start] ' + line)))).catch(e => console.error('[start] the database was not brought to db/schema.sql: ' + quiet(e)));                                     // users can be merged (Shervin, 14 December): the write path that reads a merge, set beside the start (its first check reads the ledger's voids)
+    const brought = mergeColumn().then(bring);                         // users can be merged (Shervin, 14 December), and the database is as db/schema.sql has it: set beside the start (the first check of a merge reads the ledger's voids)
     await q(ledgerView()).catch(e => console.error('[start] the mench.ledger view was not created: ' + e.message));
     await keys();
     console.log('[keys] the site key is ready');
     await unsealAll('at the start');
-    await q(`CREATE INDEX IF NOT EXISTS links_contact ON mench.links (user_in, value) WHERE user_in IN (${EMAIL}, ${PHONE}) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`)      // a member found by an email or a phone number
-      .catch(e => console.error('[start] the index of contacts was not created: ' + e.message));
     await readAdmins('at the start').catch(e => console.error('[admins] not read at the start, tried again in a minute: ' + e.message));      // who is an administrator: the ledger says (see ADMINS)
     jobs.start(['JobAdministrators']);                         // and read again every minute, from now: a background job (apps/6172865.js)
     // every instruction the site works by, read once and kept in memory, and again every five minutes (skills.js; Shervin, 22 December 2026)
@@ -5997,6 +5986,7 @@ async function start() {
       }
       console.log(done.length ? '[names] ' + done.length + ' posts had the name of an app and were renamed: ' + done.join(', ') : '[names] no post has the name of an app');
     })().catch(e => console.error('[names] ' + e.message));
+    await brought;
     await prepareSearch();
     await prepareLedger();
     // the reasons and suggested tasks of the reviews the import wrote anew on 12 December, carried to the new posts (apps/3900252.ratingsread.js, carry)
@@ -6004,9 +5994,6 @@ async function start() {
     carried = new Promise(done => setTimeout(async () => { try { const E = await pms.engine.ids(), K = await born.idsOf(q, ['RatingReason', 'RatingTask']); const out = await ratingsRead.carry({ kind: Number(E.kind.get('GuestReviews')), reason: Number(K.ratingreason), marker: Number(K.ratingtask) }); if (out.reasons || out.tasks) beat.at = 0; }
       catch (e) { console.error('[ratings] the reasons of the reviews written anew were not carried over: ' + e.message); } done(); }, 20000));
     api.timeline(HOME, null, () => null).catch(e => console.error('[feed] ' + e.message));      // read the feed's posts once now, so its first reader does not wait for it
-    await q(`CREATE INDEX IF NOT EXISTS links_by ON mench.links (creator, id DESC)`).catch(e => console.error('[start] the index on who made a link was not created: ' + e.message));   // "the links this user made", for the user menu
-    await q(`CREATE INDEX IF NOT EXISTS links_dated ON mench.links (left(value, 10), post_in) WHERE user_out IS NULL AND post_out IS NULL AND value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'`)      // the links whose value is a date, by their day: the calendar and its number, asked for on every page (apps/44349.js)
-      .catch(e => console.error('[start] the index of dates was not created: ' + e.message));
     // one superpower (Shervin, 13 December 2026): the others are folded into Ideation and leave the ledger, before anything is placed under one
     await registry.fold(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { if (made.length) { beat.at = 0; menuMemo.clear(); } }, e => console.error('[registry] a superpower was not folded: ' + e.message));
@@ -6727,6 +6714,7 @@ const browserExt = require('./apps/7722704')({ q, pool, pub, born, siteKey, read
   enterApp: async () => applayer.enter(await appDir.find('ChromeExtension').catch(() => 0)), said: () => saidNow(),
   log: m => console.log(m), moved: () => { beat.at = 0; } });
 http.createServer(async (req, res) => {
+  reading.enterWith(req.method === 'GET' || req.method === 'HEAD');
   vitals.count(req, res);                                    // how many answers, and how many of them errors: for Test Cases and Background View
   try {
     const u = new URL(req.url || '/', 'http://x'), url = decodeURIComponent(u.pathname);
@@ -7883,7 +7871,7 @@ http.createServer(async (req, res) => {
   } catch (e) {
     if (e.status) return json(res, e.status, { ok: false, error: e.say });
     if (e instanceof URIError || e.code === '22021') return json(res, 400, { error: Sx('SayThatAddressIsNotReadable', "That address is not readable") });       // a broken % in the address, or a byte the database cannot hold
-    if (e.code === '57014') return json(res, 503, { error: Sx('SayThatTookTooLongToReadNarrowItDownAndTryAgain0kfa', "That took too long to read. Narrow it down and try again") });      // the database stopped a read of the ledger after five seconds
+    if (e.code === '57014' || /^timeout exceeded when trying to connect/.test(e.message)) return json(res, 503, { error: Sx('SayThatTookTooLongToReadNarrowItDownAndTryAgain0kfa', "That took too long to read. Narrow it down and try again") });      // the database stopped a page's question after thirty seconds, or a read of the ledger itself after five
     console.error(req.url, e.message);
     json(res, 500, { error: Sx('SaySomethingWentWrongOnTheServer', "Something went wrong on the server") });
   }

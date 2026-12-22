@@ -8,9 +8,9 @@
 const fs = require('fs'), path = require('path');
 const SCHEMA = path.join(__dirname, 'schema.sql');
 
-/** The functions and the indexes schema.sql makes. (mench.words, written between $f$ and not $$, is left as it stands: two indexes are made of it, and would no longer be right.) */
+/** The functions and the indexes schema.sql makes. */
 function parts(text = fs.readFileSync(SCHEMA, 'utf8')) {
-  const functions = [...text.matchAll(/^CREATE (FUNCTION mench\.(\w+)\([^;]*?\bAS \$\$)([\s\S]*?)\$\$;/gm)].map(m => ({ name: m[2], body: m[3], sql: 'CREATE OR REPLACE ' + m[1] + m[3] + '$$' }));
+  const functions = [...text.matchAll(/^CREATE (FUNCTION mench\.(\w+)\([^;]*?\bAS\s(\$\w*\$))([\s\S]*?)\3;/gm)].map(m => ({ name: m[2], body: m[4], sql: 'CREATE OR REPLACE ' + m[1] + m[4] + m[3] }));
   const indexes = [...text.replace(/--[^\n]*/g, '').matchAll(/^\s*CREATE (UNIQUE )?INDEX (\w+)([^;]*);/gm)].map(m => ({ name: m[2], sql: 'CREATE ' + (m[1] || '') + 'INDEX CONCURRENTLY IF NOT EXISTS ' + m[2] + m[3].replace(/\s+/g, ' ') }));
   return { functions, indexes };
 }
@@ -18,10 +18,15 @@ function parts(text = fs.readFileSync(SCHEMA, 'utf8')) {
 async function keep(pool, log = () => {}) {
   const q = async (/** @type {string} */ sql) => (await pool.query(sql)).rows, want = parts(), done = { functions: /** @type {string[]} */ ([]), indexes: /** @type {string[]} */ ([]) };
   const now = new Map((await q(`SELECT p.proname AS name, p.prosrc AS body FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'mench'`)).map((/** @type {any} */ r) => [r.name, r.body]));
-  for (const f of want.functions) if (now.get(f.name) !== f.body) { await q(f.sql); done.functions.push(f.name); }
+  // (mench.words is made where it is missing and never set again: two indexes are made of it, and would no longer be right)
+  for (const f of want.functions) if (f.name === 'words' ? !now.has('words') : now.get(f.name) !== f.body) { await q(f.sql); done.functions.push(f.name); }
   if (done.functions.length) log('the database\'s own functions are as db/schema.sql has them: ' + done.functions.join(', ') + ' set again');
-  const held = new Set((await q(`SELECT c.relname AS name FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mench' AND i.indisvalid`)).map((/** @type {any} */ r) => r.name));
-  for (const i of want.indexes) if (!held.has(i.name)) { try { await q(i.sql); done.indexes.push(i.name); log('the index ' + i.name + ' was made'); } catch (e) { log('the index ' + i.name + ' was not made: ' + String(e && /** @type {any} */ (e).message).slice(0, 200)); } }
+  // one after the other, and nothing else makes an index meanwhile: two made at once on one table wait for each other for good
+  const held = new Map((await q(`SELECT c.relname AS name, i.indisvalid AS whole FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mench'`)).map((/** @type {any} */ r) => [r.name, r.whole]));
+  for (const i of want.indexes) if (!held.get(i.name)) try {
+    if (held.has(i.name)) await q('DROP INDEX CONCURRENTLY IF EXISTS mench.' + i.name);      // one whose making was cut off: every write keeps it up, and no question reads it
+    await q(i.sql); done.indexes.push(i.name); log('the index ' + i.name + ' was made');
+  } catch (e) { log('the index ' + i.name + ' was not made: ' + String(e && /** @type {any} */ (e).message).slice(0, 200)); }
   return done;
 }
 module.exports = { keep, parts };
