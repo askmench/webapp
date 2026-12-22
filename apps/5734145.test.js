@@ -57,15 +57,6 @@ test('who may do what: every action, for each kind of person, and nothing is wri
     assert.strictEqual(did.sort().join(' '), who, what + ' ' + JSON.stringify(body));
   }
 });
-// Shervin, 22 December 2026, 2:05 pm: "The choice comes back, on each connection's own line in Connectors"
-test('the teams of a connection are chosen on its own line in Connectors, and a team it leaves is asked about first', () => {
-  const at = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), card = at('3900164.page.js'), win = at('3900164.page.connections.js');
-  assert.ok(card.includes('const pmsTeams = c =>') && card.includes(': pmsTeams(c) + pmsCfLine(c)'), 'a connection\'s line does not show its teams');
-  assert.ok(win.includes("{ do: 'place', connection: f.dataset.pmsteamsform, teams }") && win.includes('if (r && r.leaves && r.leaves.length)') && win.includes('await send({ confirmed: true })'));
-  const server = at('3900164.js'), act = server.slice(server.indexOf("if (body.do === 'place') {"), server.indexOf("const on = body.do === 'share'"));
-  assert.ok(act.length > 500 && act.indexOf('body.confirmed !== true) return { ok: false, leaves }') < act.indexOf('await write('), 'it is taken out of a team before that is asked about');
-  assert.ok(act.includes('await mine(me, body.connection)') && act.includes('!opens.has(t.id)'), 'by who made it, into teams they belong to');
-});
 test('the teams under a team stand in one order for everyone; the ones at the top of a list, in each member\'s own', async () => {
   const types = async who => { const a = app(); await a.act({ id: 1 }, { id: P[who], handle: who }, { do: 'move', workspace: 'Canada', before: '' }); return [...new Set(a.wrote.map(w => w.type))]; };
   assert.deepStrictEqual([await types('fay'), await types('eve')], [[902], [903]], 'eve opens nothing above Canada: she sorts her own list, and nobody else\'s');

@@ -151,8 +151,8 @@
     pmsSeen = r;
     for (const c of mine) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
     ready = () => { for (const c of mine) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); };
-    return '<section class="pmsat"><h2 class="sec"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '</span><b>' + n(mine.length) + '</b></h2>'
-      + (mine.length ? '<div class="pmscs">' + pmsHead(true) + mine.map(c => pmsCard(c, r)).join('') + '</div>' : '')
+    return '<section class="pmsat"><h2 class="sec cnxh"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '<b>' + n(mine.length) + '</b></span>' + (mine.length ? cnxClock() : '') + '</h2>'
+      + (mine.length ? '<div class="pmscs cnx">' + mine.map(c => pmsCard(c, r)).join('') + '</div>' : '')
       + (r.allowed && p.connectable ? '<p class="pad"><button type="button" class="btn small" data-pmsopen="' + esc(p.handle) + '">' + pic('PMSConnect', 'plus') + esc(W('PMSConnect')) + '</button></p>' : '') + '</section>';
   }
   const pmsKept = new Map(), pmsOpened = new Map();           // by connection: its latest report, and the kinds standing open in it (kept while the page is open, so a page drawn again shows it as it was)

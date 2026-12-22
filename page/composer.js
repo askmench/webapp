@@ -51,20 +51,25 @@
      placed in one of them (`in`), in a team above, in a team under, signed up on its site, or administering the whole one. The number is of everyone who can
      open the note, so it can be higher than the one Teams shows. The line that says who they are stands out where most of them
      are in none of the teams that were chosen: that is when a note reaches further than its writer may think. */
-  const reachHeld = new Map(), reachKey = w => w.ps.map(x => x.handle.toLowerCase()).sort().join(',') + (w.only ? '!' : '');
-  const reachOf = w => { const one = w.ps.length === 1 && w.ps[0].reach; return !w.ps.length || w.others.length || (draft.reply && draft.keep && draft.keep.stop && draft.keep.stop !== onlyLine()) ? null : one ? (w.only ? { n: one.in + one.above + one.site, in: one.in, above: one.above, under: 0, signed: 0, site: one.site } : one) : reachHeld.get(reachKey(w)) || null; };
+  const reachHeld = new Map();
+  // known of one team; asked of the server for several, once, and `then` is called when it is there
+  function reachFor(ps, only, then) {
+    const one = ps.length === 1 && ps[0].reach, key = ps.map(x => x.handle.toLowerCase()).sort().join(',') + (only ? '!' : '');
+    if (one) return only ? { n: one.in + one.above + one.site, in: one.in, above: one.above, under: 0, signed: 0, site: one.site } : one;
+    if (ps.length && !reachHeld.has(key)) { reachHeld.set(key, null); ask('/api/teams/reach?to=' + encodeURIComponent(ps.map(x => x.handle).join(',')) + (only ? '&only=1' : '')).then(a => { if (a && a.ok) reachHeld.set(key, a); else reachHeld.delete(key); then(); }); }
+    return reachHeld.get(key) || null; }
+  const reachOf = w => !w.ps.length || w.others.length || (draft.reply && draft.keep && draft.keep.stop && draft.keep.stop !== onlyLine()) ? null : reachFor(w.ps, w.only, () => { const ta = $('ta'); if (ta) lockSync(ta.value); });
+  const reachParts = (r, name) => whoList([r.in && (name ? Tx('SayIn8hig', "{} in {}", n(r.in), name) : Tx('SayInTheseTeams5xzi', "{} in these teams", n(r.in))),
+    r.under && (r.under === 1 ? Tx('Say1InATeamUnder77qk', "1 in a team under") : Tx('SayInTeamsUnder8xc0', "{} in teams under", n(r.under))), r.above && (r.above === 1 ? Tx('Say1InATeamAbove6f2p', "1 in a team above") : Tx('SayInTeamsAbove3lk6', "{} in teams above", n(r.above))),
+    r.signed && Tx('SayWhoSignedUpThere6j7g', "{} who signed up there", n(r.signed)), r.site && (r.site === 1 ? Tx('Say1WhoAdministersTheSite3s5s', "1 who administers the site") : Tx('SayWhoAdministerTheSite52n4', "{} who administer the site", n(r.site)))].filter(Boolean));
   function reachSay(ps, r) {
     const name = ps.length === 1 ? ps[0].name || ps[0].handle : '';
     if (r.n < 2) return Tx('SayOnlyYouCanReadThisNote', "Only you can read this note");
     if (r.n === r.in) return name ? Tx('SayPeopleCanReadItAllIn71kc', "{} people can read it, all in {}", n(r.n), name) : Tx('SayPeopleCanReadItAllInTheseTeams4kiy', "{} people can read it, all in these teams", n(r.n));
-    const parts = [r.in && (name ? Tx('SayIn8hig', "{} in {}", n(r.in), name) : Tx('SayInTheseTeams5xzi', "{} in these teams", n(r.in))),
-      r.under && (r.under === 1 ? Tx('Say1InATeamUnder77qk', "1 in a team under") : Tx('SayInTeamsUnder8xc0', "{} in teams under", n(r.under))), r.above && (r.above === 1 ? Tx('Say1InATeamAbove6f2p', "1 in a team above") : Tx('SayInTeamsAbove3lk6', "{} in teams above", n(r.above))),
-      r.signed && Tx('SayWhoSignedUpThere6j7g', "{} who signed up there", n(r.signed)), r.site && (r.site === 1 ? Tx('Say1WhoAdministersTheSite3s5s', "1 who administers the site") : Tx('SayWhoAdministerTheSite52n4', "{} who administer the site", n(r.site)))].filter(Boolean);
-    return Tx('SayPeopleCanReadIt9sa4', "{} people can read it: {}", n(r.n), whoList(parts)); }
+    return Tx('SayPeopleCanReadIt9sa4', "{} people can read it: {}", n(r.n), reachParts(r, name)); }
   // the number on the button, and the line under the bar with what keeps the note to the teams themselves
   function whoReach(w) {
     const num = $('wwhon'), el = $('wreach'); if (!num || !el) return; const r = reachOf(w);
-    if (!r && w.ps.length > 1 && !w.others.length) { const key = reachKey(w); if (!reachHeld.has(key)) { reachHeld.set(key, null); ask('/api/teams/reach?to=' + encodeURIComponent(w.ps.map(x => x.handle).join(',')) + (w.only ? '&only=1' : '')).then(a => { if (a && a.ok) reachHeld.set(key, a); else reachHeld.delete(key); const ta = $('ta'); if (ta) lockSync(ta.value); }); } }
     num.textContent = r ? '· ' + n(r.n) : '';
     const further = r && (r.under || r.signed || w.only) && !(draft.reply && draft.keep && draft.keep.stop), html = !r ? '' : '<span>' + esc(reachSay(w.ps, r)) + '</span>' + (further ? '<button type="button" class="pfchip' + (w.only ? ' on' : '') + '" data-whoonly aria-pressed="' + w.only + '">' + (w.only ? icon('check') : '') + (w.ps.length > 1 ? Hx('SayOnlyTheseTeams', "Only these teams") : esc(W('OnlyThisTeam'))) + '</button>' : '');
     if (el.wsHtml !== html) { el.wsHtml = html; el.innerHTML = html; } el.hidden = !html; el.classList.toggle('much', !!r && r.n > 2 && r.n - r.in > r.in);

@@ -448,7 +448,7 @@
   const PROJMANY = 13;
   const projWords = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const whoUnder = x => (proj.list || []).filter(k => k.under === x.id);
-  const whoWay = x => { const out = []; for (let t = x; t && t.under; ) { t = (proj.list || []).find(y => y.id === t.under); if (t) out.unshift(t.name); } return out.join(' › '); };
+  const whoWay = (x, list = proj.list || []) => { const out = []; for (let t = x; t && t.under; ) { t = list.find(y => y.id === t.under); if (t) out.unshift(t.name); } return out.join(' › '); };
   // one team; `flat`: out of the tree, so it says which teams it is under
   function whoTeam(x, w, flat) {
     const kids = flat ? [] : whoUnder(x), id = 'wteam' + x.id, has = w.ps.some(p => p.id === x.id), below = t => whoUnder(t).some(k => w.ps.some(p => p.id === k.id) || below(k)), open = kids.length > 0 && below(x), way = flat ? whoWay(x) : '', r = x.reach;

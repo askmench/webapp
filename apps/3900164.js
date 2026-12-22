@@ -273,13 +273,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     // every connection the member made, on whichever site this is asked: the ones that belong to this site first. Each says the site it belongs to
     const mine = [...every$.filter(c => c.site === site.id), ...every$.filter(c => c.site !== site.id)], sited = new Map();
     // what the companies the member belongs to brought in through other members' connections: read, and nothing more. Not kept behind the app's own gate
-    const theirs = me ? await sharedWith(me, at, all).catch(() => []) : [];
+    const theirs = me ? await sharedWith(me, at, all).catch(() => []) : [], { opens } = await teams.of(me);
     for (const id of new Set([...mine, ...theirs].map(c => c.site))) sited.set(id, await siteSaid(id, site));
     const called = await usersSaid([...mine, ...theirs].flatMap(c => [c.company, c.creator, ...(c.workspaces || [])]));
     const shared = [];
     for (const c of theirs) {
       const t = await totalsOf(c.id).catch(() => null), last = await engine.lastReport(c.id).catch(() => null), a = c.pms && c.pms.adapter && at.pmsaccount ? await openOf(q, c, at.pmsaccount) : null;
-      shared.push({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: a ? a.text.split('\n')[1] || '' : '', pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, site: sited.get(c.site), company: called.get(c.company) || null, by: called.get(c.creator) || null,
+      shared.push({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: a ? a.text.split('\n')[1] || '' : '', pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, site: sited.get(c.site), teams: teamsOf(c).filter(id => opens.has(N(id))).map(id => called.get(id)).filter(Boolean), by: called.get(c.creator) || null,
         totals: t ? { properties: t.properties, people: t.people, reservations: t.reservations, posts: t.posts || 0, kinds: named$(t, await kindsNamed(at)) } : null, last: last && last.data ? { at: last.time, state: last.data.state } : null });
     }
     const accounts = new Map(), brought = new Map(), named = mine.length ? await kindsNamed(at) : [];
@@ -403,9 +403,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     // The teams of a connection, all at once, from its own line in Connectors (Shervin, 22 December 2026, 2:05 pm: "The choice
     // comes back, on each connection's own line in Connectors"; until 18 December it was a table in Teams). `teams`: every
     // team it is to belong to, by handle; none makes it its maker's alone. By who made it, into teams they belong to. A team it
-    // leaves is asked about first (`leaves`): from then on its members no longer read what the connection brings in.
+    // leaves is asked about first (`leaves`), with who that is for: how many can no longer read what it brings in (`lost`), by name
+    // where its maker sees them in a team they open (`names`), and whether every site uses it through the home site's team (`platform`)
     if (body.do === 'place') {
-      const { at, conn, own } = await mine(me, body.connection), p = await teams.now(), { opens } = await teams.of(me), now$ = new Set(teamsOf(conn).map(N)), want = new Map();
+      const { at, conn, own } = await mine(me, body.connection), p = await teams.now(), { opens, boss } = await teams.of(me), now$ = new Set(teamsOf(conn).map(N)), want = new Map();
       for (const h of new Set((Array.isArray(body.teams) ? body.teams : []).slice(0, 300).map(x => String(x || '').replace(/^@/, '').trim().toLowerCase()).filter(Boolean))) {
         const t = teams.find(p, h);
         if (!t) throw new Say(Sx('SayThatIsNotATeam', "That is not a team"));
@@ -414,7 +415,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       }
       const into = [...want.values()].filter(t => !now$.has(t.id)), out = [...now$].filter(id => !want.has(id)), leaves = [...(await usersSaid(out)).values()];
       if (!into.length && !out.length) return { ok: true, already: true };
-      if (out.length && body.confirmed !== true) return { ok: false, leaves };
+      const reads = async ids => new Set([...(await teams.readers([...ids], { only: true })).keys()].filter(id => id !== me.id)), was = await reads(now$), will = await reads(want.keys()), lost = [...was].filter(id => !will.has(id)), gained = [...will].filter(id => !was.has(id)).length;
+      if (out.length && body.confirmed !== true) {
+        const seen = new Set([...opens].flatMap(id => [...p.byId.get(id).people.keys()])), named = lost.filter(id => boss || seen.has(id)).slice(0, 5);
+        return { ok: false, leaves, lost: lost.length, names: [...(await usersSaid(named)).values()].map(u => u.name), platform: (out.includes(N(home)) && admins.has(me.id) && await assigned(me, conn).catch(() => false)) || undefined };
+      }
       await write(async run => {
         const has = await run(`SELECT id, num FROM mench.links WHERE user_in = $1 AND user_out = $2 AND creator = $3 AND type = $4 AND ${LIVE('mench.links')} ORDER BY id`, [at.pmscompanyof, conn.id, conn.creator, INCLUDE]);
         for (const t of into) if (!has.some(l => N(l.num) === t.id)) await companyLinks(run, own, me, at, conn.id, { id: t.id, place: false });
@@ -425,7 +430,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       changed();
       log('[teams] member ' + me.id + ' placed connection ' + conn.id + (into.length ? ' in ' + into.map(t => t.id).join(', ') : '') + (out.length ? ' and took it out of ' + out.join(', ') : ''));
       if (into.some(t => t.id === N(home)) || out.includes(N(home))) await tellHome(me, conn, want.has(N(home)));
-      return { ok: true, teams: want.size };
+      return { ok: true, teams: want.size, gained, lost: lost.length };
     }
     const on = body.do === 'share', { at, conn, own } = await mine(me, body.connection), w = /^@?personal$/i.test(String(body.workspace || '').trim()) ? { id: me.id } : teams.find(await teams.now(), body.workspace);
     if (!w) throw new Say(Sx('SayThatIsNotATeam', "That is not a team"));
@@ -1888,8 +1893,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // project ... that AWS connection is going to be used universally"; 2:57 pm: "anything that's assigned to MENCH
   // specifically would basically be the broadest application of connections, applicable to the entire website"). Which
   // connection a site uses is apps/3900164.siteuses.js's to say, so this file only tells whoever listens (server.js) that an
-  // administrator assigned a connection to the home project, or took it out. Never in the way of the sharing itself.
-  let assigned = async () => {};
+  // administrator assigned a connection to the home project, or took it out. Never in the way of the sharing itself. Told
+  // neither (`on` left out), it answers whether every site uses this one now.
+  let assigned = async () => false;
   const onHome = fn => { assigned = fn; };
   const tellHome = async (me, conn, on) => { if (!N(home) || !me || !admins.has(me.id)) return; try { await assigned(me, conn, on); } catch (e) { log('[workspaces] connection ' + conn.id + ' was ' + (on ? 'assigned to' : 'taken out of') + ' the home project, and the home site was not told: ' + String(e && e.message).slice(0, 160)); } };
   // The projects that stand from the start, and who belongs to them (same message: "add MENCH as a project and

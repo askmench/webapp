@@ -36,10 +36,7 @@
     const tip = W('InSync') + (c.checked ? ' · ' + Tx('SayChecked4pkj', "checked {}", ago(c.checked)) : c.last ? ' · ' + Tx('SayUpdated27h9', "Updated {}", ago(c.last.at)) : '');
     return '<span class="pmsok" title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + pic('InSync', 'circle-check') + '</span>';
   };
-  // the head of the list of connections (Shervin, 10 December, 2:40 pm): whether each is live, and when it was last synced
-  // or used. What one holds (its properties, its people) is said under it: not every connection holds such things
-  // (11 December: in Connectors every connection listed is live, so the column that said so is gone there; a PMS's own page keeps it)
-  const pmsHead = (live = false) => '<div class="pmsth" aria-hidden="true"><span></span><span>' + (live ? Hx('SayLive', "Live") : '') + '</span><span>' + Hx('SayLastSyncedOrUsed', "Last synced or used") + '</span><span></span></div>';
+  // What one holds (its properties, its people) is said under it: not every connection holds such things
   // whether something is wrong with a connection: what its line says is said as an error
   const pmsBad = (c, run) => /class="(?:u )?bad"/.test(pmsState(c, run));
   // when a connection of an app Mench reads was last in step with it: its last look, or its last report; else when it was made
@@ -88,11 +85,13 @@
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     toast(on ? Tx('SayThisSiteUsesItNow', "This site uses it now") : Tx('SayThisSiteNoLongerUsesIt', "This site no longer uses it")); render();
   });
-  // The teams a connection belongs to, on its own line, and the way to choose them (Shervin, 22 December 2026, 2:05 pm: "The
-  // choice comes back, on each connection's own line in Connectors")
-  const pmsTeams = c => !c.company ? '' : '<p class="pmsev pmsteams">' + pic('Workspaces', 'user-group') + '<b>' + esc(W('Workspaces')) + '</b>'
-    + ((c.teams || []).length ? '<span class="pmschips">' + c.teams.map(t => '<a class="pmschip" href="/@' + esc(t.handle) + '" data-glance="@' + esc(t.handle) + '">' + (coverIcon(t.cover, '') || avatar({ cover: t.cover, name: t.name })) + esc(t.name) + '</a>').join('') + '</span>' : '<span class="dim">' + Hx('SayNoneItIsYoursAlone5y4v', "None: it is yours alone") + '</span>')
-    + '<button type="button" class="btn line small" data-pmsteams="' + esc(c.handle) + '">' + Hx('SayChange', "Change") + '</button></p>';
+  // The teams a connection belongs to, on its row: a press chooses them again (Shervin, 22 December 2026, 1:28 pm: "let me change
+  // which teams an existing connection belongs to, from the connection's own row"). The first by its name and how many more; on
+  // a phone, how many. One somebody else made says the teams its reader opens it through, and is not theirs to change
+  const pmsTeams = (c, shared) => {
+    const ts = c.teams || [], say = ts.length ? ts.map(t => t.name).join(', ') : W('NewNoteJustMe'), tip = ' title="' + esc(W('Workspaces') + ': ' + say) + '" aria-label="' + esc(W('Workspaces') + ': ' + say) + '"';
+    const in$ = (ts.length ? pic('Workspaces', 'user-group') : icon('user')) + '<b>' + esc(ts.length ? ts[0].name : say) + '</b>' + (ts.length > 1 ? '<small>+' + n(ts.length - 1) + '</small>' : '') + (ts.length ? '<small class="pmstn">' + n(ts.length) + '</small>' : '');
+    return !shared && !c.company ? '<span></span>' : shared ? '<span class="pmstm"' + tip + '>' + in$ + '</span>' : '<button type="button" class="pmstm" data-pmsteams="' + esc(c.handle) + '" aria-haspopup="dialog"' + tip + '>' + in$ + '</button>'; };
   const pmsCard = (c, r, shared = false) => {
     const h = esc(c.handle), key = c.handle.toLowerCase(), open = pmsWide.has(key), loops = shared ? [] : ((r && r.loops) || {})[c.handle] || [];
     // Sync (Shervin, 14 December 2026: "show a Sync button that allows the user to force a sync at any time on any connection"): where its app is read and something is set to sync
@@ -103,7 +102,7 @@
     const meta = '<p class="pmsm"><a href="/@' + h + '" data-glance="@' + h + '">@' + h + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' ' + Hx('SayConnected7q58', "· connected {}", pmsAgo(c.since)) + '</p>' + holds;
     const details = shared
       // what a company this member belongs to brought in through another member's connection: read here, nothing else
-      ? meta + '<p class="pmsm">' + icon('eye') + ' ' + Hx('SayConnectedByForYouReadWhatItBroughtInBecauseY3htt', "Connected by {} for {}. You read what it brought in because you belong to {}.", (c.by ? pmsAt(c.by) : Hx('SayAnotherMember2mdq', "another member")), '' + (c.company ? pmsAt(c.company) : Hx('SayATeam1lju', "a team")) + (c.site ? Hx('SayOn83xo', ", on {}", esc(c.site.name)) : ''), (c.company ? pmsAt(c.company) : Hx('SayThatTeam72wj', "that team"))) + '</p>'
+      ? meta + '<p class="pmsm">' + icon('eye') + ' ' + Hx('SayConnectedByYouReadWhatItBroughtInBecauseItBe76f9', "Connected by {}. You read what it brought in because it belongs to {}.", (c.by ? pmsAt(c.by) : Hx('SayAnotherMember2mdq', "another member")) + (c.site ? Hx('SayOn83xo', ", on {}", esc(c.site.name)) : ''), c.teams && c.teams.length ? whoList(c.teams.map(pmsAt)) : Hx('SayATeam1lju', "a team")) + '</p>'
         + (pmsBrought(c) || '<p class="hint">' + Hx('SayNothingHasBeenBroughtInThroughItYet8f6f', "Nothing has been brought in through it yet.") + '</p>')
       : meta
       // made before a company was asked for: it is chosen here, and nothing is previewed or brought in before it is
@@ -113,16 +112,16 @@
           ? Hx('SayApprovedAnAdministratorApprovedTheConnectorF5g85', "Approved: an administrator approved the connector for {}, and it is being built. This connection starts working by itself once it is. What you entered is kept on the ledger as private values.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))))
           : c.decided === 'declined' ? Hx('SayDeclinedAnAdministratorDeclinedTheConnectorF8r5d', "Declined: an administrator declined the connector for {}. This connection reads nothing. Asking for {} again starts a new review.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))), (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))))
           : Hx('SayInitiatingTheConnectorForIsNotBuiltYetAnAdmi4b8d', "Initiating: the connector for {} is not built yet. An administrator was emailed and given a task to approve or decline it; once approved it is built, and this connection then starts working by itself. What you entered is kept on the ledger as private values and was not tried with {}.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))), (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))))) + '</span></p>'
-        : pmsTeams(c) + pmsCfLine(c) + pmsElements(c) + pmsUses(c, r)
+        : pmsCfLine(c) + pmsElements(c) + pmsUses(c, r)
         + (c.changes && (c.changes.waiting || c.changes.refused) ? '<p class="pmsev"><span>' + pic('PMSChanges', 'right-left') + ' ' + Hx('SayChangedHereWaitingToBeSentNotTaken0565', "Changed here: {} waiting to be sent, {} not taken.", String(c.changes.waiting), String(c.changes.refused)) + '</span></p>' : '')
         + (c.lines ? pmsLines(c) : '')
         // an app signed in to at its maker: when its maker stops taking the sign-in, it is signed in to again from here
         + (c.signs && !c.signin ? '<p class="pmsev">' + icon('right-to-bracket') + '<span class="dim">' + Hx('SaySignedInAtAs92dr', "Signed in at {} as {}.", esc(c.pms ? c.pms.name : ''), esc(c.account || '')) + ' <button type="button" class="u" data-pmssignin="' + h + '">' + Hx('SaySignInAgain', "Sign in again") + '</button></span></p>' : '')
         // what is being brought in for the first time is shown as it goes; a reading the clock started is not
         + '<div class="pmsr" id="pmsr-' + esc(key) + '" aria-live="polite">' + (c.run && c.run.how !== 'sync' && (c.run.state === 'running' || Date.now() - new Date(c.run.finished || 0).getTime() < 9e5) ? (pmsKept.has(key) ? pmsHtml(c.handle, pmsKept.get(key)) : pmsRunLine(c.run, c.handle)) : '') + '</div>');
-    return '<article class="pmsc' + (open ? ' open' : '') + '" ' + (shared ? 'data-pmsshared' : 'data-pmsconn') + '="' + h + '" data-pmskey="' + esc(key) + '"><div class="pmsl">'
+    return '<article class="pmsc' + (open ? ' open' : '') + '" ' + (shared ? 'data-pmsshared' : 'data-pmsconn') + '="' + h + '" data-pmskey="' + esc(key) + '"><div class="pmsl pmslt">'
       + '<span class="pmsnm"><a class="pmsln" href="/@' + h + '" data-glance="@' + h + '"><span class="pmsci">' + coverIcon(c.cover, 'link') + '</span><b>' + esc(c.name) + '</b></a><span class="pmsls">' + esc(c.pms ? c.pms.name : '') + '</span></span>'
-      + '<span class="pmsst" data-pmsstate>' + pmsMark(c, undefined, shared) + '</span><span class="pmswhen">' + pmsWhen(c) + '</span>'
+      + '<span class="pmsst" data-pmsstate>' + pmsMark(c, undefined, shared) + '</span>' + pmsTeams(c, shared) + '<span class="pmswhen">' + pmsWhen(c) + '</span>'
       + '<span class="pmsb"><button type="button" class="pmsib pmstg" data-pmswide="' + h + '" aria-expanded="' + (open ? 'true' : 'false') + '"' + pmsTip(Hx('SayDetails', "Details")) + '>' + icon('chevron-down') + '</button></span></div>'
       + '<div class="pmsd"' + (open ? '' : ' hidden') + '>' + (acts ? '<p class="pmsacts">' + acts + '</p>' : '') + details + '</div></article>';
   };

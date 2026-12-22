@@ -4733,9 +4733,9 @@ async function paypalRefused(site, text) {
 const invoices = require('./apps/43758')({ q, pool, admins: ADMINS, connFor: paypalFor, clientFor: id => pms.clientFor(id), emailOf: id => contactOf(Number(id), EMAIL), log: m => console.log(m) });
 pms.onHome(async (me, conn, on) => {
   const app = conn && conn.pms && conn.pms.adapter ? conn.pms.adapter.born : '';
-  if (!Object.values(uses.USES).includes(app)) return;
+  if (!Object.values(uses.USES).includes(app)) return false;
   const now = await uses.of(app, HOME.id).catch(() => null), using = !!(now && now.own && now.conn && now.conn.id === conn.id);
-  if (on === using) return;
+  if (on === undefined || on === using) return using;
   await uses.set(HOME, me, { connection: conn.handle, on });
 });
 // Where files are kept: the bucket of the AWS connection the home site uses, read at the start, then every minute and
