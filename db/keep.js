@@ -16,17 +16,19 @@ function parts(text = fs.readFileSync(SCHEMA, 'utf8')) {
 }
 /** @param {any} pool @param {(line: string) => void} [log] @returns {Promise<{ functions: string[], indexes: string[] }>} what was set and what was made */
 async function keep(pool, log = () => {}) {
-  const q = async (/** @type {string} */ sql) => (await pool.query(sql)).rows, want = parts(), done = { functions: /** @type {string[]} */ ([]), indexes: /** @type {string[]} */ ([]) };
-  const now = new Map((await q(`SELECT p.proname AS name, p.prosrc AS body FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'mench'`)).map((/** @type {any} */ r) => [r.name, r.body]));
-  // (mench.words is made where it is missing and never set again: two indexes are made of it, and would no longer be right)
-  for (const f of want.functions) if (f.name === 'words' ? !now.has('words') : now.get(f.name) !== f.body) { await q(f.sql); done.functions.push(f.name); }
-  if (done.functions.length) log('the database\'s own functions are as db/schema.sql has them: ' + done.functions.join(', ') + ' set again');
-  // one after the other, and nothing else makes an index meanwhile: two made at once on one table wait for each other for good
-  const held = new Map((await q(`SELECT c.relname AS name, i.indisvalid AS whole FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mench'`)).map((/** @type {any} */ r) => [r.name, r.whole]));
-  for (const i of want.indexes) if (!held.get(i.name)) try {
-    if (held.has(i.name)) await q('DROP INDEX CONCURRENTLY IF EXISTS mench.' + i.name);      // one whose making was cut off: every write keeps it up, and no question reads it
-    await q(i.sql); done.indexes.push(i.name); log('the index ' + i.name + ' was made');
-  } catch (e) { log('the index ' + i.name + ' was not made: ' + String(e && /** @type {any} */ (e).message).slice(0, 200)); }
-  return done;
+  const client = await pool.connect(), q = async (/** @type {string} */ sql) => (await client.query(sql)).rows, want = parts(), done = { functions: /** @type {string[]} */ ([]), indexes: /** @type {string[]} */ ([]) };
+  try {
+    if (!(await q('SELECT pg_try_advisory_lock(64168) AS mine'))[0].mine) return done;      // another server is at it: two that make one index stop each other
+    const now = new Map((await q(`SELECT p.proname AS name, p.prosrc AS body FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'mench'`)).map((/** @type {any} */ r) => [r.name, r.body]));
+    // (mench.words is made where it is missing and never set again: two indexes are made of it, and would no longer be right)
+    for (const f of want.functions) if (f.name === 'words' ? !now.has('words') : now.get(f.name) !== f.body) { await q(f.sql); done.functions.push(f.name); }
+    if (done.functions.length) log('the database\'s own functions are as db/schema.sql has them: ' + done.functions.join(', ') + ' set again');
+    const held = new Map((await q(`SELECT c.relname AS name, i.indisvalid AS whole FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mench'`)).map((/** @type {any} */ r) => [r.name, r.whole]));
+    for (const i of want.indexes) if (!held.get(i.name)) try {
+      if (held.has(i.name)) await q('DROP INDEX CONCURRENTLY IF EXISTS mench.' + i.name);      // one whose making was cut off: every write keeps it up, and no question reads it
+      await q(i.sql); done.indexes.push(i.name); log('the index ' + i.name + ' was made');
+    } catch (e) { log('the index ' + i.name + ' was not made: ' + String(e && /** @type {any} */ (e).message).slice(0, 200)); }
+    return done;
+  } finally { await q('SELECT pg_advisory_unlock(64168)').catch(() => {}); client.release(); }
 }
 module.exports = { keep, parts };

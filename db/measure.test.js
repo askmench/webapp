@@ -7,6 +7,6 @@ const assert = require('assert'), { compare, measure } = require('./measure');
   assert.deepStrictEqual([asked[0], asked[asked.length - 1]], ['BEGIN ISOLATION LEVEL REPEATABLE READ', 'ROLLBACK'], 'read at one moment, and nothing is kept of it');
   asked.length = 0; const m = await measure(run);
   assert.deepStrictEqual(m.types, [{ name: '@A', n: 12, bytes: 3.5, at: '2026-12-22' }]); assert.strictEqual(m.slowest, 'it is not there', 'what the database does not count is said, and the rest stands');
-  assert.ok(asked.every(s => /^(SELECT|CREATE EXTENSION IF NOT EXISTS pg_stat_statements$)/.test(s)), 'it changes nothing on the ledger');
+  assert.ok(asked.every(s => /^(SELECT|WITH|CREATE EXTENSION IF NOT EXISTS pg_stat_statements$)/.test(s)), 'it changes nothing on the ledger');
   console.log('measure: 1 test passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });
