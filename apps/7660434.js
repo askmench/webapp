@@ -182,6 +182,25 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   }
   const total = async (site, me) => { const d = await mine(site, me, { n: 1 }); return d.tabs[0].n; };
 
+  // Drive's Agreements folder (Shervin, 22 December 2026, 1:22 pm: "Count agreements not signed yet, in Drive ... holds only
+  // the finished ones today. Yes, do it"): every agreement the member wrote, every one they signed, and every one that names
+  // them and still waits for their signature, each with how it stands for them. An agreement they wrote waits until somebody
+  // signed it; one of somebody else's, until they did. → { n, own, rows }: `own` of them are notes of theirs, which Drive
+  // counts among their notes too.
+  async function folder(me, { from = 0, most = 0 } = {}) {
+    const k = await known(); if (!k.form || !me) return { n: 0, own: 0, rows: [] };
+    const OWN_SIGN = `EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $1 AND ${SIGNED})`;
+    const NAMES = `(EXISTS (SELECT 1 FROM mench.links a WHERE a.post_in = p.id AND a.user_in = $1 AND a.type = ANY('{${MENTION},${GRANT},27984,43513}'::bigint[]) AND a.user_out IS NULL AND a.post_out IS NULL) AND ((${IS_OPEN}) OR ${GRANTED('p', me.id)}))`;
+    const FROM = `FROM mench.posts p WHERE p.body IS NOT NULL AND p.id IN (SELECT s.post_in FROM mench.links s WHERE s.user_in = ${N(k.form)} AND s.type = ${MENTION} AND s.post_in IS NOT NULL AND s.post_out IS NULL) AND (p.creator = $1 OR ${OWN_SIGN} OR ${NAMES})`;
+    const [c] = await q(`SELECT count(*)::int AS n, count(*) FILTER (WHERE p.creator = $1)::int AS own ${FROM}`, [me.id, LIMITS]);
+    if (!most || !c.n) return { n: c.n, own: c.own, rows: [] };
+    const rows = await nameTitles(await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT time FROM mench.chains c WHERE c.id = p.id) AS at ${FROM} AND ($3::bigint = 0 OR p.id < $3) ORDER BY p.id DESC LIMIT $4`, [me.id, LIMITS, N(from) || 0, most]));
+    const ids = rows.map(r => r.id), sigs = await signaturesOf(ids), kept = drive() ? await drive().keptAt('agreements', ids, [me.id]).catch(() => new Map()) : new Map();
+    return { n: c.n, own: c.own, rows: rows.map(r => { const all = sigs.get(String(r.id)) || [], own = N(r.creator) === me.id, mineToo = all.some(s => s.uid === String(me.id));
+      return { id: String(r.id), hashtag: r.hashtag, title: r.title || '#' + r.hashtag, at: r.at, own, signatures: own ? all.length : undefined,
+        state: kept.has(r.id + ':' + me.id) ? 'whole' : mineToo ? 'signed' : own && all.length ? 'collected' : 'waiting' }; }) };
+  }
+
   // Where a member stands in one agreement: signed, and gone through to its end or not, with the way they went.
   async function standing(site, member, tag) {
     const walk = await walkOf(site, tag, { id: N(member) }).catch(() => null);
@@ -251,6 +270,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     });
   }
 
-  return { SPEC, BORN, known, reread, formId, compose, parse, at, mine, total, remove, signaturesOf, standing, settle, one, Refuse };
+  return { SPEC, BORN, known, reread, formId, compose, parse, at, mine, total, folder, remove, signaturesOf, standing, settle, one, Refuse };
 };
 Object.assign(module.exports, { SPEC, BORN, compose, parse, isSigned, wayOf, SHEET, NAME_MOST, DRAWN_MOST });

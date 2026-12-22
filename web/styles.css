@@ -1670,7 +1670,7 @@ dialog.sheet .col .btn { height: auto; padding: 10px 14px; white-space: normal; 
 
 /* a task in its window: its fields, its words, its steps, its comments and its history */
 dialog.wr.tdlg { width: min(760px, calc(100vw - 16px)); }
-.tdlg form, .tmdlg form { padding: 0; }      /* a window's own forms sit in its body, not in a frame of their own */
+.tdlg form:not(.tans), .tmdlg form { padding: 0; }      /* a window's own forms sit in its body, not in a frame of their own; what a step asks has one */
 .tdlg .wrhead h2 > svg, .tdlg .wrhead h2 > i { flex: none; }
 .tbody { padding: 6px 20px 22px; }
 .tload { padding: 28px 20px; margin: 0; }
@@ -3986,6 +3986,7 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .tmpanel .tmdue { display: flex; gap: 8px; } .tmpanel .tmdue .field { min-width: 0; }
 .tmpanel .tmws { position: static; display: block; min-width: 0; padding: 0; border: 0; box-shadow: none; background: none; }
 .tmpanel .tmws button > :last-child:not(span) { margin-left: auto; color: var(--green); }
+.tmws small{margin-left:8px;font-size:12px;color:var(--dim)}.tmws button:disabled{cursor:default;opacity:.6}
 .tmpanel .tpl small.dim { flex: none; font-size: 12px; white-space: nowrap; }
 .tmpanel .tcalb { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 body:has(#tmass:not([hidden])) .toast { bottom: 84px; }
@@ -4758,7 +4759,7 @@ dialog.chdlg { white-space: normal; }
 .tstep.tck.can { cursor: pointer; }
 /* A step that asks something, answered in the checklist (14 December 2026): its photos, its choices with the words a choice
    asks for, and Send; once sent, who answered and the way to the comment that holds it */
-.tans { flex-basis: 100%; display: grid; gap: 10px; margin: 8px 0 4px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card, transparent); cursor: default; }
+.tans, .dlg.tdlg form.tans { flex-basis: 100%; display: grid; gap: 10px; margin: 8px 0 4px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card, transparent); cursor: default; }
 .tansfiles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tansfiles .btn { cursor: pointer; }
 .tansthumbs { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
@@ -4771,6 +4772,7 @@ dialog.chdlg { white-space: normal; }
 .tansdet { margin: -2px 0 4px 26px; width: calc(100% - 26px); }
 .tansfoot { display: flex; align-items: center; gap: 10px; }
 .tansfoot .err:empty { display: none; }
+.tansfoot .err.soon { color: var(--muted); }
 .tansd { flex-basis: 100%; margin: 4px 0 0; font-size: 14px; color: var(--muted); }
 .tansd svg.ic, .tansd i { color: var(--green, #15803d); }
 .tstep.tck.can:hover { background: var(--hover); }

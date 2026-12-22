@@ -356,7 +356,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   async function userRemoval(run, u, me) {
     const [c] = await run(`SELECT (SELECT count(*) FROM mench.links WHERE user_in = $1 OR user_out = $1) AS links, (SELECT count(*) FROM mench.posts WHERE creator = $1) AS posts,
         EXISTS (SELECT 1 FROM mench.links d WHERE d.user_in = $2 AND d.user_out = $1 AND d.value ~ '[.]') AS site,
-        EXISTS (SELECT 1 FROM mench.links t WHERE t.type = $1) OR $1 = ANY($3::bigint[]) AS typing`, [u.id, DOMAINS, [USER, POST, VOID]]);
+        EXISTS (SELECT 1 FROM mench.chains t JOIN mench.links l ON l.id = t.id WHERE t.type = $1) OR $1 = ANY($3::bigint[]) AS typing`, [u.id, DOMAINS, [USER, POST, VOID]]);
     const links = N(c.links), posts = N(c.posts);
     const mine = await removerOf(run, u, me);
     if (mine === null) throw new Refuse(Sx('SayOnlyAnAdministratorCanRemoveAUserSomebodyEls33au', "Only an administrator can remove a user somebody else made"));

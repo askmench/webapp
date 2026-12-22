@@ -4,11 +4,11 @@
      their groups ... to a specific due date, or to remove a due date ... or archive them all").
 
      The check of a row (taskRow) puts the task in tk.sel, and the bar at the foot of the list says how many are chosen and
-     what can be done with them: a due date set or removed, people put on them or taken off, the team they are in set or
-     removed, and all of them archived (in Archived: brought back). Shift with a press chooses every row between two.
+     what can be done with them: their status set (22 December 2026), a due date set or removed, people put on them or
+     taken off, the team they are in set or removed, and all of them archived (in Archived: brought back). Shift with a press chooses every row between two.
 
      Nothing here is a new way to change a task. Each chosen task is changed by the same request its own row sends
-     (/api/tasks/edit, /api/tasks/archive), one after the other, so every rule of who may change what holds for each task
+     (/api/tasks/state, /api/tasks/edit, /api/tasks/archive), one after the other, so every rule of who may change what holds for each task
      by itself: a task the member may not change is left as it was and counted, and the others are changed. Taking
      something off many tasks at once is confirmed in a second step. */
   const massTasks = () => (tk.data ? tk.data.tasks : []).filter(t => tk.sel.has(t.hashtag));
@@ -33,7 +33,7 @@
     massGroups();
     if (!count) { m.panel = ''; m.found = null; bar.hidden = true; bar.innerHTML = ''; return; }
     const shelf = tk.view === 'archived', off = m.busy ? ' disabled' : '';
-    const btn = (key, ic, label) => '<button type="button" class="tmb" data-tmass="' + key + '"' + (['due', 'people', 'workspace'].includes(key) ? ' aria-haspopup="dialog" aria-expanded="' + (m.panel === key) + '"' : '') + ' aria-label="' + esc(label) + '" title="' + esc(label) + '"' + off + '>' + ic + '<span>' + esc(label) + '</span></button>';
+    const btn = (key, ic, label) => '<button type="button" class="tmb" data-tmass="' + key + '"' + (['state', 'due', 'people', 'workspace'].includes(key) ? ' aria-haspopup="dialog" aria-expanded="' + (m.panel === key) + '"' : '') + ' aria-label="' + esc(label) + '" title="' + esc(label) + '"' + off + '>' + ic + '<span>' + esc(label) + '</span></button>';
     bar.hidden = false;
     bar.innerHTML = '<div class="tmpanel" data-tmpanel role="dialog"' + (m.panel && !m.busy ? '' : ' hidden') + '></div>'
       + '<div class="tmbar" role="toolbar" aria-label="' + esc(W('TasksSelected')) + '">'
@@ -43,10 +43,18 @@
       + '<button type="button" class="tmb tmx" data-tmassclear aria-label="' + Hx('SayClearTheSelection', "Clear the selection") + '" title="' + Hx('SayClearTheSelection', "Clear the selection") + '"' + off + '>' + (icon('times') || '×') + '</button></div>';
     if (m.panel && !m.busy) massPanel();
   }
-  // what one of the three fields offers, above the bar
+  // what one of the fields offers, above the bar
   function massPanel() {
     const el = document.querySelector('#tmass [data-tmpanel]'), m = tk.mass, list = massTasks(); if (!el) return;
     const x = icon('times') || '×', plus = icon('plus') || '+', tick = icon('check') || '✓';
+    // the four statuses. Working starts its member's clock, and one clock runs at a time: it is set from a task's own line
+    if (m.panel === 'state') {
+      const now = new Set(list.map(t => t.state)), only = now.size === 1 ? [...now][0] : '';
+      el.setAttribute('aria-label', W('TaskStatus'));
+      el.innerHTML = '<p class="tpoph">' + esc(W('TaskStatus')) + '</p><div class="tmws ddmenu">' + inOrder('TaskStatus', T_STATES).map(s => '<button type="button" role="menuitemradio" aria-checked="' + (s === only) + '" data-tmstate="' + esc(s) + '"' + (s === 'Working' ? ' disabled' : '') + '>'
+        + stateIcon(s) + '<span>' + esc(W(s)) + (s === 'Working' ? '<small>' + Hx('SayOneAtATimeFromItsOwnLine6am3', "one at a time, from its own line") + '</small>' : '') + '</span>' + (s === only ? tick : '') + '</button>').join('') + '</div>';
+      return;
+    }
     if (m.panel === 'due') {
       const had = list.filter(t => t.due).length;
       el.setAttribute('aria-label', W('DueDate'));
@@ -99,7 +107,7 @@
     for (const [i, body] of jobs.entries()) {
       m.busy = Tx('SayChangingOf1wih', "Changing {} of {}…", i + 1, jobs.length); massSync();
       const r = await post(url || '/api/tasks/edit', body).catch(() => null);
-      if (r && r.ok) ok++; else no((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+      if (r && r.ok) ok++; else no((r && (r.error || (r.open && leftSay(r.open)))) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
       if (route()[0] !== 'tasks') break;      // they left Tasks: what was changed stays changed, the rest is left
     }
     m.busy = '';
@@ -111,6 +119,9 @@
   const massHas = (t, h) => t.people.some(u => u.handle.toLowerCase() === String(h).toLowerCase());
   async function massDo(what, arg) {
     const list = massTasks(), m = tk.mass, k = list.length;
+    if (what === 'state') { const called = arg === 'Cancelled' ? list.filter(t => t.state !== arg).length : 0;      // called off: asked once more, as whatever takes something back is
+      if (called > 1 && !(await sure(Tx('SaySetTasksTo1zu4', "Set {} tasks to {}?", n(called), W('Cancelled')), W('Cancelled')))) return;
+      m.panel = ''; return massRun(t => t.state === arg ? null : { task: t.hashtag, state: arg }, '/api/tasks/state'); }
     if (what === 'due') { const el = document.querySelector('#tmass [data-tmpanel]'), d = el && el.querySelector('[data-tmdate]').value, h = el && el.querySelector('[data-tmtime]').value;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) return toast(Tx('SayChooseADayFirst', "Choose a day first"));
       const value = d + (/^\d{2}:\d{2}/.test(h || '') ? ' ' + h.slice(0, 5) : ''); m.panel = '';
@@ -147,7 +158,7 @@
     const bar = e.target.closest('#tmass'), m = tk.mass;
     if (!bar) { if (m.panel && !m.busy && !e.target.closest('dialog')) { m.panel = ''; m.found = null; massSync(); } return; }
     if (m.busy) return;
-    const top = e.target.closest('[data-tmass]'), act1 = e.target.closest('[data-tmdo]'), ws = e.target.closest('[data-tmws]'), add = e.target.closest('[data-tmadd]'), rm = e.target.closest('[data-tmrm]');
+    const top = e.target.closest('[data-tmass]'), act1 = e.target.closest('[data-tmdo]'), ws = e.target.closest('[data-tmws]'), state = e.target.closest('[data-tmstate]'), add = e.target.closest('[data-tmadd]'), rm = e.target.closest('[data-tmrm]');
     if (e.target.closest('[data-tmassclear]')) { for (const li of document.querySelectorAll('.tmain .trow.sel')) massMark(li, false); tk.sel.clear(); return massSync(); }
     if (e.target.closest('[data-tmassall]')) { for (const li of massRows()) massMark(li, true); return massSync(); }
     if (top) { const key = top.dataset.tmass;
@@ -155,6 +166,7 @@
       m.panel = m.panel === key ? '' : key; m.found = null; m.date = ''; m.time = ''; massSync();
       const f = m.panel && document.querySelector('#tmass [data-tmpanel] input, #tmass [data-tmpanel] button'); if (f) f.focus({ preventScroll: true }); return; }
     if (act1) return massDo(act1.dataset.tmdo);
+    if (state) return massDo('state', state.dataset.tmstate);
     if (ws) return massDo('workspace', ws.dataset.tmws);
     if (add) return massDo('add', add.dataset.tmadd);
     if (rm) return massDo('rm', rm.dataset.tmrm);

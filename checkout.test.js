@@ -53,4 +53,13 @@ t('a title as the loop says, filled in', () => {
   assert.strictEqual(fillTitle(TITLE, { guest: 'Ada Lovelace', nickname: 'VASUIT R201-5658ELZ' }), 'Ada Lovelace Checkout Clean VASUIT R201-5658ELZ');
   assert.strictEqual(fillTitle('{guest_first_name} · {checkout_date} · {nope}', { guest: 'Ada Lovelace', day: '2026-12-22' }), 'Ada · Tue, Dec 22 · {nope}');
 });
+const { fillNames } = require('./checkout');
+t('the names a PMS leaves open in its instructions, filled in for this cleaning', () => {
+  const x = { guest: 'Ada Lovelace', nickname: 'VASUIT R201-5658ELZ', title: 'A suite & more', day: '2026-12-22', code: 'HM123ABC' };
+  assert.strictEqual(fillNames('Report: https://forms.example/a?i={confirmation_code}&p={listing_nickname}', x), 'Report: https://forms.example/a?i=HM123ABC&p=VASUIT%20R201-5658ELZ', 'as an address takes it');
+  assert.strictEqual(fillNames('For {{ guest_first_name }}, at {listing_nickname}', x), 'For Ada, at VASUIT R201-5658ELZ', 'in words, and with two braces');
+  assert.strictEqual(fillNames('Door {door_code}, {confirmation_code}', { ...x, code: '' }), 'Door {door_code}, {confirmation_code}', 'one it does not know, or has nothing for, stays as it was written');
+  assert.strictEqual(fillNames(fillNames('p={listing_nickname}', x), x), 'p=VASUIT R201-5658ELZ', 'filled once: a second time changes nothing');
+  assert.ok(!/@Ada/.test(fillNames('Hello {guest_name}', { ...x, guest: '@Ada' })), 'a name never becomes a reference');
+});
 console.log(passed + ' passed');

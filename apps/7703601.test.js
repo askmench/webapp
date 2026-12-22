@@ -65,9 +65,8 @@ const LIST = [{ h: 'Room201', t: 'VASUIT R201-5658ELZ', address: '5658 Elizabeth
 function app({ list = { rows: LIST, checkouts: true }, steps = shaped() } = {}) {
   const wrote = [];
   const pub = { Say, POST: 12273, publish: async (pool, q, o) => { wrote.push(o); return { hashtag: 'Order1' }; } };
-  const pms = { workspaces: async () => ({ list: [{ handle: 'Me', personal: true }, { handle: 'MENCH' }, { handle: 'SuperhostManagement' }, { handle: 'Empty' }] }),
-    project: async (me, h) => h === 'SuperhostManagement' ? { ok: true, project: { id: 500, handle: h, name: 'Superhost Management' }, runs: true, connections: [{ id: 10, kin: [11] }] }
-      : h === 'MENCH' ? { ok: true, project: { id: 502, handle: h, name: h }, connections: [{ id: 20 }] } : { ok: true, project: { id: 501, handle: h, name: h }, connections: [] } };
+  // (the teams of theirs that have connections, in one reading: apps/3900164.js, teamsConnected)
+  const pms = { teamsConnected: async () => [{ id: 500, handle: 'SuperhostManagement', name: 'Superhost Management', runs: true, connections: [{ id: 10, kin: [11] }] }, { id: 502, handle: 'MENCH', name: 'MENCH', connections: [{ id: 20 }] }] };
   const a = make({ q: async () => [], pool: {}, pub, pms, portfolio: { genieChoices: async (me, conns) => conns.includes(10) ? list : { rows: [] } }, born: {}, present: async r => r, marksOf: async () => new Map(), CARD: '', readForm: async () => ({ steps }) });
   return { a, wrote };
 }

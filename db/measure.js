@@ -1,0 +1,72 @@
+// @ts-check
+// Two readings of the whole ledger, for an administrator (GET /api/chains?compare=1 and ?measure=1). What Mench is: https://mench.com/about
+//
+//   compare   whether the three caches hold what the ledger alone says, row by row and count by count (mench.compare, db/schema.sql)
+//   measure   what the ledger weighs, how it grows, what is on it twice, which index is used and which questions are slow
+//
+// Each is asked on a connection of its own with no time limit, so no page waits for it, and changes nothing.
+'use strict';
+/** @typedef {(sql: string, args?: any[]) => Promise<any[]>} Run */
+const N = Number, numbers = (/** @type {any} */ r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) ? N(v) : v]));
+
+/** @param {Run} run */
+async function compare(run) {
+  await run('BEGIN ISOLATION LEVEL REPEATABLE READ');       // one moment of the ledger
+  try { return { rows: (await run('SELECT * FROM mench.compare()')).map(numbers), chains: N((await run('SELECT count(*) AS n FROM mench.chains'))[0].n) }; } finally { await run('ROLLBACK'); }
+}
+
+const HEAD = `(SELECT '@' || u.handle FROM mench.users u WHERE u.id = x.id) AS name`;
+const ASK = {
+  database: `SELECT pg_database_size(current_database()) AS bytes, d.blks_hit, d.blks_read, d.temp_files, d.temp_bytes, d.deadlocks, d.stats_reset, current_setting('shared_buffers') AS shared_buffers, current_setting('work_mem') AS work_mem, current_setting('server_version') AS version FROM pg_stat_database d WHERE d.datname = current_database()`,
+  tables: `SELECT c.relname AS name, c.reltuples::bigint AS rows, pg_total_relation_size(c.oid) - pg_indexes_size(c.oid) AS bytes, pg_indexes_size(c.oid) AS indexes, s.seq_scan, s.seq_tup_read, s.idx_scan, s.n_tup_ins, s.n_tup_upd, s.n_tup_del, s.n_dead_tup, s.last_autovacuum
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_stat_all_tables s ON s.relid = c.oid WHERE n.nspname = 'mench' AND c.relkind = 'r' ORDER BY 3 DESC`,
+  indexes: `SELECT s.indexrelname AS name, s.relname AS of, pg_relation_size(s.indexrelid) AS bytes, s.idx_scan AS used, s.last_idx_scan AS last FROM pg_stat_all_indexes s WHERE s.schemaname = 'mench' ORDER BY 3 DESC`,
+  days: `SELECT to_char(time, 'YYYY-MM-DD') AS day, count(*) AS chains, sum(octet_length(value)) AS bytes, count(*) FILTER (WHERE voids IS NOT NULL) AS voiding FROM mench.chains WHERE time > now() - interval '40 days' GROUP BY 1 ORDER BY 1`,
+  // by type: every chain, those of the last seven days, how much their values hold, and how many links of it stand
+  types: `SELECT x.id, ${HEAD}, x.chains, x.week, x.bytes, coalesce(l.n, 0) AS stand FROM (SELECT type AS id, count(*) AS chains, count(*) FILTER (WHERE time > now() - interval '7 days') AS week, sum(octet_length(value)) AS bytes FROM mench.chains GROUP BY 1) x
+      LEFT JOIN (SELECT type, count(*) AS n FROM mench.links GROUP BY 1) l ON l.type = x.id ORDER BY 3 DESC LIMIT 60`,
+  apps: `SELECT x.id, ${HEAD}, x.chains, x.week, x.bytes FROM (SELECT app AS id, count(*) AS chains, count(*) FILTER (WHERE time > now() - interval '7 days') AS week, sum(octet_length(value)) AS bytes FROM mench.chains GROUP BY 1) x ORDER BY 4 DESC LIMIT 40`,
+  creators: `SELECT count(*) AS creators, max(n) AS most FROM (SELECT creator, count(*) AS n FROM mench.chains GROUP BY 1) x`,
+  // what stands under the most sources: a kind (the sources placed under it) and a field (the sources that hold a value of it)
+  fields: `SELECT x.id, ${HEAD}, x.n, x.bytes, x.typed FROM (SELECT user_in AS id, count(*) AS n, sum(octet_length(value)) AS bytes, count(DISTINCT type) AS typed FROM mench.links WHERE user_in IS NOT NULL AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL GROUP BY 1) x ORDER BY 3 DESC LIMIT 130`,
+  named: `SELECT x.id, ${HEAD}, x.n, x.bytes FROM (SELECT user_in AS id, count(*) AS n, sum(octet_length(value)) AS bytes FROM mench.links WHERE user_in IS NOT NULL AND post_in IS NOT NULL GROUP BY 1) x ORDER BY 3 DESC LIMIT 50`,
+  // links that stand more than once, word for word; versions that say what the one they took the place of said; values held many times
+  twice: `SELECT x.id, ${HEAD}, x.n FROM (SELECT type AS id, sum(n - 1) AS n FROM (SELECT type, count(*) AS n FROM mench.links GROUP BY type, creator, user_in, user_out, post_in, post_out, num, value HAVING count(*) > 1) g GROUP BY 1) x ORDER BY 3 DESC LIMIT 25`,
+  same: `SELECT x.id, ${HEAD}, x.n FROM (SELECT c.type AS id, count(*) AS n FROM mench.chains c JOIN mench.chains o ON o.id = c.voids WHERE c.type = o.type AND (c.value, c.num, c.user_in, c.user_out, c.post_in, c.post_out) IS NOT DISTINCT FROM (o.value, o.num, coalesce(o.user_in, CASE WHEN o.type = 12274 THEN o.id END), o.user_out, coalesce(o.post_in, CASE WHEN o.type = 12273 THEN o.id END), o.post_out) GROUP BY 1) x ORDER BY 3 DESC LIMIT 25`,
+  // what the voids of the last seven days took away, and how often the same link was written anew beside it: a change written as two chains
+  taken: `SELECT x.id, ${HEAD}, (SELECT '@' || a.handle FROM mench.users a WHERE a.id = x.app) AS app, x.n, x.anew FROM (SELECT t.type AS id, v.app, count(*) AS n, count(*) FILTER (WHERE EXISTS (SELECT 1 FROM mench.chains n
+      WHERE n.id BETWEEN v.id - 300 AND v.id + 300 AND n.id <> t.id AND n.type = t.type AND (n.user_in, n.user_out, n.post_in, n.post_out) IS NOT DISTINCT FROM (t.user_in, t.user_out, t.post_in, t.post_out))) AS anew
+      FROM mench.chains v JOIN mench.chains t ON t.id = v.voids WHERE v.type = 44395 AND v.time > now() - interval '7 days' GROUP BY 1, 2) x ORDER BY 4 DESC LIMIT 25`,
+  // the fields whose values changed most in those seven days
+  changing: `SELECT x.id, ${HEAD}, x.n FROM (SELECT t.user_in AS id, count(*) AS n FROM mench.chains v JOIN mench.chains t ON t.id = v.voids WHERE v.time > now() - interval '7 days' AND t.user_in IS NOT NULL AND t.user_out IS NOT NULL AND t.type <> 12274 GROUP BY 1) x ORDER BY 3 DESC LIMIT 40`,
+  // how many links one thing takes: a source of a kind, by the links that name it; a note that names a source, by the links it holds
+  sources: `SELECT x.id, ${HEAD}, x.n, x.links, x.bytes FROM (SELECT k.user_in AS id, count(DISTINCT k.user_out) AS n, count(l.id) AS links, sum(octet_length(l.value)) AS bytes FROM mench.links k JOIN mench.links l ON l.user_out = k.user_out AND l.post_in IS NULL AND l.post_out IS NULL
+      WHERE k.type = 4230 AND k.user_in IN (SELECT id FROM mench.users WHERE lower(handle) IN ('reservations', 'guests', 'listings', 'apps', 'activeusers')) AND k.post_in IS NULL AND k.post_out IS NULL GROUP BY 1) x ORDER BY 3 DESC`,
+  notes: `SELECT x.id, ${HEAD}, x.n, x.links, x.kinds FROM (SELECT m.user_in AS id, count(DISTINCT m.post_in) AS n, count(l.id) AS links, (SELECT string_agg('@' || u.handle || ' ' || g.n, ', ' ORDER BY g.n DESC) FROM (SELECT type, count(*) AS n FROM (SELECT DISTINCT b.id, b.type FROM mench.links a JOIN mench.links b ON b.post_in = a.post_in WHERE a.user_in = m.user_in AND a.post_in > (SELECT max(id) FROM mench.posts) - 400000) d GROUP BY 1) g JOIN mench.users u ON u.id = g.type) AS kinds
+      FROM mench.links m JOIN mench.links l ON l.post_in = m.post_in WHERE m.user_in IN (SELECT id FROM mench.users WHERE lower(handle) IN ('pmsmessageat', 'conversations', 'guestreviews', 'todo')) AND m.post_in IS NOT NULL GROUP BY 1) x ORDER BY 3 DESC`,
+  values: `SELECT count(*) AS different, sum(n) AS held, sum(n * bytes) AS bytes, sum((n - 1) * bytes) AS again FROM (SELECT octet_length(value) AS bytes, count(*) AS n FROM mench.chains WHERE value IS NOT NULL GROUP BY md5(value), 1) x`,
+  // who uses Mench: the members (whoever keeps an email or a phone number here) who did or opened something, and who wrote a note, week by week
+  weeks: `WITH m AS (SELECT DISTINCT user_out AS id FROM mench.links WHERE user_in IN (3288, 4783) AND user_out IS NOT NULL)
+      SELECT to_char(date_trunc('week', c.time), 'YYYY-MM-DD') AS week, count(DISTINCT c.creator) AS members, count(DISTINCT c.creator) FILTER (WHERE c.type = 12273) AS writers, count(*) FILTER (WHERE c.type = 12273 AND c.post_in = c.id) AS notes, count(DISTINCT c.creator) FILTER (WHERE c.creator = c.user_out AND c.type = 14067) AS opened
+      FROM mench.chains c JOIN m ON m.id = c.creator WHERE c.time > now() - interval '3 years' GROUP BY 1 ORDER BY 1 DESC LIMIT 160`,
+  // the members who did most in the last thirty days, without a name: how many chains, on how many days, how many notes
+  busiest: `SELECT count(*) AS chains, count(DISTINCT c.time::date) AS days, count(*) FILTER (WHERE c.type = 12273 AND c.post_in = c.id) AS notes, count(DISTINCT c.app) AS apps FROM mench.chains c
+      WHERE c.time > now() - interval '30 days' AND EXISTS (SELECT 1 FROM mench.links e WHERE e.user_in IN (3288, 4783) AND e.user_out = c.creator) GROUP BY c.creator ORDER BY 2 DESC, 1 DESC LIMIT 40`,
+  // the answers of AI models, week by week, and how many members they were written for (the member an answer names with _@, else who wrote what it answers)
+  answers: `SELECT to_char(date_trunc('week', c.time), 'YYYY-MM-DD') AS week, count(DISTINCT t.post_in) AS answers, count(DISTINCT c.creator) AS models, count(DISTINCT coalesce((SELECT a.user_in FROM mench.links a WHERE a.post_in = t.post_in AND a.type = 3453361 LIMIT 1), (SELECT o.creator FROM mench.links r JOIN mench.posts o ON o.id = r.post_out WHERE r.post_in = t.post_in AND r.type = 31834 LIMIT 1))) AS members
+      FROM mench.links t JOIN mench.chains c ON c.id = t.post_in WHERE t.user_in IN (SELECT id FROM mench.users WHERE lower(handle) = 'inputtokens') AND t.post_in IS NOT NULL GROUP BY 1 ORDER BY 1 DESC LIMIT 20`,
+  versions: `SELECT CASE WHEN user_in IS NOT NULL THEN 'users' ELSE 'posts' END AS of, count(*) AS versions, count(DISTINCT coalesce(user_in, post_in)) AS nodes, sum(octet_length(value)) AS bytes FROM mench.chains WHERE num_nonnulls(user_in, user_out, post_in, post_out) = 1 GROUP BY 1`,
+};
+const SLOW = (/** @type {string} */ by) => `SELECT calls, round(mean_exec_time::numeric, 1) AS mean, round(max_exec_time::numeric) AS max, round(total_exec_time::numeric / 1000) AS seconds, rows, left(regexp_replace(query, '\\s+', ' ', 'g'), 420) AS asked
+  FROM pg_stat_statements s JOIN pg_database d ON d.oid = s.dbid WHERE d.datname = current_database() ORDER BY ${by} DESC LIMIT 25`;
+
+/** @param {Run} run */
+async function measure(run) {
+  const out = /** @type {any} */ ({}), try_ = async (/** @type {string} */ k, /** @type {string} */ sql) => { const t = Date.now(); try { out[k] = (await run(sql)).map(numbers); } catch (e) { out[k] = String(e && /** @type {any} */ (e).message).slice(0, 200); } (out.took = out.took || {})[k] = Date.now() - t; };
+  for (const [k, sql] of Object.entries(ASK)) await try_(k, sql);
+  // (the database counts its own questions where it was started with pg_stat_statements; the view on them is made once)
+  await run('CREATE EXTENSION IF NOT EXISTS pg_stat_statements').catch(() => {});
+  await try_('slowest', SLOW('mean_exec_time')); await try_('longest', SLOW('max_exec_time')); await try_('heaviest', SLOW('total_exec_time'));
+  return out;
+}
+module.exports = { compare, measure };

@@ -117,10 +117,9 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
   const Say = pub.Say;
   // the tree's first post: the post #SupplyOrderForm was born as, whatever it is named today
   async function rootId() {
-    const [r] = await q(`SELECT c.post_in AS id FROM mench.chains c WHERE c.type = $2 AND c.post_in IS NOT NULL AND c.user_in IS NULL AND c.user_out IS NULL AND c.post_out IS NULL
-        AND c.value IS NOT NULL AND lower(substr(split_part(c.value, E'\\n', 1), 2)) = $1 ORDER BY c.id LIMIT 1`, [ROOT.toLowerCase(), pub.POST]);
-    if (!r) return 0;
-    const [p] = await q(`SELECT id FROM mench.posts WHERE id = $1 AND body IS NOT NULL`, [r.id]);
+    const id = (await born.notesOf(q, [ROOT])).get(ROOT.toLowerCase());
+    if (!id) return 0;
+    const [p] = await q(`SELECT id FROM mench.posts WHERE id = $1 AND body IS NOT NULL`, [id]);
     return p ? N(p.id) : 0;
   }
   // the form, read from the ledger (kept for half a minute)
@@ -159,14 +158,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
 
   // the projects a member belongs to whose connections bring listings in: the ones an order can be for
   async function projectsOf(me) {
-    const all = await pms.workspaces(me), out = [];
-    const read = await Promise.all(all.list.filter(x => !x.personal).map(w => pms.project(me, w.handle).catch(() => null)));      // side by side: one after another took seconds
-    for (const p of read) {
-      if (!p || !p.ok || !(p.connections || []).length) continue;
+    const out = [];
+    for (const p of await pms.teamsConnected(me)) {
       const conns = [...new Set(p.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))];
       const has = await portfolio.genieChoices(me, conns);       // null while the listings are read: offered meanwhile
       if (has && !(has.rows || []).length) continue;            // a project whose connections bring no Genie property in (MENCH's: AWS, PayPal)
-      out.push({ id: N(p.project.id), handle: p.project.handle, name: p.project.name, cover: p.project.cover, runs: !!p.runs, conns });
+      out.push({ id: N(p.id), handle: p.handle, name: p.name, cover: p.cover, runs: !!p.runs, conns });
     }
     return out;
   }
@@ -276,8 +273,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
   // ledger stays as it is. As @Shervin, who gave the form's words.
   async function write(site) {
     if (await rootId()) return 0;
-    const [ever] = await q(`SELECT 1 FROM mench.chains c WHERE c.type = $2 AND c.post_in IS NOT NULL AND c.value IS NOT NULL AND lower(substr(split_part(c.value, E'\\n', 1), 2)) = $1 LIMIT 1`, [ROOT.toLowerCase(), pub.POST]);
-    if (ever) return 0;
+    if ((await born.notesOf(q, [ROOT])).size) return 0;
     const [named] = await q(`SELECT min(id) AS id FROM mench.users WHERE lower(handle) = 'shervin'`);
     const by = N(await born.idOf(q, 'Shervin').catch(() => 0)) || N(named && named.id);
     if (!by) return 0;

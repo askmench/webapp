@@ -15,7 +15,8 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
   '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon' };
 
 /* ---------- the database ---------- */
-let pool = null, slowPool = null, answerPool = null;
+let pool = null, pagePool = null, slowPool = null, answerPool = null;
+const reading = new (require('node:async_hooks').AsyncLocalStorage)();      // whether the work in hand answers a page that only reads (GET)
 if (process.env.DATABASE_URL) {
   const { Pool } = require('pg');
   const url = process.env.DATABASE_URL, ssl = /render\.com/.test(url) ? { rejectUnauthorized: false } : false;
@@ -27,6 +28,13 @@ if (process.env.DATABASE_URL) {
   // Everything this pool sends, itself or through a connection taken from it, carries the app the work in hand belongs to:
   // each mench.append leaves as mench.append_via(app, ...), so every chain says the app it was written through (applayer.js).
   applayer.track(pool);
+  // What a page reads goes through six connections of its own, and the database stops a question there after thirty seconds.
+  // Between 18 and 22 December 2026 one count of a member's notes ran for hours; eight of those held every connection there
+  // was, and mench.com answered nobody for nearly eight hours in all. What is written, and what works by itself, never waits
+  // for a page's question now, and no page waits longer than that for another's.
+  pagePool = new Pool({ connectionString: url, max: 6, ssl, options, statement_timeout: 30000, connectionTimeoutMillis: 30000 });
+  pagePool.on('error', e => console.error('database', e.message));
+  applayer.track(pagePool);
   // One page reads the ledger itself, the one large table, narrowed however its reader asks (see chains, below). It does so
   // through two connections of its own, each stopped by the database after five seconds, so it cannot slow the rest of the site.
   slowPool = new Pool({ connectionString: url, max: 2, ssl, options, statement_timeout: 5000, connectionTimeoutMillis: 8000 });
@@ -40,7 +48,17 @@ if (process.env.DATABASE_URL) {
   answerPool.on('error', e => console.error('database', e.message));
   applayer.track(answerPool);
 }
-const q = async (sql, args = []) => (await pool.query(sql, args)).rows;
+const q = async (sql, args = []) => { const at = Date.now(); try { return (await (pagePool && reading.getStore() ? pagePool : pool).query(sql, args)).rows; } finally { if (Date.now() - at > 3000) slow(sql, Date.now() - at); } };
+// A question that took more than three seconds is named in the log, so it is found there and not by whoever waits for it: the
+// question as the code asks it, never what it was asked about, and the same one once in ten minutes.
+const slowSaid = new Map();
+function slow(sql, ms) {
+  const line = String(sql).replace(/'[^']*'/g, "'…'").replace(/\d{4,}/g, '#').replace(/\s+/g, ' ').trim(), k = line.slice(0, 120);
+  if (Date.now() - (slowSaid.get(k) || 0) < 600000) return;
+  if (slowSaid.size > 500) slowSaid.clear();
+  slowSaid.set(k, Date.now());
+  console.warn('[slow] ' + (ms / 1000).toFixed(1) + ' s: ' + line.slice(0, 260));
+}
 // Claims (claims.js): what this server is doing that no other may do meanwhile (a loop being run, a background job that is
 // one server's at a time). Each is a lock held on one connection this server keeps for that alone, so no page waits for
 // it, and every claim is free the moment the server stops: that is how a run its server left unfinished is known.
@@ -124,17 +142,26 @@ const GRANT = 3453361, NAMED = 27984;                         // NAMED: Includes
 // Who a limited post opens to, besides its author: a member it names with ;@ or _@, a member placed under a user it names
 // with ;@ (Includes Any), and a member placed under every user it names with :@ (Includes All). "Placed under" is an Include
 // link from the group to the member, which only the group's own side writes (an administrator), never a member's press.
-const ALL_OF = 43513, UNDER = 4230;
-// A user a post names may be a team with teams above and under it (apps/3900164.js; Shervin, 18 December 2026, 5:50 am: "they get
-// to access all the subteams ... a parent ... would contain all the members of all the subteams"): a note kept to a team
-// opens to whoever is placed in it, in a team under it, or in a team above it. Until the ledger holds @SubTeam, as before.
-const teamTree = () => require('./apps/3900164');
-const GRANTED = (alias, who) => { const w = typeof who === 'string' && who[0] === '$' ? who : Number(who) || 0, TT = teamTree(), sub = TT.teamTree.sub,
-  under = g => `(EXISTS (SELECT 1 FROM mench.links gm WHERE gm.type = ${UNDER} AND gm.user_in = ${g} AND gm.user_out = ${w} AND gm.post_in IS NULL AND gm.post_out IS NULL)`
-    + (sub ? ` OR EXISTS (SELECT 1 FROM (${TT.TEAMS_UP(g, sub)} UNION ${TT.TEAMS_DOWN(g, sub)}) tt(id) JOIN mench.links gt ON gt.user_in = tt.id AND gt.user_out = ${w} AND gt.type = ${UNDER} AND gt.post_in IS NULL AND gt.post_out IS NULL WHERE tt.id <> ${g})` : '') + ')';
+const ALL_OF = 43513;
+// A source a note names may be a team with teams above and under it (Shervin, 18 December 2026, 5:50 am: "they get to access all
+// the subteams ... a parent ... would contain all the members of all the subteams"): a note kept to a team opens to whoever is
+// placed in it, in a team under it, or in a team above it. Whom a reader stands with that way is teams.js, worked out once for
+// a question. No note names a visitor, so nothing is asked for one.
+const teams = require('./teams');
+const GRANTED = (alias, who) => { const w = typeof who === 'string' && who[0] === '$' ? who : Number(who) || 0; if (!w) return 'false';
+  const stands = teams.STANDS_WITH(w);
   return `EXISTS (SELECT 1 FROM mench.links gr WHERE gr.post_in = ${alias}.id AND gr.user_out IS NULL AND gr.post_out IS NULL AND (
-    (gr.type IN (${GRANT}, ${NAMED}) AND gr.user_in = ${w}) OR (gr.type = ${NAMED} AND ${under('gr.user_in')})
-    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.post_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.user_out IS NULL AND ga.post_out IS NULL AND ga.user_in <> ${w} AND NOT ${under('ga.user_in')}))))`; };
+    (gr.type IN (${GRANT}, ${NAMED}) AND gr.user_in = ${w}) OR (gr.type = ${NAMED} AND gr.user_in IN ${stands})
+    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.post_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.user_out IS NULL AND ga.post_out IS NULL AND ga.user_in IS NOT NULL AND ga.user_in <> ${w} AND ga.user_in NOT IN ${stands}))))`; };
+
+// Who may see a file. A photo, a video or a voice note is a source of its own, and until 22 December 2026 every one of them
+// stood open to everyone: a photo sent in a private task or a message was listed under @Image and found by a search, signed in
+// or not. A file is read by whoever may open a note that shows it, by who sent it, and by an administrator. One that no note
+// shows is its sender's alone. SQL over a source named `a`; `mine` is the reader's id, 0 for a visitor.
+const FILE_SEEN = (a, mine) => { const w = Number(mine) || 0, lim = `'{${LIMITS.join(',')}}'::bigint[]`;
+  return `(coalesce(${a}.cover, '') !~ '^(https?:/)?/' OR ${a}.creator = ${w} OR NOT ${IS_FILE.replace(/\bu\.id\b/g, a + '.id')}
+    OR EXISTS (SELECT 1 FROM mench.links fs JOIN mench.posts p ON p.id = fs.post_in WHERE fs.user_in = ${a}.id AND fs.user_out IS NULL AND fs.post_out IS NULL AND (${OPEN.replace('$L', lim)}${w ? ` OR p.creator = ${w} OR ${GRANTED('p', w)}` : ''})))`; };
+const fileShut = async (id, me) => !(me && isAdmin(me)) && !(await q(`SELECT 1 FROM mench.users u WHERE u.id = $1 AND ${FILE_SEEN('u', me ? me.id : 0)}`, [id])).length;      // a file this reader may not see
 
 /* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
 // Two of them, both read in one question, once a second at the most (pulse.js). The first, pulse(), moves with every
@@ -1863,11 +1890,12 @@ const SAYS = { want: null, ids: new Map(), under: [], key: null, said: {} };
 // The users of the site's own texts are kept out of what people search and choose from: a search for "task" is for the
 // task app and for people, not for forty sentences that mention a task. They are found when what is typed asks for them
 // by their own handles (@Say…, @Words…), and they stay open at their addresses, under @Words, and behind Alt and a click.
-const quietUsers = (alias, typed, admin = false) => (!SAYS.under.length || /^@?\s*(say|words)/i.test(String(typed || '').trim()) ? ''
+const quietUsers = (alias, typed, admin = false, mine = 0) => (!SAYS.under.length || /^@?\s*(say|words)/i.test(String(typed || '').trim()) ? ''
   : ` AND NOT EXISTS (SELECT 1 FROM mench.links wl WHERE wl.user_out = ${alias}.id AND wl.user_in IN (${SAYS.under.join(',')}))`)
   // The entries of the menus the same (menus.js: a tab, a column, a state, each a source of its own): kept out of what a note
   // references and of a member's search, and found by whoever changes them: an administrator's search, or a menu's own handle
-  + (admin || !MENU_ENTRIES.ids.length || MENU_ENTRIES.asked(typed) ? '' : ` AND NOT (${alias}.id = ANY('{${MENU_ENTRIES.ids.join(',')}}'::bigint[]))`);
+  + (admin || !MENU_ENTRIES.ids.length || MENU_ENTRIES.asked(typed) ? '' : ` AND NOT (${alias}.id = ANY('{${MENU_ENTRIES.ids.join(',')}}'::bigint[]))`)
+  + (admin ? '' : ` AND ${FILE_SEEN(alias, mine)}`);      // and the photos of notes this reader may not open
 const MENU_ENTRIES = { ids: [], asked: typed => { const t = String(typed || '').trim().replace(/^@/, '').toLowerCase(); return t.length > 4 && menuTrees.TREES.some(x => t.startsWith(x.root.handle.toLowerCase())); } };
 async function menuEntriesFound() { const ids = await born.idsOf(q, menuTrees.entries()); MENU_ENTRIES.ids = [...new Set(Object.values(ids).map(Number).filter(Boolean))]; }
 const saySources = () => wording.sources(__dirname);       // the page, then every source of the server
@@ -2508,18 +2536,18 @@ function servedFor(sid) {
   searchServed.set(id, made);
   return { sid: id, ...made };
 }
-// Whether the three caches hold what the ledger alone says (mench.compare, db/schema.sql), for an administrator: read at one
-// moment of the ledger on a connection of its own, so nobody waits for it; the answer is kept until it is asked for again
-const compared = { at: null, took: 0, rows: null, busy: null, error: '' };
-function caches(again = false) {
-  if (!compared.busy && (again || !compared.rows)) compared.busy = (async () => {
+// Two readings of the whole ledger, for an administrator (db/measure.js): `compare` and `measure`. Made on a connection of
+// its own with no time limit; what it said is kept until it is asked for again.
+const measures = require('./db/measure'), measured = {};
+function measureOf(name, again = false) {
+  const m = measured[name] || (measured[name] = { at: null, took: 0, said: null, busy: null, error: '' });
+  if (!m.busy && (again || !m.said)) m.busy = (async () => {
     const t = Date.now(), client = await pool.connect();
-    try { await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ'); await client.query('SET LOCAL statement_timeout = 0');
-      const r = await client.query('SELECT * FROM mench.compare()'), [c] = (await client.query('SELECT count(*) AS n FROM mench.chains')).rows;
-      Object.assign(compared, { at: new Date().toISOString(), took: Date.now() - t, chains: Number(c.n), error: '', rows: r.rows.map(x => ({ cache: x.cache, held: Number(x.held), same: Number(x.same), lacks: Number(x.lacks), extra: Number(x.extra), differ: Number(x.differ) })) });
-      console.log('[ledger] the caches against the ledger alone, ' + compared.chains + ' chains in ' + Math.round(compared.took / 100) / 10 + ' s: ' + compared.rows.map(x => x.cache + ' ' + x.same + ' of ' + x.held + ' the same' + (x.lacks || x.extra || x.differ ? ', ' + x.lacks + ' lacking, ' + x.extra + ' too many, ' + x.differ + ' different' : '')).join('; '));
-    } catch (e) { compared.error = quiet(e); } finally { await client.query('ROLLBACK').catch(() => {}); client.release(); compared.busy = null; } })();
-  return { reading: !!compared.busy, at: compared.at, took: compared.took, chains: compared.chains, rows: compared.rows, error: compared.error || undefined };
+    try { await client.query('SET statement_timeout = 0'); const said = await measures[name](async (sql, args) => (await client.query(sql, args)).rows);
+      Object.assign(m, { at: new Date().toISOString(), took: Date.now() - t, said, error: '' });
+      console.log('[ledger] ' + name + ' in ' + Math.round(m.took / 1000) + ' s' + (name === 'compare' ? ', ' + said.chains + ' chains: ' + said.rows.map(x => x.cache + ' ' + x.same + ' of ' + x.held + ' the same' + (x.lacks || x.extra || x.differ ? ', ' + x.lacks + ' lacking, ' + x.extra + ' too many, ' + x.differ + ' different' : '')).join('; ') : ''));
+    } catch (e) { m.error = quiet(e); } finally { await client.query('RESET statement_timeout').catch(() => {}); client.release(); m.busy = null; } })();
+  return { reading: !!m.busy, at: m.at, took: m.took, ...m.said, error: m.error || undefined };
 }
 const api = {
   async site(site) { return site; },
@@ -2548,7 +2576,7 @@ const api = {
   // A private value, and anything under the email and phone fields, is only ever reported as hidden, here as everywhere.
   async chains(site, me, arg) {
     if (!me || !isAdmin(me)) return { locked: true };
-    if (arg('compare')) return caches(arg('compare') === 'again');
+    for (const what of Object.keys(measures)) if (arg(what)) return measureOf(what, arg(what) === 'again');
     const N = Number, one = /^\d{1,18}$/, { words, perPage: PER } = await legend();
     const asked = k => String(arg(k) ?? '').replace(/\0/g, '').trim();       // what the address says for k, without the one byte the database cannot hold
     typeTree = await pub.types(q);
@@ -3246,11 +3274,13 @@ const api = {
     }
     const [u] = await q(`SELECT id, handle, name, cover, bio, creator FROM mench.users WHERE lower(handle) = lower($1)`, [handle]);
     if (!u) { const now = await formerly('@', handle); return now ? { moved: now } : null; }      // a handle it had before: the page goes on to the one it has now
+    if (/^(https?:\/)?\//.test(u.cover || '') && await fileShut(u.id, me)) return null;      // a photo or a video of a note this reader may not open
     typeTree = await pub.types(q);
     const own = !!me && me.id === Number(u.id), admin = !!me && isAdmin(me), every = own || admin, mine = me ? me.id : 0;
     const set = await legend(), PER = set.perPage, K = pub.KIND, kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id), HIDE = await hiddenTypes();
     const listed = async id => (await under(id)).map(x => x.id).filter(t => t !== social.TYPE.seenUser && t !== social.TYPE.listedUser);      // an impression is not a place under a user: View User and List User links stay out of who is above and under
     const IS_OPEN = OPEN.replace('$L', '$3'), SEEN = admin ? '$3::bigint[] IS NOT NULL' : `(${IS_OPEN} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`, ALL = '$2::bigint[] IS NOT NULL AND $3::bigint[] IS NOT NULL';
+    const FILES = a => every ? 'TRUE' : FILE_SEEN(a, mine);      // a list leaves out the files its reader may not see
     // a link is read only where the reader can open the posts on its ends: a post with a limit keeps its links to itself
     const MAY_POST = col => every ? 'TRUE' : `(${col} IS NULL OR EXISTS (SELECT 1 FROM mench.posts p WHERE p.id = ${col} AND ${SEEN}))`;
     // what the code knows how to list: who may see it, what it is made of ($1 the user, $2 the entry's types, $3 the types that limit a post), and its order
@@ -3259,10 +3289,10 @@ const api = {
       [K.ideas]: { shape: 'ideas', types: () => kindTypes('ideas'), from: `mench.links l WHERE l.creator = $1 AND l.type = ANY($2) AND l.post_in IS NOT NULL AND l.post_out IS NOT NULL AND $3::bigint[] IS NOT NULL AND ${MAY_POST('l.post_in')} AND ${MAY_POST('l.post_out')}`, at: 'l.id' },
       [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.type = ANY($2) AND l.user_out IS NULL AND ${every ? '$3::bigint[] IS NOT NULL' : SEEN}`, at: 'l.id' },
       [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l WHERE (l.creator = $1 OR l.user_in = $1 OR l.user_out = $1) AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${MAY_POST('l.post_in')} AND ${MAY_POST('l.post_out')}`, at: 'l.id' },
-      [LEDGER.users]: { shape: 'users', from: `mench.users x WHERE x.creator = $1 AND x.id <> $1 AND ${ALL}`, at: 'x.id' },
+      [LEDGER.users]: { shape: 'users', from: `mench.users x WHERE x.creator = $1 AND x.id <> $1 AND ${ALL} AND ${FILES('x')}`, at: 'x.id' },
       [LEDGER.followings]: { shape: 'up', some: [social.TYPE.follow], types: () => listed(LEDGER.followings), from: `mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.user_out = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
-      [LEDGER.followers]: { shape: 'down', some: [social.TYPE.follow], types: () => listed(LEDGER.followers), from: `mench.links l JOIN mench.users o ON o.id = l.user_out WHERE l.user_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
-      [K.follows]: { shape: 'between', types: () => kindTypes('follows'), from: `mench.links l JOIN mench.users o ON o.id = l.user_out JOIN mench.users i ON i.id = l.user_in WHERE l.creator = $1 AND l.type = ANY($2) AND l.user_in <> $1 AND l.user_out <> $1 AND $3::bigint[] IS NOT NULL`, at: 'l.id' } };
+      [LEDGER.followers]: { shape: 'down', some: [social.TYPE.follow], types: () => listed(LEDGER.followers), from: `mench.links l JOIN mench.users o ON o.id = l.user_out WHERE l.user_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, byNum: true },
+      [K.follows]: { shape: 'between', types: () => kindTypes('follows'), from: `mench.links l JOIN mench.users o ON o.id = l.user_out JOIN mench.users i ON i.id = l.user_in WHERE l.creator = $1 AND l.type = ANY($2) AND l.user_in <> $1 AND l.user_out <> $1 AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, at: 'l.id' } };
     // Every entry is open to everyone, with the types the ledger hides (@HiddenTransaction) left out: the member and
     // administrators read those too. A value on a link stays the member's and administrators', since it may be personal.
     // (the users a list is made of are joined before a page is cut from it, so a link whose user is gone neither shortens a page nor ends the list early)
@@ -3274,7 +3304,7 @@ const api = {
     for (const e of menu) { const k = KNOWN[e.id]; e.types = k.types ? await k.types() : []; e.hidden = e.types.filter(t => HIDE.has(t)); if (!every) e.types = e.types.filter(t => !HIDE.has(t)); e.args = [u.id, e.types, LIMITS]; }
     const paging = /^(o?\d{1,18})$/.test(before || '');
     // how many each entry holds, remembered for a minute (and dropped when the ledger changes)
-    const memoKey = u.id + (admin ? 'a' : own ? 'o' : 'v');
+    const memoKey = u.id + (admin ? 'a' : own ? 'o' : 'v' + (mine || ''));      // (each reader's own: how many there are that this one may open)
     let counts = (profileCounts.get(memoKey) || {}).counts;
     if (!counts || Date.now() - profileCounts.get(memoKey).at > 60000) {
       counts = {};
@@ -3599,8 +3629,9 @@ const api = {
     if (!name) { const [t] = await q(`SELECT (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM mench.posts) AS posts`); out.totals = { users: Number(t.users), posts: Number(t.posts) }; return out; }
     const low = name.toLowerCase(), order = col => `ORDER BY (lower(${col}) = $1) DESC, (lower(${col}) LIKE $1 || '%') DESC, length(${col}), lower(${col}) LIMIT ${TOP}`;
     if (kind !== 'posts') {
-      const [{ n }] = await q(`SELECT count(*) AS n FROM mench.users u WHERE lower(u.handle) LIKE '%' || $1 || '%'`, [low]);
-      const rows = await q(`SELECT u.handle, u.name, u.cover, EXISTS (SELECT 1 FROM mench.links a WHERE a.type = ${pub.INCLUDE} AND a.user_in = ${WORDS.apps} AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL) AS app FROM mench.users u WHERE lower(u.handle) LIKE '%' || $1 || '%' ${order('u.handle')}`, [low]);
+      const FILES = admin ? '' : ' AND ' + FILE_SEEN('u', mine);
+      const [{ n }] = await q(`SELECT count(*) AS n FROM mench.users u WHERE lower(u.handle) LIKE '%' || $1 || '%'${FILES}`, [low]);
+      const rows = await q(`SELECT u.handle, u.name, u.cover, EXISTS (SELECT 1 FROM mench.links a WHERE a.type = ${pub.INCLUDE} AND a.user_in = ${WORDS.apps} AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL) AS app FROM mench.users u WHERE lower(u.handle) LIKE '%' || $1 || '%'${FILES} ${order('u.handle')}`, [low]);
       const list = rows.map(r => ({ handle: r.handle, name: r.name || r.handle, cover: r.cover || '', app: r.app || undefined }));
       out.users = { count: Number(n), taken: list.find(r => r.handle.toLowerCase() === low) || null, rows: list };
     }
@@ -3619,7 +3650,7 @@ const api = {
     const mine = me ? me.id : 0, admin = !!me && isAdmin(me);
     if (args.user) {
       const [u] = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE lower(handle) = lower($1)`, [String(args.user).replace(/^@/, '')]);
-      if (!u) return null;
+      if (!u || (/^(https?:\/)?\//.test(u.cover || '') && await fileShut(u.id, me))) return null;
       const bio = String(u.bio || '').trim();
       const groups = ((await api.user(site, u.handle, me, COUNTS_ONLY)) || { tabs: [] }).tabs.filter(t => t.count > 0).map(t => ({ key: t.key, name: t.name, cover: t.cover, count: t.count }));
       return { user: u.handle, name: u.name || u.handle, cover: u.cover || '', bio: bio.length > 280 ? bio.slice(0, 279).trimEnd() + '…' : bio, groups,
@@ -3721,9 +3752,10 @@ const api = {
   // names and the site's administrators read its words (administrators since 10 December 2026, when nothing on the ledger
   // was encrypted any more), and its hashtag is made at random. An AI that a member of the chat asked keeps the chat's limits,
   // so its answer is in the chat too.
-  async messageSql(me) {
+  // `among`: a question whose answers are the only posts asked about, so that not every message of a member is gathered to tell which of a few are one
+  async messageSql(me, among = '') {
     const versions = await aiVersionIds();
-    return { sql: `WITH mine AS (SELECT DISTINCT post_in AS id FROM mench.links WHERE type = ${NAMED} AND user_in = $1 AND post_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL),
+    return { sql: `WITH mine AS (SELECT DISTINCT post_in AS id FROM mench.links WHERE type = ${NAMED} AND user_in = $1 AND post_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL${among ? ` AND post_in IN (${among})` : ''}),
       sets AS (SELECT m.id, array_agg(DISTINCT x.user_in ORDER BY x.user_in) AS who FROM mine m JOIN mench.links x ON x.post_in = m.id AND x.type = ${NAMED} AND x.user_in IS NOT NULL AND x.user_out IS NULL AND x.post_out IS NULL GROUP BY m.id),
       msgs AS (SELECT s.id, s.who FROM sets s JOIN mench.posts p ON p.id = s.id WHERE cardinality(s.who) >= 2 AND (p.creator = ANY(s.who) OR p.creator = ANY($2::bigint[]))
         AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.post_in = s.id AND o.type = ANY($3::bigint[])))`, args: [me.id, versions, LIMITS.filter(t => t !== NAMED)] };
@@ -4071,7 +4103,7 @@ const api = {
     // Each query is let give its own number on the first page; on a later one, enough to fill that page whole and one more.
     // One that gave all it was let give may have more (capped): the page says more is there.
     const users = async (where, tier, order, limit, args, loose) => { const n = narrow('u', args.length + 1, loose), L = deep ? uFrom + nU + 1 : limit;
-      const rows = await q(`SELECT ${U}, ${tier} AS tier FROM mench.users u WHERE (${where})${n.sql}${quietUsers('u', raw, admin)} ORDER BY ${order} LIMIT ${L}`, [...args, ...n.args]);
+      const rows = await q(`SELECT ${U}, ${tier} AS tier FROM mench.users u WHERE (${where})${n.sql}${quietUsers('u', raw, admin, mine)} ORDER BY ${order} LIMIT ${L}`, [...args, ...n.args]);
       if (rows.length >= L) capped.u = true;
       return rows; };
     const posts = async (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60, loose = false) => { const n = narrow('p', 4 + args.length, loose), L = deep ? pFrom + nP + 1 : limit;
@@ -4134,7 +4166,7 @@ const api = {
       if (searching.fuzzy && !deep && !named.length && !phrases.length && !minus.length && out.users.length + out.posts.length < 3 && compact.length >= 4) {      // almost nothing: names spelled nearly the same
         const G = searching.trgm, NEAR = `OPERATOR(${G}.%)`;
         const [fu, fp] = await Promise.all([
-          noU ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.users u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietUsers('u', raw, admin)}
+          noU ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.users u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietUsers('u', raw, admin, mine)}
             ORDER BY greatest(${G}.similarity(lower(u.handle), $1), ${G}.similarity(lower(coalesce(u.name, '')), $2)) DESC, u.id LIMIT 5`, [compact, s]),
           noP ? [] : posts(`lower(p.hashtag) ${NEAR} $4`, '20', [compact], `${G}.similarity(lower(p.hashtag), $4) DESC, p.id DESC`, 8)]);
         out.fuzzy = fu.length + fp.length > 0 && out.users.length + out.posts.length === 0;
@@ -4305,15 +4337,7 @@ async function importedNames(rows, me, admin = false) {
 async function prepareSearch() {
   const run = async (sql, what) => { try { await q(sql); return true; } catch (e) { console.error('[search] ' + what + ': ' + e.message); return false; } };
   const t0 = Date.now();
-  // the function is used inside indexes, so it is created once and never replaced
-  searching.ready = await run(`DO $do$ BEGIN IF to_regprocedure('mench.words(text)') IS NULL THEN
-      CREATE FUNCTION mench.words(name text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE AS
-      $f$ SELECT lower(regexp_replace(regexp_replace(regexp_replace(coalesce($1, ''), '([a-z0-9])([A-Z])', '\\1 \\2', 'g'), '([A-Z])([A-Z][a-z])', '\\1 \\2', 'g'), '([A-Za-z])([0-9])', '\\1 \\2', 'g')) $f$;
-    END IF; END $do$`, 'the words function')
-    && await run(`CREATE INDEX IF NOT EXISTS users_name_search ON mench.users USING gin (${DOC(U_NAME(''))})`, 'index on names of users')
-    && await run(`CREATE INDEX IF NOT EXISTS users_bio_search ON mench.users USING gin (${DOC(U_BIO(''))})`, 'index on bios')
-    && await run(`CREATE INDEX IF NOT EXISTS posts_name_search ON mench.posts USING gin (${DOC(P_NAME(''))})`, 'index on hashtags and titles')
-    && await run(`CREATE INDEX IF NOT EXISTS posts_text_search ON mench.posts USING gin (${DOC(P_TEXT(''))})`, 'index on the text of posts');
+  searching.ready = (await q(`SELECT bool_and(to_regclass('mench.' || i) IS NOT NULL) AS there FROM unnest('{users_name_search,users_bio_search,posts_name_search,posts_text_search}'::text[]) i`))[0].there;      // (db/schema.sql has them; db/keep.js makes what is missing)
   // names spelled nearly the same: an extension the database may or may not offer
   // (in the database's usual schema if this role may create there, otherwise beside the ledger)
   if (searching.ready) {
@@ -4334,17 +4358,7 @@ async function prepareSearch() {
 // whatever its reader asks. Type, creator, domain and time each have an index that ends with the chain id, so a list
 // narrowed by one of them is read from the index already in order, however rare or old its chains are. The four places
 // where a chain names a user or a post have a plain index each: those chains are gathered first and put in order after.
-// One more serves the order "longest values first". db/schema.sql creates the same indexes in a new database; a database
-// that is already running gets them here, once.
-const LEDGER_INDEXES = [
-  ['chains_type', '(type, id)'], ['chains_creator', '(creator, id)'], ['chains_domain', '(domain, id)'], ['chains_time', '(time, id)'],
-  ['chains_user_in', '(user_in) WHERE user_in IS NOT NULL'], ['chains_user_out', '(user_out) WHERE user_out IS NOT NULL'],
-  ['chains_post_in', '(post_in) WHERE post_in IS NOT NULL'], ['chains_post_out', '(post_out) WHERE post_out IS NOT NULL'],
-  ['chains_size', '(octet_length(value), id) WHERE value IS NOT NULL'],
-  // the chains written through an app, in order (the column is db/app.js's: until the ledger has it, this one waits)
-  ['chains_app', '(app, id) WHERE app <> 0'],
-  // the handle or hashtag each chain of a user or a post was written under, so an old name is found (see formerly)
-  ['chains_old_name', "(lower(left(split_part(value, E'\\n', 1), 130))) WHERE type IN (12273, 12274)"]];
+// One more serves the order "longest values first". They are in db/schema.sql.
 // A handle or a hashtag that changed keeps leading to its user or post (Shervin, 8 December): every chain that wrote the
 // user or the post is still on the ledger under the name it had then. The newest chain written under an old name says
 // whose it was; the answer is the name that user or post goes by today, or nothing if it is gone or nobody had it.
@@ -4363,7 +4377,6 @@ async function prepareLedger() {
   const t0 = Date.now(), made = [];
   const there = async name => (await q(`SELECT to_regclass($1) IS NOT NULL AS there`, ['mench.' + name]))[0].there;
   try {
-    for (const [name, on] of LEDGER_INDEXES) if (!(name === 'chains_app' && !applayer.isReady()) && !(await there(name))) { await q(`CREATE INDEX IF NOT EXISTS ${name} ON mench.chains ${on}`); made.push(name); }
     // the words inside values, found with the same extension that finds names spelled nearly the same. Its condition dates
     // from when some values were encrypted; it holds for every value now, and is kept so a ledger that has the index does not build it again
     if (searching.trgm && !(await there('chains_value_like'))) {
@@ -5154,7 +5167,7 @@ const health = require('./apps/3904955')({
   now: Date.now, started: STARTED, q, get state() { return state; }, keys: () => keys().catch(() => null), get: healthGet,
   // where the site key is read from: the setting, a keyring table a ledger still holds, or made for this run alone
   keyKept: async () => (await q(`SELECT to_regclass('mench.keyring') IS NOT NULL AS there`))[0].there ? 'table' : process.env.MENCH_SITE_KEY ? 'setting' : 'run', limits: LIMITS,
-  room: () => ({ total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount, most: pool.options.max }),
+  room: () => ({ total: pagePool.totalCount, idle: pagePool.idleCount, waiting: pagePool.waitingCount, most: pagePool.options.max }),
   // the member keys still kept: they are deleted once nothing on the ledger is encrypted (db/unseal.js)
   sealedLeft: memberKeysLeft,
   privates: async () => { const f = await privateFields(); return { id: privateValues.id, fields: f.size }; },
@@ -5327,7 +5340,7 @@ function mayKeepData(id, kept = false, now = Date.now()) {      // kept: one was
   return log.length < 5;
 }
 // Drive (apps/5990204.js; Shervin, 12 December, 4:08 pm): a member's files and the sheets, documents and presentations they opened of a post
-const drive = require('./apps/5990204')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_KIND, TITLE, credentials: async me => (await vaultList(me)).total, data: (me, before, n) => myData.files(me, before, n), created: (me, before, n, only) => createdBy(me, before, n, { only, noFiles: true }), START: T.startUser, isAdmin: me => isAdmin(me), maySheet: async (me, p) => Number(p.creator) === me.id || isAdmin(me) || !!(await tasks.adminOf(me, p).catch(() => false)), log: m => console.log(m) });
+const drive = require('./apps/5990204')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_KIND, TITLE, credentials: async me => (await vaultList(me)).total, data: (me, before, n) => myData.files(me, before, n), agreements: (me, o) => agreements.folder(me, o), created: (me, before, n, only) => createdBy(me, before, n, { only, noFiles: true }), START: T.startUser, isAdmin: me => isAdmin(me), maySheet: async (me, p) => Number(p.creator) === me.id || isAdmin(me) || !!(await tasks.adminOf(me, p).catch(() => false)), log: m => console.log(m) });
 const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.user_out = u.id AND k.type = ${pub.INCLUDE} AND k.post_in IS NULL AND k.post_out IS NULL)`;
 const discover = require('./apps/44328')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart'), sign: () => agreements.formId(), signature: body => agreements.compose(body) });      // walking a tree: start, next, skip, choose; once, or once per start
 // the task manager: tasks are posts that reference @todo, their states links of the four types under @TaskStatus (apps/3897375.js)
@@ -5346,7 +5359,7 @@ async function usageOf(me, asked) {
       split: await ai.split(me, { from, to }).catch(() => ({ billed: [], askers: [] })) };
   } catch (e) { return { ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") }; }
 }
-const calendar = require('./apps/44349')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born });      // every date that bears on a member
+const calendar = require('./apps/44349')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpen: (...a) => tasks.mineOpen(...a) });      // every date that bears on a member
 const notify = require('./apps/3898351')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageUsers: (...a) => api.messageUsers(...a), members: () => members(), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // what others did that concerns a member
 const tasks = require('./apps/3897375')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
   idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE, NOTIFY, members,
@@ -5673,7 +5686,7 @@ async function appColumn() {
     if (appLate.was) {                                        // it came after the start had gone on: the view and the index follow it
       appLate.was = false;
       await q(ledgerView()).catch(e => console.error('[start] the mench.ledger view was not created: ' + e.message));
-      await prepareLedger();
+      await bring();
       console.log('[start] the app column is there now: every chain says the app it was written through');
     }
   } catch (e) {
@@ -5685,7 +5698,9 @@ async function appColumn() {
 // Merging users (db/merge.js; Shervin, 14 December 2026): mench.project as db/schema.sql has it, set at every start. A ledger
 // that cannot be had now is asked again in a minute, and until then nothing is merged; one that holds chains of the merge's
 // shape from before is left as it is, and merging stays off.
-const { installMerge } = require('./db/merge'), schema = require('./db/keep');      // (schema.keep: the database's own functions and indexes, as db/schema.sql has them)
+const { installMerge } = require('./db/merge'), schema = require('./db/keep');
+// the database's own functions and its indexes, as db/schema.sql has them (db/keep.js)
+const bring = () => applayer.as(0, () => schema.keep(pool, line => console.log('[start] ' + line))).catch(e => console.error('[start] the database was not brought to db/schema.sql: ' + quiet(e)));
 async function mergeColumn() {
   try {
     const r = await applayer.as(0, () => installMerge(pool, line => console.log('[start] ' + line)));
@@ -5861,7 +5876,7 @@ const SERVER = String(process.env.RENDER_INSTANCE_ID || '').split('-').pop().rep
 setInterval(() => { try {
   const m = vitals.memory(), l = vitals.since(), a = vitals.answers(10), mb = n => Math.round(n / 1048576);
   console.log('[server] ' + SERVER + ' on code ' + BUILD.slice(0, 7) + ', in the last 10 min: memory ' + mb(m.used) + ' of ' + mb(m.most) + ' MB (' + mb(m.heap) + ' MB held by the code), held up at most ' + l.max + ' ms (' + l.mean + ' ms on average), '
-    + a.total + ' answers of which ' + a.bad + ' errors' + (a.bad ? ' (' + a.last.map(e => e.status + ' at ' + e.path).join(', ') + ')' : '') + (a.early ? ' and ' + a.early + ' "not ready yet" while it started' : '') + (pool ? ', ' + (pool.totalCount - pool.idleCount) + ' of ' + pool.options.max + ' connections in use and ' + pool.waitingCount + ' waited for' : '') + ', ' + claims.mine().length + ' claims held' + aiTurnsSay());
+    + a.total + ' answers of which ' + a.bad + ' errors' + (a.bad ? ' (' + a.last.map(e => e.status + ' at ' + e.path).join(', ') + ')' : '') + (a.early ? ' and ' + a.early + ' "not ready yet" while it started' : '') + (pool ? ', ' + [[pagePool, 'pages'], [pool, 'everything else']].map(([p, whose]) => (p.totalCount - p.idleCount) + ' of ' + p.options.max + ' connections for ' + whose + ' in use' + (p.waitingCount ? ' and ' + p.waitingCount + ' waited for' : '')).join(', ') : '') + ', ' + claims.mine().length + ' claims held' + aiTurnsSay());
 } catch (e) { console.error('[server] ' + quiet(e)); } }, 600000).unref();
 // what the ten-minute line says of AI answers taking turns (ai.js): only when one waited a second or more for its turn, or some are in line now
 function aiTurnsSay() {
@@ -5970,13 +5985,11 @@ async function start() {
     console.log('[start] ledger: ' + last.chains + ' chains, latest ' + last.id);
     await applayer.as(0, () => dropHash(pool, line => console.log('[start] ' + line)));      // once: no chain carries a hash (Shervin, 10 December). Not done: the start is tried again in a minute
     await appColumn();                                                 // every chain says the app it was written through (Shervin, 12 December): its column, once, and the write path
-    mergeColumn().then(() => applayer.as(0, () => schema.keep(pool, line => console.log('[start] ' + line)))).catch(e => console.error('[start] the database was not brought to db/schema.sql: ' + quiet(e)));                                     // users can be merged (Shervin, 14 December): the write path that reads a merge, set beside the start (its first check reads the ledger's voids)
+    const brought = mergeColumn().then(bring);                         // users can be merged (Shervin, 14 December), and the database is as db/schema.sql has it: set beside the start (the first check of a merge reads the ledger's voids)
     await q(ledgerView()).catch(e => console.error('[start] the mench.ledger view was not created: ' + e.message));
     await keys();
     console.log('[keys] the site key is ready');
     await unsealAll('at the start');
-    await q(`CREATE INDEX IF NOT EXISTS links_contact ON mench.links (user_in, value) WHERE user_in IN (${EMAIL}, ${PHONE}) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`)      // a member found by an email or a phone number
-      .catch(e => console.error('[start] the index of contacts was not created: ' + e.message));
     await readAdmins('at the start').catch(e => console.error('[admins] not read at the start, tried again in a minute: ' + e.message));      // who is an administrator: the ledger says (see ADMINS)
     jobs.start(['JobAdministrators']);                         // and read again every minute, from now: a background job (apps/6172865.js)
     // every instruction the site works by, read once and kept in memory, and again every five minutes (skills.js; Shervin, 22 December 2026)
@@ -5998,6 +6011,7 @@ async function start() {
       }
       console.log(done.length ? '[names] ' + done.length + ' posts had the name of an app and were renamed: ' + done.join(', ') : '[names] no post has the name of an app');
     })().catch(e => console.error('[names] ' + e.message));
+    await brought;
     await prepareSearch();
     await prepareLedger();
     // the reasons and suggested tasks of the reviews the import wrote anew on 12 December, carried to the new posts (apps/3900252.ratingsread.js, carry)
@@ -6005,9 +6019,6 @@ async function start() {
     carried = new Promise(done => setTimeout(async () => { try { const E = await pms.engine.ids(), K = await born.idsOf(q, ['RatingReason', 'RatingTask']); const out = await ratingsRead.carry({ kind: Number(E.kind.get('GuestReviews')), reason: Number(K.ratingreason), marker: Number(K.ratingtask) }); if (out.reasons || out.tasks) beat.at = 0; }
       catch (e) { console.error('[ratings] the reasons of the reviews written anew were not carried over: ' + e.message); } done(); }, 20000));
     api.timeline(HOME, null, () => null).catch(e => console.error('[feed] ' + e.message));      // read the feed's posts once now, so its first reader does not wait for it
-    await q(`CREATE INDEX IF NOT EXISTS links_by ON mench.links (creator, id DESC)`).catch(e => console.error('[start] the index on who made a link was not created: ' + e.message));   // "the links this user made", for the user menu
-    await q(`CREATE INDEX IF NOT EXISTS links_dated ON mench.links (left(value, 10), post_in) WHERE user_out IS NULL AND post_out IS NULL AND value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'`)      // the links whose value is a date, by their day: the calendar and its number, asked for on every page (apps/44349.js)
-      .catch(e => console.error('[start] the index of dates was not created: ' + e.message));
     // one superpower (Shervin, 13 December 2026): the others are folded into Ideation and leave the ledger, before anything is placed under one
     await registry.fold(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { if (made.length) { beat.at = 0; menuMemo.clear(); } }, e => console.error('[registry] a superpower was not folded: ' + e.message));
@@ -6728,6 +6739,7 @@ const browserExt = require('./apps/7722704')({ q, pool, pub, born, siteKey, read
   enterApp: async () => applayer.enter(await appDir.find('ChromeExtension').catch(() => 0)), said: () => saidNow(),
   log: m => console.log(m), moved: () => { beat.at = 0; } });
 http.createServer(async (req, res) => {
+  reading.enterWith(req.method === 'GET' || req.method === 'HEAD');
   vitals.count(req, res);                                    // how many answers, and how many of them errors: for Test Cases and Background View
   try {
     const u = new URL(req.url || '/', 'http://x'), url = decodeURIComponent(u.pathname);
@@ -7823,7 +7835,7 @@ http.createServer(async (req, res) => {
         : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'report' ? await api.report(site, rest[0], { post: arg('post'), q: arg('q') }, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)
         : name === 'chains' ? await api.chains(site, me, arg)
         : name === 'sheet' ? await api.sheet(site, rest.join('/'), me)
-        : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, quietUsers('u', arg('q')))
+        : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, quietUsers('u', arg('q'), false, me ? me.id : 0))
         : name === 'keys' ? (me && !me.viaKey ? await keyList(me).then(r => ({ ...r, keys: r.keys.filter(k => !k.via) })) : { ok: true, keys: [], most: KEY_MAX, signin: true })      // the keys made by hand; an agent's connections are on All AI Agents
         : name === 'agents' ? await agents.list(me && !me.viaKey ? me : null, whereOf(req)).then(r => ({ ...r, signin: !me || !!me.viaKey || undefined }))
         : name === 'connect' ? (me && !me.viaKey ? await connectAsk(req, site, me, arg('r') || '') : { ok: false, signin: true })
@@ -7886,7 +7898,7 @@ http.createServer(async (req, res) => {
   } catch (e) {
     if (e.status) return json(res, e.status, { ok: false, error: e.say });
     if (e instanceof URIError || e.code === '22021') return json(res, 400, { error: Sx('SayThatAddressIsNotReadable', "That address is not readable") });       // a broken % in the address, or a byte the database cannot hold
-    if (e.code === '57014') return json(res, 503, { error: Sx('SayThatTookTooLongToReadNarrowItDownAndTryAgain0kfa', "That took too long to read. Narrow it down and try again") });      // the database stopped a read of the ledger after five seconds
+    if (e.code === '57014' || /^timeout exceeded when trying to connect/.test(e.message)) return json(res, 503, { error: Sx('SayThatTookTooLongToReadNarrowItDownAndTryAgain0kfa', "That took too long to read. Narrow it down and try again") });      // the database stopped a page's question after thirty seconds, or a read of the ledger itself after five
     console.error(req.url, e.message);
     json(res, 500, { error: Sx('SaySomethingWentWrongOnTheServer', "Something went wrong on the server") });
   }

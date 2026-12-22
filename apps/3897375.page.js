@@ -276,6 +276,9 @@
     }
     const t = await ask('/api/tasks/' + encodeURIComponent(tag));
     if (tk.open !== tag || !d.open) return;
+    // a line checked while this was being read: the check stands, though the answer was made before it (two lines pressed one
+    // after the other lost the second check for a moment, and a press to put it back took it off)
+    for (const s of (t && t.steps) || []) { const p = TICKS.get(tansKey(s)); if (p) { s.state = p.on ? 'Finished' : 'Pending'; s.at = p.on ? s.at || p.at : undefined; } }
     tk.cur = t && t.hashtag && !t.locked ? t : null;
     const box = d.querySelector('[data-tcomment] textarea'), typing = box && document.activeElement === box, at = d.scrollTop;
     if (box) tk.draft.set(tag.toLowerCase(), box.value);
@@ -413,7 +416,7 @@
   // the cleaner's guest review first, "photos are a must"). What the step asks comes with it from the server (s.ask); what
   // is chosen, written and sent waits here, by task and step, until it is sent, so the window can be drawn again meanwhile.
   // Sent, it is one comment on the task, and the step is checked (apps/3897375.js, answer).
-  const TANS = new Map();
+  const TANS = new Map(), TICKS = new Map();      // TICKS: the lines checked or unchecked here whose answer is not back yet
   const tansKey = s => String(s.in || '') + ':' + String(s.hashtag).toLowerCase();
   const tansOf = key => { if (!TANS.has(key)) TANS.set(key, { files: [], picks: [], details: {}, value: '', busy: 0 }); return TANS.get(key); };
   const tansNeed = a => a.inputs.includes('file') ? Math.max(a.required ? 1 : 0, a.min || 0) : 0;
@@ -448,6 +451,7 @@
     const lim = SITE.uploads, count = f.querySelector('[data-tanscount]'), err = f.querySelector('[data-tanserr]'), thumbs = f.querySelector('.tansthumbs');
     const list = [...e.target.files].slice(0, 20); e.target.value = '';
     st.busy++;
+    try {
     for (let i = 0; i < list.length; i++) {
       const file = list[i], video = /^video\//.test(file.type);
       if (!lim || !/^(image|video)\//.test(file.type)) { err.textContent = Tx('SayThatIsNotAPhotoOrAVideo', "That is not a photo or a video"); continue; }
@@ -460,9 +464,11 @@
       st.files.push({ handle: r.handle, url });
       if (thumbs && thumbs.isConnected) thumbs.insertAdjacentHTML('beforeend', url ? '<img src="' + esc(url) + '" alt="">' : '<span class="tansfile">' + icon('image') + '</span>');
     }
-    st.busy--;
+    } catch (e) { err.classList.remove('soon'); err.textContent = Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); }
+    finally { st.busy--; }
     const now = $('tdlg') && $('tdlg').querySelector('form.tans[data-tans="' + CSS.escape(f.dataset.tans) + '"] [data-tanscount]');
     if (now) now.textContent = tansCount(st.files.length, Number(f.dataset.need || 0) || 0) || Tx('SaySent7mhp', "{} sent", st.files.length);
+    if (st.want && !st.busy) { st.want = false; const form = now && now.closest('form.tans'); if (form) form.requestSubmit(); }      // Send was pressed while they were on their way
   });
   document.addEventListener('input', e => {
     const f = e.target.closest && e.target.closest('#tdlg form.tans'); if (!f) return;
@@ -474,8 +480,8 @@
     const f = e.target.closest && e.target.closest('#tdlg form.tans'); if (!f) return;
     e.preventDefault();
     const key = String(f.dataset.tanin) + ':' + String(f.dataset.tans).toLowerCase(), st = tansOf(key), err = f.querySelector('[data-tanserr]'), btn = f.querySelector('button[type="submit"]');
-    if (st.busy) { err.textContent = Tx('SayWaitForThePhotosToFinishSending', "Wait for the photos to finish sending"); return; }
-    btn.disabled = true; err.textContent = '';
+    if (st.busy) { st.want = true; err.classList.add('soon'); err.textContent = Tx('SayItGoesAsSoonAsThePhotosAreThere', "It goes as soon as the photos are there"); return; }
+    btn.disabled = true; err.textContent = ''; err.classList.remove('soon');
     const details = {}; for (const h of st.picks) if (st.details[h]) details[h] = st.details[h];
     const r = await post('/api/tasks/answer', { task: f.dataset.tanin, step: f.dataset.tans, files: st.files.map(x => x.handle), picks: st.picks, details, value: st.value }).catch(() => null);
     if (!r || !r.ok) { err.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); btn.disabled = false; return; }
@@ -518,9 +524,10 @@
     const on = box.checked, side = li.querySelector('.tckside'), was = side.querySelector('.tckat');
     li.dataset.busy = '1'; li.classList.toggle('on', on); if (was) was.remove();
     if (on) side.insertAdjacentHTML('beforeend', '<time class="tckat">' + esc(new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })) + '</time>');
-    const state = on ? 'Finished' : 'Pending';
+    const state = on ? 'Finished' : 'Pending', key = String(li.dataset.tin || '') + ':' + li.dataset.tck.toLowerCase(), mark = { on, at: new Date().toISOString() };
+    TICKS.set(key, mark);
     try { await taskSet(li.dataset.tsub ? { task: li.dataset.tck, state } : { task: li.dataset.tin, step: li.dataset.tck, state }); }
-    finally { delete li.dataset.busy; }
+    finally { delete li.dataset.busy; if (TICKS.get(key) === mark) TICKS.delete(key); }
   });
   // A task nobody has taken, taken by the reader; or one given to them, stepped off: written, then read back
   async function taskGive(tag, what) {

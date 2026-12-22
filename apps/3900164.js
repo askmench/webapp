@@ -82,9 +82,9 @@ const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 // Teams under teams, in SQL (Shervin, 18 December 2026, 5:50 am: "whenever a user is added to a team, they get to access all
 // the subteams ... when you go to a parent, you can see all the members of all the teams"). A team and every team above
 // it (TEAMS_UP), or under it (TEAMS_DOWN), as a set of ids: `x` is the team (a column or a parameter), `sub` the id of the
-// type @SubTeam. `teamTree.sub` is that id once the ledger holds it (0 before: then nothing is under anything). server.js
-// reads these for who a note kept to a team opens to (GRANTED).
-const teamTree = { sub: 0 };
+// type @SubTeam. `teamTree.sub` is that id once the ledger holds it (0 before: then nothing is under anything). The same tree
+// says who a note kept to a team opens to (teams.js).
+const { tree: teamTree } = require('../teams');
 const TEAMS_UP = (x, sub) => `(WITH RECURSIVE tu(id, n) AS (SELECT (${x})::bigint, 0 UNION ALL SELECT s.user_in, tu.n + 1 FROM tu JOIN mench.links s ON s.user_out = tu.id AND s.type = ${Number(sub)} AND s.user_in IS NOT NULL AND ${LIVE('s')} WHERE tu.n < 5) SELECT id FROM tu)`;
 const TEAMS_DOWN = (x, sub) => `(WITH RECURSIVE td(id, n) AS (SELECT (${x})::bigint, 0 UNION ALL SELECT s.user_out, td.n + 1 FROM td JOIN mench.links s ON s.user_in = td.id AND s.type = ${Number(sub)} AND s.user_out IS NOT NULL AND ${LIVE('s')} WHERE td.n < 5) SELECT id FROM td)`;
 const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'Workspaces', 'WorkspaceNow', 'ProjectCurrency', 'ProjectLanguage', 'PMSCallsWaiting', 'SubTeam'];
@@ -488,7 +488,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const up = new Map(), kids = new Map();
     if (!at.subteam) return { up, kids, depth: () => 1, height: () => 1, under: () => false };
     const ok = stands || new Set((await q(`SELECT u.id FROM mench.users u WHERE u.id IN ${STANDS}`, [at.workspaces || 0, at.pmscompanyof || 0])).map(r => N(r.id)));
-    for (const l of await q(`SELECT l.user_in, l.user_out FROM mench.links l WHERE l.type = $1 AND l.user_in IS NOT NULL AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [at.subteam])) {
+    // (found by their type among the chains, the one table with an index on it: asked of the links alone, all of them were
+    // read, once for each of a member's teams, and Supplies took five to seven seconds; Shervin, 22 December 2026, 1:22 pm)
+    for (const l of await q(`SELECT l.user_in, l.user_out FROM mench.chains c JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND l.type = $1 AND l.user_in IS NOT NULL AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [at.subteam])) {
       const a = N(l.user_in), b = N(l.user_out); if (a !== b && ok.has(a) && ok.has(b)) up.set(b, a); }
     // a ring could only come from links written past this app: whatever closes one is read as standing at the top
     for (const id of [...up.keys()]) { const seen = new Set([id]); for (let x = up.get(id); x; x = up.get(x)) { if (seen.has(x)) { up.delete(id); break; } seen.add(x); } }
@@ -786,6 +788,16 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return { ok: true, project: { id: w.id, handle: w.handle, name: w.name, cover: w.cover, creator: w.creator, site: w.site }, runs, members: p.members, below, subteams, asking: runs ? p.asking : [],
       currency: await setOf(at.projectcurrency), language: await setOf(at.projectlanguage), currencies: lists.currencies.map(({ id, ...x }) => x), languages: lists.languages.map(({ id, ...x }) => x),
       connections: conns.map(c => ({ id: N(c.id), kin: (c.kin || []).map(N), handle: c.handle, name: c.name, app: c.app ? c.app.name : '' })) };
+  }
+  // The teams a member belongs to that have connections, each with them, in one reading: what Supplies offers to order for.
+  // (it asked each team in full, one after the other: 75 teams were 1,500 questions; Shervin, 22 December 2026, 1:22 pm)
+  async function teamsConnected(me) {
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    await ids(); const conns = await readable(me), have = [...new Set(conns.flatMap(c => c.workspaces || []).map(N))].filter(id => id && id !== me.id);
+    if (!have.length) return [];
+    const rows = await q(`SELECT * FROM (SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${SITE('u.id')} AS site, ${BELONGS('u.id', '$2', '$3')} AS belongs FROM mench.users u WHERE u.id = ANY($1::bigint[])) t WHERE t.belongs ORDER BY t.id`, [have, me.id, [...admins]]);
+    return Promise.all(rows.map(async r => { const w = { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, creator: N(r.creator), site: r.site === true };
+      return { id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs: await runs$(me, w), connections: conns.filter(c => (c.workspaces || []).map(N).includes(w.id)).map(c => ({ id: N(c.id), kin: (c.kin || []).map(N) })) }; }));
   }
   // the projects a member runs, as rows (Payroll's picker)
   async function runsWhat(me) {
@@ -2750,7 +2762,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     return out;
   }
-  return { isPms, customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, runsTeam, teamsReady: ids, projectsAmong, projectsOf, project, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, overview, engine, signin, oauthBack, startedAt,
+  return { isPms, customFields, mapCustom, auditCustom, keepCalls, takeCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, runsTeam, teamsReady: ids, projectsAmong, projectsOf, project, teamsConnected, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, overview, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

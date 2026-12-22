@@ -58,4 +58,15 @@ t('an app merged into another app stays the app it was merged into', async () =>
   assert.strictEqual(heirs.size, 0);
 });
 
+// the notes the site writes once are looked for by the index of names, never by reading every note (Supplies took 5 to 7
+// seconds: Shervin, 22 December 2026, 1:22 pm, "Make Supplies open quickly")
+t('a note the site writes once is found by the index of names, never by reading every note', async () => {
+  const seen = [], found = await born.notesOf(async (sql, args) => { seen.push([sql, args]); return [{ line: '#supplyorderform', id: '77' }]; }, ['SupplyOrderForm', '#Other', 'other']);
+  assert.deepStrictEqual([...found], [['supplyorderform', 77]]);
+  assert.deepStrictEqual(seen[0][1], [['#supplyorderform', '#other']]);
+  assert.ok(seen[0][0].includes('bc.type IN (12273, 12274)') && seen[0][0].includes("lower(left(split_part(bc.value, E'\\n', 1), 130)) = ANY($1::text[])"), 'as the index chains_old_name is written');
+  assert.deepStrictEqual([...await born.notesOf(async () => { throw new Error('asked for nothing'); }, [])], []);
+  for (const f of ['cleaning.js', 'cleantemplates.js', 'domainform.js', 'apps/3467947.js', 'apps/7703601.js']) assert.ok(!/lower\(substr\(split_part\(c\.value/.test(require('fs').readFileSync(require('path').join(__dirname, f), 'utf8')), f + ' reads every note to find one');
+});
+
 chain.then(() => console.log('born: ' + passed + ' tests passed'));

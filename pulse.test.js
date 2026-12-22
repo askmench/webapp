@@ -86,7 +86,8 @@ test('a database that does not answer leaves both pulses as they were, and is as
 
 test('the question counts a chain of a user or between two users, a chain that takes one back, and no chain with a post in it', () => {
   const sql = make.ASK.replace(/\s+/g, ' ');
-  assert.ok(sql.includes('c.id > greatest($1::bigint, tip.last - $3::bigint)'), 'every chain of the ledger is looked at, not the new ones');
+  // (in a greatest() the database cannot tell how few chains are new, and reads the whole ledger beside them: 22 December 2026)
+  assert.ok(sql.includes('c.id > $1::bigint AND c.id > tip.last - $3::bigint') && !/greatest\(/i.test(sql), 'every chain of the ledger is looked at, not the new ones');
   assert.ok(sql.includes('c.post_in IS NULL AND c.post_out IS NULL AND c.type <> ALL($2::bigint[])'), 'a chain with a post in it, or a view, moves the second pulse');
   assert.ok(sql.includes('LEFT JOIN mench.chains v ON v.id = c.voids') && sql.includes('v.post_in IS NULL AND v.post_out IS NULL AND v.type <> ALL($2::bigint[])'), 'a chain that takes back a post\'s link or a view moves the second pulse');
   assert.ok(sql.includes('c.voids IS NULL OR c.user_in IS NOT NULL OR c.user_out IS NOT NULL'), 'a link written again with another number (a list sorted) is not counted');
