@@ -1,7 +1,8 @@
 // The store of what connections brought in reads its small part first (portfolio.js, FIRST; Shervin, 13 December 2026,
 // 4:26 pm: "when I click on the listings app, it takes so long to load"). A stand-in ledger that takes its time: the
 // people and the bookings are slow to list, the listings quick, as on the real one (25,000, 27,000 and 600 objects).
-const assert = require('assert');
+const assert = require('assert'), teams = require('./teams');
+teams.stub([{ id: 50, handle: 'Company', people: { 1: 'admin', 2: 'member' } }], { admins: [9] });
 const KIND = { Listings: 1, Reservations: 2, Guests: 3, TeamUsers: 4, HomeOwners: 5, Vendors: 6, PhoneBook: 7 }, SLOW = { 1: 5, 2: 120, 3: 80 };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function make() {
@@ -46,6 +47,11 @@ function make() {
     for (const w of ['ACTIVE', 'active', 'COMPLETED', 'Listed', 'connected', '', undefined]) assert.strictEqual(says(w), 'live', String(w));
     for (const w of ['INACTIVE', 'unlisted', 'Not listed', 'ERROR', 'disconnected', 'Rejected', 'paused']) assert.strictEqual(says(w), 'off', w);
     for (const w of ['pending', 'PENDING_REVIEW', 'in review', 'syncing']) assert.strictEqual(says(w), 'attention', w);
+  });
+  await test('Genie is switched by whoever made the connection and whoever runs a team it is shared with, and by nobody who only reads it', async () => {
+    const conns = [{ id: 11, workspaces: [50] }, { id: 12, own: true, workspaces: [] }, { id: 13, workspaces: [51] }], may = async id => require('./portfolio').theirs(conns, await teams.of({ id })).map(c => c.id);
+    assert.deepStrictEqual(await may(1), [11, 12], 'runs the team, and made the other'); assert.deepStrictEqual(await may(2), [12], 'a member of the team reads it, and switches nothing'); assert.deepStrictEqual(await may(9), [11, 12, 13], 'a site administrator');
+    const { p } = make(); assert.strictEqual((await p.listings(ME)).can, undefined, 'the page is told it is not theirs to switch');
   });
   // Genie AI (Shervin, 16 December 2026, 1:44 am): what it is told of a property and a stay, by who the guest is
   const G = require('./portfolio').genie, TODAY = '2026-12-16';

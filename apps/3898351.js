@@ -28,6 +28,7 @@
 // of those is new. Only posts the member may open are listed, and nobody they muted or blocked, or who blocked them.
 const given = require('../given'), { made } = require('../memory');
 const teams = require('../teams');      // which teams a member is placed in
+const { CHOICE } = /** @type {any} */ (require('../readers'));      // a choice of a question is a part of it, and nobody is told of it
 module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, messageSql, messageUsers, noise, members = async () => [], ruleFrom = 0 }) => {
   const MARKS = () => [31835, 27984, 43513, ...given.TYPES()];          // Mention, ;@ Includes Any, :@ Includes All, and the two that give a task: _@ Admin User and =@ Given To (given.js)
   const ASSIGN = () => [...MARKS(), 7545, 10573], GIVES = at => `${at}.type IN (${given.TYPES().join(', ')})`, INCLUDE = 4230;      // the references that put a user on a post, and the ones among them that give a task
@@ -68,7 +69,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     const sql = `WITH named AS (SELECT l.id, l.post_in AS post, CASE WHEN ${isTask('l.post_in')} THEN l.creator ELSE p.creator END AS by, (${GIVES('l')} OR l.post_in < ${P(11)}::bigint) AS given
         FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
         WHERE l.user_in = $1 AND l.type = ANY(${P(1)}::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL AND l.creator <> $1 AND (p.creator <> $1 OR ${isTask('l.post_in')}) AND l.id > ${P(5)}
-          AND ((${isOpen(P(2))}) OR ${GRANTED('p', '$1')})
+          AND ((${isOpen(P(2))}) OR ${GRANTED('p', '$1')}) AND NOT ${CHOICE('p')}      -- (a choice names who reads the question it is of: they are told of the question)
           AND (${P(8)}::bigint IS NULL OR NOT EXISTS (SELECT 1 FROM mench.links cm WHERE cm.post_in = l.post_in AND cm.user_in = ${P(8)} AND cm.user_out IS NULL AND cm.post_out IS NULL))
           AND NOT EXISTS (SELECT 1 FROM mench.links af WHERE af.post_in = l.post_in AND af.user_in = ANY(${P(17)}::bigint[]) AND af.user_out IS NULL AND af.post_out IS NULL)
           -- a post names them once: by the first of its references, so one written since is not told again for a second one

@@ -21,6 +21,11 @@
    from the API and from an agent all keep it; the window of a reply, which says who will read it before it is published; and
    the comments of a task (apps/3897375.js), which have kept their task's readers since 9 December.
 
+   The same holds for what is written inside a note (within; publish.js): the choices of a question, and the note a #hashtag
+   nobody had starts. Until 22 December 2026 both were open to everyone, whoever could read the note, with the first words of
+   the question in the hashtag of each choice. And a program that changes a note sends its words whole: where they leave out
+   who reads it, the note stays with the readers it has (still), unless the program says it is public.
+
    What Mench is, in full: https://mench.com/about */
 const given = require('./given');
 const ledgerOrder = require('./ledgerorder');
@@ -55,10 +60,11 @@ function linesOf(rows, { limits, mark, me, writer = null }) {
   return [...out.values()];
 }
 
+const markOf = t => id => { const x = t.byId.get(N(id)); return x && x.prefix !== null && x.prefix !== undefined ? x.prefix + x.sign : ''; };      // the mark a type of link is written with
 module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin = me => !!(me && me.admin) }) => {
   /** The lines a reply of this member's to this note starts with. @param post { id, creator } a note they may read */
   async function of(post, me, run = q) {
-    const t = await pub.types(run), mark = id => { const x = t.byId.get(N(id)); return x && x.prefix !== null && x.prefix !== undefined ? x.prefix + x.sign : ''; };
+    const mark = markOf(await pub.types(run));
     const rows = await run(`SELECT l.type, l.value, l.user_in, u.handle, u.name, b.hashtag FROM mench.links l LEFT JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.posts b ON b.id = l.post_out
       WHERE l.post_in = $1 AND l.type = ANY($2::bigint[]) AND l.user_out IS NULL AND num_nonnulls(l.user_in, l.post_out) = 1 ORDER BY ${ledgerOrder.LEADS('l')}`, [post.id, [...LIMITS, ...given.TYPES()]]);
     if (!rows.some(r => LIMITS.includes(N(r.type)))) return [];
@@ -69,6 +75,22 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin = me => !
     }
     const stop = await teams.stops(run, post.id);
     return [...linesOf(rows, { limits: LIMITS, mark, me, writer }), ...(stop ? [{ line: stop, name: '', stop: true }] : [])];
+  }
+  const LINE = r => ({ type: r.as.id, value: r.value, user_in: r.sign === '@' ? r.node.id : null, handle: r.sign === '@' ? r.node.handle : null, name: r.node.name, hashtag: r.sign === '#' ? r.node.hashtag : null });
+  /** The lines of a note that is written inside another, from what the words of that other reference (publish.js, parse): the
+      limits it has, whom its work is given to, and how far it goes. `author` wrote the other note, where that is not `me`. */
+  async function within(refs, me, author, run) {
+    const rows = refs.filter(r => r.as && !r.creates && r.node).map(LINE), t = await pub.types(run), kept = rows.filter(r => LIMITS.includes(N(r.type)) || given.TYPES().includes(N(r.type)));
+    const [writer] = N(author) !== N(me.id) ? await run(`SELECT handle, name FROM mench.users WHERE id = $1`, [author]) : [];
+    const lines = linesOf(kept, { limits: LIMITS, mark: markOf(t), me, writer: writer || null }).map(x => x.line), stop = lines.length ? teams.stopOf(rows) : '';
+    return stop ? [...lines, stop] : lines;
+  }
+  /** The limits a note has and this text leaves out: what a program that changes it did not say. Nothing where the text names a reader of its own. */
+  async function still(id, text, run = q) {
+    const parsed = await pub.parse(run, String(text || '')); if (pub.isLimited(parsed)) return [];
+    const t = await pub.types(run), rows = await run(`SELECT l.type, l.value, u.handle, b.hashtag FROM mench.links l LEFT JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.posts b ON b.id = l.post_out
+      WHERE l.post_in = $1 AND l.type = ANY($2::bigint[]) AND l.user_out IS NULL AND num_nonnulls(l.user_in, l.post_out) = 1 ORDER BY ${ledgerOrder.LEADS('l')}`, [id, LIMITS]);
+    return rows.map(r => markOf(t)(N(r.type)) + (r.handle || r.hashtag) + said(r.value));
   }
   /** What this text of a member's still has to say of who reads it, as it is published: nothing where it names its readers
       (but that it goes no further than its team, where the note it answers does not), where it answers no note, and where
@@ -90,7 +112,11 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin = me => !
     const all = p ? await of(p, me) : [], kept = all.filter(x => !x.stop), stop = all.find(x => x.stop);
     return { ok: true, id: p ? N(p.id) : 0, lines: kept.map(x => x.line), names: kept.map(x => x.name), stop: stop ? stop.line : undefined };      // (stop: what is added as it is published, where it goes no further than its team; the window counts by it)
   }
-  return { of, due, to };
+  return { of, due, to, within, still };
 };
+/* In SQL, whether the note `p` is a choice of a question its own writer asked: a part of that note, and no message of a chat
+   and nothing to tell those it names of, whoever may read it. */
+module.exports.CHOICE = p => `EXISTS (SELECT 1 FROM mench.links cn JOIN mench.links ck ON ck.post_in = cn.post_in AND ck.user_in IN (6684, 7231) AND ck.user_out IS NULL AND ck.post_out IS NULL JOIN mench.posts cq ON cq.id = cn.post_in AND cq.creator = ${p}.creator
+  WHERE cn.post_out = ${p}.id AND cn.type = 4228 AND cn.user_in IS NULL AND cn.user_out IS NULL)`;
 module.exports.linesOf = linesOf;
 module.exports.ANSWERS = ANSWERS;

@@ -167,6 +167,7 @@ module.exports = ({ q, pool, pub, pms, teamsApp, portfolio, tasks, born, admins 
     const k = await ids();
     if (!k.list) return { ok: true, ready: false, rows: [] };
     const on = await listed(k), keepers = new Set((await portfolio.keepersOf(me)).map(N));
+    if (!keepers.size) return { ok: true, ready: true, rows: [], waiting: [], loops: [] };      // no connection to read: nothing here is theirs, the loops that keep the list and what they last said included
     const seen = await portfolio.parked(me, { wait: 8000, also: [...on.keys()] });
     if (!seen) return { ok: true, ready: true, loading: true, rows: [], loops: await loopsOf(k) };
     const rows = [...on.keys()].map(id => seen.also.get(id)).filter(x => x && x.state !== 'gone' && x.keepers.some(c => keepers.has(c)));

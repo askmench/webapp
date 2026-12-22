@@ -801,7 +801,8 @@ async function loopEmail(site, me, loop, tip, brief) {
   // an answer is written a moment after its agent was asked, and a model may take a while: it is waited for, three minutes at the most
   let answers = [];
   for (const until = Date.now() + (brief.wait || 180000); ;) {
-    answers = await q(`SELECT DISTINCT p.id, p.hashtag, p.body FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = ANY($2::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL AND p.id > $3 AND p.creator <> $4 ORDER BY p.id LIMIT 3`, [loop.post, [31834, 42337, 1734047], tip, me.id]);
+    answers = await q(`SELECT DISTINCT p.id, p.hashtag, p.body, p.creator FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = ANY($2::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL AND p.id > $3 AND p.creator <> $4 ORDER BY p.id LIMIT 20`, [loop.post, [31834, 42337, 1734047], tip, me.id]);
+    if (answers.length) { const { human } = await realPeople(answers.map(a => Number(a.creator))); answers = answers.filter(a => !human.has(Number(a.creator))).slice(0, 3); }      // a reply of a person is not what the agent answered, and is sent to nobody in its name
     if (answers.length || Date.now() > until) break;
     await new Promise(done => setTimeout(done, 2000));
   }
@@ -1965,13 +1966,14 @@ async function pollsOf(ids) {
   const polls = (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1) AND type = $2 AND user_in = $3 AND user_out IS NULL AND post_out IS NULL`, [ids, T.mention, pid])).map(r => String(r.post_in));
   if (!polls.length) return new Map();
   const [opts, votes, multi, voters] = await Promise.all([
-    q(`SELECT l.post_in, l.post_out AS oid, p.hashtag, ${TITLE('p.body')} AS title FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = ANY($1) AND l.type = $2 ORDER BY l.post_in, ${ledgerOrder.LEADS('l')}`, [polls, T.next]),
+    q(`SELECT l.post_in, p.id, p.hashtag, p.creator, p.body FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = ANY($1) AND l.type = $2 ORDER BY l.post_in, ${ledgerOrder.LEADS('l')}`, [polls, T.next]),
     q(`SELECT post_in, post_out, count(DISTINCT user_in) AS n FROM mench.links WHERE post_in = ANY($1) AND type = $2 AND post_out IS NOT NULL GROUP BY 1, 2`, [polls, T.choose]),
     q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1) AND type = $2 AND user_in = $3`, [polls, T.mention, T.multi]),
     q(`SELECT post_in, count(DISTINCT user_in) AS n FROM mench.links WHERE post_in = ANY($1) AND type = $2 AND post_out IS NOT NULL GROUP BY 1`, [polls, T.choose])]);
   const out = new Map(polls.map(id => [id, { options: [], voters: 0, multi: multi.some(m => String(m.post_in) === id) || undefined }]));
+  const { bodies } = await readFor(opts), names = await lookup(opts.map(o => bodies.get(String(o.id)) || ''));
   const tally = new Map(votes.map(v => [String(v.post_in) + ':' + v.post_out, Number(v.n)]));
-  for (const o of opts) out.get(String(o.post_in)).options.push({ hashtag: o.hashtag, title: o.title || o.hashtag, votes: tally.get(String(o.post_in) + ':' + o.oid) || 0 });
+  for (const o of opts) out.get(String(o.post_in)).options.push({ hashtag: o.hashtag, title: readable(bodies.get(String(o.id)) || '', names, new Set()).title || o.hashtag, votes: tally.get(String(o.post_in) + ':' + o.id) || 0 });
   for (const v of voters) out.get(String(v.post_in)).voters = Number(v.n);
   return out;
 }
@@ -3476,7 +3478,7 @@ const api = {
     return { sql: `WITH mine AS (SELECT DISTINCT post_in AS id FROM mench.links WHERE type = ${NAMED} AND user_in = $1 AND post_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL${among ? ` AND post_in IN (${among})` : ''}),
       sets AS (SELECT m.id, array_agg(DISTINCT x.user_in ORDER BY x.user_in) AS who FROM mine m JOIN mench.links x ON x.post_in = m.id AND x.type = ${NAMED} AND x.user_in IS NOT NULL AND x.user_out IS NULL AND x.post_out IS NULL GROUP BY m.id),
       msgs AS (SELECT s.id, s.who FROM sets s JOIN mench.posts p ON p.id = s.id WHERE cardinality(s.who) >= 2 AND (p.creator = ANY(s.who) OR p.creator = ANY($2::bigint[]))
-        AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.post_in = s.id AND o.type = ANY($3::bigint[])))`, args: [me.id, versions, LIMITS.filter(t => t !== NAMED)] };
+        AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.post_in = s.id AND o.type = ANY($3::bigint[])) AND NOT ${CHOICE('p')})`, args: [me.id, versions, LIMITS.filter(t => t !== NAMED)] };
   },
   async messageUsers(ids) {
     return new Map((ids.length ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)`, [ids]) : []).map(u => [Number(u.id), { id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '' }]));
@@ -4616,7 +4618,8 @@ const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, hidden: as
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise });      // like, save, follow, subscribe, mute, block, report
 const commandRules = require('./commands');      // AI commands: what a note references beside its AI to say how it is answered
-const readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the note it answers, until its writer says otherwise
+const { CHOICE } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the note it answers, until its writer says otherwise
+pub.editWith({ within: readers.within });                     // and who reads what is written inside a note: the choices of a question, and the note a new #hashtag starts
 const newNote = require('./apps/44403')({ q, pool, idsOf: born.idsOf, isAdmin: me => isAdmin(me), VOID: pub.VOID, Say: pub.Say, Refuse: social.Refuse });      // New Note: who read a member's last new note, where their next one starts
 // PMS Importer: a member's connections to the property management systems they use (apps/3900164.js), and the one it speaks to so far (apps/43017.js)
 const standIn = name => process.env.RENDER ? undefined : process.env[name] || undefined;      // a test points Guesty's addresses at a stand-in; on Render they are never anything but Guesty's own
@@ -4989,7 +4992,7 @@ const kindOfFile = k => Number(k) === FILE_KIND.video ? 'video' : Number(k) === 
 // Agreements (apps/7660434.js; Shervin, 12 December, 4:13 pm): the form that asks for a signature, and the signatures a post collected, for who wrote it or administers it
 const agreements = require('./apps/7660434')({ pool, q, pub, LIMITS, OPEN, GRANTED, TITLE, isAdmin: me => isAdmin(me), manages: async (me, p) => !!(await tasks.adminOf(me, p).catch(() => false)), walkOf: (site, tag, who) => api.discover(site, tag, who), drive: () => drive, log: m => console.log(m) });
 // My Data (apps/7663199.js; Shervin, 13 December, 4:29 pm): what a member brings in from other AI services, written as posts only they open, and its file kept sealed
-const myData = require('./apps/7663199')({ pool, q, pub, keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), versions: a => ai.versions(a), get brief() { return ai.brief; } },
+const myData = require('./apps/7663199')({ pool, q, pub, reads: (rows, me) => readFor(rows, me), keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), versions: a => ai.versions(a), get brief() { return ai.brief; } },
   admin: me => isAdmin(me), fresh: me => isFresh(me), moved: () => { beat.at = 0; }, log: m => console.log(m) });
 // Knowledge Sources (apps/7694820.js): a file's words, or a page read from a web address, as a knowledge document in parts
 const knowledge = require('./apps/7694820')({ pool, q, pub, manage, outbound: require('./outbound'), LIMITS, most: { docs: require('./brief').MOST.knowledge.roots, parts: require('./brief').MOST.knowledge.parts }, log: line => console.log('[knowledge] ' + line) });
@@ -6191,7 +6194,8 @@ const serve = async (req, res) => {
             const edit = /^\d{1,18}$/.test(String(body.edit || '')) ? String(body.edit) : null;
             if (url === '/api/posts') { const no = await paypalRefused(site, body.text); if (no) return json(res, 400, { ok: false, error: no }); }      // a new post and an edit alike (Shervin, 13 December, 11:36 pm)
             if (url === '/api/preview') {
-              const pv = await pub.preview(q, body.text, me, edit), files = await filesAmong(pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id)));
+              const pv = await pub.preview(q, body.text, me, edit), no = await social.shut(me, body.text, edit); if (no.length) { const ids = new Set(no.map(x => x.id)); pv.refs = pv.refs.filter(x => x.sign !== '#' || !ids.has(Number(x.id))); pv.problems = [...(pv.problems || []), ...no.map(x => x.why)]; }      // a note that is not open to them is not named by its number either
+              const files = await filesAmong(pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id)));
               for (const x of pv.refs) { const f = x.sign === '@' && x.id ? files.get(Number(x.id)) : null; if (f) x.file = { url: f.url, kind: f.kind }; }      // a reference to a photo or a video: shown as one
               pv.problems = [...(pv.problems || []), ...commandRules.missing(pv.refs, (await formSettings().catch(() => ({ ai: [] }))).ai || [])];      // an AI command that takes a value and has none
               return json(res, 200, { ok: true, ...pv });
@@ -6201,11 +6205,12 @@ const serve = async (req, res) => {
               if (namesIn(String(body.text || '')).size > 5) return json(res, 400, { ok: false, error: Sx('SayANewAccountNamesFiveUsersInAPostAtMostForIts3ixa', "A new account names five users in a post at most, for its first {} days", FRESH_DAYS) });
               if (!edit && !mayFresh(me.id, 'post', 8)) return json(res, 429, { ok: false, error: Sx('SayANewAccountPosts8TimesAnHourAtMostForItsFirs3mo0', "A new account posts 8 times an hour at most, for its first {} days. Try again a little later", FRESH_DAYS) });
             }
-            await social.guard(me, body.text);                                       // nobody replies to, or references, the posts of someone who blocked them
+            await social.guard(me, body.text, edit);                                 // nobody replies to, or references, a note that is not open to them, or one of somebody who blocked them
             await loopCheck(me, body.text, !!edit);                                  // a loop says when it runs
             const options = Array.isArray(body.options) ? body.options.slice(0, 12).map(String) : undefined;
             // a reply that does not say who reads it is read by whoever may read the note it answers (readers.js), unless its writer made it public
-            const kept = edit || body.public === true ? [] : await readers.due(body.text, me);
+            // and a program that changes a note keeps it to its readers where its words leave them out
+            const kept = body.public === true ? [] : !edit ? await readers.due(body.text, me) : me.viaKey ? (await readers.still(edit, body.text)).map(line => ({ line, stop: true })) : [];
             const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi });
             if (kept.some(x => !x.stop)) done.kept = kept.filter(x => !x.stop).map(x => x.name);
             beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
@@ -6379,14 +6384,14 @@ const serve = async (req, res) => {
             if (!mayPost(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfPostsInOneHourTryAgainALittleLat5mlr', "That is a lot of posts in one hour. Try again a little later") });
             const tags = new Map(), wrote = [];
             for (const x of plan.posts) {
-              await social.guard(me, x.text);
+              await social.guard(me, x.text, x.of);
               const done = await pub.publish(pool, q, { site, me, text: x.text });
               tags.set(x.of, done.hashtag); wrote.push(done.hashtag);
             }
             // the pack itself, once: a copy this member made of it before is kept, and leads on to the new copies as well
             const [had] = await q(`SELECT p.id, p.hashtag FROM mench.links c JOIN mench.posts p ON p.id = c.post_in WHERE c.type = 32247 AND c.post_out = $1 AND p.creator = $2 AND c.user_in IS NULL AND c.user_out IS NULL ORDER BY c.id LIMIT 1`, [plan.of.id, me.id]);
             const text = plan.packText(tags);
-            await social.guard(me, text);
+            await social.guard(me, text, plan.of.id);
             const mine = await pub.publish(pool, q, had ? { site, me, text, edit: String(had.id) } : { site, me, text });
             beat.at = 0; console.log('[post] member ' + me.id + ' copied the pack #' + plan.of.post + ' as #' + mine.hashtag + ': ' + wrote.length + ' posts written, ' + plan.kept.length + ' theirs already');
             return json(res, 200, { ok: true, hashtag: mine.hashtag, wrote: wrote.length, kept: plan.kept.length });

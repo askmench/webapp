@@ -313,7 +313,8 @@ const guardWith = g => { guarded = g; };
 //   changed(post)                           said once a change of a post is kept
 // `trusted` (given by the server's own code alone, never by a request) says the caller has settled both already.
 //   own(run, { text, author })              the words of a note with nothing in them that names its writer as its admin (given.js)
-let editRules = { editors: null, guard: null, check: null, changed: null, own: null };
+//   within(refs, me, author, run)           the lines that keep a note written inside this one to the readers of this one (readers.js)
+let editRules = { editors: null, guard: null, check: null, changed: null, own: null, within: null };
 const editWith = r => { editRules = { ...editRules, ...r }; };
 
 /* ---------- publishing: one post chain, one link chain for every reference ---------- */
@@ -344,7 +345,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (edit) throw new Say(Sx('SayTheAnswersOfAChoiceAreSetWhenItIsPublishedEd3o0v', "The answers of a choice are set when it is published. Edit the words to change what it references"));
     const typed = options.map(o => String(o || '').replace(/[\r\n]+/g, ' ').trim()).filter(Boolean);
     if (typed.length > 20) throw new Say(Sx('SayAChoiceHasTwentyAnswersAtMost', "A choice has twenty answers at most"));
-    const pre = await parse(run, text);
+    const pre = await parse(run, text), stays = isLimited(pre) && editRules.within ? await editRules.within(pre.refs, me, Number(as) || me.id, run) : [];
     const [choice] = await run(`SELECT handle FROM mench.users WHERE id = $1`, [multi ? 7231 : 6684]);
     if (!choice) throw new Say(Sx('SayChoicesAreNotSetUpOnThisLedgerYet', "Choices are not set up on this ledger yet"));
     const lines = [], seen = new Set();
@@ -363,6 +364,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       if (o.length > 120) throw new Say(Sx('SayAnOptionIs120CharactersAtMost8oho', "An option is 120 characters at most"));
       if (seen.has('w:' + o.toLowerCase())) throw new Say(Sx('SayTwoOfTheOptionsSayTheSameThing', "Two of the options say the same thing"));
       seen.add('w:' + o.toLowerCase());
+      if (stays.length) { lines.push('#' + (await writeOne(run, { site, me, text: [o, ...stays].join('\n'), language: DEFAULT_LANGUAGE })).hashtag); continue; }      // a choice of a note kept to some is read by whoever reads the note, and its hashtag says nothing
       const ot = await freeTag(run, baseTag((lead ? lead + ' ' : '') + o)); await add({ type: POST, value: '#' + ot + '\n' + o }); lines.push('#' + ot);
     }
     // the form itself is referenced once: by the words already, or here
@@ -394,12 +396,12 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (holder && (!current || Number(holder.id) !== Number(current.id))) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another hashtag", tag));
     if ((!current || String(current.hashtag).toLowerCase() !== tag.toLowerCase()) && await appNamed(run, tag)) throw new Say(Sx('SayIsTheAddressOfAnAppChooseAnotherHashtag4fqb', "#{} is the address of an app. Choose another hashtag", tag));
 
-    const made = new Map();                                                           // a #hashtag nobody has yet becomes a new post of its own
+    const made = new Map(), stays = limited && editRules.within && parsed.refs.some(r => r.creates) ? await editRules.within(parsed.refs, me, author, run) : [];      // a #hashtag nobody has yet becomes a new post of its own, read by whoever reads the one it is written in
     for (const r of parsed.refs) {
       if (!r.creates) continue;
-      const key = r.name.toLowerCase();
+      const key = r.name.toLowerCase(), words = r.name.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
       if (key === tag.toLowerCase()) throw new Say(Sx('SayAPostCannotReferenceItself', "A post cannot reference itself"));
-      if (!made.has(key)) made.set(key, { id: await add({ type: POST, value: '#' + r.name + '\n' + r.name.replace(/([a-z0-9])([A-Z])/g, '$1 $2') }), hashtag: r.name });
+      if (!made.has(key)) made.set(key, { id: stays.length ? (await writeOne(run, { site, me, text: [words, ...stays].join('\n'), hashtag: r.name, language: DEFAULT_LANGUAGE })).id : await add({ type: POST, value: '#' + r.name + '\n' + words }), hashtag: r.name });
       r.node = made.get(key);
     }
     const plainBody = Mench.canonical(parsed, s => s.node.id);                        // every name replaced by its id

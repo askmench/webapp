@@ -62,3 +62,26 @@ test('who wrote the note is named only where they are a person its limits leave 
   assert.deepStrictEqual(await of({ people: [] }), [';@Superhost']);                    // an AI model, a connection
   assert.deepStrictEqual(await of({ people: [7], reads: true }), [';@Superhost']);      // in the team already
 });
+
+// what is written inside a note: the choices of a question, and the note a #hashtag nobody had starts
+const says = (id, sign, name, more = {}) => ({ sign, creates: false, value: '', as: { id }, node: sign === '@' ? { id: more.id || 9, handle: name, name } : { id: more.id || 9, hashtag: name }, ...more });
+test('a choice, and a note a new hashtag starts, are read by whoever reads the note they are written in', async () => {
+  const d = door({}), of = (refs, author = 1) => d.within(refs, me, author, async () => [{ handle: 'Bob', name: 'Bob' }]);
+  assert.deepStrictEqual(await of([says(ANY, '@', 'Superhost'), says(RUNS, '@', 'Ana', { id: 5 }), says(31835, '@', 'Coffee'), { sign: '#', creates: true, name: 'NewIdea', as: { id: 4228 } }]), [';@Superhost', ';@Ana']);
+  assert.deepStrictEqual(await of([says(31835, '@', 'Coffee')]), [], 'an open note starts open ones');
+  assert.deepStrictEqual(await of([says(ANY, '@', 'Superhost')], 7), [';@Superhost', ';@Bob'], 'written into a note by somebody who may change it: its writer reads it too');
+  const teams = require('./teams'); teams.stub([{ id: 60, handle: 'Superhost' }], { kept: [70] });
+  assert.deepStrictEqual(await of([says(ANY, '@', 'Superhost', { id: 60 }), says(31835, '@', 'todo', { id: 70 })]), [';@Superhost', '@OnlyThisTeam'], 'and goes no further than the task it is in'); teams.stub();
+});
+test('a program that changes a note and leaves out who reads it does not open it', async () => {
+  assert.deepStrictEqual(await door({ rows: [row(ANY, 'Superhost'), row(NOTE, null, { hashtag: 'Plan', value: 'x' })] }).still(50, 'New words'), [';@Superhost', ':#Plan x']);
+  assert.deepStrictEqual(await door({ limited: true, rows: [row(ANY, 'Superhost')] }).still(50, 'New words\n;@Ana'), [], 'one that names its readers says who they are');
+});
+test('a note names no note that is not open to its writer, by its hashtag or by its number', async () => {
+  const seen = [], social = rows => require('./social')({ pool: null, q: async (sql, args) => { seen.push({ sql, args }); return rows; }, pub: { Say: class extends Error {} }, LIMITS, OPEN: 'OPEN($L)', GRANTED: (a, w) => 'GRANTED(' + a + ',' + w + ')' });
+  await assert.rejects(social([{ id: 5, hashtag: 'S0a', handle: null }]).guard(me, 'Look\n#5'), /#5 is not open to you/, 'said by the number it was named by, never by its hashtag');
+  await assert.rejects(social([{ id: 6, hashtag: 'Plan', handle: 'Bob' }]).guard(me, '+#Plan'), /@Bob has blocked you/);
+  await social([]).guard(me, 'See #Plan, #5 and mail a#b', 77); const { sql, args } = seen[seen.length - 1];
+  assert.deepStrictEqual([args[1], args[3], args[5]], [['plan', '5'], ['5'], 77]); assert.match(sql, /p\.creator = \$1 OR OPEN\(\$5\) OR GRANTED\(p,\$1\)/); assert.match(sql, /had\.post_in = \$6/, 'what the note names already stays');
+  const before = seen.length; await social([]).guard({ ...me, admin: true }, '#5'); await social([]).guard(me, 'No names here'); assert.strictEqual(seen.length, before);
+});

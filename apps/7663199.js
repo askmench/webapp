@@ -95,13 +95,16 @@ function heldWords(text, own) {
 }
 const wordsOf = body => outer(String(body || '').split('\n').filter((l, i) => !(i === 0 && l.endsWith(WJ)) && !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][0-9]+(?:[ \t]+[a-z]:[0-9]+(?::[0-9]+)?)?[ \t]*$/.test(l)).join('\n')).replace(/\n{3,}/g, '\n\n').trim();
 
-module.exports = ({ pool, q, pub, keys, ai, admin = () => false, fresh = async () => false, moved = () => {}, log = () => {} }) => {
+module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new Map(rows.map(r => [String(r.id), r.body])) }), admin = () => false, fresh = async () => false, moved = () => {}, log = () => {} }) => {
   const { Say } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
     try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
     catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
+  // Of these notes, the ones the member may read. An AI model writes for many: what it answered somebody else in private, under
+  // a note of this member's or named by its number, is not theirs to take along (22 December 2026)
+  const open = async (rows, me) => { const { bodies } = await reads(rows, me); return rows.filter(r => typeof bodies.get(String(r.id)) === 'string'); };
   const known = () => made('the sources of My Data', async () => {                                   // the app and its two lists, as the ledger has them
     const at = await idsOf(q, Object.values(BORN)), of = h => N(at[h.toLowerCase()]) || 0, v = { app: of(BORN.app), imports: of(BORN.imports), files: of(BORN.files) };
     return v;
@@ -402,8 +405,8 @@ module.exports = ({ pool, q, pub, keys, ai, admin = () => false, fresh = async (
       const messages = []; let by = '', title = '';
       const began = r.mark ? (markRead(r.mark) || { at: 0 }).at : 0;
       if (r.mark) {                                          // brought in: the posts it leads to, in their order, each as it came, under the time it began at its service
-        for (const x of await q(`SELECT b.body, b.creator, (SELECT time FROM mench.chains c WHERE c.id = b.id) AS at FROM mench.links l JOIN mench.posts b ON b.id = l.post_out
-            WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND b.body IS NOT NULL ORDER BY ${ledgerOrder.LEADS('l')} LIMIT $3`, [r.id, NEXT, MOST.turns])) {
+        for (const x of await open(await q(`SELECT b.id, b.body, b.creator, (SELECT time FROM mench.chains c WHERE c.id = b.id) AS at FROM mench.links l JOIN mench.posts b ON b.id = l.post_out
+            WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND b.body IS NOT NULL ORDER BY ${ledgerOrder.LEADS('l')} LIMIT $3`, [r.id, NEXT, MOST.turns]), me)) {
           const ai$ = ids.has(N(x.creator)); if (!ai$ && N(x.creator) !== me.id) continue;
           const t = wordsOf(x.body); if (!t) continue;
           if (ai$ && !by) by = await who(N(x.creator));
@@ -413,10 +416,10 @@ module.exports = ({ pool, q, pub, keys, ai, admin = () => false, fresh = async (
       } else {                                               // held here: the member's post, every answer and reply under it, and the ideas an answer leads to
         const under = await q(`WITH RECURSIVE t AS (SELECT $1::bigint AS id, 0 AS depth UNION ALL SELECT l.post_in, t.depth + 1 FROM t JOIN mench.links l ON l.post_out = t.id AND l.type = ANY($2::bigint[]) AND l.user_in IS NULL AND l.post_in IS NOT NULL WHERE t.depth < 40)
             SELECT b.id, b.body, b.creator, (SELECT time FROM mench.chains c WHERE c.id = b.id) AS at FROM mench.posts b WHERE b.id IN (SELECT id FROM t) AND b.body IS NOT NULL ORDER BY b.id LIMIT 400`, [r.id, REPLY]);
-        const kept = under.filter(x => ids.has(N(x.creator)) || N(x.creator) === me.id);      // what somebody else wrote under it is theirs, and is left out
+        const kept = await open(under.filter(x => ids.has(N(x.creator)) || N(x.creator) === me.id), me);      // what somebody else wrote under it is theirs, and is left out
         const ideas = new Map();
-        const led = kept.length ? await q(`SELECT l.post_in AS up, b.body FROM mench.links l JOIN mench.posts b ON b.id = l.post_out JOIN mench.posts a ON a.id = l.post_in AND a.creator = b.creator
-            WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND b.body IS NOT NULL ORDER BY l.post_in, ${ledgerOrder.LEADS('l')}`, [kept.filter(x => ids.has(N(x.creator))).map(x => x.id), NEXT]) : [];
+        const led = kept.length ? await open(await q(`SELECT l.post_in AS up, b.id, b.body, b.creator FROM mench.links l JOIN mench.posts b ON b.id = l.post_out JOIN mench.posts a ON a.id = l.post_in AND a.creator = b.creator
+            WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND b.body IS NOT NULL ORDER BY l.post_in, ${ledgerOrder.LEADS('l')}`, [kept.filter(x => ids.has(N(x.creator))).map(x => x.id), NEXT]), me) : [];
         const more = await said(led.map(x => x.body), false);
         led.forEach((x, i) => { if (more[i]) { if (!ideas.has(String(x.up))) ideas.set(String(x.up), []); ideas.get(String(x.up)).push(more[i]); } });
         const mineWords = await said(kept.filter(x => N(x.creator) === me.id).map(x => x.body), true), theirs = await said(kept.filter(x => N(x.creator) !== me.id).map(x => x.body), false);
@@ -445,8 +448,8 @@ module.exports = ({ pool, q, pub, keys, ai, admin = () => false, fresh = async (
     if (!p) throw new Say(Sx('SayThatIsNotAConversationYouBroughtIn', "That is not a conversation you brought in"));
     const m = markRead(p.value) || { kind: 'c', at: 0 }, imp = list.find(x => x.id === N(p.imp)), prov = imp ? await provider(me, imp.provider) : null;
     const apps = await ai.apps().catch(() => []), isAi = new Set(apps.map(a => N(a.id))), names = new Map(apps.map(a => [N(a.id), a.name]));
-    const rows = await q(`SELECT b.hashtag, b.body, b.creator FROM mench.links l JOIN mench.posts b ON b.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND b.body IS NOT NULL
-      AND (b.creator = $3 OR b.creator = ANY($4::bigint[])) ORDER BY ${ledgerOrder.LEADS('l')} LIMIT $5`, [p.id, NEXT, me.id, [...isAi], MOST.turns]);
+    const rows = await open(await q(`SELECT b.id, b.hashtag, b.body, b.creator FROM mench.links l JOIN mench.posts b ON b.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND b.body IS NOT NULL
+      AND (b.creator = $3 OR b.creator = ANY($4::bigint[])) ORDER BY ${ledgerOrder.LEADS('l')} LIMIT $5`, [p.id, NEXT, me.id, [...isAi], MOST.turns]), me);
     const head = wordsOf(p.body).split('\n'), mine = await ai.mine(me).catch(() => []);
     return { ok: true, post: p.hashtag, kind: m.kind === 'd' ? 'doc' : 'chat', title: head[0] || '', about: head.slice(1).join('\n').trim(), at: m.at || 0,
       provider: prov ? { key: prov.key, name: prov.app ? prov.app.name : '', handle: prov.app ? prov.app.handle : '', cover: prov.app ? prov.app.cover : '' } : null,

@@ -18,6 +18,8 @@
 
    Genie on a listing: a link from @GenieActivated to it, written by a member who reads the listing. A link written by
    anyone else counts for nothing. Turning Genie off voids every link that turned it on, and is confirmed in a second step.
+   Who switches it: whoever made the connection, and whoever runs a team it is shared with (sets). Until 22 December 2026 every
+   member of the team could, and Genie is what the team is billed by. The same holds for people and for what a channel counts.
 
    The store: one for each set of connections read, filled when an app first asks for it, a part at a time so the site
    keeps answering (the listings, the people, the bookings: each opened only when an app needs it). Then it is kept up
@@ -129,6 +131,9 @@ function genieTold({ lf = null, lo = {}, bf = null, bo = {}, guest = '', address
   }
   return { stay, place };
 }
+
+// The connections a member speaks for, among those they read: the ones they made, and the ones shared with a team they run (`how`: teams.js, of)
+const theirs = (conns, how) => conns.filter(c => c.own || how.boss || (c.workspaces || []).some(w => how.runs.has(N(w))));
 
 module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, tasks = null, newTeam = null, licensing = null, listingPages = null, log = () => {} }) => {
   const stores = new Map();                                  // by the connections read: what they brought in, opened
@@ -662,6 +667,11 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     return { r, st: r.keepers.length ? storeOf(r) : null };
   };
   const waiting = st => ({ ok: true, loading: true, progress: progressOf(st) });
+  // Which of what these connections brought in this member may switch: { any: something is, only: throws unless all of these are }
+  async function sets(me, r) {
+    const conns = theirs(r.conns, await teams.of(me)), keepers = new Set(conns.flatMap(c => [N(c.id), ...(c.kin || []).map(N)]));
+    return { any: conns.length > 0, only: list => { if (!conns.length || !list.every(o => [...o.keepers].some(k => keepers.has(N(k))))) throw new Refuse(Sx('SayOnlyWhoeverMadeTheConnectionAndWhoeverRunsAT11j1', "Only whoever made the connection, and whoever runs a team it is shared with, changes this")); } };
+  }
   // What a member's connections brought in, read ahead of their first click: nothing is waited for, and nothing is said
   async function warm(me) { const { st } = await begin(me); if (st) ensure(st, FIRST, 0).catch(() => {}); return !!st; }
   const kindOfListing = o => TYPE[low((o.o.ListingType || [])[0])] || 'single';
@@ -685,13 +695,13 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
         beds: num(f.Bedrooms), baths: num(f.Bathrooms), guests: num(f.Accommodates), price: num(f.BasePrice), cur: f.Currency || '', src: sources(r, o),
         genie: g ? { on: true, via: !!g.via || undefined, by: who.get(g.by) || null, at: g.at } : null };
     }).sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' }));
-    return { ok: true, listings: rows, connections: r.conns.map(c => ({ handle: c.handle, name: c.name, app: c.app ? c.app.name : '' })), genie: await genieId() ? true : undefined };
+    return { ok: true, listings: rows, connections: r.conns.map(c => ({ handle: c.handle, name: c.name, app: c.app ? c.app.name : '' })), genie: await genieId() ? true : undefined, can: (await sets(me, r)).any || undefined };
   }
 
   // Genie on or off for these listings: { on, listings: [handles], confirmed }. On writes a link from @GenieActivated to
   // each one it is not on for yet; off voids every link that turned it on, and only once it is confirmed.
   async function setGenie(site, me, body) {
-    const { st } = await begin(me);
+    const { r, st } = await begin(me);
     if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no listings yet: connect a PMS first"));
     if (!(await ensure(st, ['listings'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
     const id = await genieId();
@@ -699,6 +709,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const want = new Set((Array.isArray(body.listings) ? body.listings : []).slice(0, 5000).map(h => low(String(h).replace(/^@/, ''))));
     const picked = [...st.objs.values()].filter(o => o.kind === 'Listings' && want.has(low(o.handle)));
     if (!picked.length) throw new Say(Sx('SayNoneOfThoseIsAListingYouRead', "None of those is a listing you read"));
+    (await sets(me, r)).only(picked);
     const on = body.on === true || body.on === 'true';
     if (!on && body.confirmed !== true) throw new Say(Sx('SayTurningGenieOffIsConfirmedInASecondStep4ghh', "Turning Genie off is confirmed in a second step"));
     const now = await genieOf(st);
@@ -729,7 +740,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       return { h: o.handle, k: o.kind, name, sub: [o.f.JobTitle || o.f.Company, o.f.Email, o.f.Phone].filter(Boolean).filter(x => x !== name).join(' · ').slice(0, 160),
         pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', where: [o.f.City, o.f.Country].filter(Boolean).join(', '), n: bookings ? (bookings.get(o.id) || 0) : undefined, src: sources(r, o),
         g: genieSays(o, on), ls: ls.length, tags: tagsOf(st, ls).slice(0, 4) }; });
-    return { ok: true, rows, total: fit.list.length, more: fit.list.length > skip + PAGE, skip, kinds, genie: fit.genie, sources: fit.sources, bulk: fit.bulk, enrolled: ENROLLED, can: !!(await userGenieId()) };
+    return { ok: true, rows, total: fit.list.length, more: fit.list.length > skip + PAGE, skip, kinds, genie: fit.genie, sources: fit.sources, bulk: fit.bulk, enrolled: ENROLLED, can: !!(await userGenieId()) && (await sets(me, r)).any };
   }
   // Who fits the People page's search and filters: kind, Genie ('on' a person who uses it, a guest included; 'off' one who
   // does not) and the connection that brought them in. With how many each choice would leave, and how many of those shown
@@ -776,6 +787,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     else { const want = new Set((Array.isArray(body.people) ? body.people : []).slice(0, 20000).map(h => low(String(h).replace(/^@/, '')))); picked = [...st.objs.values()].filter(o => PEOPLE.includes(o.kind) && want.has(low(o.handle))); }
     picked = picked.filter(o => ENROLLED.includes(o.kind));
     if (!picked.length) throw new Say(Sx('SayNoneOfThoseIsAStaffMemberHomeOwnerOrVendorYo6ku0', "None of those is a staff member, home owner or vendor you read"));
+    (await sets(me, r)).only(picked);
     const mine = on ? [] : (await q(`SELECT id FROM mench.links WHERE user_in = $1 AND creator = $2 AND type = $3 AND user_out = ANY($4::bigint[]) AND ${LIVE('mench.links')}`, [id, me.id, INCLUDE, picked.map(o => o.id)])).map(x => N(x.id));
     const rows = on ? picked.filter(o => !now.has(o.id)).map(o => ({ t: INCLUDE, a: id, b: o.id })) : [...new Set([...picked.flatMap(o => (now.get(o.id) || { links: [] }).links), ...mine])].map(d => ({ t: VOID, d }));
     if (!rows.length) return { ok: true, changed: 0, on };
@@ -1004,7 +1016,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
         const got = await q(`SELECT DISTINCT ON (r.post_in) r.post_in AS post, r.value, p.hashtag, p.creator, left(p.body, 2400) AS body, (SELECT c.time FROM mench.chains c WHERE c.id = r.post_in) AS time,
             (SELECT json_agg(json_build_array(n.user_in, n.value)) FROM mench.links n WHERE n.post_in = r.post_in AND n.user_in IS NOT NULL AND n.user_out IS NULL AND n.post_out IS NULL) AS names
           FROM mench.links r JOIN mench.posts p ON p.id = r.post_in
-          WHERE r.user_in = $1 AND r.post_in IS NOT NULL AND r.user_out IS NULL AND r.post_out IS NULL
+          WHERE r.user_in = $1 AND r.creator = ANY($3::bigint[]) AND r.post_in IS NOT NULL AND r.user_out IS NULL AND r.post_out IS NULL      -- (written by the connection that brought it in: anybody can write a note that names a rating and a home)
             AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = r.post_in AND k.user_in = $2 AND k.user_out IS NULL AND k.post_out IS NULL)
             AND EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = r.post_in AND w.user_in = ANY($3::bigint[]) AND w.user_out IS NULL AND w.post_out IS NULL)
           ORDER BY r.post_in, r.id DESC`, [rating, kind, st.keepers]);
@@ -1483,7 +1495,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     for (const x of all_) delete x.core;
     const na = rows.reduce((t, x) => t + Object.values(x.cell).filter(c => c.na).length, 0);
     return { ok: true, genie: props.length, counted: rows.length, total: score.total, connected: score.of, percent: score.of ? Math.round(score.total / score.of * 100) : null, average: rows.length ? Math.round(score.total / rows.length * 10) / 10 : null, quietDays: QUIET_DAYS, soonDays: SOON_DAYS, resetBelow: RESET_BELOW, booked: booked || undefined,
-      na, can: !me.viaKey,
+      na, can: !me.viaKey && (await sets(me, r)).any,
       channels: names.map(c => { const t = sums.get(c), id = plan.byName.get(c) || 0, takes = id && plan.takes.get(id) ? [...plan.takes.get(id)].map(x => plan.rooms.get(x)).filter(Boolean) : [];
         return { id, name: c, on: !plan.offNames.has(c), listings: t.listings, live: t.live, attention: t.attention, quiet: t.quiet, soon: t.soon, off: t.off, reset: t.reset, na: t.na, expected: t.expected, missing: t.missing, percent: t.expected ? Math.round(t.live / t.expected * 100) : null,
           takes: takes.length ? takes : undefined, ratings: t.ratings, rating: AVG(t.sum, t.ratings), ahead: t.ahead, last: t.last }; }),
@@ -1693,11 +1705,12 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     if (!(await ensure(st, ['listings'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
     const K = await chanIds();
     if (!K.off || !K.na || !K.yes) throw new Say(Sx('SayChannelsCannotBeSetOnThisLedgerYet', "Channels cannot be set on this ledger yet"));
-    const { props, units } = propertiesOf(st, await genieOf(st)), plan = await planOf(st, r, me, props, units);
+    const { props, units } = propertiesOf(st, await genieOf(st)), plan = await planOf(st, r, me, props, units), may = await sets(me, r);
     const rows = [], mineOf = async (a, c, types) => (await q(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND creator = $3 AND type = ANY($4::bigint[]) AND ${LIVE('mench.links')}`, [a, c, me.id, types])).map(x => N(x.id));
     let said = {};
     if (body.do === 'activate') {
       const cid = N(body.channel); if (!plan.name.has(cid)) throw new Say(Sx('SayThatIsNotAChannel', "That is not a channel"));
+      may.only(props);      // a channel is counted, or not, for every property at once
       const want = body.on === true || body.on === 'true';
       if (want) { for (const d of new Set([...(plan.off.get(cid) || []), ...(await mineOf(plan.project, cid, [K.off]))])) rows.push({ t: VOID, d }); }
       else {
@@ -1721,6 +1734,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
         if (now !== to) todo.push({ o, cid, had });
       }
       if (to === 'auto' && todo.length && body.confirmed !== true) throw new Say(Sx('SayTakingAnOverrideBackIsConfirmedInASecondStep', "Taking an override back is confirmed in a second step"));
+      may.only(todo.map(x => x.o));
       for (const { o, cid, had } of todo) {
         for (const d of new Set([...(had ? had.links : []), ...(await mineOf(o.id, cid, [K.na, K.yes]))])) rows.push({ t: VOID, d });
         if (to !== 'auto') rows.push({ t: to === 'na' ? K.na : K.yes, a: o.id, b: cid });
@@ -1734,6 +1748,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not a listing Genie is on for that you read"));
       if (!plan.name.has(cid)) throw new Say(Sx('SayThatIsNotAChannel', "That is not a channel"));
       if (url && (!/^https:\/\/[^\s/]+\.[^\s/]+\S*$/.test(url) || url.length > 600)) throw new Say(Sx('SayAPageAddressStartsWithHttpsAndIsOneLine2hz5', "A page address starts with https:// and is one line"));
+      may.only([o]);
       const holder = channelsOf(o, units.get(o.id) || []).get(plan.name.get(cid)) || o, key = holder.id + '|' + cid, had = plan.seen.page.get(key);
       if (had && had.url === url) return { ok: true, changed: 0 };
       for (const d of new Set([...(had ? [had.link] : []), ...(await mineOf(holder.id, cid, [K.page]))])) rows.push({ t: VOID, d });
@@ -1891,5 +1906,5 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   const keepersOf = async me => (await readerOf(me)).keepers;
   return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieStays, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
-module.exports.pmsSays = pmsSays;
+Object.assign(module.exports, { pmsSays, theirs });
 module.exports.genie = { told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

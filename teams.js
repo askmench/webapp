@@ -80,11 +80,11 @@ const READS = (col, note, w) => {
    reply is not the task or the payroll the note is, so by its limits alone it would speak to the teams under. '@OnlyThisTeam',
    '@OnlyWhoRunsTheTeam', or '' (readers.js for what people write, ai.js for what an AI does). `run` asks the database. */
 async function stops(run, note) {
-  const p = held, all = [...p.kept, ...p.own]; if (!all.length) return '';
-  const [r] = await run(`SELECT bool_or(l.user_in = ANY($2::bigint[])) AS kept, bool_or(l.user_in = ANY($3::bigint[])) AS own, bool_or(l.type IN (27984, 43513) AND l.user_in = ANY($4::bigint[])) AS team
-    FROM mench.links l WHERE l.post_in = $1 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL`, [note, p.kept, p.own, [...p.byId.keys()]]);
-  return !r || !r.team ? '' : r.own ? p.marks.own : r.kept ? p.marks.kept : '';
+  return !held.kept.length && !held.own.length ? '' : stopOf(await run(`SELECT l.type, l.user_in FROM mench.links l WHERE l.post_in = $1 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL`, [note]));
 }
+// the same from what a note references, for one that is being written: [{ type, user_in }]
+const stopOf = refs => { const p = held, names = ids => refs.some(r => ids.includes(N(r.user_in)));
+  return !refs.some(r => [27984, 43513].includes(N(r.type)) && p.byId.has(N(r.user_in))) ? '' : names(p.own) ? p.marks.own : names(p.kept) ? p.marks.kept : ''; };
 
 /* ---------- the shape, held in memory ---------- */
 /* { byId: Map(id → a team), tops: the teams under none, in their order, ... }. A team:
@@ -232,4 +232,4 @@ async function readers(ids, { only = false } = {}) {
   return out;
 }
 
-module.exports = { IN, DEEPEST, BORN, KEEPS, use, now, of, stand, find, runners, ran, told, under, above, height, level, everyone, readers, signedUp, READS, stops, OPENS, IS_TEAM, IS_SITE, held: () => held, stub };
+module.exports = { IN, DEEPEST, BORN, KEEPS, use, now, of, stand, find, runners, ran, told, under, above, height, level, everyone, readers, signedUp, READS, stops, stopOf, OPENS, IS_TEAM, IS_SITE, held: () => held, stub };

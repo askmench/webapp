@@ -44,6 +44,7 @@ const listsOf = tabs => (tabs || []).filter(t => !t.closed).map(t => ({ list: t.
 const said = tabs => listsOf(tabs).map(l => String(l.name).toLowerCase() === String(l.list).toLowerCase() ? l.list : l.list + ' (' + l.name + ')').join(', ') || 'none';
 const pick = (tabs, asked) => (tabs || []).find(t => String(t.key).toLowerCase() === String(asked).toLowerCase() || String(t.name).toLowerCase() === String(asked).toLowerCase());
 const cursor = c => { const v = str(c.query.get('next')); if (v && !/^[A-Za-z0-9.]{1,60}$/.test(v)) throw new Fail(400, Sx('SayNextIsTheValueAnEarlierAnswerGave8548', "\"next\" is the value an earlier answer gave")); return v; };
+const open = c => (c.body.public === true || c.body.public === 'true' ? { public: true } : {});      // said outright: a note is opened to everyone
 const textOf = c => { const t = typeof c.body.text === 'string' ? c.body.text : ''; if (!t.trim()) throw new Fail(400, Sx('SaySendThePostAsTextPlainTextItsFirstLineTheTit72x9', "Send the post as \"text\": plain text, its first line the title")); return t; };
 
 // A name a user or a post had before leads on to the one it has now (the site answers `moved`): the answer is the thing as it is called today.
@@ -138,11 +139,11 @@ const ENDPOINTS = [
     run: async c => { const r = got(await c.inner('POST', '/api/posts', { text: textOf(c), hashtag: str(c.body.hashtag).replace(/^#/, '') || undefined })); return { hashtag: r.hashtag, url: c.where + '/' + r.hashtag, chains: num(r.chains) }; } },
   { key: 'APIReply', group: 'write', needs: 'write', method: 'POST', path: '/posts/{hashtag}/replies',
     params: [P.hashtag, { name: 'text', in: 'body', required: true, about: () => Sx('SayTheReplyAsPlainText', "The reply as plain text"), eg: 'Grind finer than you think.' }, { name: 'public', in: 'body', about: () => Sx('SayTrueToLetEveryoneReadAReplyToALimitedPost9hbc', "true to let everyone read a reply to a limited post") }], answer: { hashtag: 'GrindFiner', url: 'https://mench.com/GrindFiner', reply_to: 'HowToBrewFilterCoffee', chains: 3 }, status: 201,
-    run: async c => { const to = await readPost(c, tagOf(c.params.hashtag)), r = got(await c.inner('POST', '/api/posts', { text: textOf(c).replace(/\s+$/, '') + '\n' + (await c.replyMark()) + to.hashtag, ...(c.body.public === true || c.body.public === 'true' ? { public: true } : {}) }));
+    run: async c => { const to = await readPost(c, tagOf(c.params.hashtag)), r = got(await c.inner('POST', '/api/posts', { text: textOf(c).replace(/\s+$/, '') + '\n' + (await c.replyMark()) + to.hashtag, ...open(c) }));
       return { hashtag: r.hashtag, url: c.where + '/' + r.hashtag, reply_to: to.hashtag, readers: r.kept || undefined, chains: num(r.chains) }; } },
   { key: 'APIEditPost', group: 'write', needs: 'write', method: 'PATCH', path: '/posts/{hashtag}',
-    params: [P.hashtag, { name: 'text', in: 'body', required: true, about: () => Sx('SayTheWholePostAsItShouldNowRead', "The whole post as it should now read"), eg: 'How to brew filter coffee\nSeven steps, twelve minutes.' }], answer: { hashtag: 'HowToBrewFilterCoffee', url: 'https://mench.com/HowToBrewFilterCoffee', chains: 2 },
-    run: async c => { const src = got(await c.inner('GET', '/api/source/' + enc(tagOf(c.params.hashtag)))), r = got(await c.inner('POST', '/api/posts', { text: textOf(c), edit: String(src.id) }));
+    params: [P.hashtag, { name: 'text', in: 'body', required: true, about: () => Sx('SayTheWholePostAsItShouldNowRead', "The whole post as it should now read"), eg: 'How to brew filter coffee\nSeven steps, twelve minutes.' }, { name: 'public', in: 'body', about: () => Sx('SayTrueToOpenALimitedNoteToEveryoneWithoutItANo4jre', "true to open a limited note to everyone. Without it, a note keeps its readers even where the text leaves them out") }], answer: { hashtag: 'HowToBrewFilterCoffee', url: 'https://mench.com/HowToBrewFilterCoffee', chains: 2 },
+    run: async c => { const src = got(await c.inner('GET', '/api/source/' + enc(tagOf(c.params.hashtag)))), r = got(await c.inner('POST', '/api/posts', { text: textOf(c), edit: String(src.id), ...open(c) }));
       return { hashtag: r.hashtag, url: c.where + '/' + r.hashtag, chains: num(r.chains) }; } },
   { key: 'APIRemovePost', group: 'write', needs: 'write', method: 'DELETE', path: '/posts/{hashtag}',
     params: [P.hashtag, P.confirm], answer: { removed: '#GrindFiner', chains: 4 },

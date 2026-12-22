@@ -206,13 +206,20 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
     hiddenMemo.set(me.id, { at: Date.now(), set });
     return set;
   }
-  // Before a post is published: a member cannot reference the posts of someone who blocked them (a reply is such a reference).
-  async function guard(me, text) {
-    const tags = [...new Set([...String(text || '').matchAll(/(?:^|[\s(\[{"'])[+\-!?:;.,|=_~^*]?#([A-Za-z0-9]{1,55})/g)].map(m => m[1].toLowerCase()))].slice(0, 100);
-    if (!me || me.admin || !tags.length) return;
-    const [b] = await q(`SELECT u.handle FROM mench.posts p JOIN mench.links l ON l.type = $3 AND l.user_in = $1 AND l.user_out = p.creator AND l.post_in IS NULL AND l.post_out IS NULL
-      JOIN mench.users u ON u.id = p.creator WHERE lower(p.hashtag) = ANY($2) LIMIT 1`, [me.id, tags, TYPE.block]);
-    if (b) throw new Say(Sx('SayHasBlockedYouSoTheirPostsCannotBeRepliedToOr9tiy', "@{} has blocked you, so their posts cannot be replied to or referenced", b.handle));
+  /* Before a note is published: what it may name with a #. Not a note of somebody who blocked its writer, and not a note that is
+     not open to its writer. A reply is such a reference, and it would stand among the replies its readers see. Until 22 December
+     2026 a note could be named by its number whoever it was kept to: that said its hashtag, and its first line where it was a
+     choice of a task. `of`: the note the words are of already (one that is being changed, or copied): what that one names stays. */
+  async function guard(me, text, of = null) { const [no] = await shut(me, text, of); if (no) throw new Say(no.why); }
+  /** The notes this text names and may not: [{ id, why }], one of somebody who blocked its writer first. Also what the preview of a note says before it is published. */
+  async function shut(me, text, of = null) {
+    const names = [...new Set([...String(text || '').matchAll(/(?:^|[\s(\[{"'])[+\-!?:;.,|=_~^*]?#([A-Za-z0-9]{1,55})/g)].map(m => m[1].toLowerCase()))].slice(0, 500), ids = names.filter(n => /^[0-9]{1,15}$/.test(n));
+    if (!me || me.admin || !names.length) return [];
+    return (await q(`SELECT p.id, p.hashtag, u.handle FROM mench.posts p LEFT JOIN mench.links l ON l.type = $3 AND l.user_in = $1 AND l.user_out = p.creator AND l.post_in IS NULL AND l.post_out IS NULL LEFT JOIN mench.users u ON u.id = l.user_out
+      WHERE (lower(p.hashtag) = ANY($2) OR p.id = ANY($4::bigint[])) AND (l.id IS NOT NULL OR NOT (p.creator = $1 OR ${OPEN.replace('$L', '$5')} OR ${GRANTED('p', '$1')})
+        AND NOT EXISTS (SELECT 1 FROM mench.links had WHERE had.post_in = $6 AND had.post_out = p.id AND had.user_in IS NULL AND had.user_out IS NULL)) ORDER BY u.id NULLS LAST LIMIT 50`, [me.id, names, TYPE.block, ids, LIMITS, of ? N(of) : 0]))
+      .map(r => ({ id: N(r.id), why: r.handle ? Sx('SayHasBlockedYouSoTheirPostsCannotBeRepliedToOr9tiy', "@{} has blocked you, so their posts cannot be replied to or referenced", r.handle)
+        : Sx('SayIsNotOpenToYouSoItCannotBeRepliedToOrReferen2vga', "#{} is not open to you, so it cannot be replied to or referenced", ids.includes(String(r.id)) ? r.id : r.hashtag) }));
   }
 
   // A report is a post: its first line says why, a line "?@handle" or "?#hashtag" names what is reported, and a line
@@ -256,5 +263,5 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
   // shaped as a like is, from the member at the post.
   function extend(verbs, onUsers = {}) { for (const [verb, id] of Object.entries(verbs)) if (id) { ON_POST[verb] = Number(id); TYPE[verb] = Number(id); }
     for (const [verb, id] of Object.entries(onUsers)) if (id) { ON_USER[verb] = Number(id); TYPE[verb] = Number(id); } }
-  return { TYPE, extend, ON_POST, nextNum, seen, loaded, listed, SELF, PUBLIC_REPLIES, Refuse, act, mine, around, hidden, guard, report, reports };
+  return { TYPE, extend, ON_POST, nextNum, seen, loaded, listed, SELF, PUBLIC_REPLIES, Refuse, act, mine, around, hidden, guard, shut, report, reports };
 };

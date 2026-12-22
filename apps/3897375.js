@@ -260,10 +260,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
   // The choices of the steps that ask to pick: step id → [{ id, hashtag, title, details, required }], in the author's order.
   // A choice that asks for words (@LongText) wants them written when it is picked, and must have them when it is @Required.
-  async function choicesOf(run, stepIds, k) {
+  // One that is not open to whoever asks is left out: a note of somebody else's named as a choice said its first line (22 December 2026).
+  async function choicesOf(run, stepIds, me, k) {
     const out = new Map();
     if (!stepIds.length) return out;
-    const rows = await run(`SELECT n.post_in, o.id, o.hashtag, o.body FROM mench.links n JOIN mench.posts o ON o.id = n.post_out WHERE n.post_in = ANY($1::bigint[]) AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL AND o.body IS NOT NULL ORDER BY ${ledgerOrder.LEADS('n')}`, [stepIds.map(String), NEXT]);
+    const rows = (await run(`SELECT n.post_in, p.id, p.hashtag, p.body, p.creator, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4')} AS granted FROM mench.links n JOIN mench.posts p ON p.id = n.post_out WHERE n.post_in = ANY($1::bigint[]) AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL AND p.body IS NOT NULL ORDER BY ${ledgerOrder.LEADS('n')}`, [stepIds.map(String), NEXT, LIMITS, me.id])).filter(r => may(r, me));
     const theirs = await asksOf(run, [...new Set(rows.map(r => String(r.id)))], k);
     for (const r of rows) {
       const list = out.get(String(r.post_in)) || [], a = theirs.get(String(r.id));
@@ -567,7 +568,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // the task it is in, if one was
     const plainIds = nest.filter(x => !x.task).map(x => x.id), asks = await asksOf(q, plainIds, k);
     if (asks.size) {
-      const choices = await choicesOf(q, [...asks].filter(([, a]) => a.inputs.includes('single') || a.inputs.includes('multi')).map(([id]) => id), k);
+      const choices = await choicesOf(q, [...asks].filter(([, a]) => a.inputs.includes('single') || a.inputs.includes('multi')).map(([id]) => id), me, k);
       const given = await answersOf(q, [...new Set(nest.filter(x => asks.has(x.id)).map(x => x.in))], [...asks.keys()]);
       const authors = new Map((await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set([...given.values()].map(g => g.by))]]))
         .map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
@@ -607,10 +608,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     let form;
     const marks = (await q(`SELECT user_in FROM mench.links WHERE user_in = ANY($1::bigint[]) AND post_in = $2 AND user_out IS NULL AND post_out IS NULL`, [CHOICE_MARKS, row.id])).map(r => N(r.user_in));
     if (marks.length) {
-      const opts = await q(`SELECT o.id, o.hashtag, o.body FROM mench.links n JOIN mench.posts o ON o.id = n.post_out WHERE n.post_in = $1 AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL ORDER BY ${ledgerOrder.LEADS('n')} LIMIT 20`, [row.id, NEXT]);
+      const opts = (await choicesOf(q, [row.id], me, k)).get(String(row.id)) || [];
       const picked = new Set(opts.length ? (await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = $3 AND post_out = ANY($4::bigint[])`, [CHOOSE, me.id, row.id, opts.map(o => o.id)])).map(r => String(r.post_out)) : []);
       const byAll = opts.length ? await q(`SELECT l.post_out, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.type = $1 AND l.post_in = $2 AND l.post_out = ANY($3::bigint[]) ORDER BY l.id`, [CHOOSE, row.id, opts.map(o => o.id)]) : [];
-      if (opts.length) form = { multi: marks.includes(7231) && !marks.includes(6684), options: opts.map(o => ({ hashtag: o.hashtag, title: String(o.body || '').split('\n')[0].trim() || o.hashtag, picked: picked.has(String(o.id)) || undefined,
+      if (opts.length) form = { multi: marks.includes(7231) && !marks.includes(6684), options: opts.map(o => ({ hashtag: o.hashtag, title: o.title, picked: picked.has(String(o.id)) || undefined,
         by: byAll.filter(b => String(b.post_out) === String(o.id)).map(b => b.handle) })) };
     }
     // a super admin who changes who it is given to as one: the people of its task group, to choose among
@@ -998,7 +999,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // what was picked: one, or several; the words a picked choice asks for
     const pick = a.inputs.find(x => x === 'single' || x === 'multi');
     if (pick) {
-      const options = (await choicesOf(q, [String(node.id)], k)).get(String(node.id)) || [];
+      const options = (await choicesOf(q, [String(node.id)], me, k)).get(String(node.id)) || [];
       const want = [...new Set((Array.isArray(body.picks) ? body.picks : []).map(h => tag(h).toLowerCase()))], picked = options.filter(o => want.includes(o.hashtag.toLowerCase()));
       if (picked.length !== want.length) throw new Say(Sx('SayOneOfThoseAnswersIsNoLongerThereOpenTheTreeA7t3w', "One of those answers is no longer there. Open the tree again"));
       if (pick === 'single' && options.length && (picked.length > 1 || (a.required && !picked.length))) throw new Say(Sx('SayPickOneToGoOn', "Pick one to go on"));
@@ -1040,7 +1041,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const t = await pub.types(q), answer = t.byId.get(REPLY);
     // a task that is not private has nothing to carry; on one that is, whoever reads the task reads its comments (readers.js)
     const text = [words, (answer && answer.prefix !== null ? answer.prefix + answer.sign : '+#') + task.hashtag, ...(await readers.of(task, me)).map(x => x.line)].join('\n');
-    await social.guard(me, text);
+    if (!ours) await social.guard(me, text);
     const done = await pub.publish(pool, q, { site, me, text });
     try { await wake(site, me, done); } catch (e) { /* as above */ }
     return { ok: true, hashtag: done.hashtag, chains: done.chains };
@@ -1113,7 +1114,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       }
       const text = lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
       if (text !== String(src.text).replace(/\s+$/, '')) {
-        await social.guard(me, text);
+        await social.guard(me, text, post.id);
         const done = await pub.publish(pool, q, { site, me, text, edit: N(post.id), trusted: true }); chains += done.chains;      // who may change these lines was settled above
         if (done.added && done.added.users.length) try { await wake(site, me, done); } catch (e) { /* an AI model its new title names answers it, as one named by editing the note does */ }
       }
@@ -1178,7 +1179,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       // a private task stays private when a line that limited it goes: to its author, who reads it anyway
       if (stand.priv && !lines.some(l => { const r = refOf(l); return !!r && SEAL_MARKS.includes(r.mark) && !r.rest; })) { const [au] = await run(`SELECT handle FROM mench.users WHERE id = $1`, [post.creator]); if (au) lines.push(';@' + au.handle); }
       const text = pub.clean(lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, ''));
-      await social.guard(me, text);
+      await social.guard(me, text, post.id);
       const done = await pub.writeOne(run, { site, me, text, edit: N(post.id), trusted: true });      // who may make this change was settled above
       await client.query('COMMIT');
       return { ok: true, hashtag: post.hashtag, chains: done.chains, people: found.map(f => f.handle) };
@@ -1272,7 +1273,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const [c] = await present([row]);
     if (!c || c.closed) throw new Say(Sx('SayThatTaskCannotBeReadHere', "That task cannot be read here"));
     const text = ((c.title || '') + '\n' + String(c.text || '')).replace(/\s+$/, '');
-    await social.guard(me, text);
+    await social.guard(me, text, row.id);
     const done = await pub.publish(pool, q, { site, me, text });
     try { await wake(site, me, done); } catch (e) { /* as above */ }
     return { ok: true, hashtag: done.hashtag, chains: done.chains };
