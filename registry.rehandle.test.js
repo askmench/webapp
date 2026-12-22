@@ -12,7 +12,7 @@ function ledger(users, posts = []) {
   const run = async (sql, args) => {
     if (/mench\.append/.test(sql)) { const [domain, creator, type, user_in, voids, value] = args; state.chains.push({ domain, creator, type, user_in, voids, value });
       const u = state.users.find(x => x.id === user_in); u.handle = /^@(\S+)/.exec(value)[1]; u.version++; return [{}]; }
-    if (/UNION ALL/.test(sql)) return [...state.users.filter(u => u.handle.toLowerCase() === args[0].toLowerCase()), ...state.posts.filter(h => h.toLowerCase() === args[0].toLowerCase())].slice(0, 1);
+    if (/UNION ALL/.test(sql)) return [...state.users.filter(u => u.handle.toLowerCase() === args[0].toLowerCase() && u.handle !== args[1]), ...state.posts.filter(h => h.toLowerCase() === args[0].toLowerCase())].slice(0, 1);
     if (/lower\(handle\) = lower\(\$1\)/.test(sql)) return state.users.filter(u => u.handle.toLowerCase() === args[0].toLowerCase());
     if (/WHERE handle = \$1/.test(sql)) return state.users.filter(u => u.handle === args[0]);
     return [];
@@ -24,6 +24,14 @@ const APP = { id: 9, version: 90, handle: 'ListingChannels', name: 'Channels', c
 
 (async () => {
   await test('the moves asked for: the Channels app, Workspaces to Projects, and AI Usage to AI Settings', () => assert.deepStrictEqual(registry.REHANDLE.slice(0, 3), [['ListingChannels', 'Channels', 'Shervin'], ['Workspaces', 'Projects', 'Shervin'], ['AIUsage', 'AISettings', 'Shervin']]));
+  await test('a handle that differs in its capitals alone is respelled, once, though it is held by the same user', async () => {
+    const L = ledger([{ ...APP, handle: 'Github', name: 'GitHub' }, SHERVIN]), moves = [['Github', 'GitHub', 'Shervin']];
+    assert.deepStrictEqual(await registry.rehandle(L.pool, { domain: 2, creator: 2, moves }), [['Github', 'GitHub']]);
+    assert.strictEqual(L.state.users[0].handle, 'GitHub');
+    assert.deepStrictEqual(await registry.rehandle(L.pool, { domain: 2, creator: 2, moves }), []);
+    const H = ledger([{ ...APP, handle: 'Github', name: 'GitHub' }, SHERVIN], ['github']);
+    assert.deepStrictEqual(await registry.rehandle(H.pool, { domain: 2, creator: 2, moves }), [], 'a note holds the name');
+  });
   await test('it takes the handle where it is free, as a new version over the old, written as @Shervin', async () => {
     const L = ledger([APP, SHERVIN, { id: 5, version: 5, handle: 'Ratings', name: 'Ratings' }]);
     assert.deepStrictEqual(await registry.rehandle(L.pool, { domain: 2, creator: 2 }), [['ListingChannels', 'Channels']]);

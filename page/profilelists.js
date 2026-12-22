@@ -19,7 +19,7 @@
   const actRow = (r, menu, c) => beside((r.hashtag ? '<a class="rel" href="/' + esc(r.hashtag) + '">' : '<div class="rel">') + '<span class="av sq">#</span><div><div class="who"><b>' + esc(r.title || (r.hashtag ? '#' + r.hashtag : Tx('SayAPostThatWasRemoved', "A post that was removed"))) + '</b><span>' + ago(r.time) + '</span></div>'
     + '<div class="ctx">' + via(r.type) + '<span class="dim">' + [r.from ? '#' + esc(r.from) + ' \u2192' : '', r.hashtag ? '#' + esc(r.hashtag) : '', r.chose ? '#' + esc(r.chose) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' ').replace(/ (?=#|@)(?<!\u2192 )/g, ' · ') + '</span>' + (r.locked ? '<span class="dim">' + icon('lock') + ' ' + Hx('SayLimited', "Limited") + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + '</div>' + (r.hashtag ? '</a>' : '</div>'),
     typeof menu === 'string' && r.hashtag && !r.locked ? dd(menu, { post: r.hashtag, ...c }) : '');
-  const chipsOf = (types, only, total, href, views) => types && types.length > 1 ? '<div class="chips"><a data-keep href="' + href + (views ? '&type=all' : '') + '"' + (only ? '' : ' aria-current="true"') + '>' + Hx('SayAll2svz', "All {}", '<i>' + n(total) + '</i>') + '</a>'
+  const chipsOf = (types, only, total, href, views) => types && types.length > 1 ? '<div class="chips"><a data-keep href="' + href + (views ? '&type=all' : '') + '"' + (only ? '' : ' aria-current="true"') + '>' + Hx('SayAll2svz', "All {}", total === null ? '' : '<i>' + n(total) + '</i>') + '</a>'
     + types.map(t => '<a data-keep href="' + href + (href.includes('?') ? '&' : '?') + 'type=' + t.id + '"' + (only === t.id ? ' aria-current="true"' : '') + '>' + (t.mark ? '<code>' + esc(t.mark) + '</code>' : '') + esc(t.name) + ' <i>' + n(t.count) + '</i></a>').join('') + '</div>' : '';
   // A list is drawn by what it is made of: posts as cards, links to a post as rows about that post, links to a user as rows about that user.
   const POSTLIKE = new Set(['ideas', 'views', 'replies', 'references']);
@@ -46,7 +46,7 @@
     if (r.left < box.left) s.scrollLeft -= box.left - r.left + 12; else if (r.right > box.right) s.scrollLeft += r.right - box.right + 12;
   }
   const menuOf = (tabs, now, first, href, keep) => !tabs.length ? '' : '<div class="tabs sub" id="links" role="tablist">' + tabs.map(t => '<a' + (keep ? ' data-keep' : '') + ' href="' + href(t.key === first ? '' : t.key) + '"' + (t.key === now ? ' aria-current="page"' : '')
-    + (t.about ? ' title="' + esc(t.about) + '"' : '') + '><span>' + coverIcon(t.cover) + ' ' + esc(t.name) + ' <i>' + n(t.count) + '</i></span></a>').join('') + '</div>';
+    + (t.about ? ' title="' + esc(t.about) + '"' : '') + '><span>' + coverIcon(t.cover) + ' ' + esc(t.name) + (t.count === null ? '' : ' <i>' + n(t.count) + '</i>') + '</span></a>').join('') + '</div>';      // (no number: the count was taking too long and was left out)
   // Where a list goes on. The next batch loads by itself as the reader nears this point; the button is what does it, and is
   // there to press where a browser cannot watch the page scroll. `into` names the box the batch is added to, when that is
   // not simply the place just above the button; `bare` asks for cards without their row of counts.

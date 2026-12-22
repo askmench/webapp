@@ -88,6 +88,11 @@
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     toast(on ? Tx('SayThisSiteUsesItNow', "This site uses it now") : Tx('SayThisSiteNoLongerUsesIt', "This site no longer uses it")); render();
   });
+  // The teams a connection belongs to, on its own line, and the way to choose them (Shervin, 22 December 2026, 2:05 pm: "The
+  // choice comes back, on each connection's own line in Connectors")
+  const pmsTeams = c => !c.company ? '' : '<p class="pmsev pmsteams">' + pic('Workspaces', 'user-group') + '<b>' + esc(W('Workspaces')) + '</b>'
+    + ((c.teams || []).length ? '<span class="pmschips">' + c.teams.map(t => '<a class="pmschip" href="/@' + esc(t.handle) + '" data-glance="@' + esc(t.handle) + '">' + (coverIcon(t.cover, '') || avatar({ cover: t.cover, name: t.name })) + esc(t.name) + '</a>').join('') + '</span>' : '<span class="dim">' + Hx('SayNoneItIsYoursAlone5y4v', "None: it is yours alone") + '</span>')
+    + '<button type="button" class="btn line small" data-pmsteams="' + esc(c.handle) + '">' + Hx('SayChange', "Change") + '</button></p>';
   const pmsCard = (c, r, shared = false) => {
     const h = esc(c.handle), key = c.handle.toLowerCase(), open = pmsWide.has(key), loops = shared ? [] : ((r && r.loops) || {})[c.handle] || [];
     // Sync (Shervin, 14 December 2026: "show a Sync button that allows the user to force a sync at any time on any connection"): where its app is read and something is set to sync
@@ -108,7 +113,7 @@
           ? Hx('SayApprovedAnAdministratorApprovedTheConnectorF5g85', "Approved: an administrator approved the connector for {}, and it is being built. This connection starts working by itself once it is. What you entered is kept on the ledger as private values.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))))
           : c.decided === 'declined' ? Hx('SayDeclinedAnAdministratorDeclinedTheConnectorF8r5d', "Declined: an administrator declined the connector for {}. This connection reads nothing. Asking for {} again starts a new review.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))), (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))))
           : Hx('SayInitiatingTheConnectorForIsNotBuiltYetAnAdmi4b8d', "Initiating: the connector for {} is not built yet. An administrator was emailed and given a task to approve or decline it; once approved it is built, and this connection then starts working by itself. What you entered is kept on the ledger as private values and was not tried with {}.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))), (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))))) + '</span></p>'
-        : pmsCfLine(c) + pmsElements(c) + pmsUses(c, r)
+        : pmsTeams(c) + pmsCfLine(c) + pmsElements(c) + pmsUses(c, r)
         + (c.changes && (c.changes.waiting || c.changes.refused) ? '<p class="pmsev"><span>' + pic('PMSChanges', 'right-left') + ' ' + Hx('SayChangedHereWaitingToBeSentNotTaken0565', "Changed here: {} waiting to be sent, {} not taken.", String(c.changes.waiting), String(c.changes.refused)) + '</span></p>' : '')
         + (c.lines ? pmsLines(c) : '')
         // an app signed in to at its maker: when its maker stops taking the sign-in, it is signed in to again from here

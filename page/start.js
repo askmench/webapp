@@ -108,12 +108,19 @@
   const appNow = () => { const open = document.querySelectorAll('dialog[open][data-app]'); for (let i = open.length - 1; i >= 0; i--) if (open[i].dataset.app) return open[i].dataset.app; return appPage; };
   const asked = extra => { const h = { ...extra }, app = appNow(); if (app) h['x-mench-app'] = app; return h; };
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: asked({ 'content-type': 'application/json' }), body: JSON.stringify(body || {}) })).json();
+  // What a person types to look for something is in no address (Shervin, 22 December 2026, 2:05 pm: "Searches are sent in a way
+  // the log doesn't keep"): the host writes every address down with all that follows its ?, a phone number or an email as well.
+  // A question that carries typed words (q=, find=, name=, look=) sends all of that in a header instead, which no log keeps; the
+  // server puts it back before anything reads the address (server.js, x-asked). The pages of Search and of the Ledger keep the
+  // words looked for after a #, which no browser sends (typedTo writes them there, typedAt reads them).
+  const question = path => { const i = path.indexOf('?'); return i > 0 && /[?&](q|find|name|look)=[^&]/.test(path) ? [path.slice(0, i), { 'x-asked': path.slice(i + 1) }] : [path, {}]; };
+  const typedAt = () => { const m = /^#q=([\s\S]*)$/.exec(location.hash); try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }, typedTo = words => words ? '#q=' + encodeURIComponent(words) : '';
   // An app was loaded: a page arrived at, or a window opened. Written as the member's view of it, each time (View App); what
   // it opened on (a post, a user) is a view of that too, once a visit. A visitor's loads are not written: a view has a viewer.
   const appLoaded = (app, on) => { if (ME && app) post('/api/seen', { ...(on || {}), app, load: true }).catch(() => {}); };
   let heard = null;                                        // while a view is being read: what the server answered, so two readings can be compared
   const get = async path => {
-    const r = await fetch(path, { headers: asked({ accept: 'application/json' }) });
+    const [to, typed] = question(path), r = await fetch(to, { headers: asked({ accept: 'application/json', ...typed }) });
     if (r.status === 404) { if (heard) heard.push(path + ' 404'); return null; }
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || Tx('SayTheServerDidNotAnswer', "The server did not answer"));
     const text = await r.text();
@@ -156,6 +163,6 @@
     if (path) earlyWait = setTimeout(() => { if (a.matches(':hover')) earlyAsk(path); }, 80);      // resting on it, not passing over it
   });
   document.addEventListener('touchstart', e => { const path = earlyOf(e.target.closest && e.target.closest('a[href]')); if (path) earlyAsk(path); }, { passive: true });
-  const ask = async path => { try { const r = await fetch(path, { headers: asked({ accept: 'application/json' }) }); return r.ok ? await r.json() : null; } catch (e) { return null; } };   // a plain question that is never part of a view's reading
+  const ask = async path => { try { const [to, typed] = question(path), r = await fetch(to, { headers: asked({ accept: 'application/json', ...typed }) }); return r.ok ? await r.json() : null; } catch (e) { return null; } };   // a plain question that is never part of a view's reading
   const n = x => Number(x || 0).toLocaleString();
 

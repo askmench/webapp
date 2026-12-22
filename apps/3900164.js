@@ -201,6 +201,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     FROM mench.links l JOIN mench.users c ON c.id = l.user_out JOIN mench.links p ON p.user_out = c.id AND p.user_in = ANY($3::bigint[]) AND p.type = $2 AND ${LIVE('p')}
     WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')}`;
   const connOf = (r, all) => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, creator: N(r.creator), since: r.since, site: N(r.site) || home, company: N(r.company) || 0, workspaces: [...new Set((r.companies || []).map(N).filter(Boolean))], pms: all.find(p => p.id === N(r.pms)) });
+  // the teams a connection belongs to: every one it was given, without its maker, who stands for a connection that is theirs alone
+  const teamsOf = c => (c.workspaces || []).filter(id => id && id !== c.creator);
   // Does this member belong to that company? Only by the company's own side: placed under it by an administrator or by
   // whoever made the company's user, or being the one who made it. A link the member wrote themself is not that.
   // `co` and `who` are SQL for the two ids; `adm` is the parameter that holds the administrators' ids.
@@ -299,7 +301,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     // what the companies the member belongs to brought in through other members' connections: read, and nothing more. Not kept behind the app's own gate
     const theirs = me ? await sharedWith(me, at, all).catch(() => []) : [];
     for (const id of new Set([...mine, ...theirs].map(c => c.site))) sited.set(id, await siteSaid(id, site));
-    const called = await usersSaid([...mine, ...theirs].flatMap(c => [c.company, c.creator]));
+    const called = await usersSaid([...mine, ...theirs].flatMap(c => [c.company, c.creator, ...(c.workspaces || [])]));
     const shared = [];
     for (const c of theirs) {
       const t = await totalsOf(c.id).catch(() => null), last = await engine.lastReport(c.id).catch(() => null), a = c.pms && c.pms.adapter && at.pmsaccount ? await openOf(q, c, at.pmsaccount) : null;
@@ -344,7 +346,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         ...(p.adapter && !p.adapter.signin && p.adapter.back ? { back: p.adapter.back } : {}), ...(p.adapter && p.adapter.lines ? { lines: p.adapter.lines } : {}),
         // what can be chosen before a preview: every kind its adapter reads but the account itself, which is always brought in
         kinds: p.adapter ? offers(p.adapter).map(k => { const u = offered.find(x => x.born === k.born.toLowerCase()); return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '', sends: mayChange(p.adapter, k.born), every: paceOf(p.adapter, k.born), calls: !!(p.adapter.one && p.adapter.one[k.born] && (p.adapter.hooks || p.adapter.poll)) } : null; }).filter(Boolean) : undefined, asks: p.asks.map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, secret: a.secret, optional: a.optional || undefined, most: a.most || undefined })) })),
-      connections: mine.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: accounts.get(c.id) || '', reads: !!(c.pms && c.pms.adapter), lines: (c.pms && c.pms.adapter && c.pms.adapter.lines) || undefined, perf: !!(c.pms && c.pms.adapter && typeof c.pms.adapter.performance === 'function') || undefined, signs: !!(c.pms && c.pms.adapter && c.pms.adapter.signin) || undefined, signin: !!(c.pms && c.pms.adapter && c.pms.adapter.signin && !accounts.get(c.id)) || undefined, site: sited.get(c.site), here: c.site === site.id, company: called.get(c.company) || null, pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, ...(c.pms && !c.pms.adapter ? { decided: c.pms.approved ? 'approved' : c.pms.declined ? 'declined' : undefined } : {}), run: brief(runs.get(c.id)), ...brought.get(c.id), ...(both.get(c.id) || {}) })) };
+      connections: mine.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: accounts.get(c.id) || '', reads: !!(c.pms && c.pms.adapter), lines: (c.pms && c.pms.adapter && c.pms.adapter.lines) || undefined, perf: !!(c.pms && c.pms.adapter && typeof c.pms.adapter.performance === 'function') || undefined, signs: !!(c.pms && c.pms.adapter && c.pms.adapter.signin) || undefined, signin: !!(c.pms && c.pms.adapter && c.pms.adapter.signin && !accounts.get(c.id)) || undefined, site: sited.get(c.site), here: c.site === site.id, company: called.get(c.company) || null, teams: teamsOf(c).map(id => called.get(id)).filter(Boolean), pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, ...(c.pms && !c.pms.adapter ? { decided: c.pms.approved ? 'approved' : c.pms.declined ? 'declined' : undefined } : {}), run: brief(runs.get(c.id)), ...brought.get(c.id), ...(both.get(c.id) || {}) })) };
   }
 
   /* ---------- the company a connection imports for ---------- */
@@ -579,7 +581,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (w.id !== me.id && !(await belongs(me, w.id))) throw new Say(Sx('SayYouDoNotBelongToThatTeam', "You do not belong to that team"));
     return w;
   }
-  // new | join | letin | decline | share | unshare
+  // new | join | letin | decline | share | unshare | place
   async function workspaceDo(site, me, body = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids(), act = String(body.do || '');
@@ -634,6 +636,33 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       nows.clear(); changed();
       log('[workspaces] member ' + me.id + ' made user ' + uid + ' a workspace' + (above ? ' under ' + above.id : ''));
       return { ok: true, workspace: u.handle, id: uid };
+    }
+    // The teams of a connection, all at once, from its own line in Connectors (Shervin, 22 December 2026, 2:05 pm: "The choice
+    // comes back, on each connection's own line in Connectors"; until 18 December it was a table in Teams). `teams`: every
+    // team it is to belong to, by handle; none makes it its maker's alone. By who made it, into teams they belong to. A team it
+    // leaves is asked about first (`leaves`): from then on its members no longer read what the connection brings in.
+    if (act === 'place') {
+      const { conn, own } = await mine(me, body.connection), now$ = new Set(teamsOf(conn)), want = new Map();
+      for (const h of new Set((Array.isArray(body.teams) ? body.teams : []).slice(0, 300).map(x => String(x || '').replace(/^@/, '').trim().toLowerCase()).filter(Boolean))) {
+        const t = await workspaceRow(at, h);
+        if (!t || t.id === me.id) throw new Say(Sx('SayThatIsNotATeam', "That is not a team"));
+        if (!now$.has(t.id) && !(await belongs(me, t.id))) throw new Say(Sx('SayYouDoNotBelongToThatTeam', "You do not belong to that team"));
+        want.set(t.id, t);
+      }
+      const into = [...want.values()].filter(t => !now$.has(t.id)), out = [...now$].filter(id => !want.has(id)), leaves = [...(await usersSaid(out)).values()];
+      if (!into.length && !out.length) return { ok: true, already: true };
+      if (out.length && body.confirmed !== true) return { ok: false, leaves };
+      await write(async run => {
+        const has = await run(`SELECT id, num FROM mench.links WHERE user_in = $1 AND user_out = $2 AND creator = $3 AND type = $4 AND ${LIVE('mench.links')} ORDER BY id`, [at.pmscompanyof, conn.id, conn.creator, INCLUDE]);
+        for (const t of into) if (!has.some(l => N(l.num) === t.id)) await companyLinks(run, own, me, at, conn.id, { id: t.id, place: false });
+        for (const l of has.filter(l => out.includes(N(l.num)) || (want.size && N(l.num) === me.id))) await add(run, own, me.id, VOID, { voids: N(l.id) });      // out of these, and no longer its maker's alone once it is in one
+        for (const id of out.filter(id => id !== conn.site)) for (const l of await run(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND creator = $4 AND ${LIVE('mench.links')} ORDER BY id`, [id, conn.id, INCLUDE, me.id])) await add(run, own, me.id, VOID, { voids: N(l.id) });
+        if (!want.size && !has.some(l => N(l.num) === me.id)) await add(run, own, me.id, INCLUDE, { user_in: at.pmscompanyof, user_out: conn.id, num: me.id });      // in no team now: its maker's own
+      });
+      changed();
+      log('[workspaces] member ' + me.id + ' placed connection ' + conn.id + (into.length ? ' in ' + into.map(t => t.id).join(', ') : '') + (out.length ? ' and took it out of ' + out.join(', ') : ''));
+      if (into.some(t => t.id === N(home)) || out.includes(N(home))) await tellHome(me, conn, want.has(N(home)));
+      return { ok: true, teams: want.size };
     }
     const w = await workspaceRow(at, body.workspace);
     if (!w) throw new Say(Sx('SayThatIsNotATeam', "That is not a team"));

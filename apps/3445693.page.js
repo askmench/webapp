@@ -12,8 +12,8 @@
   const LG_AT = ['app', 'by', 'up', 'down', 'user'], LG_TAG = ['left', 'right', 'post'];     // the filters that name a user, and the ones that name a post
   const LG_BY = { new: 'id', old: 'id', late: 'time', early: 'time', long: 'value' };      // the field each order goes by; the orders themselves are the ledger's (@LedgerOrders, menus.js)
   const lg = { open: false, rows: new Map(), users: {}, posts: {}, types: {}, fields: [], nodes: [], kinds: [], sites: [], lists: [], out: [], tip: 0, pulse: '', order: 'new', again: '', seq: 0 };
-  const lgParams = () => { const sp = new URLSearchParams(location.search), p = {}; for (const k of LG_KEYS) { const v = (sp.get(k) || '').trim(); if (v) p[k] = v; } return p; };
-  const lgHref = p => { const s = new URLSearchParams(p).toString(); return urlOf('ledger') + (s ? '?' + s : ''); };
+  const lgParams = () => { const sp = new URLSearchParams(location.search), p = {}; for (const k of LG_KEYS) { const v = ((k === 'q' && typedAt()) || sp.get(k) || '').trim(); if (v) p[k] = v; } return p; };
+  const lgHref = ({ q, ...p }) => { const s = new URLSearchParams(p).toString(); return urlOf('ledger') + (s ? '?' + s : '') + typedTo(q); };      // (the words looked for stand after the #: page/start.js, question)
   // The types left out (?not=, with commas between), and the same address with one more left out or one let back in.
   const lgNot = p => String(p.not || '').split(',').map(s => s.trim().replace(/^@/, '')).filter(Boolean);
   const lgWithout = (p, ref, back) => {

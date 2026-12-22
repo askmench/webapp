@@ -131,15 +131,15 @@
     e.preventDefault();
     const text = String(new FormData(e.target).get('q') || '');
     if (e.target.querySelector('#xq')) return;              // on Explore the results already follow the typing
-    go(urlOf('explore') + '?q=' + encodeURIComponent(text));
+    go(searchAt(text));
   });
   document.addEventListener('input', e => {
     if (e.target.id === 'xq') {
       const text = e.target.value; clearTimeout(xt);
       xTyping(text);                                        // at once: the searching block in place of the guide, or the guide again
-      if (searchIdle(text)) { history.replaceState(null, '', urlOf('explore') + (text.trim() ? '?q=' + encodeURIComponent(text.trim()) : '')); return; }
+      if (searchIdle(text)) { history.replaceState(null, '', searchAt(text)); return; }
       xt = setTimeout(async () => {
-        const mine = ++xs; history.replaceState(null, '', urlOf('explore') + '?q=' + encodeURIComponent(text.trim()));
+        const mine = ++xs; history.replaceState(null, '', searchAt(text));
         let html; try { html = await exploreHtml(text); } catch (err) { if (mine === xs) xShow('', (err && err.message) || Tx('SayTypeAgainToTryAgain7s92', "Type again to try again.")); return; }
         if (mine === xs && $('xres')) { xShow(html); xkept = { text: text.trim(), html }; }
       }, 180);

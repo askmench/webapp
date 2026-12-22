@@ -91,7 +91,7 @@
         + list + moreOf(u);
     },
     async explore() {
-      const text = new URLSearchParams(location.search).get('q') || '';
+      const text = searchWords();
       ready = () => { const box = $('xq'); if (box && window.matchMedia('(pointer: fine)').matches) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } };
       document.title = W('Search') + ' | ' + SITE.name;
       // Search has nothing of its own to load, so it never waits (Shervin, 10 December, 4:18 pm): its box is there at once,

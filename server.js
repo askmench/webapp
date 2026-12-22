@@ -49,6 +49,24 @@ if (process.env.DATABASE_URL) {
   applayer.track(answerPool);
 }
 const q = async (sql, args = []) => { const at = Date.now(); try { return (await (pagePool && reading.getStore() ? pagePool : pool).query(sql, args)).rows; } finally { if (Date.now() - at > 3000) slow(sql, Date.now() - at); } };
+// A count on a page (Shervin, 22 December 2026, 2:05 pm: "A count that takes too long is stopped, and the page opens without
+// it"). Nothing on a page needs it to be read, and on a source with a great deal under it one can take minutes: each has four
+// seconds of its own, after which the database stops it. Gives the rows, or null where it was stopped; that same count is
+// then not tried again for ten minutes, so the next reader does not wait for it either.
+const COUNT_MOST = 4000, tooLong = new Map();
+async function counted(sql, args = []) {
+  const key = crypto.createHash('sha256').update(sql + '\n' + JSON.stringify(args)).digest('hex');
+  if (Date.now() - (tooLong.get(key) || 0) < 600000) return null;
+  const c = await (pagePool || pool).connect();
+  try { await c.query('BEGIN READ ONLY'); await c.query('SET LOCAL statement_timeout = ' + COUNT_MOST); const rows = (await c.query(sql, args)).rows; await c.query('COMMIT'); return rows; }
+  catch (e) {
+    await c.query('ROLLBACK').catch(() => {});
+    if (e.code !== '57014') throw e;                           // (57014: stopped by the limit)
+    if (tooLong.size > 2000) tooLong.clear();
+    tooLong.set(key, Date.now()); slow(sql, COUNT_MOST); return null;
+  } finally { c.release(); }
+}
+const countOf = async (sql, args) => { const rows = await counted(sql, args); return rows ? Number(rows[0].n) : null; };      // how many, or null where it is not known
 // A question that took more than three seconds is named in the log, so it is found there and not by whoever waits for it: the
 // question as the code asks it, never what it was asked about, and the same one once in ten minutes.
 const slowSaid = new Map();
@@ -2917,9 +2935,9 @@ const api = {
       e.types = await k.types();
       e.hidden = e.types.filter(t => HIDE.has(t));
       if (!every) e.types = e.types.filter(t => !HIDE.has(t));
-      e.args = [p.id, e.types, LIMITS]; counts[e.id] = Number((await q(`SELECT count(*) AS n FROM ${k.from}`, e.args))[0].n);
+      e.args = [p.id, e.types, LIMITS]; counts[e.id] = await countOf(`SELECT count(*) AS n FROM ${k.from}`, e.args);
     }
-    const tabs = menu.filter(e => counts[e.id] > 0).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
+    const tabs = menu.filter(e => counts[e.id] === null || counts[e.id] > 0).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
       closed: every && e.types.length > 0 && e.hidden.length === e.types.length, partly: every && e.hidden.length > 0 && e.hidden.length < e.types.length }));
     if (quick) return { tabs };
     // an entry is asked for by the handle it has on the ledger today; the names older addresses used still lead to the entry they became
@@ -2956,7 +2974,7 @@ const api = {
           FROM (SELECT l.*, u.handle, u.name, u.cover FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.users o ON o.id = l.user_out LEFT JOIN mench.posts y ON y.id = l.post_out ORDER BY l.id DESC`, e.args))
           .map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', other: r.other || '', hashtag: r.post || '', hidden: shut && !!r.value || undefined, value: plain(r.value) }));
       }
-      if (!paging) list.types = (await q(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args)).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
+      if (!paging) list.types = (await counted(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args) || []).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
     }
     // The conversation above it, as X shows it: the post it replies to, the one that replies to, and so on up to where the
     // conversation began, oldest first. A reply is a link from the reply to the post it answers, of the three types that
@@ -3304,7 +3322,7 @@ const api = {
     if (!counts || Date.now() - profileCounts.get(memoKey).at > 60000) {
       counts = {};
       // four at a time: a profile is counted in the time of its slowest few entries, not of all of them one after another
-      const todo = menu.slice(), counting = async () => { for (let e; (e = todo.shift());) counts[e.id] = Number((await q(`SELECT count(*) AS n FROM ${KNOWN[e.id].from}`, e.args))[0].n); };
+      const todo = menu.slice(), counting = async () => { for (let e; (e = todo.shift());) counts[e.id] = await countOf(`SELECT count(*) AS n FROM ${KNOWN[e.id].from}`, e.args); };      // (null: not known, and the entry stands without a number)
       await Promise.all([counting(), counting(), counting(), counting()]);
       if (profileCounts.size > 500) profileCounts.clear();
       profileCounts.set(memoKey, { at: Date.now(), counts });
@@ -3312,14 +3330,15 @@ const api = {
     // An entry with nothing in it is not offered. The ledger names the ones to offer all the same (@ShowEvenifEmpty); here that
     // holds for an administrator, who can add to them.
     const evenEmpty = admin ? (await under(LEDGER.evenEmpty)).map(x => x.id) : [];
-    const tabs = menu.filter(e => counts[e.id] > 0 || evenEmpty.includes(e.id)).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
+    const some = n => n === null || n > 0;
+    const tabs = menu.filter(e => some(counts[e.id]) || evenEmpty.includes(e.id)).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
       closed: every && e.types.length > 0 && e.hidden.length === e.types.length, partly: every && e.hidden.length > 0 && e.hidden.length < e.types.length }));      // closed: all of it is hidden from others; partly: others see all but the hidden types
     if (tab === COUNTS_ONLY) return { tabs };                                       // a glance: the entries and how many each holds, nothing more
     // old addresses still lead somewhere: ?tab=following, ?tab=activity and the rest name the entry they became
     const OLD = { first: LEDGER.posts, all: LEDGER.posts, mentions: K.mentions, activity: K.views, following: LEDGER.followings, followers: LEDGER.followers };
     const asked = String(tab || '').toLowerCase(), isAsked = t => t.key.toLowerCase() === asked || t.id === OLD[asked];
     const order = (await under(LEDGER.userOrder)).map(x => x.id);
-    const first = order.map(id => tabs.find(t => t.id === id && t.count > 0)).find(Boolean) || tabs.find(t => t.count > 0) || tabs[0] || null;
+    const first = order.map(id => tabs.find(t => t.id === id && some(t.count))).find(Boolean) || tabs.find(t => some(t.count)) || tabs[0] || null;
     const now = tabs.find(isAsked) || (paging ? menu.map(e => ({ key: e.handle, id: e.id })).find(isAsked) : null) || first;
     const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, admin, tab: now ? now.key : '', first: first ? first.key : '', tabs, shape: '', posts: [], rows: [], more: null, only: null };
     if (!paging) {                                                                    // what the page shows beside the list, asked all at once
@@ -3350,7 +3369,7 @@ const api = {
     // an administrator can add to the users above and under this one: which side this list is, and the types a link there may have
     if (admin && !paging && (k.shape === 'up' || k.shape === 'down')) out.adds = { side: k.shape === 'up' ? 'above' : 'under', of: Number(u.id), types: e.types.map(id => ({ id, ...(viaOf(id) || { name: '' }) })).filter(t => t.name) };
     // the totals by type (the chips above the list): asked now, beside the page of the list, and read at the end
-    const typesAsk = !paging && e.types.length ? q(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args).catch(err => err) : null;
+    const typesAsk = !paging && e.types.length ? counted(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args).catch(err => err) : null;
     const startFirst = k.shape === 'views' && !paging && only !== 'all' && e.types.includes(T.start) && (await q(`SELECT 1 FROM ${k.from} AND l.type = ${T.start} LIMIT 1`, e.args)).length > 0;      // views open on Start when there are any
     const pick = /^\d{1,18}$/.test(only || '') && e.types.includes(Number(only)) ? Number(only) : startFirst ? T.start : null;
     out.only = pick;
@@ -3404,7 +3423,7 @@ const api = {
       // a real person the reader does not follow yet is offered to be followed right in the list (Shervin, 9 December)
       out.rows = out.rows.map(r => ({ ...r, counts: cs.get(r.uid), human: people.human.has(r.uid) || undefined, followed: people.followed.has(r.uid) || undefined }));
     }
-    if (typesAsk) { const rows = await typesAsk; if (rows instanceof Error) throw rows; out.types = rows.map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) })); }
+    if (typesAsk) { const rows = await typesAsk; if (rows instanceof Error) throw rows; if (rows) out.types = rows.map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) })); }
     return out;
   },
   // What the About page reads. Its words are in the app; every number, every name of a kind or a type, the newest chains
@@ -3652,7 +3671,7 @@ const api = {
       const bio = String(u.bio || '').trim();
       const groups = ((await api.user(site, u.handle, me, COUNTS_ONLY)) || { tabs: [] }).tabs.filter(t => t.count > 0).map(t => ({ key: t.key, name: t.name, cover: t.cover, count: t.count }));
       return { user: u.handle, name: u.name || u.handle, cover: u.cover || '', bio: bio.length > 280 ? bio.slice(0, 279).trimEnd() + '…' : bio, groups,
-        counts: { ...((await countsOf([u.id], admin)).get(Number(u.id)) || { followers: 0, following: 0, posts: 0 }), mentions: Number((await q(`SELECT count(*) AS n ${api.mentionsOf(admin, mine)}`, [u.id, LIMITS]))[0].n) } };
+        counts: { ...((await countsOf([u.id], admin)).get(Number(u.id)) || { followers: 0, following: 0, posts: 0 }), mentions: await countOf(`SELECT count(*) AS n ${api.mentionsOf(admin, mine)}`, [u.id, LIMITS]) } };
     }
     if (!args.post) return null;
     const [r] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(args.post).replace(/^#/, ''), LIMITS]);
@@ -6382,7 +6401,7 @@ function squeeze(req, buf, quality) {
 const json = (res, code, body) => {
   const send = () => {
     const req = res.req, buf = Buffer.from(JSON.stringify(body)), head = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache', 'x-powered-by': PLATFORM, vary: 'Accept-Encoding, Cookie' };
-    if (code === 200 && req && req.method === 'GET') {
+    if (code === 200 && req && req.method === 'GET' && !req.headers['x-asked']) {      // (an answer to typed words is kept by no browser)
       const tag = 'W/"' + crypto.createHash('sha1').update(buf).digest('base64url').slice(0, 22) + '"';
       head.etag = tag;
       if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); return res.end(); }
@@ -6756,6 +6775,10 @@ http.createServer(async (req, res) => {
   reading.enterWith(req.method === 'GET' || req.method === 'HEAD');
   vitals.count(req, res);                                    // how many answers, and how many of them errors: for Test Cases and Background View
   try {
+    // Typed words come in a header and not in the address, which the host's log keeps (page/start.js, question): put back here,
+    // where they are read as ever. Whatever this server logs of an address leaves out all that follows its ?
+    const typed = req.method === 'GET' && !String(req.url).includes('?') ? String(req.headers['x-asked'] || '') : '';
+    if (typed && /^[\x21-\x7e]{1,6000}$/.test(typed)) req.url += '?' + typed;
     const u = new URL(req.url || '/', 'http://x'), url = decodeURIComponent(u.pathname);
     // Up once the start has done its work (Shervin, 18 December 2026, 5:28 am: "it takes a few seconds for the page to
     // load"): a new server spends two to four minutes on it after each deploy, and every page it answered meanwhile took
@@ -7911,7 +7934,7 @@ http.createServer(async (req, res) => {
     if (e.status) return json(res, e.status, { ok: false, error: e.say });
     if (e instanceof URIError || e.code === '22021') return json(res, 400, { error: Sx('SayThatAddressIsNotReadable', "That address is not readable") });       // a broken % in the address, or a byte the database cannot hold
     if (e.code === '57014' || /^timeout exceeded when trying to connect/.test(e.message)) return json(res, 503, { error: Sx('SayThatTookTooLongToReadNarrowItDownAndTryAgain0kfa', "That took too long to read. Narrow it down and try again") });      // the database stopped a page's question after thirty seconds, or a read of the ledger itself after five
-    console.error(req.url, e.message);
+    console.error(String(req.url).split('?')[0], e.message);
     json(res, 500, { error: Sx('SaySomethingWentWrongOnTheServer', "Something went wrong on the server") });
   }
 }).listen(process.env.PORT || 3000, () => { console.log('Mench is listening on port ' + (process.env.PORT || 3000) + (pool ? ', database connected' : ', no database')); start(); });

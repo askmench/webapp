@@ -76,7 +76,7 @@ So:
 | 5705313 | **Fork** `@fork`<br>an app of the App Store | `5705313.js` a basic Mench anyone can start their own from (was `fork.js`)<br>`5705313.page.js` its part of the page<br>tests: `5705313.test.js` |
 | 6016312 | **Forms** `@Forms`<br>an app of the App Store | `6016312.page.js` its part of the page<br>`6016312.menus.js` its menus on the ledger |
 | 5733853 | **Genie Billing** `@GenieBilling`<br>an app of the App Store | `5733853.js` what each company Genie works for owes, its cards and invoices (was `geniebilling.js`)<br>`5733853.billing.js` the arithmetic of a Genie bill (was `billing.js`)<br>`5733853.page.js` its part of the page<br>`5733853.menus.js` its menus on the ledger<br>tests: `5733853.test.js`, `5733853.billing.test.js` |
-| 3303 | **Github** `@Github`<br>a coding app of Connectors | `3303.js` how GitHub is asked (was `github.js`)<br>tests: `3303.test.js` |
+| 3303 | **GitHub** `@GitHub`<br>a coding app of Connectors | `3303.js` how GitHub is asked (was `github.js`)<br>tests: `3303.test.js` |
 | 3904529 | **Google Workspace** `@GoogleWorkspace`<br>an email app of Connectors | `3904529.js` a Google Workspace mailbox read as threads (was `gmail.js`)<br>tests: `3904529.test.js` |
 | 43017 | **Guesty** `@Guesty`<br>a PMS of Connectors | `43017.js` how Guesty is asked (was `guesty.js`)<br>tests: `43017.test.js` |
 | 3445693 | **History** `@history`<br>an app of the App Store | `3445693.page.js` its part of the page<br>`3445693.menus.js` its menus on the ledger |
@@ -102,7 +102,7 @@ So:
 | 3897375 | **Tasks** `@tasks`<br>an app of the App Store | `3897375.js` the task manager (was `tasks.js`)<br>`3897375.page.js` its part of the page<br>`3897375.page.add.js` the box that adds a task, and who a project's tasks are open to<br>`3897375.page.mass.js` several tasks chosen with their checks and changed at once<br>`3897375.page.edit.js` changing a task: its ⋯ menu and its fields<br>`3897375.menus.js` its menus on the ledger<br>tests: `3897375.answer.test.js` what a step asks for, answered on a phone<br>`3897375.dates.test.js` (was `tasksdates.test.js`) |
 | 3904955 | **Test Cases** `@TestCases`<br>an app of the App Store | `3904955.js` everything that has to hold for Mench to work, checked each time the app is opened (was `health.js`)<br>tests: `3904955.test.js` |
 | 42935 | **Twilio** `@twilio`<br>a messaging app of Connectors | `42935.js` how Twilio is asked (was `twilio.js`)<br>tests: `42935.test.js` |
-| 20382 | **Whatsapp** `@Whatsapp`<br>a messaging app of Connectors | `20382.js` how WhatsApp is asked (was `whatsapp.js`)<br>tests: `20382.test.js` |
+| 20382 | **WhatsApp** `@WhatsApp`<br>a messaging app of Connectors | `20382.js` how WhatsApp is asked (was `whatsapp.js`)<br>tests: `20382.test.js` |
 | 7723776 | **Context** `@Context`<br>an app of the App Store, with Optimize Context `@OptimizeContext` | `7723776.js` any user's context: its card, the posts of context that name it, its open posts, the users linked to it; what an AI is told of it when a post names it (read by `brief.js`), the member's switch (`@ContextUntold`), and Optimize Context: a member's own posts in it rewritten by their model, read, and kept as new versions<br>`7723776.page.js` its page<br>`7723776.test.js` |
 | 3900242 | **Listings** `@Listings`<br>an app of the App Store | `3900242.menus.js` its menus on the ledger (its page is in `page/portfolio.js`) |
 | 5699101 | **People** `@People`<br>an app of the App Store | `5699101.menus.js` its menus on the ledger (its page is in `page/portfolio.js`) |

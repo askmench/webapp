@@ -9,6 +9,15 @@ let n = 0; const waits = [], test = (name, fn) => { const r = fn(); n++; if (r &
 test('the table of connections left Teams', () => {
   assert.ok(!page.includes('wsconns') && !page.includes('data-wsshare') && !page.includes('data-wsunshare'));
 });
+// Shervin, 22 December 2026, 2:05 pm: "The choice comes back, on each connection's own line in Connectors"
+test('the teams of a connection are chosen on its own line in Connectors, and a team it leaves is asked about first', () => {
+  const at = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), card = at('3900164.page.js'), win = at('3900164.page.connections.js');
+  assert.ok(card.includes('const pmsTeams = c =>') && card.includes(': pmsTeams(c) + pmsCfLine(c)'), 'a connection\'s line does not show its teams');
+  assert.ok(win.includes("{ do: 'place', connection: f.dataset.pmsteamsform, teams }") && win.includes('if (r && r.leaves && r.leaves.length)') && win.includes('await send({ confirmed: true })'));
+  const act = server.slice(server.indexOf("if (act === 'place') {"), server.indexOf('const w = await workspaceRow(at, body.workspace);'));
+  assert.ok(act.length > 500 && act.indexOf('body.confirmed !== true) return { ok: false, leaves }') < act.indexOf('await write('), 'it is taken out of a team before that is asked about');
+  assert.ok(act.includes('await mine(me, body.connection)') && act.includes('!(await belongs(me, t.id))'), 'by who made it, into teams they belong to');
+});
 test('a grip, a plus and a pen only on a team its reader runs', () => {
   assert.ok(page.includes("(w.runs ? '<button type=\"button\" class=\"wsgrip\" data-wsgrip") && page.includes("(w.runs && !full ? '<button type=\"button\" class=\"pmsib wsdo\" data-wsaddunder=") && page.includes("(w.runs ? '<button type=\"button\" class=\"pmsib wsdo\" data-wsedit="));
   assert.ok(page.includes("const line = e.target.closest('.wstree > .wsmine > .wsl1'); if (!line) return;"), 'a line its reader does not run can be carried');

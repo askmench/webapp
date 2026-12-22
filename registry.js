@@ -1388,7 +1388,8 @@ async function link(pool, { domain, creator, links = LINK, log = () => {} }) {
 // user (the code finds users by the handle they were born with, so two cannot be born alike). It is given the handle it
 // was meant to have, as a new version of that user, once: only while it still carries the handle it was born with, and
 // only while no user and no post holds the new one (an app's address and a post's hashtag are one namespace). Where the
-// handle is held it keeps its own, and nothing is written. [the handle it was born with, the handle to take, who asked]
+// handle is held it keeps its own, and nothing is written. A handle that differs in its capitals alone is its own already, and
+// is respelled. [the handle it was born with, the handle to take, who asked]
 //   Shervin, 11 December, 1:06 pm: the new Channels app. @Channels is the birth of the kind the booking sites are listed
 //   under, whose page is Ratings now and whose handle he changed to Ratings, so the address /channels can be the new app's.
 const REHANDLE = [['ListingChannels', 'Channels', 'Shervin'],
@@ -1397,7 +1398,7 @@ const REHANDLE = [['ListingChannels', 'Channels', 'Shervin'],
 async function rehandle(pool, { domain, creator, moves = REHANDLE, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
   for (const [was, now, by] of moves) {
-    const free = async run => !(await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1) UNION ALL SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) LIMIT 1`, [now])).length;
+    const free = async run => !(await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1) AND handle <> $2 UNION ALL SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) LIMIT 1`, [now, was])).length;
     if (!(await q(`SELECT 1 FROM mench.users WHERE handle = $1`, [was])).length || !(await free(q))) continue;
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
     try {
@@ -2043,4 +2044,7 @@ RENAME.push(['Projects', 'Projects', 'Teams', 'Shervin'], ['Workspaces', 'Projec
 REHANDLE.push(['Projects', 'Teams', 'Shervin'], ['ProjectTeamUser', 'TeamMember', 'Shervin'], ['ProjectCurrency', 'TeamCurrency', 'Shervin'], ['ProjectLanguage', 'TeamLanguage', 'Shervin'],
   ['ProjectContext', 'TeamContext', 'Shervin'], ['ChannelTaskProjects', 'ChannelTaskTeams', 'Shervin']);
 REWORD.push(['Workspaces', 'The projects you belong to: a company, a team or a client, and your personal one. A shared project has members, and the connections that belong to it are read by all of them. Make a new one, ask to join one, and choose the projects each of your connections belongs to, when you connect it or here. Every site with a domain is a project, and what an administrator shares with the home site\'s project is used by the whole platform.', 'The teams you belong to: a company, a crew or a client, and your personal one. A team has members, and the connections that belong to it are read by all of them. A team can belong to another team, and you can belong to as many as you like. Make a new one, ask to join one, and choose the teams each of your connections belongs to, when you connect it or here. Tasks belong to a team too. Every site with a domain is a team, and what an administrator shares with the home site\'s team is used by the whole platform.']);
+// Three connectors are spelled as their makers spell them (Shervin, 22 December 2026, 2:05 pm: "They get their makers' spelling").
+RENAME.push(['Quickbooks', 'Quickbooks', 'QuickBooks', 'Shervin'], ['Github', 'Github', 'GitHub', 'Shervin'], ['Whatsapp', 'Whatsapp', 'WhatsApp', 'Shervin']);
+REHANDLE.push(['Quickbooks', 'QuickBooks', 'Shervin'], ['Github', 'GitHub', 'Shervin'], ['Whatsapp', 'WhatsApp', 'Shervin']);
 module.exports = { FOLD, fold, away, patient, REHANDLE, rehandle, KINDED, ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, MOVE, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, revalue, order, arrange, unlist, move, model, JOIN, join, retireTexts };

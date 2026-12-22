@@ -45,6 +45,10 @@
         ...(post ? { post: [':#' + post, ':#'], posts: ['how ;#' + post, ';#', ['<code>;#</code>', '<code>,#</code>', '<code>.#</code>']] } : {}) })
       + '<p class="dim">' + Mx('SayEverythingCombinesExactWordsWithoutASearchNe1q04', "Everything combines: <code>\"exact words\" -without :@{}</code>. A search never shows a post you may not open.", esc(site)) + '</p></section>';
   }
+  // The address of a search keeps its words after a # (22 December 2026: page/start.js, question, says why). One that still
+  // carries them after a ? (a bookmark, a link made before) is read as ever, and changed.
+  const searchAt = text => urlOf('explore') + typedTo(String(text || '').trim());
+  const searchWords = () => { const old = new URLSearchParams(location.search).get('q'); if (old !== null) history.replaceState(history.state, '', searchAt(old)); return old !== null ? old : typedAt(); };
   // too little to look for yet: the box shows its guide
   const searchIdle = text => { const t = String(text || '').trim(); return t.replace(/^[@#]/, '').length < 2 && !/^[@#]?\d$/.test(t); };
   // While a search is read (Shervin, 16 December 2026, 2:33 am: "As soon as I start typing, an indicator should load up instead
