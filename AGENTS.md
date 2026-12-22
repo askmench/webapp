@@ -80,6 +80,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `linkvalues.js` Mass Edit Links, from a user's dropdown: the value on each post that references a user.
 - `unique.js` Unique per User: an email or a phone number belongs to one user.
 - `profiles.js` dynamic profiles: the fields the ledger asks of a user, read from the ledger's own lists.
+- `points.js` points: what a member earned by discovering notes, and by writing notes others discover, counted from the ledger.
 - `social.js` what a member does with one press: like, save, follow, subscribe, mute, block, report.
 - `media.js` photos and videos: checked, stripped, named by their SHA-256, kept in a bucket.
 - `sharecard.js` how a site shows itself outside its own pages: what a pasted link says, and the site kept on a phone as an app.

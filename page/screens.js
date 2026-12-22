@@ -69,7 +69,7 @@
       const at = '/@' + esc(u.handle), who = '@' + esc(u.handle), cur = u.tabs.find(t => t.key === u.tab);
       const chips = cur ? chipsOf(u.types, u.only, cur.count, at + '?tab=' + encodeURIComponent(u.tab), u.shape === 'views') : '';
       const list = listOf(u);
-      ready = () => stripHold();
+      ready = () => { stripHold(); pointsFill(); };
       views.backHref = '/';
       const so = u.social || { followers: 0, following: 0 }, rel = so.rel || null;
       const follow = !ME ? (u.own ? '' : '<a class="btn small" href="' + urlOf('login') + '">' + esc(W('Follow')) + '</a>') : u.own || !rel || rel.blockedBy ? ''
@@ -85,7 +85,7 @@
       return head(u.name || u.handle, true) + connected + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own, made: !!u.made, page: true, sortable: u.sortable || undefined, lv: u.linkValues || undefined, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null })
         + (u.own ? '<button type="button" class="btn small line" data-editme="' + esc(u.handle) + '">' + pic('EditProfile', 'feather') + '<span>' + esc(W('EditProfile')) + '</span></button>' : '') + follow + (u.own ? leave() : '') + '</span></div>'
         + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span>'
-        + (u.website ? '<a class="vsite" href="https://' + esc(u.website) + '" target="_blank" rel="noopener nofollow" title="' + Hx('SayProvedThatIsTheirs17j7', "{}: @{} proved that {} is theirs", (esc((word('VerifiedWebsite') || {}).name || Tx('SayVerifiedWebsite', "Verified website"))), esc(u.handle), esc(u.website)) + '">' + pic('VerifiedWebsite', 'circle-check') + '<span>' + esc(u.website) + '</span></a>' : '') + '<span hidden></span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + (u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + aiLine + '</div>'
+        + (u.website ? '<a class="vsite" href="https://' + esc(u.website) + '" target="_blank" rel="noopener nofollow" title="' + Hx('SayProvedThatIsTheirs17j7', "{}: @{} proved that {} is theirs", (esc((word('VerifiedWebsite') || {}).name || Tx('SayVerifiedWebsite', "Verified website"))), esc(u.handle), esc(u.website)) + '">' + pic('VerifiedWebsite', 'circle-check') + '<span>' + esc(u.website) + '</span></a>' : '') + '<span hidden></span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + (u.person ? '<p class="vpts" id="vpts" data-of="' + esc(u.handle) + '" hidden></p>' : '') + (u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + aiLine + '</div>'
         + menuOf(u.tabs, u.tab, u.first, key => at + (key ? '?tab=' + encodeURIComponent(key) : ''))
         + noteOf(cur, u.own ? '' : '@' + u.handle) + chips + adder(u)
         + list + moreOf(u);

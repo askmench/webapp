@@ -1054,6 +1054,10 @@ A member's walk is written as they go (`POST /api/step`, `apps/44328.js`), in th
 
 Going back and answering differently voids the old link and writes the new one. A member who leaves part-way picks up at the first post not yet gone through. A post gone through from one tree counts as gone through in every other tree that leads to it, with the answer given there; a post that references `@ViewPerStart` counts only in the tree it was gone through from, so every new start goes through it again. Answers are read by the member, the post's author (on its sheet) and administrators. A visitor can walk a tree, but nothing is written and a required answer asks them to sign in.
 
+### Points: what discovering is worth
+
+`points.js` (Shervin, 22 December 2026, 1:22 pm: "Reward people for discovering notes"). A member who goes through a note somebody else wrote earns a point, and so does whoever wrote it: once for each member and note, never for a note of one's own. Points stand on a person's profile, under their description, and at the end of a walk. Nothing is written for them. They are counted from the links a walk leaves (`@Start` and `@Continue`), so they hold everything discovered since the first day, and a step taken back takes its point with it. How many each side earns is the value of its link under `@Points`; change it there and everybody's points follow. A tree is walked by a member signed in on the site alone, so an API key, an agent or a loop earns nobody anything. They are a count and no money. What a writer's notes earned is counted again every ten minutes; what a member discovered, every time it is asked. `GET /api/points/<handle>`.
+
 ### PayPal invoices from a walk
 
 Shervin, 12 December 2026: the old invoice app, rebuilt on the decision tree. When a member finishes the part of a tree that is about the invoice, the invoice is made from what they chose and PayPal emails it to them (`apps/43758.js`, asked by `POST /api/step` after each step).
