@@ -147,11 +147,11 @@ const ALL_OF = 43513;
 // the subteams ... a parent ... would contain all the members of all the subteams"): a note kept to a team opens to whoever is
 // placed in it, in a team under it, or in a team above it. Whom a reader stands with that way is teams.js, worked out once for
 // a question. No note names a visitor, so nothing is asked for one.
-const teams = require('./teams');
+const teams = require('./teams'), given = require('./given');      // and whom its work is given to (given.js), who reads it whatever its limits
 const GRANTED = (alias, who) => { const w = typeof who === 'string' && who[0] === '$' ? who : Number(who) || 0; if (!w) return 'false';
   const stands = teams.STANDS_WITH(w);
   return `EXISTS (SELECT 1 FROM mench.links gr WHERE gr.post_in = ${alias}.id AND gr.user_out IS NULL AND gr.post_out IS NULL AND (
-    (gr.type IN (${GRANT}, ${NAMED}) AND gr.user_in = ${w}) OR (gr.type = ${NAMED} AND gr.user_in IN ${stands})
+    (gr.type IN (${[...given.TYPES(), NAMED].join(', ')}) AND gr.user_in = ${w}) OR (gr.type = ${NAMED} AND gr.user_in IN ${stands})
     OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.post_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.user_out IS NULL AND ga.post_out IS NULL AND ga.user_in IS NOT NULL AND ga.user_in <> ${w} AND ga.user_in NOT IN ${stands}))))`; };
 
 // Who may see a file. A photo, a video or a voice note is a source of its own, and until 22 December 2026 every one of them

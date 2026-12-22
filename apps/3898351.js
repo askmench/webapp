@@ -2,7 +2,7 @@
 // App 3898351 on mench.com: Notifications (@Notifications), as it was named on 15 December 2026. Until then this file was notify.js.
 // Notifications (Shervin, 7 December): what others did that concerns a member, read from the ledger as it stands. Nothing
 // is written to make a notification. The ledger already holds each of them as a link:
-//   a task given to the member           a post that references @todo and names them with _@, by someone else: whoever
+//   a task given to the member           a post that references @todo and gives them its work (_@ or =@, given.js), by someone else: whoever
 //                                        wrote that line gave it to them (a task written before _@ was how a task
 //                                        is given names them in any way)
 //   a task nobody has taken              a post that references @todo, names no member with _@, is in a workspace the
@@ -18,9 +18,10 @@
 //   a follow                             a Follow link to them
 // When the member opens @Notifications, a View User link to it is written (hidden, from them): what came after the newest
 // of those is new. Only posts the member may open are listed, and nobody they muted or blocked, or who blocked them.
+const given = require('../given');
 module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, messageSql, messageUsers, noise, members = async () => [], ruleFrom = 0 }) => {
-  const MARKS = [31835, 27984, 43513, 3453361];          // Mention, ;@ Includes Any, :@ Includes All, _@ Admin User
-  const ASSIGN = [31835, 27984, 43513, 3453361, 7545, 10573], GRANT = 3453361, INCLUDE = 4230;      // the references that put a user on a post; _@ is the one that gives a task
+  const MARKS = () => [31835, 27984, 43513, ...given.TYPES()];          // Mention, ;@ Includes Any, :@ Includes All, and the two that give a task: _@ Admin User and =@ Given To (given.js)
+  const ASSIGN = () => [...MARKS(), 7545, 10573], GIVES = at => `${at}.type IN (${given.TYPES().join(', ')})`, INCLUDE = 4230;      // the references that put a user on a post, and the ones among them that give a task
   const EVER = '9223372036854775807';                    // until @UnassignedTasks is on the ledger, every task is one written before it
   const ANSWERS = [31834, 42337, 1734047];               // Public Reply, Community Notes, Private Reply
   const FOLLOW = 3453406, MOST = 60, NEAR = 100000, NEXT = 4228;      // NEXT: a post leads on to another (an answer to its ideas)
@@ -62,7 +63,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     const base = m.args.length;                            // messageSql takes $1..$3; what follows here is numbered after them
     const P = i => '$' + (base + i);
     const isTask = at => `(${P(6)}::bigint IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = ${at} AND t.user_in = ${P(6)} AND t.user_out IS NULL AND t.post_out IS NULL))`;
-    const sql = `WITH named AS (SELECT l.id, l.post_in AS post, CASE WHEN ${isTask('l.post_in')} THEN l.creator ELSE p.creator END AS by, (l.type = ${GRANT} OR l.post_in < ${P(11)}::bigint) AS given
+    const sql = `WITH named AS (SELECT l.id, l.post_in AS post, CASE WHEN ${isTask('l.post_in')} THEN l.creator ELSE p.creator END AS by, (${GIVES('l')} OR l.post_in < ${P(11)}::bigint) AS given
         FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
         WHERE l.user_in = $1 AND l.type = ANY(${P(1)}::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL AND l.creator <> $1 AND (p.creator <> $1 OR ${isTask('l.post_in')}) AND l.id > ${P(5)}
           AND ((${isOpen(P(2))}) OR ${GRANTED('p', '$1')})
@@ -89,7 +90,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
           SELECT l.id, l.post_in AS post, l.user_in AS ws FROM mench.links l WHERE l.user_in = s.id AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY(${P(10)}::bigint[]) ORDER BY l.post_in DESC LIMIT 300) c
         JOIN mench.posts p ON p.id = c.post
         WHERE c.id > ${P(19)} AND p.creator <> $1 AND ${isTask('c.post')} AND ((${isOpen(P(2))}) OR ${GRANTED('p', '$1')})
-          AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.post_in = c.post AND a.user_in IS NOT NULL AND a.user_out IS NULL AND a.post_out IS NULL AND (a.type = ${GRANT} OR (c.post < ${P(11)}::bigint AND a.type = ANY(${P(10)}::bigint[])))
+          AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.post_in = c.post AND a.user_in IS NOT NULL AND a.user_out IS NULL AND a.post_out IS NULL AND (${GIVES('a')} OR (c.post < ${P(11)}::bigint AND a.type = ANY(${P(10)}::bigint[])))
             AND EXISTS (SELECT 1 FROM mench.links g WHERE g.type = ${INCLUDE} AND g.user_in = ANY(${P(12)}::bigint[]) AND g.user_out = a.user_in AND g.post_in IS NULL AND g.post_out IS NULL))
           AND coalesce((SELECT st.type FROM mench.links st WHERE st.post_in = c.post AND st.post_out = c.post AND st.type = ANY(${P(13)}::bigint[]) AND st.user_out IS NULL ORDER BY st.id DESC LIMIT 1), 0) <> ALL(${P(14)}::bigint[])
           AND NOT EXISTS (SELECT 1 FROM mench.links sh WHERE sh.type = ${P(15)}::bigint AND sh.post_in = c.post AND sh.post_out = c.post AND sh.user_out IS NULL))
@@ -101,14 +102,18 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         UNION ALL SELECT f.id, 'follow', f.by, NULL, NULL, NULL, NULL, NULL FROM followed f
         UNION ALL SELECT max(v.id), 'available', (array_agg(v.by ORDER BY v.id DESC))[1], (array_agg(v.post ORDER BY v.id DESC))[1], NULL, NULL, v.ws, count(*) FROM avail v GROUP BY v.ws      -- one line a workspace: its newest, and how many wait there
       ) x ORDER BY x.id DESC LIMIT ${P(7)}`;
-    return q(sql, [...m.args, MARKS, LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, root && root.id ? root.id : null, ASSIGN, fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiNotes(), await printId(), spaces]);
+    return q(sql, [...m.args, MARKS(), LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, root && root.id ? root.id : null, ASSIGN(), fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiNotes(), await printId(), spaces]);
   }
   // The newest of them. Everything that ever concerned a member who is often named takes most of a second to gather and put in
   // order, to show sixty: the newest chains are asked first, and the whole ledger only where they do not fill the list
   // (22 December 2026). What is read is the same either way: what is older than a full list is not on it.
   async function newest(me) {
     const [tip] = await q(`SELECT max(id) AS id FROM mench.links`), from = N(tip && tip.id) - NEAR;
-    if (from > 0) { const near = await rows(me, from, MOST, 0); if (near.filter(r => N(r.id) > from).length >= MOST * 3) return near; }
+    if (from > 0) {
+      const near = await rows(me, from);
+      // a line of tasks nobody has taken says how many wait in all, so they are counted in full, and only where such a line is listed
+      if (near.length >= MOST * 3) return near.some(r => r.kind === 'available') ? rows(me, from, MOST, 0) : near;
+    }
     return rows(me);
   }
 

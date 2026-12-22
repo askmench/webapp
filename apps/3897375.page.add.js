@@ -2,7 +2,7 @@
      box grows with them), @ for the people on it and # for its steps. Under it stands what is still to be said: which
      workspace it goes in, until one is named; the people of that workspace, each added with a press; when it is due. */
   const rxSafe = h => String(h).replace(/[^A-Za-z0-9_]/g, '\\$&');      // handles are letters and digits; a name used in a pattern is made safe all the same
-  const saysHandle = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_]?@' + rxSafe(h) + '(?![A-Za-z0-9_])', 'i').test(text);
+  const saysHandle = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_|=]?@' + rxSafe(h) + '(?![A-Za-z0-9_])', 'i').test(text);
   const addField = (text, handle) => { const m = new RegExp('^[ \\t]*@' + rxSafe(handle) + '[ \\t]+(\\d{4}-\\d{2}-\\d{2}(?:[ T]\\d{1,2}:\\d{2})?)[ \\t]*$', 'im').exec(text); return m ? m[1].replace('T', ' ') : ''; };
   const addWs = text => wsMine().find(w => saysHandle(text, w.handle)) || null;
   const wsHere = () => { const w = tk.ws ? wsBy(tk.ws) : null; return w && (w.mine || w.member || w.follows) ? w : null; };
@@ -30,8 +30,8 @@
     }
     const say = f.querySelector('[data-tprivsay]'); if (say) say.hidden = !tk.add.priv;
   }
-  // whether the task being written is given to its writer: when its words say so (_@ and their handle), or by the chip
-  const givesMe = text => !!ME && new RegExp('(^|[^A-Za-z0-9_.])_@' + rxSafe(ME.handle) + '(?![A-Za-z0-9_])', 'i').test(text);
+  // whether the task being written is given to its writer: when its words say so (=@ or _@ and their handle, given.js), or by the chip
+  const givesMe = text => !!ME && new RegExp('(^|[^A-Za-z0-9_.])[_|=]@' + rxSafe(ME.handle) + '(?![A-Za-z0-9_])', 'i').test(text);
   const taskAddMine = text => givesMe(text) || (tk.add.me === null ? !tk.ws && tk.view === '' : tk.add.me);
   // a line of its own added under what is typed: a reference, as the writing page writes one
   function taskAddLine(line) {
@@ -150,7 +150,7 @@
     if (who) { e.preventDefault(); return taskAddLine('_@' + who.dataset.taddwho); }      // given to them: named with _@
     const am = e.target.closest('[data-taddme]');
     if (am) { e.preventDefault(); const ta = $('tadd'), on = taskAddMine(ta ? ta.value : '');
-      if (ta && givesMe(ta.value)) { ta.value = ta.value.replace(new RegExp('^[ \\t]*_@' + rxSafe(ME.handle) + '[ \\t]*$\\n?', 'im'), ''); tk.add.text = ta.value; }
+      if (ta && givesMe(ta.value)) { ta.value = ta.value.replace(new RegExp('^[ \\t]*[_|=]@' + rxSafe(ME.handle) + '[ \\t]*$\\n?', 'im'), ''); tk.add.text = ta.value; }
       tk.add.me = !on; return taskAddSync(true); }
     const tkb = e.target.closest('[data-ttake]'), lvb = e.target.closest('[data-tleave]');
     if (tkb) { e.preventDefault(); if (tkb.dataset.busy) return; tkb.dataset.busy = '1'; return taskGive(tkb.dataset.ttake, 'take'); }
@@ -192,8 +192,8 @@
       if (!text.trim()) { msg.textContent = Tx('SayWriteWhatIsToBeDone', "Write what is to be done"); f.elements.text.focus(); return; }
       if (f.dataset.busy) return;
       f.dataset.busy = '1'; msg.textContent = ''; taskSugClose(); taskPopClose();
-      // given to its writer: said in its own words, as a _@ line under them
-      const r = await post('/api/tasks', { text: taskAddMine(text) && !givesMe(text) ? text + '\n_@' + ME.handle : text, workspace: here ? here.handle : '', private: tk.add.priv }).catch(() => null);
+      // given to its writer: the server writes it under its words (=@, never as the admin of their own note)
+      const r = await post('/api/tasks', { text, mine: taskAddMine(text) && !givesMe(text) || undefined, workspace: here ? here.handle : '', private: tk.add.priv }).catch(() => null);
       delete f.dataset.busy;
       if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourTaskIsStillHereT2646', "That did not reach the server. Your task is still here: try again"); return; }
       const title = (text.split('\n').find(l => l.trim()) || '').trim();
