@@ -40,8 +40,8 @@
   }
   // a date in a row of the list, one shape for every row: the month in three letters and the day, and the year in two
   // digits only when it is not this one ("Dec 8", "Jan 12 '27"). No Today or Tomorrow (Shervin, 8 December)
-  const MONTHS3 = [Tx('SayJan', "Jan"), Tx('SayFeb', "Feb"), Tx('SayMar', "Mar"), Tx('SayApr', "Apr"), Tx('SayMay', "May"), Tx('SayJun', "Jun"), Tx('SayJul', "Jul"), Tx('SayAug', "Aug"), Tx('SaySep', "Sep"), Tx('SayOct', "Oct"), Tx('SayNov', "Nov"), Tx('SayDec', "Dec")];
-  const rowDate = v => { const [y, m, d] = String(v).slice(0, 10).split('-').map(Number); return !m ? '' : MONTHS3[m - 1] + ' ' + d + (y !== new Date().getFullYear() ? " '" + String(y).slice(-2) : ''); };
+  const month3 = m => menuSay('Months', m);      // the months are the ledger's (@Months, menus.js)
+  const rowDate = v => { const [y, m, d] = String(v).slice(0, 10).split('-').map(Number); return !m ? '' : month3(m) + ' ' + d + (y !== new Date().getFullYear() ? " '" + String(y).slice(-2) : ''); };
   // and its hour, where one was set (Shervin, 15 December 2026, 9:58 am: "they're also not just date selectors but time
   // selectors ... December 15, 11 a, and then December 15, 4 p"): "Dec 15, 11a", "Dec 15, 4:30p"; a day alone stays "Dec 15"
   const rowTime = v => { const m = /[ T](\d{1,2}):(\d{2})/.exec(String(v || '')); if (!m) return ''; const h = Number(m[1]); return (h % 12 || 12) + (m[2] !== '00' ? ':' + m[2] : '') + (h < 12 ? 'a' : 'p'); };

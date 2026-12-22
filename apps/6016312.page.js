@@ -9,7 +9,7 @@
     if (!d || !d.posts) return head(W('Forms'), true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", (tag || '')), Tx('SayTheHashtagMayHaveBeenRenamedOrRemovedOrItsAu2xko', "The hashtag may have been renamed or removed, or its author opened it only to certain people."));
     const steps = Object.values(d.posts), first = d.posts[d.root] || steps[0], asks = steps.filter(p => p.input), done = steps.filter(p => d.done && d.done[p.hashtag]).length;
     document.title = (first.title || '#' + d.root) + ' | ' + SITE.name;
-    const KIND = { single: Tx('SayOneChoice', "One choice"), multi: Tx('SaySeveralChoices', "Several choices"), text: Tx('SayWords', "Words"), number: Tx('SayANumber', "A number"), date: Tx('SayADate', "A date"), url: Tx('SayALink', "A link"), file: Tx('SayFilesToSend', "Files to send") };
+    const KIND = Object.fromEntries(menuChoices('FormAnswers').map(e => [e.key, e.name]));
     const top = head(W('Forms'), true, '<a class="btn line small" href="/' + esc(d.root) + '">#' + esc(d.root) + '</a>');
     if (!d.form) return top + '<div class="empty">' + icon('list-check') + '<b>' + Hx('SayDoesNotStartAForm9n4y', "#{} does not start a form", esc(d.root)) + '</b>' + Hx('SayAFormBeginsAtAPostThatReferencesStartAddThat3td5', "A form begins at a post that references @Start. Add that reference to this post and it becomes one.") + '</div>';
     const body = rich(first.text, first.known, first.files);

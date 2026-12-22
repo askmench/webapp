@@ -18,33 +18,8 @@
   const mdName = p => p && p.app ? p.app.name : Tx('SayAnotherAIService7c3v', "Another AI service");
   const MD_KEEP = 300 * 1048576;                            // the largest file that is kept (media.js)
   // What each service hands over, and where to ask for it: the steps as its own help pages give them (read 13 December 2026).
-  const mdSteps = key => key === 'chatgpt' ? [
-      Mx('SaySignInToChatGPTOnTheWebOpenYourProfileMenuAn6k7l', "Sign in to ChatGPT on the web, open your profile menu and choose <b>Settings</b>."),
-      Mx('SayOpenDataControlsBesideExportDataChooseExport2a4u', "Open <b>Data controls</b>. Beside Export data choose <b>Export</b>, then <b>Confirm export</b>."),
-      Mx('SayChatGPTSendsYouAnEmailOrATextWhenTheFileIsRe9y71', "ChatGPT sends you an email or a text when the file is ready, in minutes or in days. Choose <b>Download data export</b> in it within 24 hours, signed in to the same account."),
-      Mx('SayChooseThatZipBelowAsItCame2sxf', "Choose that .zip below, as it came.")]
-    : key === 'claude' ? [
-      Mx('SayOnClaudeAiOrInClaudeDesktopNotThePhoneAppOpe630y', "On claude.ai or in Claude Desktop, not the phone app, open <b>Settings</b> and then <b>Privacy</b>."),
-      Mx('SayChooseExportDataAndConfirm6pan', "Choose <b>Export data</b> and confirm."),
-      Mx('SayClaudeEmailsYouALinkDownloadTheZipWithin24Ho8w2m', "Claude emails you a link. Download the .zip within 24 hours, signed in to your account."),
-      Mx('SayChooseThatZipBelowAsItCame2sxf', "Choose that .zip below, as it came.")]
-    : key === 'gemini' ? [
-      Mx('SayGoToTakeoutGoogleComAndChooseDeselectAll78gy', "Go to <b>takeout.google.com</b> and choose <b>Deselect all</b>."),
-      Mx('SayTickMyActivityPressAllActivityDataIncludedCh0jjt', "Tick <b>My Activity</b>, press <b>All activity data included</b>, choose <b>Deselect all</b> there, tick <b>Gemini Apps</b> and press <b>OK</b>."),
-      Mx('SayPressMultipleFormatsUnderMyActivityAndSetIts414v', "Press <b>Multiple formats</b> under My Activity and set its records to <b>JSON</b>. The page of HTML that Takeout writes otherwise is not read here."),
-      Mx('SayChooseNextStepAndCreateExportGoogleEmailsYou3us3', "Choose <b>Next step</b> and <b>Create export</b>. Google emails you a link to the .zip."),
-      Mx('SayChooseThatZipBelowAsItCame2sxf', "Choose that .zip below, as it came.")]
-    : key === 'grok' ? [
-      Mx('SayGoToAccountsXAiDataAndSignInWithTheAccountYo269d', "Go to <b>accounts.x.ai/data</b> and sign in with the account you use for Grok. On grok.com it is under Settings, Data Controls."),
-      Mx('SayUnderDownloadAccountDataPressDownload4nse', "Under Download account data press <b>Download</b>."),
-      Mx('SayWhenItIsReadyDownloadTheFileAZipOrOneJson7a8c', "When it is ready, download the file: a .zip, or one .json."),
-      Mx('SayChooseItBelowAsItCame94k6', "Choose it below, as it came.")]
-    : key === 'muse' ? [
-      Mx('SayInTheMetaAIAppOpenTheMenuThenSettingsThenDat7nkc', "In the Meta AI app open the <b>Menu</b>, then <b>Settings</b>, then <b>Data & privacy</b>."),
-      Mx('SayChooseManageYourInformationDownloadYourInfor14bq', "Choose <b>Manage your information</b>, <b>Download your information</b>, <b>Export your information</b> and <b>Create export</b>."),
-      Mx('SayPickYourProfileAndExportToDeviceSetTheFormat54xd', "Pick your profile and <b>Export to device</b>, set the format to <b>JSON</b>, and start the export."),
-      Mx('SayChooseTheFileBelowItIsKeptInYourDriveTheConv6x01', "Choose the file below. It is kept in your Drive. The conversations in Meta AI's file are not read here yet: bring in what it remembers with the prompt further down.")]
-    : [];
+  // (each service's steps are a list on the ledger, in the order of its followers: menus.js)
+  const mdSteps = key => { const list = { chatgpt: 'MyDataFromChatGPT', claude: 'MyDataFromClaude', gemini: 'MyDataFromGemini', grok: 'MyDataFromGrok', muse: 'MyDataFromMetaAI' }[key]; return list ? menuChoices(list).map(e => menuRich(e.name)) : []; };
   const mdNotes = key => key === 'chatgpt' ? Hx('SayABusinessOrEnterpriseTeamCannotExportThisWay0ke1', "A Business or Enterprise team cannot export this way: its owner can.")
     : key === 'claude' ? Hx('SayTheExportHoldsYourConversationsAndYourTeamsD2e0h', "The export holds your conversations and your teams' documents. The files you attached to a chat are not in it.")
     : key === 'gemini' ? Hx('SayTakeoutListsEachPromptWithItsAnswerByTimeAnd6ujo', "Takeout lists each prompt with its answer by time and not by chat, so each day of yours is kept together as one conversation.") : '';
@@ -271,11 +246,12 @@
         : '<p>' + Hx('SayNoConversationsThatAreReadHereWereFoundInIt496z', "No conversations that are read here were found in it.") + '</p>')
       + (s.unread || s.bad ? '<p class="dim">' + Hx('SayEntriesInItWereNotConversationsOrCouldNotBeR9z4k', "{} entries in it were not conversations, or could not be read, and are left out.", n(s.unread + s.bad)) + '</p>' : '')
       + '<div class="mdwants">'
-      + (s.conversations ? tick('chats', Hx('SayTheConversations', "The conversations"), st.posts ? Hx('SayPostsOnlyYouCanOpenOneForEachConversationAnd26aw', "{} posts only you can open: one for each conversation and one for each message, the service's answers written in its name", n(st.posts)) : Hx('SayAllOfThemAreHereAlready', "All of them are here already"), !st.posts) : '')
-      + (st.memory.length ? tick('memory', Hx('SayWhatItRememberedAboutYou', "What it remembered about you"), Hx('SayLinesAsAIMemoryToldToTheAgentThatAnswersAPos7cr5', "{} lines, as AI Memory: told to the agent that answers a post of yours, when it bears on it", n(st.memory.length))) : '')
-      + (st.told.length ? tick('instructions', Hx('SayWhatYouToldItToDo', "What you told it to do"), Hx('SayAsAIInstructionsWhichEveryAgentThatAnswersYo8ekl', "As AI Instructions, which every agent that answers you follows. Off unless you tick it")) : '')
-      + (st.docs.length ? tick('docs', Hx('SayTheDocumentsOfYourTeams', "The documents of your teams"), Hx('SayDocumentsPosts61jx', "{} documents, {} posts", n(st.docs.length), n(st.docPosts))) + tick('knowledge', Hx('SayLetAgentsDrawOnThoseDocuments', "Let agents draw on those documents"), Hx('SayAsAIKnowledgeTheTwelveNewestDocumentsYouKeep65xg', "As AI Knowledge. The twelve newest documents you keep that way are searched for an answer")) : '')
-      + tick('file', Hx('SayKeepTheFileInMyDrive86mi', "Keep the file in my Drive"), st.bytes > MD_KEEP ? Hx('SayItIsLargerThanTheThatAreKept4l73', "It is larger than the {} that are kept", mdBytes(MD_KEEP)) : Hx('SaySealedInThisSitesFileStoreItOpensOnlyForYou2bbj', "Sealed in this site's file store: it opens only for you"), st.bytes > MD_KEEP)
+      + menuCells('MyDataParts', { chats: s.conversations ? tick('chats', esc(menuSay('MyDataParts', 'chats')), st.posts ? Hx('SayPostsOnlyYouCanOpenOneForEachConversationAnd26aw', "{} posts only you can open: one for each conversation and one for each message, the service's answers written in its name", n(st.posts)) : Hx('SayAllOfThemAreHereAlready', "All of them are here already"), !st.posts) : '',
+        memory: st.memory.length ? tick('memory', esc(menuSay('MyDataParts', 'memory')), Hx('SayLinesAsAIMemoryToldToTheAgentThatAnswersAPos7cr5', "{} lines, as AI Memory: told to the agent that answers a post of yours, when it bears on it", n(st.memory.length))) : '',
+        instructions: st.told.length ? tick('instructions', esc(menuSay('MyDataParts', 'instructions')), Hx('SayAsAIInstructionsWhichEveryAgentThatAnswersYo8ekl', "As AI Instructions, which every agent that answers you follows. Off unless you tick it")) : '',
+        docs: st.docs.length ? tick('docs', esc(menuSay('MyDataParts', 'docs')), Hx('SayDocumentsPosts61jx', "{} documents, {} posts", n(st.docs.length), n(st.docPosts))) : '',
+        knowledge: st.docs.length ? tick('knowledge', esc(menuSay('MyDataParts', 'knowledge')), Hx('SayAsAIKnowledgeTheTwelveNewestDocumentsYouKeep65xg', "As AI Knowledge. The twelve newest documents you keep that way are searched for an answer")) : '',
+        file: tick('file', esc(menuSay('MyDataParts', 'file')), st.bytes > MD_KEEP ? Hx('SayItIsLargerThanTheThatAreKept4l73', "It is larger than the {} that are kept", mdBytes(MD_KEEP)) : Hx('SaySealedInThisSitesFileStoreItOpensOnlyForYou2bbj', "Sealed in this site's file store: it opens only for you"), st.bytes > MD_KEEP) })
       + '</div>'
       + (st.left !== undefined && st.posts + st.docPosts > st.left ? '<p class="warn">' + Hx('SayYouCanBringInMorePostsTodayOfADayItStopsTher0ecw', "You can bring in {} more posts today, of {} a day. It stops there, and goes on tomorrow from where it stopped when you choose this file again.", n(st.left), n(md.data.limits.day)) + '</p>' : '')
       + '<p class="mdgo"><button type="button" class="btn" data-mdgo="' + esc(p.key) + '">' + (nothing ? Hx('SayKeepTheFile', "Keep the file") : Hx('SayBringItIn', "Bring it in")) + '</button> <button type="button" class="btn line" data-mdclear="' + esc(p.key) + '">' + Hx('SayChooseAnotherFile', "Choose another file") + '</button></p></div>';
@@ -315,13 +291,10 @@
   }
   function mdOutHtml(r) {
     const busy = md.out, b = (shape, label) => '<button type="button" class="btn small' + (shape === 'chatgpt' ? '' : ' line') + '" data-mdout="' + shape + '"' + (busy ? ' disabled' : '') + '>' + label + '</button>';
-    const where = [[Tx('SayGemini', "Gemini"), Mx('SayOnGeminiGoogleComOpenSettingsHelpThenImportM23ur', "On gemini.google.com open <b>Settings & help</b>, then <b>Import memory to Gemini</b>. Under Import chats press <b>Add</b> and choose the .zip written as a ChatGPT or a Claude export: Gemini takes both, up to five a day. Paste the memory text into the box on that page and press <b>Add memory</b>. Google does not offer this in the EEA, Switzerland or the United Kingdom, nor to work, school or supervised accounts.")],
-      [Tx('SayClaude', "Claude"), Mx('SayOpenSettingsThenYourClaudeMemoryOrCapabiliti657u', "Open <b>Settings</b>, then <b>Your Claude</b> (Memory or Capabilities in an older layout), choose <b>Start import</b> and paste the memory text. Claude has no import of conversations: add the document of them to a team, and it reads them there.")],
-      [Tx('SayChatGPT05y4', "ChatGPT"), Mx('SayChatGPTHasNoImportOfItsOwnAttachTheDocumentO294u', "ChatGPT has no import of its own. Attach the document of your conversations to a chat or a team, and paste the memory text into a chat with the words <b>remember this about me</b>.")],
-      [Tx('SayGrokAndOthers', "Grok and others"), Mx('SayAttachTheDocumentOfYourConversationsToAChatA698y', "Attach the document of your conversations to a chat, and paste the memory text into it.")]];
+    const where = menuChoices('MyDataTakeTo').map(e => [e.name, menuRich(e.about || '')]);
     return '<h2 class="sec"><span>' + Hx('SayYourConversationsWithAIAgents460r', "Your conversations with AI agents") + '</span><b>' + n(md.chats) + '</b></h2>'
       + '<div class="mdout"><p>' + Hx('SayEveryConversationYouStartedWithAnAgentHereAn3bmy', "Every conversation you started with an agent here, and every one you brought in, written as one file in the shape another service reads.") + '</p>'
-      + '<p class="mdgo">' + b('chatgpt', Hx('SayAsAChatGPTExportZip3j6m', "As a ChatGPT export (.zip)")) + ' ' + b('claude', Hx('SayAsAClaudeExportZip20x6', "As a Claude export (.zip)")) + ' ' + b('md', Hx('SayAsADocumentToReadMd6j5i', "As a document to read (.md)")) + '</p>'
+      + '<p class="mdgo">' + menuPairs('MyDataShapes').map(([k, name]) => b(k, name)).join(' ') + '</p>'
       + (busy ? '<p class="dim" data-mdoutsaid aria-live="polite">' + Hx('SayReadingYourConversations081o', "Reading your conversations: {}", n(busy.got)) + '</p>' : '') + '</div>'
       + '<h2 class="sec"><span>' + Hx('SayWhatAgentsHereAreToldAboutYou', "What agents here are told about you") + '</span><b>' + n(r.total.memory) + '</b></h2>'
       + '<div class="mdout"><p>' + Hx('SayWhatYouAskedAIsToRememberAndHowYouToldThemTo1of1', "What you asked AIs to remember and how you told them to answer, as a few lines of words to paste into another service.") + '</p>'
@@ -356,7 +329,7 @@
   }
   const mdHtml = () => { const r = md.data, out = md.tab === 'out';
     return appHead('MyData', '<b class="hnum">' + n(r.total.chat) + '</b>') + '<div class="mydata">'
-      + '<nav class="tabs sub" aria-label="' + esc(W('MyData')) + '"><a href="' + urlOf('mydata') + '"' + (out ? '' : ' aria-current="page"') + '><span>' + Hx('SayBringIn', "Bring in") + '</span></a><a href="' + urlOf('mydata') + '?tab=out"' + (out ? ' aria-current="page"' : '') + '><span>' + Hx('SayTakeOut', "Take out") + '</span></a></nav>'
+      + '<nav class="tabs sub" aria-label="' + esc(W('MyData')) + '">' + menuPairs('MyDataTabs').map(([k, name]) => '<a href="' + urlOf('mydata') + (k === 'out' ? '?tab=out' : '') + '"' + (out === (k === 'out') ? ' aria-current="page"' : '') + '><span>' + name + '</span></a>').join('') + '</nav>'
       + (out ? mdOutHtml(r) : mdIn(r)) + '</div>'; };
   // drawn again from what the page holds, without asking the server: a panel opened, a file read, a job that moved on
   function mdPaint() {

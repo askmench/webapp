@@ -98,15 +98,10 @@
   });
   const cxTokens = t => (t >= 10000 ? Math.round(t / 1000) + 'K' : t >= 1000 ? (Math.round(t / 100) / 10) + 'K' : n(t));
   const cxCost = c => c === null || c === undefined ? '' : c >= 1 ? '$' + c.toFixed(2) : c >= 0.01 ? '$' + c.toFixed(3) : c > 0 ? '$' + c.toFixed(4) : '$0';
-  const cxLayers = () => [['site', Tx('SaySetByThisSite', "Set by this site")], ['project', Tx('SaySetByYourTeams', "Set by your teams")], ['own', Tx('SayYours', "Yours")], ['saved', Tx('SaySavedFromOthers', "Saved from others")], ['pack', Tx('SayFromPacksYouUse', "From packs you use")]];
-  const cxReads = r => r.reads === 'me' ? [icon('lock'), Tx('SayOnlyYou', "Only you"), Tx('SayToldOnlyForAPostLimitedToYouSoNoAnswerOthers5nw4', "Told only for a post limited to you, so no answer others read is fed by it")]
-    : r.reads === 'some' ? [icon('lock'), Tx('SayLimited', "Limited"), Tx('SayToldOnlyForAPostWithTheSameLimitsSoTheSamePe2r2g', "Told only for a post with the same limits, so the same people read the answer")]
-    : ['', Tx('SayEveryone', "Everyone"), Tx('SayOpenToEveryoneSoItIsToldForAnyPostOfYours55n6', "Open to everyone, so it is told for any post of yours")];
-  const cxFlag = (f, r, d) => f === 'cut' ? [Tx('SayCutShort', "Cut short"), Tx('SayLongerThanOneAnswerIsToldOnlyItsFirstCharact676c', "Longer than one answer is told: only its first {} characters are sent", n(r.each))]
-    : f === 'repeated' ? [Tx('SayRepeated', "Repeated"), Tx('SayAnotherItemOfTheSameKindSaysTheSameWords', "Another item of the same kind says the same words")]
-    : f === 'lapsed' ? [Tx('SayLapsed', "Lapsed"), Tx('SayItsExpiryDateHasPassedSoItIsToldToNoAnswerSt8moc', "Its expiry date has passed, so it is told to no answer. Still true? Switch it on to keep it, or set a new date")]
-    : f === 'review' ? [Tx('SayStillTrue4y7i', "Still true?"), Tx('SayItsReviewDateHasComeHaveALookThenSetANewDate51j4', "Its review date has come. Have a look, then set a new date or take the date off")]
-    : [Tx('SayUnused', "Unused"), Tx('SayNotToldToAnyAnswerInTheLastDays110d', "Not told to any answer in the last {} days", d.days)];
+  const cxLayers = () => menuChoices('ContextFrom').map(e => [e.key, e.name]);
+  // [an icon, a word, the sentence behind it]: the entries of @ContextReaders and @ContextFlags on the ledger (menus.js)
+  const cxReads = r => { const e = menuEntry('ContextReaders', r.reads === 'me' || r.reads === 'some' ? r.reads : 'all') || { name: '', about: '' }; return [r.reads === 'me' || r.reads === 'some' ? icon('lock') : '', e.name, e.about]; };
+  const cxFlag = (f, r, d) => { const k = ['cut', 'repeated', 'lapsed', 'review'].includes(f) ? f : 'unused', e = menuEntry('ContextFlags', k) || { name: '', about: '' }; return [e.name, menuFill(e.about || '', k === 'cut' ? [n(r.each)] : k === 'unused' ? [d.days] : [])]; };
   const cxShown = (r, show) => show === 'all' || (show === 'look' ? r.flags.length > 0 : show === 'off' ? !r.on : r.kind === show);
   // Project Context (Shervin, 15 December 2026): an item of the member's own is shared with a project they run by naming the
   // project in it. The press opens the post to change, with the project on a line of its own at its end; nothing is written
@@ -132,9 +127,8 @@
   function cxUntilWin(row) {
     const u = row.until || null, kind = u ? u.kind : 'expires', tomorrow = new Date(Date.now() + 86400000), day = u && !u.past ? cxYmd(new Date(u.at)) : '';
     const body = '<p class="say dim"><a class="u" href="/' + encodeURIComponent(row.post) + '">' + esc(row.title) + '</a>' + (u ? ' · ' + cxUntilSays(u) : '') + '</p>'
-      + '<div class="cxuk" role="radiogroup" aria-label="' + Hx('SayWhatHappensOnThatDay', "What happens on that day") + '">'
-      + '<label><input type="radio" name="kind" value="expires"' + (kind === 'expires' ? ' checked' : '') + '><span><b>' + Hx('SayItExpires', "It expires") + '</b><small class="dim">' + Hx('SayFromTheEndOfThatDayItIsToldToNoAnswerAsIfYou4uo3', "From the end of that day it is told to no answer, as if you had switched it off. It stays in this list as lapsed.") + '</small></span></label>'
-      + '<label><input type="radio" name="kind" value="review"' + (kind === 'review' ? ' checked' : '') + '><span><b>' + Hx('SayAskMeIfItIsStillTrue', "Ask me if it is still true") + '</b><small class="dim">' + Hx('SayItIsToldAsBeforeFromThatDayThisListMarksItFo13a4', "It is told as before. From that day this list marks it for a look.") + '</small></span></label></div>'
+      + '<div class="cxuk" role="radiogroup" aria-label="' + esc(W('ContextThatDay')) + '">'
+      + menuChoices('ContextThatDay').map(e => '<label><input type="radio" name="kind" value="' + e.key + '"' + (kind === e.key ? ' checked' : '') + '><span><b>' + esc(e.name) + '</b><small class="dim">' + esc(e.about || '') + '</small></span></label>').join('') + '</div>'
       + '<label class="vh" for="cxuday">' + Hx('SayTheDay', "The day") + '</label><input class="field" type="date" id="cxuday" name="day" min="' + cxYmd(tomorrow) + '" value="' + esc(day) + '" required>'
       + '<div class="cxuq">' + [30, 90, 180, 365].map(nd => '<button type="button" class="btn small line" data-cxudays="' + nd + '">' + Hx('SayInDays5wus', "In {} days", n(nd)) + '</button>').join('') + '</div>'
       + '<p class="err" data-msg role="alert"></p><div class="dlgbtns">' + (u ? '<button type="button" class="btn line" data-cxunone="' + esc(row.post) + '">' + Hx('SayNoDate', "No date") + '</button>' : '') + '<button type="submit" class="btn">' + Hx('SaySave', "Save") + '</button></div>';
@@ -226,17 +220,15 @@
   function cxHtml(d) {
     const T = d.totals, costs = d.costs || { handle: 'ContextCosts', name: W('ContextCosts'), cover: '', about: '' };
     const tile = (big, label, tip) => '<div class="cxtile"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><b>' + big + '</b><span>' + esc(label) + '</span></div>';
-    const chips = [['all', Tx('SayAll', "All"), d.rows.length], ...d.kinds.map(k => [k.kind, k.name, d.rows.filter(r => r.kind === k.kind).length]), ['look', Tx('SayWorthALook', "Worth a look"), T.flagged], ['off', Tx('SaySwitchedOff', "Switched off"), d.rows.filter(r => !r.on).length]];
+    const many = { all: d.rows.length, look: T.flagged, off: d.rows.filter(r => !r.on).length }, chips = menuChoices('ContextShow').flatMap(e => [[e.key, e.name, many[e.key]], ...(e.key === 'all' ? d.kinds.map(k => [k.kind, k.name, d.rows.filter(r => r.kind === k.kind).length]) : [])]);
     const shown = d.rows.filter(r => cxShown(r, cx.show));
     const head = '<li class="cxr cxhd" aria-hidden="true"><span></span><span></span><span class="cxt">' + Hx('SayItemItsSizeAndWhoReadsAnAnswerThatWasToldIt8k67', "Item, its size, and who reads an answer that was told it") + '</span><span class="cxc cxtd">' + Hx('SayToldLastDays9byr', "Told, last {} days", d.days) + '</span><span class="cxc cxla">' + Hx('SayLastTold', "Last told") + '</span></li>';
     const layers = cxLayers().map(([from, name]) => { const rows = shown.filter(r => r.from === from); return rows.length ? '<h2 class="sec cxlh"><span>' + esc(name) + '</span><b>' + n(rows.length) + '</b></h2><ul class="cxl">' + head + rows.map(r => cxRow(r, d)).join('') + '</ul>' : ''; }).join('');
     return appHead('ContextHub') + '<div class="cx">'
       + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '')
       + '<section class="cxsum" id="contextcosts"><h2 class="sec"><span data-glance="@' + esc(costs.handle) + '">' + coverIcon(costs.cover, 'scale-balanced') + ' ' + esc(costs.name) + '</span></h2>'
-      + '<div class="cxtiles">' + tile(n(T.on) + '<small> / ' + n(T.items) + '</small>', Tx('SayItemsSwitchedOn', "Items switched on"))
-        + tile('~' + cxTokens(T.tokens), Tx('SayTokensIfAllOfItWereTold', "Tokens if all of it were told"), Tx('SayTheCharactersOfEveryItemThatIsOnDividedByOne1vur', "The characters of every item that is on, divided by {}. One answer is told only what applies to its post.", d.charsAToken))
-        + tile(n(T.told) + '×', Tx('SayItemsToldLastDays9ql3', "Items told, last {} days", d.days), Tx('SayAboutTokensInAll0i02', "About {} tokens in all", n(T.toldTokens)))
-        + tile(T.cost === null ? '–' : cxCost(T.cost), Tx('SayTakenToHaveCost', "Taken to have cost"), Tx('SayTheTokensToldAtTheInputPriceOfTheModelThatAn8byj', "The tokens told, at the input price of the model that answered, where it is priced in US dollars. Part of what those answers cost, not added to it."))
+      + '<div class="cxtiles">' + (big => menuChoices('ContextSums').map(e => tile(big[e.key][0], menuFill(e.name, big[e.key][1]), menuFill(e.about || '', big[e.key][2]))).join(''))({ on: [n(T.on) + '<small> / ' + n(T.items) + '</small>', [], []], tokens: ['~' + cxTokens(T.tokens), [], [d.charsAToken]],
+        told: [n(T.told) + '×', [d.days], [n(T.toldTokens)]], cost: [T.cost === null ? '–' : cxCost(T.cost), [], []] })
         + '</div>'
       + '<p class="hint">' + (d.since ? Hx('SayCountedSinceASizeInTokensIsItsCharactersDivi9qo7', "Counted since {}. A size in tokens is its characters divided by {}; what a model counts differs a little.", esc(new Date(d.since).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })), d.charsAToken)
         : Hx('SayNothingHasBeenToldSinceCountingBeganTheNextA7oqk', "Nothing has been told since counting began: the next answer one of your AIs writes is counted here. A size in tokens is its characters divided by {}.", d.charsAToken)) + '</p></section>'

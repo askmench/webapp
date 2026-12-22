@@ -112,8 +112,7 @@
       if (what === 'snooze') { row.snoozed = until; row.done = false; if (chatState.status === 'pending' && bx) { msgSide.rows.delete(tag); bx.pending = Math.max(0, (bx.pending || 0) - 1); bx.done = (bx.done || 0) + 1; } }
       if (what === 'unsnooze') row.snoozed = undefined;
     }
-    toast({ read: Tx('SayMarkedAsRead', "Marked as read"), unread: Tx('SayMarkedAsUnread', "Marked as unread"), priority: Tx('SayFlaggedAsAPriority', "Flagged as a priority"), unpriority: Tx('SayNotAPriorityAnyMore', "Not a priority any more"),
-      star: Tx('SayStarred', "Starred"), unstar: Tx('SayUnstarred', "Unstarred"), snooze: Tx('SaySnoozedUntil3mhs', "Snoozed until {}", until ? whenSaid(until) : ''), unsnooze: Tx('SayTheSnoozeIsOver', "The snooze is over"), assign: Tx('SayAssigned', "Assigned"), unassign: Tx('SayAssignedToNoOne', "Assigned to no one") }[what] || '');
+    toast(menuSay('MessagesDid', what, until ? whenSaid(until) : ''));
     menuNumsAt = 0; menuNums(true); render();
   }
   document.addEventListener('submit', async e => {

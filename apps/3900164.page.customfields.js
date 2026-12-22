@@ -25,7 +25,7 @@
   const pmsCfWho = r => !pmscf.conns.length && !r.all ? '<div class="pfchips pmscfw"><button type="button" class="pfchip" data-pmscfgo="">' + Hx('SayAllConnections', "All connections") + '</button></div>'
     : '<div class="pfchips pmscfw" role="group" aria-label="' + Hx('SayConnection', "Connection") + '"><button type="button" class="pfchip" data-pmscfgo="" aria-pressed="' + !!r.all + '">' + Hx('SayAllConnections', "All connections") + '</button>'
       + pmscf.conns.map(c => '<button type="button" class="pfchip" data-pmscfgo="' + esc(c.connection) + '" aria-pressed="' + (!r.all && r.connection === c.connection) + '">' + esc(c.name) + '</button>').join('') + '</div>';
-  const pmsCfTabs = (r, k, count) => '<div class="pfchips" role="tablist">' + r.kinds.map(x => '<button type="button" class="pfchip" role="tab" data-pmscfk="' + esc(x.born) + '" aria-pressed="' + (x.born === k.born) + '">' + (x.born === 'ReservationCustomFields' ? Hx('SayReservations', "Reservations") : Hx('SayListings', "Listings")) + ' <small>' + n(count(x)) + '</small></button>').join('') + '</div>';
+  const pmsCfTabs = (r, k, count) => '<div class="pfchips" role="tablist">' + r.kinds.map(x => '<button type="button" class="pfchip" role="tab" data-pmscfk="' + esc(x.born) + '" aria-pressed="' + (x.born === k.born) + '">' + esc(W(x.born === 'ReservationCustomFields' ? 'Reservations' : 'Listings')) + ' <small>' + n(count(x)) + '</small></button>').join('') + '</div>';
   // every connection: one row a user, and under it each connection's field mapped to it
   function pmsCfDrawAll() {
     const r = pmscf.data, k = r.kinds.find(x => x.born === pmscf.tab) || r.kinds[0], q = pmscf.q.toLowerCase();

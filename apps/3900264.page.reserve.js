@@ -2,8 +2,8 @@
      One window in two steps. The first is filled in and sends nothing: the server answers with what would be made (POST
      /api/reservations/new). The second shows that, with the bookings already on those nights, and makes it only when pressed. */
   const pfn = { form: null, d: null, seen: null, timer: 0, found: [] };
-  const pfnKinds = () => [['guest', Hx('SayAGuestsBooking1cdk', "A guest's booking")], ['owner', Hx('SayAnOwnersStay2duj', "An owner's stay")], ['family', Hx('SayAnOwnersFriendsAndFamily51hm', "An owner's friends and family")]];
-  const pfnStates = () => ({ confirmed: Tx('SayConfirmed', "Confirmed"), reserved: Tx('SayReservedHoldsTheNights77l2', "Reserved: holds the nights"), awaiting_payment: Tx('SayAwaitingPayment', "Awaiting payment"), inquiry: Tx('SayInquiryHoldsNoNights2qnf', "Inquiry: holds no nights") });
+  const pfnKinds = () => menuPairs('NewReservationKinds');
+  const pfnStates = () => Object.fromEntries(menuChoices('NewReservationStates').map(e => [e.key, e.name]));
   async function pfnOpen(opts = {}) {
     const title = opts.from ? Tx('SayDuplicateReservation', "Duplicate reservation") : Tx('SayNewReservation', "New reservation");
     dialog(title, icon('calendar'), '<p class="hint">' + Hx('SayReadingYourListings35bt', "Reading your listings…") + '</p>' + dlgEnd());
@@ -28,17 +28,16 @@
     if (stay && d.gmode === 'new' && !d.first && !d.last && !d.email) d.gmode = 'none';
     if (!stay && d.gmode === 'none') d.gmode = src && src.guestOf ? 'same' : 'new';
     const guest = '<fieldset class="pmsback pfng"><legend>' + (stay ? Hx('SayWhoStays', "Who stays") : Hx('SayGuest', "Guest")) + '</legend>'
-      + (stay ? radio('none', d.kind === 'owner' ? Hx('SayTheOwner', "The owner") : Hx('SayNobodyNamed', "Nobody named")) : '')
-      + (src && src.guestOf ? radio('same', Hx('SayTheSameGuest4qv0', "The same guest: {}", esc(src.guestOf.name))) : '') + radio('find', Hx('SayAGuestYouAlreadyHave', "A guest you already have")) + radio('new', Hx('SayANewGuest', "A new guest"))
+      + menuPairs('NewReservationGuest', {}, { same: [src && src.guestOf ? esc(src.guestOf.name) : ''] }).filter(([k]) => k === 'none' ? stay && d.kind !== 'owner' : k === 'owner' ? stay && d.kind === 'owner' : k === 'same' ? !!(src && src.guestOf) : true).map(([k, name]) => radio(k === 'owner' ? 'none' : k, name)).join('')
       + (d.gmode === 'find' ? '<div class="pfnfind"><input class="field" type="search" name="gq" value="' + esc(d.gq) + '" placeholder="' + Hx('SayNameEmailOrPhone7e9c', "Name, email or phone") + '" aria-label="' + Hx('SayFindAGuest', "Find a guest") + '" autocomplete="off"><div class="pfnfound" id="pfnfound">' + pfnFound() + '</div></div>' : '')
       + (d.gmode === 'new' ? '<div class="pfnrow">' + textf('first', Hx('SayFirstName', "First name"), 'text') + textf('last', Hx('SayLastName', "Last name"), 'text') + '</div><div class="pfnrow">' + textf('email', Hx('SayEmail', "Email"), 'email') + textf('phone', Hx('SayPhoneWithItsCountryCode01q2', "Phone, with its country code"), 'tel', ' placeholder="+1 604 555 0100"') + '</div>' : '')
       + '</fieldset>';
     const body = (src ? '<p class="hint">' + icon('copy') + ' ' + Hx('SayLikeOfItsListingGuestAndPriceAreFilledInChoo7qju', "Like {} of {}: its listing, guest and price are filled in. Choose the nights.", esc(src.code || ''), esc(src.guest || '')) + '</p>' : '')
-      + '<div class="pfchips pfnkind" role="group" aria-label="' + Hx('SayWhatToMake', "What to make") + '">' + pfnKinds().map(k => '<button type="button" class="pfchip" data-pfnkind="' + k[0] + '" aria-pressed="' + (d.kind === k[0]) + '">' + k[1] + '</button>').join('') + '</div>'
+      + '<div class="pfchips pfnkind" role="group" aria-label="' + esc(W('NewReservationKinds')) + '">' + pfnKinds().map(k => '<button type="button" class="pfchip" data-pfnkind="' + k[0] + '" aria-pressed="' + (d.kind === k[0]) + '">' + k[1] + '</button>').join('') + '</div>'
       + fl('pfnl', Tx('SayListing', "Listing"), '<select class="field" id="pfnl" name="listing">' + r.listings.map(x => opt(x.h, x.t + (x.parent ? ' · ' + x.parent : '') + (x.genie ? '' : ' (' + Tx('SayGenieOff', "Genie off") + ')'), x.h === l.h)).join('') + '</select>',
         Hx('SayMadeAtThrough6spb', "Made at {} through {}.", esc(conn.app || ''), esc(conn.name)) + (l.max ? ' ' + Hx('SaySleeps5eqb', "Sleeps {}.", esc(l.max)) : ''))
       + '<div class="pfnrow">' + textf('in', Hx('SayArrival', "Arrival"), 'date', ' required') + textf('out', Hx('SayDeparture', "Departure"), 'date', ' required') + '</div>'
-      + '<div class="pfnrow four">' + numf('adults', Hx('SayAdults', "Adults"), 1) + numf('children', Hx('SayChildren', "Children"), 0) + numf('infants', Hx('SayInfants', "Infants"), 0) + numf('pets', Hx('SayPets', "Pets"), 0) + '</div>'
+      + '<div class="pfnrow four">' + menuPairs('NewReservationGuests').map(([k, name]) => numf(k, name, k === 'adults' ? 1 : 0)).join('') + '</div>'
       + (stay ? (l.owners.length ? fl('pfnw', Tx('SayOwner', "Owner"), '<select class="field" id="pfnw" name="owner">' + (l.owners.length > 1 ? opt('', Tx('SayChooseTheOwner', "Choose the owner"), !d.owner) : '') + l.owners.map(o => opt(o.h, o.name, d.owner === o.h || l.owners.length === 1)).join('') + '</select>', Hx('SayConfirmedAtOnceWithNoPrice0wce', "Confirmed at once, with no price."))
           : '<p class="hint pfnwarn">' + icon('clock') + ' ' + Hx('SayNamesNoOwnerForThisListingSoAnOwnersStayCann0amt', "{} names no owner for this listing, so an owner's stay cannot be made on it.", esc(conn.app || '')) + '</p>') : '')
       + guest
@@ -70,16 +69,18 @@
   function pfnReview(p) {
     const row = (k, v) => v ? '<tr><th>' + k + '</th><td>' + v + '</td></tr>' : '', g = p.guests, who = [g.adults + ' ' + (g.adults === 1 ? Hx('SayAdult321a', "adult") : Hx('SayAdults82n2', "adults")), g.children ? g.children + ' ' + Hx('SayChildren8o0x', "children") : '', g.infants ? g.infants + ' ' + Hx('SayInfants0ign', "infants") : '', g.pets ? g.pets + ' ' + Hx('SayPets1jsv', "pets") : ''].filter(Boolean).join(', ');
     const kind = (pfnKinds().find(k => k[0] === p.kind) || [])[1] || '', money = v => v === null || v === undefined ? '' : esc((p.cur ? p.cur + ' ' : '') + Number(v).toFixed(2));
-    const body = '<table class="pfnsee">' + row(Hx('SayWhat', "What"), kind + (p.from ? ' · ' + Hx('SayLike43a3', "like {}", esc(p.from.code || '')) : ''))
-      + row(Hx('SayListing', "Listing"), esc(p.listing.t + (p.listing.parent ? ' · ' + p.listing.parent : '')))
-      + row(Hx('SayNights', "Nights"), '<b>' + esc(pfDay(p.in, true)) + ' → ' + esc(pfDay(p.out, true)) + '</b> · ' + p.nights + ' ' + (p.nights === 1 ? Hx('SayNight3xk3', "night") : Hx('SayNights22n6', "nights")))
-      + row(Hx('SayWhoStays', "Who stays"), who) + row(Hx('SayOwner', "Owner"), p.owner ? esc(p.owner.name) : '')
-      + row(Hx('SayGuest', "Guest"), p.guest ? esc(p.guest.name) + ' · ' + (p.guest.existing ? Hx('SayAlreadyAGuestThere2aam', "already a guest there") : Hx('SayANewGuestIsMadeThere737l', "a new guest is made there")) : p.kind === 'owner' ? Hx('SayTheOwner', "The owner") : '')
-      + row(Hx('SayState', "State"), esc(pfnStates()[p.status] || p.status || ''))
-      + (p.kind === 'guest' ? row(Hx('SayPrice', "Price"), p.fare === null && p.cleaning === null ? Hx('SayPricedByItself4j1c', "Priced by {} itself", esc(p.connection.app)) : [p.fare !== null ? Hx('SayFare5l2p', "fare {}", money(p.fare)) : '', p.cleaning !== null ? Hx('SayCleaning6h70', "cleaning {}", money(p.cleaning)) : ''].filter(Boolean).join(', ')) : '')
-      + row(Hx('SayPassedOver', "Passed over"), [p.skip && p.skip.calendar ? Hx('SayTheCalendar8tn1', "the calendar") : '', p.skip && p.skip.terms ? Hx('SayTheListingsTerms34w3', "the listing's terms") : ''].filter(Boolean).join(', '))
-      + row(Hx('SayNote', "Note"), p.note ? esc(p.note) : '')
-      + row(Hx('SayThrough', "Through"), esc(p.connection.name) + ' · ' + esc(p.connection.app)) + '</table>'
+    const line = { what: kind + (p.from ? ' · ' + Hx('SayLike43a3', "like {}", esc(p.from.code || '')) : ''),
+      listing: esc(p.listing.t + (p.listing.parent ? ' · ' + p.listing.parent : '')),
+      nights: '<b>' + esc(pfDay(p.in, true)) + ' → ' + esc(pfDay(p.out, true)) + '</b> · ' + p.nights + ' ' + (p.nights === 1 ? Hx('SayNight3xk3', "night") : Hx('SayNights22n6', "nights")),
+      who: who,
+      owner: p.owner ? esc(p.owner.name) : '',
+      guest: p.guest ? esc(p.guest.name) + ' · ' + (p.guest.existing ? Hx('SayAlreadyAGuestThere2aam', "already a guest there") : Hx('SayANewGuestIsMadeThere737l', "a new guest is made there")) : p.kind === 'owner' ? Hx('SayTheOwner', "The owner") : '',
+      state: esc(pfnStates()[p.status] || p.status || ''),
+      price: p.kind === 'guest' ? p.fare === null && p.cleaning === null ? Hx('SayPricedByItself4j1c', "Priced by {} itself", esc(p.connection.app)) : [p.fare !== null ? Hx('SayFare5l2p', "fare {}", money(p.fare)) : '', p.cleaning !== null ? Hx('SayCleaning6h70', "cleaning {}", money(p.cleaning)) : ''].filter(Boolean).join(', ') : '',
+      skip: [p.skip && p.skip.calendar ? Hx('SayTheCalendar8tn1', "the calendar") : '', p.skip && p.skip.terms ? Hx('SayTheListingsTerms34w3', "the listing's terms") : ''].filter(Boolean).join(', '),
+      note: p.note ? esc(p.note) : '',
+      through: esc(p.connection.name) + ' · ' + esc(p.connection.app) };
+    const body = '<table class="pfnsee">' + menuPairs('NewReservationReview', line).map(l => row(l[1], l[2])).join('') + '</table>'
       + (p.clashes.length ? '<div class="pfnclash"><b>' + Hx('SayAlreadyOnTheseNights', "Already on these nights") + '</b>' + p.clashes.map(c => '<span>' + esc([c.guest || c.code, pfDay(c.in, true) + ' → ' + pfDay(c.out, true), c.status, c.listing].filter(Boolean).join(' · ')) + '</span>').join('') + '</div>' : '')
       + p.warnings.map(w => '<p class="hint pfnwarn">' + icon('clock') + ' ' + esc(w) + '</p>').join('')
       + '<p class="hint">' + Hx('SayThisMakesARealReservationAtItsCalendarIsTake2wyh', "This makes a real reservation at {}: its calendar is taken up on every channel, and whatever {} does by itself for a new reservation happens, messages to the guest included.", esc(p.connection.app), esc(p.connection.app)) + '</p>'

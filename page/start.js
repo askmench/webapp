@@ -29,7 +29,7 @@
   // What things are called. A part of this page that stands for a user on the ledger (an app, a menu entry, a button)
   // shows that user's own name and cover. They arrive with the page and are read again whenever the ledger changes.
   let LEDGER = window.MENCH_WORDS || { words: {} };
-  const word = handle => (LEDGER.words || {})[String(handle).toLowerCase()] || null;
+  const word = handle => (LEDGER.words || {})[String(handle).toLowerCase()] || menuNode(handle);      // (an entry of a menu is named by its tree, below)
   const W = handle => (word(handle) || {}).name || handle;   // the name the ledger gives it; its handle when the ledger does not have it
   // A menu made of the users of one list on the ledger stands in the order of that list's followers (LEDGER.under, read on
   // the server with ledgerorder.js), never in an order of this code's own: re-sorting the followers of the list re-sorts the
@@ -55,6 +55,20 @@
   // entry is declared), so the code decides by the key and says the name. A user somebody placed under the menu on the
   // ledger since has no key and is left out here: a press on it could mean nothing.
   const menuChoices = list => menuKids(list).filter(e => e.key !== undefined);
+  // The same choices as this page's lists take them: [key, name (safe for HTML), what the code adds to it (a count)].
+  // `vals`: for a name with a {} in it, what goes there, by key.
+  const menuFill = (name, vals) => { let i = 0; return vals ? name.replace(/\{\}/g, () => i < vals.length ? '' + vals[i++] : '') : name; };
+  const menuPairs = (list, more = {}, vals = {}) => menuChoices(list).map(e => [e.key, menuFill(esc(e.name), vals[e.key]), more[e.key]]);
+  // The name of one choice, as plain text: a state, a kind, a role. One taken out of its list on the ledger keeps its name
+  // here (menu.off), since something may still be in that state.
+  const menuEntry = (list, key) => { const n = menuNode(list); return n ? [...(n.kids || []), ...(n.off || [])].find(x => x.key === String(key)) || null : null; };
+  const menuSay = (list, key, ...vals) => { const e = menuEntry(list, key); return e ? menuFill(e.name, vals) : ''; };
+  const menuRich = s => esc(s).replace(/&lt;(\/?)(b|i|em|strong|code|kbd|small)&gt;/g, '<$1$2>');      // a name or a description with those few tags kept, safe for HTML
+  // The choices as the options of a select; the headings of a table; and one row of it, its cells ({ key: html }) in the
+  // order of its headings. Sort the followers of the list and the columns move with it.
+  const menuOpts = (list, now = '', vals = {}) => menuPairs(list, {}, vals).map(([k, name]) => '<option value="' + esc(k) + '"' + (String(now) === k ? ' selected' : '') + '>' + name + '</option>').join('');
+  const menuHeads = (list, cls = {}, vals = {}) => menuPairs(list, {}, vals).map(([k, name]) => '<th scope="col"' + (cls[k] ? ' class="' + cls[k] + '"' : '') + '>' + name + '</th>').join('');
+  const menuCells = (list, cells) => menuChoices(list).map(e => cells[e.key] === undefined ? '' : cells[e.key]).join('');
   const menuHolds = (n, key) => !!n && (n.kids || []).some(k => k.k === String(key).toLowerCase());      // whether an entry holds a list the code knows
   // What the page says in its own words. Every such text is also a user on the ledger, born with the text as its name
   // and listed under @Words (words.js; the server writes the users it finds in this file at its start). The page shows

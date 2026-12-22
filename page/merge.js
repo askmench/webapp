@@ -47,7 +47,7 @@
     else if (r.code) html += '<p class="mgwarn">' + Hx('SayTheSitesCodeLooksForByTheHandleItWasBornWith7hha', "The site's code looks for @{} by the handle it was born with. From the merge on, that handle leads to @{}.", esc(a.handle), esc(b.handle)) + '</p>';
     if (a.signsIn) html += '<p class="mgwarn">' + Hx('SaySignsInWithItsOwnEmailOrPhoneNumberFromNowOn0g03', "@{} signs in with its own email or phone number. From now on, those sign in as @{}.", esc(a.handle), esc(b.handle)) + '</p>';
     // which details the merged user keeps: only where the two differ, the kept user's by default unless it has none
-    const fields = [['name', Tx('SayName', "Name"), x => esc(x || '')], ['handle', Tx('SayHandle', "Handle"), x => '@' + esc(x)], ['cover', Tx('SayPicture', "Picture"), x => x ? coverIcon(x, 'user') : ''], ['bio', Tx('SayDescription', "Description"), x => esc(String(x || '').slice(0, 160))]];
+    const fields = (show => menuChoices('MergeKeeps').map(e => [e.key, e.name, show[e.key]]))({ name: x => esc(x || ''), handle: x => '@' + esc(x), cover: x => x ? coverIcon(x, 'user') : '', bio: x => esc(String(x || '').slice(0, 160)) });
     const rows = fields.filter(([f]) => (a[f] || '') !== (b[f] || '') && (a[f] || '')).map(([f, label, show]) => {
       const pickA = !(b[f] || '');
       return '<div class="mgrow"><span class="mgf">' + esc(label) + '</span>'

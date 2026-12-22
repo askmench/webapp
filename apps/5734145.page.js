@@ -23,11 +23,11 @@
     const me = teamsBy(p.project.id), tos = me && me.runs ? wsSeen.list.filter(x => !x.personal && (x.id === me.under || teamsFits(me, x))) : [];
     const place = !me || !me.runs ? '' : '<label class="wsset"><span>' + Hx('SayUnder', "Under") + '</span><select data-wsunder="' + h + '"><option value="">' + Hx('SayNoTeamAtTheTop4rcy', "No team: at the top") + '</option>'
       + tos.map(x => '<option value="' + esc(x.handle) + '"' + (x.id === me.under ? ' selected' : '') + '>' + '\u00a0\u00a0'.repeat(x.depth) + esc(x.name) + '</option>').join('') + '</select></label>';
-    const defaults = '<div class="wsgrp"><h3>' + Hx('SayDefaults', "Defaults") + '</h3><div class="wssets">' + place + pick('currency', p.currencies, p.currency, Tx('SayCurrency', "Currency")) + pick('language', p.languages, p.language, Tx('SayLanguage', "Language")) + '</div>'
+    const defaults = '<div class="wsgrp"><h3>' + Hx('SayDefaults', "Defaults") + '</h3><div class="wssets">' + place + menuChoices('TeamDefaults').map(e => e.key === 'currency' ? pick('currency', p.currencies, p.currency, e.name) : pick('language', p.languages, p.language, e.name)).join('') + '</div>'
       + '<p class="hint">' + Hx('SayPayrollPaysThisTeamsPeopleInItsCurrency5kn0', "Payroll pays this team's people in its currency.") + '</p></div>';
-    const roleOf = m => m.role === 'maker' ? '<span class="wsrole">' + Hx('SayMadeIt', "Made it") + '</span>'
-      : can ? '<select data-wsrole="' + esc(m.handle) + '" data-ws="' + h + '" aria-label="' + Hx('SayRoleOf8h1x', "Role of {}", esc(m.name)) + '"><option value="admin"' + (m.role === 'admin' ? ' selected' : '') + '>' + Hx('SayAdministrator', "Administrator") + '</option><option value="member"' + (m.role === 'member' ? ' selected' : '') + '>' + Hx('SayMember', "Member") + '</option></select>'
-      : '<span class="wsrole">' + (m.role === 'admin' ? Hx('SayAdministrator', "Administrator") : Hx('SayMember', "Member")) + '</span>';
+    const roleOf = m => m.role === 'maker' ? '<span class="wsrole">' + esc(menuSay('TeamRoles', 'maker')) + '</span>'
+      : can ? '<select data-wsrole="' + esc(m.handle) + '" data-ws="' + h + '" aria-label="' + Hx('SayRoleOf8h1x', "Role of {}", esc(m.name)) + '">' + menuPairs('TeamRoles').filter(([k]) => k === 'admin' || k === 'member').map(([k, name]) => '<option value="' + k + '"' + (m.role === k ? ' selected' : '') + '>' + name + '</option>').join('') + '</select>'
+      : '<span class="wsrole">' + esc(menuSay('TeamRoles', m.role === 'admin' ? 'admin' : 'member')) + '</span>';
     // One list of members (Shervin, 15 December 2026, 8:25 am: "I'm not sure what the difference is between team and members ...
     // they should be the same ... a simple list where I get to see the current ones, remove them, or add new ones"): the Mench
     // members placed in the project and the team users its connections brought in, together. One box adds either.

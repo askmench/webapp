@@ -36,23 +36,14 @@
     guideFresh();
     const site = SITE.handle || 'MENCH', other = ((LEDGER.lists || {}).ai || {}).handle || site, post = guideNames.post, nm = mk => guideNames[mk] ? ' <span class="dim">' + esc(guideNames[mk]) + '</span>' : '';
     const row = (q, says) => '<li><button type="button" class="sgq" data-try="' + esc(q) + '"><code>' + esc(q) + '</code></button><span>' + says + '</span></li>';
-    return '<section class="sguide" aria-label="' + Hx('SayHowToSearch', "How to search") + '"><h2>' + icon('search') + '<span>' + Hx('SayHowToSearch', "How to search") + '</span></h2>'
+    return '<section class="sguide" aria-label="' + esc(W('SearchGuide')) + '"><h2>' + icon('search') + '<span>' + esc(W('SearchGuide')) + '</span></h2>'
       + '<p class="say">' + Hx('SayTypeWhatYouAreLookingForPeopleAndSourcesCome3ro7', "Type what you are looking for. People and sources come first, then posts. Press an example to try it.") + '</p>'
-      + '<h3>' + Hx('SayWords', "Words") + '</h3><ul>'
-      + row('social network', Tx('SayEveryWordMustBeThereInAnyOrder5k9k', "Every word must be there, in any order."))
-      + row('"social network"', Tx('SayInQuotesTheseExactWordsSideBySide157i', "In quotes: these exact words, side by side."))
-      + row('social -network', Mx('SayAMinusLeavesOutWhateverHoldsThatWordItWorksO36rj', "A minus leaves out whatever holds that word. It works on quotes too: <code>-\"two words\"</code>."))
-      + '</ul><h3>' + Hx('SayOneKindOnly', "One kind only") + '</h3><ul>'
-      + row('@' + site.toLowerCase(), Tx('SayStartsWithPeopleAndSourcesOnly00wx', "Starts with @: people and sources only."))
-      + row('#' + (post || 'ledger').toLowerCase(), Tx('SayStartsWithPostsOnly6zw4', "Starts with #: posts only."))
-      + '</ul><h3>' + Hx('SayInsideAPartOf2vj9', "Inside a part of {}", esc(SITE.name)) + '</h3><p class="say">' + Hx('SayAPostIsLimitedToSomeReadersWithAMarkInFrontO3c0g', "A post is limited to some readers with a mark in front of a name. The same marks narrow a search to what belongs to that name.") + '</p><ul>'
-      + row(':@' + site, Tx('SayOnlyWhatBelongsToThisUserThePeopleUnderItAnd6dpz', "Only what belongs to this user: the people under it, and the posts that reference it or that they wrote. Name several and all must hold.") + nm(':@'))
-      + row(';@' + site + ' ;@' + other, Tx('SayWhatBelongsToAnyOfThem3n1o', "What belongs to any of them.") + nm(';@'))
-      + row('ledger ,@' + site, Tx('SayLeaveOutWhatBelongsToIt4z73', "Leave out what belongs to it.") + nm(',@'))
-      + row('.@' + site + ' .@' + other, Tx('SayLeaveOutOnlyWhatBelongsToAllOfThem34b2', "Leave out only what belongs to all of them.") + nm('.@'))
-      + (post ? row(':#' + post, Tx('SayOnlyThePostsJoinedToThisPostTheOnesItLeadsTo9o3o', "Only the posts joined to this post: the ones it leads to, and the ones that reply to it or reference it.") + nm(':#'))
-        + row('how ;#' + post, Hx('SayWithAndAPostNarrowsASearchAsAUserDoesAnyNone79x7', "With {}, {} and {} a post narrows a search as a user does: any, none, not all.", '<code>;#</code>', '<code>,#</code>', '<code>.#</code>') + nm(';#')) : '')
-      + '</ul><p class="dim">' + Mx('SayEverythingCombinesExactWordsWithoutASearchNe1q04', "Everything combines: <code>\"exact words\" -without :@{}</code>. A search never shows a post you may not open.", esc(site)) + '</p></section>';
+      + (eg => menuChoices('SearchGuide').map(p => '<h3>' + menuFill(esc(p.name), [esc(SITE.name)]) + '</h3>' + (p.about ? '<p class="say">' + esc(p.about) + '</p>' : '') + '<ul>'
+          + (p.kids || []).filter(k => eg[k.key]).map(k => row(eg[k.key][0], menuFill(menuRich(k.about || ''), eg[k.key][2]) + (eg[k.key][1] ? nm(eg[k.key][1]) : ''))).join('') + '</ul>').join(''))({      // the guide is the ledger's (@SearchGuide, menus.js); the examples are made of this site's own names
+        every: ['social network'], quotes: ['"social network"'], minus: ['social -network'], at: ['@' + site.toLowerCase()], hash: ['#' + (post || 'ledger').toLowerCase()],
+        all: [':@' + site, ':@'], any: [';@' + site + ' ;@' + other, ';@'], none: ['ledger ,@' + site, ',@'], notall: ['.@' + site + ' .@' + other, '.@'],
+        ...(post ? { post: [':#' + post, ':#'], posts: ['how ;#' + post, ';#', ['<code>;#</code>', '<code>,#</code>', '<code>.#</code>']] } : {}) })
+      + '<p class="dim">' + Mx('SayEverythingCombinesExactWordsWithoutASearchNe1q04', "Everything combines: <code>\"exact words\" -without :@{}</code>. A search never shows a post you may not open.", esc(site)) + '</p></section>';
   }
   // too little to look for yet: the box shows its guide
   const searchIdle = text => { const t = String(text || '').trim(); return t.replace(/^[@#]/, '').length < 2 && !/^[@#]?\d$/.test(t); };

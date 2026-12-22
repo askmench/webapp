@@ -666,7 +666,7 @@
     const had = lineOf(ta.value, x.handle), was = had === null ? '' : (k.read ? k.read(had) : had), kindName = x.kind.name.replace(/^Data\s+/i, '');
     v.dataset.set = x.handle; v.hidden = false;
     v.innerHTML = '<div data-wsvalform><label for="wsvin"><b>' + esc(x.name) + '</b><span class="dim">' + esc(x.about || x.says || kindName) + '</span></label><div class="wsrow">'
-      + (k.pick ? '<select id="wsvin"><option value="yes"' + (was === 'yes' ? ' selected' : '') + '>' + Hx('SayYes', "Yes") + '</option><option value="no"' + (was === 'no' ? ' selected' : '') + '>' + Hx('SayNo', "No") + '</option></select>'
+      + (k.pick ? '<select id="wsvin">' + menuOpts('YesOrNo', was) + '</select>'
         : '<input id="wsvin" type="' + k.type + '"' + (k.mode ? ' inputmode="' + k.mode + '"' : '') + ' placeholder="' + esc(x.kind.sample || k.hold || kindName) + '" value="' + esc(was) + '" autocomplete="off">')
       + '<button type="button" class="btn small" data-wsvok>' + Hx('SayOK7q6c', "OK") + '</button><button type="button" class="btn small line" data-wsvx>' + Hx('SayCancel', "Cancel") + '</button>'
       + (had !== null ? '<button type="button" class="btn small line danger" data-wsvgone>' + Hx('SayRemove', "Remove") + '</button>' : '') + '</div><p class="err" id="wsverr" role="alert" hidden></p></div>';      // (no form of its own: it stands inside the window's form, whose Publish it must never press)

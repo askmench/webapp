@@ -47,8 +47,7 @@
     const tip = Hx('SayAPrivateValueShownToYouBecauseYouMayReadIt0jjg', "A private value, shown to you because you may read it");
     const share = g.share.map(s => '<span class="dcs"><b>' + esc(dcKind(s)) + '</b><span class="dcval" title="' + tip + '">' + icon('lock') + ' ' + esc(s.value) + '</span>'
       + (s.users < g.users.length ? '<small>' + Hx('SayOfThe5kov', "{} of the {}", n(s.users), n(g.users.length)) + '</small>' : '') + '</span>').join('');
-    const all = g.users.length > 2 && dc.keep[gi] ? '<span class="dcall">' + Hx('SayAllOthers1t7z', "All others:") + ' <button type="button" class="dclink" data-dcset="merge">' + Hx('SayMerge', "Merge") + '</button>'
-      + '<button type="button" class="dclink" data-dcset="apart">' + Hx('SayNotDuplicates', "Not duplicates") + '</button><button type="button" class="dclink" data-dcset="later">' + Hx('SayLater', "Later") + '</button></span>' : '';
+    const all = g.users.length > 2 && dc.keep[gi] ? '<span class="dcall">' + Hx('SayAllOthers1t7z', "All others:") + ' ' + menuPairs('DuplicatesAllBecome').map(([k, name]) => '<button type="button" class="dclink" data-dcset="' + k + '">' + name + '</button>').join('') + '</span>' : '';
     return '<section class="dcg" data-dcg="' + gi + '"><header class="dch"><div class="dcsh">' + share + '</div><span class="dcc">' + Hx('SayUsers3t75', "{} users", n(g.users.length)) + '</span>' + all + (g.users.length >= DC_MANY ? '<p class="dcmany">' + icon('circle-info') + ' ' + Hx('SayFourOrMoreUsersShareThisWhichIsMoreOftenOneL391y', "Four or more users share this, which is more often one line that different people use than one person. Nothing happens to them until you choose.") + '</p>' : '') + '</header>'
       + '<ul class="dcl">' + g.users.map(u => dcUser(g, gi, u)).join('') + '</ul></section>';
   }
@@ -65,7 +64,7 @@
       + '<div class="dcm"><span>' + facts.join(' · ') + '</span>' + (vals ? '<span class="dcvs">' + icon('lock') + vals + '</span>' : '')
         + (why ? '<span class="dcwhy">' + icon('circle-info') + ' ' + esc(why) + '</span>' : '') + '</div>'
       + '<div class="dcd">' + (kept ? '<span class="dckept">' + icon('check') + ' ' + Hx('SayKept', "Kept") + '</span>'
-        : '<span class="dcseg" role="group" aria-label="' + esc(Tx('SayWhatHappensTo1cm1', "What happens to @{}", u.handle)) + '">' + choice('merge', Hx('SayMerge', "Merge"), !!u.away || !dc.keep[gi]) + choice('apart', Hx('SayNotADuplicate', "Not a duplicate")) + choice('later', Hx('SayLater', "Later")) + '</span>') + '</div></li>';
+        : '<span class="dcseg" role="group" aria-label="' + esc(Tx('SayWhatHappensTo1cm1', "What happens to @{}", u.handle)) + '">' + menuPairs('DuplicateBecomes').map(([k, name]) => choice(k, name, k === 'merge' ? !!u.away || !dc.keep[gi] : false)).join('') + '</span>') + '</div></li>';
   }
   // what a press would do, counted from the page as it stands
   function dcTally() {

@@ -10,7 +10,7 @@
      types out (@ExcludesAny) and the list of types that can be left out in one press (@HiddenTransaction). */
   const LG_KEYS = ['kind', 'type', 'not', 'site', 'app', 'by', 'up', 'down', 'left', 'right', 'user', 'post', 'from', 'to', 'state', 'q', 'order', 'at'];
   const LG_AT = ['app', 'by', 'up', 'down', 'user'], LG_TAG = ['left', 'right', 'post'];     // the filters that name a user, and the ones that name a post
-  const LG_ORDERS = [['new', 'id', 'newest first'], ['old', 'id', 'oldest first'], ['late', 'time', 'latest first'], ['early', 'time', 'earliest first'], ['long', 'value', 'longest first']];
+  const LG_BY = { new: 'id', old: 'id', late: 'time', early: 'time', long: 'value' };      // the field each order goes by; the orders themselves are the ledger's (@LedgerOrders, menus.js)
   const lg = { open: false, rows: new Map(), users: {}, posts: {}, types: {}, fields: [], nodes: [], kinds: [], sites: [], lists: [], out: [], tip: 0, pulse: '', order: 'new', again: '', seq: 0 };
   const lgParams = () => { const sp = new URLSearchParams(location.search), p = {}; for (const k of LG_KEYS) { const v = (sp.get(k) || '').trim(); if (v) p[k] = v; } return p; };
   const lgHref = p => { const s = new URLSearchParams(p).toString(); return urlOf('ledger') + (s ? '?' + s : ''); };
@@ -153,7 +153,7 @@
     // the control each field is narrowed with; a field without one (a number, a hash) is not offered
     const control = {
       id: f => [[f.name, '<input class="field" name="chain" inputmode="numeric" placeholder="' + Hx('SayItsNumber4hn3', "its number") + '" autocomplete="off">']],
-      voids: f => [[f.name, pick('state', opt('', Tx('SayAny', "Any"), p.state) + opt('live', Tx('SayNoItStillStands4avo', "No: it still stands"), p.state) + opt('voided', Tx('SayYesALaterChainVoidedIt4u5r', "Yes: a later chain voided it"), p.state))]],
+      voids: f => [[f.name, pick('state', menuOpts('LedgerStanding', p.state || ''))]],
       time: f => [[f.name + ', from', date('from')], [f.name + ', to', date('to')]],
       type: f => [[f.name, pick('type', opt('', Tx('SayAny', "Any")) + lg.nodes.map(x => opt(x.id, x.name, p.type)).join('') + lg.kinds.map(k => '<optgroup label="' + esc(k.name) + '">' + k.types.map(t => opt(t.id, (t.mark ? t.mark + '  ' : '') + t.name, p.type)).join('') + '</optgroup>').join(''))],
         // one more type to leave out each time one is chosen here; what is left out shows below, and comes back one at a time
@@ -167,7 +167,7 @@
     return '<form class="lgf" data-lgf>'
       + '<div class="chips">' + chip({ name: Tx('SayAll', "All") }, drop('kind', 'type'), !p.kind && !p.type) + [...lg.nodes.filter(x => x.key !== 'void'), ...lg.kinds].map(x => chip(x, { ...drop('type'), kind: x.key }, p.kind === x.key)).join('') + whole + '</div>'
       + '<div class="lgbar"><button type="button" class="btn line small" data-lgopen aria-expanded="' + lg.open + '" aria-controls="lgpanel">' + pic('FilterBy') + esc(W('FilterBy')) + (on.length ? ' <b class="cnt">' + on.length + '</b>' : '') + '</button>'
-      + '<label class="ord"><span>' + pic('SortBy') + esc(W('SortBy')) + '</span>' + pick('order', LG_ORDERS.map(([v, key, way]) => opt(v, lgName(key) + ', ' + way, p.order || 'new')).join('')) + '</label></div>'
+      + '<label class="ord"><span>' + pic('SortBy') + esc(W('SortBy')) + '</span>' + pick('order', menuChoices('LedgerOrders').map(e => opt(e.key, lgName(LG_BY[e.key]) + ', ' + e.name, p.order || 'new')).join('')) + '</label></div>'
       + '<div class="lgpanel" id="lgpanel"' + (lg.open ? '' : ' hidden') + '>' + panel
       + '<datalist id="lgusers"></datalist><datalist id="lgposts"></datalist>'
       + '<div class="row"><button class="btn small">' + esc(W('Search')) + '</button>' + (on.length || p.kind || p.not ? '<a class="btn line small" data-keep href="' + urlOf('ledger') + '">' + Hx('SayClearAll', "Clear all") + '</a>' : '') + '</div></div>'

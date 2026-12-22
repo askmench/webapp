@@ -1,9 +1,10 @@
   /* ---------- Mench on one page (/about) ----------
      The words are written here. Every number, the name of each kind and type, the newest chains and the sequence offered
      as an example are read from the ledger, and the numbers keep themselves current like the ones on /stats. */
-  const PARTS = [['overview', Tx('SayOverview', "Overview")], ['harness', Tx('SayAIHarness9lih', "AI harness")], ['context', Tx('SayContext', "Context")], ['uses', Tx('SayUses', "Uses")], ['start', Tx('SayHowToUse', "How to use")], ['signs', Tx('SayPostsAndUsers', "Posts and users")], ['links', Tx('SayLinks', "Links")], ['sequences', Tx('SaySequences', "Sequences")], ['writing', Tx('SayWriting', "Writing")], ['forms', Tx('SayForms', "Forms")], ['tasks', Tx('SayTasks', "Tasks")], ['media', Tx('SayPhotosAndVideo', "Photos and video")],
-    ['ai', 'AI'], ['costs', Tx('SayAICosts7tnp', "AI costs")], ['privacy', Tx('SayWhoReadsWhat', "Who reads what")], ['powers', Tx('SayWhoMay', "Who may")], ['people', Tx('SayFollowing', "Following")], ['search', 'Search'], ['languages', Tx('SayLanguages', "Languages")], ['ledger', Tx('SayLedger', "Ledger")], ['ideas', Tx('SayIdeas', "Ideas")], ['keys', Tx('SayKeyUsers', "Key users")], ['sites', Tx('SaySites', "Sites")], ['apps', Tx('SayApps', "Apps")], ['connectors', ''],
-    ['machines', Tx('SayForMachines', "For machines")], ['words', Tx('SayGlossary', "Glossary")], ['faq', Tx('SayQuestions', "Questions")], ['source', Tx('SayNoOwner', "No owner")], ['status', Tx('SayStatus', "Status")]];
+  // The parts of the page, their names and their order are the ledger's (@AboutParts, menus.js). Each is written below as a
+  // section of its own, and the page stands them in the order of the list: one taken out of it leaves the page.
+  const aboutInOrder = html => { const at = html.search(/<section id="/); if (at < 0) return html; const parts = html.slice(at).split(/(?=<section id="[a-z]+">)/), last = parts.length - 1, end = parts[last].indexOf('</section>') + 10, tail = parts[last].slice(end); parts[last] = parts[last].slice(0, end);
+    const by = new Map(parts.map(p => [/^<section id="([a-z]+)"/.exec(p)[1], p])), named = menuChoices('AboutParts').map(e => e.key); return html.slice(0, at) + (named.length ? named.map(k => by.get(k) || '') : parts).join('') + tail; };
   const EG = { club: '@CoffeeClub', step: '#GrindTheBeans', group: '@Members' };      // the names in the example post: names, not words of the site
   // What each of the users that hold Mench together does, by the handle it was born with. The ledger's own description,
   // where it has one, is shown first; this says what the code does with it.
@@ -61,7 +62,6 @@
     search: Tx('SayTheSearchAppWordsExactWordsAndTheLedgersRest91y7', "The search app: words, exact words, and the ledger's restrictors."),
     saved: Tx('SayThePostsAMemberSaved33x5', "The posts a member saved."),
     moderation: Tx('SayWhatMembersReportedForTheModerators5nct', "What members reported, for the moderators.") };
-  const KEY_GROUP = { ledger: Tx('SayTheLedger', "The ledger"), ai: 'AI', forms: Tx('SayFormsAndFiles', "Forms and files"), people: Tx('SayPeopleProfilesAndSites5ws4', "People, profiles and sites"), apps: Tx('SayAppsAndMenus', "Apps and menus") };
   const KIND_SHOWS = { views: ['start', 'continue', 'reply'] };   // the types named first as examples of a kind (by handle); the rest follow by how often they are used
   const DIR = { follows: '@ \u2192 @', views: '@ \u2192 #', mentions: '# \u2192 @', ideas: '# \u2192 #' };
   const KIND_FROM = { ideas: 'from a post to a post', mentions: 'from a post to a user', views: 'from a user to a post', follows: 'from a user to a user' };
@@ -118,7 +118,7 @@
           + (x.says ? '<br><span class="dim">' + esc(x.says) + '</span>' : '') + '</div></li>').join('') + '</ul>' : '')
         + (g.note ? '<p class="dim">' + said$(g.note) + '</p>' : '')); };
     const start = ME ? '<button type="button" class="btn" data-compose>' + esc(W('NewIdea')) + '</button><a class="btn line" href="' + urlOf('explore') + '">' + esc(W('Search')) + '</a>' : '<a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a><a class="btn line" href="' + urlOf('explore') + '">' + esc(W('Search')) + '</a>';
-    return '<div class="head"><h1><span class="apn">' + pic('about') + esc(W('about')) + '</span></h1><nav class="chips jump" aria-label="' + Hx('SayOnThisPage', "On this page") + '">' + PARTS.map(([id, label], i) => '<a href="#' + id + '" data-jump="' + id + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(id === 'signs' ? Tx('SayAnd8uyy', "{} and {}", W('posts'), W('users')) : id === 'apps' ? W('apps') : id === 'connectors' ? W('PMSImporter') : label) + '</a>').join('') + '</nav></div>'
+    return '<div class="head"><h1><span class="apn">' + pic('about') + esc(W('about')) + '</span></h1><nav class="chips jump" aria-label="' + esc(W('AboutParts')) + '">' + menuChoices('AboutParts').map((e, i) => [e.key, e.name, i]).map(([id, label, i]) => '<a href="#' + id + '" data-jump="' + id + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(label) + '</a>').join('') + '</nav></div>'
       + '<article class="about">'
       + '<section class="lede" id="overview"><h2>' + Hx('SayOneLedgerTwoSignsFourLinks519a', "One ledger. Two signs. Four links.") + '</h2>'
         + '<p class="big">' + Hx('SayMenchIsAnOpenSourceSocialNetworkMadeOfVeryFe5pcs', "Mench is an open-source social network made of very few parts. Every {} is one post. Every {} is one person, group or source. Whatever happens between them is a link. All of it is written, in order, on a single ledger that anyone can check.", (c('#hashtag')), (c('@handle'))) + '</p>'
@@ -287,7 +287,7 @@
       + guide('ideas')
       + sec('keys', Tx('SayTheUsersThatRunIt', "The users that run it"),
         '<p>' + Hx('SayMenchsLogicIsNotHiddenInItsCodeTheListsItRea5p8q', "Mench's logic is not hidden in its code. The lists it reads, the measures it keeps and the menus it draws are users on the ledger, with links between them, and changing one changes the site. These are the ones that matter most, with how many users each lists and how many posts reference it, read live.") + '</p>'
-        + (a.keys || []).map(g => '<h3>' + esc(KEY_GROUP[g.group] || g.group) + '</h3>' + keyList(g.group)).join(''))
+        + (a.keys || []).map(g => '<h3>' + esc(menuSay('AboutKeyGroups', g.group) || g.group) + '</h3>' + keyList(g.group)).join(''))
       + sec('sites', Tx('SayManySitesOneLedger5rij', "Many sites, one ledger"),
         '<p>' + Hx('SayAWebsiteIsAUserTooPointADomainAtMenchAndThat704x', "A website is a user too. Point a domain at Mench and that user's name, picture and background become its home page, and the posts it pins become its feed.") + '</p>'
         + '<p>' + Hx('SayYouAreOnNowSitesAreNamedOnThisLedgerSoAPostO8w3x', "You are on {} now. {} sites are named on this ledger, so a post or a handle made on one is the same post and the same handle on every other.", '<b>' + esc(SITE.name) + '</b>', b('sites')) + '</p>'

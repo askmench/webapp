@@ -312,13 +312,13 @@
   const rankBar = p => { const R = p.ranking; if (!R || !R.things || !R.things.length) return '';
     const n = R.things.filter(t => t.place !== null).length || R.things.length;
     const head = c => '<th scope="col"' + (c.here ? ' class="here"' : '') + '><a href="/' + esc(c.hashtag) + '" title="' + esc(c.name) + '">' + avatar(c, 's') + '<span>' + esc(c.name) + '</span></a></th>';
-    const row = t => '<tr' + (t.place === 1 ? ' class="top"' : '') + '><th scope="row"><a href="/@' + esc(t.handle) + '" data-glance="@' + esc(t.handle) + '">' + esc(t.name) + '</a>' + (t.facts ? '<small>' + esc(t.facts) + '</small>' : '') + '</th>'
-      + '<td class="rkp">' + (t.place === null ? '' : '<b>' + Number(t.place) + '</b>') + '</td>'
-      + '<td class="rkm">' + (t.mean === null ? '' : esc(t.mean) + '<span class="rkb" aria-hidden="true"><i style="width:' + Math.max(4, Math.round((n - Number(t.mean) + 1) / n * 100)) + '%"></i></span>') + '</td>'
+    const row = t => '<tr' + (t.place === 1 ? ' class="top"' : '') + '>' + menuCells('RankingColumns', { thing: '<th scope="row"><a href="/@' + esc(t.handle) + '" data-glance="@' + esc(t.handle) + '">' + esc(t.name) + '</a>' + (t.facts ? '<small>' + esc(t.facts) + '</small>' : '') + '</th>',
+      place: '<td class="rkp">' + (t.place === null ? '' : '<b>' + Number(t.place) + '</b>') + '</td>',
+      mean: '<td class="rkm">' + (t.mean === null ? '' : esc(t.mean) + '<span class="rkb" aria-hidden="true"><i style="width:' + Math.max(4, Math.round((n - Number(t.mean) + 1) / n * 100)) + '%"></i></span>') + '</td>' })
       + R.columns.map((c, i) => { const v = t.ranks[i]; return '<td class="' + (v === 1 ? 'one' : '') + (c.here ? ' here' : '') + '">' + (v === null || v === undefined ? '' : Number(v)) + '</td>'; }).join('') + '</tr>';
     return '<div class="card rkc"><h2>' + pic('AIRanking', 'list') + ' ' + esc(W('AIRanking')) + '</h2>'
       + (R.of ? '<p class="dim rkn">' + Hx('SayThisPostIsPartOfTheRankingAskedFor3nn4', "This post is part of the ranking {} asked for.", '<a class="tag" href="/' + esc(R.of) + '">' + esc(R.of) + '</a>') + '</p>' : '')
-      + '<div class="utw"><table class="utab rkt"><thead><tr><th scope="col">' + esc(W('RankedThings')) + '</th><th scope="col">' + Hx('SayPlace', "Place") + '</th><th scope="col">' + Hx('SayAverage', "Average") + '</th>' + R.columns.map(head).join('') + '</tr></thead><tbody>' + R.things.map(row).join('') + '</tbody></table></div>'
+      + '<div class="utw"><table class="utab rkt"><thead><tr>' + menuHeads('RankingColumns') + R.columns.map(head).join('') + '</tr></thead><tbody>' + R.things.map(row).join('') + '</tbody></table></div>'
       + '<p class="dim rkn">' + (R.columns.length ? Hx('SayEachNumberIsThePlaceOneAnswerGaveOneThingAnd0420', "Each number is the place one answer gave one thing, and the average of them sets the order.") : Hx('SayTheThingsAreListedEachOrderIsAddedAsItsAnswe3ytk', "The things are listed. Each order is added as its answer arrives."))
       + ' ' + Hx('SayListedByIn45fu', "Listed by {} in {}.", esc(R.list.name), '<a class="tag" href="/' + esc(R.list.hashtag) + '">' + esc(R.list.hashtag) + '</a>')
       + (R.sum ? ' ' + Hx('SaySummedUpIn6i4f', "Summed up in {}.", '<a class="tag" href="/' + esc(R.sum.hashtag) + '">' + esc(R.sum.hashtag) + '</a>') : '')
@@ -409,7 +409,7 @@
       document.body.appendChild(d); d.showModal(); d.querySelector('[data-no]').focus();
     });
   }
-  const UNDO = { follow: Tx('SayUnfollow', "Unfollow"), subscribe: Tx('SayUnsubscribe', "Unsubscribe") };      // what stopping each is called
+  const UNDO = { get follow() { return Tx('SayUnfollow', "Unfollow"); }, get subscribe() { return Tx('SayUnsubscribe', "Unsubscribe"); } };      // what stopping each is called
   // Repost and quote (Shervin, 8 December): one button, two choices. Reposting shares the post with the people who follow
   // the member; quoting opens a new post that references it on a line of its own, beneath the member's words.
   let rpMenu = null;

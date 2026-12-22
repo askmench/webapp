@@ -91,7 +91,7 @@
       + '<section><h3>' + Hx('SaySendingByItself', "Sending by itself") + '</h3><p>' + Hx('SayWithThisOnGenieAISendsItsAnswerToTheGuestIts4pq3', "With this on, Genie AI sends its answer to the guest itself when a skill answers the message, nothing is left for a person to do, and it is at least as sure as you say. Everything else waits under Waiting for you. A conversation is never marked done by it.") + '</p>' + sends + '</section></div>';
   }
   // The custom fields of the project's connections, each with who Genie AI may tell it: read when How it works is opened
-  const GA_TIERS = () => [['off', Tx('SayNobody', "Nobody")], ['anyone', Tx('SayAnyoneWhoAsks', "Anyone who asks")], ['confirmed', Tx('SayAGuestWithAConfirmedBooking', "A guest with a confirmed booking")], ['near', Tx('SayTheSameNearTheirStay16nu', "The same, near their stay")]];
+  const GA_TIERS = () => menuChoices('GenieMayTell').map(e => [e.key, e.name]);
   async function gaTells() {
     const project = ga.data && ga.data.project;      // (asked for as the view is drawn: its place on the page is looked for once the answer is here)
     if (!project) return;
@@ -100,7 +100,7 @@
     if (!now || !ga.data || ga.data.project !== project) return;
     if (!r || !r.ok) { now.innerHTML = '<p class="dim">' + esc((r && r.error) || Tx('SayTheCustomFieldsCouldNotBeReadTryAgainInAMome88dj', "The custom fields could not be read. Try again in a moment")) + '</p>'; return; }
     if (!r.fields.length) { now.innerHTML = '<p class="dim">' + (r.can ? Hx('SayTheConnectionsOfThisTeamBroughtInNoCustomFie942a', "The connections of this team brought in no custom field you can choose from here.") : Hx('SayNothingBesidesInThisTeamOnlyWhoeverRunsTheTe2gq2', "Nothing besides, in this team. Only whoever runs the team changes this.")) + '</p>'; return; }
-    const tiers = GA_TIERS(), row = f => '<li><span><b>' + esc(f.name) + '</b><small>' + (f.of === 'Reservations' ? Hx('SayOfABooking', "Of a booking") : Hx('SayOfAListing', "Of a listing")) + (f.values === undefined ? '' : ' · ' + (f.values === 1 ? Hx('Say1HoldsAValue2nqr', "1 holds a value") : Hx('SayHoldAValue2wxz', "{} hold a value", n(f.values)))) + '</small></span>'
+    const tiers = GA_TIERS(), row = f => '<li><span><b>' + esc(f.name) + '</b><small>' + esc(menuSay('GenieFieldOf', f.of === 'Reservations' ? 'Reservations' : 'Listings')) + (f.values === undefined ? '' : ' · ' + (f.values === 1 ? Hx('Say1HoldsAValue2nqr', "1 holds a value") : Hx('SayHoldAValue2wxz', "{} hold a value", n(f.values)))) + '</small></span>'
       + (r.can ? '<select class="field" data-gatell="' + esc(f.handle) + '" data-was="' + esc(f.tier) + '" aria-label="' + Hx('SayWhoIsTold2kvm', "Who is told {}", esc(f.name)) + '">' + tiers.map(([k, name]) => '<option value="' + k + '"' + (k === f.tier ? ' selected' : '') + '>' + esc(name) + '</option>').join('') + '</select>'
         : '<i class="skchip">' + esc((tiers.find(t => t[0] === f.tier) || tiers[0])[1]) + '</i>') + '</li>';
     now.innerHTML = '<ul class="gatells">' + r.fields.map(row).join('') + '</ul>' + (r.can ? '' : '<p class="dim">' + Hx('SayOnlyWhoeverRunsTheTeamChangesThis81kt', "Only whoever runs the team changes this.") + '</p>');

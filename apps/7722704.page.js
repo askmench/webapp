@@ -3,8 +3,8 @@
      a browser is connected: the extension opens it with a word of its own (?pair=), the member presses Connect, and the key
      made for that browser is handed to the extension through the page itself (window.postMessage, answered by the
      extension's script on this site), never put in an address. */
-  const MFC_OS = () => [[/Mac OS X/, Tx('SayMac', "Mac")], [/Windows/, Tx('SayWindows', "Windows")], [/CrOS/, 'ChromeOS'], [/Android/, Tx('SayAndroid', "Android")], [/Linux/, Tx('SayLinux', "Linux")]], MFC_BROWSER = () => [[/Edg\//, Tx('SayEdge', "Edge")], [/Brave/, Tx('SayBrave', "Brave")], [/OPR\//, Tx('SayOpera', "Opera")], [/./, Tx('SayChrome', "Chrome")]];
-  const mfcName = () => { const ua = navigator.userAgent, pick = list => (list.find(x => x[0].test(ua)) || [null, ''])[1], os = pick(MFC_OS()), b = navigator.brave ? Tx('SayBrave', "Brave") : pick(MFC_BROWSER()); return os ? b + ' · ' + os : b; };      // what a browser is called until its member names it: its maker and its system
+  const MFC_OS = [[/Mac OS X/, 'mac'], [/Windows/, 'windows'], [/CrOS/, 'chromeos'], [/Android/, 'android'], [/Linux/, 'linux']], MFC_BROWSER = [[/Edg\//, 'edge'], [/Brave/, 'brave'], [/OPR\//, 'opera'], [/./, 'chrome']];
+  const mfcName = () => { const ua = navigator.userAgent, pick = list => (list.find(x => x[0].test(ua)) || [null, ''])[1], os = menuSay('BrowserSystems', pick(MFC_OS)), b = menuSay('Browsers', navigator.brave ? 'brave' : pick(MFC_BROWSER)); return os ? b + ' · ' + os : b; };      // what a browser is called until its member names it: its maker and its system
   // whether version a is newer than version b (1.0.10 is newer than 1.0.9)
   const mfcNewer = (a, b) => { const x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number);
     for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
@@ -36,10 +36,7 @@
     return appHead('ChromeExtension', v ? '<b class="hnum">' + esc(v) + '</b>' : '') + '<div class="mfc">'
       + '<div class="mfchero"><div class="mfclogo">' + pic('ChromeExtension', 'globe') + '</div><div><h2>' + esc(W('ChromeExtension')) + '</h2><p>' + Hx('SayMenchInYourBrowserYourCredentialsWhereYouSig05cr', "Mench, in your browser. Your credentials where you sign in, and every page you read, cross-referenced with Mench.") + '</p></div></div>'
       + '<ul class="mfcfeat">'
-      + mfcFeature('key', Hx('SayYourCredentialsWhereYouSignIn02b2', "Your credentials, where you sign in"), Hx('SayOnASignInPageTheCredentialsYourVaultKeepsFor6bo0', "On a sign-in page, the credentials your vault keeps for that site are offered in the field. Choose one and it is filled in. A password is fetched only when it is filled, one at a time."))
-      + mfcFeature('floppy-disk', Hx('SaySavedAndUpdatedWhenYouSaySo', "Saved and updated when you say so"), Hx('SaySignInWithAPasswordYourVaultDoesNotHaveOrCha5h05', "Sign in with a password your vault does not have, or change one, and Mench for Chrome asks whether to save it or update the one it keeps. It suggests a strong password on a sign-up page."))
-      + mfcFeature('camera', Hx('SaySnapAnyPage', "Snap any page"), Hx('SayOnePressReadsThePageYouAreOnItsKeyIdeasTheSo8m3c', "One press reads the page you are on: its key ideas, the sources it cites, and the users and posts of Mench it speaks of. Post its key ideas with the page as a source."))
-      + mfcFeature('bookmark', Hx('SaySaveToYourContext', "Save to your context"), Hx('SayRightClickAPageOrWhatYouSelectedOnItAndChoos1rdr', "Right-click a page, or what you selected on it, and choose Save to my context on Mench: it opens here as a post to keep for your AIs, with the page it came from, limited to you until you choose who reads it. You read it and publish it yourself. From version 1.1.0."))
+      + menuChoices('ChromeFeatures').map(e => mfcFeature(coverIcon(e.cover, 'circle-check'), esc(e.name), esc(e.about || ''))).join('')
       + '</ul>' + state
       + '<section class="mfcsec"><h2>' + Hx('SayInstallIt', "Install it") + '</h2>'
       + '<a class="btn mfcdl" href="' + esc(here) + '/download" target="_self" download>' + icon('download') + '<span>' + Hx('SayDownloadForChrome8l7w', "Download for Chrome") + '</span></a>'

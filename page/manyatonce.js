@@ -43,7 +43,8 @@
     if (!sel.items.size) sel.kind = ''; else sel.kind = p.kind;
     selBar();
   }, true);
-  const ASK = { user: ['@handle', '@handle of the user'], text: [Tx('SayText', "Text"), Tx('SayTheTextToAdd', "The text to add")], find: [Tx('SayFind', "Find"), Tx('SayTheTextToLookFor', "The text to look for")], with: [Tx('SayReplaceWith', "Replace with"), Tx('SayWhatToPutInItsPlace', "What to put in its place")], cover: [W('usercover'), 'An emoji, an icon such as far fa-user, or the https address of an image'] };
+  // what a change asks for: the entries of @MassEditorAsks on the ledger (menus.js), each with what stands in its box
+  const askOf = k => { const e = menuEntry('MassEditorAsks', k) || { name: k, about: '' }; return [e.name, k === 'cover' ? Tx('', "An emoji, an icon such as far fa-user, or the https address of an image") : e.about || '']; };
   document.addEventListener('change', e => {
     if (e.target.id !== 'selact' || !e.target.value) return;
     const a = bulkOf().find(x => String(x.id) === e.target.value), count = sel.items.size;
@@ -52,7 +53,7 @@
     const removes = /^remove/.test(a.does), what = a.does === 'unlink' ? 'links' : sel.kind;
     dialog(a.name, coverIcon('', removes ? 'times' : 'check'),
       '<p class="say">' + Hx('SayOn412i', "{} on {}.", esc(a.name), '<b>' + n(count) + ' ' + (count === 1 ? what.slice(0, -1) : what) + '</b>') + (removes ? ' ' + Hx('SayEachIsRemovedByTheSameRulesAsOneAtATimeTheLe1pjf', "Each is removed by the same rules as one at a time; the ledger keeps the record, and nothing here is taken back with a press.") : a.does === 'unlink' ? ' ' + Hx('SayEachLinkIsVoidedWhatItJoinedStays0n7i', "Each link is voided; what it joined stays.") : ' ' + Hx('SayEachIsChangedByTheSameRulesAsOneAtATime6223', "Each is changed by the same rules as one at a time.")) + '</p>'
-      + a.ask.map(k => fl('bk_' + k, ASK[k][0], '<input class="field" id="bk_' + k + '" name="' + k + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false">', esc(ASK[k][1]))).join('')
+      + a.ask.map(k => fl('bk_' + k, askOf(k)[0], '<input class="field" id="bk_' + k + '" name="' + k + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false">', esc(askOf(k)[1]))).join('')
       + (removes ? fl('bk_confirm', Tx('SayTypeToGoOn7ja6', "Type {} to go on", count), '<input class="field" id="bk_confirm" name="confirm" inputmode="numeric" autocomplete="off">') : '')
       + dlgEnd(a.name, removes || a.does === 'unlink'), { save: 'bulk', action: a.id, links: a.does === 'unlink' ? '1' : '' });
   });

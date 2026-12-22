@@ -8,8 +8,7 @@
      and removed by its ×. The calendar has its own days, so the filters by date are for the list. */
   const PFR_KIND = { in: 'date', out: 'date', stay: 'stay', booked: 'date', status: 'pick', channel: 'pick', listing: 'pick', nights: 'count', guests: 'count', price: 'price' };
   const PFR_DATES = ['in', 'out', 'stay'];
-  const pfrNames = () => ({ in: Hx('SayCheckIn5ykm', "Check-in"), out: Hx('SayCheckOut8nax', "Check-out"), stay: Hx('SayStaying', "Staying"), booked: Hx('SayBookedOn', "Booked on"), status: Hx('SayStatus', "Status"), channel: Hx('SayChannel', "Channel"), listing: Hx('SayListing', "Listing"),
-    nights: Hx('SayNights', "Nights"), guests: Hx('SayGuests', "Guests"), price: Hx('SayPrice', "Price") });
+  const pfrNames = () => Object.fromEntries(menuPairs('ReservationsFilters').map(p => [p[0], p[1]]));      // the ledger's (@ReservationsFilters, menus.js), in the order of its followers
   // The quick views are the ledger's (@ReservationsQuick, menus.js): its entries in the order of its followers, under their
   // own names. What a press on each narrows the bookings to is this code's, found by the entry's key.
   const pfrQuick = () => { const t = pfToday(), does = { 'in-today': { in: { mode: 'on', a: t } }, 'in-tomorrow': { in: { mode: 'on', a: pfShift(t, 1) } }, 'out-today': { out: { mode: 'on', a: t } }, staying: { stay: { mode: 'on', a: t } }, all: {} };
@@ -62,10 +61,10 @@
     const chip = k => '<span class="fpill on fset"><button type="button" data-pfredit="' + k + '" title="' + Hx('SayChangeThisFilter', "Change this filter") + '"><span>' + names[k] + '</span><b>' + esc(pfrSays(k, f[k])) + '</b></button>'
       + '<button type="button" class="fdrop" data-pfrdrop="' + k + '" aria-label="' + Hx('SayRemoveTheFilter2awl', "Remove the filter {}", names[k]) + '" title="' + Hx('SayRemoveTheFilter2awl', "Remove the filter {}", names[k]) + '">' + icon('times') + '</button></span>';
     return '<div class="pfrow"><div class="tfind pffind"' + (multi ? ' hidden' : '') + '>' + icon('search') + '<input type="search" name="q" class="field" value="' + esc(s.q) + '" placeholder="' + Hx('SayGuestCodeOrListing3rsi', "Guest, code or listing") + '" aria-label="' + Hx('SaySearchTheBookings', "Search the bookings") + '"></div>'
-      + '<div class="pfchips" role="group" aria-label="' + Hx('SayView', "View") + '"><button type="button" class="pfchip" data-pfrview="list" aria-pressed="' + (s.view === 'list') + '">' + icon('list-ul') + Hx('SayList', "List") + '</button>'
+      + '<div class="pfchips" role="group" aria-label="' + esc(W('ReservationsViews')) + '">'
       // Multi Calendar is a view of Reservations (Shervin, 18 December 2026, 5:55 am: "by default, load the list view, but also show
       // me the multi-calendar view under Reservations (so I can toggle between them there)"): the same calendar, drawn here
-      + (r && r.activated ? '<button type="button" class="pfchip" data-pfrview="multi" aria-pressed="' + multi + '">' + pic('MultiCalendar', 'calendar') + esc(W('MultiCalendar')) + '</button>' : '') + '</div>'
+      + menuChoices('ReservationsViews').filter(e => e.key !== 'multi' || (r && r.activated)).map(e => '<button type="button" class="pfchip" data-pfrview="' + e.key + '" aria-pressed="' + (s.view === e.key) + '">' + coverIcon(e.cover, 'list-ul') + esc(e.name) + '</button>').join('') + '</div>'
       + '<button type="button" class="btn small" data-pfnew>' + icon('plus') + '<span>' + Hx('SayNewReservation', "New reservation") + '</span></button></div>'
       // One line (Shervin, 11 December, 6:27 pm): a plus first, which opens the filters there are to add; then the filters
       // that are set, each added here as it is chosen; then the quick dates; and what clears them. No line of its own for adding.
@@ -84,24 +83,26 @@
     let body = '', quick = [];
     if (kind === 'date' || kind === 'stay') {
       const mode = (v && v.mode) || 'on';
-      quick = [[Hx('SayToday', "Today"), 'on', t], [Hx('SayTomorrow', "Tomorrow"), 'on', pfShift(t, 1)], ...(kind === 'stay' ? [] : [[Hx('SayYesterday', "Yesterday"), 'on', pfShift(t, -1)]]), [Hx('SayNext7Days0wbs', "Next 7 days"), 'between', t, pfShift(t, 6)], [Hx('SayNext30Days4dr9', "Next 30 days"), 'between', t, pfShift(t, 29)],
-        [Hx('SayThisMonth', "This month"), 'between', ...month(0)], [Hx('SayNextMonth', "Next month"), 'between', ...month(1)], ...(kind === 'stay' ? [] : [[Hx('SayLast7Days3yby', "Last 7 days"), 'between', pfShift(t, -6), t], [Hx('SayLast30Days7cgu', "Last 30 days"), 'between', pfShift(t, -29), t], [Hx('SayLastMonth', "Last month"), 'between', ...month(-1)]])];
+      // the spans offered are the ledger's (@ReservationsDates, menus.js); which days each covers is worked out here, and a filter by who is staying offers no day gone by
+      const spans = { today: ['on', t], tomorrow: ['on', pfShift(t, 1)], next7: ['between', t, pfShift(t, 6)], next30: ['between', t, pfShift(t, 29)], month: ['between', ...month(0)], nextmonth: ['between', ...month(1)],
+        ...(kind === 'stay' ? {} : { yesterday: ['on', pfShift(t, -1)], last7: ['between', pfShift(t, -6), t], last30: ['between', pfShift(t, -29), t], lastmonth: ['between', ...month(-1)] }) };
+      quick = menuPairs('ReservationsDates').filter(p => spans[p[0]]).map(p => [p[1], ...spans[p[0]]]);
       body = '<div class="fquick" role="group" aria-label="' + Hx('SayQuickChoices', "Quick choices") + '">' + quick.map((q, i) => '<button type="button" class="pfchip" data-fq="' + i + '">' + q[0] + '</button>').join('') + '</div>'
-        + '<div class="fmodes" role="radiogroup" aria-label="' + Hx('SayHowToNarrowIt', "How to narrow it") + '">' + (kind === 'stay' ? [['on', Hx('SayOnADay', "On a day")], ['between', Hx('SayBetweenTwoDays', "Between two days")]]
-          : [['on', Hx('SayOnADate', "On a date")], ['between', Hx('SayBetweenTwoDates', "Between two dates")], ['before', Hx('SayBeforeADate', "Before a date")], ['after', Hx('SayAfterADate', "After a date")]]).map(m => radio(m[0], m[1], mode === m[0])).join('') + '</div>'
+        + '<div class="fmodes" role="radiogroup" aria-label="' + Hx('SayHowToNarrowIt', "How to narrow it") + '">' + (kind === 'stay' ? menuPairs('ReservationsStayModes')
+          : menuPairs('ReservationsDateModes')).map(m => radio(m[0], m[1], mode === m[0])).join('') + '</div>'
         + '<div class="fvals"><label class="pfdate"><span data-fla></span><input class="field" type="date" name="a" value="' + esc((v && v.a) || t) + '" required></label><label class="pfdate" data-fb><span>' + Hx('SayTo', "To") + '</span><input class="field" type="date" name="b" value="' + esc((v && v.b) || '') + '"></label></div>';
     } else if (kind === 'pick') {
       const booked = (r.statuses || []).filter(x => x.booked).reduce((a, x) => a + x.n, 0);
-      const opts = k === 'status' ? [['booked', Hx('SayBooked', "Booked"), booked], ['all', Hx('SayEveryStatus', "Every status"), r.of], ...(r.statuses || []).map(x => [x.name, esc(x.name), x.n])]
+      const opts = k === 'status' ? [...menuPairs('ReservationsStatuses', { booked, all: r.of }), ...(r.statuses || []).map(x => [x.name, esc(x.name), x.n])]
         : k === 'channel' ? [['', Hx('SayEveryChannel', "Every channel")], ...(r.channels || []).map(x => [x.name, esc(x.name), x.n])]
         : [['', Hx('SayEveryListing', "Every listing")], ...(r.places || []).map(x => [x.h, esc(x.t)])];
       const now = k === 'status' ? (v || 'booked') : k === 'channel' ? (v || '') : (v ? v.h : '');
       body = (k === 'listing' ? '<div class="tfind ffind">' + icon('search') + '<input type="search" class="field" data-ffind placeholder="' + Hx('SaySearchTheListings', "Search the listings") + '" aria-label="' + Hx('SaySearchTheListings', "Search the listings") + '" autocomplete="off"></div>' : '')
         + '<ul class="flist">' + opts.map(o => '<li><button type="button" data-fpick="' + esc(o[0]) + '" aria-pressed="' + (String(o[0]).toLowerCase() === String(now).toLowerCase()) + '"><span>' + o[1] + '</span>' + (o[2] !== undefined ? '<i>' + n(o[2]) + '</i>' : '') + '</button></li>').join('') + '</ul>';
     } else {
-      const mode = (v && v.mode) || (kind === 'price' ? 'min' : 'min'), per = (v && v.per) || 'total', opt = (val, label) => '<option value="' + val + '"' + (per === val ? ' selected' : '') + '>' + label + '</option>';
-      body = (kind === 'price' ? '<label class="pfdate fper"><span>' + Hx('SayPriceOf', "Price of") + '</span><select class="field" name="per">' + opt('total', Hx('SayTheWholeStay', "The whole stay")) + opt('night', Hx('SayANight', "A night")) + opt('payout', Hx('SayThePayout', "The payout")) + '</select></label>' : '')
-        + '<div class="fmodes" role="radiogroup" aria-label="' + Hx('SayHowToNarrowIt', "How to narrow it") + '">' + [...(kind === 'price' ? [] : [['is', Hx('SayExactly', "Exactly")]]), ['min', Hx('SayAtLeast', "At least")], ['max', Hx('SayAtMost', "At most")], ['between', Hx('SayBetween', "Between")]].map(m => radio(m[0], m[1], mode === m[0])).join('') + '</div>'
+      const mode = (v && v.mode) || (kind === 'price' ? 'min' : 'min'), per = (v && v.per) || 'total';
+      body = (kind === 'price' ? '<label class="pfdate fper"><span>' + esc(W('ReservationsPriceOf')) + '</span><select class="field" name="per">' + menuOpts('ReservationsPriceOf', per) + '</select></label>' : '')
+        + '<div class="fmodes" role="radiogroup" aria-label="' + Hx('SayHowToNarrowIt', "How to narrow it") + '">' + menuPairs('ReservationsNumberModes').filter(p => kind !== 'price' || p[0] !== 'is').map(m => radio(m[0], m[1], mode === m[0])).join('') + '</div>'
         + '<div class="fvals"><label class="pfdate"><span data-fla></span><input class="field" type="number" min="0" step="' + (kind === 'price' ? 'any' : '1') + '" name="a" value="' + esc((v && v.a) || '') + '" inputmode="decimal" required></label><label class="pfdate" data-fb><span>' + Hx('SayAnd', "And") + '</span><input class="field" type="number" min="0" step="' + (kind === 'price' ? 'any' : '1') + '" name="b" value="' + esc((v && v.b) || '') + '" inputmode="decimal"></label></div>';
     }
     d.innerHTML = '<form method="dialog" class="sortform fform"><div class="dhead"><b>' + names[k] + '</b><button type="button" class="tdots" data-fclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div><div class="fbody">' + body + '<p class="err" data-msg role="status"></p></div>'

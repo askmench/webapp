@@ -44,7 +44,8 @@
   };
   function lcGrid(r) {
     const rows = r.rows.filter(lcFits), chans = (r.rows[0] && r.rows[0].channels) || [];
-    const head = '<thead><tr><th scope="col" class="lc-l">' + esc(W('Listings')) + '</th><th scope="col">' + Hx('SayLicenseHolder', "License holder") + '</th><th scope="col">' + Hx('SayLocal', "Local") + '</th><th scope="col">' + Hx('SayProvincialOrFederal', "Provincial or federal") + '</th>'
+    const cols = menuChoices('LicensesColumns').filter(e => e.key !== 'listing');      // the listing stands first: the rest are in the order of the list's followers
+    const head = '<thead><tr><th scope="col" class="lc-l">' + esc(menuSay('LicensesColumns', 'listing')) + '</th>' + cols.map(e => '<th scope="col">' + esc(e.name) + '</th>').join('')
       + chans.map(c => '<th scope="col" class="lc-h"><span class="chv">' + esc(c.name) + '</span></th>').join('') + '</tr></thead>';
     // a number, and under it when it expires (none: it does not)
     const num = (v, d, also) => (v ? esc(v) : '<span class="dim">–</span>') + (also ? '<small class="dim">' + esc(Tx('SayAlso4zyh', "Also {}", also)) + '</small>' : '')
@@ -58,8 +59,8 @@
         return '<tr class="lc-' + x.state + '" data-lc="' + esc(x.h) + '" tabindex="0" role="button"><th scope="row" class="lc-l" title="' + esc([x.t, x.where, x.room].filter(Boolean).join(' · ')) + '">'
           // its license page at the PMS, a press away (Shervin, 14 December 2026, 3:32 am: "so I can quickly access each license page and make edits")
           + (x.from && x.from.url ? '<a class="lcpage" href="' + esc(x.from.url) + '" target="_blank" rel="noopener" title="' + esc(Tx('SayEditItsLicenseIn3p23', "Edit its license in {}", lcPms(x))) + '" aria-label="' + esc(Tx('SayEditTheLicenseOfIn151l', "Edit the license of {} in {}", x.t, lcPms(x))) + '">' + icon('arrow-up-right-from-square') + '</a>' : '') + esc(x.t) + '</th>'
-          + (L ? '<td class="lc-who">' + who(x) + '</td><td class="lc-n">' + num(L.local, L.localExp, L.also) + '</td><td class="lc-n">' + num(L.fed) + '</td>'
-            : '<td colspan="3" class="lc-none ' + x.state + '">' + none(x) + '</td>')
+          + (L ? cols.map(e => ({ holder: '<td class="lc-who">' + who(x) + '</td>', local: '<td class="lc-n">' + num(L.local, L.localExp, L.also) + '</td>', federal: '<td class="lc-n">' + num(L.fed) + '</td>' })[e.key]).join('')
+            : !cols.length ? '' : '<td colspan="' + cols.length + '" class="lc-none ' + x.state + '">' + none(x) + '</td>')
           + x.channels.map(c => lcCell(x, c)).join('') + '</tr>'; }).join('') + '</tbody></table></div>'
         : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No listing fits.")));
   }

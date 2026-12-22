@@ -26,7 +26,7 @@
     const two = v => String(v).padStart(2, '0'), at = new Date(); at.setUTCHours(o.hour || 0, o.minute || 0, 0, 0);
     const clock = at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\s?([ap])\.?\s?m\.?$/i, (m, a) => ' ' + a.toLowerCase() + 'm');
     const shift = at.getDay() - at.getUTCDay(), moved = shift > 1 ? -1 : shift < -1 ? 1 : shift;      // the reader's day against UTC's, at that hour: a day before, the same, or a day after
-    const DAYS = [Tx('SaySundays', "Sundays"), Tx('SayMondays', "Mondays"), Tx('SayTuesdays', "Tuesdays"), Tx('SayWednesdays', "Wednesdays"), Tx('SayThursdays', "Thursdays"), Tx('SayFridays', "Fridays"), Tx('SaySaturdays', "Saturdays")], SHORT = [Tx('SaySun', "Sun"), Tx('SayMon', "Mon"), Tx('SayTue', "Tue"), Tx('SayWed', "Wed"), Tx('SayThu', "Thu"), Tx('SayFri', "Fri"), Tx('SaySat', "Sat")];
+    const DAYS = [0, 1, 2, 3, 4, 5, 6].map(d => menuSay('DaysOfTheWeek', d)), SHORT = [0, 1, 2, 3, 4, 5, 6].map(d => menuSay('DaysInShort', d));
     if (o.kind === 'minute') return Tx('SayEveryMinute', "Every minute");
     if (o.kind === 'minutes') return Tx('SayEveryMin6vab', "Every {} min", o.every);
     if (o.kind === 'hourly') return Tx('SayHourly88ob', "Hourly :{}", two(o.minute));
