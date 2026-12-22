@@ -697,6 +697,33 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       arrivals: arrive.map(x => ({ ...out(x, 'PlannedArrival'), turn: leave.some(y => y.b.listing.h === x.b.listing.h) || undefined })).sort(by),
       departures: leave.map(x => { const next = arrive.find(y => y.b.listing.h === x.b.listing.h); return { ...out(x, 'PlannedDeparture'), owes: undefined, next: next ? out(next, 'PlannedArrival').at || true : undefined }; }).sort(by) };
   }
+  /* The homes Genie is on for and every stay booked in them, with what each earned before taxes: what Reports, Owners and Finance add
+     up (homenumbers.js; Shervin, 22 December 2026, 1:18 pm). A home is a listing that is booked by itself: a multi-unit is none, its
+     units are; a stay parked on a multi-unit is kept under it. A unit that names no owner has its multi-unit's. { none }, null while
+     still being read, or { homes: [{ id, h, t, parent, owners: [{ h, name }], made, cur, on, multi }],
+     stays: [{ at: home id, h, code, guest, in, out, gross, tax, clean, ch, cur, booked }] } */
+  async function stayBook(me, wait = 8000) {
+    const named = v => String(v || '').replace(/[\s,;:(/|-]*\S+@\S+.*$/s, '').trim();      // a name up to an email address typed into it: what follows one may be a password
+    const { st } = await begin(me);
+    if (!st) return { none: true };
+    if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null;
+    const live = liveOf(st, await genieOf(st)), homes = new Map(), above = new Set(), stays = [], all = [...st.objs.values()];
+    for (const o of all) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) above.add(p.id); }
+    const ownersOf = o => o.rel.map(id => st.objs.get(id)).filter(x => x && x.kind === 'HomeOwners').map(x => ({ h: x.handle, name: named(x.f.FullName) || named(x.f.BusinessName) || '@' + x.handle }));
+    const home = o => { if (!homes.has(o.id)) { const p = parentOf(st, o), own = ownersOf(o);
+      homes.set(o.id, { id: o.id, h: o.handle, t: titleOf(o), parent: p ? titleOf(p) : '', owners: own.length || !p ? own : ownersOf(p), made: day(o.f.CreatedAt), cur: o.f.Currency || (p && p.f.Currency) || '', on: yes(o.f.Active) !== false, multi: above.has(o.id) || undefined }); } return homes.get(o.id); };
+    for (const o of all) if (o.kind === 'Listings' && live(o.id) && !above.has(o.id) && yes(o.f.Active) !== false) home(o);
+    let work = 0;
+    for (const o of all) {
+      if (o.kind !== 'Reservations' || !isBooked((o.o.ReservationStatus || [])[0])) continue;
+      const lists = o.rel.filter(live).map(id => st.objs.get(id)).filter(x => x && x.kind === 'Listings'), l = lists.find(x => !above.has(x.id)) || lists[0], f = o.f;
+      if (!l || !day(f.CheckInDate) || !day(f.CheckOutDate)) continue;
+      const at = home(l); stays.push({ at: at.id, h: o.handle, code: f.ConfirmationCode || '', guest: f.GuestName || '', in: day(f.CheckInDate), out: day(f.CheckOutDate), gross: BILL.grossOf(f), tax: num(f.TotalTaxes) || 0, clean: num(f.CleaningFare) || 0,
+        ch: (o.o.Channels || [])[0] || '', cur: String(f.Currency || at.cur || '').toUpperCase(), booked: day(f.BookedAt) });
+      if (++work % 2000 === 0) await breathe();
+    }
+    return { homes: [...homes.values()], stays };
+  }
   /* Task Mapper (Shervin, 15 December 2026, 7:39 am: "map all the tasks of the checkout cleaning jobs of all the reservations
      that have been imported by PMS connections that have Genie activated"; apps/7691979.js): every listing Genie is on for,
      with its cleaning fields, and every reservation of those listings, whatever its status or days, each under the listing
@@ -1991,7 +2018,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieStays, stayOfPhone, dayBook, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieStays, stayOfPhone, dayBook, stayBook, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;
 module.exports.owesOf = owesOf;

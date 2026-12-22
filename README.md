@@ -1886,6 +1886,19 @@ Shervin, 18 December 2026, 6:07 am: "I want to give them a dashboard with their 
 - **Its parts, days and lines** are menus on the ledger (`@TodayParts`, `@TodayDays`, `@TodayNeeds`): their names, their order and the words shown when there is nothing are changed there.
 - **Its number** in the menu: the sum of what needs somebody today. While another app is still reading, the page says so and asks again; the number is left out, never shown as 0.
 
+### Reports, Owners and Finance
+
+Asked for with Today (Shervin, 18 and 22 December 2026). Three pages of Genie's menu on one reading (`stayBook`, portfolio.js) and one arithmetic (`homenumbers.js`, `homenumbers.menus.js`, `page/homenumbers.js`), the arithmetic of Genie Billing, so no two pages say different numbers. A month at a time, the one before and the one after a press away. They write nothing.
+
+- **Income** is what guests paid before taxes. Each night counts in the month it falls in: a stay of 28 November to 3 December gives three nights to November and two to December.
+- **Occupancy** is the nights booked out of the nights there were. A home counts from the month its PMS listing was made until the month it was switched off, or of its last stay; a multi-unit is no home, its units are. A PMS brings in bookings and not blocks, so a night kept free by an owner counts as empty.
+- **Last year** is the same month a year before. A month not over yet is set beside what was booked by this day last year, so half a month is never compared with a whole one.
+- **Each currency stands on its own.** Nothing is converted. A change in percent is that of the currency that brings in most.
+- **Reports** (`/hostreports`; `@HostReports`, since `@Reports` was taken) adds the month up by home, by channel, by owner, or month by month for a year. Its number in the menu: this month's income beside the same point of last year, in percent.
+- **Owners** (`/owners`): every homeowner the PMS names, with their homes and their month; one opened is their month stay by stay, with the cleaning and the taxes, to print or keep as a PDF. A home that names no owner has its multi-unit's; how many name none is said at the foot. An owner's name is shown up to an email address typed into it. Not there yet: the manager's fee and what the owner is paid.
+- **Finance** (`/hostfinance`; `@HostFinance`, so that the older note #Finance keeps its address): income, the cleaning in it, the taxes collected, the payroll of the pay periods that end in the month, what Genie costs, and what is left before what booking sites keep, what owners are paid and other expenses. Then what each channel brought in. Not there yet: payouts matched to bookings, since no bank or payment account is read. Guesty gives the same number for what a guest paid and what the host is paid, so a channel's fee cannot be told from it.
+- **Their figures, tabs, columns and lines** are menus on the ledger: `@ReportFigures`, `@ReportViews`, `@OwnerColumns`, `@FinanceLines`.
+
 ### Skills
 
 Shervin, 16 December 2026, 1:44 am: "For Genie-activated properties, we want to create a new app called Skills. The idea here is that every skill is basically a post that's referencing a skill ... When we identify a certain post as a skill, essentially it means it's a foundational truth for the scope of that skill, depending on how it's been constrained ... we're going to constantly be adding skills to grow our skills database, which is basically this flat database. It could be hierarchical as well, but all the posts that reference the user skill are going to be a skill." `/skill` (apps/7704290.js), in the left menu of Talk To Genie.

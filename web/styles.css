@@ -5229,6 +5229,36 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .una .unapms:hover { color: var(--ink); }
 @media (max-width: 760px) { .una .unarow { grid-template-columns: 1fr 1fr; } .una .unaend { justify-content: flex-start; } .una .unaend > small { text-align: left; } }
 
+/* Reports, Owners and Finance (page/homenumbers.js; Shervin, 22 December 2026, 1:18 pm): the month, its figures, then a table */
+.nu .nuhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 14px 16px 10px; font-size: 20px; }
+.nu .nuhead b { min-width: 168px; text-align: center; font-weight: 650; }
+.nu .nuhead small { flex: 1 1 240px; color: var(--muted); font-size: 13px; }
+.nu .nugo { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; color: inherit; font-size: 14px; cursor: pointer; }
+.nu .nugo:hover { background: var(--hover); }
+.nu .nucards { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); margin: 0 0 14px; padding: 0 1px 1px 0; list-style: none; overflow: hidden; }
+.nu .nucards li { margin: 0 -1px -1px 0; padding: 10px 14px; border: 1px solid var(--line); border-left-width: 0; }
+.nu .nucards b { display: block; margin: 2px 0; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.nu small { color: var(--muted); font-size: 12.5px; }
+.nu .nuch { font-weight: 600; font-variant-numeric: tabular-nums; }
+.nu .nuch.up { color: var(--green, #15803d); } .nu .nuch.down { color: var(--red, #b91c1c); }
+.nu .nuwrap { overflow-x: auto; border-top: 1px solid var(--line); }
+.nu .nutable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nu .nutable th, .nu .nutable td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nu .nutable th { color: var(--muted); font-size: 12.5px; font-weight: 600; white-space: normal; vertical-align: bottom; }
+.nu .nutable .nul { text-align: left; } .nu .nutable th:last-child, .nu .nutable td:last-child { padding-right: 16px; }
+.nu .nutable th:first-child, .nu .nutable td:first-child { padding-left: 16px; text-align: left; white-space: normal; min-width: 150px; }
+.nu .nutable small { display: block; }
+.nu .nutable button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.nu .nutable a { color: inherit; font-weight: 600; } .nu .nutable button:hover, .nu .nutable a:hover { text-decoration: underline; }
+.nu .nunote { margin: 0; padding: 14px 16px; color: var(--muted); font-size: 14px; }
+.nu .nuwho { margin: 0; padding: 0 16px 12px; line-height: 1.6; } .nu .nuwho b { font-size: 16px; }
+.nu .nuwho button { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; } .nu .nuwho button:hover { text-decoration: underline; }
+.nu .nulines { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.nu .nulines li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(58px, auto); gap: 2px 14px; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--line); }
+.nu .nulines small { display: block; } .nu .nulines b { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; } .nu .nulines em { font-style: normal; font-size: 13px; color: var(--muted); text-align: right; }
+.nu .nulines .nu-left b, .nu .nulines .nu-left span { font-weight: 700; } .nu .nulines .nu-left small { font-weight: 400; }
+@media print { .rail, .mhead, .tabbar, .noprint, .nu .nugo { display: none !important; } .nu .nuwrap { overflow: visible; } }
+
 /* Today (page/today.js; Shervin, 22 December 2026, 1:18 pm): the day, what needs the member, then a line for each guest */
 .tdy .tdhead { margin: 0; padding: 14px 16px 6px; color: var(--muted); font-size: 14px; }
 .tdy .tdhead b { display: block; color: var(--ink); font-size: 20px; font-weight: 650; }

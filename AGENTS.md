@@ -134,6 +134,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `cleaning.js` the studio cleaning template: a task tree a cleaner walks.
 - `cleantemplates.js` cleaning task templates by property type.
 - `domainform.js` the form that connects a member's own domain.
+- `homenumbers.js` the numbers of the homes, month by month: Reports, Owners and Finance, with `homenumbers.menus.js` (their
+  menus) and `page/homenumbers.js` (their page). One arithmetic for the three, and for Genie Billing.
 - `today.js` Today, the first page of Genie's menu, with `today.menus.js` and `page/today.js`: one app's own, under a working
   name until its number on mench.com is known. Rename them then.
 

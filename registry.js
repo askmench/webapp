@@ -637,6 +637,18 @@ WANT.push(
   { handle: 'Today', name: 'Today', cover: 'far fa-calendar-day', by: 'Shervin',
     bio: 'One day of the homes Genie is on for, on one page: what needs you now (guests waiting for a reply, cleans to sort out, arrivals without a unit or who still owe money), who arrives, and who leaves with the clean that follows. Today, or tomorrow.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  // Reports (Shervin, 22 December 2026, 1:18 pm: "Build the 18 December menu as it is"): how the homes are doing (homenumbers.js)
+  { handle: 'HostReports', name: 'Reports', cover: 'far fa-chart-line', by: 'Shervin',
+    bio: "How the homes Genie is on for are doing: a month's income, occupancy, average night and stays, by home, channel, owner or month, each beside the same month last year.",
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  // Owners (Shervin, 22 December 2026, 1:18 pm: "Build the 18 December menu as it is"): each homeowner's month (homenumbers.js)
+  { handle: 'Owners', name: 'Owners', cover: 'far fa-house-user', by: 'Shervin',
+    bio: "Each homeowner your PMS names, with their homes and how their month went. Open one for the month stay by stay, to print or keep as a PDF.",
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  // Finance (Shervin, 22 December 2026, 1:18 pm: "Build the 18 December menu as it is"): the money of a month (homenumbers.js)
+  { handle: 'HostFinance', name: 'Finance', cover: 'far fa-money-bill-transfer', by: 'Shervin',
+    bio: "What came in and what goes out in a month, for the homes Genie is on for: income, cleaning, the taxes collected, payroll and what Genie costs, and what each channel brought in.",
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   // Unassign (Shervin, 16 December 2026, 1:48 am): "reservations that are explicitly assigned to the parent of multi-units,
   // which reservations should never be assigned to because they only should be assigned to the child units ... a new app
   // called Unassign ... show all the unassigned reservations currently. The loop every hour ... put them in the unassigned,
@@ -1360,6 +1372,9 @@ const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'Su
   ['Skill', 'TalkToGenieAI', 'Follow', 'Shervin'], ['Skill', 'Shervin', 'Follow', 'Shervin'],
   // Today (22 December 2026, 1:18 pm: "Build the 18 December menu as it is"): in Talk To Genie's menu and in Shervin's own
   ['Today', 'TalkToGenieAI', 'Follow', 'Shervin'], ['Today', 'Shervin', 'Follow', 'Shervin'],
+  ['HostReports', 'TalkToGenieAI', 'Follow', 'Shervin'], ['HostReports', 'Shervin', 'Follow', 'Shervin'],      // Reports (22 December 2026)
+  ['Owners', 'TalkToGenieAI', 'Follow', 'Shervin'], ['Owners', 'Shervin', 'Follow', 'Shervin'],      // Owners (22 December 2026)
+  ['HostFinance', 'TalkToGenieAI', 'Follow', 'Shervin'], ['HostFinance', 'Shervin', 'Follow', 'Shervin'],      // Finance (22 December 2026)
   // Genie AI (16 December 2026, 1:44 am: "We need another app called Genie AI"): there too
   ['GenieAI', 'TalkToGenieAI', 'Follow', 'Shervin'], ['GenieAI', 'Shervin', 'Follow', 'Shervin'],
   // Supply Orders, and Expenses with it (16 December 2026, 12:56 am: "pin both supply orders and the expenses to the Superhost

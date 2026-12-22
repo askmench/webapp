@@ -54,6 +54,9 @@ const KINDS = {
   genieai: 'total',         // Genie AI: its answers to guests that wait for the member to send or set aside (Shervin, 16 December 2026, 1:44 am)
   skill: 'total',           // Skills: the skills in force in the member's projects, what Genie AI answers by (Shervin, 16 December 2026, 1:44 am)
   today: 'new',             // Today: what needs the member today: guests waiting, cleans to sort out, arrivals without a unit or who still owe money (Shervin, 22 December 2026, 1:18 pm)
+  hostreports: 'total',     // Reports: this month's income beside the same point of last year, in percent (Shervin, 22 December 2026, 1:18 pm)
+  owners: 'total',          // Owners: the owners of the homes Genie is on for (Shervin, 22 December 2026, 1:18 pm)
+  hostfinance: null,        // Finance: no number yet: payouts are not matched, since no bank is connected (Shervin, 22 December 2026, 1:18 pm)
   unassign: 'total',        // Unassign: the reservations parked on a multi-unit the member reads (Shervin, 16 December 2026, 1:48 am)
   payroll: 'total',         // Payroll: the people of the first payroll the member runs whose settings are saved (Shervin, 14 December 2026, 4:37 pm)
   multicalendar: 'total',   // Multi Calendar: the guests staying now in the properties Genie is on for (Shervin, 13 December, 7:23 pm)
@@ -112,6 +115,8 @@ const MEANS = {
   genieai: () => Sx('SayAnswersOfGenieAIsThatWaitForYou1lpc', "Answers of Genie AI's that wait for you"),
   skill: () => Sx('SaySkillsInForceInYourTeams', "Skills in force in your teams"),
   today: () => Sx('SayThingsThatNeedYouTodayGuestsWaitingForAReply0csp', "Things that need you today: guests waiting for a reply, cleans to sort out, and arrivals without a unit or who still owe money"),
+  hostreports: () => Sx('SayThisMonthsIncomeBesideWhatWasBookedByThisDay5a8v', "This month's income beside what was booked by this day last year"),
+  owners: () => Sx('SayOwnersOfTheHomesGenieIsOnFor3p6e', "Owners of the homes Genie is on for"),
   unassign: () => Sx('SayReservationsParkedOnAMultiUnitWaitingForAUni2vpt', "Reservations parked on a multi-unit, waiting for a unit"),
   payroll: () => Sx('SayPeopleInYourPayroll', "People in your payroll"),
   multicalendar: () => Sx('SayGuestsStayingNowInThePropertiesGenieIsOnFor2pw1', "Guests staying now in the properties Genie is on for"),
