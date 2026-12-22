@@ -144,6 +144,15 @@ const GRANTED = (alias, who) => { const w = typeof who === 'string' && who[0] ==
     (gr.type IN (${GRANT}, ${NAMED}) AND gr.user_in = ${w}) OR (gr.type = ${NAMED} AND gr.user_in IN ${stands})
     OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.post_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.user_out IS NULL AND ga.post_out IS NULL AND ga.user_in IS NOT NULL AND ga.user_in <> ${w} AND ga.user_in NOT IN ${stands}))))`; };
 
+// Who may see a file. A photo, a video or a voice note is a source of its own, and until 22 December 2026 every one of them
+// stood open to everyone: a photo sent in a private task or a message was listed under @Image and found by a search, signed in
+// or not. A file is read by whoever may open a note that shows it, by who sent it, and by an administrator. One that no note
+// shows is its sender's alone. SQL over a source named `a`; `mine` is the reader's id, 0 for a visitor.
+const FILE_SEEN = (a, mine) => { const w = Number(mine) || 0, lim = `'{${LIMITS.join(',')}}'::bigint[]`;
+  return `(coalesce(${a}.cover, '') !~ '^(https?:/)?/' OR ${a}.creator = ${w} OR NOT ${IS_FILE.replace(/\bu\.id\b/g, a + '.id')}
+    OR EXISTS (SELECT 1 FROM mench.links fs JOIN mench.posts p ON p.id = fs.post_in WHERE fs.user_in = ${a}.id AND fs.user_out IS NULL AND fs.post_out IS NULL AND (${OPEN.replace('$L', lim)}${w ? ` OR p.creator = ${w} OR ${GRANTED('p', w)}` : ''})))`; };
+const fileShut = async (id, me) => !(me && isAdmin(me)) && !(await q(`SELECT 1 FROM mench.users u WHERE u.id = $1 AND ${FILE_SEEN('u', me ? me.id : 0)}`, [id])).length;      // a file this reader may not see
+
 /* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
 // Two of them, both read in one question, once a second at the most (pulse.js). The first, pulse(), moves with every
 // chain and every write to a cache: what a page lists is read again when it moves. The second, names(), moves only with
@@ -1871,11 +1880,12 @@ const SAYS = { want: null, ids: new Map(), under: [], key: null, said: {} };
 // The users of the site's own texts are kept out of what people search and choose from: a search for "task" is for the
 // task app and for people, not for forty sentences that mention a task. They are found when what is typed asks for them
 // by their own handles (@Say…, @Words…), and they stay open at their addresses, under @Words, and behind Alt and a click.
-const quietUsers = (alias, typed, admin = false) => (!SAYS.under.length || /^@?\s*(say|words)/i.test(String(typed || '').trim()) ? ''
+const quietUsers = (alias, typed, admin = false, mine = 0) => (!SAYS.under.length || /^@?\s*(say|words)/i.test(String(typed || '').trim()) ? ''
   : ` AND NOT EXISTS (SELECT 1 FROM mench.links wl WHERE wl.user_out = ${alias}.id AND wl.user_in IN (${SAYS.under.join(',')}))`)
   // The entries of the menus the same (menus.js: a tab, a column, a state, each a source of its own): kept out of what a note
   // references and of a member's search, and found by whoever changes them: an administrator's search, or a menu's own handle
-  + (admin || !MENU_ENTRIES.ids.length || MENU_ENTRIES.asked(typed) ? '' : ` AND NOT (${alias}.id = ANY('{${MENU_ENTRIES.ids.join(',')}}'::bigint[]))`);
+  + (admin || !MENU_ENTRIES.ids.length || MENU_ENTRIES.asked(typed) ? '' : ` AND NOT (${alias}.id = ANY('{${MENU_ENTRIES.ids.join(',')}}'::bigint[]))`)
+  + (admin ? '' : ` AND ${FILE_SEEN(alias, mine)}`);      // and the photos of notes this reader may not open
 const MENU_ENTRIES = { ids: [], asked: typed => { const t = String(typed || '').trim().replace(/^@/, '').toLowerCase(); return t.length > 4 && menuTrees.TREES.some(x => t.startsWith(x.root.handle.toLowerCase())); } };
 async function menuEntriesFound() { const ids = await born.idsOf(q, menuTrees.entries()); MENU_ENTRIES.ids = [...new Set(Object.values(ids).map(Number).filter(Boolean))]; }
 const saySources = () => wording.sources(__dirname);       // the page, then every source of the server
@@ -3254,11 +3264,13 @@ const api = {
     }
     const [u] = await q(`SELECT id, handle, name, cover, bio, creator FROM mench.users WHERE lower(handle) = lower($1)`, [handle]);
     if (!u) { const now = await formerly('@', handle); return now ? { moved: now } : null; }      // a handle it had before: the page goes on to the one it has now
+    if (/^(https?:\/)?\//.test(u.cover || '') && await fileShut(u.id, me)) return null;      // a photo or a video of a note this reader may not open
     typeTree = await pub.types(q);
     const own = !!me && me.id === Number(u.id), admin = !!me && isAdmin(me), every = own || admin, mine = me ? me.id : 0;
     const set = await legend(), PER = set.perPage, K = pub.KIND, kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id), HIDE = await hiddenTypes();
     const listed = async id => (await under(id)).map(x => x.id).filter(t => t !== social.TYPE.seenUser && t !== social.TYPE.listedUser);      // an impression is not a place under a user: View User and List User links stay out of who is above and under
     const IS_OPEN = OPEN.replace('$L', '$3'), SEEN = admin ? '$3::bigint[] IS NOT NULL' : `(${IS_OPEN} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`, ALL = '$2::bigint[] IS NOT NULL AND $3::bigint[] IS NOT NULL';
+    const FILES = a => every ? 'TRUE' : FILE_SEEN(a, mine);      // a list leaves out the files its reader may not see
     // a link is read only where the reader can open the posts on its ends: a post with a limit keeps its links to itself
     const MAY_POST = col => every ? 'TRUE' : `(${col} IS NULL OR EXISTS (SELECT 1 FROM mench.posts p WHERE p.id = ${col} AND ${SEEN}))`;
     // what the code knows how to list: who may see it, what it is made of ($1 the user, $2 the entry's types, $3 the types that limit a post), and its order
@@ -3267,10 +3279,10 @@ const api = {
       [K.ideas]: { shape: 'ideas', types: () => kindTypes('ideas'), from: `mench.links l WHERE l.creator = $1 AND l.type = ANY($2) AND l.post_in IS NOT NULL AND l.post_out IS NOT NULL AND $3::bigint[] IS NOT NULL AND ${MAY_POST('l.post_in')} AND ${MAY_POST('l.post_out')}`, at: 'l.id' },
       [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.type = ANY($2) AND l.user_out IS NULL AND ${every ? '$3::bigint[] IS NOT NULL' : SEEN}`, at: 'l.id' },
       [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l WHERE (l.creator = $1 OR l.user_in = $1 OR l.user_out = $1) AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${MAY_POST('l.post_in')} AND ${MAY_POST('l.post_out')}`, at: 'l.id' },
-      [LEDGER.users]: { shape: 'users', from: `mench.users x WHERE x.creator = $1 AND x.id <> $1 AND ${ALL}`, at: 'x.id' },
+      [LEDGER.users]: { shape: 'users', from: `mench.users x WHERE x.creator = $1 AND x.id <> $1 AND ${ALL} AND ${FILES('x')}`, at: 'x.id' },
       [LEDGER.followings]: { shape: 'up', some: [social.TYPE.follow], types: () => listed(LEDGER.followings), from: `mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.user_out = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
-      [LEDGER.followers]: { shape: 'down', some: [social.TYPE.follow], types: () => listed(LEDGER.followers), from: `mench.links l JOIN mench.users o ON o.id = l.user_out WHERE l.user_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
-      [K.follows]: { shape: 'between', types: () => kindTypes('follows'), from: `mench.links l JOIN mench.users o ON o.id = l.user_out JOIN mench.users i ON i.id = l.user_in WHERE l.creator = $1 AND l.type = ANY($2) AND l.user_in <> $1 AND l.user_out <> $1 AND $3::bigint[] IS NOT NULL`, at: 'l.id' } };
+      [LEDGER.followers]: { shape: 'down', some: [social.TYPE.follow], types: () => listed(LEDGER.followers), from: `mench.links l JOIN mench.users o ON o.id = l.user_out WHERE l.user_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, byNum: true },
+      [K.follows]: { shape: 'between', types: () => kindTypes('follows'), from: `mench.links l JOIN mench.users o ON o.id = l.user_out JOIN mench.users i ON i.id = l.user_in WHERE l.creator = $1 AND l.type = ANY($2) AND l.user_in <> $1 AND l.user_out <> $1 AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, at: 'l.id' } };
     // Every entry is open to everyone, with the types the ledger hides (@HiddenTransaction) left out: the member and
     // administrators read those too. A value on a link stays the member's and administrators', since it may be personal.
     // (the users a list is made of are joined before a page is cut from it, so a link whose user is gone neither shortens a page nor ends the list early)
@@ -3607,8 +3619,9 @@ const api = {
     if (!name) { const [t] = await q(`SELECT (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM mench.posts) AS posts`); out.totals = { users: Number(t.users), posts: Number(t.posts) }; return out; }
     const low = name.toLowerCase(), order = col => `ORDER BY (lower(${col}) = $1) DESC, (lower(${col}) LIKE $1 || '%') DESC, length(${col}), lower(${col}) LIMIT ${TOP}`;
     if (kind !== 'posts') {
-      const [{ n }] = await q(`SELECT count(*) AS n FROM mench.users u WHERE lower(u.handle) LIKE '%' || $1 || '%'`, [low]);
-      const rows = await q(`SELECT u.handle, u.name, u.cover, EXISTS (SELECT 1 FROM mench.links a WHERE a.type = ${pub.INCLUDE} AND a.user_in = ${WORDS.apps} AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL) AS app FROM mench.users u WHERE lower(u.handle) LIKE '%' || $1 || '%' ${order('u.handle')}`, [low]);
+      const FILES = admin ? '' : ' AND ' + FILE_SEEN('u', mine);
+      const [{ n }] = await q(`SELECT count(*) AS n FROM mench.users u WHERE lower(u.handle) LIKE '%' || $1 || '%'${FILES}`, [low]);
+      const rows = await q(`SELECT u.handle, u.name, u.cover, EXISTS (SELECT 1 FROM mench.links a WHERE a.type = ${pub.INCLUDE} AND a.user_in = ${WORDS.apps} AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL) AS app FROM mench.users u WHERE lower(u.handle) LIKE '%' || $1 || '%'${FILES} ${order('u.handle')}`, [low]);
       const list = rows.map(r => ({ handle: r.handle, name: r.name || r.handle, cover: r.cover || '', app: r.app || undefined }));
       out.users = { count: Number(n), taken: list.find(r => r.handle.toLowerCase() === low) || null, rows: list };
     }
@@ -3627,7 +3640,7 @@ const api = {
     const mine = me ? me.id : 0, admin = !!me && isAdmin(me);
     if (args.user) {
       const [u] = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE lower(handle) = lower($1)`, [String(args.user).replace(/^@/, '')]);
-      if (!u) return null;
+      if (!u || (/^(https?:\/)?\//.test(u.cover || '') && await fileShut(u.id, me))) return null;
       const bio = String(u.bio || '').trim();
       const groups = ((await api.user(site, u.handle, me, COUNTS_ONLY)) || { tabs: [] }).tabs.filter(t => t.count > 0).map(t => ({ key: t.key, name: t.name, cover: t.cover, count: t.count }));
       return { user: u.handle, name: u.name || u.handle, cover: u.cover || '', bio: bio.length > 280 ? bio.slice(0, 279).trimEnd() + '…' : bio, groups,
@@ -4079,7 +4092,7 @@ const api = {
     // Each query is let give its own number on the first page; on a later one, enough to fill that page whole and one more.
     // One that gave all it was let give may have more (capped): the page says more is there.
     const users = async (where, tier, order, limit, args, loose) => { const n = narrow('u', args.length + 1, loose), L = deep ? uFrom + nU + 1 : limit;
-      const rows = await q(`SELECT ${U}, ${tier} AS tier FROM mench.users u WHERE (${where})${n.sql}${quietUsers('u', raw, admin)} ORDER BY ${order} LIMIT ${L}`, [...args, ...n.args]);
+      const rows = await q(`SELECT ${U}, ${tier} AS tier FROM mench.users u WHERE (${where})${n.sql}${quietUsers('u', raw, admin, mine)} ORDER BY ${order} LIMIT ${L}`, [...args, ...n.args]);
       if (rows.length >= L) capped.u = true;
       return rows; };
     const posts = async (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60, loose = false) => { const n = narrow('p', 4 + args.length, loose), L = deep ? pFrom + nP + 1 : limit;
@@ -4142,7 +4155,7 @@ const api = {
       if (searching.fuzzy && !deep && !named.length && !phrases.length && !minus.length && out.users.length + out.posts.length < 3 && compact.length >= 4) {      // almost nothing: names spelled nearly the same
         const G = searching.trgm, NEAR = `OPERATOR(${G}.%)`;
         const [fu, fp] = await Promise.all([
-          noU ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.users u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietUsers('u', raw, admin)}
+          noU ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.users u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietUsers('u', raw, admin, mine)}
             ORDER BY greatest(${G}.similarity(lower(u.handle), $1), ${G}.similarity(lower(coalesce(u.name, '')), $2)) DESC, u.id LIMIT 5`, [compact, s]),
           noP ? [] : posts(`lower(p.hashtag) ${NEAR} $4`, '20', [compact], `${G}.similarity(lower(p.hashtag), $4) DESC, p.id DESC`, 8)]);
         out.fuzzy = fu.length + fp.length > 0 && out.users.length + out.posts.length === 0;
@@ -7808,7 +7821,7 @@ http.createServer(async (req, res) => {
         : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'report' ? await api.report(site, rest[0], { post: arg('post'), q: arg('q') }, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)
         : name === 'chains' ? await api.chains(site, me, arg)
         : name === 'sheet' ? await api.sheet(site, rest.join('/'), me)
-        : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, quietUsers('u', arg('q')))
+        : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, quietUsers('u', arg('q'), false, me ? me.id : 0))
         : name === 'keys' ? (me && !me.viaKey ? await keyList(me).then(r => ({ ...r, keys: r.keys.filter(k => !k.via) })) : { ok: true, keys: [], most: KEY_MAX, signin: true })      // the keys made by hand; an agent's connections are on All AI Agents
         : name === 'agents' ? await agents.list(me && !me.viaKey ? me : null, whereOf(req)).then(r => ({ ...r, signin: !me || !!me.viaKey || undefined }))
         : name === 'connect' ? (me && !me.viaKey ? await connectAsk(req, site, me, arg('r') || '') : { ok: false, signin: true })

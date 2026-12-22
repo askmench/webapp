@@ -47,6 +47,10 @@
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
+// The files the ledger holds, in the order they were sent: a walk through a home is read in the order it was photographed,
+// and the ledger answers in an order of its own (a photo's handle is made of its hash)
+const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
+
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], superOf = async () => false, source, read, ruleFrom = 0, IS_FILE = null }) => {
   const { Say } = pub;
   class Refuse extends Say {}
@@ -557,10 +561,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const authors = new Map((await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set([...given.values()].map(g => g.by))]]))
         .map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
       const byTag = new Map(stepRows.map(r => [String(r.hashtag).toLowerCase(), String(r.id)]));
+      const minH = k.minFiles && [...asks.values()].some(a => a.min) ? ((await q(`SELECT handle FROM mench.users WHERE id = $1`, [k.minFiles]))[0] || {}).handle : '';
       for (const e of stepsList) {
         const id = byTag.get(String(e.hashtag).toLowerCase()), a = id && asks.get(id), x = a && nest.find(n => n.id === id && tagOf(n.in) === e.in);
         if (!a || !x) continue;
         const g = given.get(String(x.in) + ':' + id);
+        if (a.min && minH) e.text = e.text.split('\n').filter(l => !new RegExp('^\\s*@' + minH + '(\\s+\\d+)?\\s*$', 'i').test(l)).join('\n');      // how many photos: the form under it says so
         e.ask = { inputs: a.inputs, required: a.required || undefined, min: a.min || undefined,
           options: (choices.get(id) || []).map(o => ({ hashtag: o.hashtag, title: o.title, details: o.details, required: o.required })),
           answer: g ? { comment: g.comment, by: authors.get(g.by) } : undefined };
@@ -972,7 +978,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const files = [...new Set((Array.isArray(body.files) ? body.files : []).slice(0, 40).map(h => String(h || '').replace(/^@/, '').trim()).filter(h => /^[A-Za-z0-9_.]{1,80}$/.test(h)))];
     if (a.inputs.includes('file')) {
       const need = Math.max(a.required ? 1 : 0, a.min || 0);
-      const real = files.length ? (await q(`SELECT u.handle FROM mench.users u WHERE lower(u.handle) = ANY($1)` + (IS_FILE ? ` AND ${IS_FILE}` : ''), [files.map(h => h.toLowerCase())])).map(r => r.handle) : [];
+      const real = asSent(files, files.length ? await q(`SELECT u.handle FROM mench.users u WHERE lower(u.handle) = ANY($1)` + (IS_FILE ? ` AND ${IS_FILE}` : ''), [files.map(h => h.toLowerCase())]) : []);
       if (real.length < files.length) throw new Say(Sx('SayOneOfThosePhotosIsNotOnMenchAnyMoreAddItAgai4oac', "One of those photos is not on Mench any more. Add it again"));
       if (real.length < need) throw new Say(need === 1 ? Sx('SayThisStepAsksForAPhotoOrAVideo', "This step asks for a photo or a video") : Sx('SayThisStepAsksForAtLeastPhotosOrVideosSoFar3vs3', "This step asks for at least {} photos or videos: {} so far", need, real.length));
       files.length = 0; files.push(...real);
@@ -1397,3 +1403,4 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   return { Refuse, STATES, list, naming, mapped, one, setState, answer, create, comment, newWorkspace, member, ownsWorkspace, edit, assign, adminOf: (me, post) => adminOf(q, me, post), addTime, removeTime, archive, duplicate, workspaceDo };
 };
+module.exports.asSent = asSent;
