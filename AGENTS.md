@@ -71,6 +71,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `ledgerorder.js` the one order of a list on the ledger, in SQL and in JavaScript.
 - `teams.js` who a member stands with: the teams they are placed in, and the teams above and under those. Who may read a
   note kept to a team goes by it (`GRANTED` in `server.js`), worked out once for a question.
+- `given.js` who the work of a note is given to: `=@` (Given To), and `_@` (Admin User) as a task was given until 22 December
+  2026. No note names its own writer as its admin.
 - `pulse.js` the ledger's two pulses: the first moves with every chain, the second only with a chain a name or a list
   can change with (a user, a link between two users). What the server remembers of names, menus and lists is kept by
   the second.

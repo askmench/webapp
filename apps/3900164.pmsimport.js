@@ -75,7 +75,7 @@ const M = require('./3900164.pmsmodel');
 const { idsOf } = require('../born');
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, USER = 12274, FORM = 42179;
-const ADMIN_USER = 3453361;                                    // a post names a member with _@: on a task, the member it is given to (apps/3897375.js)
+const givenTo = require('../given');                            // the marks that give a task to a member: _@ and =@
 const MENTION = 31835, REPLY = 31834, ONLY = 27984;          // a post names a user with a plain @; a post answers another with +#; a post is limited to those under a user with ;@
 // A post belongs to the connection it is limited to, whoever wrote it first: one an earlier connection to the same account
 // brought in is taken up by the next, which changes it in place and limits it to itself.
@@ -986,7 +986,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 // A task someone took (Shervin, 9 December): being given a task is a _@ line on its post, added by the member, not
                 // by the connection. When the PMS changes the task and it is written again, those lines are written with it, at
                 // its end where they were, so who has it stays as it was. They are no part of its print.
-                const given = spec.task && had && part.k === 1 ? (await run(`SELECT l.user_in FROM mench.links l WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.creator <> ALL($3::bigint[]) ORDER BY ${ledgerOrder.LEADS('l')}`, [had.post, ADMIN_USER, [c.by, ...c.kin]])).map(r => '_@' + N(r.user_in)) : [];
+                const given = spec.task && had && part.k === 1 ? (await run(`SELECT l.user_in, l.type FROM mench.links l WHERE l.post_in = $1 AND l.type = ANY($2::bigint[]) AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.creator <> ALL($3::bigint[]) ORDER BY ${ledgerOrder.LEADS('l')}`, [had.post, givenTo.TYPES(), [c.by, ...c.kin]])).map(r => (N(r.type) === givenTo.RUNS ? '_@' : givenTo.type.mark || givenTo.MARK) + N(r.user_in)) : [];
                 // the loop whose run brought it in, answered by its first post (loopLines)
                 const loops = part.k !== 1 ? [] : await loopLines(run, c, had && had.post);
                 const lineAt = text.indexOf('\n\n'), whole$ = (lineAt < 0 ? text : text.slice(0, lineAt)) + '\n@' + printField + ' ' + print + (loops.length ? '\n' + loops.join('\n') : '') + (lineAt < 0 ? '' : text.slice(lineAt)) + (given.length ? '\n' + [...new Set(given)].join('\n') : '');

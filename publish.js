@@ -316,7 +316,8 @@ const guardWith = g => { guarded = g; };
 //   check(post, parsed)                     why the new words of this post are not taken, or '' (a skill the site works by: skills.js)
 //   changed(post)                           said once a change of a post is kept
 // `trusted` (given by the server's own code alone, never by a request) says the caller has settled both already.
-let editRules = { editors: null, guard: null, check: null, changed: null };
+//   own(run, { text, author })              the words of a note with nothing in them that names its writer as its admin (given.js)
+let editRules = { editors: null, guard: null, check: null, changed: null, own: null };
 const editWith = r => { editRules = { ...editRules, ...r }; };
 
 /* ---------- publishing: one post chain, one link chain for every reference ---------- */
@@ -376,6 +377,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (form) { const pollId = await born.idOf(run, 'Poll'), [poll] = pollId ? await run(`SELECT handle FROM mench.users WHERE id = $1`, [pollId]) : []; if (poll) press = '\n@' + poll.handle; }
     if (lines.length) text = text.replace(/\s+$/, '') + press + (has ? '' : '\n@' + choice.handle) + '\n' + lines.join('\n');
   }
+  if (editRules.own && /_@/.test(text)) { const [p] = edit ? await run(`SELECT creator FROM mench.posts WHERE id = $1`, [edit]) : []; text = await editRules.own(run, { text, author: p ? Number(p.creator) : Number(as) || me.id }); }
   let parsed = await parse(run, text);
   const said = await spoken(run, text, parsed, language);                               // its language, referenced before it is written, when it is not English and names none
   if (said.added) { text = said.text; parsed = await parse(run, text); }

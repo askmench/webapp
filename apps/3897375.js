@@ -47,6 +47,7 @@
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
+const given = require('../given');      // who the work of a note is given to: =@, and _@ as until 22 December 2026
 // The files the ledger holds, in the order they were sent: a walk through a home is read in the order it was photographed,
 // and the ledger answers in an order of its own (a photo's handle is made of its hash)
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
@@ -63,7 +64,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   const ASK = { 6684: 'single', 7231: 'multi', 6683: 'text', 31794: 'number', 30350: 'date', 42915: 'url', 7637: 'file' }, REQUIRED = 28239, MENTION = 31835;
   const NAMED = 27984, ALL_OF = 43513, GRANT = 3453361;
   // the references that put a member on a post: Mention, Includes Any, Includes All, Admin User, User Include, User Notify
-  const ASSIGN = [31835, NAMED, ALL_OF, GRANT, 7545, 10573];
+  const ASSIGN = () => [31835, NAMED, ALL_OF, ...given.TYPES(), 7545, 10573];
   const ANSWERS = [REPLY, 42337, 1734047];                              // Public Reply, Community Notes, Private Reply: a task's comments
   const STATES = ['Pending', 'Working', 'Finished', 'Cancelled'];
   const MOST = 500, STEPS_MOST = 300, DEPTH = 40;
@@ -72,23 +73,25 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   const handleOf = s => String(s || '').trim().replace(/^[;:_]?@/, '');
   const may = (r, me) => !!r && (r.open || N(r.creator) === me.id || r.granted);      // open to all, written by them, or naming them
   const isOpen = at => OPEN.replace('$L', at);
-  const MARKS = ['', ';', ':', '_'];                                // the marks that put a member or a workspace on a post: @ ;@ :@ _@
-  const LIMIT_MARKS = [';', ':', '_'];                              // the ones that open a closed post to whoever they name
+  const GIVE = () => given.type.mark || given.MARK;                   // =@ (Given To), as the ledger writes it today
+  const MARKS = () => ['', ';', ':', '_', GIVE()[0]];                 // the marks that put a member or a workspace on a post: @ ;@ :@ _@ =@
+  const LIMIT_MARKS = () => [';', ':', '_', GIVE()[0]];               // the ones that open a closed post to whoever they name
   const SEAL_MARKS = [';', ':'];                                    // and the two of them that close it to everyone else
   // a line that is one reference to a user, with whatever follows it: "@DueDate 2026-12-31", ";@Name"
-  const refOf = line => { const m = /^\s*([;:_.,!+|~^*-]?)@([A-Za-z0-9_.]+)(?:[ \t]+(.*))?\s*$/.exec(line); return m ? { mark: m[1], handle: m[2].toLowerCase(), rest: (m[3] || '').trim() } : null; };
+  const refOf = line => { const m = /^\s*([;:_.,!+|=?~^*-]?)@([A-Za-z0-9_.]+)(?:[ \t]+(.*))?\s*$/.exec(line); return m ? { mark: m[1], handle: m[2].toLowerCase(), rest: (m[3] || '').trim() } : null; };
   const bareRef = line => /^\s*[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9_.]+\s*$/.test(line);      // a line that is a reference and nothing else
   // whether a text names a user anywhere, on a line of its own or among its words
-  const namedIn = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_]?@' + h.replace(/[.]/g, '[.]') + '(?![A-Za-z0-9_])', 'im').test(text);
-  const handlesIn = text => new Set([...String(text).matchAll(/(?:^|[^A-Za-z0-9_.])[;:_]?@([A-Za-z0-9_.]+)/gm)].map(m => m[1].replace(/[._]+$/, '').toLowerCase()));
+  const namedIn = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_|=]?@' + h.replace(/[.]/g, '[.]') + '(?![A-Za-z0-9_])', 'im').test(text);
+  const handlesIn = text => new Set([...String(text).matchAll(/(?:^|[^A-Za-z0-9_.])[;:_|=]?@([A-Za-z0-9_.]+)/gm)].map(m => m[1].replace(/[._]+$/, '').toLowerCase()));
   // a member: a user placed under @ActiveUsers or under another of the states of @NotificationLevel (a member who snoozed their notifications is still one)
   const MEMBER = `EXISTS (SELECT 1 FROM mench.links a WHERE a.type = ${INCLUDE} AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL
     AND (a.user_in = ${N(ACTIVE)} OR a.user_in IN (SELECT n.user_out FROM mench.links n WHERE n.user_in = ${N(NOTIFY)} AND n.type = ${INCLUDE} AND n.post_in IS NULL AND n.post_out IS NULL)))`;
   const wordsOf = h => String(h).replace(/([a-z0-9])([A-Z])/g, '$1 $2');      // a hashtag read as words: DesignHomepage → Design Homepage
 
   // the users this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
+  const k0 = { looked: false };
   async function ids() {
-    const want = ['todo', 'workspace', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'UnassignedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount'], got = await idsOf(q, want);
+    const want = ['todo', 'workspace', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'UnassignedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount', given.BORN], got = await idsOf(q, want);
     const missing = want.map(h => h.toLowerCase()).filter(h => !got[h]);
     if (missing.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [missing])) got[r.h] = Number(r.id);      // a user written by hand (Shervin made @workspace himself) is found by the handle it has today
     const k = { todo: got.todo, workspace: got.workspace, due: got.duedate, state: {} };
@@ -97,6 +100,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // the newer ones: a ledger that does not hold them yet (the registry writes them at the next start) simply goes without
     k.start = got.startafter || 0;
     k.archive = got.archivedtasks || 0;
+    // =@, who a task is given to without being made its admin (given.js), with the mark the ledger has for it today. It counts from
+    // the moment a note can write it: right after the registry made it, the kinds of link read before that are read again once.
+    const giveId = got[given.BORN.toLowerCase()] || 0; let ty = giveId ? (await pub.types(q)).byId.get(giveId) : null;
+    if (giveId && !ty && !k0.looked) { k0.looked = true; pub.forget(); ty = (await pub.types(q)).byId.get(giveId); }
+    given.type.id = ty && ty.prefix && ty.sign === '@' ? giveId : 0; given.type.mark = given.type.id ? ty.prefix + '@' : given.MARK;
     k.perStart = got.viewperstart || 0;                             // a to-do that is done again from every start (see "its steps")
     k.minFiles = got.minfilecount || 0;                             // how many files a step that asks for them needs at least (asksOf)
     k.fresh = N(ruleFrom) || got.unassignedtasks || 0;              // a task written after this user was is given only to the members it names with _@ (ruleFrom: a local check says from which post instead)
@@ -318,7 +326,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     await add(INCLUDE, { user_in: k.time.list, user_out: id });
     await add(k.time.link, { user_in: me.id, user_out: id });
     const [ws] = await run(`SELECT r.user_in FROM mench.links r WHERE r.post_in = $1 AND r.type = ANY($2::bigint[]) AND r.user_out IS NULL AND r.post_out IS NULL
-        AND EXISTS (SELECT 1 FROM mench.links g WHERE g.type = $3 AND g.user_in = $4 AND g.user_out = r.user_in AND g.post_in IS NULL AND g.post_out IS NULL) ORDER BY ${ledgerOrder.LEADS('r')} LIMIT 1`, [task.id, ASSIGN, INCLUDE, k.workspace]);
+        AND EXISTS (SELECT 1 FROM mench.links g WHERE g.type = $3 AND g.user_in = $4 AND g.user_out = r.user_in AND g.post_in IS NULL AND g.post_out IS NULL) ORDER BY ${ledgerOrder.LEADS('r')} LIMIT 1`, [task.id, ASSIGN(), INCLUDE, k.workspace]);
     if (ws) { await add(k.time.link, { user_in: N(ws.user_in), user_out: id }); chains++; }
     await add(INCLUDE, { user_in: k.time.from, user_out: id, value: start });
     if (end) { await add(INCLUDE, { user_in: k.time.to, user_out: id, value: end }); chains++; }
@@ -327,13 +335,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
   const endStretch = async (run, site, me, k, stretch, at) => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, INCLUDE, k.time.to, stretch.id, at]); return 1; };
 
-  // Who a task is given to: the members it names with _@, and nobody else. A task written before that rule (before
+  // Who a task is given to: the members it names with =@ or _@ (given.js), and nobody else. A task written before that rule (before
   // @UnassignedTasks was on the ledger) that names nobody with _@ keeps the people it named in any way, as it did.
   //   named: its references that put a user on it; folk: which of those users are members
   const givenTo = (named, postId, folk, k) => {
-    const admins = [...new Set(named.filter(x => N(x.type) === GRANT).map(x => N(x.user_in)).filter(id => folk.has(id)))];
-    const old = !k.fresh || N(postId) < k.fresh;
-    return { admins, who: admins.length || !old ? admins : [...new Set(named.map(x => N(x.user_in)).filter(id => folk.has(id)))] };
+    const by = types => [...new Set(named.filter(x => types.includes(N(x.type))).map(x => N(x.user_in)).filter(id => folk.has(id)))];
+    const admins = by([GRANT]), has = by(given.TYPES()), old = !k.fresh || N(postId) < k.fresh;      // admins: those named _@, who may also change its words
+    return { admins, who: has.length || !old ? has : [...new Set(named.map(x => N(x.user_in)).filter(id => folk.has(id)))] };
   };
   // A member's own open tasks, in SQL: `col` is a task's id, `who` the member (Shervin, 22 December 2026, 1:22 pm: "Count only
   // a member's own open tasks in the Calendar link"). The same rules as the list's: given to them (givenTo), its latest state
@@ -344,7 +352,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const named = (a, types, w) => `EXISTS (SELECT 1 FROM mench.links ${a} WHERE ${a}.post_in = ${col} AND ${a}.type = ANY('{${types.map(N).join(',')}}'::bigint[]) AND ${a}.user_in ${w} AND ${a}.user_out IS NULL AND ${a}.post_out IS NULL)`;
     const folk = `IN (SELECT mb.user_out FROM mench.links mb WHERE mb.type = ${INCLUDE} AND mb.user_in = ANY('{${(await members()).map(N).join(',')}}'::bigint[]) AND mb.user_out IS NOT NULL AND mb.post_in IS NULL AND mb.post_out IS NULL)`;
     const closed = STATES.filter(isClosed).map(s => N(k.state[s]));
-    return `(${named('ga', [GRANT], '= ' + who)} OR (${col} < ${k.fresh ? N(k.fresh) : 'NULL'} AND ${named('gb', ASSIGN, '= ' + who)} AND NOT ${named('gc', [GRANT], folk)}))
+    return `(${named('ga', given.TYPES(), '= ' + who)} OR (${col} < ${k.fresh ? N(k.fresh) : 'NULL'} AND ${named('gb', ASSIGN(), '= ' + who)} AND NOT ${named('gc', given.TYPES(), folk)}))
       AND coalesce((SELECT ts.type FROM mench.links ts WHERE ts.post_out = ${col} AND ts.post_in = ${col} AND ts.type = ANY('{${k.stateIds.map(N).join(',')}}'::bigint[]) AND ts.user_out IS NULL ORDER BY ts.id DESC LIMIT 1) <> ALL('{${closed.join(',')}}'::bigint[]), true)
       ${k.archive ? `AND NOT EXISTS (SELECT 1 FROM mench.links tr WHERE tr.type = ${N(k.archive)} AND tr.post_out = ${col} AND tr.post_in = ${col} AND tr.user_out IS NULL)` : ''}`;
   }
@@ -367,8 +375,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     return { state: s.forMe, set: !s.kept && (s.forMe || s.mine || boss), edit: !s.kept && (s.mine || s.admin || boss), give: own || !!sup, group: !own && !!sup, pick: !s.who.length && (s.circle || boss), shelve: s.forMe || s.mine || boss }; };
   // How one member stands with one task, read inside whatever is being written
   async function standing(run, me, post, k) {
-    const refs = await run(`SELECT l.type, l.user_in FROM mench.links l WHERE l.post_in = $1 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2::bigint[])`, [post.id, [...new Set([...ASSIGN, ...LIMITS])]]);
-    const named = refs.filter(r => ASSIGN.includes(N(r.type))), ids = [...new Set(named.map(r => N(r.user_in)))];
+    const refs = await run(`SELECT l.type, l.user_in FROM mench.links l WHERE l.post_in = $1 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2::bigint[])`, [post.id, [...new Set([...ASSIGN(), ...LIMITS])]]);
+    const named = refs.filter(r => ASSIGN().includes(N(r.type))), ids = [...new Set(named.map(r => N(r.user_in)))];
     const folk = new Set((await run(`SELECT user_out FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, await members(), [...ids, N(post.creator)]])).map(r => N(r.user_out)));
     // a workspace it is in, of which this member is one of the people: its maker, a member placed under it, or a follower
     const [near] = ids.length ? await run(`SELECT 1 FROM mench.users w WHERE w.id = ANY($1::bigint[])
@@ -407,7 +415,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         return m && !isNaN(Date.parse(m[1])) ? m[1] + (m[2] ? ' ' + m[2].padStart(5, '0') : '') : '';
       };
       const due = await whenOf(k.due), start = await whenOf(k.start);
-      const named = own.filter(x => ASSIGN.includes(N(x.type)));
+      const named = own.filter(x => ASSIGN().includes(N(x.type)));
       const wsRef = named.find(x => spaces.has(N(x.user_in))), ws = wsRef ? spaces.get(N(wsRef.user_in)) : null;
       // who it is given to: the members it names with _@. Nobody, and it is unassigned
       const { who, admins } = givenTo(named, r.id, people, k);
@@ -445,7 +453,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
           ${k.archive ? `OR EXISTS (SELECT 1 FROM mench.links a WHERE a.type = ${N(k.archive)} AND a.post_out = p.id AND a.post_in = p.id AND a.user_in = $2 AND a.user_out IS NULL)` : ''})      -- or a task they archived themselves
         ${k.perStart ? `AND NOT (EXISTS (SELECT 1 FROM mench.links v WHERE v.post_in = p.id AND v.user_in = ${N(k.perStart)} AND v.user_out IS NULL AND v.post_out IS NULL)
           AND EXISTS (SELECT 1 FROM mench.links n WHERE n.type = ${NEXT} AND n.post_out = p.id AND n.post_in IS NOT NULL AND n.user_in IS NULL AND n.user_out IS NULL))` : ''}
-      ORDER BY p.id DESC LIMIT ${MOST + 1}`, [k.todo, me.id, ASSIGN, theirs, LIMITS]);
+      ORDER BY p.id DESC LIMIT ${MOST + 1}`, [k.todo, me.id, ASSIGN(), theirs, LIMITS]);
     const kept = rows.slice(0, MOST).filter(r => may(r, me)), tasks = await describe(kept, me, k, spaces);
     // a task that another of these tasks leads to is a step of it: it says which, so the list can show where it belongs
     const at = new Map(kept.map((r, i) => [String(r.id), i]));
@@ -523,7 +531,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const tasks = shown.map(r => {
       const c = cards.get(String(r.id)) || {}, own = refsOf.get(String(r.id)) || [], st = states.get(String(r.id) + ':' + String(r.id));
       const valueOf = field => { const l = field ? own.find(x => N(x.user_in) === N(field)) : null; return l ? when(l.value) : ''; };
-      const { who } = givenTo(own.filter(x => ASSIGN.includes(N(x.type))), r.id, folk, k);
+      const { who } = givenTo(own.filter(x => ASSIGN().includes(N(x.type))), r.id, folk, k);
       return { id: N(r.id), hashtag: r.hashtag, title: c.title || '', text: String(c.text || ''), time: c.time || null, author: users.get(N(r.creator)) || null,
         due: valueOf(k.due), start: valueOf(k.start), firstDue: when(firstDue.get(String(r.id))), state: st ? st.state : 'Pending', closed: isClosed(st ? st.state : 'Pending'),
         stateAt: st ? st.at : null, stateBy: st ? users.get(N(st.by)) || null : null, people: who.map(id => users.get(id)).filter(Boolean), refs: [...new Set(own.map(x => N(x.user_in)))] };
@@ -875,6 +883,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   //                   open to the same people, so a task written with its steps is a tree of tasks from the start
   //   private         true: every member and workspace on a line of its own is written ;@, which limits the task to them. One
   //                   that names nobody that way is limited to its author alone (;@ and their own handle)
+  //   mine            true: given to its writer (the Me chip of the page), as a =@ line of its own
   //   under           the hashtag of a task this one is a step of: this task takes its workspace, its limits and the
   //                   people it is given to, and is added to it as a step. The people that task is given to, and its
   //                   creator, add a step to it.
@@ -903,7 +912,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const found = asked.length ? await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = ANY($1)`, [asked]) : [];
       const missing = asked.filter(h => !found.some(f => f.handle.toLowerCase() === h));
       if (missing.length) throw new Say(Sx('SayIsNotOnMench6z7s', "@{} is not on Mench", (missing[0])));
-      for (const f of found) add('_@' + f.handle);            // who it is given to: each named with _@
+      for (const f of found) add((N(f.id) === me.id ? GIVE() : '_@') + f.handle);            // who it is given to: its writer with =@, anyone else with _@ (given.js)
     }
     // its title: a line that says something, and is not only a reference or one of its dates
     if (!lines.some(l => l.trim() && !bareRef(l) && !lineFor(dueH)(l) && !lineFor(startH)(l))) throw new Say(Sx('SayGiveTheTaskATitle', "Give the task a title"));
@@ -917,7 +926,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       if (!parent) throw new Refuse(Sx('SayOnlyThePeopleATaskIsGivenToAndItsCreatorAddS0gys', "Only the people a task is given to, and its creator, add steps to it"));
       if (!(await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [parent.id, k.todo])).length) throw new Say(Sx('SayIsNotATaskItDoesNotReferenceTodo55wl', "#{} is not a task: it does not reference @todo", parent.hashtag));
       // what it takes from the task above it: its limits, the people it is given to (both lines of their own), and its workspace
-      const theirs = String(parent.text).split('\n'), limits = theirs.filter(l => { const r = refOf(l); return !!r && LIMIT_MARKS.includes(r.mark) && !r.rest; });
+      const theirs = String(parent.text).split('\n'), limits = theirs.filter(l => { const r = refOf(l); return !!r && LIMIT_MARKS().includes(r.mark) && !r.rest; });
       const said = handlesIn(lines.join('\n'));
       for (const l of [...limits, ...theirs.filter(l => { const r = refOf(l); return !!r && r.mark === '' && !r.rest && byHandle.has(r.handle); })]) if (!said.has(refOf(l).handle)) { add(l.trim()); said.add(refOf(l).handle); }
     }
@@ -925,6 +934,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     lines = lines.map(l => { const r = refOf(l); if (!r || r.mark || !r.rest) return l;
       return r.handle === dueH.toLowerCase() ? '@' + dueH + ' ' + dayOf(r.rest, 'due') : startH && r.handle === startH.toLowerCase() ? '@' + startH + ' ' + dayOf(r.rest, 'start') : l; });
     if (!handlesIn(lines.join('\n')).has(todoH.toLowerCase())) add('@' + todoH);
+    if (body.mine && !lines.some(l => { const r = refOf(l); return !!r && !r.rest && ['_', GIVE()[0]].includes(r.mark) && r.handle === me.handle.toLowerCase(); })) add(GIVE() + me.handle);
     if (body.due && !lines.some(lineFor(dueH))) add('@' + dueH + ' ' + dayOf(body.due, 'due'));
     // its workspace: any it names is one of the author's own, and when it names none it is in the one it was written in
     const said = handlesIn(lines.join('\n')), inText = [...said].filter(h => byHandle.has(h));
@@ -950,7 +960,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     let chains = done.chains;
     // A hashtag nobody had yet was started as a post of its own. Here it starts as a task of its own: in the workspace of
     // the task that names it, behind the same limits when that task is private, and given to the same people.
-    const final = text.split('\n'), limits = final.filter(l => { const r = refOf(l); return !!r && LIMIT_MARKS.includes(r.mark) && !r.rest; });
+    const final = text.split('\n'), limits = final.filter(l => { const r = refOf(l); return !!r && LIMIT_MARKS().includes(r.mark) && !r.rest; });
     const inWs = [...handlesIn(text)].find(h => byHandle.has(h)), carried = [...limits.map(l => l.trim()), ...(inWs && !limits.some(l => refOf(l).handle === inWs) ? ['@' + byHandle.get(inWs).handle] : [])];
     for (const h of done.created || []) {
       const [made] = await q(`SELECT id, hashtag FROM mench.posts WHERE lower(hashtag) = lower($1) AND creator = $2`, [h, me.id]);
@@ -1039,10 +1049,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That task no longer exists"));
     if (!may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
     const t = await pub.types(q), markOf = id => { const x = t.byId.get(id); return x && x.prefix !== null ? x.prefix + x.sign : null; };
-    const limits = await q(`SELECT l.type, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.type = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.LEADS('l')}`, [task.id, [...LIMITS, GRANT]]);
+    const limits = await q(`SELECT l.type, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.type = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.LEADS('l')}`, [task.id, [...LIMITS, ...given.TYPES()]]);
     // a task that is not private has nothing to carry. On one that is, whoever it names with _@ (the people it is given
     // to) reads the comment as they read the task: named ;@ there, because _@ would make them admins of the comment
-    const kept = !limits.some(r => LIMITS.includes(N(r.type))) ? [] : [...new Set(limits.map(r => { const mk = markOf(N(r.type) === GRANT ? NAMED : N(r.type)); return mk ? mk + r.handle : null; }).filter(Boolean))];
+    const kept = !limits.some(r => LIMITS.includes(N(r.type))) ? [] : [...new Set(limits.map(r => { const mk = markOf(given.TYPES().includes(N(r.type)) ? NAMED : N(r.type)); return mk ? mk + r.handle : null; }).filter(Boolean))];
     const text = [words, (markOf(REPLY) || '+#') + task.hashtag, ...kept].join('\n');
     await social.guard(me, text);
     const done = await pub.publish(pool, q, { site, me, text });
@@ -1160,7 +1170,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       if (body.workspace !== undefined) {
         const spaces = await workspaces(q, me, k), byHandle = new Map([...spaces.values()].map(w => [w.handle.toLowerCase(), w])), want = handleOf(body.workspace).toLowerCase(), w = byHandle.get(want);
         if (want && (!w || !(w.mine || w.member || w.follows))) throw new Say(Sx('SayIsNotATeamOfYours7fgj', "@{} is not a team of yours", handleOf(body.workspace)));
-        lines = lines.filter(l => { const r = refOf(l); return !(r && byHandle.has(r.handle) && MARKS.includes(r.mark)); });
+        lines = lines.filter(l => { const r = refOf(l); return !(r && byHandle.has(r.handle) && MARKS().includes(r.mark)); });
         const still = [...byHandle.keys()].find(h => named(lines.join('\n'), h));
         if (still && still !== want) throw new Say(Sx('SayIsNamedInTheWordsOfTheTaskItselfOpenEditToTa8x7j', "@{} is named in the words of the task itself. Open Edit to take it out", (byHandle.get(still).handle)));
         if (w && !named(lines.join('\n'), want)) lines.push(mark + w.handle);
@@ -1238,12 +1248,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       let lines = String(src.text).split('\n');
       // every line of its own that names someone it was given to, or is given to now, goes: who it is given to is written again below
       const touched = new Set([...nowH, ...asked]), gone = nowH.filter(h => !asked.includes(h));
-      lines = lines.filter(l => { const r = refOf(l); return !(r && !r.rest && MARKS.includes(r.mark) && touched.has(r.handle)); });
+      const plainly = new Set(lines.map(refOf).filter(r => r && !r.rest && r.mark === GIVE()[0]).map(r => r.handle));      // whoever had it without being its admin keeps it so
+      lines = lines.filter(l => { const r = refOf(l); return !(r && !r.rest && MARKS().includes(r.mark) && touched.has(r.handle)); });
       // someone it is no longer given to, still named in its words in a way that would keep them on it: that is for whoever edits the post
-      const words = lines.join('\n'), old = !k.fresh || N(post.id) < k.fresh, adminIn = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])_@' + h.replace(/[.]/g, '[.]') + '(?![A-Za-z0-9_])', 'i').test(text);
-      const still = gone.find(h => adminIn(words, h) || (old && !asked.length && namedIn(words, h)));
+      const words = lines.join('\n'), old = !k.fresh || N(post.id) < k.fresh, givenIn = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[_|=]@' + h.replace(/[.]/g, '[.]') + '(?![A-Za-z0-9_])', 'i').test(text);
+      const still = gone.find(h => givenIn(words, h) || (old && !asked.length && namedIn(words, h)));
       if (still) throw new Say(Sx('SayIsNamedInTheWordsOfTheTaskItselfOpenEditToTa1pa2', "@{} is named in the words of the task itself. Open Edit to take them out", still));
-      for (const f of found) if (!adminIn(lines.join('\n'), f.handle.toLowerCase())) lines.push('_@' + f.handle);
+      for (const f of found) if (!givenIn(lines.join('\n'), f.handle.toLowerCase())) lines.push((N(f.id) === N(post.creator) || plainly.has(f.handle.toLowerCase()) ? GIVE() : '_@') + f.handle);
       // a private task stays private when a line that limited it goes: to its author, who reads it anyway
       if (stand.priv && !lines.some(l => { const r = refOf(l); return !!r && SEAL_MARKS.includes(r.mark) && !r.rest; })) { const [au] = await run(`SELECT handle FROM mench.users WHERE id = $1`, [post.creator]); if (au) lines.push(';@' + au.handle); }
       const text = pub.clean(lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, ''));
@@ -1274,14 +1285,21 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!todo || !before.some(l => N(l.user_in) === todo)) return;      // not a task before this change: nothing more is read for it
     const k = await ids();
     if (!k) return;
-    const named = list => list.filter(l => l.user_in && ASSIGN.includes(N(l.type))), b = named(before), w = named(want), all = [...new Set([...b, ...w].map(l => N(l.user_in)))];
+    const named = list => list.filter(l => l.user_in && ASSIGN().includes(N(l.type))), b = named(before), w = named(want), all = [...new Set([...b, ...w].map(l => N(l.user_in)))];
     if (!all.length) return;
     const folk = new Set((await run(`SELECT user_out FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, await members(), all])).map(r => N(r.user_out)));
     const was = givenTo(b, post.id, folk, k).who, now = givenTo(w, post.id, folk, k).who;
     if ((was.length === now.length && was.every(id => now.includes(id))) || !was.length || was.includes(me.id)) return;
     throw new Say(Sx('SayOnlyThePeopleThisTaskIsGivenToChangeWhoItIsG1vtb', "Only the people this task is given to change who it is given to. Leave their lines as they are, and the rest of your change can be saved"));
   }
-  if (pub.editWith) pub.editWith({ editors: adminOf, guard: guardEdit });
+  //   And no note names its own writer as its admin (given.js): on a task that line says the work is theirs, which is what it meant.
+  async function ownWords(run, { text, author }) {
+    const k = await ids(), [u] = await run(`SELECT id, handle FROM mench.users WHERE id = $1`, [author]);
+    if (!k || !u) return text;
+    const [todo] = await run(`SELECT handle FROM mench.users WHERE id = $1`, [k.todo]), said = handlesIn(text), task = (!!todo && said.has(todo.handle.toLowerCase())) || said.has(String(k.todo));
+    return task && !given.type.id ? text : given.own(text, { handle: u.handle, id: N(u.id), task, mark: GIVE() });
+  }
+  if (pub.editWith) pub.editWith({ editors: adminOf, guard: guardEdit, own: ownWords });
 
   // Put away, and back (Shervin, 8 December): a task archived leaves TODO and DONE for a list of its own, Archived. It is
   // a link of the type @ArchivedTasks, written as a state is (from the member, at the task, in the task); taken back, voided.

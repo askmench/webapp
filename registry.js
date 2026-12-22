@@ -187,7 +187,11 @@ const USAGE = [
   { handle: 'CompletedTasks', name: 'DONE', cover: 'far fa-circle-check', by: 'Shervin', bio: 'The tasks that are done with, the latest first: Finished, and Cancelled.', under: [['tasks', 2]] },
   // Shervin, 9 December: a task is given to the members it names with _@, and to nobody else. One that names none is unassigned,
   // and listed here for the people of its workspace to take. Tasks written before this user was keep the people they named.
-  { handle: 'UnassignedTasks', name: 'Unassigned', cover: 'far fa-hand', by: 'Shervin', bio: 'The tasks nobody has taken yet. A task is given to the members it names with _@; one that names none waits here for someone in its workspace to assign it to themselves.', under: [['tasks', 4]] },
+  { handle: 'UnassignedTasks', name: 'Unassigned', cover: 'far fa-hand', by: 'Shervin', bio: 'The tasks nobody has taken yet. A task is given to the members it names with =@ or _@; one that names none waits here for someone in its workspace to assign it to themselves.', under: [['tasks', 4]] },
+  // Shervin, 22 December 2026, 1:30 pm: "Separate three things Mench mixes up: who wrote a note, who runs it, and who the work is
+  // given to" (given.js). The third has a mark of its own: a kind of link a note writes, listed where the others are.
+  { handle: 'GivenTo', name: 'Given To', cover: '=@', by: 'Shervin', bio: 'A note gives its work to a member with =@. They set its status, check its steps and track time on it, and they read it whatever its limits. They do not rewrite it.',
+    under: ['chaintype', 'Mentions', 'Legend'] },
   { handle: 'ArchivedTasks', name: 'Archived', cover: 'far fa-box-archive', by: 'Shervin', bio: 'Tasks put away: no longer in TODO or DONE. A link of this type, from the member who put the task away, at the task; taken back, it is voided.', under: [['tasks', 3], ['Views', 25]] },
   // Shervin, 18 December 2026, 11:11 am: "at the end of the list (To Do, Done, Archived, Unassigned), add another link for Calendar"
   { handle: 'TaskCalendar', name: 'Calendar', cover: 'far fa-calendar', by: 'Shervin', bio: 'Your tasks still to come on your calendar: Calendar with only the tasks that bear on you and carry a date. Its number is how many of them are not over yet.', under: [['tasks', 5]] },

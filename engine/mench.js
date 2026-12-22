@@ -57,6 +57,7 @@ const Mench = (() => {
     ['Mention', 5, '', 'Mention', 'User permissions', 'References the user. Some users turn the post into a form', 16284],
     ['LocatePost', 5, '~', 'Locate post', 'User permissions', 'Places the post at that entity', 119],
     ['AdminUser', 5, '_', 'Admin user', 'User permissions', 'Lets that user see private replies', 0],
+    ['GivenTo', 5, '=', 'Given to', 'User permissions', 'Gives that user the work of the post: they do it, and do not rewrite it', 0],
     ['BlockUser', 5, '!', 'Block user', 'User permissions', 'Blocks that user from the post', 0],
     ['ReportUser', 5, '?', 'Report user', 'User permissions', 'Flags that user', 0],
     ['IncludesAll', 5, ':', 'Includes all', 'User restrictions', 'Opens when the reader is under every user marked this way', 179],
