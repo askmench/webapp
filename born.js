@@ -57,6 +57,19 @@ async function idsOf(q, handles) {
   for (const h of want) if (known.has(h)) { out[h] = known.get(h); absent.delete(h); } else absent.add(h);
   return out;
 }
+/**
+ * The notes ever written under these hashtags, from the same index of names: whatever each is called today, and whether or
+ * not it still stands. What the site writes once asks this, so that it is never written a second time.
+ * @param {Mench.Query} q
+ * @param {string[]} tags with or without their "#"
+ * @returns {Promise<Map<string, number>>} the id of the first note of each, by the hashtag in lower case
+ */
+async function notesOf(q, tags) {
+  const want = [...new Set(tags.map(t => '#' + String(t).replace(/^#/, '').toLowerCase()))]; if (!want.length) return new Map();
+  const rows = await q(`SELECT ${LINE} AS line, min(bc.post_in) AS id FROM mench.chains bc WHERE bc.type IN (12273, ${USER}) AND ${LINE} = ANY($1::text[])
+    AND bc.type = 12273 AND bc.post_in IS NOT NULL AND bc.user_in IS NULL AND bc.user_out IS NULL AND bc.post_out IS NULL GROUP BY 1`, [want]);
+  return new Map(rows.map(r => [String(r.line).slice(1), Number(r.id)]));
+}
 /** the handles this server looked for since it started and the ledger holds no source by (Test Cases says them) */
 const lacking = () => [...absent];
 /** a handle only an administrator gives a source: every @SuperpowerOf…, since the code reads what stands under one as a
@@ -108,4 +121,4 @@ async function settle(q, { keys, apps = [] }) {
 // What was found is found again: after a merge, a user born with a handle may be another one now
 function forget() { known.clear(); }
 
-module.exports = { BORN, IS, OWN, idsOf, idOf, settle, forget, lacking, kept, heirOf, heirs };
+module.exports = { BORN, IS, OWN, idsOf, idOf, notesOf, settle, forget, lacking, kept, heirOf, heirs };

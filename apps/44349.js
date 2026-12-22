@@ -29,7 +29,7 @@ const SETTINGS = [
   ['CalendarPastEvents', 'past', [['CalendarPastGray', 'gray'], ['CalendarPastHidden', 'hidden']]],
   ['CalendarWrittenPosts', 'written', [['CalendarWrittenShown', true], ['CalendarWrittenHidden', false]]],
   ['CalendarWeekNumbers', 'weekNumbers', [['CalendarWeekNumbersHidden', false], ['CalendarWeekNumbersShown', true]]]];
-module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born }) => {
+module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpen = async () => '' }) => {
   const MARKS = [31835, 27984, 43513, 3453361];          // Mention, ;@, :@, _@: the ways a post names a member
   const DAY = /^\d{4}-\d{2}-\d{2}$/, N = Number;
   const isOpen = at => OPEN.replace('$L', at);
@@ -45,6 +45,9 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born }) => {
   // Calendar. That basically takes them to their Calendar view with all their future tasks that have been mapped on
   // Calendar, showing in the counter"): `only` 'tasks' keeps the events that are tasks, the posts that reference @todo, as
   // the calendar already marks them. The link is @TaskCalendar under @tasks; its number is this count's upcoming.
+  // And only the member's own open ones (22 December 2026, 1:22 pm: "Count only a member's own open tasks in the Calendar
+  // link ... Yes, do it"): given to them, not done, not put away, as Tasks itself says it (apps/3897375.js, mineOpen). The
+  // number and what opens behind it are one question.
   const ONLY = ['tasks'];
   const taskOf = (col, at) => `EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = ${col} AND t.user_in = ${at} AND t.user_out IS NULL AND t.post_out IS NULL)`;
   // How many events the member has: all of them, those not yet over on their day, and those that are
@@ -53,10 +56,11 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born }) => {
     only = ONLY.includes(only) ? only : '';
     const todo = only === 'tasks' ? await born.idOf(q, 'todo') : 0;
     if (only === 'tasks' && !todo) return { all: 0, upcoming: 0, past: 0 };
+    const own = todo ? await mineOpen('p.id', '$1') : '';
     // (only tasks: the dated links are kept to those of tasks before they are grouped, which is most of what it costs)
     const [c] = await q(`WITH d AS (SELECT l.post_in AS id, max(left(l.value, 10)) AS last FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in IS NOT NULL AND ${DATED}${todo ? ' AND ' + taskOf('l.post_in', '$5') : ''} GROUP BY l.post_in)
       SELECT count(*)::int AS all, count(*) FILTER (WHERE d.last >= $4)::int AS upcoming FROM d JOIN mench.posts p ON p.id = d.id
-      WHERE ${BEARS}`, [me.id, MARKS, LIMITS, dayOf(today), ...(todo ? [todo] : [])]);
+      WHERE ${BEARS}${own ? ' AND ' + own : ''}`, [me.id, MARKS, LIMITS, dayOf(today), ...(todo ? [todo] : [])]);
     return { all: c.all, upcoming: c.upcoming, past: c.all - c.upcoming };
   }
 
@@ -100,9 +104,9 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born }) => {
     show = SHOWS.includes(show) ? show : 'all'; today = dayOf(today);
     if (!DAY.test(from || '') || !DAY.test(to || '') || from > to) throw new Error('A range is two dates, the first not after the second');
     if ((new Date(to) - new Date(from)) / 86400000 > 120) throw new Error('A calendar reads at most four months at a time');
-    const todo = await born.idOf(q, 'todo');
+    const todo = await born.idOf(q, 'todo'), own = only === 'tasks' ? await mineOpen('p.id', '$1') : '';
     const plain = await q(`SELECT l.id, l.post_in, l.value, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.posts p ON p.id = l.post_in JOIN mench.users u ON u.id = l.user_in
-      WHERE ${DATED} AND left(l.value, 10) >= $4 AND left(l.value, 10) <= $5 AND ${BEARS}${only === 'tasks' ? ' AND ' + taskOf('l.post_in', '$6') : ''}`,
+      WHERE ${DATED} AND left(l.value, 10) >= $4 AND left(l.value, 10) <= $5 AND ${BEARS}${only === 'tasks' ? ' AND ' + taskOf('l.post_in', '$6') : ''}${own ? ' AND ' + own : ''}`,
       [me.id, MARKS, LIMITS, from, to, ...(only === 'tasks' ? [todo || 0] : [])]);
     // each event's last day, read over all its dates and not only those in this range: that is what says whether it is over
     const lastOf = new Map((plain.length ? await q(`SELECT l.post_in, max(left(l.value, 10)) AS last FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = ANY($1::bigint[]) AND ${DATED} GROUP BY l.post_in`, [[...new Set(plain.map(r => N(r.post_in)))]]) : []).map(r => [N(r.post_in), r.last]));

@@ -135,9 +135,7 @@ module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
   // Written once: a hashtag the ledger ever held is not written again, so a post that was edited stays as it was edited
   // and one that was removed stays removed. Nothing is written once the task itself was ever written.
   async function write(site) {
-    const ever = async tags => new Set((await q(`SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS tag FROM mench.chains c
-      WHERE c.type = $2 AND c.post_in IS NOT NULL AND c.user_in IS NULL AND c.user_out IS NULL AND c.post_out IS NULL AND c.value IS NOT NULL AND lower(substr(split_part(c.value, E'\\n', 1), 2)) = ANY($1)`, [tags.map(t => t.toLowerCase()), pub.POST])).map(r => r.tag));
-    if ((await ever([TASK])).size) return 0;
+    if ((await born.notesOf(q, [TASK])).size) return 0;
     const [by] = await q(`SELECT id, handle FROM mench.users u WHERE ${born.IS('u', "'shervin'")} OR lower(u.handle) = 'shervin' ORDER BY (${born.IS('u', "'shervin'")}) DESC, u.id LIMIT 1`);
     if (!by) return 0;
     const me = { id: N(by.id), handle: by.handle, admin: true };

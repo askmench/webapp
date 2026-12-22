@@ -56,7 +56,7 @@ const SPEC = { users: [
     [BORN.app, 'users', 5], [BORN.app, 'posts', 6], [BORN.app, 'media', 7], [BORN.app, 'Credentials', 8]] };      // 7:41 pm: Credentials, browsed and brought in from Drive as from its own app      // the three folders that are no app (7:33 pm), written as Shervin, after the apps; their order is the ledger's to change
 const N = Number;
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KIND, TITLE, isAdmin = () => false, maySheet = async () => false, created = async () => ({ users: 0, posts: 0, rows: [] }), data = async () => ({ n: 0, rows: [] }), credentials = async () => 0, START = 0, log = () => {} }) => {      // data: the files of a member's imports that are kept (apps/7663199.js)      // START: the id of @Start, which a post references to be a form
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KIND, TITLE, isAdmin = () => false, maySheet = async () => false, created = async () => ({ users: 0, posts: 0, rows: [] }), data = async () => ({ n: 0, rows: [] }), credentials = async () => 0, agreements = async () => null, START = 0, log = () => {} }) => {      // data: the files of a member's imports that are kept (apps/7663199.js)      // START: the id of @Start, which a post references to be a form
   const { Say } = pub;
   class Refuse extends Say {}
   async function write(work) {                               // one change, under the ledger's writer lock
@@ -140,6 +140,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     const formsApp = k.byKey.get('forms'), onForms = !!one && one.key === 'forms'; let ownForms = 0;
     const MYFORMS = formsApp && START ? `FROM mench.posts p WHERE ${FORM('p')} AND (p.creator = $1 OR EXISTS (SELECT 1 FROM mench.links l WHERE l.type = ${N(k.type) || 0} AND l.user_in = $1 AND l.post_in = p.id AND l.num = ${formsApp.id} AND l.user_out IS NULL AND l.post_out IS NULL))` : '';
     if (MYFORMS) { const [c] = await q(`SELECT count(*)::int AS n, count(*) FILTER (WHERE p.creator = $1)::int AS own ${MYFORMS}`, [me.id]); set('forms', c.n); ownForms = c.own; }
+    // The Agreements folder (22 December 2026): every agreement of theirs, signed or not (apps/7660434.js, folder). One they
+    // wrote is a note of theirs too, so it is counted once in the total, as a form is.
+    const agrees = k.byKey.get('agreements'), onAgrees = !!one && one.key === 'agreements', signs = agrees ? await agreements(me, { from: onAgrees ? from : 0, most: onAgrees ? most + 1 : 0 }).catch(() => null) : null;
+    if (signs) set('agreements', signs.n);
     const FILES = `FROM mench.links f JOIN mench.users u ON u.id = f.user_out WHERE f.user_in = ANY($2) AND f.type = ${INCLUDE} AND f.post_in IS NULL AND f.post_out IS NULL AND u.creator = $1`;
     const sent = N((await q(`SELECT count(DISTINCT u.id)::int AS n ${FILES}`, [me.id, kinds]))[0].n);
     // The files of what the member brought in from other AI services (apps/7663199.js; Shervin, 13 December): each import whose
@@ -154,7 +158,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
         (SELECT max(l.id) FROM mench.links l WHERE l.type = ${N(k.type) || 0} AND l.user_in = $1 AND l.post_in = p.id AND l.num = ${formsApp.id} AND l.user_out IS NULL AND l.post_out IS NULL) AS cut
         ${MYFORMS} AND ($2::bigint = 0 OR p.id < $2) ORDER BY p.id DESC LIMIT $3`, [me.id, from, most + 1]))
       .map(r => ({ id: String(r.id), kind: 'forms', app: { handle: formsApp.handle, name: formsApp.name, cover: formsApp.cover }, hashtag: r.hashtag, title: r.title || '#' + r.hashtag, at: r.at, cut: r.cut ? String(r.cut) : null })));      // cut: the member's own shortcut to it, if they opened it: that is what can be taken out
-    if (k.type && !onFiles && !onCreds && !made && !onForms) rows.push(...(await q(`SELECT l.id, l.num, p.hashtag, ${TITLE('p.body')} AS title, (SELECT time FROM mench.chains c WHERE c.id = l.id) AS at
+    if (onAgrees && signs) rows.push(...signs.rows.map(r => ({ ...r, kind: 'agreements', app: { handle: agrees.handle, name: agrees.name, cover: agrees.cover } })));
+    if (k.type && !onFiles && !onCreds && !made && !onForms && !(onAgrees && signs)) rows.push(...(await q(`SELECT l.id, l.num, p.hashtag, ${TITLE('p.body')} AS title, (SELECT time FROM mench.chains c WHERE c.id = l.id) AS at
         FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_out IS NULL AND ($3::bigint = 0 OR l.id < $3) AND ($4::bigint = 0 OR l.num = $4) AND l.num = ANY($5)
         ORDER BY l.id DESC LIMIT $6`, [k.type, me.id, from, one ? one.id : 0, k.apps.map(a => a.id), most + 1]))
       .map(r => { const a = k.byId.get(N(r.num)); return { id: String(r.id), kind: a.key, app: { handle: a.handle, name: a.name, cover: a.cover }, hashtag: r.hashtag, title: r.title || '#' + r.hashtag, at: r.at }; }));
@@ -163,7 +168,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
       .map(r => ({ id: String(r.id), kind: 'file', file: kindOf[String(r.grp)] || 'photo', handle: r.handle, name: r.name, url: /^https?:\/\/|^\//.test(r.cover) ? r.cover : '', about: r.about, at: r.at })));
     rows.sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : BigInt(b.id) < BigInt(a.id) ? -1 : 0));
     const page = rows.slice(0, most);
-    return { ok: true, tab: one ? one.key : onFiles ? 'files' : onCreds ? 'credentials' : made, tabs, total: tabs.reduce((s, t) => s + t.n, 0) - ownForms - (N(kept.n) || 0), rows: page, more: page.length && (rows.length > most || (mineToo && own.more)) ? page[page.length - 1].id : null };
+    return { ok: true, tab: one ? one.key : onFiles ? 'files' : onCreds ? 'credentials' : made, tabs, total: tabs.reduce((s, t) => s + t.n, 0) - ownForms - (signs ? signs.own : 0) - (N(kept.n) || 0), rows: page, more: page.length && (rows.length > most || (mineToo && own.more)) ? page[page.length - 1].id : null };
   }
   const total = async me => { const d = await mine(me, { n: 1 }); return d.total; };
 

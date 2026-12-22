@@ -3986,6 +3986,7 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .tmpanel .tmdue { display: flex; gap: 8px; } .tmpanel .tmdue .field { min-width: 0; }
 .tmpanel .tmws { position: static; display: block; min-width: 0; padding: 0; border: 0; box-shadow: none; background: none; }
 .tmpanel .tmws button > :last-child:not(span) { margin-left: auto; color: var(--green); }
+.tmws small{margin-left:8px;font-size:12px;color:var(--dim)}.tmws button:disabled{cursor:default;opacity:.6}
 .tmpanel .tpl small.dim { flex: none; font-size: 12px; white-space: nowrap; }
 .tmpanel .tcalb { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 body:has(#tmass:not([hidden])) .toast { bottom: 84px; }

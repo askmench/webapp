@@ -335,6 +335,19 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const old = !k.fresh || N(postId) < k.fresh;
     return { admins, who: admins.length || !old ? admins : [...new Set(named.map(x => N(x.user_in)).filter(id => folk.has(id)))] };
   };
+  // A member's own open tasks, in SQL: `col` is a task's id, `who` the member (Shervin, 22 December 2026, 1:22 pm: "Count only
+  // a member's own open tasks in the Calendar link"). The same rules as the list's: given to them (givenTo), its latest state
+  // not one of those that are done, and not put away. What asks this is the calendar, for its number and for what it shows.
+  // '' until the ledger holds what the app needs.
+  async function mineOpen(col, who) {
+    const k = await ids(); if (!k) return '';
+    const named = (a, types, w) => `EXISTS (SELECT 1 FROM mench.links ${a} WHERE ${a}.post_in = ${col} AND ${a}.type = ANY('{${types.map(N).join(',')}}'::bigint[]) AND ${a}.user_in ${w} AND ${a}.user_out IS NULL AND ${a}.post_out IS NULL)`;
+    const folk = `IN (SELECT mb.user_out FROM mench.links mb WHERE mb.type = ${INCLUDE} AND mb.user_in = ANY('{${(await members()).map(N).join(',')}}'::bigint[]) AND mb.user_out IS NOT NULL AND mb.post_in IS NULL AND mb.post_out IS NULL)`;
+    const closed = STATES.filter(isClosed).map(s => N(k.state[s]));
+    return `(${named('ga', [GRANT], '= ' + who)} OR (${col} < ${k.fresh ? N(k.fresh) : 'NULL'} AND ${named('gb', ASSIGN, '= ' + who)} AND NOT ${named('gc', [GRANT], folk)}))
+      AND coalesce((SELECT ts.type FROM mench.links ts WHERE ts.post_out = ${col} AND ts.post_in = ${col} AND ts.type = ANY('{${k.stateIds.map(N).join(',')}}'::bigint[]) AND ts.user_out IS NULL ORDER BY ts.id DESC LIMIT 1) <> ALL('{${closed.join(',')}}'::bigint[]), true)
+      ${k.archive ? `AND NOT EXISTS (SELECT 1 FROM mench.links tr WHERE tr.type = ${N(k.archive)} AND tr.post_out = ${col} AND tr.post_in = ${col} AND tr.user_out IS NULL)` : ''}`;
+  }
   // What each of these may do with a task, from how they stand with it:
   //   state   set its state, check off its steps, track time on it: the people it is given to, and nobody else
   //   set     change when it is due, when it starts, its workspace and its steps: the people it is given to, and its creator
@@ -1401,6 +1414,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
 
-  return { Refuse, STATES, list, naming, mapped, one, setState, answer, create, comment, newWorkspace, member, ownsWorkspace, edit, assign, adminOf: (me, post) => adminOf(q, me, post), addTime, removeTime, archive, duplicate, workspaceDo };
+  return { Refuse, STATES, list, mineOpen, naming, mapped, one, setState, answer, create, comment, newWorkspace, member, ownsWorkspace, edit, assign, adminOf: (me, post) => adminOf(q, me, post), addTime, removeTime, archive, duplicate, workspaceDo };
 };
 module.exports.asSent = asSent;

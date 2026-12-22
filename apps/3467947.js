@@ -16,7 +16,7 @@
 // twelve. Which agent a connection belongs to is read from the ledger too: @AgentReturns lists each agent with the
 // addresses it sends a member back to.
 'use strict';
-const { IS, idsOf } = require('../born');
+const { IS, idsOf, notesOf } = require('../born');
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const oauth = require('../oauth');
 
@@ -183,8 +183,7 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
     const g = await ground(), [by] = await q(`SELECT id, handle FROM mench.users u WHERE ${IS('u', "'shervin'")} OR lower(u.handle) = 'shervin' ORDER BY (${IS('u', "'shervin'")}) DESC, u.id LIMIT 1`);      // asked for by Shervin, so written as him
     if (!g.app || !g.partial || !g.full || !by) return 0;
     const want = posts(await ai.apps(), { app: g.app.handle, name: g.app.name, partial: g.partial.handle, full: g.full.handle }, mark);
-    const held = new Set((await q(`SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS tag FROM mench.chains c
-      WHERE c.type = $2 AND c.post_in IS NOT NULL AND c.user_in IS NULL AND c.user_out IS NULL AND c.post_out IS NULL AND c.value IS NOT NULL AND lower(substr(split_part(c.value, E'\\n', 1), 2)) = ANY($1)`, [want.map(p => p.hashtag.toLowerCase()), pub.POST])).map(r => r.tag));
+    const held = await notesOf(q, want.map(p => p.hashtag));
     // the first post is the one the others answer: without it on the ledger (it was removed) none of them is written
     if (held.has(ROOT.toLowerCase()) && !(await q(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1)`, [ROOT])).length) return 0;
     let made = 0;

@@ -18,7 +18,7 @@ module.exports = M => [
     ['delete', 'Delete', '', { cover: 'far fa-times' }]], { kind: 'actions' }),
   M('TasksSelected', 'Change the selected tasks', 'far fa-list-check',
     'What can be changed on every selected task at once.', [
-    ['due', '@DueDate'], ['people', 'Given to', '', { cover: 'far fa-user' }], ['workspace', '@workspace'],
+    ['state', '@TaskStatus'], ['due', '@DueDate'], ['people', 'Given to', '', { cover: 'far fa-user' }], ['workspace', '@workspace'],
     ['unarchive', 'Bring back', '', { cover: 'far fa-box-archive' }], ['archive', 'Archive', '', { cover: 'far fa-box-archive' }]], { kind: 'actions' }),
   'TaskDueGroups',
 ];

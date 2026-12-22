@@ -352,7 +352,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
     if (!ready(k)) return { ok: true, preparing: true };
     // which projects to offer is said by the list of the member's projects alone (who runs each, its people, how many
     // connections it has): only the one shown is read in full
-    const all = (await pms.workspaces(me)).list.filter(x => !x.personal), set = new Set((await q(`SELECT DISTINCT user_in FROM mench.links WHERE type = $1 AND post_in IS NULL AND post_out IS NULL`, [k.PayrollFrequency])).map(r => N(r.user_in)));
+    const all = (await pms.workspaces(me)).list.filter(x => !x.personal), set = new Set((await q(`SELECT DISTINCT l.user_in FROM mench.chains c JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND l.type = $1 AND l.post_in IS NULL AND l.post_out IS NULL`, [k.PayrollFrequency])).map(r => N(r.user_in)));
     const idOf = new Map(all.length ? (await q(`SELECT id, lower(handle) AS h FROM mench.users WHERE lower(handle) = ANY($1)`, [all.map(x => x.handle.toLowerCase())])).map(r => [r.h, N(r.id)]) : []);
     const isIn = w => (w.people || []).some(m => N(m.id) === me.id);
     // those whose payroll is set, that they are one of the people of or run; none such, those they run (the one whose payroll
@@ -531,7 +531,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
     const had = counted.get(me.id); if (had && now() - had.at < 120000) return had.n;
     const k = await ids(); if (!ready(k)) return null;
     // only the projects whose payroll is set are looked at, the newest set first
-    const set = new Set((await q(`SELECT DISTINCT user_in FROM mench.links WHERE type = $1 AND post_in IS NULL AND post_out IS NULL`, [k.PayrollFrequency])).map(r => N(r.user_in)));
+    const set = new Set((await q(`SELECT DISTINCT l.user_in FROM mench.chains c JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND l.type = $1 AND l.post_in IS NULL AND l.post_out IS NULL`, [k.PayrollFrequency])).map(r => N(r.user_in)));
     const keep = n => { counted.set(me.id, { at: now(), n }); return n; };
     if (!set.size) return keep(0);
     for (const x of await pms.runsWhat(me)) {

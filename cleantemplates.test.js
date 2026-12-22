@@ -91,7 +91,6 @@ const waits = [(async () => {
     const handles = { 1: 'Shervin', 10: 'todo', 11: 'ViewPerStart', 12: 'EstimatedMinutes', 13: 'FixedPayoutCAD', 14: 'CleanVancouver', 15: 'MinFileCount', 16: 'FixedPayoutUSD', 7637: 'FileUpload', 28239: 'Required', 6684: 'SingleChoice', 7231: 'MultipleChoice', 6683: 'LongText' };
     const published = [], created = [];
     const q = async (sql, args) => {
-      if (/FROM mench\.chains c/.test(sql)) return ever.filter(x => args[0].includes(x)).map(tag => ({ tag }));
       if (/= 'shervin'/.test(sql)) return [{ id: 1, handle: 'Shervin' }];
       if (/GROUP BY 1/.test(sql)) return [];
       if (/SELECT id, handle FROM mench\.users WHERE id = ANY/.test(sql)) return args[0].filter(id => handles[id]).map(id => ({ id, handle: handles[id] }));
@@ -100,7 +99,7 @@ const waits = [(async () => {
       if (/SELECT id, (hashtag, )?body, creator FROM mench\.posts WHERE lower\(hashtag\)/.test(sql)) { const r = rows[args[0].toLowerCase()]; return r ? [{ hashtag: args[0], creator: 1, ...r }] : []; }
       throw new Error('not asked for here: ' + sql.slice(0, 80));
     };
-    const born = { BORN: () => 'x', IS: () => 'x', idsOf: async () => ({ shervin: 1, todo: 10, viewperstart: 11, estimatedminutes: 12, fixedpayoutcad: 13, cleanvancouver: 14, minfilecount: 15, fixedpayoutusd: 16 }) };
+    const born = { BORN: () => 'x', IS: () => 'x', notesOf: async (q2, tags) => new Map(tags.map(x => x.toLowerCase()).filter(x => ever.includes(x)).map(x => [x, 1])), idsOf: async () => ({ shervin: 1, todo: 10, viewperstart: 11, estimatedminutes: 12, fixedpayoutcad: 13, cleanvancouver: 14, minfilecount: 15, fixedpayoutusd: 16 }) };
     const pub = { POST: 12273, named: b => b, lookup: async () => ({}), publish: async (pool, q2, o) => { published.push(o); return { id: published.length }; } };
     const tasks = { create: async (site, me, body) => { created.push(body); return { hashtag: body.hashtag }; } };
     return { w: make({ pool: {}, q, pub, tasks, born }), published, created };
