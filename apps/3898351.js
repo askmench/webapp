@@ -107,13 +107,16 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
   // The newest of them. Everything that ever concerned a member who is often named takes most of a second to gather and put in
   // order, to show sixty: the newest chains are asked first, and the whole ledger only where they do not fill the list
   // (22 December 2026). What is read is the same either way: what is older than a full list is not on it.
-  async function newest(me) {
+  async function newest(me, seen, lines) {
     const [tip] = await q(`SELECT max(id) AS id FROM mench.links`);
     for (const far of NEAR) {
       const from = N(tip && tip.id) - far; if (from <= 0) break;
       const near = await rows(me, from);
+      // full: as many rows as the whole ledger would be asked for, or as many lines as are shown (a chat is one line, and how
+      // many of its messages are new is only known from what came since the last visit)
+      if (near.length < MOST * 3 && !(lines(near).length >= MOST && (from < seen || !near.some(r => r.kind === 'message')))) continue;
       // a line of tasks nobody has taken says how many wait in all, so they are counted in full, and only where such a line is listed
-      if (near.length >= MOST * 3) return near.some(r => r.kind === 'available') ? rows(me, from, MOST, 0) : near;
+      return near.some(r => r.kind === 'available') ? rows(me, from, MOST, 0) : near;
     }
     return rows(me);
   }
@@ -121,11 +124,9 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
   async function list(site, me) {
     if (!me) return null;
     const id = await app(), seen = await lastOpen(me, id), away = await social.hidden(me);
-    let all = (await newest(me)).filter(r => !away.has(N(r.by)));
     // a chat that is talking gives one line: its newest message, with how many came since the last visit
-    const chats = new Map();
-    all = all.filter(r => { if (r.kind !== 'message') return true; const k = (r.who || []).join('+'); const c = chats.get(k); if (c) { if (N(r.id) > seen) c.more++; return false; } chats.set(k, r); r.more = 0; return true; });
-    all = all.slice(0, MOST);
+    const lines = list => { const chats = new Map(); return list.filter(r => !away.has(N(r.by))).filter(r => { if (r.kind !== 'message') return true; const k = (r.who || []).join('+'); const c = chats.get(k); if (c) { if (N(r.id) > seen) c.more++; return false; } chats.set(k, r); r.more = 0; return true; }); };
+    const all = lines(await newest(me, seen, lines)).slice(0, MOST);
     const posts = new Map((await present(await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($1::bigint[])`, [[...new Set(all.flatMap(r => [r.post, r.mine]).filter(Boolean).map(N))]]))).map(c => [N(c.id), c]));
     const people = await messageUsers([...new Set(all.flatMap(r => [N(r.by), ...(r.who || []).map(N), ...(r.ws ? [N(r.ws)] : [])]))]);
     const card = id => { const c = posts.get(N(id)); return c ? { hashtag: c.hashtag, title: c.title || '', closed: !!c.closed } : null; };
