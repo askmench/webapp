@@ -1907,6 +1907,7 @@ Shervin, 18 December 2026, 6:07 am: "I want to give them a dashboard with their 
   - **Cleans to sort out:** that day's checkouts whose clean is missing, doubled, on another day or cancelled, as Task Mapper tells them (`LOOK`), or that has nobody on it. It opens Task Mapper.
   - **Arrivals without a unit:** booked on a multi-unit, no unit given. It opens Unassign.
   - **Arrivals who still owe money:** the balance due their PMS holds, unless it says paid in full. An Airbnb guest is never counted: a PMS shows Airbnb's own payout as a balance until the stay begins, and the guest has paid Airbnb (`owesOf`, portfolio.js).
+  - **Problems to tell an owner:** the issues of a home whose owner has not been told. Today only. It opens Issues.
 - **Arriving** and **Leaving:** the earliest planned hour first, each with the guest (the reservation opens in its window), the home (in its own), the booking site, the nights and the guests. An arrival says when somebody leaves the same home first, and how the clean between them stands. A departure shows its clean (the task, its state, who is on it) and when the next guest comes that day.
 - **Its parts, days and lines** are menus on the ledger (`@TodayParts`, `@TodayDays`, `@TodayNeeds`): their names, their order and the words shown when there is nothing are changed there.
 - **Its number** in the menu: the sum of what needs somebody today. While another app is still reading, the page says so and asks again; the number is left out, never shown as 0.
@@ -1927,6 +1928,17 @@ Asked for with Today (Shervin, 18 and 22 December 2026). `/access` (`access.js`,
 - **What counts** is what Genie AI may tell a guest near their stay: the PMS's own check-in instructions, the booking's key code, and the custom fields whoever runs the team has told from three days before the stay (Genie AI, How it works). One choice serves both. A unit that says nothing has its building's.
 - **It never shows a code or an instruction,** only which are filled in (`waysBook`, portfolio.js, sends no more than that).
 - **Its number** in the menu: the guests who arrive within three days with nothing written down. None is shown while no custom field was chosen and most arrivals have nothing: the way in is then in a field nobody has pointed Genie to.
+
+### Issues
+
+Asked for with Today (Shervin, 18 and 22 December 2026). `/homeissues` (`@HomeIssues`, named Issues; `issues.js`, `page/issues.js`, `issues.menus.js`, a working name until the app's number is known) holds what went wrong in a home, from the report to the fix. It follows his rule of September 2026: his company does no repairs itself; what is reported is written down, the homeowner is told and decides how it is fixed, and it is followed until it is.
+
+- **An issue is a task:** a post with what is wrong, that references the home, the stay it was found in where one is chosen, `@HomeIssues` and `@todo`, limited to the people of the team whose connection brought the home in. So it is in Tasks too, with its comments, its photos, its people and its due date. A word of its writer's names nobody.
+- **Where it stands** is a link of the hidden type `@IssueStep` from a member to the issue, its value what they said: `stage:told`, `fixer:owner`, `payer:guest`, `cost:120.5`. The newest of each stands, and each says who said it and when. Fixed is its task finished, and dropped is its task cancelled, here or in Tasks.
+- **The stages:** Reported (the owner has not been told), Owner told, Being fixed (the owner decided who fixes it), Fixed, Dropped. Each open issue has its one next step as a button, and a message for the owner to copy. Nothing is sent to anyone.
+- **Reported ones come first,** the oldest at the top. Today counts them under what needs you.
+- **Its tabs, stages and choices** are menus on the ledger: `@IssueTabs`, `@IssueStages`, `@IssueFixers`, `@IssuePayers`, `@IssueFields`.
+- **Its number** in the menu: the issues still open.
 
 ### Reports, Owners and Finance
 

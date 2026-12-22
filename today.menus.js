@@ -16,5 +16,6 @@ module.exports = M => [
     ['guests', 'Guests waiting for a reply', 'They had the last word in the last 7 days.', { cover: 'far fa-comment' }],
     ['cleans', 'Cleans to sort out', 'Missing, doubled, due on another day, or with nobody on them.', { cover: 'far fa-broom' }],
     ['units', 'Arrivals without a unit', 'Booked on a building, and not given a unit of it yet.', { cover: 'far fa-diagram-subtask' }],
-    ['unpaid', 'Arrivals who still owe money', 'Airbnb guests are left out: they pay Airbnb.', { cover: 'far fa-credit-card' }]], { kind: 'facts', names: true, tips: true }),
+    ['unpaid', 'Arrivals who still owe money', 'Airbnb guests are left out: they pay Airbnb.', { cover: 'far fa-credit-card' }],
+    ['issues', 'Problems to tell an owner', 'Reported in a home, and the owner has not been told.', { cover: 'far fa-triangle-exclamation' }]], { kind: 'facts', names: true, tips: true }),
 ];

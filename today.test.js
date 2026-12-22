@@ -12,7 +12,7 @@ const book = { day: '2026-12-22', homes: 97, taken: 24, staying: 26, on: 0,
   arrivals: [{ h: 'A1', guest: 'Ana', listing: L('R201'), given: true, turn: true, at: '16:00' }, { h: 'A2', guest: 'Bo', listing: L('Building'), given: false, at: '20:30' }, { h: 'A3', guest: 'Cy', listing: L('R7'), given: true, owes: 997.93, cur: 'CAD', at: '16:00' }],
   departures: [{ h: 'D1', guest: 'Di', listing: L('R201'), next: '16:00' }, { h: 'D2', guest: 'Ed', listing: L('R3') }, { h: 'D3', guest: 'Flo', listing: L('R9') }] };
 const map = { ok: true, rows: [{ b: { h: 'D1' }, state: 'linked', tasks: [task('Working', ['Atousa'])] }, { b: { h: 'D2' }, state: 'linked', tasks: [task('Pending')] }, { b: { h: 'D3' }, state: 'missing', tasks: [] }] };
-const app = (o = {}) => today({ now: () => NOW, portfolio: { dayBook: async (me, q) => (app.asked = q, 'book' in o ? o.book : book) }, taskMapper: { page: async () => 'map' in o ? o.map : map }, inbox: { waiting: async () => 'waits' in o ? o.waits : 8 }, genie: { count: async () => 3 } });
+const app = (o = {}) => today({ now: () => NOW, portfolio: { dayBook: async (me, q) => (app.asked = q, 'book' in o ? o.book : book) }, taskMapper: { page: async () => 'map' in o ? o.map : map }, inbox: { waiting: async () => 'waits' in o ? o.waits : 8 }, genie: { count: async () => 3 }, issues: { untold: async () => 'broken' in o ? o.broken : 0 } });
 
 (async () => {
   await test('a clean needs a look when it is missing, doubled, moved, or has nobody on it', () => {
@@ -27,7 +27,7 @@ const app = (o = {}) => today({ now: () => NOW, portfolio: { dayBook: async (me,
   });
   await test('what needs somebody is counted once, and its sum is the number in the menu', async () => {
     const a = app(), r = await a.page({}, { id: 1 }, {});
-    assert.deepStrictEqual(r.needs, { guests: 8, cleans: 2, units: 1, unpaid: 1 });
+    assert.deepStrictEqual(r.needs, { guests: 8, cleans: 2, units: 1, unpaid: 1, issues: 0 }); assert.strictEqual((await app({ broken: 2 }).page({}, { id: 1 }, {})).total, 14);
     assert.strictEqual(r.total, 12); assert.strictEqual(await a.count({}, { id: 1 }), 12);
     assert.strictEqual(r.drafts, 3, 'answers of Genie AI\'s are said beside the guests, and not counted twice');
     assert.strictEqual(app.asked.day, '2026-12-22');

@@ -138,7 +138,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `domainform.js` the form that connects a member's own domain.
 - `homenumbers.js` the numbers of the homes, month by month: Reports, Owners and Finance, with `homenumbers.menus.js` (their
   menus) and `page/homenumbers.js` (their page). One arithmetic for the three, and for Genie Billing.
-- `today.js` Today, `pricing.js` Pricing and `access.js` Access, pages of Genie's menu, each with its `.menus.js` and its part in
+- `today.js` Today, `issues.js` Issues, `pricing.js` Pricing and `access.js` Access, pages of Genie's menu, each with its `.menus.js` and its part in
   `page/`: each one app's own, under a working name until its number on mench.com is known. Rename them then.
 
 **The page**

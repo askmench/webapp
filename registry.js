@@ -655,6 +655,12 @@ WANT.push(
   { handle: 'Access', name: 'Access', cover: 'far fa-key', by: 'Shervin',
     bio: "The guests who arrive in the coming week, each with what is written down to let them in: check-in instructions, a key code, or the fields you chose. It marks the ones with nothing, and never shows a code.",
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  // Issues (Shervin, 22 December 2026, 1:18 pm: "Build the 18 December menu as it is"): what went wrong, from the report to the fix (issues.js)
+  { handle: 'HomeIssues', name: 'Issues', cover: 'far fa-triangle-exclamation', by: 'Shervin',
+    bio: "What went wrong in a home, from the report to the fix. Write down what a guest or a cleaner found, tell the owner, say who fixes it, who pays and what it cost, and follow it until it is fixed. Each issue is a task too.",
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  { handle: 'IssueStep', name: 'Issue Step', cover: 'far fa-stairs', by: 'Shervin',
+    bio: 'What a member says of an issue of a home: a link from them to the issue, its value saying what: stage:told, fixer:owner, payer:guest or cost:120.50. The newest of each stands.', under: ['Follows', 'HiddenTransaction'] },
   // Unassign (Shervin, 16 December 2026, 1:48 am): "reservations that are explicitly assigned to the parent of multi-units,
   // which reservations should never be assigned to because they only should be assigned to the child units ... a new app
   // called Unassign ... show all the unassigned reservations currently. The loop every hour ... put them in the unassigned,
@@ -1383,6 +1389,7 @@ const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'Su
   ['HostFinance', 'TalkToGenieAI', 'Follow', 'Shervin'], ['HostFinance', 'Shervin', 'Follow', 'Shervin'],      // Finance (22 December 2026)
   ['Pricing', 'TalkToGenieAI', 'Follow', 'Shervin'], ['Pricing', 'Shervin', 'Follow', 'Shervin'],      // Pricing (22 December 2026)
   ['Access', 'TalkToGenieAI', 'Follow', 'Shervin'], ['Access', 'Shervin', 'Follow', 'Shervin'],      // Access (22 December 2026)
+  ['HomeIssues', 'TalkToGenieAI', 'Follow', 'Shervin'], ['HomeIssues', 'Shervin', 'Follow', 'Shervin'],      // Issues (22 December 2026)
   // Genie AI (16 December 2026, 1:44 am: "We need another app called Genie AI"): there too
   ['GenieAI', 'TalkToGenieAI', 'Follow', 'Shervin'], ['GenieAI', 'Shervin', 'Follow', 'Shervin'],
   // Supply Orders, and Expenses with it (16 December 2026, 12:56 am: "pin both supply orders and the expenses to the Superhost

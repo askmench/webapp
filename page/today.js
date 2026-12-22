@@ -22,7 +22,7 @@
   const tdDeparture = x => tdRow(x, tdClean(x.clean) + (x.next ? tdChip('', typeof x.next === 'string' ? Tx('SayNextGuestAt5xyv', "Next guest at {}", x.next) : Tx('SayNextGuestTheSameDay', "Next guest the same day")) : ''));
   // what needs the member, each line leading to where it is settled
   function tdNeeds(r) {
-    const go = { guests: urlOf('messages') + '?status=waiting', cleans: urlOf('taskmapper'), units: urlOf('unassign') };
+    const go = { guests: urlOf('messages') + '?status=waiting', cleans: urlOf('taskmapper'), units: urlOf('unassign'), issues: urlOf('homeissues') };
     return menuChoices('TodayNeeds').filter(e => r.needs[e.key] > 0).map(e => {
       const says = coverIcon(e.cover, 'circle') + '<b>' + n(r.needs[e.key]) + '</b><span>' + esc(e.name) + '<small>' + esc(e.about || '') + '</small></span>';
       return '<li>' + (go[e.key] ? '<a href="' + esc(go[e.key]) + '">' + says + '</a>' : '<button type="button" data-tdto="arrivals">' + says + '</button>')

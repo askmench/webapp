@@ -54,6 +54,7 @@ const KINDS = {
   genieai: 'total',         // Genie AI: its answers to guests that wait for the member to send or set aside (Shervin, 16 December 2026, 1:44 am)
   skill: 'total',           // Skills: the skills in force in the member's projects, what Genie AI answers by (Shervin, 16 December 2026, 1:44 am)
   today: 'new',             // Today: what needs the member today: guests waiting, cleans to sort out, arrivals without a unit or who still owe money (Shervin, 22 December 2026, 1:18 pm)
+  homeissues: 'total',      // Issues: the issues still open (Shervin, 22 December 2026, 1:18 pm)
   hostreports: 'total',     // Reports: this month's income beside the same point of last year, in percent (Shervin, 22 December 2026, 1:18 pm)
   pricing: 'total',         // Pricing: how much of the next 30 nights is booked in the homes Genie is on for, in percent (Shervin, 22 December 2026, 1:18 pm)
   access: 'total',          // Access: guests who arrive within three days with no way in written down (Shervin, 22 December 2026, 1:18 pm)
@@ -117,6 +118,7 @@ const MEANS = {
   genieai: () => Sx('SayAnswersOfGenieAIsThatWaitForYou1lpc', "Answers of Genie AI's that wait for you"),
   skill: () => Sx('SaySkillsInForceInYourTeams', "Skills in force in your teams"),
   today: () => Sx('SayThingsThatNeedYouTodayGuestsWaitingForAReply0csp', "Things that need you today: guests waiting for a reply, cleans to sort out, and arrivals without a unit or who still owe money"),
+  homeissues: () => Sx('SayIssuesStillOpen', "Issues still open"),
   hostreports: () => Sx('SayThisMonthsIncomeBesideWhatWasBookedByThisDay5a8v', "This month's income beside what was booked by this day last year"),
   pricing: () => Sx('SayOfTheNext30NightsOfYourHomesTheShareThatIsBo9y2f', "Of the next 30 nights of your homes, the share that is booked"),
   access: () => Sx('SayGuestsWhoArriveWithinThreeDaysWithNoWayInWri7x6n', "Guests who arrive within three days with no way in written down"),

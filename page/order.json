@@ -74,6 +74,7 @@
  "apps/7704290.page.js",
  "apps/7704294.page.js",
  "page/today.js",
+ "page/issues.js",
  "page/access.js",
  "page/pricing.js",
  "page/homenumbers.js",

@@ -5227,6 +5227,22 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .una .unapms:hover { color: var(--ink); }
 @media (max-width: 760px) { .una .unarow { grid-template-columns: 1fr 1fr; } .una .unaend { justify-content: flex-start; } .una .unaend > small { text-align: left; } }
 
+/* Issues (page/issues.js; Shervin, 22 December 2026, 1:18 pm): a card for each, its one next step as a button */
+.is .islist { border-top: 0; }
+.is .iscard { padding: 14px 16px; }
+.is .istop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.is .istop a { color: inherit; font-size: 15.5px; }
+.is .iswhere { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+.is .iswhere button { font-weight: 600; } .is .iswhere button:hover { text-decoration: underline; }
+.is .iswords { margin: 8px 0 0; font-size: 14.5px; white-space: pre-line; overflow-wrap: anywhere; }
+.is .isasks { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; max-width: 560px; margin-top: 12px; }
+.is .isasks small { display: block; margin-bottom: 3px; } .is .isasks .field { width: 100%; min-width: 0; padding: 6px 9px; font-size: 14px; }
+.is .tdsay { margin-top: 8px; }
+.is .isgo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+
+.is .issaid { color: var(--muted); font-size: 13px; }
+.is .isform { max-width: none; border-bottom: 1px solid var(--line); } .is .isform .field { max-width: 560px; }
+
 /* Reports, Owners and Finance (page/homenumbers.js; Shervin, 22 December 2026, 1:18 pm): the month, its figures, then a table */
 .nu .nuhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 14px 16px 10px; font-size: 20px; }
 .nu .nuhead b { min-width: 168px; text-align: center; font-weight: 650; }
@@ -5268,7 +5284,7 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .tdy .tdnone { margin: 0; padding: 4px 16px 0; color: var(--muted); font-size: 14px; }
 .tdy ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
 .tdy li { border-bottom: 1px solid var(--line); }
-.tdy button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tdy button:not(.btn) { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .tdy .tdneeds li { display: flex; flex-wrap: wrap; align-items: center; }
 .tdy .tdneeds li > :first-child { flex: 1 1 260px; display: grid; grid-template-columns: 20px auto minmax(0, 1fr); gap: 0 12px; align-items: center; padding: 11px 16px; color: inherit; text-decoration: none; }
 .tdy .tdneeds li > :first-child:hover { background: var(--hover); }
