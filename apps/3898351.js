@@ -109,7 +109,11 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
   // (22 December 2026). What is read is the same either way: what is older than a full list is not on it.
   async function newest(me) {
     const [tip] = await q(`SELECT max(id) AS id FROM mench.links`), from = N(tip && tip.id) - NEAR;
-    if (from > 0) { const near = await rows(me, from, MOST, 0); if (near.filter(r => N(r.id) > from).length >= MOST * 3) return near; }
+    if (from > 0) {
+      const near = await rows(me, from);
+      // a line of tasks nobody has taken says how many wait in all, so they are counted in full, and only where such a line is listed
+      if (near.length >= MOST * 3) return near.some(r => r.kind === 'available') ? rows(me, from, MOST, 0) : near;
+    }
     return rows(me);
   }
 
