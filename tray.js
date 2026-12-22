@@ -30,10 +30,7 @@ module.exports = {
     ['share-from-square', 'Share out'], ['rotate-left', 'Turn back'], ['file-arrow-down', 'File down'], ['code-fork', 'Fork'],
     ['download', 'Download'], ['badge-percent', 'Discount'], ['browser', 'Browser'], ['arrow-up', 'Up'], ['right-to-bracket', 'Enter'],
     ['tag', 'Tag']
-  ].map(([icon, name], i) => ({ handle: 'Icon' + icon.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(''), name, cover: 'far fa-' + icon, bio: 'An icon of the site: its cover is the picture drawn.', under: [['Interface', 85 + i]] })).concat([
-    // the menu of a team, in Teams (apps/5734145.page.js; Shervin, 22 December 2026, 1:28 pm). The newer of two with one number stands first
-    { handle: 'TeamMenuMoveUnder', name: 'Move under…', cover: 'far fa-arrow-turn-down-right', under: [['TaskTeamMenu', 2]], bio: 'Puts the team under another one, or at the top.' },
-    { handle: 'TeamMenuAddUnder', name: 'Add a team under it', cover: 'far fa-plus', under: [['TaskTeamMenu', 2]], bio: 'Makes a new team under this one. A name is all it needs.' }]),
+  ].map(([icon, name], i) => ({ handle: 'Icon' + icon.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(''), name, cover: 'far fa-' + icon, bio: 'An icon of the site: its cover is the picture drawn.', under: [['Interface', 85 + i]] })),
   /** @type {any[][]} */ links: [],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[] }[]} */ skills: [],

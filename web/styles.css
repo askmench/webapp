@@ -5565,7 +5565,7 @@ dialog.cxtdlg .fl small { display: block; }
 @media (max-width: 690px) { .refl li > .wsets.wsaib { grid-column: 1 / -1; } .wsaib .wsg { min-height: 32px; padding: 4px 11px; } .wsaib .wslist .wsrw { padding: 8px; } }
 .cvk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 220px); align-items: center; gap: 10px; } .cvk .field { width: 100%; }
 .cvaddr { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; } .cvaddr code { overflow-wrap: anywhere; font: 500 13.5px var(--mono); }
-.cvh { margin: 12px 0 4px; font-size: 14px; } .cvi { padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; } .cvi p { margin: 2px 0 0; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cvh { margin: 12px 0 4px; font-size: 14px; } .cvit { padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; } .cvit p {      /* (not .cvi: that is a cover drawn as a picture, everywhere) */ margin: 2px 0 0; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* AI Edit (Shervin, 18 December 2026, 3:26 am): the window from a post's dropdown. What can be asked, one press each;
    words of the member's own; then the new version, theirs to read and change before it is published as a reply. */
@@ -6079,10 +6079,10 @@ dialog.cxtdlg .fl small { display: block; }
 .wsl { list-style: none; margin: 0; padding: 0 16px; }
 .wsr { border-bottom: 1px solid var(--line); } .wsr[hidden] { display: none; }
 .wsl1 { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 1px 0 1px calc(var(--d, 0) * var(--step)); }
-.wsic { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--soft); }
-.wsic svg, .wsic i, .wsic .ic { width: 12px; height: 12px; font-size: 12px; } .wsic .cve { font-size: 14px; line-height: 1; } .wsic img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.wsic { flex: none; position: relative; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--soft); }
+.wsic svg, .wsic i, .wsic .ic { width: 12px; height: 12px; font-size: 12px; } .wsic .cve { font-size: 14px; line-height: 1; } .wsic img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 /* the picture of a team chooses it: a check takes its place under the pointer, and on every line once one is chosen */
-.wstick { position: relative; cursor: pointer; }
+.wstick { cursor: pointer; }
 .wstick input { position: absolute; inset: 0; width: 17px; height: 17px; margin: auto; accent-color: var(--blue); cursor: pointer; opacity: 0; }
 .wstick:hover input, .wstick input:checked, .wstick input:focus-visible, .wsany .wstick input { opacity: 1; }
 .wstick:hover > :not(input), .wstick input:checked ~ *, .wstick input:focus-visible ~ *, .wsany .wstick > :not(input) { opacity: 0; } .wstick:hover, .wsany .wstick { background: none; }
@@ -6124,13 +6124,13 @@ body.wscarry .toast { visibility: hidden; }
 .wsbody { padding: 2px 0 14px calc(var(--d, 0) * var(--step) + 46px); } .wsbody h3 { margin: 6px 0 8px; font-size: 14px; font-weight: 700; } .wsbody .hint { margin: 8px 0 0; } .wsbody .wsbox { height: 36px; margin: 0 0 6px; } .wsbody .wsbox input { font-size: 14px; }
 .wsp { margin: 0 0 8px; font-size: 13px; line-height: 1.4; } .wsp svg, .wsp i { width: 12px; height: 12px; font-size: 12px; vertical-align: -1px; }
 .wsask1 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; background: var(--soft); font-size: 14px; }
-.wspeople { list-style: none; margin: 0; padding: 0; } .wspeople li { display: flex; align-items: center; gap: 8px; min-height: 34px; font-size: 14px; } .wspeople .wsic { width: 22px; height: 22px; } .wspeople li > a, .wspeople li > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wspeople li > small { min-width: 0; font-size: 12.5px; }
-.wspeople .wsgrow { flex: 1; } .wspeople .btn.small { min-height: 28px; padding: 0 11px; font-size: 13px; } .wsrole { color: var(--muted); font-size: 13px; } .wspeople .linkbtn { flex: none; color: var(--muted); font-size: 13px; } .wsgone { opacity: .4; }
+.wspeople { list-style: none; margin: 0; padding: 0; } .wspeople li { display: flex; align-items: center; gap: 8px; min-height: 34px; font-size: 14px; } .wspeople .wsic { width: 22px; height: 22px; } .wspeople li > a, .wspeople li > small { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wspeople li > small { flex: 1 1 0; font-size: 12.5px; }
+.wspeople a + .wsgrow { flex: 1; } .wspeople .btn.small { flex: none; min-height: 28px; padding: 0 11px; font-size: 13px; } .wsrole { color: var(--muted); font-size: 13px; } .wspeople .linkbtn { flex: none; color: var(--muted); font-size: 13px; } .wsgone { opacity: .4; }
 .wspeople select, .wsset select { max-width: 200px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; }
 .wssets { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-top: 12px; } .wsset { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; } .wsclose { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; cursor: pointer; } .wsclose input { margin: 3px 0 0; }
 /* with a finger: taller lines, the grip always there, the menu in place of the plus and the pen */
 @media (hover: none) { .wsl1 { min-height: 42px; } .wst { line-height: 40px; } button.wsgrip { opacity: .6; width: 20px; height: 38px; margin-left: -6px; } button.wsgrip::before { left: 6px; } .wstw, button.wstw { width: 24px; height: 38px; } .wsdos { min-width: 0; } .wsdos .pmsib { opacity: 1; } .wsdos .wsdo { display: none; } .wsic { width: 26px; height: 26px; } .wstick:hover:not(:has(:checked)) > :not(input) { opacity: 1; } .wstick:hover input:not(:checked) { opacity: 0; } .wsany .wstick:hover > :not(input) { opacity: 0 !important; } .wsany .wstick:hover input { opacity: 1 !important; } }
-@media (max-width: 690px) { .ws { --step: 16px; } .wsh, .wscount > span, .wsunder { display: none; } .wscount i { display: inline-block; } .wsbody { padding-left: 0; } .wsaddr .wsbox { margin-left: calc(var(--d, 0) * var(--step) + 20px); } .wspeople li { flex-wrap: wrap; } .wspeople li > small { max-width: 40vw; } }
+@media (max-width: 690px) { .ws { --step: 16px; } .wsh, .wscount > span, .wsunder { display: none; } .wscount i { display: inline-block; } .wsbody { padding-left: 0; } .wsaddr .wsbox { margin-left: calc(var(--d, 0) * var(--step) + 20px); } .wspeople select { max-width: 128px; } }
 .wdrop .wcnt { flex: none; display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 11.5px; font-weight: 400; }
 .wdrop .wcnt svg, .wdrop .wcnt i { width: 9px; height: 9px; font-size: 9px; }
 .wdrop .wwho { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }      /* the readers of the note a reply answers, beside Same as the note */
