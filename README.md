@@ -1886,6 +1886,23 @@ Shervin, 18 December 2026, 6:07 am: "I want to give them a dashboard with their 
 - **Its parts, days and lines** are menus on the ledger (`@TodayParts`, `@TodayDays`, `@TodayNeeds`): their names, their order and the words shown when there is nothing are changed there.
 - **Its number** in the menu: the sum of what needs somebody today. While another app is still reading, the page says so and asks again; the number is left out, never shown as 0.
 
+### Pricing
+
+Asked for with Today (Shervin, 18 and 22 December 2026), in the order he gave on 9 December ("ordered by their occupancy over the next 30 days, low to high, across both connections"). `/pricing` (`pricing.js`, `page/pricing.js`, `pricing.menus.js`, a working name until the app's number is known) lists the homes Genie is on for, the least booked first. It writes nothing and changes no price.
+
+- **Booked** is counted from the bookings on the ledger: the nights of the next 30, and of the next 7, with a booking on them. **The market**, the base price, the one recommended, and the range come from the member's pricing tool as it stands (the reading behind Occupancy in Connectors, kept ten minutes, never written). A building priced as one is one line for its homes.
+- **What needs a look** (`@PricingFlags`): booked at least 10 points less than the market over the next 30 nights; a base price more than 10% away from the one recommended; prices the tool stopped sending, or has not for 2 days; no pricing tool at all.
+- **With no pricing tool,** or one that does not answer, the homes and their nights still show, and the page says the tool was not read.
+- **Its number** in the menu: how much of the next 30 nights is booked, in percent.
+
+### Access
+
+Asked for with Today (Shervin, 18 and 22 December 2026). `/access` (`access.js`, `page/access.js`, `access.menus.js`, a working name until the app's number is known) lists the guests who arrive in the coming week, day by day, each with what is written down to let them in, and marks the ones with nothing. It writes nothing.
+
+- **What counts** is what Genie AI may tell a guest near their stay: the PMS's own check-in instructions, the booking's key code, and the custom fields whoever runs the team has told from three days before the stay (Genie AI, How it works). One choice serves both. A unit that says nothing has its building's.
+- **It never shows a code or an instruction,** only which are filled in (`waysBook`, portfolio.js, sends no more than that).
+- **Its number** in the menu: the guests who arrive within three days with nothing written down. None is shown while no custom field was chosen and most arrivals have nothing: the way in is then in a field nobody has pointed Genie to.
+
 ### Reports, Owners and Finance
 
 Asked for with Today (Shervin, 18 and 22 December 2026). Three pages of Genie's menu on one reading (`stayBook`, portfolio.js) and one arithmetic (`homenumbers.js`, `homenumbers.menus.js`, `page/homenumbers.js`), the arithmetic of Genie Billing, so no two pages say different numbers. A month at a time, the one before and the one after a press away. They write nothing.

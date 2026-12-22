@@ -49,5 +49,5 @@
     const at = s => e.target.closest && e.target.closest(s), day = at('[data-tdday]'), to = at('[data-tdto]');
     if (day) { e.preventDefault(); td.day = day.dataset.tdday; td.tries = 0; render(); }
     else if (to) { const part = $('td-' + to.dataset.tdto); if (part) part.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-    else if (at('[data-tdgenie]')) ga.tab = 'waiting';        // Genie AI opens on the answers that wait
+    else if (at('[data-tdgenie]')) ga.tab = at('[data-tdgenie]').dataset.tdgenie || 'waiting';        // Genie AI opens on the answers that wait, or on what the link says
   }, true);

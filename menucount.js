@@ -55,6 +55,8 @@ const KINDS = {
   skill: 'total',           // Skills: the skills in force in the member's projects, what Genie AI answers by (Shervin, 16 December 2026, 1:44 am)
   today: 'new',             // Today: what needs the member today: guests waiting, cleans to sort out, arrivals without a unit or who still owe money (Shervin, 22 December 2026, 1:18 pm)
   hostreports: 'total',     // Reports: this month's income beside the same point of last year, in percent (Shervin, 22 December 2026, 1:18 pm)
+  pricing: 'total',         // Pricing: how much of the next 30 nights is booked in the homes Genie is on for, in percent (Shervin, 22 December 2026, 1:18 pm)
+  access: 'total',          // Access: guests who arrive within three days with no way in written down (Shervin, 22 December 2026, 1:18 pm)
   owners: 'total',          // Owners: the owners of the homes Genie is on for (Shervin, 22 December 2026, 1:18 pm)
   hostfinance: null,        // Finance: no number yet: payouts are not matched, since no bank is connected (Shervin, 22 December 2026, 1:18 pm)
   unassign: 'total',        // Unassign: the reservations parked on a multi-unit the member reads (Shervin, 16 December 2026, 1:48 am)
@@ -116,6 +118,8 @@ const MEANS = {
   skill: () => Sx('SaySkillsInForceInYourTeams', "Skills in force in your teams"),
   today: () => Sx('SayThingsThatNeedYouTodayGuestsWaitingForAReply0csp', "Things that need you today: guests waiting for a reply, cleans to sort out, and arrivals without a unit or who still owe money"),
   hostreports: () => Sx('SayThisMonthsIncomeBesideWhatWasBookedByThisDay5a8v', "This month's income beside what was booked by this day last year"),
+  pricing: () => Sx('SayOfTheNext30NightsOfYourHomesTheShareThatIsBo9y2f', "Of the next 30 nights of your homes, the share that is booked"),
+  access: () => Sx('SayGuestsWhoArriveWithinThreeDaysWithNoWayInWri7x6n', "Guests who arrive within three days with no way in written down"),
   owners: () => Sx('SayOwnersOfTheHomesGenieIsOnFor3p6e', "Owners of the homes Genie is on for"),
   unassign: () => Sx('SayReservationsParkedOnAMultiUnitWaitingForAUni2vpt', "Reservations parked on a multi-unit, waiting for a unit"),
   payroll: () => Sx('SayPeopleInYourPayroll', "People in your payroll"),

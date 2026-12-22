@@ -544,9 +544,10 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     }
     return { f, o: opts };
   }
-  // the same for several objects at once: Map(object id → { field: value })
-  async function valuesOf(st, objs, fields) {
-    const E = await engine.ids(), ids = new Map(fields.map(k => [N(E.field.get(k)), k]).filter(x => x[0])), of = new Map(objs.map(o => [o.id, o])), out = new Map(), from = new Map();
+  // the same for several objects at once: Map(object id → { field: value }). `users`: users of the ledger read as fields too (a PMS's
+  // custom fields), kept under '@' and their number
+  async function valuesOf(st, objs, fields, users = []) {
+    const E = await engine.ids(), ids = new Map([...fields.map(k => [N(E.field.get(k)), k]), ...users.map(id => [N(id), '@' + N(id)])].filter(x => x[0])), of = new Map(objs.map(o => [o.id, o])), out = new Map(), from = new Map();
     if (!ids.size || !of.size) return out;
     for (const l of await q(`SELECT l.user_in, l.user_out, l.creator, l.value FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`,
       [[...of.keys()], [...ids.keys()], st.keepers, INCLUDE])) {
@@ -700,7 +701,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   /* The homes Genie is on for and every stay booked in them, with what each earned before taxes: what Reports, Owners and Finance add
      up (homenumbers.js; Shervin, 22 December 2026, 1:18 pm). A home is a listing that is booked by itself: a multi-unit is none, its
      units are; a stay parked on a multi-unit is kept under it. A unit that names no owner has its multi-unit's. { none }, null while
-     still being read, or { homes: [{ id, h, t, parent, owners: [{ h, name }], made, cur, on, multi }],
+     still being read, or { homes: [{ id, h, t, parent, ph: its handle, owners: [{ h, name }], made, cur, on, multi }],
      stays: [{ at: home id, h, code, guest, in, out, gross, tax, clean, ch, cur, booked }] } */
   async function stayBook(me, wait = 8000) {
     const named = v => String(v || '').replace(/[\s,;:(/|-]*\S+@\S+.*$/s, '').trim();      // a name up to an email address typed into it: what follows one may be a password
@@ -711,7 +712,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     for (const o of all) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) above.add(p.id); }
     const ownersOf = o => o.rel.map(id => st.objs.get(id)).filter(x => x && x.kind === 'HomeOwners').map(x => ({ h: x.handle, name: named(x.f.FullName) || named(x.f.BusinessName) || '@' + x.handle }));
     const home = o => { if (!homes.has(o.id)) { const p = parentOf(st, o), own = ownersOf(o);
-      homes.set(o.id, { id: o.id, h: o.handle, t: titleOf(o), parent: p ? titleOf(p) : '', owners: own.length || !p ? own : ownersOf(p), made: day(o.f.CreatedAt), cur: o.f.Currency || (p && p.f.Currency) || '', on: yes(o.f.Active) !== false, multi: above.has(o.id) || undefined }); } return homes.get(o.id); };
+      homes.set(o.id, { id: o.id, h: o.handle, t: titleOf(o), parent: p ? titleOf(p) : '', ph: p ? p.handle : '', owners: own.length || !p ? own : ownersOf(p), made: day(o.f.CreatedAt), cur: o.f.Currency || (p && p.f.Currency) || '', on: yes(o.f.Active) !== false, multi: above.has(o.id) || undefined }); } return homes.get(o.id); };
     for (const o of all) if (o.kind === 'Listings' && live(o.id) && !above.has(o.id) && yes(o.f.Active) !== false) home(o);
     let work = 0;
     for (const o of all) {
@@ -723,6 +724,33 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       if (++work % 2000 === 0) await breathe();
     }
     return { homes: [...homes.values()], stays };
+  }
+  /* Every guest who arrives in the coming days, and what is there to let them in: for Access (access.js; Shervin, 22 December 2026,
+     1:18 pm). What counts is what Genie AI may tell a guest near their stay (genieTold): the check-in instructions of the PMS, the
+     key code of the booking, and the custom fields told `near` the stay, each [{ id, name, of }]. A unit that says nothing of one
+     has its multi-unit's. Only which of them are filled in is said, never a word of what they hold. null while still being read, or
+     { from, to, arrivals: [{ h, guest, code, ch, nights, in, at, listing, given, ways: [name] }] } */
+  async function waysBook(me, { days = 7, near = [], names = {}, wait = 8000 } = {}) {
+    const { st } = await begin(me);
+    if (!st) return { none: true };
+    if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
+    const on = await genieOf(st), live = liveOf(st, on), from = vancouverDay(), to = new Date(Date.parse(from + 'T00:00:00Z') + days * 864e5).toISOString().slice(0, 10), soon = [], places = new Map(), above = new Set(), stays = new Set();
+    for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) above.add(p.id); }
+    for (const o of [...st.objs.values()].filter(o => o.kind === 'Reservations').sort((x, y) => String(x.f.CheckInDate).localeCompare(String(y.f.CheckInDate)))) {
+      if (!o.rel.some(live) || !CONFIRMED.has(low((o.o.ReservationStatus || [])[0]))) continue;
+      const a = day(o.f.CheckInDate), z = day(o.f.CheckOutDate); if (!a || z < from || a > to) continue;
+      const b = bookingRow(st, o, on), l = b.listing && o.rel.map(id => st.objs.get(id)).find(x => x && x.handle === b.listing.h); if (!l) continue;
+      if (b.gh) stays.add([b.gh, l.id, z].join(' '));                       // one who stays on with a new booking is inside already
+      if (a < from || stays.has([b.gh, l.id, a].join(' '))) continue;
+      const p = parentOf(st, l); for (const x of [l, p]) if (x) places.set(x.id, x);
+      soon.push({ o, b, l, p });
+    }
+    const of = k => near.filter(f => f.of === k).map(f => f.id), [bv, lv] = await Promise.all([valuesOf(st, soon.map(x => x.o), ['KeyCode', 'PlannedArrival'], of('Reservations')), valuesOf(st, [...places.values()], ['CheckInInstructions'], of('Listings'))]);
+    const arrivals = soon.map(({ o, b, l, p }) => { const f = bv.get(o.id) || {}, place = { ...(p ? lv.get(p.id) : {}), ...lv.get(l.id) }, has = v => !!String(v || '').trim();
+      const ways = [...(has(place.CheckInInstructions) ? [names.instructions] : []), ...(has(f.KeyCode) ? [names.code] : []), ...near.filter(x => has((x.of === 'Listings' ? place : f)['@' + N(x.id)])).map(x => x.name)];
+      return { h: b.h, guest: b.guest || b.code, ch: b.ch, nights: b.nights, in: b.in, at: ((/(\d{1,2}:\d{2})/.exec(String(f.PlannedArrival || '')) || [])[1] || '').padStart(5, '0').replace(/^00000$/, ''), listing: b.listing, given: !above.has(l.id), ways }; })
+      .sort((x, y) => x.in.localeCompare(y.in) || (x.at || '99').localeCompare(y.at || '99') || x.listing.t.localeCompare(y.listing.t, undefined, { numeric: true }));
+    return { from, to, arrivals };
   }
   /* Task Mapper (Shervin, 15 December 2026, 7:39 am: "map all the tasks of the checkout cleaning jobs of all the reservations
      that have been imported by PMS connections that have Genie activated"; apps/7691979.js): every listing Genie is on for,
@@ -2018,7 +2046,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieStays, stayOfPhone, dayBook, stayBook, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieStays, stayOfPhone, dayBook, stayBook, waysBook, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;
 module.exports.owesOf = owesOf;
