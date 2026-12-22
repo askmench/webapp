@@ -4,7 +4,7 @@ const make = require('./readers'), given = require('./given');
 const { linesOf } = make;
 
 const ANY = 27984, ALL = 43513, NOTE = 44161, RUNS = given.RUNS, LIMITS = [ALL, ANY, NOTE];
-const MARKS = { [ANY]: ';@', [ALL]: ':@', [NOTE]: ':#', 31834: '+#' }, mark = id => MARKS[id] || '';
+const MARKS = { [ANY]: ';@', [ALL]: ':@', [NOTE]: ':#', 31834: '+#', 31835: '@' }, mark = id => MARKS[id] || '';
 const me = { id: 1, handle: 'Shervin', name: 'Shervin' };
 const row = (type, handle, more = {}) => ({ type, value: null, user_in: 9, handle, name: '', hashtag: null, ...more });
 const lines = (rows, more = {}) => linesOf(rows, { limits: LIMITS, mark, me, ...more }).map(x => x.line);
@@ -76,6 +76,11 @@ test('a choice, and a note a new hashtag starts, are read by whoever reads the n
 test('a program that changes a note and leaves out who reads it does not open it', async () => {
   assert.deepStrictEqual(await door({ rows: [row(ANY, 'Superhost'), row(NOTE, null, { hashtag: 'Plan', value: 'x' })] }).still(50, 'New words'), [';@Superhost', ':#Plan x']);
   assert.deepStrictEqual(await door({ limited: true, rows: [row(ANY, 'Superhost')] }).still(50, 'New words\n;@Ana'), [], 'one that names its readers says who they are');
+  // that it goes no further than its team is no limit by itself: without it, the note would be read by the teams under it from then on
+  const only = [row(ANY, 'Superhost'), row(31835, 'OnlyThisTeam', { user_in: 70 })];
+  assert.deepStrictEqual(await door({ rows: only }).still(50, 'New words'), [';@Superhost', '@OnlyThisTeam']);
+  assert.deepStrictEqual(await door({ rows: only, refs: [says(31835, '@', 'OnlyThisTeam', { id: 70 })] }).still(50, 'New words\n@OnlyThisTeam'), [';@Superhost'], 'said once');
+  assert.deepStrictEqual(await door({ rows: only.slice(1) }).still(50, 'New words'), [], 'an open note stays open');
 });
 test('a note names no note that is not open to its writer, by its hashtag or by its number', async () => {
   const seen = [], social = rows => require('./social')({ pool: null, q: async (sql, args) => { seen.push({ sql, args }); return rows; }, pub: { Say: class extends Error {} }, LIMITS, OPEN: 'OPEN($L)', GRANTED: (a, w) => 'GRANTED(' + a + ',' + w + ')' });

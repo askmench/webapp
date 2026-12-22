@@ -85,12 +85,14 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin = me => !
     const lines = linesOf(kept, { limits: LIMITS, mark: markOf(t), me, writer: writer || null }).map(x => x.line), stop = lines.length ? teams.stopOf(rows) : '';
     return stop ? [...lines, stop] : lines;
   }
-  /** The limits a note has and this text leaves out: what a program that changes it did not say. Nothing where the text names a reader of its own. */
+  /** The limits a note has and this text leaves out: what a program that changes it did not say, and that the note goes no
+      further than its team, where it says so itself. Nothing where the text names a reader of its own. */
   async function still(id, text, run = q) {
     const parsed = await pub.parse(run, String(text || '')); if (pub.isLimited(parsed)) return [];
-    const t = await pub.types(run), rows = await run(`SELECT l.type, l.value, u.handle, b.hashtag FROM mench.links l LEFT JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.posts b ON b.id = l.post_out
-      WHERE l.post_in = $1 AND l.type = ANY($2::bigint[]) AND l.user_out IS NULL AND num_nonnulls(l.user_in, l.post_out) = 1 ORDER BY ${ledgerOrder.LEADS('l')}`, [id, LIMITS]);
-    return rows.map(r => markOf(t)(N(r.type)) + (r.handle || r.hashtag) + said(r.value));
+    const limit = r => LIMITS.includes(N(r.type)), { ids } = teams.held(), says = r => (parsed.refs || []).some(x => x.node && N(x.node.id) === N(r.user_in));
+    const t = await pub.types(run), rows = await run(`SELECT l.type, l.value, l.user_in, u.handle, b.hashtag FROM mench.links l LEFT JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.posts b ON b.id = l.post_out
+      WHERE l.post_in = $1 AND (l.type = ANY($2::bigint[]) OR l.user_in = ANY($3::bigint[])) AND l.user_out IS NULL AND num_nonnulls(l.user_in, l.post_out) = 1 ORDER BY ${ledgerOrder.LEADS('l')}`, [id, LIMITS, [ids.onlythisteam, ids.onlywhorunstheteam].map(N).filter(Boolean)]);
+    return !rows.some(limit) ? [] : rows.filter(r => limit(r) || !says(r)).map(r => markOf(t)(N(r.type)) + (r.handle || r.hashtag) + said(r.value));
   }
   /** What this text of a member's still has to say of who reads it, as it is published: nothing where it names its readers
       (but that it goes no further than its team, where the note it answers does not), where it answers no note, and where
