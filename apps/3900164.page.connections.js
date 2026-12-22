@@ -430,7 +430,7 @@
     if (r && r.leaves && r.leaves.length) {      // a team it leaves is asked about before anything is written: who can no longer read it, and what else stops
       const from = r.leaves.map(t => t.name).join(', '), left = r.lost - r.names.length;
       const who = whoList([...r.names, ...(!left ? [] : !r.names.length ? [left === 1 ? Tx('Say1Person17jk', "1 person") : Tx('SayPeople4zq0', "{} people", n(left))] : [left === 1 ? Tx('Say1Other8u7v', "1 other") : Tx('SayOthers21qn', "{} others", n(left))])]);
-      if (!(await sure(Tx('SayTakeOutOf6zo0', "Take {} out of {}?", name, from), Tx('SayTakeItOut', "Take it out"), [r.lost ? Tx('SayCanNoLongerReadWhatItBringsIn6ikf', "{} can no longer read what it brings in.", who) : Tx('SayWhoeverReadsWhatItBringsInStillWill1c6c', "Whoever reads what it brings in still will."), r.platform ? Tx('SayEverySiteUsesItNowAndStops4qk2', "Every site uses it now, and stops.") : '', Tx('SayWhatItBroughtInStaysOnTheLedger15zg', "What it brought in stays on the ledger.")].filter(Boolean).join(' ')))) { go.disabled = false; return; }
+      if (!(await sure(Tx('SayTakeOutOf6zo0', "Take {} out of {}?", name, from), Tx('SayTakeItOut', "Take it out"), [r.lost ? Tx('SayCanNoLongerReadWhatItBringsIn6ikf', "{} can no longer read what it brings in.", who) : Tx('SayWhoeverReadsWhatItBringsInStillWill1c6c', "Whoever reads what it brings in still will."), r.platform ? Tx('SayEverySiteUsesItNowThatStops8he9', "Every site uses it now. That stops.") : '', Tx('SayWhatItBroughtInStaysOnTheLedger15zg', "What it brought in stays on the ledger.")].filter(Boolean).join(' ')))) { go.disabled = false; return; }
       r = await send(teams, { confirmed: true });
     }
     go.disabled = false;
