@@ -619,6 +619,10 @@ WANT.push(
   { handle: 'Expenses', name: 'Expenses', cover: 'far fa-receipt', by: 'Shervin',
     bio: 'Log an expense: the amount, in your project\'s currency, the property it was for among the listings Genie is on for, a title and a photo of the receipt. Each one is a post your project reads, and Payroll pays it back with the period it was written in.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  // Domains (Shervin, 22 December 2026, 1:30 pm): "Take Connect Your Domain from a list of questions to a live website, with
+  // nobody in between". It is placed among the apps by the start that brings its page (JOIN, below).
+  { handle: 'Domains', name: 'Domains', cover: 'far fa-globe', by: 'Shervin',
+    bio: 'Your own website on Mench, under your own domain. Type the domain, see the site as you name it, add the records it shows you, and it goes live by itself. Move it to another domain or close it here too.' },
   // Supply Orders (Shervin, 16 December 2026, 12:56 am): "a new @SupplyOrders app where it also maps to a post tree for Supply
   // Orders that starts off by collecting the property from the list of Genie active properties. Then it gives two options
   // for the order delivery: either today or upon the next checkout." The tree is #SupplyOrderForm (apps/<its id>.js)
