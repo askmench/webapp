@@ -124,7 +124,7 @@
   const proj = { at: 0, list: null, read: null };
   const projData = () => {
     if (proj.list && Date.now() - proj.at < 300000) return Promise.resolve(proj.list);
-    if (!proj.read) proj.read = get('/api/workspaces').then(r => { proj.read = null; if (r && Array.isArray(r.list)) { proj.list = r.list.filter(w => !w.personal && w.handle); proj.at = Date.now(); } return proj.list; }, () => { proj.read = null; return proj.list; });
+    if (!proj.read) proj.read = get('/api/teams').then(r => { proj.read = null; if (r && Array.isArray(r.list)) { proj.list = r.list.filter(w => !w.personal && w.handle); proj.at = Date.now(); } return proj.list; }, () => { proj.read = null; return proj.list; });
     return proj.list ? Promise.resolve(proj.list) : proj.read;      // an older list is shown at once, and read afresh behind it
   };
   // One project (17 December 2026, 1:51 pm: "they get to only select one if they want"): pressed, it is referenced on a line

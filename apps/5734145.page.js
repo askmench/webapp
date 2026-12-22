@@ -65,7 +65,7 @@
     // taking someone out is asked once more
     if (!(await sure(Tx('SayTakeOutOf6zo0', "Take {} out of {}?", btn.dataset.name, btn.dataset.wname), Tx('SayTakeThemOut', "Take them out"), rm ? Tx('SayTheyStopSeeingWhatItsConnectionsBringInAndLe9oep', "They stop seeing what its connections bring in, and leave its payroll.") : Tx('SayTheyLeaveThisTeamAndItsPayrollTheirConnectio0hrt', "They leave this team and its payroll. Their connection stays shared.")))) return;
     btn.disabled = true;
-    const r = await post('/api/workspaces', rm ? { do: 'remove', workspace: btn.dataset.ws, member: btn.dataset.wsremove, confirmed: true } : { do: 'team', workspace: btn.dataset.ws, person: btn.dataset.wsteam, on: false, confirmed: true }).catch(() => null);
+    const r = await post('/api/teams', rm ? { do: 'remove', workspace: btn.dataset.ws, member: btn.dataset.wsremove, confirmed: true } : { do: 'team', workspace: btn.dataset.ws, person: btn.dataset.wsteam, on: false, confirmed: true }).catch(() => null);
     if (!r || !r.ok) { btn.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
     toast(Tx('SayTakenOut', "Taken out")); wsSeen = null; render();
   });
@@ -75,7 +75,7 @@
     if (!el || (add && !add.value)) return;
     el.disabled = true;
     const body = set ? { do: 'settings', workspace: set.dataset.ws, [set.dataset.wssetting]: set.value } : role ? { do: 'role', workspace: role.dataset.ws, member: role.dataset.wsrole, role: role.value } : { do: 'team', workspace: add.dataset.wsteamadd, person: add.value, on: true };
-    const r = await post('/api/workspaces', body).catch(() => null);
+    const r = await post('/api/teams', body).catch(() => null);
     if (!r || !r.ok) { el.disabled = false; toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return render(); }
     toast(set ? Tx('SaySaved', "Saved") : role ? Tx('SayRoleChanged', "Role changed") : Tx('SayAdded', "Added")); wsSeen = null; render();
   });
@@ -84,7 +84,7 @@
     e.preventDefault(); const b = f.querySelector('button'); b.disabled = true;
     const v = f.elements.member.value.trim(), low = v.replace(/^@/, '').toLowerCase(), others = wsOthers.get(String(f.dataset.wsadd).toLowerCase()) || [];
     const t = others.find(x => x.handle.toLowerCase() === low || v.toLowerCase().endsWith(' @' + x.handle.toLowerCase())) || others.find(x => x.name.toLowerCase() === v.toLowerCase());
-    const r = await post('/api/workspaces', t ? { do: 'team', workspace: f.dataset.wsadd, person: t.handle, on: true } : { do: 'add', workspace: f.dataset.wsadd, member: v, role: 'member' }).catch(() => null);
+    const r = await post('/api/teams', t ? { do: 'team', workspace: f.dataset.wsadd, person: t.handle, on: true } : { do: 'add', workspace: f.dataset.wsadd, member: v, role: 'member' }).catch(() => null);
     if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
     toast(Tx('SayAdded', "Added")); wsSeen = null; render();
   });
@@ -98,13 +98,13 @@
   views.workspaces = async () => {
     document.title = W('Workspaces') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    const r = await get('/api/workspaces' + (ws.find ? '?find=' + encodeURIComponent(ws.find) : ''));
+    const r = await get('/api/teams' + (ws.find ? '?find=' + encodeURIComponent(ws.find) : ''));
     if (!r || !r.ok) return appHead('Workspaces') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
     wsSeen = r;
     if (ws.open && !r.list.some(w => w.id === ws.open)) ws.open = 0;
     if (ws.add && !r.list.some(w => w.id === ws.add && w.runs)) ws.add = 0;
     const openW = ws.open ? teamsBy(ws.open) : null;
-    const opened = openW ? await get('/api/workspaces/project?project=' + encodeURIComponent(openW.handle)).catch(() => null) : null;
+    const opened = openW ? await get('/api/teams/project?project=' + encodeURIComponent(openW.handle)).catch(() => null) : null;
     const who = u => '<a href="/@' + esc(u.handle) + '">' + esc(u.name) + '</a>';
     const hid = w => { for (let x = teamsBy(w.under); x; x = teamsBy(x.under)) if (ws.shut.has(x.id)) return true; return false; };      // folded away with a team above it
     const say = here => Hx('SayNewTeamUnderOrHandle3fl4', "New team under {}, or @handle", esc(here.name));
@@ -156,7 +156,7 @@
   const teamsSaid = r => toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
   // A team put under another, or at the top (`to` null)
   async function teamsMove(w, to) {
-    const r = await post('/api/workspaces', { do: 'move', workspace: w.handle, under: to ? to.handle : '' }).catch(() => null);
+    const r = await post('/api/teams', { do: 'move', workspace: w.handle, under: to ? to.handle : '' }).catch(() => null);
     if (!r || !r.ok) return teamsSaid(r);
     if (to) ws.shut.delete(to.id);
     toast(to ? Tx('SayIsUnder1xqf', "{} is under {}", w.name, to.name) : Tx('SayIsAtTheTop0bz6', "{} is at the top", w.name)); return teamsAgain();
@@ -178,7 +178,7 @@
     btn.disabled = true;
     const body = join ? { do: 'join', workspace: join.dataset.wsjoin } : letin ? { do: 'letin', workspace: letin.dataset.wsletin, member: letin.dataset.member }
       : { do: 'decline', workspace: decline.dataset.wsdecline, member: decline.dataset.member, confirmed: true };
-    const r = await post('/api/workspaces', body).catch(() => null);
+    const r = await post('/api/teams', body).catch(() => null);
     if (!r || !r.ok) { btn.disabled = false; return teamsSaid(r); }
     toast(join ? Tx('SayAskedToJoin', "Asked to join") : letin ? Tx('SayLetIn', "Let in") : Tx('SayDeclined', "Declined"));
     teamsAgain();
@@ -195,7 +195,7 @@
     const ghost = document.createElement('li'); ghost.className = 'wsr wsghost'; ghost.style.setProperty('--d', under ? (f.closest('li').style.getPropertyValue('--d') || 1) : 0);
     ghost.innerHTML = '<div class="wsl1"><span class="wsgrip"></span><span class="wstw"></span><span class="wsic">' + icon('building') + '</span><span class="wst"><b>' + esc(typed) + '</b></span></div>';
     const list = document.querySelector('.wstree'); if (under) f.closest('li').before(ghost); else if (list) list.appendChild(ghost);
-    const send = more => post('/api/workspaces', ref ? { do: 'adopt', user: typed, under, ...more } : { do: 'new', name: typed, under }).catch(() => null);
+    const send = more => post('/api/teams', ref ? { do: 'adopt', user: typed, under, ...more } : { do: 'new', name: typed, under }).catch(() => null);
     let r = await send({});
     if (r && r.ask) { if (await sure(Tx('SayMakeATeam6sux', "Make {} a team?", typed), Tx('SayMakeItATeam', "Make it a team"), r.ask)) r = await send({ confirmed: true }); else { ghost.remove(); b.disabled = false; return; } }
     if (!r || !r.ok) { ghost.remove(); b.disabled = false; return teamsSaid(r); }

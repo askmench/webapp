@@ -375,7 +375,7 @@
     + '<small>' + Hx('SayTickOneOrMoreOrNoneWithNoneTickedTheConnecti80s7', "Tick one or more, or none. With none ticked the connection is yours alone. What it brings in is read by the members of what you tick.") + '</small></fieldset>';
   async function pmsProjectsFill() {
     const at = document.querySelector('#dlg [data-pmspjlist]'); if (!at) return;
-    const r = await get('/api/workspaces').catch(() => null), list = r && r.ok ? r.list.filter(w => !w.personal) : null;
+    const r = await get('/api/teams').catch(() => null), list = r && r.ok ? r.list.filter(w => !w.personal) : null;
     if (!document.body.contains(at)) return;
     at.innerHTML = !list ? '<span class="dim">' + Hx('SayTheyCouldNotBeReadTheConnectionWillBeYoursAl9aq4', "They could not be read. The connection will be yours alone.") + '</span>'
       : !list.length ? '<span class="dim">' + Hx('SayYouBelongToNoneYetSoTheConnectionWillBeYours92lu', "You belong to none yet, so the connection will be yours alone.") + '</span>'
