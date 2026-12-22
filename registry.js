@@ -29,9 +29,6 @@ const WANT = [
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'moderation', name: 'Moderation', cover: 'far fa-flag', bio: 'What members reported: each report is a post, limited to the moderators.',
     under: ['apps', 'InputsNothing', 'SuperpowerOfIdeation'] },
-  { handle: 'pass', name: 'Pass', cover: 'far fa-key',
-    bio: 'Signs a member in to an app that runs beside Mench: the address a member is sent through, and the key such an app checks the pass with.',
-    under: ['apps', 'InputsNothing', 'HiddenApp'] },
   // Who to follow: a short list at the foot of the menu, and a page of its own. It starts with the AI apps (@AIApps), since
   // following one is how a member connects it with their own key; after those, the members most followed.
   // Recently Created (Shervin, 12 December 2026, 2:14 pm): the users and posts a member made, newest first. A short list at
@@ -1175,7 +1172,7 @@ const PLACE = [...KINDED, ...PRIVATE, ...DONE_STATES, ...['Listings', 'Reservati
   // app, then just make them a hidden app so they're not shown in the app store". First Steps is where a new member lands,
   // Post is the page of every post, Tree Map is the tree a post's "See the tree" opens, and Duplicate Users held the users
   // that share an email or a phone number, waiting for an administrator (unique.js; they are gone through in Duplicate
-  // Contacts since 16 December, and that table left the page). (@JSON, @pass, @up and @Media were hidden already.)
+  // Contacts since 16 December, and that table left the page). (@JSON, @up and @Media were hidden already.)
   ['HiddenApp', 'FirstSteps', 'Shervin'], ['HiddenApp', 'Post', 'Shervin'], ['HiddenApp', 'TreeMap', 'Shervin'], ['HiddenApp', 'SourceDuplicates', 'Shervin'],
   ['HiddenApp', 'logout', 'Shervin'], ['HiddenApp', 'AllAIAgents', 'Shervin'],
   // Login As (Shervin, 13 December 2026, 11:08 pm) is the earlier platform's own user, so the declaration above wrote
@@ -1780,7 +1777,11 @@ const RETIRE = [
   // (apps/5701822.js) left with it. Name Search (5 December) answered whether a name is free as a handle and as a
   // hashtag, on a page of its own: New Post and the window that makes or changes a user say so as a name is typed, and
   // go on asking the same address (/api/names), so the page, its part (apps/3895627.page.js) and its user leave.
-  ['Relaunch', 'Shervin'], ['NameSearch', 'Shervin']
+  ['Relaunch', 'Shervin'], ['NameSearch', 'Shervin'],
+  // Shervin, 22 December 2026, 1:22 pm: "Remove the old Genie dashboard". It ran beside Mench as a service of its own (the folder
+  // genie/), suspended since 8 December, and app.talktogenie.ai is Mench itself. Pass, which signed its readers in, and the list
+  // of hosts a pass was made out to served nothing else, and nobody ever went through it: an agent or an app signs in with OAuth.
+  ['pass', 'Shervin'], ['PassHosts', 'Shervin']
 ];
 const VOID = 44395;
 async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) {
@@ -1788,8 +1789,8 @@ async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) 
   for (const [handle, model] of gone) {
     const find = run => run(`SELECT u.id, u.version, u.handle FROM mench.users u WHERE ${IS('u', 'lower($1)')} ORDER BY u.id LIMIT 1`, [handle]);
     const [pre] = await find(q); if (!pre) continue;                                    // the usual start: it is gone already
-    // the links written as its type, looked for before the ledger's writer is held: links have no index by type, so this reads them all once
-    const typed = (await q(`SELECT id FROM mench.links WHERE type = $1`, [pre.id])).map(x => Number(x.id));
+    // the links written as its type, looked for before the ledger's writer is held, through the chains: links have no index by type
+    const typed = (await q(`SELECT l.id FROM mench.chains c JOIN mench.links l ON l.id = c.id WHERE c.type = $1`, [pre.id])).map(x => Number(x.id));
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
     try {
       await client.query('BEGIN');
@@ -1881,8 +1882,7 @@ async function fold(pool, { domain, creator, folds = FOLD, log = () => {} }) {
 // does in its own way (it reads the ledger itself, and memoizes only until the ledger moves). Lists, users and the one
 // who asked are found by the handles they were born with.
 // Shervin, 7 December, later: the old platform's apps that this server does without, or does as part of a page of its own
-// (a post's page, the walk through a tree, a profile's lists, one chain on History, the page frame). @pass stays: it is how
-// an app beside Mench (the Genie dashboard) signs a member in.
+// (a post's page, the walk through a tree, a profile's lists, one chain on History, the page frame).
 const UNLIST = [['apps', ['memory', 'CacheAppSeconds', 'CronJobs', 'SyncPosts', 'SyncUsers', 'SyncSearchIndex', 'Weights', 'phpinfo', 'ServerTime', 'MultiApply', 'SyncGephi', 'CleanupDeletedIdeas', 'GraphCleanup'], 'Shervin'],
   ['apps', ['NextNext', 'Ideation', 'InteractionMetadataView', 'PageNotFound', 'Playing', 'step', 'websiteheader', 'websitefooter', 'websitecss', 'websitejs'], 'Shervin'],
   // the waiting apps Shervin did not choose to build (7 December, night)

@@ -51,7 +51,6 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | `db/` | The schema (`schema.sql`), what keeps a database to it at each start (`keep.js`), and the scripts that bring an older ledger up to it. |
 | `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its user was merged into another (`node tools/appid.js <old id> <new id>`). |
 | `docs/` | The rules, and the index of working notes. |
-| `genie/` | A separate small service with its own `package.json`. Not part of `npm test`. |
 | `types.d.ts`, `jsconfig.json` | The shapes of the ledger for type notes, and what `npm run types` checks. |
 | `*.test.js` | A test lies beside the file it tests. `npm test` runs every one. |
 

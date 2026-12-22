@@ -59,23 +59,20 @@
   }
   if (autoEye) new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) autoWatch(n); }).observe(document.documentElement, { childList: true, subtree: true });
   // Someone new, once the code has shown the address is theirs: the rest of the profile, then the account.
-  // Signed in. A reader who was sent here on the way to an app beside this site (its address asks for a pass, see apps/3895572.js on
-  // the server) goes on to it; everyone else lands on their profile. Only this site's own pass address is followed.
-  // A page of this site is followed too: the one a reader opened before being asked to sign in. Only an address on this
+  // Signed in: everyone lands on their profile, unless a page of this site asked them to sign in.
+  // That page is the one they opened before being asked to sign in. Only an address on this
   // site, never the sign-in or sign-out page itself.
   const inviteNow = () => { let v = ''; try { v = sessionStorage.getItem('mench.invite') || ''; } catch (e) { v = ''; } v = v || new URLSearchParams(location.search).get('invite') || ''; return /^[A-Za-z0-9]{1,55}$/.test(v) ? v : ''; };
-  const passing = next => next.startsWith(urlOf('pass') + '?');
   const onward = () => {
     const next = new URLSearchParams(location.search).get('next') || '';
-    if (passing(next)) return /^\?to=[a-z0-9.:-]{4,260}&state=[A-Za-z0-9_-]{16,128}$/.test(next.slice(urlOf('pass').length)) ? next : '';
     const page = next.split(/[?#]/)[0].toLowerCase();
     // an agent's request to connect is long, and comes back whole once its member has signed in (Connectors; All AI Agents before 10 December)
     const most = (page === urlOf('pms') || page === urlOf('agents')) && /^\?connect=[A-Za-z0-9_-]{40,6000}$/.test(next.slice(page.length)) ? 6200 : 600;
     return next.length <= most && /^\/(?![\/\\])/.test(next) && !/[\s\\]/.test(next) && page !== urlOf('login') && page !== urlOf('logout') ? next : '';
   };
   // the app a reader was on the way to, by the name the ledger gives it, for the line that says why they are asked to sign in
-  const bound = () => { const next = onward(); if (!next || passing(next)) return null; const page = next.split(/[?#]/)[0].toLowerCase(); const k = Object.keys(APP_VIEWS).find(v => urlOf(v) === page); return k ? APP_VIEWS[k] : ''; };
-  const arrived = () => { const next = onward(); if (next && passing(next)) location.assign(next); else { go(next || (ME ? '/@' + ME.handle : '/')); composeWaiting(); keepWaiting(); } };
+  const bound = () => { const next = onward(); if (!next) return null; const page = next.split(/[?#]/)[0].toLowerCase(); const k = Object.keys(APP_VIEWS).find(v => urlOf(v) === page); return k ? APP_VIEWS[k] : ''; };
+  const arrived = () => { const next = onward(); go(next || (ME ? '/@' + ME.handle : '/')); composeWaiting(); keepWaiting(); };
   const joinForm = (contact, ticket, suggest) => '<form class="signin" data-join data-ticket="' + esc(ticket) + '"><h2>' + pic('NewSource') + ' ' + esc(W('NewSource')) + '</h2>'
     + '<p class="dim">' + Hx('SayIsConfirmedTellUsWhoYouAreAndYourAccountIsRe42j6', "{} is confirmed. Tell us who you are and your account is ready.", esc(contact)) + '</p>'
     + '<label for="jname">' + esc(W('username')) + '</label><input class="field" id="jname" name="name" required maxlength="233" autocomplete="name" value="' + esc(suggest || '') + '">'

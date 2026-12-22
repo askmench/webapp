@@ -80,7 +80,7 @@ test('every Markdown file points to the About page', () => {
   const docs = [];
   (function walk(dir) { for (const f of ls(dir)) { if (!dir && /^(node_modules|\.git|coverage)$/.test(f)) continue; const p = dir ? dir + '/' + f : f; if (fs.statSync(path.join(ROOT, p)).isDirectory()) walk(p); else if (/\.md$/.test(f)) docs.push(p); } })('');
   const without = docs.filter(f => !read(f).includes('https://mench.com/about'));
-  assert.ok(docs.length >= 8, 'the Markdown files were not found');
+  assert.ok(docs.length >= 7, 'the Markdown files were not found');
   assert.deepStrictEqual(without, [], 'say near the top where what Mench is gets said in full, https://mench.com/about: ' + without.join(', '));
 });
 
@@ -88,7 +88,7 @@ test('npm test runs every test file, wherever it lies', () => {
   assert.strictEqual(JSON.parse(read('package.json')).scripts.test, 'node tools/test.js');
   const run = require('./tools/test.js').tests();
   for (const f of ['layout.test.js', 'engine/mench.test.js', 'apps/3897375.dates.test.js', 'page/icons.test.js', 'db/unseal.test.js']) assert.ok(run.includes(f), f + ' is not among the tests that are run');
-  assert.ok(!run.some(f => f.startsWith('genie/') || f.includes('node_modules')), 'Genie\'s own app and what is installed are not this package\'s tests');
+  assert.ok(!run.some(f => f.includes('node_modules')), 'what is installed is not this package\'s to test');
 });
 
 console.log(process.exitCode ? 'layout: some tests failed' : 'layout: ' + passed + ' tests passed');

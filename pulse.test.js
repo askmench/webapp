@@ -103,7 +103,7 @@ test('the server keeps its names, menus and lists by the second pulse, and a pag
   assert.ok(server.includes("if (url === '/api/pulse') return json(res, 200, { v: beat.v, l: pool && state.ledger ? ((await legend().catch(() => null)) || {}).mark || '' : '' });"), 'the pulse no longer repeats the mark');
   assert.ok(current.includes("const named = !!p.l && p.l !== LEDGER.mark;") && current.includes("named || p.l === undefined ? ask('/api/legend?menus=1') : null"), 'an open page reads the names and lists again whenever anything is written');
   // what must not be kept by the second pulse: who may read what
-  for (const fn of ['hiddenTypes', 'privateFields', 'gates', 'passHosts']) { const i = server.indexOf('async function ' + fn + '('); assert.ok(i > 0 && /await pulse\(\)/.test(server.slice(i, i + 400)), fn + ' is no longer read with every chain'); }
+  for (const fn of ['hiddenTypes', 'privateFields', 'gates']) { const i = server.indexOf('async function ' + fn + '('); assert.ok(i > 0 && /await pulse\(\)/.test(server.slice(i, i + 400)), fn + ' is no longer read with every chain'); }
 });
 
 Promise.all(waiting).then(() => console.log('pulse: ' + passed + ' tests passed'));
