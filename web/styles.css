@@ -5273,9 +5273,10 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .nu .nulines .nu-left b, .nu .nulines .nu-left span { font-weight: 700; } .nu .nulines .nu-left small { font-weight: 400; }
 .nu .prhead b { min-width: 0; text-align: left; } .nu .prlow { color: #b45309; }
 .nu .tdchip { display: inline-block; margin: 4px 4px 0 0; padding: 2px 9px; border-radius: 10px; font-size: 12px; } .nu .tdchip.tdwarn { background: #fef3c7; color: #92400e; }
-@media print { .rail, .mhead, .tabbar, .noprint, .nu .nugo { display: none !important; } .nu .nuwrap { overflow: visible; } }
+@media print { .folds, .rail, .mhead, .tabbar, .noprint, .nu .nugo { display: none !important; } .nu .nuwrap { overflow: visible; } }
 
 /* Today (page/today.js; Shervin, 22 December 2026, 1:18 pm): the day, what needs the member, then a line for each guest */
+.folds { padding: 8px 16px; background: var(--soft); }
 .tdy .tdhead { margin: 0; padding: 14px 16px 6px; color: var(--muted); font-size: 14px; }
 .tdy .tdhead b { display: block; color: var(--ink); font-size: 20px; font-weight: 650; }
 .tdy section { margin-top: 18px; scroll-margin-top: 70px; }

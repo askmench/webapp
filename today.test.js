@@ -61,5 +61,11 @@ const app = (o = {}) => today({ now: () => NOW, portfolio: { dayBook: async (me,
     const menus = require('./today.menus')((handle, name, cover, bio, entries, o) => ({ handle, keys: entries.map(e => e[0]), o })), keys = h => menus.find(m => m.handle === h).keys;
     assert.deepStrictEqual(keys('TodayNeeds'), today.NEEDS); assert.deepStrictEqual(keys('TodayParts'), ['needs', 'arrivals', 'departures']); assert.deepStrictEqual(keys('TodayDays'), ['today', 'tomorrow']);
   });
+  await test('the pages that stand together in Genie\'s menu are pages of the site, each in one list alone', () => {
+    const lists = require('./today.menus')((handle, name, cover, bio, entries) => ({ handle, keys: entries.map(e => e[0]) })).filter(m => /^Inside/.test(m.handle)), start = require('fs').readFileSync(__dirname + '/page/start.js', 'utf8'), page = require('fs').readFileSync(__dirname + '/page/today.js', 'utf8');
+    const views = /const APP_VIEWS = \{([^}]*)\}/.exec(start)[1], keys = lists.flatMap(l => l.keys);
+    assert.deepStrictEqual(lists.map(l => l.handle), JSON.parse(/const INSIDE = (\[[^\]]*\])/.exec(page)[1].replace(/'/g, '"')), 'the page reads every list, and no other');
+    for (const k of keys) assert.ok(new RegExp('\\b' + k + ": '").test(views), k + ' is no page'); assert.strictEqual(new Set(keys).size, keys.length); assert.ok(lists.every(l => l.keys.length > 1));
+  });
   console.log('today: ' + passed + ' tests passed');
 })();

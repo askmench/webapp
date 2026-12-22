@@ -703,10 +703,12 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
      units are; a stay parked on a multi-unit is kept under it. A unit that names no owner has its multi-unit's. { none }, null while
      still being read, or { homes: [{ id, h, t, parent, ph: its handle, owners: [{ h, name }], made, cur, on, multi }],
      stays: [{ at: home id, h, code, guest, in, out, gross, tax, clean, ch, cur, booked }] } */
+  const bookKept = new WeakMap();
   async function stayBook(me, wait = 8000) {
     const named = v => String(v || '').replace(/[\s,;:(/|-]*\S+@\S+.*$/s, '').trim();      // a name up to an email address typed into it: what follows one may be a password
     const { st } = await begin(me);
     if (!st) return { none: true };
+    const had = bookKept.get(st); if (had && Date.now() - had.at < 15000) return had.book;      // five numbers of the menu read it at once
     if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null;
     const live = liveOf(st, await genieOf(st)), homes = new Map(), above = new Set(), stays = [], all = [...st.objs.values()];
     for (const o of all) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) above.add(p.id); }
@@ -723,7 +725,8 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
         ch: (o.o.Channels || [])[0] || '', cur: String(f.Currency || at.cur || '').toUpperCase(), booked: day(f.BookedAt) });
       if (++work % 2000 === 0) await breathe();
     }
-    return { homes: [...homes.values()], stays };
+    const book = { homes: [...homes.values()], stays }; bookKept.set(st, { at: Date.now(), book });
+    return book;
   }
   /* Every guest who arrives in the coming days, and what is there to let them in: for Access (access.js; Shervin, 22 December 2026,
      1:18 pm). What counts is what Genie AI may tell a guest near their stay (genieTold): the check-in instructions of the PMS, the

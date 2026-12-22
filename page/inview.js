@@ -121,7 +121,7 @@
       const html = await (views[name] || views.home)(arg);
       if (heard === said) heard = null;
       if (mine !== turn) return;
-      $('main').innerHTML = html; read = said.join('\n'); grown = false; drawnPage = page;
+      $('main').innerHTML = foldTabs(name) + html; read = said.join('\n'); grown = false; drawnPage = page;      // (the tabs of the pages that stand together in Genie's menu: page/today.js)
       loopBar(appPage, mine);
       if (ready) ready();
       watchMore();

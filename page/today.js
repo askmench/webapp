@@ -3,6 +3,15 @@
      who arrives and who leaves, the earliest first, each departure with the clean that follows it. A guest opens in the
      window of their reservation, a home in its own. The parts, the days and the lines are lists of the ledger
      (@TodayParts, @TodayDays, @TodayNeeds), in the order and under the names it gives them. */
+  /* The tools of Genie's menu that stand inside the page they serve (Shervin, 18 and 22 December 2026): the pages of one of these
+     lists of the ledger are tabs over each other. Only for a member who has that menu: whose site, or who themselves, follows
+     @Today, its first page. So Tasks shows Task Mapper to who runs homes, and to nobody else. */
+  const INSIDE = ['InsideCalendar', 'InsideReservations', 'InsideTasks', 'InsideListings', 'InsideFinance', 'InsideSkills', 'InsideConnectors'];
+  function foldTabs(view) {
+    const has = m => ((m && m.menu && m.menu.add) || []).some(a => String(a.born).toLowerCase() === 'today');
+    const list = ME && (has(SITE) || has(ME)) ? INSIDE.map(x => menuChoices(x).filter(e => APP_VIEWS[e.key])).find(l => l.length > 1 && l.some(e => e.key === view)) : null;
+    return list ? '<nav class="chips folds" aria-label="' + Hx('SayPagesThatBelongTogether', "Pages that belong together") + '">' + list.map(e => '<a href="' + esc(urlOf(e.key)) + '"' + (e.key === view ? ' aria-current="page"' : '') + '>' + esc(e.name) + '</a>').join('') + '</nav>' : '';
+  }
   const td = { day: 'today', tries: 0 };
   const tdChip = (tone, text) => '<span class="tdchip ' + tone + '">' + esc(text) + '</span>';
   // the clean of a checkout: its task a press away, how it stands and who is on it; or, with no task, why there is none
