@@ -42,9 +42,9 @@ test('what the ledger is asked to hold: @Words, a list for each part of the site
   for (const w of all) {
     assert.ok(/^[A-Za-z0-9]{1,55}$/.test(w.handle) && /[A-Za-z]/.test(w.handle), w.handle + ' is a handle the ledger takes');
     assert.ok(w.name && w.name.length <= words.NAME_MAX && !/\n/.test(w.name), w.handle + ' has a name the ledger takes');
-    assert.ok(w.cover && w.by === 'Shervin', w.handle + ' has a picture and is written as @Shervin');
+    assert.ok(w.cover && !w.by, w.handle + ' has a picture, and is written by the site: nobody has read it as their own words');
   }
-  assert.deepStrictEqual(want.root.under, ['Interface']);
+  assert.deepStrictEqual(want.root.under, [['Interface']]);
   for (const l of want.lists) assert.ok(l.under.length === 1 && l.under[0][0] === 'Words' && l.under[0][1] > 0 && /^Words/.test(l.handle), l.handle + ' is a list of @Words, with its place');
   const lists = new Set(want.lists.map(l => l.handle)), places = new Map();
   for (const w of want.words) {

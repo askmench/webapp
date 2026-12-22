@@ -48,7 +48,7 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | `pageparts.js` | Joins the parts into `/app.js` as a browser asks for it. `node pageparts.js <line>` says which part a line of `/app.js` is in; `node pageparts.js <name>` finds a name. |
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
 | `engine/mench.js` | The protocol engine, with no dependencies: the grammar of `#` and `@` references, publishing, the gates. |
-| `db/` | The schema (`schema.sql`), what keeps a database to it at each start (`keep.js`), and the scripts that bring an older ledger up to it. |
+| `db/` | The schema (`schema.sql`), what keeps a database to it at each start (`keep.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
 | `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its user was merged into another (`node tools/appid.js <old id> <new id>`). |
 | `docs/` | The rules, and the index of working notes. |
 | `types.d.ts`, `jsconfig.json` | The shapes of the ledger for type notes, and what `npm run types` checks. |
@@ -64,7 +64,10 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `server.js` the web server (above).
 - `publish.js` writing a post: what a member typed becomes one post chain and one link chain per reference.
 - `manage.js` changing the ledger by hand: editing and removing users and posts, and the links between users.
-- `registry.js` the users the platform writes for itself, once, when the ledger has never held them.
+- `tray.js` what the code needs and the ledger does not hold yet: sources, links, texts and skills to be written once. Usually empty. See "Adding a source the code needs".
+- `registry.js` writes what is in the tray, once, where the ledger never held it.
+- `memory.js` what the server has read of the ledger's sources and lists, kept: read once, again every five minutes behind whoever asks, and at once when a chain changes what it was made of. See "Reading the ledger from memory".
+- `sources.js` a source by its birth, what stands under it, and a tree of both, as the ledger says them now.
 - `born.js` finding a user by the handle it was born with. In SQL, `IS('u', …)` finds one (from an index); `BORN('u')` only says the birth of a user already found: compared, it reads every user there is.
 - `refnames.js` names that follow a rename: every text that names a user or a post by its handle or hashtag.
 - `ledgerorder.js` the one order of a list on the ledger, in SQL and in JavaScript.
@@ -73,9 +76,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `given.js` who the work of a note is given to: `=@` (Given To), and `_@` (Admin User) as a task was given until 22 December
   2026. No note names its own writer as its admin.
 - `readers.js` who reads a reply: whoever may read the note it answers, until its writer says otherwise.
-- `pulse.js` the ledger's two pulses: the first moves with every chain, the second only with a chain a name or a list
-  can change with (a user, a link between two users). What the server remembers of names, menus and lists is kept by
-  the second.
+- `pulse.js` the ledger's pulse: what the newest chain is, asked once a second at the most, and what the new ones are about, which `memory.js` is told.
 - `merge.js` Merge, from a user's dropdown: one user into another.
 - `linkvalues.js` Mass Edit Links, from a user's dropdown: the value on each post that references a user.
 - `unique.js` Unique per User: an email or a phone number belongs to one user.
@@ -113,7 +114,6 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 **AI**
 
 - `skills.js` the instructions the site works by: each a skill on the ledger, a note that references `@Skill`, read from memory. See "Telling a model something".
-- `skills.new.js` skills waiting to be written on the ledger. Empty once they are there.
 - `ai.js` AI apps: a member's own key, and the reply an AI app writes when a post references it.
 - `harness.js` the harness as the ledger holds it: routing, budgets, fallbacks, and what one note says over its writer's settings (`settings`).
 - `commands.js` AI commands: what a note references beside its AI to say how it is answered. One that only changes what the model is told
@@ -135,8 +135,6 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 - `portfolio.js` Listings, People, Reservations, Reviews, Channels and their calendars: one file for several apps.
 - `checkout.js` checkout cleaning tasks, kept in step with the reservations.
-- `cleaning.js` the studio cleaning template: a task tree a cleaner walks.
-- `cleantemplates.js` cleaning task templates by property type.
 
 **The page**
 
@@ -186,26 +184,39 @@ ledger that references `@Skill`, `@MENCH` and each source it is about (`skills.j
    { needs: 'answer', may: 'by' } })`. `needs` are the values the code fills in and the skill must keep, `may` the ones it may
    leave out, `lists` what it repeats, `holds` the names the reply is read by, `both` that a line of dashes parts what is told
    from what is shown. Then read it: `skill('ReviewAnAnswer', { answer, by })`.
-2. Write its first words in `skills.new.js`: the hashtag it is born with, a title that says its intention, one line that says
+2. Write its first words in `tray.js`, under `skills`: the hashtag it is born with, a title that says its intention, one line that says
    when it applies, the sources it is about, and what it says. The server writes it once, as `@Shervin`, at its next start.
-3. Once it is on mench.com, take it out of `skills.new.js`. From then on it is changed on the ledger, like any note, and the
+3. Once it is on mench.com, take it out of the tray. From then on it is changed on the ledger, like any note, and the
    site does as it says within five minutes. A change that loses what the code needs is refused where it is made.
 4. To give a skill something new the code needs, edit the note on mench.com first, then push the code that needs it.
 
 In a test, `require('./skills').stub()` stands each skill in as the bare list of what it holds, since a test has no ledger.
 
-### Adding a user the code needs
+### Adding a source the code needs
 
-Declare it where its feature is (a `SPEC` the module exports, or `WANT` in `registry.js`) and let the registry write
-it at a start (`registry.seed`, `registry.model`). The registry only writes what the ledger never held, as the owner
-when he asked for it (`by: 'Shervin'`). Find it afterwards with `born.idOf(q, 'TheHandleItWasBornWith')`.
+Nothing the ledger holds is said again in the code: no name, no picture, no description, no order. The code names a source by
+the handle it was born with, which never changes.
+
+1. Lay it in `tray.js`, under `sources`: its handle, name, cover, description, and what it stands under. Two sources the
+   ledger holds already are placed by a line under `links`. What is written in the owner's name he has read first; anything else is written by the site itself (`by: ''`).
+2. At its next start the server writes it, in the name the tray says (`by`), where the ledger never held it (`[registry]` in the log). Find it with
+   `born.idOf(q, 'TheHandleItWasBornWith')`, or with what it is called and what stands under it (`sources.js`).
+3. Once mench.com holds it, take it out of the tray. From then on it is changed there.
+
+### Reading the ledger from memory
+
+What a source is called and what stands under a list are asked for on every page, and change a few times a day. They are read
+once and kept (`memory.js`): `made('what it is', async () => …)` keeps what the function makes of the ledger's sources, and
+makes it again when a chain changes one of the sources or lists it read. Never keep a note, a link with a note in it, a count
+of either, or who may read what: those are asked of the database each time (`q`). While one page is put together, the same
+question is asked of the database once.
 
 ### Adding a screen (an app)
 
-Three things: a user under `@apps` (the registry writes it), its entry in `APP_VIEWS` (`page/start.js`), and its state
+Three things: a source under `@apps` (laid in `tray.js`), its entry in `APP_VIEWS` (`page/start.js`), and its state
 in `APP_STATE` (`server.js`). Then give the app its own files from the first day:
 
-1. Start the server once so the registry writes the user, and read its id (`GET /api/apps` on mench.com after the
+1. Start the server once so the source is written, and read its id (`GET /api/apps` on mench.com after the
    deploy; on a development copy the id differs, so use mench.com's).
 2. The server's side goes in `apps/<id>.js`, as a function that is handed what it needs
    (`module.exports = ({ pool, q, pub }) => ({ … })`) and is required once in `server.js`.
@@ -222,15 +233,13 @@ owner, 21 December 2026: "any type of menu which represents a form of a decision
 there's only code that reads the chain"; 22 December: "Nothing should be hard-coded in the code").
 `menus.typed.test.js` fails where one is typed.
 
-1. Declare it: an app's own in `apps/<id>.menus.js` (a new file is loaded by its line in `GROUPS`, in `menus.js`, and has its
-   line in `apps/README.md`), one of several apps or none in `menus.js`. It is
-   `M(handle, name, cover, description, [[key, name, description], ...], { kind, names, tips })`: `key` is what the code
-   calls the choice, and `[key, '@Handle']` places a user the ledger already holds. Say `names: true` where the page asks
-   for one name at a time (`menuSay`), and `tips: true` where it says the descriptions; the tests say so when it is
-   missing. A menu of several levels whose entries do things by themselves is a tree, `T(...)`, as the New Note bar is.
-   The registry writes the users and places them once, as `@Shervin`, in that order. What is changed on the ledger
-   afterwards stands: a start never renames, re-sorts or puts back. A new name says note and source, not post and user.
-2. On the page (`page/start.js`), by the handle the menu was born with:
+1. Lay the menu and its new entries in `tray.js`: the menu under its app's group, which stands under `@Menus`, each entry under
+   the menu with its place in it. An entry the ledger holds already is a line under `links`. A new name says note and source.
+2. Say what the code calls each choice, and nothing else: `{ TheMenu: { key: 'TheHandleOfTheEntry' } }`, an app's own in
+   `apps/<id>.menus.js` (every such file is read by itself; give it its line in `apps/README.md`), one of several apps or none in
+   `menus.js`. `_: 'names'` where the page asks for one name at a time (`menuSay`), `_: 'tips'` where it says the descriptions; the
+   tests say so when it is missing. A choice with choices of its own is `['ItsHandle', { key: 'Handle' }]`.
+3. On the page (`page/start.js`), by the handle the menu was born with:
    - `menuPairs('X', { key: extra }, { key: [values] })` gives `[key, name (safe for HTML), extra]` for each choice;
      `menuOpts('X', now)` the options of a select; `menuHeads('X')` the headings of a table and `menuCells('X', { key: html })`
      one row of it, in the same order; `menuSay('X', key, ...values)` one name, as plain text.
@@ -240,16 +249,13 @@ there's only code that reads the chain"; 22 December: "Nothing should be hard-co
      press can mean something (it is referenced).
    - The menu's own title is `W('X')`.
    Read a menu when it is drawn, never once when a file is loaded.
-3. Type no title in the page: not the menu's, not an entry's.
-4. Never place a menu under an app's own user: what stands under an app often means something else (the reservations
+4. Type no title in the page: not the menu's, not an entry's.
+5. Never place a menu under an app's own user: what stands under an app often means something else (the reservations
    under `@Reservations`, the apps under `@apps`). Every menu stands in its app's group, under `@Menus`.
-5. An entry of a dropdown (on a source, a note, a link) is a user placed under that dropdown (`JOIN` in `registry.js` puts
-   one after what the list holds), named in `DOES` or `BORN_DOES` of `manage.js`, with who may in `mayDo` (`page/managing.js`).
+6. An entry of a dropdown (on a source, a note, a link) is a source placed under that dropdown, named in `DOES` or `BORN_DOES` of `manage.js`, with who may in `mayDo` (`page/managing.js`).
 
-The trees are part of the legend (`LEDGER.tree` on the page, `(await legend()).tree` on the server). The legend is
-kept by the second pulse (`pulse.js`): it is read again when a user or a link between two users was written, and not
-when a post was. A reading may be kept by `names()` only if it is made of users and of links between two users alone;
-anything that reads a post, or says who may read what, is kept by `pulse()`.
+The trees are part of the legend (`LEDGER.tree` on the page, `(await legend()).tree` on the server), which is kept in memory:
+sort a menu on the ledger, rename an entry or take one out, and every page follows within seconds.
 
 ### Changing About
 

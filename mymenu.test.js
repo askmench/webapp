@@ -38,9 +38,6 @@ const make = L => mymenu({ pool: L.pool, q: L.run, pub: { Say }, freeHandle: asy
     assert.strictEqual(mymenu.titleOf(SITE, ME), 'Shervin Enayati talktogenie.ai Left Menu');
     assert.strictEqual(mymenu.titleOf({ name: 'Mench' }, { handle: 'ada' }), 'ada Mench Left Menu');
   });
-  await test('the kind every such menu is placed under is written as @Shervin, under @Interface', () => {
-    assert.deepStrictEqual(mymenu.SEED.map(w => [w.handle, w.by, w.under]), [['PersonalLeftMenus', 'Shervin', ['Interface']]]);
-  });
   await test('until one is saved a member has the site\'s menu, and the window says what theirs would be named', async () => {
     const L = ledger(), m = make(L);
     assert.strictEqual(await m.own(SITE, ME), null);

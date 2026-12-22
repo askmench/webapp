@@ -59,16 +59,6 @@ function app(L, over = {}) {
 }
 const me = { id: 1, handle: 'Shervin', name: 'Shervin' };
 
-test('on the ledger: Optimize Context and its options under the app in order, the app among the apps, the switch a hidden type', () => {
-  const S = C.SPEC, opt = S.users.find(u => u.handle === 'OptimizeContext');
-  assert.deepStrictEqual(opt.under, [['Context', 1]]);
-  C.OPTIONS.forEach((o, i) => { const u = S.users.find(x => x.handle === o[0]); assert.deepStrictEqual(u.under, [['OptimizeContext', i + 1]]); assert.ok(u.name && u.bio && u.cover); });
-  assert.deepStrictEqual(S.users.slice(1, 3).map(u => u.name), ['Summarize', 'Enhance']);      // the two he named, first
-  assert.deepStrictEqual(S.users.find(u => u.handle === 'ContextUntold').under.map(x => x[0]).sort(), ['Follows', 'HiddenTransaction']);
-  assert.ok(S.place.some(p => p[0] === 'apps' && p[1] === 'Context'));
-  assert.ok(!S.users.some(u => 'tell' in u), 'what a model is told is said in the code, not on the ledger');
-});
-
 test('a post is split into what may be rewritten and the lines of the ledger, which stay as they are', () => {
   const s = C.split('Deep clean takes four hours\nand needs two people\n@AIMemory\n;@Shervin\n@Status Done\n#Parking\n\nEnd line');
   assert.strictEqual(s.prose, 'Deep clean takes four hours\nand needs two people\n\nEnd line');

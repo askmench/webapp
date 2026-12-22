@@ -25,10 +25,8 @@ function app({ listings = { rows: LISTINGS }, currency = CAD, files = { receipt1
     return [];
   };
   const pms = {
-    workspaces: async () => ({ list: [{ handle: 'Me', personal: true }, { handle: PROJECT.handle }, { handle: 'NoCurrencyYet' }] }),
-    project: async (me, h) => h === PROJECT.handle
-      ? { ok: true, project: PROJECT, currency, currencies: [CAD, USD], connections: [{ id: 10, kin: [11] }] }
-      : { ok: true, project: { id: 501, handle: h, name: h }, currency: null, currencies: [CAD, USD], connections: [] },
+    currencies: async () => new Set([CAD, USD].map(c => c.handle.toLowerCase())),
+    projects: async () => [{ ok: true, project: PROJECT, currency, connections: [{ id: 10, kin: [11] }] }, { ok: true, project: { id: 501, handle: 'NoCurrencyYet', name: 'NoCurrencyYet' }, currency: null, connections: [] }],
   };
   const seen = {};
   const portfolio = { genieChoices: async (me, conns) => { seen.conns = conns; return listings; } };

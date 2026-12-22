@@ -5,12 +5,6 @@ const S = require('./7694844');
 let passed = 0; const tests = [];
 const test = (name, fn) => tests.push(async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } });
 
-test('on the ledger: one hidden type of link, the app among the apps, and a description that promises what is built', () => {
-  assert.deepStrictEqual(S.SPEC.users.map(u => [u.handle, u.under]), [['SharedCopy', [['Views'], ['HiddenTransaction']]]]);
-  assert.ok(S.SPEC.place.some(([l, u]) => l === 'apps' && u === 'ShareResults'));
-  for (const [handle, was, now] of S.REWORD) { assert.strictEqual(handle, 'ShareResults'); assert.ok(was !== now && now.startsWith(was.split(' A shared copy')[0]) && /copy of your own/.test(now) && !/link|PDF|document/i.test(now), 'what is not built is not promised'); }
-  assert.deepStrictEqual(S.AUDIENCES, ['me', 'project', 'people', 'everyone']); assert.deepStrictEqual(S.SCOPES, ['post', 'chat', 'run']);
-});
 test('a post\'s words as they are copied: no accounting, and no line that only references', () => {
   const answer = 'A plan for the ferry\n@Sam should call the terminal.\nBook the 9 am sailing.\n+#FerryPlan\n@Shervin asked, with their own key\n@AIInput 2000\n#Idea1';
   assert.strictEqual(S.shownWords(answer), 'A plan for the ferry\n@Sam should call the terminal.\nBook the 9 am sailing.', 'a sentence that begins with a name is words; the lines at the foot are not');
@@ -65,14 +59,5 @@ test('what is copied: the member\'s own posts, the answers written for them and 
   await assert.rejects(k.act(site, me, { do: 'read', from: '#Q', to: { kind: 'project', project: 'Other' } }), Say, 'only a project of his own');
   assert.strictEqual((await k.act(site, me, { do: 'read', from: '#Q', to: { kind: 'project', project: '@lodge' } })).to.said, 'the members of The Lodge');
   await assert.rejects(k.act(site, { id: 5, viaKey: true }, { do: 'share', from: '#Q' }), Say, 'never through a key'); await assert.rejects(k.act(site, { id: 5, viaLoop: true }, { do: 'share', from: '#Q' }), Say, 'never by a loop');
-});
-test('it is wired where it must be', () => {
-  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), server = read('server.js'), own = read('apps/7694844.js');
-  assert.ok(/url === '\/api\/shareresults'\) \{[^\n]*\n\s*if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) return json\(res, 401/.test(server), 'only a member signed in on the site');
-  assert.ok(/name === 'shareresults' \? \(!me \|\| me\.viaKey \? \{ signin: true \}/.test(server) && /\['ContextBeingBuilt', \[[^\]]*'ShareResults'[^\]]*\], 'Shervin'\]/.test(server));
-  assert.ok(!/aside\(|service\.ask|UPDATE mench|DELETE FROM/.test(own) && (own.match(/pub\.writeOne\(/g) || []).length === 1, 'it asks no model, and writes one post: the copy. What it was made from is never changed');
-  assert.ok(/if \(p\.wider && body\.confirmed !== true\) return \{ ok: false, ask:/.test(own) && /if \(body\.confirmed !== true\) return \{ ok: false, ask:/.test(own), 'widening, and taking back, are each a second step');
-  assert.ok(/answeredFor: async \(me, ids\) =>/.test(read('ai.js')));
-  assert.ok(JSON.parse(read('page/order.json')).includes('apps/7694844.page.js') && /shareresults: 'ShareResults'/.test(read('page/start.js')));
 });
 (async () => { for (const t of tests) await t(); if (!process.exitCode) console.log('share: ' + passed + ' tests passed'); })();

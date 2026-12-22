@@ -87,7 +87,7 @@ test('every Markdown file points to the About page', () => {
 test('npm test runs every test file, wherever it lies', () => {
   assert.strictEqual(JSON.parse(read('package.json')).scripts.test, 'node tools/test.js');
   const run = require('./tools/test.js').tests();
-  for (const f of ['layout.test.js', 'engine/mench.test.js', 'apps/3897375.dates.test.js', 'page/icons.test.js', 'db/unseal.test.js']) assert.ok(run.includes(f), f + ' is not among the tests that are run');
+  for (const f of ['layout.test.js', 'engine/mench.test.js', 'apps/3897375.dates.test.js', 'page/ago.test.js']) assert.ok(run.includes(f), f + ' is not among the tests that are run');
   assert.ok(!run.some(f => f.includes('node_modules')), 'what is installed is not this package\'s to test');
 });
 

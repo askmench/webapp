@@ -63,10 +63,9 @@ module.exports = ({ q, pool, pub, pms, portfolio, tasks, born, admins = new Set(
   }
   // the projects of the member, and who administers each: connection id → [{ project, admins: [{ id, handle }] }]
   async function projectsByConnection(me) {
-    const all = await pms.workspaces(me), out = new Map();
-    const read = await Promise.all(all.list.filter(x => !x.personal).map(w => pms.project(me, w.handle).catch(() => null)));
-    for (const p of read) {
-      if (!p || !p.ok || !(p.connections || []).length) continue;
+    const out = new Map();
+    for (const p of await pms.projects(me)) {
+      if (!p.connections.length) continue;
       // its administrators: the members it makes administrators (and its maker); a project that names none is run by the
       // site's administrators among its members; failing those, by whoever runs the check
       let heads = (p.members || []).filter(m => m.role === 'admin' || m.role === 'maker');

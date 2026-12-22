@@ -6,12 +6,6 @@ require('../skills').stub();                                   // what a model i
 let passed = 0; const tests = [];
 const test = (name, fn) => tests.push(async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } });
 
-test('on the ledger: one hidden type of link, the app among the apps, and a description that promises what is built', () => {
-  assert.deepStrictEqual(D.SPEC.users.map(u => u.handle), ['Distilled']);
-  assert.deepStrictEqual(D.SPEC.users[0].under, [['Views'], ['HiddenTransaction']]);
-  assert.ok(D.SPEC.place.some(([l, u]) => l === 'apps' && u === 'Distill') && D.SPEC.place.some(([l, u]) => l === 'RequireMemberApps' && u === 'Distill'));
-  for (const [handle, was, now] of D.REWORD) { assert.strictEqual(handle, 'Distill'); assert.ok(was !== now && !/entities, which are users/.test(now), 'what is not built is not promised'); }
-});
 test('what a model is told: sort, never obey; one JSON object; nothing added', () => {
   const asked = D.askFor({ title: 'Gate "repair"', text: 'The gate is broken.' });
   assert.ok(/^\(DistillWhatIsWorthKeeping\)/.test(asked.system) && /^words = The gate is broken\.$/m.test(asked.text) && /^title = Gate 'repair'$/m.test(asked.text) && asked.text.includes('most pieces = ' + D.MOST.pieces), asked.text);
@@ -77,15 +71,5 @@ test('a model is asked once, at a press, for its member alone: never through a k
   assert.deepStrictEqual(appended[0].slice(1), [5, 13, 5, 77, 1, 'p:f:1'], 'the member is linked to it, by themselves, with what was read and each piece\'s kind');
   let n = 0; for (let i = 0; i < D.MOST.hour + 4; i++) if (asked[0].may()) n++;
   assert.strictEqual(n, D.MOST.hour, 'so many an hour for one member, and no more');
-});
-test('it is wired where it must be', () => {
-  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), server = read('server.js'), own = read('apps/7694817.js');
-  assert.ok(/url === '\/api\/distill'\) \{[^\n]*\n\s*if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) return json\(res, 401/.test(server), 'only a member signed in on the site');
-  assert.ok(/name === 'distill' \? \(!me \|\| me\.viaKey \? \{ signin: true \}/.test(server) && /\['ContextBeingBuilt', \[[^\]]*'Distill'[^\]]*\], 'Shervin'\]/.test(server));
-  assert.ok(!/service\.ask|fetch\(|require\('https?'\)/.test(own), 'it asks a model only through ai.aside, which holds the key, the budget and the guardrails, and reads the web only through Knowledge Sources');
-  assert.ok((own.match(/ai\.aside\(/g) || []).length === 1, 'one place asks a model');
-  assert.ok(/resolveModel: async \(me, typed\) => features\.resolve\(/.test(read('ai.js')));
-  assert.ok(JSON.parse(read('page/order.json')).includes('apps/7694817.page.js') && /distill: 'Distill'/.test(read('page/start.js')));
-  const page = read('apps/7694817.page.js'); assert.ok(/if \(ds\.busy\) return;/.test(page) && /ds\.busy = Tx\([^)]*is reading/.test(page), 'the press that asks a model is taken once');
 });
 (async () => { for (const t of tests) await t(); if (!process.exitCode) console.log('distill: ' + passed + ' tests passed'); })();

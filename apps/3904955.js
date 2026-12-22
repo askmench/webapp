@@ -38,66 +38,8 @@
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 
-const APP = { handle: 'TestCases', name: 'Test Cases', cover: 'far fa-vial',
-  bio: 'Everything that has to hold for Mench and its chain to work, checked each time this is opened and every fifteen minutes by the server itself: the chain, the database, what is private, the ledger\'s own lists, every page, every endpoint of the API, every site, the services outside, what runs by itself and the server that answers. When every case passes, the site is whole.' };
-const AGAIN = { handle: 'TestRunAgain', name: 'Run Again', cover: 'far fa-rotate', bio: 'Checks every test case afresh, now, without waiting for the last run to grow old.' };
-const COPY = { handle: 'TestCopyFailures', name: 'Copy What Failed', cover: 'far fa-copy', bio: 'Copies the cases that did not pass, each with what it found, as plain text: for whoever will put them right, a person or an AI.' };
-
-// [handle, name, cover, what it holds, its cases: [handle, name, cover, what is looked at]]. A group with `rows` takes
-// its cases from a list the ledger already holds, after any cases of its own.
-const GROUPS = [
-  ['TestChain', 'The Chain', '⛓️', 'Whether the ledger itself holds: nothing written on it changes or goes, it is written one chain at a time, and the pages read what the chain says.', [
-    ['TestChainKept', 'Nothing written on the ledger is changed or deleted', '🔒', 'The database itself refuses to change or delete a chain once it is written. The guard that refuses is looked at: it has to be there and switched on.'],
-    ['TestChainRead', 'What the pages read is what the chain says', '📖', 'The newest users, posts and links the pages read are each looked up on the chain they were written by.'],
-    ['TestChainWriter', 'The one way of writing to the ledger is in place and free', '✍️', 'The ledger is written through one function, one writer at a time. The function has to be there, and no writer may have held its turn for more than a minute.'],
-    ['TestChainNewest', 'The newest chain is told to everyone as it is', '📣', 'What the site tells everyone about the ledger (how many chains, and the newest) is set beside the ledger itself.']]],
-  ['TestDatabase', 'The Database', '🗄️', 'Whether the database the ledger is kept in answers, and has room for the pages that ask it.', [
-    ['TestDatabaseAnswers', 'The database answers at once', '⚡', 'A question that needs no reading is asked, and timed.'],
-    ['TestDatabaseRoom', 'No page is waiting for a connection', '🚪', 'The server keeps a few connections to the database. A page that has to wait for one means they are all taken. Looked at three times, a second apart: a wait that is over by then was a moment\'s.'],
-    ['TestDatabaseIndexes', 'Every index of the ledger is whole', '📇', 'An index that was left half built is not used, and the pages that read by it grow slow.'],
-    ['TestDatabaseQuick', 'No question has been running for long', '🐢', 'A question to the database that is still running after half a minute is holding a connection, and often a page.'],
-    ['TestDatabaseConnections', 'The database has connections to spare', '🔗', 'The database takes a set number of connections from everything that reads it: this site, its other servers, a tool on someone\'s desk. How many are in use is set beside that number, and the size of the database is said.'],
-    ['TestDatabaseTransactions', 'No change to the database was left half made', '⏳', 'A change that was begun and neither finished nor given up holds back the database\'s own housekeeping, and whatever waits behind it: the ledger is written one chain at a time, so one left open can hold up every write. One open for more than five minutes is counted.']]],
-  ['TestPrivate', 'Private Values', '🙈', 'Whether what is private stays private now that every value is written as it reads: nothing is encrypted, and what is nobody else\'s to see is never shown.', [
-    ['TestNothingSealed', 'Every value on the ledger reads as it was written', '📖', 'Until 10 December 2026 some values were encrypted on the ledger. The server opened each one at its start and wrote it back as it reads; the member keys that opened them are deleted once none is left.'],
-    ['TestSiteKeyReady', 'The site key is ready', '🗝️', 'One key is left, the setting MENCH_SITE_KEY of the server: it signs sessions and sign-in codes, and makes the fingerprints an import finds its records by. It never hides a value on the ledger, and is kept nowhere in the database.'],
-    ['TestPrivateListed', 'What stays private is listed on the ledger', '🗂️', 'The fields and link types whose values are never shown in a list, the history or a download are the users under @PrivateValues.']]],
-  ['TestLists', 'The Ledger\'s Own Lists', '🗂️', 'Whether the ledger holds every user this code reads its names, pictures and structure from.', [
-    ['TestWordsHeld', 'Every text the page writes is a user on the ledger', '💬', 'Each label, heading and sentence of the page is a user under @Words. The texts in the code are counted against the users the ledger holds.'],
-    ['TestIconsHeld', 'Every icon the page draws is a user on the ledger', '🎨', 'Each icon is the cover of a user born @Icon and its name. The icons the code names are looked up.'],
-    ['TestNamesHeld', 'Every name the pages borrow is a user on the ledger', '🏷️', 'Buttons, titles and menu entries are named by users the code knows by id or by the handle they were born with. Each is looked up.'],
-    ['TestTypesHeld', 'Every type the site writes is a user on the ledger', '🔣', 'A chain\'s type is a user. The types this code writes and reads are looked up.'],
-    ['TestMenuHeld', 'The left menu is the ledger\'s list, with every part it needs', '☰', 'The users under @LeftMenu, and what the links that place them say: entries, the profile, the buttons.'],
-    ['TestModelHeld', 'The model every import is written into is whole', '🧩', 'Every kind, profile, field and choice an import writes into has to be on the ledger before one starts.'],
-    ['TestAppsHeld', 'Every page this code can draw is an app on the ledger', '🧭', 'A page has no address of its own making: each is a user under @apps. The pages the code holds are looked up there.'],
-    ['TestSkillsHeld', 'Every skill the site works by is on the ledger and holds what it needs', '🎓', 'What Mench tells an AI is a skill: a note that references @Skill. Each one the code reads is looked at: it has to be there, and to keep the values and the names the code fills in and looks for.'],
-    ['TestSourcesHeld', 'Every source the code looked for is on the ledger', '🔎', 'The code finds a source by the handle it was born with. The ones it looked for since the server started, and the ledger holds no source by, are named.']]],
-  ['TestPages', 'Pages', '📄', 'Whether every page of the site answers a visitor who asks for it. Each case is an app the ledger lists.', [
-    ['TestPageProfile', 'A user\'s profile opens', '👤', 'The profile of the site\'s own user is asked for as a visitor would.'],
-    ['TestPagePost', 'A post opens', '📝', 'The newest post everyone may read is asked for by its hashtag.'],
-    ['TestPageData', 'What the open pages ask for is answered', '📦', 'The lists and numbers a page asks the server for once it is open: the site, the words of the page, the apps, the ledger in numbers, a search.']], 'apps'],
-  ['TestAPI', 'The API', '🔌', 'Whether the API answers. Each case is an endpoint the ledger lists: one that needs no key must answer, and one that needs a key must refuse a caller without one.', [
-    ['TestAPIDocuments', 'The documents machines read are served', '📚', 'What an AI or a crawler reads instead of a page: the protocol, the API\'s description, the About page as text, and what crawlers may open.'],
-    ['TestAPIAgents', 'An agent that comes to connect is answered', '🤖', 'The address an AI agent adds as a connector, and the two documents it reads to find out how to sign a member in.']], 'endpoints'],
-  ['TestSites', 'Sites', '🌐', 'Whether each site answers under its own address, as itself. Each case is a site the ledger holds.', [], 'sites'],
-  ['TestOutside', 'Services Outside', '📡', 'Whether the services Mench depends on and does not run are there: email, texts, the store of files.', [
-    ['TestEmailGoes', 'Email can go out', '📧', 'Amazon SES is asked whether this account may send, and how much of the day\'s allowance is used. No message is sent.'],
-    ['TestTextsGo', 'Texts can go out', '📱', 'Twilio is asked whether the account is active. No text is sent.'],
-    ['TestFilesKept', 'Photos and videos can be kept', '🖼️', 'Whether this server could write to the store of files and read back from it when it last tried, at its start.'],
-    ['TestVideoRead', 'A video can be read frame by frame', '🎞️', 'ffmpeg has to be on the server for a video to be measured, and shown to an AI that cannot watch one.']]],
-  ['TestRunning', 'What Runs by Itself', '⏱️', 'Whether the server started whole, and whether what it does on its own keeps being done.', [
-    ['TestStartedWhole', 'The server started whole and sign-in is open', '🟢', 'At its start the server reads the ledger, opens the site key and makes sure every value on the ledger reads as it was written. Sign-in opens only when all of it went well.'],
-    ['TestLoopsLooked', 'Loops are looked at every minute', '🔁', 'A loop runs when its minute comes, so a server that has started has to have looked within the last minute and a half. One still starting looks once it has, and makes up a run whose minute came meanwhile.'],
-    ['TestUpdatesLooked', 'Connections set to update by themselves are looked at', '🔄', 'Every few minutes the server looks for connections whose update is due.'],
-    ['TestImportsWhole', 'No import is stuck or stopped on an error', '📥', 'Every connection\'s last import: one that failed, or was cut short and not taken up again, is named. A server takes up what a restart cut short as its start ends.'],
-    ['TestJobsRun', 'Every background job had its turn when it was due', '⚙️', 'The jobs the server does by itself, as Background View lists them: each has to have had its turn within twice its time, none may have failed three turns in a row, and none may be stuck in one. The connections, which Connectors keeps, have the two cases above.'],
-    ['TestLoopsWhole', 'No run of a loop was cut off and left unfinished', '✂️', 'A run says it is under way the moment it begins. One that still says so while no server is running it was cut off by a restart, and is run again within the minute. Any still waiting after two minutes is named.']]],
-  ['TestServer', 'The Server', '🖥️', 'Whether the server that answers the pages has what it needs to go on doing so: memory, time for its own work, answers that are not errors, and a start that holds.', [
-    ['TestMemoryRoom', 'The server has memory to spare', '🧠', 'The memory the server uses is set beside what it may use. Past nine tenths of it, the next large page may stop the server.'],
-    ['TestServerPrompt', 'The server is not held up by its own work', '🚥', 'How late the server came to its work over the last minute. A long delay means one piece of work held up every page meanwhile.'],
-    ['TestAnswersWhole', 'Pages are answered, not refused with an error', '🚦', 'Every answer of the last fifteen minutes is counted. The errors of the server itself (500 and above) are set against all of them. What it answered before sign-in opened, while it was still starting, is counted apart.'],
-    ['TestServerSteady', 'The server is not starting again and again', '♻️', 'Each start of a server is kept on the ledger with the code it runs. A start on new code is a deploy. Four starts on the same code within half an hour mean the server is stopping by itself.']]]
-];
+// Three groups whose cases are a list the ledger already holds, after any of their own: its pages, its endpoints, its sites
+const LISTED = { testpages: 'apps', testapi: 'endpoints', testsites: 'sites' };
 
 const N = Number;
 const many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
@@ -113,16 +55,6 @@ const jobsOf = (x, m) => (m.jobs = m.jobs || Promise.resolve().then(() => (x.job
 // A case is given a few seconds: one that does not come back is a failure of its own, said as one.
 const within = (work, ms, list) => new Promise((done, stop) => { const t = setTimeout(() => stop(new Error(list ? Sx('SayTheLedgersListDidNotComeBackWithinSeconds69r4', "The ledger's list did not come back within {} seconds", Math.round(ms / 1000)) : Sx('SayItDidNotComeBackWithinSeconds5lzl', "It did not come back within {} seconds", Math.round(ms / 1000)))), ms); Promise.resolve().then(work).then(v => { clearTimeout(t); done(v); }, e => { clearTimeout(t); stop(e); }); });
 
-// What registry.model() takes: the app, its two buttons, the groups and their cases. Written once, as @Shervin.
-function spec() {
-  const users = [{ ...APP, under: [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['SuperpowerOfIdeation']] }, { ...AGAIN, under: [[APP.handle, 90]] }, { ...COPY, under: [[APP.handle, 91]] }];
-  GROUPS.forEach(([handle, name, cover, bio, cases], i) => {
-    users.push({ handle, name, cover, bio, under: [[APP.handle, i + 1]] });
-    cases.forEach(([h, n, c, b], k) => users.push({ handle: h, name: n, cover: c, bio: b, under: [[handle, k + 1]] }));
-  });
-  return { users, place: [] };
-}
-const HANDLES = [APP.handle, AGAIN.handle, COPY.handle, ...GROUPS.flatMap(g => [g[0], ...g[4].map(c => c[0])])];
 
 /* ---------- the cases, each as it is checked ---------- */
 // x: what server.js hands in. m: what this run has already read, so two cases do not ask the same thing twice.
@@ -457,24 +389,20 @@ const ROWS = {
 };
 
 /* ---------- a run ---------- */
+const CHECK = new Map(Object.entries(RUN).map(([born, check]) => [born.toLowerCase(), check]));
 // again: how many cases that did not pass are asked a second time (more than that failing is no moment's hold-up, and none
 // is asked again). within: how long the second asking of all of them may take.
 module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within: second = 25000 } = {}) => {
   const kept = { run: null, tail: null };                    // the last run, and how far the chain has been checked since the start
   let under = null;                                          // a run that is going on: a second reader waits for it
-  // the groups and cases as the ledger names them today, by the handles they were born with
-  async function named() {
-    const users = await x.named(HANDLES), u = h => users[h.toLowerCase()] || null;
-    return { app: u(APP.handle), again: u(AGAIN.handle), copy: u(COPY.handle), of: u };
-  }
+  // What is checked is what stands under @TestCases on the ledger: its groups, and under each its cases, in the order and
+  // under the names they have there. The code holds how each is checked (RUN), by the handle the case was born with.
   async function once(me) {
-    const began = x.now(), m = { me, room: x.room() }, who = await named(), jobs = [], groups = [];
-    for (const [handle, name, cover, about, cases, rows] of GROUPS) {
-      const g = who.of(handle) || { handle, name, cover, about }, group = { handle: g.handle, name: g.name, cover: g.cover, about: g.about, cases: [] };
-      for (const [h, n, c, b] of cases) {
-        const u = who.of(h) || { handle: h, name: n, cover: c, about: b }, one = { handle: u.handle, name: u.name, cover: u.cover, about: u.about, ok: false, says: '', ms: 0 };
-        group.cases.push(one); jobs.push({ one, what: n, run: () => RUN[h](x, m, kept) });
-      }
+    const began = x.now(), m = { me, room: x.room() }, root = await x.tree('TestCases', 2), kids = (root && root.kids) || [], of = h => kids.find(k => k.born === h) || null, jobs = [], groups = [];
+    for (const g of kids) {
+      const rows = LISTED[g.born], mine = (g.kids || []).filter(c => CHECK.has(c.born)); if (!rows && !mine.length) continue;
+      const group = { handle: g.handle, name: g.name, cover: g.cover, about: g.about, cases: [] };
+      for (const c of mine) { const one = { handle: c.handle, name: c.name, cover: c.cover, about: c.about, ok: false, says: '', ms: 0 }; group.cases.push(one); jobs.push({ one, what: c.name, run: () => CHECK.get(c.born)(x, m, kept) }); }
       if (rows) {
         let list$ = [];
         try { list$ = await within(() => ROWS[rows](x, m), each, true); }
@@ -510,7 +438,7 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within
     for (const g of groups) { g.passed = g.cases.filter(c => c.ok).length; g.failed = g.cases.length - g.passed; }
     const total = groups.reduce((n, g) => n + g.cases.length, 0), passed = groups.reduce((n, g) => n + g.passed, 0);
     return { ok: true, at: new Date(began).toISOString(), took: x.now() - began, total, passed, failed: total - passed, twice, healthy: total ? Math.floor(passed * 1000 / total) / 10 : 0,
-      app: who.app, again: who.again, copy: who.copy, groups };
+      app: root, again: of('testrunagain'), copy: of('testcopyfailures'), groups };
   }
   // The latest run: the one kept while it is fresh, otherwise a new one. `fresh` asks for a new one, at most every three
   // seconds; `old` is how old a kept run may be for this reader (a reader who is only told the numbers is given an older one).
@@ -526,16 +454,4 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within
   const brief = r => ({ ok: true, at: r.at, total: r.total, passed: r.passed, failed: r.failed, healthy: r.healthy, groups: r.groups.map(g => ({ handle: g.handle, name: g.name, cover: g.cover, passed: g.passed, failed: g.failed })) });
   return { run, last, brief };
 };
-// Nothing on the ledger is sealed and no chain carries a hash (Shervin, 10 December 2026): the cases that checked them leave
-// @TestCases, and the descriptions that spoke of them say what is checked now.
-const RETIRE = ['TestSealed', 'TestKeyringOpens', 'TestSealHolds', 'TestContactsSealed', 'TestSecretsSealed', 'TestChainFollows'].map(h => [h, 'Shervin']);
-const REWORD = [
-  ["TestCases", "Everything that has to hold for Mench and its chain to work, checked each time this is opened: the chain, the database, what is sealed, the ledger's own lists, every page, every endpoint of the API, every site, the services outside and what runs by itself. When every case passes, the site is whole.", "Everything that has to hold for Mench and its chain to work, checked each time this is opened: the chain, the database, what is private, the ledger's own lists, every page, every endpoint of the API, every site, the services outside and what runs by itself. When every case passes, the site is whole."],
-  ["TestCases", "Everything that has to hold for Mench and its chain to work, checked each time this is opened: the chain, the database, what is private, the ledger's own lists, every page, every endpoint of the API, every site, the services outside and what runs by itself. When every case passes, the site is whole.", "Everything that has to hold for Mench and its chain to work, checked each time this is opened and every fifteen minutes by the server itself: the chain, the database, what is private, the ledger's own lists, every page, every endpoint of the API, every site, the services outside, what runs by itself and the server that answers. When every case passes, the site is whole."],
-  ["TestLoopsLooked", "A loop runs when its minute comes, so the server has to have looked within the last minute and a half.", "A loop runs when its minute comes, so a server that has started has to have looked within the last minute and a half. One still starting looks once it has, and makes up a run whose minute came meanwhile."],
-  ["TestImportsWhole", "Every connection's last import: one that failed, or was cut short and not taken up again, is named.", "Every connection's last import: one that failed, or was cut short and not taken up again, is named. A server takes up what a restart cut short as its start ends."],
-  ["TestDatabaseRoom", "The server keeps a few connections to the database. A page that has to wait for one means they are all taken.", "The server keeps a few connections to the database. A page that has to wait for one means they are all taken. Looked at three times, a second apart: a wait that is over by then was a moment's."],
-  ["TestChain", "Whether the ledger itself holds: every chain built on the one before, and the pages reading what the chain says.", "Whether the ledger itself holds: nothing written on it changes or goes, it is written one chain at a time, and the pages read what the chain says."],
-  ["TestSiteKeyReady", "One key is left, kept in the database itself: it signs sessions and sign-in codes, and makes the fingerprints an import finds its records by. It never hides a value on the ledger.", "One key is left, the setting MENCH_SITE_KEY of the server: it signs sessions and sign-in codes, and makes the fingerprints an import finds its records by. It never hides a value on the ledger, and is kept nowhere in the database."],
-  ["TestStartedWhole", "At its start the server reads the ledger, opens its keys and seals what must be sealed. Sign-in opens only when all of it went well.", "At its start the server reads the ledger, opens the site key and makes sure every value on the ledger reads as it was written. Sign-in opens only when all of it went well."]];
-Object.assign(module.exports, { APP, AGAIN, COPY, GROUPS, HANDLES, RUN, ROWS, spec, shell, within, RETIRE, REWORD });
+Object.assign(module.exports, { RUN, ROWS, shell, within });

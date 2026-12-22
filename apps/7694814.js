@@ -23,10 +23,6 @@
 const Sx = require('../say');                                 // what the server says in its own words: each text a user on the ledger
 const N = Number;
 
-const TOLD = { handle: 'AITold', name: 'AI Told', cover: 'far fa-comment-dots', under: [['Views'], ['HiddenTransaction']],
-  bio: 'A post an AI answer was told beyond the post it answered: a link from the member who asked, at that post. Its number is the answer, its value the characters told and what they are taken to have cost at the answering model\'s input price. Context Hub adds these up. One of the hidden types.' };
-const OFF = { handle: 'AIContextOff', name: 'AI Context Off', cover: 'far fa-toggle-off', under: [['Views'], ['HiddenTransaction']],
-  bio: 'A post of AI context its member switched off in Context Hub: a link from the member at that post. While it stands, the post is told to no AI that answers them. One of the hidden types.' };
 const BORN = { hub: 'contexthub', costs: 'contextcosts', told: 'aitold', off: 'aicontextoff', building: 'contextbeingbuilt', thread: 'threadmemory', sources: 'aisources', add: 'addtocontext', pin: 'threadpin', until: 'aicontextuntil' };
 // what the ledger is asked to hold, in the shape registry.model() takes: written once, as @Shervin. (The app and the part
 // that counts are users already: they are placed where an app belongs.)
@@ -35,20 +31,6 @@ const BORN = { hub: 'contexthub', costs: 'contextcosts', told: 'aitold', off: 'a
 // an AI wrote for the reader. It reads the @AITold links above, which are the asker's own and hidden, so nobody else is
 // shown them; the switch is @AIContextOff, the one Context Hub has. Nothing is written for an answer but those links.
 const POST_DROPDOWN = 11047;
-const SOURCES = { handle: 'AISources', name: 'Sources', cover: 'far fa-list-check', under: [[POST_DROPDOWN, null]],
-  bio: 'On an answer an AI wrote for you: the posts it was told beyond the post it answered, each with how much of it was told and what that cost, and a switch that keeps a post of yours from being told to any answer again. Only you are shown them.' };
-// Add any post to your context (Shervin, 18 December 2026, picked from the context control list: "One press on any post:
-// keep as memory, as knowledge, or pin to this conversation"). A second entry of a post's dropdown. Nothing here is a
-// new kind of thing: a post is a memory or a document because it names @AIMemory or @AIKnowledge on a line of its own
-// (brief.js), and a pin is the member's @ThreadPin at the post (threadmemory.js). So:
-//   a post of the member's own   opens to change with that line added; nothing is written until they press Publish
-//   somebody else's post         cannot be changed, and saving it would tell their AIs nothing (brief.js reads a saved
-//                                post only where the post itself names a kind). As a memory, a new post of the member's
-//                                own opens with its words to read and change; as knowledge, a new post of theirs that
-//                                leads to it, so it is read as a part of their document without a word copied
-//   a pin                        written at the press, to the conversation the post is in; unpinned in a second step
-const ADD = { handle: 'AddToContext', name: 'Add to My Context', cover: 'far fa-square-plus', under: [[POST_DROPDOWN, null]],
-  bio: 'On any post you can open: keep it as a memory or as knowledge for your AIs, or pin it to the conversation it is in. A post of yours opens to change with the line that makes it one; somebody else\'s opens as a new post of your own that you read first. Nothing is published until you press Publish.' };
 const PINS_MOST = require('../threadmemory').MOST.pins;      // as many posts as one conversation holds pinned
 const { wordsOf } = require('./7694832');      // a post's own words, without the lines at its foot that reference what it answers, who asked and what it took
 const COPY_MOST = 600;      // as many characters as one memory is told (brief.js): a copy longer than that would be cut when told
@@ -58,14 +40,6 @@ const inert = t => String(t === null || t === undefined ? '' : t).replace(/\r\n?
 const copyText = ({ words, kind, source, alone }) => { const w = inert(words).split('\n').map(l => l.trimEnd()).join('\n').trim();
   return [w.length > COPY_MOST ? w.slice(0, COPY_MOST).replace(/\s+\S*$/, '') + ' …' : w, '@' + kind, '#' + source, alone || ''].filter(Boolean).join('\n'); };
 const leadText = ({ title, kind, source, alone }) => [inert(String(title || '').split('\n')[0]).slice(0, 120).trim() || source, '@' + kind, '#' + source, alone || ''].filter(Boolean).join('\n');
-// Expiry and review dates (Shervin, 18 December 2026, picked from the context control list: "A memory or document expires
-// or asks 'still true?' after a set time, and switches off when it lapses"). One hidden view from the member at the post,
-// its value what happens and when: "e:<instant>" (it expires: from then on it is told to no answer, as if switched off)
-// or "r:<instant>" (it is due a look: Context Hub says so, and it is told as before). The instant is the end of the day
-// the member chose, where they were when they chose it: the page sends it, since the ledger keeps no time zone for a member.
-// Nothing is written when a date passes: whether an item has lapsed is read from its date each time (brief.js, untilFor).
-const UNTIL = { handle: 'AIContextUntil', name: 'AI Context Until', cover: 'far fa-calendar-xmark', under: [['Views'], ['HiddenTransaction']],
-  bio: 'A date a member set on a post of their AI context: a link from the member at that post, its value whether the post expires then or is due a look, and when. Past an expiry the post is told to no AI that answers them, until they keep it again. One of the hidden types.' };
 const UNTIL_KINDS = { e: 'expires', r: 'review' }, UNTIL_FAR = 3660;      // a date is set ten years ahead at the most
 // a link's value → { kind: 'expires' | 'review', at: a Date } or null where it says neither
 const untilRead = value => { const m = /^([er]):(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z)$/.exec(String(value ?? '')), at = m ? new Date(m[2]) : null; return m && !Number.isNaN(at.getTime()) ? { kind: UNTIL_KINDS[m[1]], at } : null; };
@@ -96,8 +70,6 @@ function keepText({ url, title, text, description, me, memory, knowledge }) {
   const kind = long ? knowledge : memory; if (!kind || !body.trim()) return null;
   return { text: [body, address, '@' + kind, ';@' + me].join('\n'), kind: long ? 'knowledge' : 'memory', cut };
 }
-const SPEC = { users: [{ ...TOLD }, { ...OFF }, { ...SOURCES }, { ...ADD }, { ...UNTIL }],
-  place: [['apps', 'ContextHub', null, null], ['InputsNothing', 'ContextHub', null, null], ['RequireMemberApps', 'ContextHub', null, null]] };
 const CHARS_A_TOKEN = 4;                                     // a size in tokens is said as about this many characters each: no model is asked to count
 const DAYS = 30;                                             // what was told is added up over the last thirty days
 const UNUSED_AFTER = 14;                                     // an item this many days old that was never told since counting began (as long ago) is said to be unused
@@ -330,4 +302,4 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
   return { toldAt, page, set, count, thread, threadSet, sources, add, until, keep };
 };
 
-module.exports = Object.assign(hubOf, { SPEC, BORN, TOLD, OFF, SOURCES, ADD, UNTIL, KEEP_MOST, keepText, addressOf, untilRead, untilValue, untilPast, COPY_MOST, inert, copyText, leadText, POST_DROPDOWN, DAYS, UNUSED_AFTER, CHARS_A_TOKEN, tokensOf, toldValue, toldRead, flagsOf, sameKey });
+module.exports = Object.assign(hubOf, { BORN, KEEP_MOST, keepText, addressOf, untilRead, untilValue, untilPast, COPY_MOST, inert, copyText, leadText, POST_DROPDOWN, DAYS, UNUSED_AFTER, CHARS_A_TOKEN, tokensOf, toldValue, toldRead, flagsOf, sameKey });

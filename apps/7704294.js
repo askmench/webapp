@@ -34,6 +34,7 @@
                         no such link nothing is sent by itself: every reading waits for a person
        done             never set here. Only a person says a conversation is done (apps/3541686.js) */
 'use strict';
+const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const skill = require('../skills').reads({
   AnswerAGuestFromOneSkill: { needs: 'facts, asked, skills', may: 'team, a placeholder', lists: { turns: 'guest?, who?, time?, words' }, holds: ['"intent"', '"skill"', '"confidence"', '"reply"', '"person"'], both: true },
@@ -128,17 +129,14 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   const within = (map, id, most, span = 3600000) => { const t = now(), had = (map.get(id) || []).filter(x => t - x < span); if (had.length >= most) return false; if (map.size > 5000) map.clear(); map.set(id, [...had, t]); return true; };
   const read = new Map();                                       // readings an hour for one member: a flood of messages does not run a key dry
   // the users this app writes by, found by the handles they were born with, with the handle each has today
-  let usersKept = null;
-  async function users() {
-    if (usersKept && now() - usersKept.at < 60000) return usersKept;
-    const at = await born.idsOf(q, Object.values(BORN)), out = { at: now(), ready: false };
+  const users = () => made('the sources of Genie AI', async () => {
+    const at = await born.idsOf(q, Object.values(BORN)), out = { ready: false };
     for (const [k, h] of Object.entries(BORN)) out[k] = N(at[h.toLowerCase()]) || 0;
     const rows = await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.keys(BORN).map(k => out[k]).filter(Boolean)]);
     out.handle = k => (rows.find(r => N(r.id) === out[k]) || {}).handle || '';
     out.ready = Object.keys(BORN).every(k => out[k] || k === 'tells');      // (what else it may tell came later: the app works on a ledger that does not hold @GenieTells yet)
-    if (out.ready) usersKept = out;
     return out;
-  }
+  });
   const withHandle = async me => { const [u] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [me.id]); return { ...me, handle: u ? u.handle : '', name: u ? u.name : '' }; };
   const person = me => { if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first")); if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThat', "Only a person signed in on the site does that")); };
 

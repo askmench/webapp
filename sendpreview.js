@@ -21,13 +21,7 @@
 'use strict';
 const N = Number;
 
-const PREVIEW = { handle: 'SendPreview', name: 'Send Preview', cover: 'far fa-eye', under: [['ContextAssemble', 4]],
-  bio: 'Before you publish a post that asks an AI: which models would answer, what each would be sent beyond your words, how large that is and what it is taken to cost at list price. A post of your own context can be left out of that one post. No AI is asked and nothing is written until you publish.' };
-const OUT = { handle: 'AIContextLeftOut', name: 'AI Context Left Out', cover: 'far fa-eye-slash', under: [['Views'], ['HiddenTransaction']],
-  bio: 'A post of AI context its member left out for one post of theirs, in Send Preview: a link from the member at the post of context, its number the post it is left out for. The answers to that one post are not told it. One of the hidden types.' };
 const BORN = { preview: 'sendpreview', out: 'aicontextleftout' };
-// what the ledger is asked to hold, in the shape registry.model() takes: written once, as @Shervin
-const SPEC = { users: [{ ...PREVIEW }, { ...OUT }] };
 const CHARS_A_TOKEN = 4;                                     // a size in tokens is said as about this many characters each: no model is asked to count
 const OUT_MOST = 40;                                         // as many posts of context as one post leaves out
 const tokensOf = chars => Math.ceil(N(chars || 0) / CHARS_A_TOKEN);
@@ -80,4 +74,4 @@ const previewOf = ({ q, idsOf, brief, log = () => {} }) => {
   return { leaveOut, mineOf };
 };
 
-module.exports = Object.assign(previewOf, { SPEC, BORN, PREVIEW, OUT, CHARS_A_TOKEN, OUT_MOST, tokensOf, refsOf, withoutOf, sumOf });
+module.exports = Object.assign(previewOf, { BORN, CHARS_A_TOKEN, OUT_MOST, tokensOf, refsOf, withoutOf, sumOf });

@@ -23,11 +23,9 @@
 // administrator who said so: exclusion by blocking, as everywhere on Mench. A user set apart is left out of the overlaps,
 // so it is never offered for a merge again; take the block back and it is counted again.
 const Sx = require('./say');
+const { made } = require('./memory');
 
 const FOLLOW = 3453406, BLOCK = 3484679, PHONE = 4783, EMAIL = 3288, N = Number;
-const SPEC = { users: [{ handle: 'UniquePerUser', name: 'Unique per User', cover: 'far fa-fingerprint',
-  bio: 'A field that follows this user holds values no two users may share: an email address or a phone number belongs to one user only.', under: [['PlatformDefault', null]] }], place: [] };
-const FIRST = [EMAIL, PHONE];                                 // the fields that follow it from the start
 
 // the one form a value is compared in ('' for nothing, and for a value still encrypted)
 const keyOf = (field, value) => {
@@ -40,44 +38,14 @@ const keyOf = (field, value) => {
 const KEY = (f, v) => `(CASE WHEN ${f} = ${PHONE} THEN (CASE WHEN length(regexp_replace(${v}, '\\D', '', 'g')) = 10 THEN '1' ELSE '' END) || regexp_replace(${v}, '\\D', '', 'g') ELSE lower(btrim(${v})) END)`;
 const LIVE = l => `${l}.user_out IS NOT NULL AND ${l}.post_in IS NULL AND ${l}.post_out IS NULL AND ${l}.value IS NOT NULL AND left(${l}.value, 4) <> 'enc:'`;
 
-module.exports = ({ pool, q, registry, born, pulse = async () => 0, log = () => {} }) => {
-  const memo = { at: -1, ids: new Set(), id: 0 };
-  const idOf = async () => memo.id || (memo.id = N(await born.idOf(q, 'UniquePerUser').catch(() => 0)) || 0);
+module.exports = ({ pool, q, born, log = () => {} }) => {
+  const idOf = async () => N(await born.idOf(q, 'UniquePerUser').catch(() => 0)) || 0;
 
-  // The user and its first two followers, written once, as the member who asked (start). A follow the ledger ever held
-  // is not written again: taken back by hand, it stays taken back.
-  async function ensure({ domain, creator, by = 'Shervin' }) {
-    const made = await registry.model(pool, { domain, creator, by, spec: SPEC, log });
-    memo.id = 0; const id = await idOf();
-    if (!id) return { ...made, follows: 0 };
-    const [w] = await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [by]);
-    let follows = 0;
-    await registry.patient(async () => {                    // (waits for a database that is away, as every start write does)
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-        await client.query('SELECT pg_advisory_xact_lock(64167)');
-        for (const f of FIRST) {
-          if ((await client.query(`SELECT 1 FROM mench.chains WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [FOLLOW, id, f])).rows.length) continue;
-          if (!(await client.query(`SELECT 1 FROM mench.users WHERE id = $1`, [f])).rows.length) continue;
-          await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [domain, w ? N(w.id) : creator, FOLLOW, id, f]); follows++;
-        }
-        await client.query('COMMIT');
-      } catch (e) { await client.query('ROLLBACK').catch(() => {}); follows = 0; throw e; } finally { client.release(); }
-    })(pool, { log });
-    if (follows) { memo.at = -1; log('@UniquePerUser is followed by ' + follows + ' fields, as @' + by); }
-    return { ...made, follows };
-  }
-
-  // the fields whose values are unique per user: whoever follows @UniquePerUser, read again when the ledger moves
-  async function fields() {
-    const v = await pulse().catch(() => 0);
-    if (memo.at === v && v) return memo.ids;
+  // the fields whose values are unique per user: whoever follows @UniquePerUser
+  const fields = () => made('the fields unique per user', async () => {
     const id = await idOf();
-    memo.ids = new Set(!id ? [] : (await q(`SELECT user_out FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [FOLLOW, id])).map(r => N(r.user_out)));
-    memo.at = v;
-    return memo.ids;
-  }
+    return new Set(!id ? [] : (await q(`SELECT user_out FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [FOLLOW, id])).map(r => N(r.user_out)));
+  });
 
   // Who else holds this value under this field: the id of another user, or 0. Asked inside the write it guards.
   async function clash(run, field, user, value) {
@@ -154,7 +122,7 @@ module.exports = ({ pool, q, registry, born, pulse = async () => 0, log = () => 
     return { fields: [...named.values()], groups };
   }
 
-  return { SPEC, FIRST, ensure, fields, clash, refuse, overlaps, apart, setApart, keyOf };
+  return { fields, clash, refuse, overlaps, apart, setApart, keyOf };
 };
 module.exports.keyOf = keyOf;
 module.exports.KEY = KEY;

@@ -139,12 +139,6 @@ async function whole(url) {
     const emails = await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2`, [EMAIL, dee]);
     assert.deepStrictEqual(emails.map(x => x.value), ['Dee@Example.com'], 'one email, the first written');
     assert.strictEqual((await q(`SELECT bio FROM mench.users WHERE id = $1`, [dee]))[0].bio, 'about dee', 'the kept user keeps its own details where it has them');
-    // db/merge.js: set on a ledger that has it already; refused on one that holds a chain of the shape from before
-    const { installMerge, merges } = require('./db/merge');
-    assert.ok(await merges(q));
-    assert.deepStrictEqual(await installMerge(pool), { set: true, first: false });
-    await q(`CREATE OR REPLACE FUNCTION mench.project(c mench.chains) RETURNS void LANGUAGE plpgsql AS $$ BEGIN END $$`);
-    assert.strictEqual((await installMerge(pool)).set, false, 'the merge chain written above is one of the shape: a ledger that had it before is left alone');
     n++;
   } finally { await pool.end(); }
 }

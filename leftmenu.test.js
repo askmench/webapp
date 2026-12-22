@@ -30,28 +30,6 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
   const q = have => async (sql, params) => /FROM mench\.users WHERE id = ANY/.test(sql) ? params[0].filter(id => have.includes(id)).map(id => ({ id })) : /min\(u\.id\)/.test(sql) ? params[0].filter(h => have.includes(h)).map(h => ({ id: 900, born: h })) : [];
   const ALL = [7256, 3541686, 6287, 44403, 4269, 42819, 'interface'];
 
-  await test('a user the ledger does not hold is left out, so the rest of the menu is still written', async () => {
-    const { users, place } = await menu.spec(q([7256, 6287]), []);
-    assert.deepStrictEqual(users[0].under, [], 'without the list of the interface, the menu is written under nothing');
-    assert.deepStrictEqual(place.map(p => p[1]), [7256, 'Notifications', 'saved', 'tasks', 6287, 'MyProfile', 'FoldMenu', 'WhoToFollow', 'RecentlyCreated', 'AIChats']);
-  });
-
-  await test('what the ledger is asked to hold: the list, its two own entries, and every entry in its place with what it says', async () => {
-    const { users, place } = await menu.spec(q(ALL), ['loops', 'allaiagents', 'search', 'saved', 'whotofollow', 'feed']);
-    assert.deepStrictEqual(users.map(u => u.handle), ['LeftMenu', 'MyProfile', 'FoldMenu']);
-    assert.deepStrictEqual(users[0].under, [['Interface']]);
-    for (const u of users) assert.ok(/^[A-Za-z0-9]{2,55}$/.test(u.handle) && u.name && /^fa[rsb] fa-[a-z0-9-]+$/.test(u.cover) && u.bio && !/\n/.test(u.bio), u.handle);
-    assert.deepStrictEqual(place.slice(0, 6), [['LeftMenu', 7256, 1, null], ['LeftMenu', 'Notifications', 2, null], ['LeftMenu', 3541686, 3, null], ['LeftMenu', 'saved', 4, 'no bar'], ['LeftMenu', 'tasks', 5, null], ['LeftMenu', 6287, 6, null]]);
-    // every other app that is a page of its own is an entry to follow; one the menu names already is not placed twice
-    assert.deepStrictEqual(place.filter(p => p[3] === 'follow'), [['LeftMenu', 'loops', 20, 'follow'], ['LeftMenu', 'allaiagents', 21, 'follow'], ['LeftMenu', 'feed', 22, 'follow']]);
-    assert.deepStrictEqual(place.slice(-8), [['LeftMenu', 'MyProfile', 90, 'profile'], ['LeftMenu', 44403, 91, 'button'], ['LeftMenu', 4269, 92, 'button, visitor'], ['LeftMenu', 42819, 93, 'button, admin'], ['LeftMenu', 'FoldMenu', 94, 'fold'], ['LeftMenu', 'WhoToFollow', 95, 'foot, site'], ['LeftMenu', 'RecentlyCreated', 96, 'foot'], ['LeftMenu', 'AIChats', 97, 'foot']]);
-    assert.deepStrictEqual(menu.says('foot, site'), { ...NONE, foot: true, site: true });
-    assert.deepStrictEqual(menu.REVALUE, [['LeftMenu', 'WhoToFollow', 'foot', 'foot, site']]);
-    assert.deepStrictEqual(menu.ADOPT.hosts, ['mench.com', 'atlascamp.org', 'burnersunite.org', 'discotique.org']);
-    for (const p of place) assert.ok(p[0] === 'LeftMenu' && p[2] > 0 && (p[3] === null || Object.values(menu.says(p[3])).some(Boolean)), JSON.stringify(p));
-    assert.strictEqual(new Set(place.map(p => String(p[1]).toLowerCase())).size, place.length, 'no entry twice');
-  });
-
   await test('the list as the ledger holds it: in its order, each entry once, with what its link says and who can open it', async () => {
     const rows = [{ id: 5, handle: 'Search', name: 'Search', cover: 'far fa-search', about: 'Find', value: null, born: 'search', members: false, gated: false },
       { id: 6, handle: 'Keepsakes', name: '', cover: '', about: '', value: 'No bar', born: 'saved', members: true, gated: false },
@@ -84,7 +62,7 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
       { id: 8, handle: 'Loops', name: 'Loops', cover: '', about: '', value: 'follow', born: 'loops', members: true, gated: false },
       { id: 90, handle: 'MyProfile', name: 'My Profile', cover: '', about: '', value: 'profile', born: 'myprofile', members: false, gated: false }];
     const run = async (sql, params) => {
-      if (/min\(u\.id\)/.test(sql)) return params[0].map(h => ({ id: h === 'leftmenu' ? 77 : 78, born: h }));
+      if (/AS born, c\.id, u\.id IS NOT NULL AS live/.test(sql)) return params[0].map(h => ({ id: h === '@leftmenu' ? 77 : 78, born: h.slice(1), live: true }));
       if (/FROM mench\.links l JOIN mench\.users u ON u\.id = l\.user_out WHERE l\.user_in = \$1/.test(sql)) return entries;
       if (/SELECT l\.id, l\.type, l\.user_in FROM mench\.links l WHERE l\.user_out = \$1/.test(sql)) { assert.strictEqual(params[0], SITE); return siteLinks.filter(l => params[1].includes(l.type) && params[2].includes(l.user_in)); }
       if (/coalesce\(max\(num\), 0\) AS n/.test(sql)) return [{ n: 4 }];
@@ -170,14 +148,6 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
     // nothing moved: nothing written
     const same = ledger(links, own), o2 = await menu.checklist(same.run, SITE, offered, { follow: FOLLOW, block: BLOCK });
     assert.strictEqual(await menu.setChecklist(same.run, { domain: 1, by: 7, siteId: SITE, options: o2, want: new Set([9, 5, 10]), order: [9, 5, 10], widgets: W, widgetsOn: [70, 71], follow: FOLLOW, block: BLOCK, voids: VOID }), 0);
-  });
-
-  await test('the field and its data type are users the ledger is asked to hold, under Website Settings, Form Settings and Data Types', async () => {
-    const [type, field, kind] = menu.SITE_SPEC.users;
-    assert.deepStrictEqual([kind.handle, kind.under], ['SiteLeftMenus', [['Interface', null]]]);
-    assert.deepStrictEqual([type.handle, type.under], ['DataMenuApps', [[4592]]]);
-    assert.deepStrictEqual([field.handle, field.name, field.under], ['DefaultLeftMenu', 'Default Left Menu', [[42775], [42179], ['DataMenuApps']]]);
-    assert.strictEqual(menu.MENU_TYPE, type.handle);
   });
 
   console.log(process.exitCode ? 'leftmenu: some tests FAILED' : 'leftmenu: all ' + passed + ' tests passed');

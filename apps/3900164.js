@@ -69,6 +69,7 @@
 // Who: the member who made a connection. While @PMSImporter sits under a superpower, only administrators; unlink it there
 // and every member may connect their own.
 'use strict';
+const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const { BORN, idsOf } = require('../born');
@@ -124,8 +125,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const sayValue = require('./3900164.pmsimport').say;      // a value as an import writes it (trimmed, a list joined)
   const totalsMemo = new Map();                              // what a connection brought in, counted on the ledger, kept a minute
   // The member's earlier connections to the same account as this one, removed since: found by the account's blind index, which stays on a removed connection.
-  const kinOf = async (me, at, conn) => at.pmsaccount ? (await q(`SELECT DISTINCT c.id FROM mench.links mine JOIN mench.links a ON a.user_in = mine.user_in AND a.num = mine.num AND a.type = $3 AND ${LIVE('a')} JOIN mench.users c ON c.id = a.user_out AND c.creator = $4
-    WHERE mine.user_in = $1 AND mine.user_out = $2 AND mine.type = $3 AND mine.num IS NOT NULL AND ${LIVE('mine')} AND a.user_out <> $2`, [at.pmsaccount, conn.id, INCLUDE, me.id])).map(r => N(r.id)) : [];
+  const kinOfEach = async (at, conns) => { const out = new Map(conns.map(c => [N(c.id), []]));
+    if (at.pmsaccount && conns.length) for (const r of await q(`SELECT DISTINCT m.id AS conn, c.id FROM unnest($2::bigint[], $4::bigint[]) m(id, maker) JOIN mench.links mine ON mine.user_in = $1 AND mine.user_out = m.id AND mine.type = $3 AND mine.num IS NOT NULL AND ${LIVE('mine')}
+      JOIN mench.links a ON a.user_in = mine.user_in AND a.num = mine.num AND a.type = $3 AND ${LIVE('a')} AND a.user_out <> m.id JOIN mench.users c ON c.id = a.user_out AND c.creator = m.maker ORDER BY 1, 2`, [at.pmsaccount, conns.map(c => N(c.id)), INCLUDE, conns.map(c => N(c.creator))])) out.get(N(r.conn)).push(N(r.id));
+    return out; };
+  const kinOf = async (me, at, conn) => (await kinOfEach(at, [{ id: conn.id, creator: me.id }])).get(N(conn.id));
   const totalsOf = async id => { const had = totalsMemo.get(id); if (had && now() - had.at < 60000) return had.data; const data = await engine.totals(id); if (totalsMemo.size > 500) totalsMemo.clear(); totalsMemo.set(id, { at: now(), data }); return data; };
   // the kinds, as the ledger names them: the users under @PMSObjects, by the handles they were born with
   const kindsNamed = async at => at.pmsobjects ? q(`SELECT ${WORD('u')} FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [at.pmsobjects, INCLUDE]) : [];
@@ -159,8 +163,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   }
   // The apps as the ledger lists them, group by group, each with the fields it asks for and whether this code can
   // speak to it. An app two groups list is the first one's.
-  async function pmss(at) {
-    if (!at.pmsapps) return [];
+  const pmss = async at => !at.pmsapps ? [] : made('the apps a connection is made to', async () => {
     const lists = await groups(at), order = new Map(lists.map((g, i) => [N(g.id), i])), seen = new Set();
     const rows = (await q(`SELECT l.user_in AS list, ${WORD('u')} FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = ANY($1::bigint[]) AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [lists.map(g => g.id), INCLUDE]))
       .sort((a, b) => order.get(N(a.list)) - order.get(N(b.list))).filter(r => !seen.has(N(r.id)) && seen.add(N(r.id)))
@@ -185,8 +188,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const asks = adapter.asks.map(a => { const f = listed.find(x => x.born === a.born.toLowerCase()); return f ? { ...built(f), key: a.key, secret: !!a.secret, ...(a.optional ? { optional: true } : {}), ...(N(a.most) > 0 ? { most: N(a.most) } : {}) } : null; });
       return { ...word(r), group: r.group, adapter: asks.every(Boolean) ? adapter : null, asks: asks.every(Boolean) ? asks : [], where: adapter.where || '' };
     });
-  }
-
+  });
   // The connections a member made that are still on the list, newest last, each with the PMS that lists it.
   async function connectionsOf(me, at, all) {
     if (!me || !at.pmsconnections || !all.length) return [];
@@ -237,9 +239,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function readable(me) {
     const at = await ids();
     if (!me || !at.pmsconnections) return [];
-    const all = await pmss(at), out = [];
-    for (const c of [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)])
-      out.push({ id: c.id, handle: c.handle, name: c.name, cover: c.cover, creator: c.creator, site: c.site, own: c.creator === me.id, company: N(c.company) || 0, workspaces: c.workspaces || [], app: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover, group: c.pms.group || '', born: (c.pms.adapter && c.pms.adapter.born) || '', lines: (c.pms.adapter && c.pms.adapter.lines) || undefined } : null, kin: await kinOf({ id: c.creator }, at, c) });
+    const all = await pmss(at), list = [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)], kin = await kinOfEach(at, list), out = [];
+    for (const c of list)
+      out.push({ id: c.id, handle: c.handle, name: c.name, cover: c.cover, creator: c.creator, site: c.site, own: c.creator === me.id, company: N(c.company) || 0, workspaces: c.workspaces || [], app: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover, group: c.pms.group || '', born: (c.pms.adapter && c.pms.adapter.born) || '', lines: (c.pms.adapter && c.pms.adapter.lines) || undefined } : null, kin: kin.get(c.id) || [] });
     return out;
   }
   // Every connection a member may read, with what each is given, for the line an AI is told of them (acts.js, lineFor;
@@ -455,32 +457,43 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // A project's administrators besides whoever made it (Shervin, 14 December 2026, 4:44 pm: "The administrators versus the
   // regular users should be able to easily update that"): the members placed under it with the word `admin`, by whoever
   // made it, a site administrator, or another of its administrators. Read each time: a role taken away counts at once.
-  async function adminsOf(w) {
-    const rows = await q(`SELECT user_out, creator FROM mench.links WHERE user_in = $1 AND type = ${INCLUDE} AND value = 'admin' AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL AND ${LIVE('mench.links')} ORDER BY id`, [w.id]);
-    const ok = new Set(w.site ? [...admins] : [w.creator, ...admins]), out = new Set();
-    for (let grew = true; grew;) { grew = false; for (const r of rows) if (!out.has(N(r.user_out)) && (ok.has(N(r.creator)) || out.has(N(r.creator)))) { out.add(N(r.user_out)); grew = true; } }
+  const ADMINS = `SELECT user_in AS team, user_out AS who, creator AS by FROM mench.links WHERE user_in = ANY($1::bigint[]) AND type = ${INCLUDE} AND value = 'admin' AND user_out IS NOT NULL AND ${LIVE('mench.links')} ORDER BY id`;
+  const headsAmong = (w, rows) => {
+    const mine = rows.filter(r => N(r.team) === w.id), ok = new Set(w.site ? [...admins] : [w.creator, ...admins]), out = new Set();
+    for (let grew = true; grew;) { grew = false; for (const r of mine) if (!out.has(N(r.who)) && (ok.has(N(r.by)) || out.has(N(r.by)))) { out.add(N(r.who)); grew = true; } }
     return out;
-  }
+  };
+  const adminsOf = async w => headsAmong(w, await q(ADMINS, [[w.id]]));
   // who runs a project: whoever made it, a site administrator, or one of its administrators (a site's project: administrators alone)
   const runs$ = async (me, w) => runsIt(me, w) || (await adminsOf(w)).has(me.id);
-  async function peopleOf(at, w) {
+  // Who is in each of these teams, read for all of them together: a team's id → { heads, members, asking }
+  async function peopleOfEach(at, teams) {
+    if (!teams.length) return new Map();
+    const said = await q(ADMINS, [teams.map(w => w.id)]), heads = new Map(teams.map(w => [w.id, headsAmong(w, said)])), pairs = teams.flatMap(w => [...heads.get(w.id)].map(id => [w.id, id]));
     // (under a site's user only the links that say `member`, `admin` or `join` are read: everything else placed there is the site's own)
-    const heads = await adminsOf(w);
-    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, bool_or(CASE WHEN $5 THEN m.value IN ('member', 'admin') AND m.creator = ANY($3::bigint[]) ELSE m.creator = ANY($3::bigint[]) OR m.creator = $4 END) AS placed
-      FROM mench.links m JOIN mench.users u ON u.id = m.user_out WHERE m.user_in = $1 AND m.type = ${INCLUDE} AND ${LIVE('m')} AND u.id <> $1 AND (NOT $5 OR m.value IN ('member', 'admin', 'join'))
-        AND NOT EXISTS (SELECT 1 FROM mench.links cx WHERE cx.user_in = $2 AND cx.user_out = u.id AND cx.type = ${INCLUDE}) AND (m.creator = ANY($3::bigint[]) OR m.creator = $4 OR (m.creator = u.id AND m.value = 'join'))
-      GROUP BY u.id, u.handle, u.name, u.cover ORDER BY u.id`, [w.id, at.pmsconnections || 0, [...admins, ...heads], w.creator, w.site === true]);
-    const maker = u => !w.site && N(u.id) === w.creator, who = u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, role: maker(u) ? 'maker' : heads.has(N(u.id)) ? 'admin' : 'member' });
-    const members = rows.filter(u => u.placed || maker(u)).map(who);
-    if (!w.site && !rows.some(u => N(u.id) === w.creator)) { const [c] = await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [w.creator]); if (c) members.unshift(who(c)); }
-    return { members, asking: rows.filter(u => !u.placed && !maker(u)).map(who) };
+    const rows = await q(`SELECT x.team, x.id, x.handle, x.name, x.cover, bool_or(CASE WHEN x.site THEN x.value IN ('member', 'admin') AND x.ours ELSE x.ours OR x.by = x.maker END) AS placed
+      FROM (SELECT t.id AS team, t.maker, t.site, m.value, m.creator AS by, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover,
+          m.creator = ANY($5::bigint[]) OR EXISTS (SELECT 1 FROM unnest($6::bigint[], $7::bigint[]) h(team, who) WHERE h.team = t.id AND h.who = m.creator) AS ours
+        FROM unnest($1::bigint[], $2::bigint[], $3::bool[]) t(id, maker, site) JOIN mench.links m ON m.user_in = t.id AND m.type = ${INCLUDE} AND ${LIVE('m')} JOIN mench.users u ON u.id = m.user_out
+        WHERE u.id <> t.id AND (NOT t.site OR m.value IN ('member', 'admin', 'join')) AND NOT EXISTS (SELECT 1 FROM mench.links cx WHERE cx.user_in = $4 AND cx.user_out = u.id AND cx.type = ${INCLUDE})) x
+      WHERE x.ours OR x.by = x.maker OR (x.by = x.id AND x.value = 'join') GROUP BY x.team, x.id, x.handle, x.name, x.cover ORDER BY x.team, x.id`,
+      [teams.map(w => w.id), teams.map(w => w.creator), teams.map(w => w.site === true), at.pmsconnections || 0, [...admins], pairs.map(x => x[0]), pairs.map(x => x[1])]);
+    // whoever made a team is in it, placed there or not
+    const lack = teams.filter(w => !w.site && !rows.some(u => N(u.team) === w.id && N(u.id) === w.creator)), makers = new Map((lack.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [lack.map(w => w.creator)]) : []).map(u => [N(u.id), u]));
+    return new Map(teams.map(w => {
+      const mine = rows.filter(u => N(u.team) === w.id), maker = u => !w.site && N(u.id) === w.creator, who = u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, role: maker(u) ? 'maker' : heads.get(w.id).has(N(u.id)) ? 'admin' : 'member' });
+      const members = mine.filter(u => u.placed || maker(u)).map(who);
+      if (lack.includes(w) && makers.has(w.creator)) members.unshift(who(makers.get(w.creator)));
+      return [w.id, { heads: heads.get(w.id), members, asking: mine.filter(u => !u.placed && !maker(u)).map(who) }]; }));
   }
+  const peopleOf = async (at, w) => (await peopleOfEach(at, [w])).get(w.id);
   async function workspaceRow(at, handle) {
     const want = String(handle || '').replace(/^@/, '').trim();
     if (!want) return null;
     const [w] = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${SITE('u.id')} AS site FROM mench.users u WHERE lower(u.handle) = lower($3) AND u.id IN ${STANDS}`, [at.workspaces || 0, at.pmscompanyof || 0, want]);
-    return w ? { id: N(w.id), handle: w.handle, name: w.name, cover: w.cover, creator: N(w.creator), site: w.site === true } : null;
+    return w ? teamOf(w) : null;
   }
+  const teamOf = r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, creator: N(r.creator), site: r.site === true });
   /* Teams under teams (Shervin, 18 December 2026, 5:39 am: "a user can hierarchically manage the Teams by dropping them into
      one another ... up to, let's say, 5 levels of hierarchy ... and they're also going to still be teams"). A team is under
      another by a link of the type @SubTeam from the team above to it; the newest stands, and a team moved has the old one
@@ -490,9 +503,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const up = new Map(), kids = new Map();
     if (!at.subteam) return { up, kids, depth: () => 1, height: () => 1, under: () => false };
     const ok = stands || new Set((await q(`SELECT u.id FROM mench.users u WHERE u.id IN ${STANDS}`, [at.workspaces || 0, at.pmscompanyof || 0])).map(r => N(r.id)));
-    // (found by their type among the chains, the one table with an index on it: asked of the links alone, all of them were
-    // read, once for each of a member's teams, and Supplies took five to seven seconds; Shervin, 22 December 2026, 1:22 pm)
-    for (const l of await q(`SELECT l.user_in, l.user_out FROM mench.chains c JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND l.type = $1 AND l.user_in IS NOT NULL AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [at.subteam])) {
+    for (const l of await q(`SELECT l.user_in, l.user_out FROM mench.chains c JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND l.user_in IS NOT NULL AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [at.subteam])) {
       const a = N(l.user_in), b = N(l.user_out); if (a !== b && ok.has(a) && ok.has(b)) up.set(b, a); }
     // a ring could only come from links written past this app: whatever closes one is read as standing at the top
     for (const id of [...up.keys()]) { const seen = new Set([id]); for (let x = up.get(id); x; x = up.get(x)) { if (seen.has(x)) { up.delete(id); break; } seen.add(x); } }
@@ -503,35 +514,33 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return { up, kids, depth, height, under };
   }
   const runsIt = (me, w) => admins.has(me.id) || (!w.site && w.creator === me.id);      // a site's project is run by administrators alone
+  // The teams a member belongs to, in the order of their tree (each team, then the teams under it), read together. Of each: who is
+  // placed in it (`people`), who asks to join, whether this member runs it (so may rename it, put it under another and add teams
+  // under it), `under` the nearest team above it that this member belongs to, `level` and `below` where it stands in the whole
+  // tree, so the page knows what may still be put under what, and `depth` how far in it is drawn. `rows`: every team there is.
+  async function teamsWith(me) {
+    const at = await ids(), conns = await readable(me);
+    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${SITE('u.id')} AS site, ${BELONGS('u.id', '$3', '$4')} AS belongs,
+        EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = u.id AND a.user_out = $3 AND a.creator = $3 AND a.type = ${INCLUDE} AND a.value = 'join' AND ${LIVE('a')}) AS asked
+      FROM mench.users u WHERE u.id IN ${STANDS} AND u.id <> $3 ORDER BY u.id`, [at.workspaces || 0, at.pmscompanyof || 0, me.id, [...admins]]);
+    const mine = rows.filter(r => r.belongs === true).map(teamOf), inIt = new Set(mine.map(w => w.id)), tree = await treeOf(at, new Set(rows.map(r => N(r.id)))), each = await peopleOfEach(at, mine), teams = [];
+    for (const w of mine) { const p = each.get(w.id); w.under = tree.up.get(w.id) || 0; while (w.under && !inIt.has(w.under)) w.under = tree.up.get(w.under) || 0;
+      Object.assign(w, { runs: runsIt(me, w) || p.heads.has(me.id), people: p.members, asking: p.asking, level: tree.depth(w.id), below: tree.height(w.id) - 1, conns: conns.filter(c => (c.workspaces || []).includes(w.id)) }); }
+    const walk = (over, depth) => { for (const w of mine) if (w.under === over) { teams.push({ ...w, depth, kids: mine.filter(x => x.under === w.id).length }); walk(w.id, depth + 1); } };
+    walk(0, 0);
+    return { at, conns, rows, tree, teams };
+  }
   // Workspaces: the member's own first, then each they belong to; what they asked to join; and the connections they made,
   // with the workspaces each is shared with. (No workspace is "in use" any more: Shervin, 14 December 2026, 1:37 am.)
   async function workspaces(me, query = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const at = await ids(), conns = await readable(me);
-    const [self] = await q(`SELECT handle, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [me.id]);
-    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${SITE('u.id')} AS site, ${BELONGS('u.id', '$3', '$4')} AS belongs,
-        EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = u.id AND a.user_out = $3 AND a.creator = $3 AND a.type = ${INCLUDE} AND a.value = 'join' AND ${LIVE('a')}) AS asked
-      FROM mench.users u WHERE u.id IN ${STANDS} AND u.id <> $3 ORDER BY u.id`, [at.workspaces || 0, at.pmscompanyof || 0, me.id, [...admins]]);
-    const list = [{ handle: 'personal', name: Sx('SayPersonal', "Personal"), cover: self ? self.cover : '', personal: true, connections: inWorkspace(conns, me.id, me).length, members: 1 }];
-    const tree = await treeOf(at, new Set(rows.map(r => N(r.id)))), inIt = new Set(rows.filter(r => r.belongs === true).map(r => N(r.id))), flat = [];
-    for (const r of rows.filter(r => r.belongs === true)) {
-      const w = { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, creator: N(r.creator), site: r.site === true }, runs = await runs$(me, w), p = await peopleOf(at, w);
-      // (the home site's own project stands for the whole platform: what an administrator shares with it, the platform itself uses)
-      // (`runs`: this member runs it, so may rename it, put it under another and add teams under it; `under`: the
-      // nearest team above it that this member belongs to; `level` and `below`: where it stands in the whole tree, so the
-      // page knows what may still be put under what)
-      let above = tree.up.get(w.id) || 0; while (above && !inIt.has(above)) above = tree.up.get(above) || 0;
-      flat.push({ id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs, under: above, level: tree.depth(w.id), below: tree.height(w.id) - 1, ...(w.id === N(home) ? { everywhere: true } : {}), connections: conns.filter(c => (c.workspaces || []).includes(w.id)).length, own: p.members, asking: runs ? p.asking.slice(0, 40) : undefined });
-    }
+    const { at, conns, rows, tree, teams } = await teamsWith(me), [self] = await q(`SELECT handle, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [me.id]), by = new Map(teams.map(w => [w.id, w]));
     // a team's members are its own and those of every team under it, each once (Shervin, 18 December 2026, 5:50 am: a parent
     // "would contain all the members of all the subteams in its list and stat counts"). `direct`: placed in the team itself
-    { const by = new Map(flat.map(x => [x.id, x])), all = id => { const x = by.get(id), m = new Map(x ? x.own.map(u => [u.id, u]) : []); for (const k of tree.kids.get(id) || []) for (const [uid, u] of all(k)) if (!m.has(uid)) m.set(uid, u); return m; };
-      for (const x of flat) { const m = [...all(x.id).values()]; x.members = m.length; x.direct = x.own.length; x.people = m.slice(0, 40); }
-      for (const x of flat) delete x.own; }
-    // as a tree: each team, then the teams under it; `depth` is how far in it is drawn (a team whose team above the member
-    // is not in is drawn at the top)
-    { const at0 = flat.filter(x => !x.under), kidsOf = id => flat.filter(x => x.under === id), walk = (x, d) => { list.push({ ...x, depth: d, kids: kidsOf(x.id).length }); for (const k of kidsOf(x.id)) walk(k, d + 1); };
-      for (const x of at0) walk(x, 0); }
+    const all = id => { const w = by.get(id), m = new Map(w ? w.people.map(u => [u.id, u]) : []); for (const k of tree.kids.get(id) || []) for (const [uid, u] of all(k)) if (!m.has(uid)) m.set(uid, u); return m; };
+    // (the home site's own project stands for the whole platform: what an administrator shares with it, the platform itself uses)
+    const list = [{ handle: 'personal', name: Sx('SayPersonal', "Personal"), cover: self ? self.cover : '', personal: true, connections: inWorkspace(conns, me.id, me).length, members: 1 },
+      ...teams.map(({ conns: its, creator, site, ...w }) => { const m = [...all(w.id).values()]; return { ...w, ...(w.id === N(home) ? { everywhere: true } : {}), connections: its.length, members: m.length, direct: w.people.length, people: m.slice(0, 40), asking: w.runs ? w.asking.slice(0, 40) : undefined }; })];
     const asked = rows.filter(r => r.belongs !== true && r.asked === true).map(r => ({ handle: r.handle, name: r.name, cover: r.cover }));
     // to ask to join: workspaces found by their name
     const typed = oneLine(String(query.find || '').replace(/^@/, ''), 60).toLowerCase(), found = typed.length < 2 ? [] : rows.filter(r => r.belongs !== true && (r.name.toLowerCase().includes(typed) || r.handle.toLowerCase().includes(typed))).slice(0, 10).map(r => ({ handle: r.handle, name: r.name, cover: r.cover, asked: r.asked === true }));
@@ -554,8 +563,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const at = await ids(), out = [];
     const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${SITE('u.id')} AS site FROM mench.users u
       WHERE u.id IN ${STANDS} AND u.id <> $3 AND ${BELONGS('u.id', '$3', '$4')} ORDER BY u.id LIMIT 24`, [at.workspaces || 0, at.pmscompanyof || 0, me.id, [...admins]]);
-    for (const r of rows) { const w = { id: N(r.id), creator: N(r.creator), site: r.site === true }, runners = new Set([...(w.site ? [] : [w.creator]), ...admins, ...(await adminsOf(w))].map(N).filter(Boolean));
-      out.push({ id: w.id, handle: r.handle, name: r.name, cover: r.cover, runs: runners.has(N(me.id)), runners: [...runners] }); }
+    const teams = rows.map(teamOf), said = teams.length ? await q(ADMINS, [teams.map(w => w.id)]) : [];
+    for (const w of teams) { const runners = new Set([...(w.site ? [] : [w.creator]), ...admins, ...headsAmong(w, said)].map(N).filter(Boolean));
+      out.push({ id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs: runners.has(N(me.id)), runners: [...runners] }); }
     return out;
   }
   // Whether this member runs the team this user is (manage.js asks: who runs a team changes its name, its handle and its
@@ -782,57 +792,51 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this app does"));
   }
   // the choices a project's settings take: the users under @Currency and under @Languages, by name
-  let choicesKept = null;
-  async function choiceLists() {
-    if (choicesKept && Date.now() - choicesKept.at < 600000) return choicesKept;
+  const choiceLists = () => made('the currencies and languages of a team', async () => {
     const [cur] = await q(`SELECT id FROM mench.users WHERE lower(handle) = 'currency' ORDER BY id LIMIT 1`);
     const list = async (id, most) => id ? (await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out
         WHERE l.user_in = $1 AND l.type = ${INCLUDE} AND l.post_in IS NULL AND l.post_out IS NULL AND ${LIVE('l')} ORDER BY u.name LIMIT ${most}`, [id])).map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover })) : [];
     const c = await list(cur ? N(cur.id) : 0, 60), l = await list(pub.LANGUAGES || 0, 300);
-    choicesKept = { at: Date.now(), currency: c.map(x => x.id), language: l.map(x => x.id), currencies: c, languages: l };
-    return choicesKept;
+    return { currency: c.map(x => x.id), language: l.map(x => x.id), currencies: c, languages: l };
+  });
+  // The default currency (or language) of each of these teams: the newest link of that type from it. A team's id → { id, handle, name, cover }
+  const setOfEach = async (type, teams) => new Map((type && teams.length ? await q(`SELECT DISTINCT ON (l.user_in) l.user_in AS team, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out
+    WHERE l.type = $1 AND l.user_in = ANY($2::bigint[]) AND ${LIVE('l')} ORDER BY l.user_in, l.id DESC`, [type, teams]) : []).map(l => [N(l.team), { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover }]));
+  // a team as the apps read it: which it is, whether this member runs it, who is placed in it, its currency, and the connections shared with it that this member reads
+  const asProject = (w, p, conns, currency) => ({ ok: true, project: { id: w.id, handle: w.handle, name: w.name, cover: w.cover, creator: w.creator, site: w.site }, runs: w.runs, members: p.members, currency: currency || null,
+    connections: conns.map(c => ({ id: N(c.id), kin: (c.kin || []).map(N), handle: c.handle, name: c.name, app: c.app ? c.app.name : '' })) });
+  // every team a member belongs to, so read, for the apps that go through all of them (Payroll, Supply Orders, Unassign, Skills)
+  async function projects(me) {
+    const { at, teams } = await teamsWith(me), currency = await setOfEach(at.projectcurrency, teams.map(w => w.id));
+    return teams.map(w => asProject(w, { members: w.people }, w.conns, currency.get(w.id)));
   }
-  // One project as whoever runs it, or belongs to it, sees it: its people with their roles, its default currency and language,
-  // the choices for those, and its connections. Payroll reads a project's people and currency from here (apps/7687070.js).
+  // One project as whoever runs it, or belongs to it, sees it: also who asks to join, its default language, the choices for
+  // both, the teams under it, and the members of those who are not placed in the team itself (`below`): each once, with the
+  // nearest team they are in. `members` stays who is placed in the team itself: its roles, and who its payroll pays.
   async function project(me, handle) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids(), w = await workspaceRow(at, handle);
     if (!w || w.id === me.id) throw new Say(Sx('SayThatIsNotATeam', "That is not a team"));
     if (!(await belongs(me, w.id)) && !runsIt(me, w)) throw new Say(Sx('SayYouDoNotBelongToThatTeam', "You do not belong to that team"));
-    const p = await peopleOf(at, w), runs = await runs$(me, w), lists = await choiceLists(), conns = (await readable(me)).filter(c => (c.workspaces || []).includes(w.id));
-    const setOf = async type => { if (!type) return null; const [l] = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.type = $1 AND l.user_in = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [type, w.id]); return l ? { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover } : null; };
-    // the teams under it, and the members of those who are not placed in the team itself: each once, with the nearest team
-    // they are in (`members` stays who is placed in the team itself: its roles, and who its payroll pays)
-    const tree = await treeOf(at), subteams = [], below = [], seen = new Set(p.members.map(u => u.id));
-    const named = async id => { const [u] = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${SITE('u.id')} AS site FROM mench.users u WHERE u.id = $1`, [id]); return u ? { id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, creator: N(u.creator), site: u.site === true } : null; };
+    const lists = await choiceLists(), tree = await treeOf(at), all = [], under = id => { for (const k of tree.kids.get(id) || []) { all.push(k); under(k); } };
+    under(w.id);
+    const teams = new Map((all.length ? await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${SITE('u.id')} AS site FROM mench.users u WHERE u.id = ANY($1::bigint[])`, [all]) : []).map(teamOf).map(t => [t.id, t]));
+    const each = await peopleOfEach(at, [w, ...teams.values()]), p = each.get(w.id), subteams = [], below = [], seen = new Set(p.members.map(u => u.id));
+    w.runs = runsIt(me, w) || p.heads.has(me.id);
     // (walk: everyone in the teams under `id`, by id; the first team a member is met in is the one said of them)
-    const walk = async (id, top) => { const all = new Set();
-      for (const k of tree.kids.get(id) || []) { const t = await named(k); if (!t) continue;
-        const mine = new Set((await peopleOf(at, t)).members.map(u => { if (!seen.has(u.id)) { seen.add(u.id); below.push({ id: u.id, handle: u.handle, name: u.name, cover: u.cover, via: { handle: t.handle, name: t.name } }); } return u.id; }));
-        for (const uid of await walk(k, false)) mine.add(uid);
+    const walk = (id, top) => { const in_ = new Set();
+      for (const k of tree.kids.get(id) || []) { const t = teams.get(k); if (!t) continue;
+        const mine = new Set(each.get(k).members.map(u => { if (!seen.has(u.id)) { seen.add(u.id); below.push({ id: u.id, handle: u.handle, name: u.name, cover: u.cover, via: { handle: t.handle, name: t.name } }); } return u.id; }));
+        for (const uid of walk(k, false)) mine.add(uid);
         if (top) subteams.push({ id: t.id, handle: t.handle, name: t.name, cover: t.cover, members: mine.size });
-        for (const uid of mine) all.add(uid); }
-      return all; };
-    await walk(w.id, true);
-    return { ok: true, project: { id: w.id, handle: w.handle, name: w.name, cover: w.cover, creator: w.creator, site: w.site }, runs, members: p.members, below, subteams, asking: runs ? p.asking : [],
-      currency: await setOf(at.projectcurrency), language: await setOf(at.projectlanguage), currencies: lists.currencies.map(({ id, ...x }) => x), languages: lists.languages.map(({ id, ...x }) => x),
-      connections: conns.map(c => ({ id: N(c.id), kin: (c.kin || []).map(N), handle: c.handle, name: c.name, app: c.app ? c.app.name : '' })) };
-  }
-  // The teams a member belongs to that have connections, each with them, in one reading: what Supplies offers to order for.
-  // (it asked each team in full, one after the other: 75 teams were 1,500 questions; Shervin, 22 December 2026, 1:22 pm)
-  async function teamsConnected(me) {
-    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    await ids(); const conns = await readable(me), have = [...new Set(conns.flatMap(c => c.workspaces || []).map(N))].filter(id => id && id !== me.id);
-    if (!have.length) return [];
-    const rows = await q(`SELECT * FROM (SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${SITE('u.id')} AS site, ${BELONGS('u.id', '$2', '$3')} AS belongs FROM mench.users u WHERE u.id = ANY($1::bigint[])) t WHERE t.belongs ORDER BY t.id`, [have, me.id, [...admins]]);
-    return Promise.all(rows.map(async r => { const w = { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, creator: N(r.creator), site: r.site === true };
-      return { id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs: await runs$(me, w), connections: conns.filter(c => (c.workspaces || []).map(N).includes(w.id)).map(c => ({ id: N(c.id), kin: (c.kin || []).map(N) })) }; }));
+        for (const uid of mine) in_.add(uid); }
+      return in_; };
+    walk(w.id, true);
+    return { ...asProject(w, p, (await readable(me)).filter(c => (c.workspaces || []).includes(w.id)), (await setOfEach(at.projectcurrency, [w.id])).get(w.id)), below, subteams, asking: w.runs ? p.asking : [],
+      language: (await setOfEach(at.projectlanguage, [w.id])).get(w.id) || null, currencies: lists.currencies.map(({ id, ...x }) => x), languages: lists.languages.map(({ id, ...x }) => x) };
   }
   // the projects a member runs, as rows (Payroll's picker)
-  async function runsWhat(me) {
-    const all = await workspaces(me);
-    return all.list.filter(x => !x.personal && x.runs).map(x => ({ handle: x.handle, name: x.name, cover: x.cover }));
-  }
+  const runsWhat = async me => (await teamsWith(me)).teams.filter(w => w.runs).map(w => ({ handle: w.handle, name: w.name, cover: w.cover }));
 
   // Connect: the pair is tried with the PMS, and only when it is accepted is the connection written, with the pair as private values.
   // A new connection goes to one or more projects, or to none (Shervin, 12 December 2026, 2:57 pm: "every time a new
@@ -2894,7 +2898,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     return out;
   }
-  return { isPms, customFields, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, runsTeam, teamsReady: ids, projectsAmong, projectsOf, project, teamsConnected, runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, overview, engine, signin, oauthBack, startedAt,
+  return { isPms, customFields, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, licensing, listingPages, reread, licenseFields, workspaces, workspaceDo, workspaceCount, runsTeam, teamsReady: ids, projectsAmong, projectsOf, project, projects, currencies: async () => new Set((await choiceLists()).currencies.map(c => c.handle.toLowerCase())), runsWhat, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, overview, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

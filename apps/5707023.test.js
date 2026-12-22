@@ -3,6 +3,7 @@
 const assert = require('assert');
 const mcp = require('./5707023');
 const { PmsError } = require('./43017');
+require('../acts'); require('../skills').stub();                                   // what a model is told is on the ledger; here each skill is the bare list of what it holds
 const { addressOf, tokenOf, headerValue, mirrorsOf, mirrored, toolOf, tool, takesOf, sayOf, resultOf, META } = mcp;
 let passed = 0; const waits = [];
 const test = (name, fn) => waits.push((async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } })());
@@ -129,7 +130,7 @@ test('what a tool takes is told in a line each: what it must be given first, a ?
   const t = takesOf(many);
   assert.strictEqual(Object.keys(t)[0], 'p19', 'what it must be given comes first');
   assert.strictEqual(Object.keys(t).length, 15);
-  assert.ok(/^it also takes, not described here: p13, p14/.test(t['and more?']), t['and more?']);
+  assert.ok(/others = p13, p14/.test(t['and more?']), t['and more?']);
   assert.deepStrictEqual(takesOf({ type: 'object' }), {});
 });
 test('what a call came to is read as words: each thing that is not words named, and the tool\'s own word that it failed', () => {
@@ -287,7 +288,7 @@ test('its tools as actions: one its server says only reads is called at once; ev
   assert.deepStrictEqual(acts[0].takes, { location: 'string: City name or zip code', 'units?': 'one of "c", "f" (default "c")' });
   assert.deepStrictEqual(await acts[0].run(c, { location: 'Quito' }), { answered: 'Sunny in Quito' });
   const bad = await acts[0].run(c, {});
-  assert.deepStrictEqual([bad.problem, /^The tool itself said this/.test(bad.mind)], ['location is needed', true], 'what a tool says went wrong is handed to the model to correct');
+  assert.deepStrictEqual([bad.problem, /tool failed/.test(bad.mind)], ['location is needed', true], 'what a tool says went wrong is handed to the model to correct');
   const plan = await acts[1].plan(c, { region: 'us', query: 'UPDATE t SET a = 1' });
   assert.strictEqual(plan.says, 'Call execute_sql with {"region":"us","query":"UPDATE t SET a = 1"}');
   assert.deepStrictEqual([plan.on, plan.shows[0].path, plan.shows[0].what, plan.shows[0].lines[1]], ['execute_sql', 'execute_sql', 'given', '  "region": "us",']);

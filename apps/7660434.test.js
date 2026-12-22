@@ -1,7 +1,7 @@
 'use strict';
 // A signature as the ledger keeps it (apps/7660434.js): what is taken, what is refused, and what is read back.
 const assert = require('assert');
-const { compose, parse, isSigned, SPEC, DRAWN_MOST } = require('./7660434');
+const { compose, parse, isSigned, DRAWN_MOST } = require('./7660434');
 let n = 0; const test = (name, fn) => { fn(); n++; };
 const path = 'M20 100L40 60L60 120L80 50L100 130L140 90L200 110M350 80L420 80L480 100';
 
@@ -30,12 +30,6 @@ test('what is kept reads back as the name and the drawing', () => {
   assert.deepStrictEqual(parse('Ada Lovelace\nnot a drawing'), { name: 'Ada Lovelace', drawn: '' });
   assert.deepStrictEqual(parse(''), { name: '', drawn: '' });
   assert.ok(isSigned('Ada')); assert.ok(!isSigned('')); assert.ok(!isSigned(null));
-});
-test('the ledger is asked for the app under @apps and the form under @PostType', () => {
-  const by = Object.fromEntries(SPEC.users.map(u => [u.handle, u]));
-  assert.deepStrictEqual(by.Agreements.under.map(u => u[0]), ['apps', 'RequireMemberApps']);
-  assert.deepStrictEqual(by.AgreementSign.under.map(u => u[0]), ['PostType']);
-  assert.ok(by.Agreements.bio && by.AgreementSign.bio && by.AgreementSign.name === 'Agreement Sign');
 });
 const { wayOf } = require('./7660434');
 const P = (hashtag, next = [], more = {}) => ({ hashtag, title: hashtag, text: 'words', files: [], next, ...more });

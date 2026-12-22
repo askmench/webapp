@@ -3,7 +3,15 @@
 // two options for the order delivery: either today or upon the next checkout."
 const assert = require('assert');
 const make = require('./7703601');
-const { STEPS, ITEMS, ROOT, posts, shapeOf, inert } = make;
+const { ROOT, shapeOf, inert } = make;
+// the form as the ledger holds it, with two of its items: [hashtag, title, what it says, what it asks or references, what it leads to]
+const STEPS = [
+  ['SupplyOrderForm', 'Supply Orders', 'Important Notes: one order for one property', [], ['SupplyOrderProperty']],
+  ['SupplyOrderProperty', 'Which property?', '', ['GenieActivated', 'required'], ['SupplyOrderDelivery']],
+  ['SupplyOrderDelivery', 'When would you like it?', '', ['single', 'required'], ['SupplyOrderToday', 'SupplyOrderNextCheckout']],
+  ['SupplyOrderToday', 'Today', '', [], ['SupplyOrderItems']], ['SupplyOrderNextCheckout', 'Upon the next checkout', '', ['PMSCheckOutDate'], ['SupplyOrderItems']],
+  ['SupplyOrderItems', 'Items', 'How many of each', [], ['SupplyPaperTowels', 'SupplyPillows', 'SupplyOrderCustom']],
+  ['SupplyPaperTowels', 'Paper Towels 12-Pack', '', ['number'], []], ['SupplyPillows', 'Pillows', '', ['number'], []], ['SupplyOrderCustom', 'Custom Order', '', ['text'], []]];
 let passed = 0; const waiting = [];
 const t = (name, fn) => waiting.push(Promise.resolve().then(fn).then(() => passed++, e => { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; }));
 
@@ -22,23 +30,11 @@ function ledgerOf() {
 }
 const shaped = () => { const l = ledgerOf(); return shapeOf(ID.get(ROOT), l.kids, l.cards, l.asks, l.refs, { genie: 7, checkout: 8 }); };
 
-t('the tree is written each post after what it leads to, the form\'s first post last, in his words', () => {
-  const all = posts();
-  assert.strictEqual(all.length, STEPS.length);
-  assert.strictEqual(all[all.length - 1].hashtag, ROOT);
-  assert.strictEqual(new Set(all.map(p => p.hashtag.toLowerCase())).size, all.length, 'every hashtag once');
-  const at = new Map(all.map((p, i) => [p.hashtag, i]));
-  for (const [tag, , , , next] of STEPS) for (const n of next) assert.ok(at.get(n) < at.get(tag), '#' + n + ' before #' + tag);
-  assert.match(all.find(p => p.hashtag === ROOT).text, /^Supply Orders\nImportant Notes:/);
-  assert.match(all.find(p => p.hashtag === 'SupplyOrderProperty').text, /\n@GenieActivated\n#SupplyOrderDelivery$/);
-  assert.match(all.find(p => p.hashtag === 'SupplyOrderNextCheckout').text, /\n@PMSCheckOutDate\n#SupplyOrderItems$/);
-  assert.strictEqual(ITEMS.length, 34);
-});
 t('read back, the tree is the form: notes, the property, two deliveries, a number for each item, then the custom order', () => {
   const steps = shaped(), kinds = steps.map(s => s.kind);
   assert.deepStrictEqual(kinds.slice(0, 4), ['intro', 'property', 'choice', 'note']);
   assert.deepStrictEqual(steps[2].options.map(o => [o.title, o.checkout]), [['Today', false], ['Upon the next checkout', true]]);
-  assert.strictEqual(kinds.filter(k => k === 'number').length, 34);
+  assert.strictEqual(kinds.filter(k => k === 'number').length, 2);
   assert.strictEqual(steps[4].title, 'Paper Towels 12-Pack');
   assert.strictEqual(steps[steps.length - 1].kind, 'text');
   assert.strictEqual(steps[steps.length - 1].title, 'Custom Order');
@@ -65,8 +61,8 @@ const LIST = [{ h: 'Room201', t: 'VASUIT R201-5658ELZ', address: '5658 Elizabeth
 function app({ list = { rows: LIST, checkouts: true }, steps = shaped() } = {}) {
   const wrote = [];
   const pub = { Say, POST: 12273, publish: async (pool, q, o) => { wrote.push(o); return { hashtag: 'Order1' }; } };
-  // (the teams of theirs that have connections, in one reading: apps/3900164.js, teamsConnected)
-  const pms = { teamsConnected: async () => [{ id: 500, handle: 'SuperhostManagement', name: 'Superhost Management', runs: true, connections: [{ id: 10, kin: [11] }] }, { id: 502, handle: 'MENCH', name: 'MENCH', connections: [{ id: 20 }] }] };
+  const pms = { projects: async () => [{ ok: true, project: { id: 502, handle: 'MENCH', name: 'MENCH' }, connections: [{ id: 20 }] }, { ok: true, project: { id: 500, handle: 'SuperhostManagement', name: 'Superhost Management' }, runs: true, connections: [{ id: 10, kin: [11] }] },
+    { ok: true, project: { id: 501, handle: 'Empty', name: 'Empty' }, connections: [] }] };
   const a = make({ q: async () => [], pool: {}, pub, pms, portfolio: { genieChoices: async (me, conns) => conns.includes(10) ? list : { rows: [] } }, born: {}, present: async r => r, marksOf: async () => new Map(), CARD: '', readForm: async () => ({ steps }) });
   return { a, wrote };
 }

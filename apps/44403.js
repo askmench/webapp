@@ -18,9 +18,6 @@ const { STANDS_WITH } = require('../teams');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 
 const KEPT = 'NewNoteWho', FOR = 'NewNoteForTeam', N = Number;
-// the two entries of the menu are kinds of link too, and hidden ones: who a member writes for is theirs to know
-const SPEC = { users: [], place: [KEPT, FOR].flatMap(h => [['Follows', h, null, null], ['HiddenTransaction', h, null, null]]) };
-
 module.exports = ({ q, pool, idsOf, isAdmin, VOID, Say, Refuse }) => {
   const kinds = async () => { const at = await idsOf(q, [KEPT, FOR]); return { kept: N(at[KEPT.toLowerCase()]) || 0, forTeam: N(at[FOR.toLowerCase()]) || 0 }; };
   const HAD = `FROM mench.links l WHERE l.user_in = $1 AND l.type = ANY($2::bigint[]) AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL`;
@@ -58,4 +55,3 @@ module.exports = ({ q, pool, idsOf, isAdmin, VOID, Say, Refuse }) => {
   }
   return { who, choose };
 };
-module.exports.SPEC = SPEC;

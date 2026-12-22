@@ -25,45 +25,9 @@
 // This file is the keeping of them, with nothing of the server in it: server.js says what each job does.
 'use strict';
 
-const APP = { handle: 'BackgroundView', name: 'Background View', cover: 'far fa-gears',
-  bio: 'Everything the server does by itself, in one place: each background job with how often it runs, when it last did and will next, what its last turns came to, and whether one is late, failing or paused. A job can be run now, paused and set going again from here.' };
-const LIST = { handle: 'BackgroundJobs', name: 'Background Jobs', cover: 'far fa-list-check',
-  bio: 'The jobs the server does by itself, in the order Background View shows them. Each is a user placed here: rename one, reword it or change its picture and the page follows.' };
-const RUN = { handle: 'JobRun', name: 'Job Run', cover: 'far fa-gears',
-  bio: 'One turn of a background job, as a view of the job: written by who started it, Background View when its time came or the member who ran it by hand. Its value says what the turn did, or why it was not done. Only turns worth going back to are written: a failure, the first that works again, one run by hand. One of the hidden types.' };
-const PAUSED = { handle: 'JobPaused', name: 'Job Paused', cover: 'far fa-pause',
-  bio: 'A background job an administrator paused: a link at the job, written by who paused it. While it stands the job is passed over on every server when its time comes; it is voided to set the job going again. One of the hidden types.' };
-const BUTTONS = [
-  { handle: 'RunJobNow', name: 'Run now', cover: 'far fa-play', bio: 'Runs this background job once now, whatever its times say.' },
-  { handle: 'PauseJob', name: 'Pause', cover: 'far fa-pause', bio: 'Pauses this background job on every server: it is passed over when its time comes until it is resumed. Running it by hand still works.' },
-  { handle: 'ResumeJob', name: 'Resume', cover: 'far fa-play', bio: 'Sets a paused background job going again on its times.' }];
-// [the handle it is born with, its name, its picture, what it does]
-const JOBS = [
-  ['JobLoops', 'Run Loops', 'far fa-arrows-rotate', 'Every twenty seconds the server looks whether a loop\'s minute has come, and runs each loop that is owed a run, once. A run that was missed while no server was running, or cut off by a restart, is run again.'],
-  ['JobAIBatches', 'Answer AI Batches', 'far fa-layer-group', 'Every minute the server asks each AI service whether a batch a member sent it has come back, and writes its answers.'],
-  ['JobAgentTasks', 'Follow Agent Tasks', 'far fa-robot', 'Every minute the server asks each agent that is still working at a task where it stands, and writes its answer once it has ended.'],
-  ['JobConnections', 'Update Connections', 'far fa-plug', 'Every few minutes the server looks for connections whose update is due and starts it, takes up an import a restart cut short, and looks for new mail. Kept by Connectors: it is shown here and managed there.'],
-  ['JobGenieBilling', 'Make Genie Invoices', 'far fa-file-invoice-dollar', 'Every hour the server looks whether a month is over, and makes its Genie invoices once.'],
-  ['JobTestCases', 'Check Test Cases', 'far fa-vial', 'Every fifteen minutes the server checks every test case, so that a case that fails is known without anyone opening Test Cases. Nothing is written and nothing is sent by the check; when what passes changes, that is kept here.'],
-  ['JobAdministrators', 'Read Administrators', 'far fa-user-shield', 'Every minute each server reads from the ledger who is an administrator, so a right given or taken back holds within the minute.'],
-  ['JobFileStore', 'Read the File Store', 'far fa-hard-drive', 'Every minute each server reads from the ledger which connection keeps the site\'s photos and videos.'],
-  ['JobHomePages', 'Warm Home Pages', 'far fa-house', 'Every few seconds each server makes again the home pages read in the last hour whose content changed, so the next visitor is answered at once.'],
-  ['JobServerStart', 'Start the Server', 'far fa-power-off', 'Each time a server starts: which code it runs and how long its start took. A new server starts with every change to the code; one that starts again and again on the same code is stopping by itself.'],
-  // Shervin, 16 December 2026, 12:16 pm: "Ask again after deploy. An AI answer cut off by a restart is asked once more by the next server" (it is listed last, so the jobs before it keep their places)
-  ['JobAnswersAgain', 'Ask Cut-Off Answers Again', 'far fa-rotate-right', 'Twice a minute the server looks for an AI answer that a restart cut off, and asks it once more, with its member\'s own key. An answer that is cut off a second time is not asked a third time: it is noted at its post as not answered.'],
-  ['JobDomains', 'Look for New Domains', 'far fa-globe', 'Every minute the server looks at the DNS of each domain that is on its way to Mench, takes it as far as it goes, and tells its owner the moment it is live.']];
-// What registry.model() takes: the app, the list of its jobs, the two hidden types and the three buttons. Written once, as @Shervin.
-function spec() {
-  return { users: [
-    { ...APP, under: [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['SuperpowerOfIdeation']] },
-    { ...LIST, under: [[APP.handle, 1]] },
-    // a link from a job to who started its turn (or paused it) is between two users: of the kind @Follows, as View App and
-    // a draft are, so Stats counts it among its kind; hidden, so it is in no list of a profile and in no fork
-    { ...RUN, under: [['Follows'], ['HiddenTransaction']] }, { ...PAUSED, under: [['Follows'], ['HiddenTransaction']] },
-    ...BUTTONS.map((b, i) => ({ ...b, under: [[APP.handle, 90 + i]] })),
-    ...JOBS.map(([handle, name, cover, bio], i) => ({ handle, name, cover, bio, under: [[LIST.handle, i + 1]] }))], place: [] };
-}
-const HANDLES = [APP.handle, LIST.handle, RUN.handle, PAUSED.handle, ...BUTTONS.map(b => b.handle), ...JOBS.map(j => j[0])];
+// What Background View reads of the ledger, by the handles they were born with: the app and the list of its jobs, the two
+// hidden types of link it writes, and its three buttons. A job is found by the key it was added with (server.js)
+const APP = 'BackgroundView', NAMES = [APP, 'BackgroundJobs', 'JobRun', 'JobPaused', 'RunJobNow', 'PauseJob', 'ResumeJob'];
 const CLAIM = 'mench-job-';
 
 const quiet = e => ((e && e.name && e.name !== 'Error' ? e.name + ': ' : '') + String((e && e.message) || e)).replace(/\S+@\S+/g, '[address]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]').slice(0, 240);
@@ -210,4 +174,4 @@ module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, wo
   }
   return { add, start, stop, run, said, list, turn: (key, by) => turn(jobs.get(key), by || null), keys: () => [...jobs.keys()], begun: () => begun };
 };
-Object.assign(module.exports, { APP, LIST, RUN, PAUSED, BUTTONS, JOBS, HANDLES, CLAIM, spec, quiet, span, every });
+Object.assign(module.exports, { APP, NAMES, CLAIM, quiet, span, every });

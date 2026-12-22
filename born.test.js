@@ -17,7 +17,7 @@ function ledger(merged) {
       for (const [id, b] of users) { const as = born.heirs.get(id) || b; if (args[0].includes(as) && !out.has(as)) out.set(as, id); }
       return [...out].map(([b, id]) => ({ id, born: b }));
     }
-    if (/AS line, min\(c\.id\) AS id FROM mench\.chains c/.test(sql)) return args[0].filter(l => l === '@skill' || l === '@skills').map(l => ({ line: l, id: l === '@skill' ? 10 : 20 }));
+    if (/AS born, c\.id, u\.id IS NOT NULL AS live/.test(sql)) return [[10, 'skill'], [20, 'skills'], [30, 'mergedinto'], [40, 'loops']].filter(([, b]) => args[0].includes('@' + b)).map(([id, b]) => ({ id, born: b, live: users.has(id) }));      // every chain a user was born in
     if (/SELECT 1 FROM mench\.users WHERE id = \$1/.test(sql)) return users.has(args[0]) ? [{ 1: 1 }] : [];
     if (/SELECT m\.user_out AS into FROM mench\.chains m/.test(sql)) return merged && args[0] === 10 ? [{ into: 20 }] : [];
     if (/SELECT m\.user_in AS gone/.test(sql)) return merged ? [{ gone: 10, born: 'skill' }] : [];
@@ -66,7 +66,7 @@ t('a note the site writes once is found by the index of names, never by reading 
   assert.deepStrictEqual(seen[0][1], [['#supplyorderform', '#other']]);
   assert.ok(seen[0][0].includes('bc.type IN (12273, 12274)') && seen[0][0].includes("lower(left(split_part(bc.value, E'\\n', 1), 130)) = ANY($1::text[])"), 'as the index chains_old_name is written');
   assert.deepStrictEqual([...await born.notesOf(async () => { throw new Error('asked for nothing'); }, [])], []);
-  for (const f of ['cleaning.js', 'cleantemplates.js', 'apps/3467947.js', 'apps/7703601.js']) assert.ok(!/lower\(substr\(split_part\(c\.value/.test(require('fs').readFileSync(require('path').join(__dirname, f), 'utf8')), f + ' reads every note to find one');
+  for (const f of ['apps/3467947.js', 'apps/7703601.js']) assert.ok(!/lower\(substr\(split_part\(c\.value/.test(require('fs').readFileSync(require('path').join(__dirname, f), 'utf8')), f + ' reads every note to find one');
 });
 
 chain.then(() => console.log('born: ' + passed + ' tests passed'));

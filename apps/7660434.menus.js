@@ -1,12 +1,6 @@
+// App 7660434 on mench.com: its menus. Under the handle each was born with, what the code calls each choice and the handle that choice was born with.
+// What they are called, how they look and their order are the ledger's (menus.js). What Mench is, in full: https://mench.com/about
 'use strict';
-// The menus of Agreements: every row of tabs, choice of a filter, order, column, state and kind it shows, each a source on the
-// ledger placed under its menu (menus.js says how, and what M takes). The page draws them from the ledger; a name here is
-// what its source was born with, once, as @Shervin (21 and 22 December 2026), and what the ledger says since is what shows.
-// What Mench is: https://mench.com/about
-module.exports = M => [
-  M('AgreementsTabs', 'Agreements tabs', 'far fa-file-signature',
-    'Whose signatures Agreements lists.', [
-    ['collected', 'Collected by you'],
-    ['signed', 'Signed by you'],
-    ['all', 'Every note of the site', 'For administrators.']], { kind: 'tabs' }),
-];
+module.exports = {
+  AgreementsTabs: { collected: 'AgreementsTabsCollectedByYou', signed: 'AgreementsTabsSignedByYou', all: 'AgreementsTabsEveryNoteOfTheSite' },
+};

@@ -41,12 +41,12 @@ const allowed = (e, me) => e.needs === 'none' || e.needs === 'read' || (e.needs 
 // One tool, as the protocol lists it. `named` gives what the ledger calls the endpoint's user today.
 function toolOf(e, named) {
   const u = named(e.key), props = {}, required = [];
-  for (const p of e.params) { props[p.name] = { type: 'string', description: p.about }; if (p.required) required.push(p.name); }
+  for (const p of e.params) { props[p.name] = { type: 'string', description: p.about() }; if (p.required) required.push(p.name); }
   if (toggles(e)) props.on = { type: 'boolean', description: Sx('SayTrueToDoItWhichIsWhatHappensWhenThisIsLeftOu3f4c', "true to do it, which is what happens when this is left out; false to take it back") };
   const write = e.group !== 'read';
-  return { name: TOOLS[e.key], title: u.name || e.name, description: (u.about || e.about) + (toggles(e) ? ' ' + Sx('SayAsAToolCallItToDoItAndWithOnSetToFalseToTake6bjg', "As a tool: call it to do it, and with on set to false to take it back.") : ''),
+  return { name: TOOLS[e.key], title: u.name, description: u.about + (toggles(e) ? ' ' + Sx('SayAsAToolCallItToDoItAndWithOnSetToFalseToTake6bjg', "As a tool: call it to do it, and with on set to false to take it back.") : ''),
     inputSchema: { type: 'object', properties: props, ...(required.length ? { required } : {}), additionalProperties: false },
-    annotations: { title: u.name || e.name, readOnlyHint: !write, destructiveHint: write && removes(e), idempotentHint: !write || toggles(e) || e.method === 'PATCH', openWorldHint: write && !QUIET.has(e.key) } };
+    annotations: { title: u.name, readOnlyHint: !write, destructiveHint: write && removes(e), idempotentHint: !write || toggles(e) || e.method === 'PATCH', openWorldHint: write && !QUIET.has(e.key) } };
 }
 // The tools a key may use, in the order the ledger lists the endpoints.
 const toolsFor = (named, me) => apiv1.ordered(apiv1.ENDPOINTS.filter(e => TOOLS[e.key] && allowed(e, me)), named, e => e.key).map(e => toolOf(e, named));
@@ -57,7 +57,7 @@ function argsFor(e, given) {
   for (const p of e.params) {
     const v = a[p.name], text = v === undefined || v === null ? '' : typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : null;
     if (text === null) throw new apiv1.Fail(400, Sx('SayIsText6rg2', "\"{}\" is text", p.name));
-    if (!text.trim()) { if (p.required) throw new apiv1.Fail(400, Sx('SayIsNeeded6rgu', "\"{}\" is needed: {}", p.name, p.about)); continue; }
+    if (!text.trim()) { if (p.required) throw new apiv1.Fail(400, Sx('SayIsNeeded6rgu', "\"{}\" is needed: {}", p.name, p.about())); continue; }
     if (p.in === 'path') params[p.name] = text; else if (p.in === 'query') query.set(p.name, text); else body[p.name] = text;
   }
   return { params, query, body, method: toggles(e) ? (a.on === false || a.on === 'false' ? 'DELETE' : 'PUT') : e.method };

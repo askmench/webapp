@@ -44,6 +44,7 @@
 // people its limits name (;@me makes it private to its author alone). Its comments carry the same limits, and the people
 // it is given to read them (named ;@ there, since _@ on a comment would make them its admins).
 'use strict';
+const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
@@ -89,8 +90,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   const wordsOf = h => String(h).replace(/([a-z0-9])([A-Z])/g, '$1 $2');      // a hashtag read as words: DesignHomepage → Design Homepage
 
   // the users this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
-  const k0 = { looked: false };
-  async function ids() {
+  const ids = () => made('the sources of Tasks', async () => {
     const want = ['todo', 'workspace', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'UnassignedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount', given.BORN], got = await idsOf(q, want);
     const missing = want.map(h => h.toLowerCase()).filter(h => !got[h]);
     if (missing.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [missing])) got[r.h] = Number(r.id);      // a user written by hand (Shervin made @workspace himself) is found by the handle it has today
@@ -100,10 +100,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // the newer ones: a ledger that does not hold them yet (the registry writes them at the next start) simply goes without
     k.start = got.startafter || 0;
     k.archive = got.archivedtasks || 0;
-    // =@, who a task is given to without being made its admin (given.js), with the mark the ledger has for it today. It counts from
-    // the moment a note can write it: right after the registry made it, the kinds of link read before that are read again once.
-    const giveId = got[given.BORN.toLowerCase()] || 0; let ty = giveId ? (await pub.types(q)).byId.get(giveId) : null;
-    if (giveId && !ty && !k0.looked) { k0.looked = true; pub.forget(); ty = (await pub.types(q)).byId.get(giveId); }
+    // =@, who a task is given to without being made its admin (given.js), with the mark the ledger has for it today
+    const giveId = got[given.BORN.toLowerCase()] || 0, ty = giveId ? (await pub.types(q)).byId.get(giveId) : null;
     given.type.id = ty && ty.prefix && ty.sign === '@' ? giveId : 0; given.type.mark = given.type.id ? ty.prefix + '@' : given.MARK;
     k.perStart = got.viewperstart || 0;                             // a to-do that is done again from every start (see "its steps")
     k.minFiles = got.minfilecount || 0;                             // how many files a step that asks for them needs at least (asksOf)
@@ -118,20 +116,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     DONE = new Set(listed.length ? listed : DONE_FIRST);
     k.done = DONE;
     return k;
-  }
+  });
   const ready = async () => { const k = await ids(); if (!k) throw new Say(Sx('SayTasksAreBeingPreparedTryAgainInAMinute8rmy', "Tasks are being prepared. Try again in a minute")); return k; };
 
   // The terms of a task (Shervin, 10 December: what it pays, how long it should take): the users placed under @TaskTerms,
-  // in its order, read again at most once a minute. A task or a step names one on a line of its own, with its value after
+  // in its order. A task or a step names one on a line of its own, with its value after
   // it ("@EstimatedMinutes 30"); the value is read from the words as the reader is shown them, so a private task reads too.
-  let termsMemo = { at: 0, list: [] };
-  async function termsList() {
-    if (Date.now() - termsMemo.at < 60000) return termsMemo.list;
+  const termsList = () => made('the terms of a task', async () => {
     const got = await idsOf(q, ['TaskTerms']).catch(() => ({})), list = got.taskterms ? await q(`SELECT u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out
       WHERE l.type = ${INCLUDE} AND l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [got.taskterms]) : [];
-    termsMemo = { at: Date.now(), list: list.map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover })) };
-    return termsMemo.list;
-  }
+    return list.map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover }));
+  });
   const termsIn = (list, text) => {
     if (!list.length || !text) return undefined;
     const said = new Map();
@@ -1448,6 +1443,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
 
-  return { Refuse, STATES, list, mineOpen, naming, mapped, one, setState, answer, create, comment, newWorkspace, member, ownsWorkspace, edit, assign, settle, adminOf: (me, post) => adminOf(q, me, post), addTime, removeTime, archive, duplicate, workspaceDo };
+  return { Refuse, STATES, known: ids, list, mineOpen, naming, mapped, one, setState, answer, create, comment, newWorkspace, member, ownsWorkspace, edit, assign, settle, adminOf: (me, post) => adminOf(q, me, post), addTime, removeTime, archive, duplicate, workspaceDo };
 };
 module.exports.asSent = asSent;

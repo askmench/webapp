@@ -97,7 +97,7 @@ function codeNames(dir = __dirname) {
   return (CODE = set);
 }
 
-module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () => false, extraNames = () => [], hasApp = () => false, ready = () => false,
+module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () => false, extraNames = async () => [],
   uniqueFields = async () => new Set(), superAdmin = async _me => false, after = async _done => {}, log = () => {} }) => {
   const { Say } = pub;
   // who may merge: a member who holds the superpower of Ideation, signed in on the site
@@ -121,7 +121,7 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
     if (N(a.id) === me.id) return Sx('SayYouAreNotMergedAwayOpenTheOtherUserAndMergeI6xjk', "You are not merged away: open the other user and merge it into you");
     if (await isAdmin(N(a.id))) return Sx('SayHoldsTheSuperpowerOfIdeationSoItIsNotMergedA2lwc', "@{} holds the superpower of Ideation, so it is not merged away", a.handle);
     const [k] = await run(`SELECT EXISTS (SELECT 1 FROM mench.chains WHERE type = $1) AS type, EXISTS (SELECT 1 FROM mench.chains WHERE domain = $1) AS site
-      ${hasApp() ? ', EXISTS (SELECT 1 FROM mench.chains WHERE app = $1) AS app' : ''}, ${born.BORN('u')} AS born FROM mench.users u WHERE u.id = $1`, [N(a.id)]);
+      , EXISTS (SELECT 1 FROM mench.chains WHERE app = $1) AS app, ${born.BORN('u')} AS born FROM mench.users u WHERE u.id = $1`, [N(a.id)]);
     if (!k) return Sx('SayThatUserNoLongerExists', "That user no longer exists");
     if (k.type) return Sx('SayIsATypeOfLinkOnTheLedgerSoItIsNotMergedAway24wx', "@{} is a type of link on the ledger, so it is not merged away", a.handle);
     if (k.site) return Sx('SayIsASiteSoItIsNotMergedAway9k6p', "@{} is a site, so it is not merged away", a.handle);
@@ -130,15 +130,14 @@ module.exports = ({ pool, q, pub, Refuse, born, USER, VOID, isAdmin = async () =
   }
   // What the site knows the user merged away as: an app (chains were written through it), a user its code looks for by name
   async function known(a) {
-    const [k] = await q(`SELECT ${hasApp() ? 'EXISTS (SELECT 1 FROM mench.chains WHERE app = $1)' : 'false'} AS app, ${born.BORN('u')} AS born FROM mench.users u WHERE u.id = $1`, [N(a.id)]);
-    const names = new Set([...codeNames(), ...extraNames().map(x => String(x).toLowerCase())]);
+    const [k] = await q(`SELECT EXISTS (SELECT 1 FROM mench.chains WHERE app = $1) AS app, ${born.BORN('u')} AS born FROM mench.users u WHERE u.id = $1`, [N(a.id)]);
+    const names = new Set([...codeNames(), ...(await extraNames()).map(x => String(x).toLowerCase())]);
     return { app: !!(k && k.app), code: !!(k && k.born && names.has(String(k.born).toLowerCase())) };
   }
   // Why nothing is merged into this user, or '' when something may be
   const takes = async (me, b) => (N(b.id) !== me.id && await isAdmin(N(b.id)) ? Sx('SayNothingIsMergedIntoWhoHoldsTheSuperpowerOfId3v6d', "Nothing is merged into @{}, who holds the superpower of Ideation", b.handle) : '');
   // Why this merge is not done, or '' when it may be
   async function refusal(run, me, a, b, aCount) {
-    if (!ready()) return Sx('SayMergingIsNotReadyOnThisLedgerYetTryAgainInAM1hef', "Merging is not ready on this ledger yet. Try again in a minute");
     if (!a || !b) return Sx('SayThatUserNoLongerExists', "That user no longer exists");
     if (N(a.id) === N(b.id)) return Sx('SayAUserIsNotMergedIntoItself', "A user is not merged into itself");
     return await keeps(run, me, a, aCount) || await takes(me, b);

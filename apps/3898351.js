@@ -22,7 +22,7 @@
 // written again under a new number, and nobody is told of them twice.
 // When the member opens @Notifications, a View User link to it is written (hidden, from them): what came after the newest
 // of those is new. Only posts the member may open are listed, and nobody they muted or blocked, or who blocked them.
-const given = require('../given');
+const given = require('../given'), { made } = require('../memory');
 module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, messageSql, messageUsers, noise, members = async () => [], ruleFrom = 0 }) => {
   const MARKS = () => [31835, 27984, 43513, ...given.TYPES()];          // Mention, ;@ Includes Any, :@ Includes All, and the two that give a task: _@ Admin User and =@ Given To (given.js)
   const ASSIGN = () => [...MARKS(), 7545, 10573], GIVES = at => `${at}.type IN (${given.TYPES().join(', ')})`, INCLUDE = 4230;      // the references that put a user on a post, and the ones among them that give a task
@@ -41,21 +41,13 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
 
   // The users under @AIFeatures (apps/3895805.js). A post that references one is the note a member's own AI kept of
   // something it did for them by itself (a hashtag it suggested, a draft it read): it names them as who asked, as every
-  // answer does, and is no mention to be told of. Read at most once a minute.
-  let notes = { at: 0, ids: [] };
-  async function aiNotes() {
-    if (Date.now() - notes.at < 60000) return notes.ids;
+  // answer does, and is no mention to be told of.
+  const aiNotes = () => made('the notes of the AI features', async () => {
     const list = await born.idOf(q, 'AIFeatures').catch(() => 0);
-    notes = { at: Date.now(), ids: list ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [list, INCLUDE])).map(r => N(r.user_out)) : [] };
-    return notes.ids;
-  }
+    return list ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [list, INCLUDE])).map(r => N(r.user_out)) : [];
+  });
   // @PMSRecordPrint: a post that references it was brought in by a connection (an import keeps its print on it)
-  let printed = { at: 0, id: 0 };
-  async function printId() {
-    if (Date.now() - printed.at < 600000) return printed.id;
-    printed = { at: Date.now(), id: await born.idOf(q, 'PMSRecordPrint').catch(() => 0) || 0 };
-    return printed.id;
-  }
+  const printId = async () => await born.idOf(q, 'PMSRecordPrint').catch(() => 0) || 0;
   // every notification as a row: the chain that made it, its kind, who, and the post it is about
   async function rows(me, since = 0, most = MOST, spaces = since) {      // spaces: from which chain the tasks nobody has taken are counted
     const todo = await born.idOf(q, 'todo'), said = await born.idOf(q, 'PMSMessageAt'), m = await messageSql(me, 'SELECT post FROM named UNION ALL SELECT post FROM answered');

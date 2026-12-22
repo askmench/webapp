@@ -4,7 +4,7 @@
    the order delivery: either today or upon the next checkout." With the form he gave: its Important Notes, Property
    Nickname/Address, Target Delivery Date, the items to order a number of, and Custom Order.
 
-   The form is a tree of posts, #SupplyOrderForm, written once as @Shervin in his words (`STEPS`), and read from the ledger
+   The form is a tree of notes on the ledger, #SupplyOrderForm, in his words, and read
    each time the app is opened: what a step asks is said by the users it references, so editing a step's post, adding an
    item or taking one out changes the form with no change to the code.
        @start           the tree is a form (Forms opens it too)
@@ -32,8 +32,6 @@ const Sx = require('../say');
 const N = Number;
 const ROOT = 'SupplyOrderForm';
 const MOST = { qty: 999, custom: 2000 };
-// users known by id: the forms a step references (@InputNumber as apps/44328.js lists it)
-const IDS = { start: 4235, single: 6684, text: 6683, number: 31794, required: 28239 };
 // users known by the handle they were born with
 const BORN = ['GenieActivated', 'PMSCheckOutDate', 'SupplyOrders'];
 const MENTION = 31835, NEXT = 4228;        // a reference to a user; a post leading to another (a #hashtag on a line of its own)
@@ -41,47 +39,7 @@ const MENTION = 31835, NEXT = 4228;        // a reference to a user; a post lead
 // becomes a reference (Expenses does the same)
 const inert = v => String(v || '').replace(/[ \t]+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
 
-// The form, in Shervin's words (16 December 2026, 12:56 am). Each: [hashtag, title, words, references, next].
-const ITEMS = [
-  ['SupplyPaperTowels', 'Paper Towels 12-Pack'], ['SupplyToiletPaper', 'Toilet Papers 30-Pack'], ['SupplyFacialTissue', 'Facial Tissue Boxes 12-Pack'],
-  ['SupplyShampoo', 'Shampoo Bottles'], ['SupplyConditioner', 'Conditioner Bottles'], ['SupplyBodyWash', 'Body Wash Bottles'],
-  ['SupplyWindowCleaner', 'Window Cleaner Spray'], ['SupplyLaundryDetergent', 'Laundry Detergent 120-Pods'], ['SupplyFabricSoftener', 'Fabric Softener'],
-  ['SupplyMultiPurposeSpray', 'Multi-Purpose Spray'], ['SupplyToiletBowlCleaner', 'Toilet Bowl Cleaner 4-Pack'], ['SupplyHandSoap', 'Hand Soap Refill'],
-  ['SupplyDishwasherTablets', 'Dishwasher Tablets 120-Tablets'], ['SupplyDishSoap', 'Dish Soap Refill'], ['SupplyCleaningCloths', 'Cleaning Cloths'],
-  ['SupplyKitchenSponges', 'Kitchen Sponges'], ['SupplyLargeTrashBags', 'Large Trash Bags'], ['SupplySmallTrashBags', 'Small Trash Bags'],
-  ['SupplyKCupPods', 'K-Cup Coffee Pods'], ['SupplyNespressoOriginal', 'Nespresso Original Capsules'], ['SupplyNespressoVertuo', 'Nespresso Vertuo Capsules'],
-  ['SupplyGroundCoffee', 'Grinded Coffee Bin'], ['SupplyCoffeeFilters', 'Coffee Filters Traditional'], ['SupplyTeaBags', 'Variety Tea Bags'],
-  ['SupplySugarPacks', 'Sweetener/Sugar Packs'], ['SupplySaltPepper', 'Salt & Pepper'], ['SupplyCanolaOil', 'Canola Cooking Oil'],
-  ['SupplyBathTowels', 'Large Bath Towels'], ['SupplyHandTowels', 'Small Hand Towels'],
-  ['SupplyKingSheetSet', 'King Sheet Set', '4-piece sheet set including 1 fitted sheet, 1 flat sheet & 2 pillowcases'],
-  ['SupplyQueenSheetSet', 'Queen Sheet Set', '4-piece sheet set including 1 fitted sheet, 1 flat sheet & 2 pillowcases'],
-  ['SupplySingleSheetSet', 'Single Sheet Set', '3-piece sheet set including 1 fitted sheet, 1 flat sheet & 1 pillowcase'],
-  ['SupplyPillows', 'Pillows'], ['SupplyPillowCovers', 'Pillow Covers']];
-const STEPS = [
-  [ROOT, 'Supply Orders', 'Important Notes:\n\n1. This form allows our team members to quickly and easily place a new supply order.\n2. Share the quantity for each item that you would like us to order. For each item that we need to order you should enter a number 1 or higher based on the total unit count needed.\n3. Make sure to check the unit for each item to submit an accurate report based on the number of items currently available in the unit, if any.',
-    ['start', 'SupplyOrders'], ['SupplyOrderProperty']],
-  ['SupplyOrderProperty', 'Property Nickname/Address', 'Make sure to enter full address like "201 - 1168 Pendrell St" or "2508 - 688 Abbott St" or "4288 Willow St"', ['text', 'required', 'GenieActivated'], ['SupplyOrderDelivery']],
-  ['SupplyOrderDelivery', 'Target Delivery Date', 'When would you like this order to be delivered to the unit? It can be within 1-2 hours from now or when the next guest checks-out.', ['single', 'required'], ['SupplyOrderToday', 'SupplyOrderNextCheckout']],
-  ['SupplyOrderToday', 'Today', '', [], ['SupplyOrderItems']],
-  ['SupplyOrderNextCheckout', 'Upon the next checkout', '', ['PMSCheckOutDate'], ['SupplyOrderItems']],
-  ['SupplyOrderItems', 'Share the quantity for each item that you would like us to order.', 'For each item that we need to order you should enter a number 1 or higher based on the total unit count needed.', [], [...ITEMS.map(i => i[0]), 'SupplyOrderCustom']],
-  ...ITEMS.map(([tag, title, words]) => [tag, title, words || '', ['number'], []]),
-  ['SupplyOrderCustom', 'Custom Order', 'Order anything that is not listed above by simply writing in a list', ['text'], []]];
 
-// The posts to write, each after every post it leads to: { hashtag, text }. `h` gives a user's handle today by its key.
-function posts(h = k => k) {
-  const by = new Map(STEPS.map(s => [s[0], s])), out = [], seen = new Set();
-  const visit = tag => {
-    if (seen.has(tag)) return;
-    seen.add(tag);
-    const [, title, words, refs, next] = by.get(tag);
-    for (const n of next) visit(n);
-    const marks = refs.map(h).filter(Boolean).map(x => '@' + x);
-    out.push({ hashtag: tag, text: [title, ...(words ? [words] : []), ...(marks.length || next.length ? [''] : []), ...marks, ...next.map(n => '#' + n)].join('\n') });
-  };
-  visit(ROOT);
-  return out;
-}
 
 // A post's words without the lines that only reference (what it asks, where it leads): those the ledger says it references
 const wordsOf = c => { const refs = new Set((c.known || []).map(k => String(k).toLowerCase()));
@@ -159,11 +117,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
   // the projects a member belongs to whose connections bring listings in: the ones an order can be for
   async function projectsOf(me) {
     const out = [];
-    for (const p of await pms.teamsConnected(me)) {
+    for (const p of await pms.projects(me)) {
+      if (!p.connections.length) continue;
       const conns = [...new Set(p.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))];
       const has = await portfolio.genieChoices(me, conns);       // null while the listings are read: offered meanwhile
       if (has && !(has.rows || []).length) continue;            // a project whose connections bring no Genie property in (MENCH's: AWS, PayPal)
-      out.push({ id: N(p.id), handle: p.handle, name: p.name, cover: p.cover, runs: !!p.runs, conns });
+      out.push({ id: N(p.project.id), handle: p.project.handle, name: p.project.name, cover: p.project.cover, runs: !!p.runs, conns });
     }
     return out;
   }
@@ -269,34 +228,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
     return N(r.n);
   }
 
-  // Written once: once the tree's first post was ever written, nothing is written again, so a step edited or removed on the
-  // ledger stays as it is. As @Shervin, who gave the form's words.
-  async function write(site) {
-    if (await rootId()) return 0;
-    if ((await born.notesOf(q, [ROOT])).size) return 0;
-    const [named] = await q(`SELECT min(id) AS id FROM mench.users WHERE lower(handle) = 'shervin'`);
-    const by = N(await born.idOf(q, 'Shervin').catch(() => 0)) || N(named && named.id);
-    if (!by) return 0;
-    const me = { id: by, admin: true };
-    const ids = { ...IDS }, found = await born.idsOf(q, BORN);
-    for (const k of BORN) if (found[k.toLowerCase()]) ids[k] = found[k.toLowerCase()];
-    const today = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(ids).map(N)])).map(r => [N(r.id), r.handle]));
-    const h = k => today.get(N(ids[k])) || '';
-    const lack = [...Object.keys(IDS), ...BORN].filter(k => !h(k));
-    if (lack.length) { log('not on the ledger (' + lack.join(', ') + '): nothing written'); return 0; }
-    const want = posts(h), now = new Map((await q(`SELECT lower(hashtag) AS tag, creator FROM mench.posts WHERE lower(hashtag) = ANY($1)`, [want.map(x => x.hashtag.toLowerCase())])).map(r => [r.tag, N(r.creator)]));
-    const theirs = want.filter(x => now.has(x.hashtag.toLowerCase()) && now.get(x.hashtag.toLowerCase()) !== me.id);
-    if (theirs.length) { log('#' + theirs.map(x => x.hashtag).join(', #') + ' belong to someone else: nothing written'); return 0; }
-    for (const x of want) if (await pub.appNamed(q, x.hashtag)) { log('#' + x.hashtag + ' is the address of an app: nothing written'); return 0; }
-    let made = 0;
-    for (const x of want) {
-      if (now.has(x.hashtag.toLowerCase())) continue;            // written by an earlier start that stopped half way
-      await pub.publish(pool, q, { site, me, text: x.text, hashtag: x.hashtag, language: 'en' }); made++;
-    }
-    kept = null;
-    return { root: ROOT, posts: made };
-  }
 
-  return { page, add, count, form, write, projectsOf };
+  return { page, add, count, form, projectsOf };
 };
-Object.assign(module.exports, { ROOT, IDS, BORN, ITEMS, STEPS, MOST, posts, shapeOf, inert, wordsOf });
+Object.assign(module.exports, { ROOT, BORN, MOST, shapeOf, inert, wordsOf });

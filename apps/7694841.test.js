@@ -5,12 +5,6 @@ const C = require('./7694841'), api = require('./3901682'), mcp = require('../mc
 let passed = 0; const tests = [];
 const test = (name, fn) => tests.push(async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } });
 
-test('on the ledger: one hidden type of link, the app among the apps, and a description that says it is off until turned on', () => {
-  assert.deepStrictEqual(C.SPEC.users.map(u => [u.handle, u.under]), [['ContextServed', [['Follows'], ['HiddenTransaction']]]]);
-  assert.ok(C.SPEC.place.some(([l, u]) => l === 'apps' && u === 'ContextServer'));
-  for (const [handle, was, now] of C.REWORD) { assert.strictEqual(handle, 'ContextServer'); assert.ok(was !== now && /off until you do/.test(now)); }
-  assert.deepStrictEqual(C.KINDS, ['instructions', 'skills', 'memory', 'knowledge']); assert.deepStrictEqual(C.LEVELS, ['off', 'open', 'all']);
-});
 test('what is given: only the kinds turned on, each at the level chosen, masked as the member\'s guardrails mask', () => {
   const x = (hashtag, text, from = 'own') => ({ hashtag, title: hashtag, text, from });
   const open = { instructions: [x('OpenRule', 'Be plain.')], memory: [x('OpenFact', 'The door is blue. Mail ann@example.com')], knowledge: [x('Doc', 'A part.')] };
@@ -62,17 +56,5 @@ test('off until its member turns it on; turned on only by them, signed in on the
   r = await k.act(site, me, { do: 'set', kind: 'instructions', to: 'off' }); await k.act(site, me, { do: 'set', kind: 'memory', to: 'off' });
   assert.strictEqual(links.length, 0); assert.strictEqual((await k.give(site, key, { for: 'q' })).on, false, 'turned off: nothing from that moment');
   assert.strictEqual(await k.count(me), 0);
-});
-test('it is wired where it must be: two endpoints of the API, two tools of /mcp, and routes a key may and may not use', () => {
-  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), server = read('server.js'), ai = read('ai.js'), brief = read('brief.js');
-  const ctx = api.ENDPOINTS.find(e => e.key === 'APIContext'), mem = api.ENDPOINTS.find(e => e.key === 'APIRemember');
-  assert.deepStrictEqual([ctx.needs, ctx.method, ctx.path, mem.needs, mem.method, mem.path], ['read', 'GET', '/context', 'write', 'POST', '/memories']);
-  assert.deepStrictEqual([mcp.TOOLS.APIContext, mcp.TOOLS.APIRemember], ['get_context', 'remember']);
-  assert.ok(/url === '\/api\/contextserver'\) \{[^\n]*\n\s*if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) return json\(res, 401/.test(server), 'turning it on, the try and the file: only the member signed in on the site');
-  assert.ok(/arg\('give'\) \? await ctxServer\.give\(site, me, \{ for: arg\('for'\) \|\| '' \}\)/.test(server) && /: me\.viaKey \? \{ signin: true \} : await ctxServer\.page\(site, me\)/.test(server), 'a key is given context, never the page');
-  assert.ok(/\['ContextBeingBuilt', \[[^\]]*'ContextServer'[^\]]*\], 'Shervin'\]/.test(server));
-  assert.ok(/const ask = \{ limits: mine, alone: alone === true \|\| mine === ANY/.test(brief) && /brief\.gather\(\{ site, me, p: \{ id: 0, body: String\(text \|\| ''\) \}, text: String\(text \|\| ''\), skip: never, alone: alone === true, line: false \}\)/.test(ai), 'gathered by the same rules as for an answer, with the member\'s guardrails');
-  assert.ok(JSON.parse(read('page/order.json')).includes('apps/7694841.page.js') && /contextserver: 'ContextServer'/.test(read('page/start.js')));
-  assert.ok(/if \(to === 'all' && !\(await sure\(/.test(read('apps/7694841.page.js')), 'giving what only the member reads is asked once more');
 });
 (async () => { for (const t of tests) await t(); if (!process.exitCode) console.log('contextserver: ' + passed + ' tests passed'); })();

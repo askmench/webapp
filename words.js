@@ -1,7 +1,7 @@
 // What the site says in its own words, as users on the ledger.
 //
 // The rule (Shervin, 3 and 8 December): the site invents no names. A text the page writes itself (a label, a heading, a
-// sentence, a message) is therefore also a user on the ledger, born with that text as its name, written as @Shervin and
+// sentence, a message) is therefore also a user on the ledger, born with that text as its name, written by the site and
 // listed under @Words. The page shows the name the ledger gives that user today: rename it there and the page follows.
 //
 // In the source such a text is written through one of a few small functions, always in the same shape:
@@ -69,8 +69,8 @@ function parts(src, from = '') {
 
 // What the ledger is asked to hold for these sources: @Words, a list under it for each part of the site, and under each
 // list its texts in the order they are written. `sources` is [{ file, src }]; a text written in several parts is listed
-// under the first. Each entry is in the shape registry.seed() takes.
-const ROOT = { handle: 'Words', name: 'Words', cover: 'far fa-quote-left', by: 'Shervin', under: ['Interface'],
+// under the first. Each entry is in the shape registry.write() takes.
+const ROOT = { handle: 'Words', name: 'Words', cover: 'far fa-quote-left', under: [['Interface']],
   bio: 'Every text the site writes in its own words: labels, headings, sentences and messages. Each is a user, listed under the part of the site it is written in. Rename one here and the site says the new words; {} in a name is where a value goes.' };
 const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 // The sources the site writes its own texts in: the page first, part by part in the order the parts are joined
@@ -104,9 +104,9 @@ function want(sources) {
       if (!c.handle || c.handle !== handleOf(c.text) || words.has(c.handle.toLowerCase())) continue;
       const part = server ? serverPart(file) : partOf(c.at), key = part.toLowerCase();
       if (!lists.has(key)) { const camel = (part.replace(/[’']/g, '').match(/[A-Za-z0-9]+/g) || []).map(capital).join('').slice(0, 44);
-        lists.set(key, { handle: 'Words' + camel, name: ('Words: ' + capital(part)).slice(0, NAME_MAX), cover: 'far fa-quote-left', by: 'Shervin', under: [['Words', lists.size + 1]], bio: 'The texts of this part of the site, in the order it writes them.', n: 0 }); }
+        lists.set(key, { handle: 'Words' + camel, name: ('Words: ' + capital(part)).slice(0, NAME_MAX), cover: 'far fa-quote-left', under: [['Words', lists.size + 1]], bio: 'The texts of this part of the site, in the order it writes them.', n: 0 }); }
       const list = lists.get(key), name = oneLine(c.text), long = name.length > NAME_MAX;
-      words.set(c.handle.toLowerCase(), { handle: c.handle, name: long ? name.slice(0, NAME_MAX - 1) + '…' : name, cover: 'far fa-quote-left', by: 'Shervin', under: [[list.handle, ++list.n]], bio: long ? name : '', text: c.text });
+      words.set(c.handle.toLowerCase(), { handle: c.handle, name: long ? name.slice(0, NAME_MAX - 1) + '…' : name, cover: 'far fa-quote-left', under: [[list.handle, ++list.n]], bio: long ? name : '', text: c.text });
     }
   }
   return { root: ROOT, lists: [...lists.values()].map(({ n, ...l }) => l), words: [...words.values()] };

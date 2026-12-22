@@ -115,19 +115,6 @@ const KINDS = Object.keys(MENU);
 const TARGET = { host: 'mench-kfdr.onrender.com', ip: '216.24.57.1' };      // where a domain points: this service on Render, and Render's address for a root domain (render.com/docs/configure-other-dns); the server says its own name where Render gives it one
 const HOUR = 3600000, DAY = 24 * HOUR, WAITS = 14 * DAY;      // how long a domain is waited for before its owner is told and it is left
 
-const BIO = {
-  ConnectingDomains: 'The sites whose own domain is on its way: made, and waiting for the domain to be pointed at Mench. The value of the link is the domain. Once it answers, the site moves to the list of sites, by itself.',
-  DomainProof: 'A site whose owner is asked to prove the domain with a line only they were given, since its records alone would prove nothing: it led to Mench already, or somebody else typed it too. The value of the link is the domain.',
-  DomainsPerMember: 'How many sites of their own a member may have or be waiting for at once. The value of its link says how many.',
-  DomainsAtMost: 'How many domains members may have here all together, live or on their way, since the host bills for each one past those its plan holds. The sites of the administrators are not counted. The value of its link says how many.' };
-// What the app needs on the ledger, written once by the registry, as Shervin. A setting is the value on the link that places it.
-const SPEC = { users: [
-  { handle: 'ConnectingDomains', name: 'Connecting Domains', cover: 'far fa-hourglass-half', under: [['Interface', null]], bio: BIO.ConnectingDomains },
-  { handle: 'DomainProof', name: 'Domain Proof', cover: 'far fa-shield-check', under: [['Interface', null]], bio: BIO.DomainProof },
-  { handle: 'DomainsPerMember', name: 'Domains per Member', cover: 'far fa-hashtag', bio: BIO.DomainsPerMember },
-  { handle: 'DomainsAtMost', name: 'Domains at Most', cover: 'far fa-gauge-high', bio: BIO.DomainsAtMost }],
-place: [['Interface', 'DomainsPerMember', null, '3'], ['Interface', 'DomainsAtMost', null, '25']] };
-
 const hostsIn = v => String(v || '').toLowerCase().split(/[^a-z0-9.-]+/).filter(h => h.includes('.'));
 const oneLine = (s, most) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most);
 const BARE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
@@ -394,4 +381,4 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   }
   return { Refuse, page, count, look, make, check, close, tick, claims, advance };
 };
-Object.assign(module.exports, { tidy, nameFrom, needs, ledHere, providerOf, isCloudflare, dnsReader, hostsIn, SPEC, MENU, TARGET });
+Object.assign(module.exports, { tidy, nameFrom, needs, ledHere, providerOf, isCloudflare, dnsReader, hostsIn, MENU, TARGET });

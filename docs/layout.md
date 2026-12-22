@@ -85,4 +85,4 @@ called with a line to log; a property put on a function or on an empty object af
 (`factory.SPEC = …`, `out.total = …`); and a value that may be a number or a string, used as one of the two. A note
 on the function that takes what is handed in (`@param {{ log?: Mench.Log }} given`) clears a file's worth of the
 first kind at a time. Nearest to passing:
-`checkout.js` (2), `cleantemplates.js` (3), `contextmap.js` (3), `guard.js` (1), `leftmenu.js` (1), `linkvalues.js` (3), `menucount.js` (3), `menus.js` (1), `merge.js` (3), `rank.js` (3), `refnames.js` (3), `widgets.js` (2), `words.js` (2), `apps/3895572.js` (1).
+`checkout.js` (2), `contextmap.js` (3), `guard.js` (1), `leftmenu.js` (1), `linkvalues.js` (3), `menucount.js` (3), `menus.js` (1), `merge.js` (3), `rank.js` (3), `refnames.js` (3), `widgets.js` (2), `words.js` (2), `apps/3895572.js` (1).

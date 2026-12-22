@@ -5,17 +5,6 @@ const rank = require('./rank'), { MOST, plain, key, handleFor, factsFor, thingsO
 const harness = require('./harness');
 let n = 0; const test = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
 
-test('no word of a post asks for a ranking: the rules hold no test of its words, and the reference to @AIRanking is what asks (ai.js)', () => {
-  assert.strictEqual(require('./rank').asksFor, undefined);
-  assert.ok(/\nReference it in a post/.test(harness.RANKING.bio), 'its description on the ledger says how it is asked for, after the line that says what it does');
-  assert.ok(!/\bthe word\b/i.test(harness.RANKING.bio), 'and names no word that would ask for it');
-  // what the ledger held before is brought up to date where nobody changed it since: both earlier wordings lead to today's
-  const moves = harness.REWORD.filter(r => r[0] === harness.RANKING.handle);
-  assert.strictEqual(moves.length, 3);
-  for (const [, was, now] of moves.slice(0, 2)) { assert.ok(/the word rank/.test(was)); assert.strictEqual(now, moves[2][1]); }
-  assert.strictEqual(moves[2][2], harness.RANKING.bio);      // (since 22 December 2026 it begins with what it does, in a line)
-  assert.notStrictEqual(moves[0][1], moves[1][1]);
-});
 test('plain words hold nothing a post would read as a reference, on one line, cut to their most', () => {
   assert.strictEqual(plain('  Dyson @R2\n#Nurovi\tWash  ', 80), 'Dyson R2 Nurovi Wash');
   assert.strictEqual(plain('x'.repeat(100), 10), 'x'.repeat(10));
@@ -148,39 +137,6 @@ test('what the ledger says of a ranking never reads as a reference, and a place 
     harness.rankSumSays(5, 8, 'EightVacuums'), harness.rankPlaceSays(1, 8, '1.6', 5), harness.rankNothingSays()];
   for (const s of says) { assert.ok(s && typeof s === 'string', s); assert.ok(!/[@#]/.test(s), s); assert.strictEqual(placeOf(s), null, s); }
   assert.ok(/8/.test(says[0]) && /6/.test(says[0]) && /2/.test(says[0]));
-});
-test('the ledger is asked to hold the ranking\'s three users: the app, the list, and who goes first as a choice of one', () => {
-  const spec = harness.spec(), by = h => spec.users.find(u => u.handle === h);
-  assert.deepStrictEqual(by('AIRanking').under, [['AICommands', 1]], 'first of the AI commands, and no longer among the AI apps');
-  assert.strictEqual(harness.rankWordSays, undefined, 'no answer says a word asked for it');
-  assert.ok(by('RankedThings') && !by('RankedThings').under, 'the list stands alone');
-  const lead = by(harness.LEAD[0]);
-  assert.deepStrictEqual(lead.under.map(u => u[0]), ['AIHarness', 42179, 33331], 'a field of AI Harness, a choice of one');
-  assert.strictEqual(lead.under[0][1], 2, 'beside AI Fallback, and listed before it');
-  assert.deepStrictEqual([harness.BORN.rank, harness.BORN.things, harness.BORN.lead], ['airanking', 'rankedthings', 'aiorchestrator']);
-  assert.ok(!/(secret|token|password|passcode|api ?key|\bauth\b|credential|private ?key|\bsid\b)/i.test(lead.name + ' ' + lead.handle), 'not a field the editor locks');
-});
-test('who goes first offers a choice of its own for each AI app: under the field and under its app, named from the handle the app was born with', () => {
-  const got = harness.leadOptions([{ id: 3467909, born: 'claude', name: 'Claude' }, { id: 42858, born: 'chatgpt', name: 'Chat GPT' }, { id: 7, born: 'open-router', name: '@Open #Router' }, { id: 0, born: 'nobody', name: 'No id' }, { id: 9, born: '', name: 'No birth' }, null]);
-  assert.deepStrictEqual(got.map(o => o.handle), ['ClaudeGoesFirst', 'ChatgptGoesFirst', 'OpenrouterGoesFirst']);
-  assert.deepStrictEqual(got.map(o => o.name), ['Claude Goes First', 'Chat GPT Goes First', '@Open #Router Goes First']);
-  assert.deepStrictEqual(got[1].under, [['AIOrchestrator', 2], [42858]]);
-  for (const o of got) { assert.ok(/^[A-Za-z0-9]{1,55}$/.test(o.handle)); assert.ok(!/[@#]/.test(o.bio), 'what it says of itself references nothing'); assert.ok(!/versions$|models$/i.test(o.handle), 'never read as a list of versions or of models'); }
-  assert.deepStrictEqual(harness.leadOptions([]), []);
-  assert.deepStrictEqual(harness.leadOptions(null), []);
-});
-test('the AI commands are a list of their own under the AI apps: the ranking first, then the four that stood among the apps with it', () => {
-  const spec = harness.spec(), by = h => spec.users.find(u => u.handle === h);
-  assert.deepStrictEqual(harness.COMMANDS_FIRST, ['AIRanking', 'AITeam', 'AIWorkflow', 'CodeSandbox', 'Batch']);
-  assert.deepStrictEqual(by('AICommands').under, [['AIApps', 9]], 'the list is placed under the AI apps, after them');
-  assert.strictEqual(harness.BORN.commands, 'aicommands');
-  harness.COMMANDS_FIRST.forEach((h, i) => {
-    assert.deepStrictEqual(by(h).under, [['AICommands', i + 1]], h + ' is born under the commands on a ledger that never held it');
-    assert.ok(spec.place.some(p => p[0] === 'AICommands' && p[1] === h && p[2] === i + 1), h + ' is placed under them on a ledger that held it among the apps');
-  });
-  assert.deepStrictEqual(spec.users.filter(u => (u.under || []).some(x => x[0] === 'AIApps')).map(u => u.handle).sort(), ['AICommands', 'Auto', 'OpenAICompatible', 'OpenRouter'], 'what this file still places among the AI apps');
-  assert.ok(!/[@#]/.test(harness.COMMANDS.bio) && /^[A-Za-z0-9]+$/.test(harness.COMMANDS.handle) && !/versions$|models$/i.test(harness.COMMANDS.handle));
-  assert.ok(!/\n/.test(harness.COMMANDS.bio), 'one line: the first line is what a list says of itself');
 });
 test('a ranking referenced with no AI app beside it asks every connected app; a command that only says something beside an app is none', () => {
   const apps = [{ id: 1, service: {} }, { id: 2, auto: true }, { id: 3, all: true }, { id: 9, rank: true, command: true }, { id: 10, batch: true, command: true },

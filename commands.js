@@ -26,27 +26,7 @@
 const Sx = require('./say');                                  // what the server says in its own words: each text a source on the ledger
 const harness = require('./harness');
 
-const N = Number, LIST = harness.COMMANDS.handle, DECIMAL = 4319;
-// What only changes what a model is told: [the handle it is born with, its name, its icon, what it does in a line, the rest of what it is]
-const TOLD = [
-  ['StepByStep', 'Step by Step', 'far fa-list-ol', 'The answer is steps to follow in order, one action each.'],
-  ['ExplainSimply', 'Explain Simply', 'far fa-child-reaching', 'Plain words, for someone new to the subject.'],
-  ['ProsAndCons', 'Pros and Cons', 'far fa-scale-balanced', 'What speaks for it, what speaks against it, then a verdict.'],
-  ['DevilsAdvocate', 'Devil\'s Advocate', 'far fa-comment-exclamation', 'Argues against what your note says, with the strongest objections there are.'],
-  ['AskMeFirst', 'Ask Me First', 'far fa-circle-question', 'Asks you up to three questions before it answers. Reply, and it goes on.']];
-const MORE = 'Reference it beside the AI you ask, and it holds for that note alone. What the AI is told is the skill that references this source: change that note, and this command changes with it.';
-const VIDEO = { handle: 'VideoLength', name: 'Video Length', cover: 'far fa-stopwatch',
-  bio: 'How many seconds the video lasts, from 2 to 15. It asks for a video by itself.\nWrite it on a line of its own with the seconds after it, beside the AI you ask or beside All Video Agents. Without it a video lasts about 6 seconds.' };
-// The settings listed among the commands too, by the handles they were born with
-const SETTINGS = ['AnswerLengthShort', 'AnswerLengthLong', 'AIBudgetAnswer', 'AIMaxModels'];
-const PLACE = harness.OFF_RECORD_PLACE + 1;                  // after the ones that were there
-const SPEC = { users: [...TOLD.map(([handle, name, cover, says], i) => ({ handle, name, cover, bio: says + '\n' + MORE, under: [[LIST, PLACE + i]] })), { ...VIDEO, under: [[LIST, PLACE + TOLD.length]] }],
-  place: [[DECIMAL, VIDEO.handle, null, 'Seconds, such as 12'], ...SETTINGS.map((h, i) => [LIST, h, PLACE + TOLD.length + 1 + i, null])] };
-// The four settings by the names and the handles they are referenced by in a note (Shervin, 16 and 22 December 2026: Short
-// Answer, Detailed Answer, Max Cost, Max Models). [the handle it was born with, its name before, its name now, who asked]
-const RENAMES = [['AnswerLengthShort', 'Short', 'Short Answer', 'Shervin'], ['AnswerLengthLong', 'Long', 'Detailed Answer', 'Shervin'],
-  ['AIBudgetAnswer', 'AI Budget for One Answer', 'Max Cost per Answer', 'Shervin'], ['AIMaxModels', 'Most Models for One Post', 'Max Models', 'Shervin']];
-const REHANDLES = [['AnswerLengthShort', 'ShortAnswer', 'Shervin'], ['AnswerLengthLong', 'DetailedAnswer', 'Shervin'], ['AIBudgetAnswer', 'MaxCost', 'Shervin'], ['AIMaxModels', 'MaxModels', 'Shervin']];
+const N = Number, VIDEO = 'videolength';                     // the command whose value is how many seconds a video lasts, by the handle it was born with
 /* ---------- what a note's commands ask: pure ---------- */
 const SECONDS = { least: 2, most: 15 };                      // of a video
 // Those that need a value, with what is asked for where it is missing or cannot be read
@@ -65,7 +45,7 @@ function read(cmds, rows) {
   for (const x of out.all) {
     if (x.asks) { out[x.asks] = true; out.names[x.asks] = x.name; out.handles[x.asks] = x.handle; }
     if (x.value && VALUES[x.born] && harness.amountOf(x.born, x.value) === null) out.unread.push({ handle: x.handle, needs: VALUES[x.born]() });
-    if (x.born === VIDEO.handle.toLowerCase() && harness.number(x.value)) { out.seconds = Math.min(SECONDS.most, Math.max(SECONDS.least, Math.round(harness.number(x.value))));
+    if (x.born === VIDEO && harness.number(x.value)) { out.seconds = Math.min(SECONDS.most, Math.max(SECONDS.least, Math.round(harness.number(x.value))));
       if (!out.films) { out.films = true; out.names.films = x.name; out.handles.films = x.handle; } }
   }
   return out;
@@ -84,4 +64,4 @@ const missing = (refs, list) => { const out = [], at = new Map();
   for (const [c, value] of at) if (!value || (VALUES[c.k] && harness.amountOf(c.k, value) === null)) out.push(unreadSays({ handle: c.handle, needs: VALUES[c.k] ? VALUES[c.k]() : c.kind.sample || c.kind.name }));
   return out; };
 
-module.exports = { LIST, TOLD, VIDEO, SETTINGS, SPEC, RENAMES, REHANDLES, VALUES, SECONDS, read, alone, unreadSays, missing };
+module.exports = { VALUES, SECONDS, read, alone, unreadSays, missing };

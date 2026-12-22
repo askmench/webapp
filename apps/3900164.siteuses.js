@@ -20,6 +20,7 @@
 // is sent through a connection is server.js's to say (the senders) and media.js's (the files).
 'use strict';
 const Sx = require('../say');
+const { made } = require('../memory');
 const N = Number, FOLLOW = 3453406, VOID = 44395;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 class Refuse extends Error {}
@@ -29,21 +30,16 @@ const PHONE = /^\+[1-9]\d{6,14}$/;
 // What a site's own work goes through: [what it is for, the app as its connector is born]
 const USES = { texts: 'twilio', email: 'AWS', files: 'AWS', payments: 'Paypal' };
 
-module.exports = ({ q, pool, pms, admins, home, version = async () => String(Date.now()), moved = () => {}, log = () => {} }) => {
-  const memo = new Map();                                     // app → { v, conns, rows }: read again when the ledger moves
+module.exports = ({ q, pool, pms, admins, home, moved = () => {}, log = () => {} }) => {
   // Every connection of one app an administrator made, and the follows of sites at them that an administrator wrote, newest first
-  async function read(bornAs) {
-    const v = await version(), had = memo.get(bornAs);
-    if (had && had.v === v) return had;
+  const read = bornAs => made('what sites use of ' + bornAs, async () => {
     const conns = (await pms.ofApp(bornAs)).filter(c => c.company && admins.has(N(c.creator)));
     // (a member who follows a connection is among these rows too: only a site's own user is ever asked for, below)
     const rows = conns.length ? (await q(`SELECT l.id, l.user_in AS conn, l.user_out AS site, l.creator, coalesce(l.value, '') AS value FROM mench.links l
       WHERE l.type = $1 AND l.user_in = ANY($2::bigint[]) AND ${LIVE('l')} ORDER BY l.id DESC`, [FOLLOW, conns.map(c => c.id)]))
       .filter(r => admins.has(N(r.creator))).map(r => ({ id: N(r.id), conn: N(r.conn), site: N(r.site), value: String(r.value).trim() })) : [];
-    const got = { v, conns, rows };
-    memo.set(bornAs, got);
-    return got;
-  }
+    return { conns, rows };
+  });
   // The connection of an app a site uses: { conn, value, own (the site follows it itself), link } or null
   async function of(bornAs, siteId) {
     const { conns, rows } = await read(bornAs), site = N(siteId) || N(home);
@@ -86,10 +82,10 @@ module.exports = ({ q, pool, pms, admins, home, version = async () => String(Dat
       }
       await client.query('COMMIT');
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
-    memo.clear(); moved();
+    moved();
     if (did !== 'same') log('[uses] site ' + site.id + (did === 'on' ? ' uses @' + found.handle + ' now' + (number ? ', texts from ' + number : '') : ' no longer uses @' + found.handle) + ', as member ' + me.id + ' said');
     return { ok: true, connection: found.handle, app, on: !!on };
   }
-  return { of, said, offered, set, USES, Refuse, Say, forget: () => memo.clear() };
+  return { of, said, offered, set, USES, Refuse, Say };
 };
 module.exports.USES = USES;

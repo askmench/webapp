@@ -18,16 +18,13 @@
 // that folds the menu and the list at its foot are not entries to choose: they stay where the ledger puts them.
 'use strict';
 const born = require('./born');
+const { made } = require('./memory');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
 const N = Number, INCLUDE = 4230, VOID = 44395, USER = 12274, MOST = 40;
-const KIND = 'PersonalLeftMenus';
+const KIND = 'PersonalLeftMenus';                          // the source every member's own menu is placed under
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
-// the user every member's own menu is placed under, written once as @Shervin (registry.js)
-const SEED = [{ handle: KIND, name: 'Personal Left Menus', cover: 'far fa-bars', by: 'Shervin', under: ['Interface'],
-  bio: 'The left menus members made for themselves, one for each site they shaped it on. Each is a user named after its member and its site; the apps placed under it, in the order of their numbers, are that member\'s left menu there. Open the cog at the foot of the open menu to make yours.' }];
-
 // The name a member's menu is given: "<member> <domain> Left Menu"
 const titleOf = (site, me) => (String(me.name || me.handle || '').replace(/\s+/g, ' ').trim() + ' ' + String(site.host || site.name || '').trim() + ' Left Menu').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
 
@@ -36,8 +33,7 @@ const titleOf = (site, me) => (String(me.name || me.handle || '').replace(/\s+/g
 // An entry of the menu has no such value, which is how the two are told apart.
 const STATE = ['on', 'off'], isState = r => STATE.includes(String(r.value || ''));
 
-module.exports = ({ pool, q, pub, freeHandle, offer, pulse = async () => '', moved = () => {}, log = () => {}, widgets = async () => [], pins = null }) => {
-  const memo = new Map();
+module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () => {}, widgets = async () => [], pins = null }) => {
   // the user that holds this member's menu on this site: written by the member, under @PersonalLeftMenus and under the site
   async function holder(run, site, me) {
     const kind = N(await born.idOf(run, KIND).catch(() => 0)) || 0;
@@ -50,11 +46,12 @@ module.exports = ({ pool, q, pub, freeHandle, offer, pulse = async () => '', mov
   }
   const entries = (run, id) => run(`SELECT l.id, l.user_out, l.num, l.value FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [id, INCLUDE]);
   const shown = a => ({ born: a.born, handle: a.handle, name: a.name, cover: a.cover, href: a.href, num: a.num ?? undefined, featured: a.featured || undefined });      // featured: its place on @FeaturedApps, which the editor lists first
+  // the member's menu on this site as the ledger holds it: { kind, user, rows: its links in order }
+  const held = (site, me) => made('the menu of ' + N(me.id) + ' on ' + N(site.id), async () => { const h = await holder(q, site, me); return { ...h, rows: h.user ? await entries(q, h.user.id) : [] }; });
   // what the member chose for each widget on this site: Map(widget id -> on?), empty until they choose
   async function chosen(site, me) {
     if (!me || me.viaKey || !site) return new Map();
-    const { user } = await holder(q, site, me);
-    return new Map(!user ? [] : (await entries(q, user.id)).filter(isState).map(r => [N(r.user_out), String(r.value) === 'on']));
+    return new Map((await held(site, me)).rows.filter(isState).map(r => [N(r.user_out), String(r.value) === 'on']));
   }
   // Where a member put each widget on this site (Shervin, 13 December 2026, 2:49 pm: "widgets that I can activate and
   // sort as needed"): the number of its link under their menu. A widget they never touched stands where the list of
@@ -62,8 +59,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, pulse = async () => '', mov
   const WIDGETS_FROM = 1000;
   async function placed(site, me) {
     if (!me || me.viaKey || !site) return new Map();
-    const { user } = await holder(q, site, me);
-    return new Map(!user ? [] : (await entries(q, user.id)).filter(isState).filter(r => r.num !== null && r.num !== undefined).map(r => [N(r.user_out), N(r.num)]));
+    return new Map((await held(site, me)).rows.filter(isState).filter(r => r.num !== null && r.num !== undefined).map(r => [N(r.user_out), N(r.num)]));
   }
   const inOrder = (rows, at) => rows.map((w, i) => ({ w, n: at.has(w.id) ? at.get(w.id) : WIDGETS_FROM + i, i })).sort((a, b) => a.n - b.n || a.i - b.i).map(x => x.w);
 
@@ -71,26 +67,19 @@ module.exports = ({ pool, q, pub, freeHandle, offer, pulse = async () => '', mov
   // (an app that was removed, or that they may no longer open, is left out). null: they have the site's menu.
   async function own(site, me) {
     if (!me || me.viaKey || !site) return null;
-    const key = N(site.id) + '.' + N(me.id), beat = await pulse(), had = memo.get(key);
-    if (had && had.beat === beat) return had.data;
-    const { user } = await holder(q, site, me);
-    let data = null;
-    if (user) {
-      const can = new Map((await offer(site, me)).map(a => [a.id, a]));
-      const list = (await entries(q, user.id)).filter(r => !isState(r)).map(r => { const a = can.get(N(r.user_out)); return a ? { ...a, num: r.num === null ? null : N(r.num) } : null; }).filter(Boolean);
-      const seen = new Set(), once = list.filter(a => !seen.has(a.id) && seen.add(a.id));
-      if (once.length) data = once.map(shown);
-    }
-    if (memo.size > 4000) memo.clear();
-    memo.set(key, { beat, data });
-    return data;
+    const rows = (await held(site, me)).rows.filter(r => !isState(r));
+    if (!rows.length) return null;
+    const can = new Map((await offer(site, me)).map(a => [a.id, a]));
+    const list = rows.map(r => { const a = can.get(N(r.user_out)); return a ? { ...a, num: r.num === null ? null : N(r.num) } : null; }).filter(Boolean);
+    const seen = new Set(), once = list.filter(a => !seen.has(a.id) && seen.add(a.id));
+    return once.length ? once.map(shown) : null;
   }
 
   // What the window opens with: the member's own menu if they have one, the user that holds it, what it would be named,
   // and every app that can be added.
   async function read(site, me) {
     if (!me || me.viaKey) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
-    const { kind, user } = await holder(q, site, me);
+    const { kind, user } = await held(site, me);
     if (!kind) throw new pub.Say(Sx('SayYourOwnMenuIsNotSetUpOnThisLedgerYet', "Your own menu is not set up on this ledger yet"));
     const picked = await chosen(site, me), at = await placed(site, me);
     return { ok: true, own: await own(site, me), sorted: picked.size > 0 || undefined, user: user ? { handle: user.handle, name: user.name } : null, title: user ? user.name : titleOf(site, me), site: site.host || site.name || '', most: MOST,
@@ -169,14 +158,13 @@ module.exports = ({ pool, q, pub, freeHandle, offer, pulse = async () => '', mov
       if (whole && pins) chains += await pins(run, site, me, pinned);
       await client.query('COMMIT');
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
-    memo.clear(); moved();
+    moved();
     if (chains) log('[menu] @' + me.handle + ' ' + (body.reset ? 'has the menu of ' + (site.host || site.name) + ' again' : (made ? 'made' : 'changed') + ' their own menu on ' + (site.host || site.name) + (user ? ' (@' + user.handle + ')' : '') + ': ' + want.length + ' apps') + ', ' + chains + ' chains');
     return { ok: true, chains, made: made || undefined, user: user ? { handle: user.handle, name: user.name } : null, own: want.length ? want.map(shown) : null };
   }
 
   return { own, read, save, holder, chosen, placed, inOrder };
 };
-module.exports.SEED = SEED;
 module.exports.KIND = KIND;
 module.exports.titleOf = titleOf;
 module.exports.MOST = MOST;

@@ -37,15 +37,6 @@ test('a size in tokens is the characters divided by four, and a part counted in 
   assert.deepStrictEqual(preview.sumOf([{ chars: 400 }, { chars: 5 }, { tokens: 1100 }]), { chars: 405, tokens: 102 + 1100 });
 });
 
-test('the ledger is asked for the feature under Assemble Context and for one hidden type', () => {
-  const [feature, out] = preview.SPEC.users;
-  assert.strictEqual(feature.handle, 'SendPreview');
-  assert.deepStrictEqual(feature.under, [['ContextAssemble', 4]], 'the About page lists it by reading that list');
-  assert.strictEqual(out.handle, 'AIContextLeftOut');
-  assert.deepStrictEqual(out.under, [['Views'], ['HiddenTransaction']], 'what a member left out is theirs alone to see');
-  assert.strictEqual(preview.BORN.out, out.handle.toLowerCase());
-});
-
 // the source of one function of ai.js, without its comments
 const fnOf = (src, head) => { const at = src.indexOf(head); assert.ok(at >= 0, head + ' is no longer in ai.js'); const end = src.indexOf('\n  }\n', at); return src.slice(at, end).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''); };
 

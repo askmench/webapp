@@ -30,8 +30,6 @@ const guardRules = require('../guard'), harness = require('../harness');
 
 const ASKED = 'asked, through a connection of their own';   // what the line that names the asker says, on an agent's answer
 const STATE = { waiting: 1, answered: 2, asks: 5 };
-const RECORD = { handle: 'A2AAsked', name: 'A2A Asked', cover: 'far fa-handshake-simple', under: [['Views'], ['HiddenTransaction']],
-  bio: 'One message this site sent an agent a member connected, by the Agent2Agent (A2A) protocol: a link from the connection at a post, written as the member who asked. While the agent works it sits at the post that asked, numbered 1. Once the agent has answered it sits at the answer, numbered 2, or 5 when the agent asks for more. Its value is the task and the context the agent gave. One of the hidden types.' };
 const BORN = { asked: 'a2aasked', app: 'a2aagent' };
 // how many agents one post asks, how long a task may be waited for, how long a title is, and how soon a new task is looked at again
 const MOST = { each: 3, day: 24 * 3600000, title: 110, steps: [1000, 2000, 3000, 5000, 8000, 13000, 20000, 30000] };
@@ -232,7 +230,6 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
   }
   return { wake, waiting, lookAt, agentsAmong };
 };
-module.exports.RECORD = RECORD;
 module.exports.BORN = BORN;
 module.exports.STATE = STATE;
 module.exports.ASKED = ASKED;

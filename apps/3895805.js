@@ -41,40 +41,11 @@ const Sx = require('../say');                                 // what the server
 const skill = require('../skills').reads({ NameANoteByItsIntention: { needs: 'words', holds: ['"intent"', '"hashtag"'], both: true } });      // what a model is told, as the ledger has it
 const N = Number;
 
-const LIST = { handle: 'AIFeatures', name: 'AI Features', cover: 'far fa-wand-magic-sparkles',
-  bio: 'What your connected AI does for you by itself, with your own key. Each is on from the moment you connect an AI app, done by the model you choose here, and you can turn any of them off. Each use is kept as a post only you read, with what it took, and counts in your budgets.' };
-const OFF = { handle: 'AIFeatureOff', name: 'AI Feature Off', cover: 'far fa-toggle-off',
-  bio: 'What a member\'s link for an AI feature points to once they turned that feature off in AI Settings.' };
-// the features, in the order the list shows them. `by`: who does it where the member chose nobody: 'first' the AI app they
-// connected first (their default), 'post' whoever ai.js chooses for each post (readDraft: the app the draft names first,
-// then their @AIOrchestrator, then their best scored model)
-const DEFAULT = { handle: 'DefaultAI', name: 'Default AI', cover: 'far fa-star',
-  bio: 'Your default AI: the AI app, or the one model of it, that answers when a post references Default AI, and that does the AI features you gave to nobody else. It is the AI app you connected first until you choose another, in AI Settings or in Connectors. Unlike Auto, which chooses a model for each post by fixed rules, it is always the one you set.' };
-const FEATURES = [
-  { handle: 'PostHashtagSuggestion', name: 'Post Hashtag Suggestion', cover: 'far fa-hashtag', by: 'first',
-    bio: 'When you press Publish, your AI reads your post, works out what it is for, and suggests a hashtag that says so. Turned off, the hashtag is made from the first words of your title, with no AI.' },
-  { handle: 'PostReferenceSuggestion', name: 'Post Reference Suggestion', cover: 'far fa-at', by: 'post',
-    bio: 'When you press Publish, your AI reads your post and its photos and names the products, companies, people and places in it, so you can reference each as a user on Mench with one tick. Turned off, your post is read by no AI before it is published.' },
-  // Genie AI (apps/7704294.js; Shervin, 16 December 2026, 1:44 am): "Every time an inbound message comes, we want to scan that to
-  // see what the intent is and if we can match it to one of the skills"
-  // (`optIn`: off until its member turns it on. It reads every message a guest sends, by itself, and each reading is paid for with
-  // their key, so it is theirs to start. Asking Genie AI in its chat is a question of the member's own and needs no switch.)
-  { handle: 'GenieGuestReplies', name: 'Genie Guest Replies', cover: 'far fa-message-bot', by: 'first', optIn: true,
-    bio: 'When a guest writes about a property Genie is on for, your AI reads the message, matches it to one of your project\'s skills and drafts the answer from that skill, for a person to send. Off until you turn it on here and choose the model that reads: each message read is one question to it, paid with your own key. Genie AI\'s chat answers with the model you choose here too.' }];
-// Thread Memory (threadmemory.js; Shervin chose it on 15 December 2026 and greenlit it on 16 December): a long conversation keeps a
-// running summary, written by the member's AI. The user is written with the rest of context management (contextmap.js), and is
-// placed here as a feature: off until its member turns it on, since every summary is a question to a model, paid with their key.
-FEATURES.push({ handle: 'ThreadMemory', name: 'Thread Memory', cover: 'far fa-timeline', by: 'first', optIn: true,
-  bio: 'A long chat keeps a running summary as a post you can read and edit, written by your Default AI. Each answer is told the summary, the posts you pinned to the chat and the latest posts.' });
+// Genie AI's reading of guests' messages and Thread Memory are `optIn`: off until their member turns them on, since each
+// reads by itself, again and again, and every reading is paid for with their key.
+const FEATURES = [{ handle: 'PostHashtagSuggestion', by: 'first' }, { handle: 'PostReferenceSuggestion', by: 'post' }, { handle: 'GenieGuestReplies', by: 'first', optIn: true }, { handle: 'ThreadMemory', by: 'first', optIn: true }];
 // each, by the handle it was born with: what the code looks them up by
 const BORN = { list: 'aifeatures', off: 'aifeatureoff', dflt: 'defaultai', thread: 'threadmemory', hashtag: 'posthashtagsuggestion', refs: 'postreferencesuggestion', genie: 'genieguestreplies' };
-// what the ledger is asked to hold, in the shape registry.model() takes: written once, as @Shervin
-const SPEC = { users: [{ handle: LIST.handle, name: LIST.name, cover: LIST.cover, bio: LIST.bio }, { ...OFF },
-  { ...DEFAULT, under: [['AIApps', 8], ['Follows'], ['HiddenTransaction']] },      // beside @Auto in the list of AI apps, and a hidden type of link
- 
-  ...FEATURES.map((f, i) => ({ handle: f.handle, name: f.name, cover: f.cover, bio: f.bio, under: [[LIST.handle, i + 1], ['Follows'], ['HiddenTransaction']] }))],
-  // (a feature whose user the ledger held before it was one is placed, since only a user written here is placed by `under`)
-  place: [[LIST.handle, 'ThreadMemory', FEATURES.length, null], ['Follows', 'ThreadMemory', null, null], ['HiddenTransaction', 'ThreadMemory', null, null]] };
 
 /* Who does a feature for a member. Fixed rules, no AI:
      chosen     the user their newest link of the feature's type points to (an id), or 0 where they chose nothing
@@ -254,4 +225,4 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, VOID, S
   return { doerOf, defaultOf, isOff, shown, set, onFor, resolve, choiceId, choices };
 };
 
-module.exports = Object.assign(featuresOf, { SPEC, BORN, LIST, OFF, DEFAULT, FEATURES, askTag, doer, defaultPick, tagOf, suggestionOf });
+module.exports = Object.assign(featuresOf, { BORN, FEATURES, askTag, doer, defaultPick, tagOf, suggestionOf });

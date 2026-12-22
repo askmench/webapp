@@ -228,9 +228,5 @@ test('a task left waiting is looked at again from the ledger alone: answered whe
   assert.strictEqual(await gone.out.lookAt(site, me, run), 'dropped', 'a task its agent no longer knows is let go at once');
   assert.strictEqual(await gone.out.lookAt(site, { id: 2, handle: 'Cora' }, { ...run, link: 6 }), 'dropped', 'and one whose post is not this member\'s');
 });
-test('the record type is a hidden one, declared for the ledger', () => {
-  assert.deepStrictEqual([RECORD.handle, RECORD.under], ['A2AAsked', [['Views'], ['HiddenTransaction']]]);
-  assert.ok(/One of the hidden types\.$/.test(RECORD.bio));
-});
 
 Promise.all(waits).then(() => { if (!process.exitCode) console.log('a2aout: ' + passed + ' tests passed'); });

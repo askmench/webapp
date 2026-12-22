@@ -44,6 +44,7 @@
    of the people of whose payroll is set, its payrolls (the periods added) newest first, five a page, each with what it pays
    them and every line of it; and under it their reimbursements, with the form that adds one. Whoever runs the project has
    its own payroll, its team members and its tasks beside that, as before. */
+const { made } = require('../memory');
 const Sx = require('../say');
 const reimbursements = require('./7687070.reimburse');
 
@@ -122,16 +123,13 @@ function breakdown(s) {
 module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, present, admins = new Set(), photoKind = 4260, log = () => {}, now = Date.now }) => {
   const Say = pub.Say, isOpen = at => OPEN.replace('$L', at);
   const rb = reimbursements({ q, pool, pub, pms, portfolio, idsOf, present, codeOf, amountOf, photoKind, log });
-  let kept = null;
-  async function ids() {
-    if (kept && now() - kept.at < 600000 && kept.k.payroll) return kept.k;
+  const ids = () => made('the sources of Payroll', async () => {
     const got = await idsOf(q, NAMES), k = {};
     for (const n of NAMES) k[n] = N(got[n.toLowerCase()]) || 0;
     const missing = ['todo', 'workspace'].filter(n => !k[n]);
     if (missing.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [missing.map(x => x.toLowerCase())])) k[missing.find(x => x.toLowerCase() === r.h)] = N(r.id);
-    kept = { at: now(), k };
     return k;
-  }
+  });
   const ready = k => !!(k.Payroll && k.PayrollFrequency && k.PayrollStart && k.PayrollEnd && k.PayrollPayDate);
 
   // The project as whoever asks sees it (apps/3900164.js), and whether they run it: only they read and write its payroll
@@ -483,15 +481,14 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
   async function loopRun(site, me, loop, refs = []) {
     const k = await ids();
     if (!ready(k)) return { found: [], trouble: ['payroll is not ready on this ledger yet'] };
-    const mine = await pms.runsWhat(me), named = await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [refs.map(N)]);
-    const some = mine.filter(x => named.some(n => n.handle.toLowerCase() === x.handle.toLowerCase())), list = some.length ? some : mine, found = [], trouble = [];
-    for (const x of list) {
+    const mine = (await pms.projects(me)).filter(p => p.runs), named = await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [refs.map(N)]);
+    const some = mine.filter(p => named.some(n => n.handle.toLowerCase() === p.project.handle.toLowerCase())), found = [], trouble = [];
+    for (const p of some.length ? some : mine) {
       try {
-        const p = await pms.project(me, x.handle); if (!p.runs) continue;
         const by = runnersOf(p), set = await settingsOf(k, p, by); if (!set.freq) continue;
         const r = await addPeriod(site, me, k, p, by, set, periodOf(set, todayIn(now())), loop.hashtag);
         if (!r.already) found.push('added the payroll of @' + p.project.handle + ' for ' + r.period.start + ' to ' + r.period.end + ' as #' + r.hashtag);
-      } catch (e) { trouble.push('the payroll of @' + x.handle + ' was not added: ' + String(e && e.message || e).slice(0, 160)); }
+      } catch (e) { trouble.push('the payroll of @' + p.project.handle + ' was not added: ' + String(e && e.message || e).slice(0, 160)); }
     }
     return { found, trouble };
   }
@@ -534,8 +531,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
     const set = new Set((await q(`SELECT DISTINCT l.user_in FROM mench.chains c JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND l.type = $1 AND l.post_in IS NULL AND l.post_out IS NULL`, [k.PayrollFrequency])).map(r => N(r.user_in)));
     const keep = n => { counted.set(me.id, { at: now(), n }); return n; };
     if (!set.size) return keep(0);
-    for (const x of await pms.runsWhat(me)) {
-      const p = await pms.project(me, x.handle).catch(() => null); if (!p || !p.runs || !set.has(p.project.id)) continue;
+    for (const p of await pms.projects(me)) {
+      if (!p.runs || !set.has(p.project.id)) continue;
       const by = runnersOf(p), s = await settingsOf(k, p, by); if (!s.freq) continue;
       const { people, reading } = await peopleOf(me, k, p, by);
       return reading ? null : keep(people.length);

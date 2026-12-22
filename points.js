@@ -12,28 +12,19 @@
    is the value of its link under @Points: change it there and everybody's points follow. They are a count and no money: they
    cannot be sent, sold or spent. A tree is walked by a member signed in on the site alone (POST /api/step): an API key, an
    agent and a loop earn nobody anything. */
+const { made } = require('./memory');
 const GONE = [4235, 4559];                                 // the links at a note gone through: Start at the first of a walk, Continue at every other
 const KEEP = 600000;                                       // what a writer's notes earned is counted again after ten minutes
 
-const SPEC = {
-  users: [
-    { handle: 'Points', name: 'Points', cover: 'far fa-coins', under: [['PlatformSettings', null]],
-      bio: 'What a member earned by discovering. Going through a note somebody else wrote earns whoever goes through it, and whoever wrote it, once for each member and note. How many each side earns is the value of its link here. Points are counted from the ledger. They are not money: they cannot be sent, sold or spent.' },
-    { handle: 'PointsDiscovering', name: 'Discovering a Note', cover: 'far fa-shoe-prints', bio: 'How many points a member earns for a note they go through that somebody else wrote, once for each note: the value of its link under Points.' },
-    { handle: 'PointsDiscovered', name: 'A Note Discovered', cover: 'far fa-feather', bio: 'How many points a member earns when another member goes through a note of theirs, once for each member and note: the value of its link under Points.' }],
-  place: [['Points', 'PointsDiscovering', 1, '1'], ['Points', 'PointsDiscovered', 2, '1']] };
-
-/* q asks the database, idsOf finds sources by the handles they were born with, names() is the pulse of links between sources */
-module.exports = ({ q, idsOf, names }) => {
+/* q asks the database, idsOf finds sources by the handles they were born with */
+module.exports = ({ q, idsOf }) => {
   const num = v => { const x = Number(String(v ?? '').trim()); return Number.isFinite(x) && x > 0 ? x : 0; };
-  let worth = { key: null, found: false, reading: 0, written: 0 };
-  async function worthNow() {
-    const key = await names(); if (worth.key === key) return worth;
+  const worthNow = () => made('what a point is earned by', async () => {
     const ids = await idsOf(q, ['Points', 'PointsDiscovering', 'PointsDiscovered']), list = Number(ids.points) || 0;
     const rows = list ? await q(`SELECT DISTINCT ON (user_out) user_out, value FROM mench.links WHERE user_in = $1 AND type = 4230 AND post_in IS NULL AND post_out IS NULL ORDER BY user_out, id DESC`, [list]) : [];
     const of = id => num((rows.find(r => Number(r.user_out) === Number(id)) || {}).value);
-    return worth = { key, found: !!list, reading: of(ids.pointsdiscovering), written: of(ids.pointsdiscovered) };
-  }
+    return { found: !!list, reading: of(ids.pointsdiscovering), written: of(ids.pointsdiscovered) };
+  });
   const held = new Map();
   // One member's: { points, reading, written }, the last two saying how many of them each side earned
   async function of(id) {
@@ -47,4 +38,4 @@ module.exports = ({ q, idsOf, names }) => {
   }
   return { of };
 };
-Object.assign(module.exports, { SPEC, GONE });
+module.exports.GONE = GONE;

@@ -46,6 +46,7 @@ function namesInCode(root = path.join(__dirname, '..')) {
   for (const f of files) {
     const t = fs.readFileSync(f, 'utf8');
     for (const m of t.matchAll(/['"`@#]([A-Za-z][A-Za-z0-9_]{1,54})(?=['"`\s,.:)\]])/g)) words.add(m[1].toLowerCase());
+    for (const m of t.matchAll(/\b([A-Za-z][A-Za-z0-9_]{1,54}): 0\b/g)) words.add(m[1].toLowerCase());      // (server.js, WORDS: a source found by its birth)
     for (const m of t.matchAll(/(?<![\w.#-])(\d{3,8})(?![\w.])/g)) numbers.add(m[1]);
   }
   return { words, numbers, files: files.length };
@@ -84,6 +85,9 @@ const CACHES = [
 // One value in PostgreSQL's COPY text form
 const cell = v => v === null || v === undefined ? '\\N' : String(v).replace(/\\/g, '\\\\').replace(/\t/g, '\\t').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
 const NEXT = 4228;                                            // a post leading to another
+// The lists a fork takes along with everything in them, by the handles they were born with: the apps of a connector group, the
+// fields of a profile a connection fills in, the tests, the menus, the words, the fonts, the prices and versions of the AI models
+const VERSIONS = /(versions|models)$/, WHOLE = new RegExp('(apps|profile|price)$|' + VERSIONS.source + '|^(pms|test|context|menus|words|ai|connectorgroups|channels|bookingchannels|timerange|optimizecontext|leftmenuwidgets|fontsize|bodyfontstyle|headerfontstyle|interface)');
 const COLUMNS = ['id', 'time', 'domain', 'creator', 'type', 'user_in', 'user_out', 'post_in', 'post_out', 'num', 'voids', 'value'];
 
 module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY, CONTACTS, SECRET, KINDS, LIMITS, DOMAINS = 0, GUEST = 14068, USER = 12274, privateFields, hiddenTypes, skills = () => [], sites = async () => [], email = x => x, phone = x => x, build: commit = '', log = () => {} }) => {
@@ -123,6 +127,13 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     for (let changed = true; changed;) {
       changed = false;
       for (const id of [...keep]) { const w = writer.get(id); if (!types.has(id) && !site.has(id) && id !== S$(HOME) && w !== founder && w !== S$(HOME) && w !== id && !keep.has(w)) { keep.delete(id); changed = true; } }
+    }
+    // what the platform's own lists hold (WHOLE): the code names the list and reads the rest from the ledger. Only what the founder or the site made and placed there
+    const born$ = new Map(users.map(u => [S$(u.id), u.born || '']));
+    for (let front = [...keep]; front.length;) {
+      const got = await q(`SELECT DISTINCT l.user_in AS list, l.user_out AS id FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.type = $1 AND l.user_in = ANY($2::bigint[]) AND l.post_in IS NULL AND l.post_out IS NULL
+        AND l.creator = ANY($3::bigint[]) AND u.creator = ANY($3::bigint[])`, [INCLUDE, front, [founder, S$(HOME)]]);
+      front = [...new Set(got.filter(r => WHOLE.test(born$.get(S$(r.list))) || VERSIONS.test(born$.get(S$(r.id)))).map(r => S$(r.id)))].filter(id => !keep.has(id) && !people.has(id) && !theirs.has(id)); front.forEach(id => keep.add(id));
     }
     // the skills the core engine works by and every note they lead to, open ones alone, by whoever wrote the skills
     const posts = (await q(`WITH RECURSIVE t AS (SELECT p.id FROM mench.posts p WHERE p.id = ANY($1::bigint[]) UNION

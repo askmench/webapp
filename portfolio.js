@@ -282,8 +282,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   }
 
   /* ---------- Genie ---------- */
-  let genie = { at: 0, id: 0 };
-  const genieId = async () => { if (!genie.id || Date.now() - genie.at > 600000) genie = { at: Date.now(), id: N(await born.idOf(q, 'GenieActivated').catch(() => 0)) }; return genie.id; };
+  const genieId = async () => N(await born.idOf(q, 'GenieActivated').catch(() => 0));
   // Every listing of this store Genie is on for: listing id → { links, by, at }. A link counts when the member who wrote it
   // reads one of the connections that keep that listing
   async function genieOf(st) {
@@ -305,8 +304,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
      a mass selector." A person is on when a link from @GenieUserActivated is placed over them by a member who reads them,
      the same rule as a listing's; a guest of a Genie listing is on without one. Turning it off is confirmed in a second step. */
   const ENROLLED = ['TeamUsers', 'HomeOwners', 'Vendors'];
-  let userGenie = { at: 0, id: 0 };
-  const userGenieId = async () => { if (!userGenie.id || Date.now() - userGenie.at > 600000) userGenie = { at: Date.now(), id: N(await born.idOf(q, 'GenieUserActivated').catch(() => 0)) }; return userGenie.id; };
+  const userGenieId = async () => N(await born.idOf(q, 'GenieUserActivated').catch(() => 0));
   async function peopleOn(st) {
     const id = await userGenieId(), out = new Map();
     if (!id) return out;
@@ -1305,11 +1303,9 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
      A link a member wrote counts when they read one of the connections that keep the property (or, for a channel, one of the
      project's), as Genie's switch. A channel that counts is expected on every property that qualifies: one missing from
      it counts against the score. (From 10:37 pm to 11:05 pm a channel counted only once ticked, @ChannelActivated, retired.) */
-  let chk = { at: 0, ids: null };
   async function chanIds() {
-    if (!chk.ids || Date.now() - chk.at > 600000) { const got = await born.idsOf(q, ['ChannelDeactivated', 'ChannelNotApplicable', 'ChannelApplicable', 'ChannelAccepts', 'ChannelTask', 'ChannelTaskProjects', 'CompletedTasks', 'todo', 'workspace', 'ChannelLiveRating', 'ChannelPageGone', 'ChannelPage', 'ChannelsWithoutPages', 'ChannelsWithoutReset']).catch(() => ({}));
-      chk = { at: Date.now(), ids: { live: N(got.channelliverating), gone: N(got.channelpagegone), page: N(got.channelpage), nopage: N(got.channelswithoutpages), noreset: N(got.channelswithoutreset), off: N(got.channeldeactivated), na: N(got.channelnotapplicable), yes: N(got.channelapplicable), takes: N(got.channelaccepts), task: N(got.channeltask), projects: N(got.channeltaskprojects), done: N(got.completedtasks), todo: N(got.todo), workspace: N(got.workspace) } }; }
-    return chk.ids;
+    const got = await born.idsOf(q, ['ChannelDeactivated', 'ChannelNotApplicable', 'ChannelApplicable', 'ChannelAccepts', 'ChannelTask', 'ChannelTaskProjects', 'CompletedTasks', 'todo', 'workspace', 'ChannelLiveRating', 'ChannelPageGone', 'ChannelPage', 'ChannelsWithoutPages', 'ChannelsWithoutReset']).catch(() => ({}));
+    return { live: N(got.channelliverating), gone: N(got.channelpagegone), page: N(got.channelpage), nopage: N(got.channelswithoutpages), noreset: N(got.channelswithoutreset), off: N(got.channeldeactivated), na: N(got.channelnotapplicable), yes: N(got.channelapplicable), takes: N(got.channelaccepts), task: N(got.channeltask), projects: N(got.channeltaskprojects), done: N(got.completedtasks), todo: N(got.todo), workspace: N(got.workspace) };
   }
   async function planOf(st, r, me, props, units) {
     // Channels is set for a project (a channel ticked off there is off for its listings). With no project in use any more
@@ -1559,14 +1555,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
      where it is on each, how it stands there, and what the live page showed of the numbers (LicenseSeen, from the loop). */
   const LIC_CHANNELS = [['airbnb', 'Airbnb'], ['vrbo', 'Vrbo'], ['bookingcom', 'Booking.com']];      // by the site's name with its marks taken out
   const LIC_SOON = 60;                                       // days: a license that expires within them is said to expire soon
-  let lic = { at: 0, ids: null };
-  async function licIds() {
-    if (!lic.ids || Date.now() - lic.at > 600000) {
-      const got = await born.idsOf(q, ['Licenses', 'LicenseSeen']);
-      lic = { at: Date.now(), ids: { app: N(got.licenses), seen: N(got.licenseseen) } };
-    }
-    return lic.ids;
-  }
+  const licIds = async () => { const got = await born.idsOf(q, ['Licenses', 'LicenseSeen']); return { app: N(got.licenses), seen: N(got.licenseseen) }; };
   // holder id|channel id → what the live page showed of the license numbers (the loop's LicenseSeen), counted where its writer reads the listing
   async function licSeenOf(st, props, readsOf) {
     const L = await licIds(), seen = new Map(), ids = [...new Set(props.flatMap(o => [o.id, ...[...st.objs.values()].filter(u => u.kind === 'Listings' && parentOf(st, u) && parentOf(st, u).id === o.id).map(u => u.id)]))];

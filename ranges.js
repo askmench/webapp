@@ -20,18 +20,7 @@
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
-const LIST = { handle: 'TimeRange', name: 'Time Range', cover: 'far fa-calendar-range',
-  bio: 'The stretches of time a page offers to add its numbers up over, in order. What each means is the value of the link that places it here: today, yesterday, last 7 (any number of days), all, custom; the one marked default is where a page opens.' };
-const OPTIONS = [                                            // [handle, name, cover, what it is, what its link says]
-  ['RangeToday', 'Today', 'far fa-calendar-day', 'Since midnight, by the clock of whoever is looking.', 'today'],
-  ['RangeYesterday', 'Yesterday', 'far fa-calendar-minus', 'The whole of the day before today.', 'yesterday'],
-  ['RangeLast7Days', 'Last 7 days', 'far fa-calendar-week', 'Today and the six days before it.', 'last 7'],
-  ['RangeLast30Days', 'Last 30 days', 'far fa-calendar-days', 'Today and the twenty-nine days before it.', 'last 30, default'],
-  ['RangeAllTime', 'All time', 'far fa-infinity', 'Everything the ledger holds.', 'all'],
-  ['RangeCustom', 'Custom range', 'far fa-calendar-pen', 'Any two dates, chosen by whoever is looking.', 'custom']];
-// What the ledger is asked to hold, in the shape registry.model() takes
-const SPEC = { users: [{ ...LIST, under: [['Interface']] }, ...OPTIONS.map(([handle, name, cover, bio]) => ({ handle, name, cover, bio }))],
-  place: OPTIONS.map(([handle, , , , says], i) => [LIST.handle, handle, i + 1, says]) };
+const LIST = 'TimeRange';
 
 // What a link's value says: { kind: 'today' | 'yesterday' | 'last' | 'all' | 'custom', days, first }. Null when it says none of these.
 function says(value) {
@@ -80,11 +69,11 @@ async function resolve(q, born, asked = {}) {
 // The choices as the ledger lists them: [{ handle, name, cover, about, kind, days, first }], in its order. One whose
 // link says nothing this code reads is left out.
 async function list(q, born) {
-  const id = await born.idOf(q, LIST.handle).catch(() => 0);
+  const id = await born.idOf(q, LIST).catch(() => 0);
   if (!id) return [];
   const rows = await q(`SELECT u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value FROM mench.links l JOIN mench.users u ON u.id = l.user_out
     WHERE l.user_in = $1 AND l.type = 4230 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [id]);
   return rows.map(r => { const s = says(r.value); return s ? { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about, ...s } : null; }).filter(Boolean);
 }
 
-module.exports = { LIST, OPTIONS, SPEC, says, list, resolve, zoneOf, MOST_DAYS };
+module.exports = { says, list, resolve, zoneOf, MOST_DAYS };

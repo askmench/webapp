@@ -46,7 +46,7 @@ test('the server: five levels, written under @SubTeam, by who runs both teams; w
 test('access goes down the tree and members are counted up it', () => {
   // Shervin, 18 December 2026, 5:50 am
   assert.ok(server.includes("const BELONGS = (co, who, adm) => teamTree.sub ? `EXISTS (SELECT 1 FROM ${TEAMS_UP(co, teamTree.sub)} ta(id) WHERE ${BELONGS1('ta.id', who, adm)})` : BELONGS1(co, who, adm);"), 'who is placed in a team no longer opens the teams under it');
-  assert.ok(server.includes('x.members = m.length; x.direct = x.own.length;') && server.includes('members: p.members, below, subteams,'), 'a team no longer counts the members of the teams under it');
+  assert.ok(server.includes('members: m.length, direct: w.people.length,') && server.includes('(await setOfEach(at.projectcurrency, [w.id])).get(w.id)), below, subteams,'), 'a team no longer counts the members of the teams under it');
   assert.ok(main.includes('stands = teams.STANDS_WITH(w)') && main.includes('gr.user_in IN ${stands}'), 'a note kept to a team no longer opens to the teams under and above it');      // (who it opens to, reader by reader: teams.test.js)
   const up = require('./3900164').TEAMS_UP('$1', 77), down = require('./3900164').TEAMS_DOWN('p.id', 77);
   assert.ok(/s\.user_out = tu\.id AND s\.type = 77 .* WHERE tu\.n < 5/.test(up) && /s\.user_in = td\.id AND s\.type = 77 .* WHERE td\.n < 5/.test(down), 'the tree is no longer walked five levels at most');

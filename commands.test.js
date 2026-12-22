@@ -1,7 +1,7 @@
 // AI commands (commands.js), and what a note says over its writer's settings (harness.js, settings). What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const C = require('./commands'), H = require('./harness'), M = require('./menus'), fresh = require('./skills.new').SKILLS;
+const C = require('./commands'), H = require('./harness'), M = require('./menus');
 let n = 0; const test = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name + '\n ' + (e && e.message)); process.exitCode = 1; } };
 const src = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), ai = src('ai.js');
 // an id for everything a member may choose, by the handle it was born with
@@ -54,24 +54,9 @@ test('a value left out is said before the note is published', () => {
   assert.strictEqual(C.missing([r('MaxCost'), r('StepByStep')], list).length, 1); assert.strictEqual(C.missing([r('MaxCost', '0.10')], list).length, 0); assert.strictEqual(C.missing([r('MaxCost'), r('maxcost', '0.10')], list).length, 0, 'named in a sentence, and set on a line of its own');
   assert.ok(/a language/.test(C.missing([r('AnswerIn')], list)[0]), 'one the ledger added says what it takes too');
 });
-test('each command that only changes what a model is told is a source, a skill that references it, and no code', () => {
-  for (const [h, name, cover, says] of C.TOLD) {
-    const u = C.SPEC.users.find(x => x.handle === h); assert.ok(u && u.under[0][0] === 'AICommands' && u.bio.split('\n')[0] === says && says.length <= 90, h);
-    assert.strictEqual(fresh.length ? fresh.filter(s => (s.refs || []).includes(h)).length : 1, 1, h + ' has one skill that says what the model is told');
-    assert.ok(/^far fa-[a-z-]+$/.test(cover) && name); assert.ok(!new RegExp("'" + h + "'", 'i').test(ai), h + ' is named in ai.js');
-  }
+test('a command that only changes what a model is told needs no code: what it is told is the skill that references it', () => {
+  for (const h of ['StepByStep', 'ExplainSimply', 'ProsAndCons', 'DevilsAdvocate', 'AskMeFirst']) assert.ok(!new RegExp("'" + h + "'", 'i').test(ai), h + ' is named in ai.js');
   assert.ok(ai.includes('skill.about(c.id, {') && ai.includes("skill('AnswerTheWayANoteAsks'"));
-});
-test('the settings listed among the commands are the ones of AI Settings, by names and handles that say what they do', () => {
-  for (const h of C.SETTINGS) assert.ok(C.SPEC.place.some(p => p[0] === 'AICommands' && p[1] === h) && (H.FIELD_OF.has(h.toLowerCase()) || H.AMOUNTS.includes(h.toLowerCase())), h);
-  assert.deepStrictEqual(C.RENAMES.map(r => r[2]), ['Short Answer', 'Detailed Answer', 'Max Cost per Answer', 'Max Models']); assert.deepStrictEqual(C.REHANDLES.map(r => r[1]), ['ShortAnswer', 'DetailedAnswer', 'MaxCost', 'MaxModels']);
-  // a fresh ledger is given the names of today
-  const now = new Map([...H.CHOICES.flatMap(c => c[4]), ...H.NUMBERS, ...H.COUNTS].map(x => [x[0], x[1]])); for (const [h, was, name] of C.RENAMES) assert.strictEqual(now.get(h), name, was);
-});
-test('every command stands in one group of the window, and says what it does in a line', () => {
-  const root = M.plains().aicommandgroups, on = root.kids.flatMap(g => g.kids.map(k => k.k)), known = [...H.COMMANDS_FIRST, ...H.COMMANDS_MORE.map(c => c.handle), 'AIReview', 'AIConsensus', H.OFF_RECORD.handle, ...C.TOLD.map(c => c[0]), C.VIDEO.handle, ...C.SETTINGS].map(h => h.toLowerCase());
-  assert.strictEqual(new Set(on).size, on.length); assert.deepStrictEqual([...on].sort(), [...known].sort());
-  assert.ok(root.kids.every(g => g.kids.length >= 2 && g.kids.length <= 5), 'a group is small enough to choose from on a phone');
-  const about = new Map([...H.spec().users, ...C.SPEC.users, ...require('./apps/7694832').SPEC.users].map(u => [u.handle.toLowerCase(), String(u.bio).split('\n')[0]])); for (const k of on) assert.ok(about.get(k) && about.get(k).length <= 130, k + ' says too much in its first line: ' + about.get(k));
+  assert.ok(M.BARS.AICommandGroups.every(h => /^CommandsOf/.test(h)), 'the window knows the groups, and the ledger says what stands in each');
 });
 if (!process.exitCode) console.log('commands: ' + n + ' tests passed');

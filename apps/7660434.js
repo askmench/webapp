@@ -28,19 +28,13 @@
 //                    signature collected on each, and the agreements the member signed themselves.
 // The terms of signing are a text of the site (a user under @Words), shown in the box and agreed to before the signature is
 // taken: no signature is written without that agreement.
+const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const { idsOf } = require('../born');
 const answers = require('../answers');                         // a post that asks for a signature and for other things keeps them in one value
 
 const INCLUDE = 4230, MENTION = 31835, VOID = 44395, WENT = 4559, GRANT = 3453361;
 const BORN = { app: 'Agreements', form: 'AgreementSign' };
-const SPEC = { users: [
-  { handle: BORN.app, name: 'Agreements', cover: 'far fa-file-signature',
-    bio: 'The posts of yours that ask for a signature, with every signature collected on each, and the agreements you signed yourself. A post asks for a signature by referencing @AgreementSign.',
-    under: [['apps'], ['RequireMemberApps']] },
-  { handle: BORN.form, name: 'Agreement Sign', cover: 'far fa-signature',
-    bio: 'A form: whoever walks through the post signs it, with their full name written as a signature or drawn by hand, after agreeing to the terms of signing. The signatures of a post are kept for its author and its administrators in Agreements.',
-    under: [['PostType', 19]] }] };
 const N = Number;
 
 // ----- the signature as the ledger keeps it: one value, the name, and the drawing after it where there is one -----
@@ -104,15 +98,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   }
   const IS_OPEN = OPEN.replace('$L', '$2');
 
-  // The app and the form, as the ledger has them now. Read again every minute, and at once when told.
-  let held = { at: 0, v: null };
-  async function known() {
-    if (held.v && Date.now() - held.at < 60000) return held.v;
+  // The app and the form, as the ledger has them now.
+  const known = () => made('the sources of signatures', async () => {
     const at = await idsOf(q, [BORN.app, BORN.form]), v = { app: N(at[BORN.app.toLowerCase()] || at[BORN.app]) || 0, form: N(at[BORN.form.toLowerCase()] || at[BORN.form]) || 0 };
-    if (v.app && v.form) held = { at: Date.now(), v };
     return v;
-  }
-  const reread = () => { held = { at: 0, v: null }; };
+  });
   const formId = async () => (await known()).form;
 
   // the posts that ask for a signature: the ones that reference the form
@@ -270,6 +260,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     });
   }
 
-  return { SPEC, BORN, known, reread, formId, compose, parse, at, mine, total, folder, remove, signaturesOf, standing, settle, one, Refuse };
+  return { BORN, known, formId, compose, parse, at, mine, total, folder, remove, signaturesOf, standing, settle, one, Refuse };
 };
-Object.assign(module.exports, { SPEC, BORN, compose, parse, isSigned, wayOf, SHEET, NAME_MOST, DRAWN_MOST });
+Object.assign(module.exports, { BORN, compose, parse, isSigned, wayOf, SHEET, NAME_MOST, DRAWN_MOST });

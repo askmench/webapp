@@ -19,44 +19,6 @@ const kindOf = (g, born) => g.kinds.find(k => k.born === born);
 const drain = async gen => { const out = []; for await (const rows of gen) out.push(...rows); return out; };
 
 (async () => {
-  await test('the model names every user it needs once, each with a name, a cover and what it is', () => {
-    const L = M.ledger(), handles = L.users.map(u => u.handle.toLowerCase());
-    assert.strictEqual(new Set(handles).size, handles.length, 'a handle is written twice');
-    for (const u of L.users) {
-      assert.ok(/^[A-Za-z0-9]{1,55}$/.test(u.handle) && /[A-Za-z]/.test(u.handle), u.handle);
-      assert.ok(u.name && u.cover && u.bio && !/\n/.test(u.name + u.cover + u.bio), u.handle + ' is incomplete');
-      assert.ok(u.under.length, u.handle + ' is placed nowhere');
-    }
-    // a field is placed under a data type and under the list of all fields; a profile under the list of profiles
-    for (const f of M.fieldOf.values()) { const u = L.users.find(x => x.handle === f.handle); assert.ok(u.under.some(([p]) => p === M.TYPE[f.type]) && u.under.some(([p]) => p === 42179), f.handle); }
-    for (const p of M.profileOf.values()) assert.ok(L.users.find(x => x.handle === p.handle).under.some(([q]) => q === 42145), p.handle);
-  });
-
-  await test('every profile lists fields that exist, every field is asked by some profile, and every kind has its place', () => {
-    const used = new Set();
-    for (const p of M.profileOf.values()) for (const key of p.fields) { assert.ok(M.fieldOf.has(key) || M.choiceOf.has(key), p.handle + ' lists ' + key); used.add(key); }
-    for (const key of M.fieldOf.keys()) assert.ok(used.has(key), key + ' is asked by no profile');
-    for (const born of M.ORDER) assert.ok(M.KINDS[born], born);
-    assert.deepStrictEqual(Object.keys(M.KINDS).sort(), [...M.ORDER].sort());
-    for (const [born, k] of Object.entries(M.KINDS)) {
-      if (k.as === 'object') { assert.ok(k.one && k.about && k.title.length && k.profiles.every(p => M.profileOf.has(p)), born); for (const key of [...k.title, ...(k.sub || [])]) assert.ok(M.keysOf(born).includes(key), born + ' is called by ' + key); }
-      for (const target of Object.keys(k.rel || {})) assert.ok(M.KINDS[target] && M.KINDS[target].as === 'object', born + ' belongs to ' + target);
-      if (k.as === 'option') assert.ok(M.choiceOf.has(k.choice), born);
-    }
-    // what a record points at is written before it: a listing after its owners, a booking after its listing and its guest
-    const at = b => M.ORDER.indexOf(b);
-    assert.ok(at('HomeOwners') < at('Listings') && at('Listings') < at('Reservations') && at('Guests') < at('Reservations') && at('Listings') < at('Complexes') && at('ListingCustomFields') < at('Listings') && at('Reservations') < at('PMSTasks'));
-    // the kinds every person is one of
-    assert.deepStrictEqual(Object.keys(M.KINDS).filter(k => M.KINDS[k].people).sort(), ['Guests', 'HomeOwners', 'PhoneBook', 'TeamUsers', 'Vendors']);
-  });
-
-  await test('a kind is a dynamic user under its profiles, and a choice the ledger held already is placed, not written again', () => {
-    const L = M.ledger(), placed = (p, c) => L.place.some(x => x[0] === p && x[1] === c);
-    for (const [born, k] of Object.entries(M.KINDS)) if (k.as === 'object') { assert.ok(placed(42178, born), born); for (const p of k.profiles) assert.ok(placed(p, born), born + ' under ' + p); }
-    assert.ok(placed(42178, 'PMSConnections') && placed('PMSAccountProfile', 'PMSConnections'));
-    for (const born of ['ListingTags', 'Amenities', 'Channels']) { assert.ok(!L.users.some(u => u.handle === born), born + ' is written again'); assert.ok(placed(42179, born) && placed(33332, born) && placed('PMSListingProfile', born)); }
-    assert.ok([19976, 30372, 30373, 34152].every(id => placed('Channels', id)), 'the booking sites the ledger held are options of @Channels');
-  });
 
   await test('a value is written as it reads: Yes or No, a number, a list with commas, nothing for what holds nothing', () => {
     assert.deepStrictEqual([say(true), say(false), say(0), say(12.5), say(''), say(null), say(undefined), say({ a: 1 }), say(['a', '', 'b', 3]), say('  two\r\nlines ')], ['Yes', 'No', '0', '12.5', '', '', '', '', 'a, b, 3', 'two\nlines']);

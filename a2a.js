@@ -42,8 +42,6 @@
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
 const VERSION = '1.0', DOMAIN = 'a2a-protocol.org', PATH = '/a2a', CARD = '/.well-known/agent-card.json';
-const TASK = { handle: 'A2ATask', name: 'A2A Task', cover: 'far fa-handshake', under: [['Views'], ['HiddenTransaction']],
-  bio: 'One message another agent sent this site by the Agent2Agent (A2A) protocol, with a key of the member it was sent for: a link from that member at the post the message became, its number the context it belongs to, its value the id its sender gave it and who was asked. One of the hidden types.' };
 const BORN = { task: 'a2atask', failed: 'failedanswer', flowRun: 'workflowrun' };
 const CODE = { parse: -32700, request: -32600, method: -32601, params: -32602, internal: -32603, taskNotFound: -32001, notCancelable: -32002, noPush: -32003, unsupported: -32004, contentType: -32005, version: -32009 };
 const REASON = { [-32001]: 'TASK_NOT_FOUND', [-32002]: 'TASK_NOT_CANCELABLE', [-32003]: 'PUSH_NOTIFICATION_NOT_SUPPORTED', [-32004]: 'UNSUPPORTED_OPERATION', [-32005]: 'CONTENT_TYPE_NOT_SUPPORTED', [-32009]: 'VERSION_NOT_SUPPORTED' };
@@ -308,7 +306,6 @@ module.exports.errorOf = errorOf;
 module.exports.names = names;
 module.exports.spoken = spoken;
 module.exports.Fail = Fail;
-module.exports.TASK = TASK;
 module.exports.BORN = BORN;
 module.exports.CODE = CODE;
 module.exports.STATE = STATE;

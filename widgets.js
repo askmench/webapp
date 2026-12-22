@@ -25,44 +25,22 @@
 // there are, their names, pictures and order are read from the list, so one added or renamed on the ledger follows.
 // What each new widget shows is read by server.js (it knows who may open what); this file knows only the list.
 const born = require('./born');
+const { made } = require('./memory');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
 const INCLUDE = 4230, N = Number;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 const HOLD = 'LeftMenuWidgets', EDITOR = 'LeftMenuEditor';
-const NEW = [
-  ['TrendingPosts', 'Trending Posts', 'far fa-fire', 'The posts open to everyone that the most members viewed lately, the most viewed first.'],
-  ['MyTasksDue', 'My Tasks Due', 'far fa-list-check', 'Your open tasks that have a due date, the soonest first.'],
-  ['RecentlyViewed', 'Recently Viewed', 'far fa-clock-rotate-left', 'The posts you opened last, to get back to them.'],
-  ['UpcomingEvents', 'Upcoming Events', 'far fa-calendar-day', 'Your upcoming events, as the Calendar has them: the posts that bear on you with a date that is not over, the soonest first.']];
-// (Saved posts and AI spend are apps the ledger has already, @saved and @AIUsage: they are placed in the list as they are)
-const SPEC = {
-  users: [
-    { handle: EDITOR, name: 'Left Menu Editor', cover: 'far fa-sliders', under: [['Interface', null]],
-      bio: 'The window that edits a left menu, opened from the cog at the foot of the open menu: the apps, users and posts in it, in one order, and the widgets under them.' },
-    { handle: HOLD, name: 'Left Menu Widgets', cover: 'far fa-table-cells-large', under: [[EDITOR, 2]],
-      bio: 'The widgets a left menu can show under its entries, in the order they are drawn. One whose link here says "on" is shown until a member turns it off; any other is shown once a member turns it on, for themselves, on that site.' },
-    ...NEW.map(([handle, name, cover, bio], i) => ({ handle, name, cover, bio, under: [[HOLD, [4, 5, 6, 8][i]]] })),
-    { handle: 'EventDate', name: 'Event Date', cover: 'far fa-calendar-day', under: [['Event', null], [42179, null], [4318, null]],
-      bio: 'The day and time of an event. A post that references Event RSVP says when it is with this setting; Upcoming Events lists it until then.' }],
-  place: [[EDITOR, 'PersonalLeftMenus', 1, null], [HOLD, 'AIChats', 1, 'on'], [HOLD, 'RecentlyCreated', 2, 'on'], [HOLD, 'WhoToFollow', 3, 'on'], [HOLD, 'saved', 7, null], [HOLD, 'AIUsage', 9, null]] };
 
-module.exports = ({ pool, q, registry, pulse = async () => 0, log = () => {} }) => {
-  const memo = { at: -1, rows: [] };
-  const ensure = ({ domain, creator, by = 'Shervin' }) => registry.model(pool, { domain, creator, by, spec: SPEC, log });
+module.exports = ({ q }) => {
   // every widget, in the list's order: { id, born, handle, name, cover, about, on (by default) }
-  async function list() {
-    const v = await pulse().catch(() => 0);
-    if (memo.at === v && v) return memo.rows;
+  const list = () => made('the widgets', async () => {
     const hold = N(await born.idOf(q, HOLD).catch(() => 0)) || 0;
-    memo.rows = !hold ? [] : (await q(`SELECT u.id, ${born.BORN('u')} AS born, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value
+    return !hold ? [] : (await q(`SELECT u.id, ${born.BORN('u')} AS born, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value
       FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [hold, INCLUDE]))
       .map(r => ({ id: N(r.id), born: r.born, handle: r.handle, name: r.name, cover: r.cover, about: r.about, on: String(r.value || '').trim().toLowerCase() === 'on' }));
-    memo.at = v;
-    return memo.rows;
-  }
+  });
   // the same list as one member has it on one site: `chosen` is their own choices (id -> true|false), from their menu
   const forMember = (rows, chosen) => rows.map(w => ({ ...w, by: chosen && chosen.has(w.id) ? 'member' : 'default', on: chosen && chosen.has(w.id) ? chosen.get(w.id) : w.on }));
-  return { SPEC, HOLD, EDITOR, ensure, list, forMember };
+  return { HOLD, EDITOR, list, forMember };
 };
-module.exports.SPEC = SPEC;

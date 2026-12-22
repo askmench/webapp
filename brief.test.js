@@ -57,10 +57,4 @@ test('what an answer says it was told holds nothing a post would read as a refer
   const said = brief.told([{ title: 'Refund policy for @guests' }, { title: '#Studio cleaning checklist' }, ...Array.from({ length: 12 }, (_, i) => ({ title: 'A long name of a post that goes on and on, number ' + i }))]);
   assert.ok(!/[@#]/.test(said) && said.length < 260 && /^Refund policy for guests; Studio cleaning checklist; /.test(said) && /\(\+\d+\)$/.test(said), said);
 });
-test('the ledger is asked to hold the four kinds under one list, by the handles this file looks up', () => {
-  const spec = harness.spec(), by = new Map(spec.users.map(u => [u.handle.toLowerCase(), u]));
-  assert.ok(by.get('aicontext'));
-  Object.values(brief.BORN).forEach(born => { const u = by.get(born); assert.ok(u, born); assert.strictEqual(u.under[0][0], 'AIContext'); assert.ok(u.bio.length > 80); });
-  assert.strictEqual(harness.KINDS.length, 4);
-});
 if (!process.exitCode) console.log('brief: ' + passed + ' tests passed');

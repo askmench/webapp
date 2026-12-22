@@ -47,6 +47,7 @@
    site runs on a schedule, never something to say to a guest: Genie leaves out every skill that references @Loops
    (forProject). It is listed here like any other, under its tags. */
 'use strict';
+const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const M = require('./3900164.pmsmodel');                       // the one shape every PMS is brought into: what a listing's user is called
 
@@ -119,23 +120,18 @@ const appliesTo = (scope, listingId) => !!scope && (scope.every || scope.ids.inc
 module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], admins = new Set(), log = () => {}, now = () => Date.now() }) => {
   const Say = pub.Say;
   // the users a skill references: { ids: [@Skill, @Skills], own: { id, handle, name, cover } (the app's: what a new skill references) }
-  let kindKept = null;
-  async function kinds() {
-    if (kindKept && now() - kindKept.at < 60000) return kindKept;
+  const kinds = () => made('the sources a skill references', async () => {
     const at = await born.idsOf(q, [...BORN, 'Loops']), ids = BORN.map(h => N(at[h.toLowerCase()]) || 0).filter(Boolean);
     const [own] = at.skill ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about FROM mench.users WHERE id = $1`, [at.skill]) : [];
-    const out = { at: now(), ids, loops: N(at.loops) || 0, own: own ? { id: N(own.id), handle: own.handle, name: own.name, cover: own.cover, about: own.about } : null };
-    if (out.own) kindKept = out;
-    return out;
-  }
+    return { ids, loops: N(at.loops) || 0, own: own ? { id: N(own.id), handle: own.handle, name: own.name, cover: own.cover, about: own.about } : null };
+  });
   // The projects a member belongs to whose connections bring in a property Genie is on for, each with who runs it and its connections:
   // [{ id, handle, name, cover, runs (this member does), runners: Set, conns: Set, list: [its connections] }]. Kept half a minute.
   const projKept = new Map();
   async function projectsOf(me) {
     const had = projKept.get(me.id);
     if (had && now() - had.at < 30000) return had.list;
-    const all = await pms.workspaces(me), out = [];
-    const read = (await Promise.all(all.list.filter(x => !x.personal).map(w => pms.project(me, w.handle).catch(() => null)))).filter(p => p && p.ok && (p.connections || []).length)
+    const out = [], read = (await pms.projects(me)).filter(p => p.connections.length)
       .map(p => ({ p, conns: [...new Set(p.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))] }));
     // the properties of each that Genie is on for, asked side by side: null while the listings are read (it is offered meanwhile)
     const held = await Promise.all(read.map(x => portfolio.genieChoices(me, x.conns).catch(() => null)));
@@ -182,12 +178,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
       if (t === MENTION && (l.value === null || l.value === '') && !s.plain.includes(u)) s.plain.push(u);
       if (t === MENTION && !s.mentions.includes(u)) s.mentions.push(u);      // what its words reference (a save, a like or a view by a member is no reference)
     }
-    // which of the users referenced plainly are listings: what an import brought in under that name
+    // which of the sources referenced plainly are listings: what an import placed under @Listings
     const plain = [...new Set([...by.values()].flatMap(s => s.plain))];
-    const isListing = new Set(plain.length ? (await q(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[]) AND name = $2 AND handle ~ '^S[0-9a-f]{14}$'`, [plain, M.KINDS.Listings.one])).map(r => N(r.id)) : []);
     // which of the users it names are projects, and which posts are a later part of a long saved reply (the first part is the skill)
     const isProject = await pms.projectsAmong([...new Set([...by.values()].flatMap(s => s.names))]);
     const E = await pms.engine.ids().catch(() => null), part = E ? N(E.field.get('PartNumber')) || 0 : 0;
+    const isListing = new Set(plain.length && E ? (await q(`SELECT user_out AS id FROM mench.links WHERE user_in = $2 AND user_out = ANY($1::bigint[]) AND type = 4230 AND post_in IS NULL AND post_out IS NULL`, [plain, N(E.kind.get('Listings')) || 0])).map(r => N(r.id)) : []);
     for (const s of by.values()) { s.listings = s.plain.filter(id => isListing.has(id)); s.projects = s.names.filter(id => isProject.has(id)); s.part = !!part && s.names.includes(part); delete s.plain; }
     return [...by.values()].filter(s => !s.part);
   }

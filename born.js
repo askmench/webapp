@@ -34,27 +34,28 @@ const IS = (alias, is, many = false) => {
 };
 
 // The ids of the users born with these handles: { handle (lower case): id }. A user's birth never changes, so an id once
-// found is kept for as long as the server runs, or until a merge (forget).
-const known = new Map(), absent = new Set();
+// found is kept for as long as the server runs, or until a merge (forget); and one the ledger holds no source by is not
+// looked for again for five minutes, or until a source of that name is written (heard). A birth is found by the index of
+// names (chains_old_name, db/schema.sql); one written under another type than a user's is found by reading them all, once.
+const known = new Map(), absent = new Map(), AGAIN = 300000, keep = { lacks: false };      // lacks: the server has absences remembered; a test, whose ledgers change under it, has not
+const BIRTH = `SELECT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS born, c.id, u.id IS NOT NULL AS live FROM mench.chains c LEFT JOIN mench.users u ON u.id = c.id
+  WHERE c.type IN (12273, 12274) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${USER} AND c.user_in = c.id AND c.voids IS NULL ORDER BY c.id`;
 /**
  * @param {Mench.Query} q
  * @param {string[]} handles with or without their "@"
  * @returns {Promise<Record<string, number>>} the id of each that the ledger holds, by its handle in lower case
  */
 async function idsOf(q, handles) {
-  const want = [...new Set(handles.map(h => String(h).replace(/^@/, '').toLowerCase()))], out = {};
-  const missing = want.filter(h => !known.has(h));
-  if (missing.length) for (const r of await q(`SELECT min(u.id) AS id, ${BORN('u')} AS born FROM mench.users u WHERE ${IS('u', '$1', true)} GROUP BY 2`, [missing])) known.set(r.born, Number(r.id));
-  // one born so that is no user now: merged into another, which it leads to
-  const gone = missing.filter(h => !known.has(h) && /^[a-z0-9_.]{1,128}$/.test(h));
-  if (gone.length) {
-    try {
-      const births = await q(`SELECT lower(left(split_part(c.value, E'\\n', 1), 130)) AS line, min(c.id) AS id FROM mench.chains c
-        WHERE c.type IN (12273, 12274) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${USER} AND c.user_in = c.id AND c.voids IS NULL GROUP BY 1`, [gone.map(h => '@' + h)]);
-      for (const b of births) { const live = await heirOf(q, Number(b.id)); if (live) known.set(String(b.line).slice(1), live); }
-    } catch (e) { /* a ledger that cannot say it: the handle is not found, as before merges were followed */ }
+  const want = [...new Set(handles.map(h => String(h).replace(/^@/, '').toLowerCase()))], out = {}, now = Date.now();
+  let missing = want.filter(h => !known.has(h) && !(keep.lacks && now - (absent.get(h) || 0) < AGAIN));
+  for (const [id, b] of heirs) if (missing.includes(b)) known.set(b, id);
+  if ((missing = missing.filter(h => !known.has(h))).length) {
+    const gone = new Map();
+    for (const r of await q(BIRTH, [missing.map(h => '@' + h)])) { if (r.live && !known.has(r.born)) known.set(r.born, Number(r.id)); else if (!r.live && !gone.has(r.born)) gone.set(r.born, Number(r.id)); }
+    for (const [h, id] of gone) if (!known.has(h)) { const live = await heirOf(q, id); if (live) known.set(h, live); }      // one born so that is no user now: merged into another, which it leads to
+    if ((missing = missing.filter(h => !known.has(h))).length) for (const r of await q(`SELECT min(u.id) AS id, ${BORN('u')} AS born FROM mench.users u WHERE ${BORN('u')} = ANY($1) GROUP BY 2`, [missing])) known.set(r.born, Number(r.id));
   }
-  for (const h of want) if (known.has(h)) { out[h] = known.get(h); absent.delete(h); } else absent.add(h);
+  for (const h of want) if (known.has(h)) { out[h] = known.get(h); absent.delete(h); } else if (!absent.has(h) || missing.includes(h)) absent.set(h, now);
   return out;
 }
 /**
@@ -70,8 +71,10 @@ async function notesOf(q, tags) {
     AND bc.type = 12273 AND bc.post_in IS NOT NULL AND bc.user_in IS NULL AND bc.user_out IS NULL AND bc.post_out IS NULL GROUP BY 1`, [want]);
   return new Map(rows.map(r => [String(r.line).slice(1), Number(r.id)]));
 }
+/** a source was written or renamed under this handle, or under any: it may be the one that was looked for @param {string} [handle] */
+const heard = handle => { if (handle) absent.delete(String(handle).replace(/^@/, '').toLowerCase()); else absent.clear(); };
 /** the handles this server looked for since it started and the ledger holds no source by (Test Cases says them) */
-const lacking = () => [...absent];
+const lacking = () => [...absent.keys()];
 /** a handle only an administrator gives a source: every @SuperpowerOf…, since the code reads what stands under one as a
  *  permission, and any the code looks for and the ledger does not hold yet: whoever was born with it first would be it */
 const kept = handle => { const h = String(handle).replace(/^@/, '').toLowerCase(); return h.startsWith('superpowerof') || absent.has(h); };
@@ -119,6 +122,6 @@ async function settle(q, { keys, apps = [] }) {
   return new Map(heirs);
 }
 // What was found is found again: after a merge, a user born with a handle may be another one now
-function forget() { known.clear(); }
+function forget() { known.clear(); absent.clear(); }
 
-module.exports = { BORN, IS, OWN, idsOf, idOf, notesOf, settle, forget, lacking, kept, heirOf, heirs };
+module.exports = { BORN, IS, OWN, idsOf, idOf, notesOf, settle, forget, heard, lacking, kept, keep, heirOf, heirs };

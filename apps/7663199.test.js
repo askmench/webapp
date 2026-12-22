@@ -71,13 +71,6 @@ test('the words of a post that was written here: an answer without the lines tha
   assert.strictEqual(M.heldWords('@Claude what is a ledger?\nmore\n@Claude and this too', true), 'what is a ledger?\nmore\nand this too', 'a line that opens with the agent keeps its words');
   assert.strictEqual(M.heldWords('A ledger keeps every change\nIt adds, never edits. @Shervin built one.\n+#Asked\n#Idea\n@Shervin asked, with their own key\n@InputTokens 1300', false), 'A ledger keeps every change\nIt adds, never edits. @Shervin built one.');
 });
-test('the page cuts to what the server takes, and the services are each named once', () => {
-  assert.ok(page.MAX_PIECE <= M.MOST.piece && M.MOST.piece < M.MOST.post && M.MOST.post < 20000, 'a piece the page cuts fits a post, with room for its limit');
-  assert.ok(page.MAX_TURNS <= M.MOST.turns && M.MOST.turns < 500, 'a post references 500 things at the most (publish.js)');
-  assert.strictEqual(new Set(M.PROVIDERS.map(p => p.key)).size, M.PROVIDERS.length);
-  assert.deepStrictEqual(M.SPEC.users.map(u => u.handle), ['MyData', 'DataImports', 'DataFiles']);
-  assert.ok(M.SPEC.users[0].under.some(u => u[0] === 'RequireMemberApps') && !JSON.stringify(M.SPEC.users[0].under).includes('Superpower'), 'for any member who is signed in');
-});
 test('nothing here asks an AI, and nothing is brought in through a key, a loop or without a member', () => {
   const src = fs.readFileSync(path.join(__dirname, '7663199.js'), 'utf8'), server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.ok(!/\bwake\s*\(|\.answer\s*\(|\.converse\s*\(|pub\.publish\s*\(/.test(src.replace(/\/\/[^\n]*/g, '')), 'a post that is brought in is written by the ledger\'s writer alone, and handed to no AI');

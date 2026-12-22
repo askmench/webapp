@@ -20,13 +20,13 @@ const OPTIONS = [
   { field: FIELD.size, id: 32, handle: 'MediumFont', name: 'Medium Font', google: null, css: null, scale: '1', chosen: 0 },
   { field: FIELD.size, id: 33, handle: 'HugeFont', name: 'Huge Font', google: null, css: null, scale: '4', chosen: 0 }];
 const UNDER = { 500: [12, 11, 31], 600: [21], 700: [22, 33], 800: [] };      // a member under two header fonts, a site, a user under what cannot be drawn, nobody
-const ledger = (pulse = { v: 'a' }) => { const asked = { catalog: 0, under: 0 };
+const ledger = () => {
   const q = async (sql, params) => {
-    if (/AS chosen/.test(sql)) { asked.catalog++; assert.deepStrictEqual(params.slice(0, 4), [Object.values(FIELD), [4230, 41011], GOOGLE, CSS_FAMILY]); return OPTIONS; }
-    if (/l\.user_out = \$1 AND l\.user_in = ANY/.test(sql)) { asked.under++; return (UNDER[params[0]] || []).filter(id => params[1].includes(id)).map(id => ({ id })); }
+    if (/AS chosen/.test(sql)) { assert.deepStrictEqual(params.slice(0, 4), [Object.values(FIELD), [4230, 41011], GOOGLE, CSS_FAMILY]); return OPTIONS; }
+    if (/l\.user_out = \$1 AND l\.user_in = ANY/.test(sql)) { return (UNDER[params[0]] || []).filter(id => params[1].includes(id)).map(id => ({ id })); }
     return [];                                                // the id of the list of sizes: found or not, the stand-in hands the sizes over
   };
-  return { fonts: fontsOf({ q, pulse: async () => pulse.v, log: line => asked.said = (asked.said || []).concat(line) }), asked, pulse }; };
+  return { fonts: fontsOf({ q }) }; };
 
 (async () => {
   await test('what Google Fonts is asked for: a family alone, with its styles, several, or a whole address', async () => {
@@ -106,15 +106,6 @@ const ledger = (pulse = { v: 'a' }) => { const asked = { catalog: 0, under: 0 };
     assert.deepStrictEqual(await fonts.pieces(0), { head: null, body: null, size: null });
   });
 
-  await test('the ledger is read again when it has changed, and not before', async () => {
-    const { fonts, asked, pulse } = ledger();
-    await fonts.pieces(500); await fonts.pieces(500); await fonts.pieces(600); await fonts.catalog();
-    assert.deepStrictEqual([asked.catalog, asked.under], [1, 2]);
-    pulse.v = 'b';
-    await fonts.pieces(500);
-    assert.deepStrictEqual([asked.catalog, asked.under], [2, 3]);
-  });
-
   await test('whose choice a page wears: the member\'s, the site\'s where the member chose none, each of the three by itself', async () => {
     const { fonts } = ledger(), member = await fonts.pieces(500), site = await fonts.pieces(600);
     const d = resolve(site, member);
@@ -143,28 +134,6 @@ const ledger = (pulse = { v: 'a' }) => { const asked = { catalog: 0, under: 0 };
     const page = eval('(' + m[1].replace(/;\s*$/, '') + ')');
     const { fonts } = ledger(), a = await fonts.pieces(500), b = await fonts.pieces(600);
     for (const d of [resolve(b, a), resolve(a, null), resolve(null, b), { head: null, body: null, size: { scale: 0.9 } }, { head: null, body: null, size: { scale: 1 } }, { head: null, body: null, size: null }]) assert.strictEqual(page(d), rules(d));
-  });
-
-  await test('what the ledger is asked to hold: the list of sizes, under the list that holds the fonts, and each size it has', async () => {
-    const q = have => async (sql, params) => /FROM mench\.users WHERE id = ANY/.test(sql) ? params[0].filter(id => have.includes(id)).map(id => ({ id })) : /l\.user_out = \$1/.test(sql) ? [{ id: 900 }] : [];
-    const all = await fontsOf.spec(q([FIELD.size, 13492, 13493, 13494]));
-    assert.deepStrictEqual(all.users, [{ ...SIZES, under: [[900, 6]] }]);
-    assert.deepStrictEqual(all.place, [['CSSFontSize', 13492, 1, '1'], ['CSSFontSize', 13493, 2, '1'], ['CSSFontSize', 13494, 3, '1.15']]);      // Small draws the text as it is (Shervin, 9 December)
-    assert.deepStrictEqual(fontsOf.REVALUE, [['CSSFontSize', 13492, '0.9', '1']], 'a ledger that holds the 0.9 first written is asked to change it, once');
-    assert.ok(fontsOf.REWORD[0][0] === 'CSSFontSize' && fontsOf.REWORD[0][1] !== fontsOf.REWORD[0][2] && fontsOf.REWORD[0][2] === fontsOf.SIZES.bio && !/0\.9/.test(fontsOf.SIZES.bio));
-    assert.ok(all.place.every(p => scaleOf(p[3]) !== null) && /^[A-Za-z0-9]{2,55}$/.test(SIZES.handle) && !/\n/.test(SIZES.bio));
-    assert.deepStrictEqual((await fontsOf.spec(q([FIELD.size, 13493]))).place, [['CSSFontSize', 13493, 1, '1']], 'a size the ledger does not hold is not written');
-    assert.strictEqual(await fontsOf.spec(q([])), null, 'a ledger without @FontSize is asked for nothing');
-  });
-
-  await test('what the server says at its start names every font and size, and what is not offered', async () => {
-    const { fonts, asked } = ledger();
-    await fonts.survey();
-    assert.strictEqual(asked.said.length, 4);
-    assert.ok(/^3 header fonts: @DMSerifDisplayHeader "DM Serif Display", serif \(DM\+Serif\+Display:400,500,700\), chosen by 2; /.test(asked.said[0]), asked.said[0]);
-    assert.ok(/@SystemHeader "Georgia", serif \(not from Google\)$/.test(asked.said[0]));
-    assert.strictEqual(asked.said[2], '2 sizes: @LargeFont ×1.15, chosen by 3, @MediumFont ×1');
-    assert.ok(/^not offered as a design: @BrokenBody \(its family is not a list of names\), @HugeFont \(its size is not a number from 0\.7 to 1\.6\)$/.test(asked.said[3]), asked.said[3]);
   });
 
   console.log(process.exitCode ? 'fonts: some tests FAILED' : 'fonts: all ' + passed + ' tests passed');

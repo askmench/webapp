@@ -36,7 +36,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
 
   // Multi Calendar's reservation window (Shervin, 13 December 2026, 7:23 pm): the guest's chat for a reservation
   await test('the conversations that name a reservation or its guest: only ones the member reads, the reservation\'s first, newest first', async () => {
-    const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61]]) };
+    const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['Listings', 53]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61]]) };
     const q = async (sql, args) => {
       if (/AS kind,/.test(sql)) return [{ post: 100, kind: 50, source: 7, act: '300:0', done: false }, { post: 101, kind: 50, source: 7, act: '500:0', done: true }, { post: 102, kind: 51, source: 7, act: '600:0', done: false }, { post: 103, kind: 50, source: 7, act: '700:0', done: false }];
       if (/DISTINCT l\.post_in AS post/.test(sql)) { assert.deepStrictEqual(args[0], [21, 22]); return [{ post: 100, user: 21 }, { post: 101, user: 22 }, { post: 102, user: 21 }, { post: 104, user: 21 }]; }      // 102 is a review, 104 one the member does not read
@@ -54,7 +54,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   // Messages' filters and groups (Shervin, 14 December 2026, 3:27 am): by status, date, connection, property and kind
   await test('the inbox filtered by status, date, property and kind, grouped, counted, and every match listed for picking', async () => {
     const DAY = 86400, NOW = Date.UTC(2026, 11, 14, 18, 0) / 1000;      // 14 December 2026, 10 am in Vancouver (UTC-8 by its clock here: tz 480)
-    const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61], ['Nickname', 70]]) };
+    const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['Listings', 53]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61], ['Nickname', 70]]) };
     const rows = [
       { post: 100, kind: 50, source: 7, act: (NOW - 600) + ':0', done: false },          // today, Beach House
       { post: 101, kind: 50, source: 7, act: (NOW - DAY) + ':0', done: false },          // yesterday, Beach House
@@ -64,7 +64,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     ];
     const q = async (sql, args) => {
       if (/AS kind,/.test(sql)) return rows;
-      if (/u\.name = \$3/.test(sql)) { assert.strictEqual(args[2], 'Listing'); return [{ post: 100, u: 31 }, { post: 101, u: 31 }, { post: 102, u: 32 }, { post: 103, u: 32 }]; }
+      if (/k\.user_in = \$3/.test(sql)) { assert.strictEqual(args[2], 53); return [{ post: 100, u: 31 }, { post: 101, u: 31 }, { post: 102, u: 32 }, { post: 103, u: 32 }]; }
       if (/l\.user_out = ANY\(\$1::bigint\[\]\) AND l\.user_in = ANY/.test(sql)) return [{ user_in: 70, user_out: 31, creator: 7, value: 'Beach House' }, { user_in: 70, user_out: 32, creator: 8, value: 'City Loft' }];
       if (/SELECT id, handle FROM mench\.users/.test(sql)) return [{ id: 31, handle: 'S0000000000000a' }, { id: 32, handle: 'S0000000000000b' }];
       if (/coalesce\(nullif\(name/.test(sql)) return [{ id: 50, name: 'Conversations' }, { id: 51, name: 'Guest Reviews' }];
@@ -112,7 +112,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
 
   // Only what is about a property Genie is on for (Shervin, 14 December 2026, 10:53 am)
   await test('a guest conversation or review is listed only when its property is one Genie is on for', async () => {
-    const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['PMSEmails', 52]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61], ['Nickname', 70]]) };
+    const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['PMSEmails', 52], ['Listings', 53]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61], ['Nickname', 70]]) };
     const rows = [
       { post: 100, kind: 50, source: 7, act: '1700000500:0', done: false },      // about listing 31, Genie on
       { post: 101, kind: 51, source: 7, act: '1700000400:0', done: false },      // a review of listing 32, Genie off
@@ -123,7 +123,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     ];
     const q = async (sql) => {
       if (/AS kind,/.test(sql)) return rows;
-      if (/u\.name = \$3/.test(sql)) return [{ post: 100, u: 31 }, { post: 101, u: 32 }, { post: 104, u: 32 }, { post: 105, u: 31 }];
+      if (/k\.user_in = \$3/.test(sql)) return [{ post: 100, u: 31 }, { post: 101, u: 32 }, { post: 104, u: 32 }, { post: 105, u: 31 }];
       if (/SELECT id, handle FROM mench\.users/.test(sql)) return [{ id: 31, handle: 'S0000000000000a' }];
       if (/body IS NOT NULL/.test(sql)) return [100, 101, 102, 103].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[← 2026-12-01 10:00 UTC · Guest · Airbnb]\nHi' }));
       return [];

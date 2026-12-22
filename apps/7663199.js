@@ -31,6 +31,7 @@
 //
 // No AI is asked anything here. A post that is brought in is written by the ledger's own writer (publish.js, writeOne)
 // and never handed to ai.wake: an import costs its member nothing.
+const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const crypto = require('crypto');
@@ -39,16 +40,6 @@ const sitekey = require('../sitekey');
 
 const N = Number, INCLUDE = 4230, VOID = 44395, USER = 12274, NEXT = 4228, ANY = 27984, WJ = '⁠';
 const BORN = { app: 'MyData', imports: 'DataImports', files: 'DataFiles' };
-const SPEC = { users: [
-  { handle: BORN.app, name: 'My Data', cover: 'far fa-database',
-    bio: 'Bring your conversations, memory and project documents in from ChatGPT, Claude, Gemini, Grok and other AI services, and take what you have on Mench out in a shape they read. What you bring in is written as posts only you can open, and the file is kept in your Drive.',
-    under: [['apps'], ['InputsNothing'], ['RequireMemberApps']] },
-  { handle: BORN.imports, name: 'Data Imports', cover: 'far fa-file-import',
-    bio: 'What members brought in from other AI services with My Data. Each import is a user of its own placed here, made by its member; every post it wrote references it and is limited to that member.',
-    under: [[BORN.app, 1]] },
-  { handle: BORN.files, name: 'Data Files', cover: 'far fa-file-zipper',
-    bio: 'The imports whose file is kept. The file lies sealed in the site\'s file store and opens only for the member who sent it; the value of the link is its address there.',
-    under: [[BORN.app, 2]] }] };
 // The services My Data knows, each by the handle its AI app was born with. `reads`: what of its file is brought in.
 // 'other' is any service with no AI app here: what it remembered can be pasted, and nothing of it is written in a name.
 const PROVIDERS = [
@@ -111,14 +102,10 @@ module.exports = ({ pool, q, pub, keys, ai, admin = () => false, fresh = async (
     try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
     catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
-  let held = { at: 0, v: null };
-  async function known() {                                   // the app and its two lists, as the ledger has them
-    if (held.v && Date.now() - held.at < 60000) return held.v;
+  const known = () => made('the sources of My Data', async () => {                                   // the app and its two lists, as the ledger has them
     const at = await idsOf(q, Object.values(BORN)), of = h => N(at[h.toLowerCase()]) || 0, v = { app: of(BORN.app), imports: of(BORN.imports), files: of(BORN.files) };
-    if (v.app && v.imports && v.files) held = { at: Date.now(), v };
     return v;
-  }
-  const reread = () => { held = { at: 0, v: null }; };
+  });
   const ready = async () => { const k = await known(); if (!k.imports) throw new Say(Sx('SayMyDataIsNotSetUpOnThisLedgerYet514j', "My Data is not set up on this ledger yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
 
@@ -479,6 +466,6 @@ module.exports = ({ pool, q, pub, keys, ai, admin = () => false, fresh = async (
     return { ok: true, ...out };
   }
 
-  return { SPEC, BORN, PROVIDERS, MOST, known, reread, state, total, owns, importIds: me => mineIds(me), BROUGHT, broughtAmong, conversation, begin, have, bring, fileKept, fileMay, files, remove, chats, memory, providers, leftToday };
+  return { BORN, PROVIDERS, MOST, known, state, total, owns, importIds: me => mineIds(me), BROUGHT, broughtAmong, conversation, begin, have, bring, fileKept, fileMay, files, remove, chats, memory, providers, leftToday };
 };
-Object.assign(module.exports, { SPEC, BORN, PROVIDERS, KINDS, MOST, whole, inert, flat, outer, oneLine, messageText, rootText, markRead, wordsOf, heldWords });
+Object.assign(module.exports, { BORN, PROVIDERS, KINDS, MOST, whole, inert, flat, outer, oneLine, messageText, rootText, markRead, wordsOf, heldWords });

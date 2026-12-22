@@ -30,12 +30,7 @@ const skill = require('./skills').reads({ KeepAConversationInMemory: { needs: 'n
 // This file holds the rules that need no ledger, and the two users. What the model is told is here, in the code.
 const N = Number;
 
-const OF = { handle: 'ThreadMemoryOf', name: 'Thread Memory Of', cover: 'far fa-timeline', under: [['Views'], ['HiddenTransaction']],
-  bio: 'The memory a member keeps of one conversation: a link from the member at the conversation\'s first post, its number the post that holds the memory. The newest stands. One of the hidden types.' };
-const PIN = { handle: 'ThreadPin', name: 'Thread Pin', cover: 'far fa-thumbtack', under: [['Views'], ['HiddenTransaction']],
-  bio: 'A post a member pinned to a conversation: a link from the member at that post, its number the conversation\'s first post. While it stands, the post is told whole to every answer their AI writes in that conversation. One of the hidden types.' };
 const BORN = { feature: 'threadmemory', of: 'threadmemoryof', pin: 'threadpin' };
-const SPEC = { users: [{ ...OF }, { ...PIN }], place: [] };
 
 // how much: the posts above a post an answer is told whole (ai.js, answerNow), how many new posts make a summary due, the
 // most a summary may be, how much of each post is read for one, how many posts one summary reads, how far up a
@@ -65,4 +60,4 @@ function pinsFrom(typed) {
 const toldText = ({ memory = null, pins = [], member = '' }) => skill('RecallTheConversation', { member, summary: memory ? String(memory.text || '').trim().slice(0, MOST.summary + 200) : '',
   pinned: pins.map(p => '#' + p.hashtag + ' by @' + p.by + ':\n' + String(p.text || '').trim().slice(0, MOST.pin)).join('\n\n') });
 
-module.exports = { SPEC, BORN, OF, PIN, MOST, due, ask, clean, pinsFrom, toldText };
+module.exports = { BORN, MOST, due, ask, clean, pinsFrom, toldText };

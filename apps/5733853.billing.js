@@ -112,4 +112,14 @@ function invoiceText({ company, ym, currency, total }, rows) {
   return lines.join('\n');
 }
 
-module.exports = { TZ, monthOf, addMonth, daysIn, bounds, nameOf, share, grossOf, nights, incomeIn, RATES, rateOf, percentOf, month, cents, LEAST, money, invoiceText };
+// The words of a note that explains the commission, its figures worked out again: each says a pair of rates [Genie's, a property
+// manager's] in percent, the amounts they come to on $10,000, what lies between the two, and which part one is of the other
+const PARTS = { 2: () => Sx('SayOneHalf1cwl', "one-half"), 3: () => Sx('SayOneThird7uak', "one-third"), 4: () => Sx('SayOneQuarter0ggv', "one-quarter"), 5: () => Sx('SayOneFifth98zt', "one-fifth"), 6: () => Sx('SayOneSixth4uqb', "one-sixth"), 7: () => Sx('SayOneSeventh1kb7', "one-seventh"), 8: () => Sx('SayOneEighth36y0', "one-eighth"), 9: () => Sx('SayOneNinth1n2l', "one-ninth"), 10: () => Sx('SayOneTenth728h', "one-tenth") };
+function restated(text, was, now) {
+  const says = ([rate, typical]) => { const usd = x => '$' + Math.round(x * 100).toLocaleString('en-US'), ratio = Math.round(typical / rate * 1000) / 1000, part = PARTS[ratio] ? PARTS[ratio]() : Sx('SayAbout100ht', "about 1/{}", Math.round(ratio * 10) / 10);
+    return [r2(rate) + '%', r2(typical) + '%', usd(rate), usd(typical), usd(typical - rate), part, part[0].toUpperCase() + part.slice(1)]; };
+  const old = says(was), fresh = says(now), any = [...new Set(old)].sort((a, b) => b.length - a.length).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  return String(text).replace(new RegExp('(?<![\\w.,$])(?:' + any + ')(?![\\w]|[.,]\\d)', 'g'), m => fresh[old.indexOf(m)]);      // in one pass, so a new figure is never taken for an old one
+}
+
+module.exports = { restated, TZ, monthOf, addMonth, daysIn, bounds, nameOf, share, grossOf, nights, incomeIn, RATES, rateOf, percentOf, month, cents, LEAST, money, invoiceText };

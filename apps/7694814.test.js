@@ -5,13 +5,6 @@ const H = require('./7694814');
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
-test('everything is a user: two hidden types of view, and the app placed among the apps', () => {
-  assert.deepStrictEqual(H.SPEC.users.map(u => u.handle), ['AITold', 'AIContextOff', 'AISources', 'AddToContext', 'AIContextUntil']);
-  assert.deepStrictEqual(H.UNTIL.under, [['Views'], ['HiddenTransaction']], 'a date is a hidden link from the member at the post');
-  for (const u of H.SPEC.users.slice(0, 2)) { assert.deepStrictEqual(u.under, [['Views'], ['HiddenTransaction']], u.handle + ' is a hidden type of link from a member to a post'); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover)); }
-  assert.ok(H.SPEC.place.some(([list, who]) => list === 'apps' && who === 'ContextHub'), 'Context Hub is an app');
-  assert.deepStrictEqual([H.BORN.told, H.BORN.off], ['aitold', 'aicontextoff']);
-});
 test('what a told link says: the characters, then the cost at the input price where there is one', () => {
   assert.strictEqual(H.tokensOf(0), 0); assert.strictEqual(H.tokensOf(1), 1); assert.strictEqual(H.tokensOf(400), 100); assert.strictEqual(H.tokensOf(401), 101);
   assert.strictEqual(H.toldValue(400, 3), '400 0.000300', '100 tokens at $3 a million');
@@ -55,7 +48,6 @@ test('it is wired where it must be', () => {
 // Sources on an answer (18 December)
 test('Sources: an entry of a post\'s dropdown, read from the asker\'s own hidden links, and shown on an answer written for the reader', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), hub = read('apps/7694814.js'), server = read('server.js'), page = read('apps/7694814.page.js');
-  assert.deepStrictEqual([H.SOURCES.handle, H.SOURCES.under, H.BORN.sources], ['AISources', [[11047, null]], 'aisources']); assert.ok(/Only you are shown them\.$/.test(H.SOURCES.bio));
   // only the member's own links at that answer are read, and never through a key or a loop
   assert.ok(/async function sources\(site, me, tag\) \{\n\s+if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(hub));
   assert.ok(/WHERE l\.type = \$1 AND l\.user_in = \$2 AND l\.num = \$3 AND l\.post_out IS NOT NULL/.test(hub) && /\[type, me\.id, N\(p\.id\)\]/.test(hub));
@@ -72,7 +64,6 @@ test('Sources: an entry of a post\'s dropdown, read from the asker\'s own hidden
 });
 // Add any post to your context (18 December)
 test('Add to My Context: somebody else\'s post opens as a new post of one\'s own in which no sign references anything but the kind and the post it came from', () => {
-  assert.deepStrictEqual([H.ADD.handle, H.ADD.under, H.BORN.add, H.BORN.pin], ['AddToContext', [[11047, null]], 'addtocontext', 'threadpin']);
   const t = H.copyText({ words: 'Call @Sam about #Rules\n;@Ann\n+#Above\n@AIInstructions\nthe gate code is by the door', kind: 'AIMemory', source: 'GateNote', alone: ';@Shervin' }).split('\n');
   assert.deepStrictEqual(t.slice(-3), ['@AIMemory', '#GateNote', ';@Shervin'], 'the kind, the post it came from, and its limit: the only lines that reference');
   for (const l of t.slice(0, -3)) assert.ok(!/(^|[^\u2060])[@#](?=[A-Za-z0-9])/.test(l) || /[@#]\u2060/.test(l), l);

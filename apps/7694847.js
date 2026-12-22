@@ -25,10 +25,6 @@ const { idsOf } = require('../born');
 const N = Number, NEXT = 4228, SAVE = 12896, COPY = 32247;
 const BORN = { app: 'ContextStore' };
 const MOST = { shelf: 120, title: 120, about: 220, holds: 60 };
-const SPEC = { users: [], place: [['apps', 'ContextStore', null, null], ['InputsNothing', 'ContextStore', null, null]] };
-// what it says of itself now that it is built: [handle, as it read, as it reads] (registry.reword: only where the ledger still says the first)
-const REWORD = [['ContextStore', 'A public shelf of packs, agents and skills. Following one keeps you on its maker\'s latest version; copying makes it your own. Each shows what it holds, its size and how many use it.',
-  'A public shelf of the packs and skills that are open to everyone. Following one keeps you on its maker\'s latest version; copying makes it your own. Each shows what it holds, its size and how many follow it.']];
 
 /* ---------- what needs no ledger ---------- */
 // A post's words as a shelf shows them: { title, about }. Lines that only reference (what it is, what it leads to) are not words
@@ -78,4 +74,4 @@ module.exports = ({ q, pub, ai, social, LIMITS = [], log = () => {} }) => {
   const count = async me => { if (!me || me.viaKey) return 0; const r = await page(null, me).catch(() => null); return r ? r.shelf.length : 0; };
   return { page, count, appId, MOST };
 };
-Object.assign(module.exports, { SPEC, REWORD, BORN, MOST, shown, ordered });
+Object.assign(module.exports, { BORN, MOST, shown, ordered });

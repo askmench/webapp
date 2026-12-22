@@ -151,8 +151,7 @@ CREATE INDEX links_dated     ON mench.links (left(value, 10), post_in) WHERE use
 
 -- Search, on PostgreSQL's own text indexes. mench.words() gives the words inside a name ("AtlasCamp2025" is "atlas camp 2025").
 -- It is used inside two of the indexes, so its definition must not change once they exist.
--- (db/keep.js makes what a database lacks of all these indexes at the server's start.) Where the database offers pg_trgm, the server makes
--- three more for names spelled nearly the same (users_handle_like, users_name_like, posts_hashtag_like).
+-- (What a database lacks of all these indexes is made at the server's start: db/keep.js.)
 CREATE FUNCTION mench.words(name text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE AS
 $f$ SELECT lower(regexp_replace(regexp_replace(regexp_replace(coalesce($1, ''), '([a-z0-9])([A-Z])', '\1 \2', 'g'), '([A-Z])([A-Z][a-z])', '\1 \2', 'g'), '([A-Za-z])([0-9])', '\1 \2', 'g')) $f$;
 CREATE INDEX users_name_search ON mench.users USING gin (to_tsvector('simple', mench.words(handle) || ' ' || lower(handle) || ' ' || coalesce(name, '')));   -- a user by handle or name
@@ -160,6 +159,15 @@ CREATE INDEX users_bio_search  ON mench.users USING gin (to_tsvector('simple', c
 CREATE INDEX posts_name_search ON mench.posts USING gin (to_tsvector('simple', mench.words(hashtag) || ' ' || lower(hashtag) || ' ' ||                      -- a post by hashtag or title: the title is its
   coalesce(btrim(substring(left(body, 4000) from '(?n)^(?![ \t]*[-+!?:;.,|=_~^*]?[@#][0-9]+(?![A-Za-z0-9]))[ \t]*([^ \t\n].*)$'), E' \t\r'), '')));        -- first line of text that is not a reference by id
 CREATE INDEX posts_text_search ON mench.posts USING gin (to_tsvector('simple', coalesce(body, '')));                                                        -- a post by the words in it
+-- names spelled nearly the same, and any words of a chain: by an extension the database may or may not offer
+DO $do$ DECLARE at text; BEGIN
+  BEGIN CREATE EXTENSION IF NOT EXISTS pg_trgm; EXCEPTION WHEN OTHERS THEN BEGIN CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA mench; EXCEPTION WHEN OTHERS THEN RETURN; END; END;
+  SELECT n.nspname INTO at FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_trgm';
+  EXECUTE format('CREATE INDEX users_handle_like ON mench.users USING gin (lower(handle) %I.gin_trgm_ops)', at);
+  EXECUTE format('CREATE INDEX users_name_like ON mench.users USING gin (lower(coalesce(name, '''')) %I.gin_trgm_ops)', at);
+  EXECUTE format('CREATE INDEX posts_hashtag_like ON mench.posts USING gin (lower(hashtag) %I.gin_trgm_ops)', at);
+  EXECUTE format('CREATE INDEX chains_value_like ON mench.chains USING gin (lower(value) %I.gin_trgm_ops) WHERE value IS NOT NULL AND left(value, 6) <> ''enc:1:''', at);
+END $do$;
 
 -- ---------------------------------------------------------------------------
 -- 3. PROJECTION: ledger -> caches

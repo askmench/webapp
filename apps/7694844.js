@@ -22,6 +22,7 @@
 //   @SharedCopy       a hidden type of link, a view: the member at the copy. Its number is the post the copy was made
 //                     from, its value whom it was shared with (me, project, people, everyone) and whether with context.
 // Not built: sharing by a link to somebody who has no account, and a copy as a document or a PDF.
+const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const { idsOf } = require('../born');
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in a post: no sign in it references anything
@@ -31,11 +32,6 @@ const N = Number, NEXT = 4228, REPLIES = [31834, 42337, 1734047];
 const BORN = { app: 'ShareResults', type: 'SharedCopy', told: 'AITold' };
 const SCOPES = ['post', 'chat', 'run'], AUDIENCES = ['me', 'project', 'people', 'everyone'];
 const MOST = { posts: 200, each: 6000, copy: 18000, people: 20, list: 60, title: 120, context: 30, sample: 500 };
-const TYPE = { handle: BORN.type, name: 'Shared Copy', cover: 'far fa-share-from-square', bio: 'A hidden link from a member to a copy they shared with Share Results. Its number is the post the copy was made from, and its value says whom it was shared with and whether it leads to the context behind it.', under: [['Views'], ['HiddenTransaction']] };
-const SPEC = { users: [{ ...TYPE }], place: [['apps', 'ShareResults', null, null], ['InputsNothing', 'ShareResults', null, null]] };
-// what it says of itself now that it is built: [handle, as it read, as it reads] (registry.reword: only where the ledger still says the first)
-const REWORD = [['ShareResults', 'Share a chat, an answer or a whole run with only you, a project, named people or everyone, with or without the context behind it. A shared copy never carries private context.',
-  'Share a chat, an answer or a whole run with only you, a project, named people or everyone, with or without the context behind it. What you share is a copy of your own: what it was made from stays as it was, and a shared copy never carries private context or words somebody else wrote for a few.']];
 
 /* ---------- what needs no ledger ---------- */
 // A post's words as they are copied: an answer without its accounting, and no line that is only a reference (what it replies to, whom it is limited to, what it leads to)
@@ -56,13 +52,10 @@ module.exports = ({ pool, q, pub, manage, ai, projects = async () => [], LIMITS 
     try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
     catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
-  let held = { at: 0, v: null };
-  async function known() {
-    if (held.v && Date.now() - held.at < 60000) return held.v;
+  const known = () => made('the sources of Share Results', async () => {
     const at = await idsOf(q, Object.values(BORN)), v = Object.fromEntries(Object.entries(BORN).map(([k, b]) => [k, N(at[b.toLowerCase()]) || 0]));
-    if (v.app && v.type) held = { at: Date.now(), v };
     return v;
-  }
+  });
   const ready = async () => { const k = await known(); if (!k.app || !k.type) throw new Say(Sx('SayShareResultsIsNotSetUpOnThisLedgerYet0pdn', "Share Results is not set up on this ledger yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   // the limits each of these posts carries: Map post -> [the users it is limited to]
@@ -182,4 +175,4 @@ module.exports = ({ pool, q, pub, manage, ai, projects = async () => [], LIMITS 
   }
   return { page, count, act, gather, known, MOST };
 };
-Object.assign(module.exports, { SPEC, REWORD, BORN, MOST, SCOPES, AUDIENCES, shownWords, fitting, copyText, valueOf, valueRead });
+Object.assign(module.exports, { BORN, MOST, SCOPES, AUDIENCES, shownWords, fitting, copyText, valueOf, valueRead });

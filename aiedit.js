@@ -25,6 +25,7 @@
 //
 // What a model sends back is information: no @handle or #hashtag in it becomes a link, and nothing it says is carried out.
 // A reference the member types into the new version before publishing is their own, as in any post.
+const { made } = require('./memory');
 const Sx = require('./say');                                   // what the server says in its own words: each text a user on the ledger
 const skill = require('./skills').reads({ RewriteANoteAsAsked: { needs: 'to do, own words, words', may: 'title', both: true } });      // what a model is told, as the ledger has it
 const { idsOf } = require('./born');
@@ -33,22 +34,6 @@ const { inert, oneLine, whole } = require('./apps/7663199');   // a text made sa
 const N = Number, POST_DROPDOWN = 11047;
 const BORN = { app: 'AIEdit' };
 const MOST = { read: 20000, say: 1000, out: 12000, hour: 30, title: 100 };
-// What can be asked with one press, as it is first written: [the handle it is born with, its name, its picture, what it says of itself]
-const OPTIONS = [
-  ['AIEditSummarize', 'Summarize', 'far fa-compress', 'A short version that keeps the main points and leaves the rest out.'],
-  ['AIEditExpand', 'Expand', 'far fa-expand', 'A longer version that explains each point of the post more fully.'],
-  ['AIEditShorten', 'Shorten', 'far fa-scissors', 'The same post in fewer words, with nothing it says left out.'],
-  ['AIEditSimplify', 'Simplify', 'far fa-child-reaching', 'The same post in plain words and short sentences.'],
-  ['AIEditFixWriting', 'Fix Writing', 'far fa-spell-check', 'Spelling, grammar and punctuation set right, with the wording otherwise left as it is.'],
-  ['AIEditFormal', 'More Formal', 'far fa-user-tie', 'The same post in a professional tone.'],
-  ['AIEditCasual', 'More Casual', 'far fa-face-smile', 'The same post in a relaxed, friendly tone.'],
-  ['AIEditBullets', 'Bullet Points', 'far fa-list-ul', 'The points of the post as a list, one point a line.'],
-  ['AIEditActionItems', 'Action Items', 'far fa-list-check', 'What the post asks somebody to do, as a list, with who and by when where it says.'],
-];
-const APP = { handle: BORN.app, name: 'AI Edit', cover: 'far fa-wand-magic-sparkles',
-  bio: 'On a post, for a member who connected an AI app: one of your models writes a new version of the post as you ask. Summarize it, expand it, or say what to do in your own words. You read the new version and change what you want, and it is published as your reply, so the post itself stays as it was.',
-  under: [[POST_DROPDOWN, null]] };
-const SPEC = { users: [{ ...APP }, ...OPTIONS.map(([handle, name, cover, bio], i) => ({ handle, name, cover, bio, under: [[BORN.app, i + 1]] }))], place: [] };
 
 /* ---------- what needs no ledger ---------- */
 // What the model is told and shown: { system, text }. The option's own words (`tell`), then the member's (`say`), or either alone
@@ -65,13 +50,10 @@ const saidLine = (appHandle, asked, by) => '@' + String(appHandle).replace(/[^A-
 
 module.exports = ({ q, ai, pub, under, log = () => {} }) => {
   const { Say } = pub;
-  let held = { at: 0, v: null };
-  async function known() {
-    if (held.v && Date.now() - held.at < 60000) return held.v;
+  const known = () => made('the sources of AI Edit', async () => {
     const at = await idsOf(q, [BORN.app]), v = { app: N(at[BORN.app.toLowerCase()]) || 0 };
-    if (v.app) held = { at: Date.now(), v };
     return v;
-  }
+  });
   const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayAIEditIsNotSetUpOnThisLedgerYet37so', "AI Edit is not set up on this ledger yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   const pressed = new Map();                                 // the new versions a member asked for this hour
@@ -123,4 +105,4 @@ module.exports = ({ q, ai, pub, under, log = () => {} }) => {
   }
   return { act, sourceOf, MOST };
 };
-Object.assign(module.exports, { SPEC, BORN, OPTIONS, MOST, askFor, versionOf, saidLine, POST_DROPDOWN });
+Object.assign(module.exports, { BORN, MOST, askFor, versionOf, saidLine, POST_DROPDOWN });

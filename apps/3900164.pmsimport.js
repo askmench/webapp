@@ -68,6 +68,7 @@
 //     done           a person tags the first post @PMSConversationDone (apps/3541686.js). An import never sets it. It keeps the tag
 //                    when it writes a first post again, and takes it away when the other side writes once more
 'use strict';
+const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const crypto = require('crypto');
@@ -156,17 +157,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   const breathe = () => rest > 0 ? new Promise(r => setTimeout(r, rest)) : null;
 
   /* ---------- the model's users, by the handles they were born with ---------- */
-  // kept for a minute once the ledger holds the whole model: these users do not move, and a run asks for them often
-  let idsKept = null;
-  async function ids() {
-    if (idsKept && Date.now() - idsKept.at < 60000) return idsKept.ids;
-    const got = await idsRead();
-    if (got.ready) idsKept = { at: Date.now(), ids: got };
-    return got;
-  }
+  const ids = () => made('the model of the connections', idsRead);
   // @Loops, found by the handle it was born with: a post that references it is a loop
-  let loopsUser = 0;
-  const loopsId = async () => loopsUser || (loopsUser = N((await idsOf(q, ['Loops'])).loops) || 0);
+  const loopsId = async () => N((await idsOf(q, ['Loops'])).loops) || 0;
   // Brought in by a loop's run (Shervin, 16 December 2026, 12:10 pm, greenlighting "Should posts your Guesty sync loop brings in
   // reply to the loop?"): a new record's first post answers the loop with a +# line, so it is traced to the loop that brought it,
   // as every post a loop's agent writes is. Written again later (`post`, the post it was), it keeps the loops it answered, as it
@@ -181,7 +174,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // the lines put in a post's head, before its body: what follows its first blank line
   const intoHead = (text, lines) => { if (!lines.length) return text; const at = text.indexOf('\n\n'); return at < 0 ? text + '\n' + lines.join('\n') : text.slice(0, at) + '\n' + lines.join('\n') + text.slice(at); };
   async function idsRead() {
-    const want = [...[...M.fieldOf.values()].map(f => f.handle), ...[...M.choiceOf.values()].map(c => c.handle), ...Object.keys(M.KINDS), ...M.OWN.map(o => o[0]), 'PMSConnections'];
+    const want = [...[...M.fieldOf.values()].map(f => f.handle), ...[...M.choiceOf.values()].map(c => c.handle), ...Object.keys(M.KINDS), ...M.OWN, 'PMSConnections'];
     const got = await idsOf(q, want), id = h => got[low(h)] || 0;
     const field = new Map([...M.fieldOf.values()].map(f => [f.key, id(f.handle)])), choice = new Map([...M.choiceOf.values()].map(c => [c.key, id(c.handle)])), kind = new Map(Object.keys(M.KINDS).map(k => [k, id(k)]));
     const lacks = [...field].filter(x => !x[1]).map(x => x[0]).concat([...choice].filter(x => !x[1]).map(x => x[0]), [...kind].filter(x => !x[1]).map(x => x[0]));
@@ -220,7 +213,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const at = await ids();
     if (!at.ready) throw new Error('The ledger does not hold the PMS model yet: ' + at.lacks.slice(0, 5).join(', '));
     const k = await keys();
-    const covers = new Map((await q(`SELECT id, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...at.kind.values()]])).map(r => [N(r.id), r.cover]));
+    const covers = new Map((await q(`SELECT id, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...at.kind.values(), ...at.choice.values()].filter(Boolean)])).map(r => [N(r.id), r.cover]));
     // what this run brings in is placed under its connection, and under nothing else (Shervin, 9 December): the connection
     // is what sits under its site, its company and its member
     const mineAll = [...new Set([conn.id, ...others, ...kin])], holders = [N(conn.id)];
@@ -343,7 +336,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       for (const name of fresh.slice(i, i + 12)) {
         if (o.byName.has(low(name))) continue;
         const handle = await freeHandle(run, spec.prefix + (camel(name) || 'Option'));
-        const [id] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\n' + spec.cover + '\n' + name.replace(/\n/g, ' ') + '\n' + ((about && about.get(low(name))) || spec.about) }]);
+        const [id] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\n' + (c.covers.get(c.at.choice.get(choiceKey)) || '') + '\n' + name.replace(/\n/g, ' ') + '\n' + ((about && about.get(low(name))) || spec.about()) }]);
         const placing = sited(c, [id]);
         await addMany(run, c.site, c.by, [link(o.field, id), ...placing]);
         o.byName.set(low(name), id); o.ids.add(id); o.mine.add(id); o.made.add(id); out.made++; c.chains += 2 + placing.length;
@@ -413,7 +406,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           out.moved++; c.chains++;
         } else if (!user) {
           const handle = await freeHandle(run, spec.prefix + (camel(d.name) || 'Field'));
-          [user] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\n' + spec.cover + '\n' + d.name + '\n' + spec.about }]);
+          [user] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\n' + (c.covers.get(cf.list) || '') + '\n' + d.name + '\n' + spec.about() }]);
           const placing = sited(c, [user]);
           await addMany(run, c.site, c.by, [link(FORM, user), link(d.type, user), ...placing]);
           cf.byName.set(low(d.name), user); cf.made.add(user); out.made++; c.chains += 3 + placing.length;
@@ -550,7 +543,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     await write(async run => {
       if (!target) {
         const handle = await freeHandle(run, spec.prefix + (camel(name) || 'Field'));
-        [target] = await addMany(run, site, conn, [{ t: USER, v: '@' + handle + '\n' + spec.cover + '\n' + name + '\n' + spec.about }]);
+        const [look] = await run(`SELECT coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [list]);
+        [target] = await addMany(run, site, conn, [{ t: USER, v: '@' + handle + '\n' + (look ? look.cover : '') + '\n' + name + '\n' + spec.about() }]);
         await addMany(run, site, conn, [link(FORM, target), link(type ? N(type.t) : M.TYPE.text, target), link(conn, target)]);
       }
       await addMany(run, site, by, [gone(N(mark.link))]);
@@ -665,7 +659,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function objects(c, born, row, pages) {
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), held = await identOf(c, born), elder = await elderOf(c, born), seen = new Set(), again = [];
     const theirs = c.adopt ? await adoptOf(c, born) : null;      // a connection that makes nothing of its own: what the PMS connections of its company hold of this kind
-    const value = '\n' + (c.covers.get(kindId) || '') + '\n' + spec.one + '\n' + spec.about;
+    const value = '\n' + (c.covers.get(kindId) || '') + '\n' + spec.one() + '\n' + spec.about();
     for (const target of Object.keys(spec.rel || {})) await identOf(c, target);
     const parted = M.partKeys(born), fieldIds = new Set(M.keysOf(born).filter(k => !parted.has(k)).map(k => c.at.field.get(k)).filter(Boolean));      // what a part of this kind writes (a listing's license) is left to that part
     const size = Math.max(1, batch);
@@ -722,7 +716,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         }
         const wrote = await write(async run => {
           const fresh = part.filter(t => !t.had && !t.same);
-          if (theirs && fresh.length) throw new Error('A connection that makes nothing of its own was about to write a new ' + spec.one);      // never: such a record is left out above
+          if (theirs && fresh.length) throw new Error('A connection that makes nothing of its own was about to write a new ' + spec.one());      // never: such a record is left out above
           const made = await addMany(run, c.site, c.by, fresh.map(() => ({ t: USER, v: '@' + opaque() + value })));
           fresh.forEach((t, n) => { t.obj = made[n]; });
           const rows = [], marks = [], before = c.placed;
@@ -945,7 +939,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // `k` is which part it is, from 1; `head` the first part's post, which a later part answers.
   function postLines(c, born, rec, s, k, body, blind, head) {
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), lines = [];
-    lines.push((oneLine(rec.title, 160) || spec.one) + (k > 1 ? ', part ' + k : ''));
+    lines.push((oneLine(rec.title, 160) || spec.one()) + (k > 1 ? ', part ' + k : ''));
     // it names its connection, and nothing else of whose it is: the connection is what sits under its site, its company and
     // its member. Limited to the connection's own user, which is what keeps it to them, and who is under that user reads it
     lines.push(';@' + c.by);
@@ -1050,7 +1044,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
             } catch (e) {
               await run('ROLLBACK TO SAVEPOINT pms_post');
               if (!(e instanceof pub.Say)) throw e;
-              row.failed++; log('[pms] a ' + spec.one + ' of connection ' + c.by + ' was not written: ' + String(e.message).slice(0, 120));
+              row.failed++; log('[pms] a ' + spec.one() + ' of connection ' + c.by + ' was not written: ' + String(e.message).slice(0, 120));
             }
           }
           return out;
@@ -1254,7 +1248,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   const saidBy = body => oneLine(((/^\[([^\]\n]{1,300})\]/.exec(body || '') || [])[1] || '').split(' · ').slice(1).join(' · '), 160);
   function threadText(c, born, rec, s, m, { first = '', prev = 0, to = [], done = false }) {
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), X = c.at.extra, lines = [];
-    lines.push(first ? oneLine(rec.title, 160) || spec.one : saidBy(m.body) || spec.one);      // a later post is titled by who wrote it and how, which its own first line says in brackets
+    lines.push(first ? oneLine(rec.title, 160) || spec.one() : saidBy(m.body) || spec.one());      // a later post is titled by who wrote it and how, which its own first line says in brackets
     lines.push(';@' + c.by);                                    // limited to the connection, which is what keeps it to them and what says where it came from
     if (first) { for (const id of new Set((spec.names || []).map(h => X[low(h)]).filter(Boolean).slice(0, 1))) lines.push('@' + id); lines.push('@' + kindId + ' ' + first); }
     lines.push('@' + c.at.field.get('MessageAt') + ' ' + m.at + '.' + m.blind);
@@ -1323,7 +1317,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           } catch (e) {
             await run('ROLLBACK TO SAVEPOINT pms_post');
             if (!(e instanceof pub.Say)) throw e;
-            row.failed++; log('[pms] a message of a ' + spec.one + ' of connection ' + c.by + ' was not written: ' + String(e.message).slice(0, 120));
+            row.failed++; log('[pms] a message of a ' + spec.one() + ' of connection ' + c.by + ' was not written: ' + String(e.message).slice(0, 120));
           }
         }
       });
@@ -1372,10 +1366,10 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         const how = await thread(c, born, row, rec, held);
         if (how === 'made') row.made++; else if (how === 'matched') row.matched++; else if (how === 'changed') row.changed++; else row.same++;
         // said once, early in a long run, so whose name the messages are being written in can be looked at while it can still be stopped
-        if (how !== 'same' && ++written === 25 && !c.few && !early) { early = true; log('[pms] the first 25 ' + spec.one + ' threads of connection ' + c.by + ' are written, ' + (row.posts || 0) + ' posts: ' + tally()); }
+        if (how !== 'same' && ++written === 25 && !c.few && !early) { early = true; log('[pms] the first 25 ' + spec.one() + ' threads of connection ' + c.by + ' are written, ' + (row.posts || 0) + ' posts: ' + tally()); }
       }
     }
-    if (told('in') + told('team') + told('own') + told('lost')) log('[pms] ' + spec.one + ' messages written for connection ' + c.by + ': ' + tally());
+    if (told('in') + told('team') + told('own') + told('lost')) log('[pms] ' + spec.one() + ' messages written for connection ' + c.by + ': ' + tally());
     // the ones the ledger holds that the service no longer gave: counted by their first post
     if (!c.few && !spec.arrives) {
       const all = await postsOf(c, born), parts = new Set((await q(`SELECT x.post_in FROM mench.links x WHERE x.user_in = $1 AND x.type = $2 AND x.post_in = ANY($3::bigint[]) AND x.user_out IS NULL AND x.post_out IS NULL`, [c.at.field.get('PartNumber') || 0, MENTION, [...all.values()].map(h => h.post)])).map(r => N(r.post_in)));

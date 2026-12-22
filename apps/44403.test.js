@@ -54,7 +54,3 @@ test('a ledger that does not hold the menu yet keeps nothing and breaks nothing'
   assert.strictEqual(await at.who(me), '');
   assert.deepStrictEqual(await at.choose(site, me, 'me'), { ok: true, chains: 0 });
 });
-
-test('both kinds are hidden: who a member writes for is theirs to know', () => {
-  for (const h of ['NewNoteWho', 'NewNoteForTeam']) for (const under of ['Follows', 'HiddenTransaction']) assert.ok(make.SPEC.place.some(p => p[0] === under && p[1] === h), h + ' is not under @' + under);
-});

@@ -20,6 +20,7 @@
 // names the member who asked with an "Admin User" link, so they can read what was answered for them. The key is used
 // for nothing else, is never sent to a browser, and is never logged.
 'use strict';
+const { made } = require('./memory');
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const { BORN, idsOf } = require('./born');                      // users this file knows by name are found by the handles they were born with
@@ -55,7 +56,7 @@ const ASKED = 'asked, with their own key';                  // what the line tha
 const ASKED_SHARED = 'asked, with a shared key', PAID = 'paid, with a key they share', BILLED = 'is billed for this answer';
 const PAYS = [ASKED, PAID], ASKS = [ASKED, ASKED_SHARED];
 const MAKES = { allphotoagents: 'image', allvideoagents: 'video' };      // the two agents that make instead of answering (Shervin, 9 December), by the handles they were born with
-const AI_APPS = 3467924, SINGLE = harness.SINGLE, ALL = 3467947, EVERY = 'allmodels', FOLLOW = 3453406, MENTION_KIND = 'mentions', INCLUDE = 4230, USER = 12274, VOID = 44395, N = Number;
+const AI_APPS = 3467924, SINGLE = 33331, ALL = 3467947, EVERY = 'allmodels', FOLLOW = 3453406, MENTION_KIND = 'mentions', INCLUDE = 4230, USER = 12274, VOID = 44395, N = Number;
 // the kinds of link an AI may write in its answer, by their ids on the ledger: Mention, Repost (leads to), Public Reply,
 // Community Notes. Restrictions, automations and reports are for members to write, not for an answer.
 const AI_LINKS = [31835, 4228, 31834, 42337];
@@ -717,10 +718,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   const manySays = () => Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later");
 
   // The AI apps the ledger gives an address: app id → the address under @AIEndpoint, or '' where the app is placed under
-  // @AIEndpointOwn and each member gives their own. Read at most once a minute.
-  let ends = { at: 0, by: new Map() };
-  async function endpoints() {
-    if (Date.now() - ends.at < 60000) return ends.by;
+  // @AIEndpointOwn and each member gives their own.
+  const endpoints = () => made('the addresses of the AI apps', async () => {
     const B = harness.BORN, at = await idsOf(q, [B.endpoint, B.endpointOwn]), by = new Map(), ids = Object.values(at);
     if (ids.length) for (const r of await q(`SELECT user_in, user_out, value FROM mench.links WHERE user_in = ANY($1::bigint[]) AND type = ANY($2) AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [ids, PLACED])) {
       const app = N(r.user_out);
@@ -728,41 +727,28 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       const address = outbound.endpoint(String(r.value || '').split('\n')[0]);
       if (address) by.set(app, address);
     }
-    ends = { at: Date.now(), by };
     return by;
-  }
+  });
   // The AI apps whose makers answer in batches (@Batch): app id → the share of its list price a batch costs, read from
-  // the value of the link that places the app under @Batch ("50%"). Read at most once a minute.
-  let batches = { at: 0, by: new Map() };
-  // The code sandbox (Shervin, 10 December): the apps placed under @CodeSandbox on the ledger whose service here knows how to
-  // ask for its maker's sandbox. Read at most once a minute.
-  let boxes = { at: 0, by: new Set() };
-  async function sandboxOf() {
-    if (Date.now() - boxes.at < 60000) return boxes.by;
-    const id = (await idsOf(q, [harness.BORN.sandbox]))[harness.BORN.sandbox], by = new Set();
-    if (id) for (const r of await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = ANY($2) AND post_in IS NULL AND post_out IS NULL`, [id, PLACED])) by.add(N(r.user_out));
-    boxes = { at: Date.now(), by };
-    return by;
-  }
-  async function batchOf() {
-    if (Date.now() - batches.at < 60000) return batches.by;
+  // the value of the link that places the app under @Batch ("50%").
+  const batchOf = () => made('the batches of the AI apps', async () => {
     const id = (await idsOf(q, [harness.BORN.batch]))[harness.BORN.batch], by = new Map();
     if (id) for (const r of await q(`SELECT user_out, value FROM mench.links WHERE user_in = $1 AND type = ANY($2) AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [id, PLACED])) {
       const m = /^\s*(\d{1,3}(?:\.\d+)?)\s*%/.exec(String(r.value || '')), share = m ? N(m[1]) / 100 : NaN;
       if (share > 0 && share <= 1) by.set(N(r.user_out), share);
     }
-    batches = { at: Date.now(), by };
     return by;
-  }
+  });
+  // The code sandbox (Shervin, 10 December): the apps placed under @CodeSandbox on the ledger whose service here knows how to
+  // ask for its maker's sandbox.
+  const sandboxOf = () => made('the code sandboxes', async () => {
+    const id = (await idsOf(q, [harness.BORN.sandbox]))[harness.BORN.sandbox], by = new Set();
+    if (id) for (const r of await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = ANY($2) AND post_in IS NULL AND post_out IS NULL`, [id, PLACED])) by.add(N(r.user_out));
+    return by;
+  });
   // The list of AI commands (harness.js; Shervin, 13 December 2026): the user @AIApps holds that was born @AICommands. The
-  // users under it are what a post references beside its AI apps to change how they answer. Found by its birth, kept
-  // once found, and looked for again half a minute after it was not there (a ledger this start has not written yet).
-  const commandsAt = { at: 0, id: 0 };
-  async function commandsId() {
-    if (commandsAt.id || Date.now() - commandsAt.at < 30000) return commandsAt.id;
-    commandsAt.at = Date.now(); commandsAt.id = N((await idsOf(q, [harness.BORN.commands]))[harness.BORN.commands]) || 0;
-    return commandsAt.id;
-  }
+  // users under it are what a post references beside its AI apps to change how they answer. Found by its birth.
+  const commandsId = async () => N((await idsOf(q, [harness.BORN.commands]))[harness.BORN.commands]) || 0;
   // The AI apps as the ledger lists them, in its order, with whether this code can speak to each. After them, the AI
   // commands in their own order (`command`): a command is no app, and what each does is known by the handle it was born
   // with, as it was while they stood among the apps. The list of commands itself is neither, and is left out. A user
@@ -775,17 +761,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // Default AI answers.
   // `of`: the list of which one holds at a time, that the ledger places the command under (@AIAnswerLength): of two of them
   // in a note, the one written last
-  const oneOf = { at: 0, by: new Map() };
   async function listsOfOne(ids) {
-    if (Date.now() - oneOf.at < 60000 && ids.every(id => oneOf.by.has(id))) return oneOf.by;
     const by = new Map(ids.map(id => [id, 0])), effort = (await idsOf(q, ['aireasoningeffort'])).aireasoningeffort || 0;
     for (const r of ids.length ? await q(`SELECT l.user_out AS id, min(l.user_in) AS list FROM mench.links l JOIN mench.links s ON s.user_in = $3 AND s.user_out = l.user_in AND s.type = $2 AND s.post_in IS NULL AND s.post_out IS NULL
         WHERE l.user_out = ANY($1::bigint[]) AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL GROUP BY 1`, [ids, INCLUDE, SINGLE]) : []) by.set(N(r.id), N(r.list));
     for (const [born, id] of Object.entries(await idsOf(q, Object.keys(harness.TWINS)))) if (effort && by.has(N(id))) by.set(N(id), N(effort));      // Deep Thinking and Quick Answer are two of the efforts, by an older name (TWINS)
-    oneOf.at = Date.now(); oneOf.by = by;
     return by;
   }
-  async function apps() {
+  const apps = async () => (await made('the AI apps', appsRead)).map(a => ({ ...a }));
+  async function appsRead() {
     const named = await endpoints(), given = u => named.has(N(u.id)) ? (named.get(N(u.id)) ? compatible(u.name || u.handle, named.get(N(u.id))) : ownAddress(u.name || u.handle)) : null;
     const list = await commandsId(), seen = new Set();
     const rows = (await q(`SELECT u.id, u.handle, ${BORN('u')} AS born, u.name, u.cover, u.bio, (l.user_in = $3) AS command FROM mench.links l JOIN mench.users u ON u.id = l.user_out
@@ -797,7 +781,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // The versions of an app, as the ledger lists them: the users under its list of versions (the user under the app whose
   // handle ends in "Versions"), in the list's order, newest first. Each answers as one model: the model id is the value of
   // the link that lists it, or, for a version written as a model first answered, its name.
-  async function versions(app) {
+  const versions = async app => (await made('the versions of ' + app.id, () => versionsRead(app))).map(v => ({ ...v }));
+  async function versionsRead(app) {
     return (await q(`SELECT u.id, u.handle, u.name, u.cover, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out
       JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $2 AND lu.post_in IS NULL AND lu.post_out IS NULL JOIN mench.users u ON u.id = lu.user_out
       WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lv.id, ${ledgerOrder.UNDER('lu')}`, [app.id, INCLUDE]))
@@ -1111,31 +1096,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return { ok: true, app: app.handle, connected: false, connection: h.handle };
   }
 
-  // The keys kept on a Follow of an AI app until 10 December, made into connections: for each member's Follow that keeps
-  // one, a connection named after the app ("ChatGPT key"), written as that member on the site the follow was made on,
-  // with the first key it kept (the one that answered) and its model; then the follow is written again, plain, so they
-  // still follow the app. Done at a start, and again a few minutes later for what the server it replaced wrote meanwhile.
-  async function moveKeys() {
-    const a = await at(), all = (await apps()).filter(x => x.service);
-    if (!a.pmsconnections || !a.aiapikey || !all.length) return { moved: 0, dropped: 0 };
-    const rows = await q(`SELECT l.id, l.user_in AS app, l.user_out AS member, l.value, (SELECT c.domain FROM mench.chains c WHERE c.id = l.id) AS site FROM mench.links l
-      WHERE l.type = $1 AND l.user_in = ANY($2::bigint[]) AND l.post_in IS NULL AND l.post_out IS NULL AND l.value LIKE '{%' ORDER BY l.id`, [FOLLOW, all.map(x => x.id)]);
-    let moved = 0, dropped = 0;
-    for (const r of rows) {
-      const list = connsOf(r.value), app = all.find(x => x.id === N(r.app)), me = { id: N(r.member) }, site = { id: N(r.site) };
-      if (!list.length || !app || !site.id) continue;
-      try {
-        await write(async run => {
-          const [still] = await run(`SELECT id FROM mench.links WHERE id = $1`, [N(r.id)]); if (!still) return;      // moved by another server meanwhile
-          if (!(await connections(run, me)).some(x => x.app === app.id)) { await makeConnection(run, site, me.id, a, app, app.name + ' key', list[0].k, list[0].m); moved++; dropped += list.length - 1; }
-          await add(run, site, me.id, VOID, { voids: N(r.id) });
-          await add(run, site, me.id, FOLLOW, { user_in: app.id, user_out: me.id });
-        });
-      } catch (e) { log('[ai] the key on follow ' + r.id + ' was not made a connection: ' + String(e && e.message).slice(0, 160)); }
-    }
-    if (moved || dropped) log('[ai] keys kept on follows made into connections: ' + moved + (dropped ? '; ' + dropped + ' more keys on the same follows were not kept (one connection to each AI app)' : ''));
-    return { moved, dropped };
-  }
 
   // The same model, whoever serves it: its id without the maker's name in front or a route's ending, dots and dashes
   // read alike ("meta/muse-ember-1.1:free" and "muse-ember-1.1" are one model).
@@ -1241,33 +1201,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (out.length) log('[ai] ' + out.length + ' models wear the icon of their AI app, written as member ' + me.id + ': ' + [...new Set(out.map(x => x.app))].map(a => '@' + a + ' ' + out.filter(x => x.app === a).length).join(', '));
     return out;
   }
-  async function oneUserEach(site, me) {
-    const all = (await apps()).filter(a => a.service), theirs = [], done = [];
-    for (const a of all.filter(x => !x.service.open)) theirs.push(...await versions(a));
-    for (const r of all.filter(x => x.service.open)) {
-      const rows = await q(`SELECT lu.id AS link, u.id, u.handle, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out
-          JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $2 AND lu.post_in IS NULL AND lu.post_out IS NULL JOIN mench.users u ON u.id = lu.user_out
-        WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lu.id`, [r.id, INCLUDE]);
-      for (const d of rows) {
-        const t = twinAmong(theirs.filter(v => v.id !== N(d.id)), d.model); if (!t) continue;
-        await write(run => run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, d.link]));
-        await routeFollows(site, r, t.id, d.model);
-        done.push({ route: r.handle, was: d.handle, model: String(d.model), now: t.handle });
-      }
-      // and the ones taken off the route's list before the route followed anything (by hand, or taken up as their maker's
-      // version): the ledger still says under which id the route listed each, and the route follows the maker's user
-      const [list] = await q(`SELECT v.id FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lv.id LIMIT 1`, [r.id, INCLUDE]);
-      const were = list ? await q(`SELECT DISTINCT ON (c.user_out) c.user_out AS id, u.handle, coalesce(nullif(c.value, ''), u.name) AS model FROM mench.chains c JOIN mench.users u ON u.id = c.user_out
-        WHERE c.type = $2 AND c.user_in = $1 AND c.post_in IS NULL AND c.post_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id) ORDER BY c.user_out, c.id DESC`, [list.id, INCLUDE]) : [];
-      for (const d of were) {
-        if (!/\//.test(String(d.model))) continue;                // only an id of the route's own shape ("maker/model"): a name tells nothing of which model it was
-        const t = theirs.find(v => v.id === N(d.id)) || twinAmong(theirs, d.model); if (!t) continue;
-        if (await routeFollows(site, r, t.id, d.model)) done.push({ route: r.handle, was: d.handle, model: String(d.model), now: t.handle, off: true });
-      }
-    }
-    if (done.length) log('[ai] one model, one user: ' + done.map(x => '@' + x.was + ' (' + x.model + ') ' + (x.off ? 'was' : 'is') + ' off the list of @' + x.route + ', which follows @' + x.now + (x.off ? ' now' : ' instead')).join('; '));
-    return done;
-  }
   // The models among these users: each listed under an AI app's list of versions (@ClaudeOpus55 under Claude's). A post, a
   // loop among them, that references one is answered as that model (answers, below), so a loop says it asks it (Shervin,
   // 14 December 2026, 2:18 am: "the agent that's referenced in the loop")
@@ -1276,18 +1209,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (!want.length) return [];
     return q(`SELECT DISTINCT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links lu JOIN mench.users u ON u.id = lu.user_out JOIN mench.users v ON v.id = lu.user_in
       WHERE lu.type = $2 AND lu.user_out = ANY($1::bigint[]) AND ${BORN('v')} LIKE '%versions' AND lu.post_in IS NULL AND lu.post_out IS NULL`, [want, INCLUDE]);
-  }
-  // Shortcuts the ledger lists as models (Shervin, 13 December 2026, 11:56 pm: "It should not be mapped as such, and it
-  // should be removed"): every link that places one under an app's list of versions, pictures or video is voided, as `me`
-  // (Shervin, at each start). The user stays where it wrote answers; it is no longer a model of any app. Returns the handles.
-  async function unmapGeneric(site, me) {
-    const rows = await q(`SELECT lu.id, u.handle, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lu JOIN mench.users v ON v.id = lu.user_in JOIN mench.users u ON u.id = lu.user_out
-      WHERE lu.type = $1 AND lu.post_in IS NULL AND lu.post_out IS NULL AND (${BORN('v')} LIKE '%versions' OR ${BORN('v')} LIKE '%imagemodels' OR ${BORN('v')} LIKE '%videomodels')`, [INCLUDE]);
-    const gone = rows.filter(r => OFF(r.model) || GENERIC(r.handle.replace(/([a-z])([A-Z])/g, '$1-$2')));
-    if (!gone.length) return [];
-    await write(async run => { for (const r of gone) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, r.id]); });
-    log('[ai] shortcuts and shut-down models taken off the lists of models, as member ' + me.id + ': ' + gone.map(r => '@' + r.handle + ' (' + r.model + ')').join(', '));
-    return gone.map(r => r.handle);
   }
   // What a model is called on the ledger: by this app's own list, or by its maker's where this app is a route to it
   const titleOf = async (app, model) => { const v = (await versions(app).catch(() => [])).find(x => x.model === model) || await twinOf(app, model).catch(() => null); return (v && v.name) || model; };
@@ -1535,55 +1456,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // do not write: GPT-Live 1.1, OpenAI's voice model, first for @ChatGPT, and Gemini 3.5 Transcribe. While one of them is still
   // first, its list is set as a run places them now; until 13 December only, so an order Shervin gives the list later stays.
   const FIRST_RUN = ['Gemini4Neon', 'Gemini37Flash', 'Gemini35Flash', 'MuseEmber11', 'MuseEmber10'];
-  async function repairFirstRun(site, me) {
-    if (Date.now() > Date.parse('2026-12-13T00:00:00Z')) return [];
-    const out = [];
-    for (const app of (await apps()).filter(a => a.service && typeof a.service.mute === 'function')) {
-      const list = await listOf(app, 'chat'); if (!list) continue;
-      const vs = await versions(app), first = vs[0];
-      const lead = !!first && FIRST_RUN.some(x => x.toLowerCase() === String(first.handle).toLowerCase()), mute = vs.some(v => app.service.mute(v.model));
-      if (!lead && !mute) continue;
-      const r = await settle(site, me, app, 'chat', list, { again: lead ? FIRST_RUN : [] });
-      out.push({ app: app.handle, ...r });
-      log('[ai] the first run of New Models, set right for @' + app.handle + ': first now @' + (r.lead ? r.lead.handle : '-') + (r.moved.length ? '; placed again ' + r.moved.map(m => '@' + m.handle + ' (' + m.place + ')').join(', ') : '') + (r.gone.length ? '; taken off ' + r.gone.map(g => '@' + g.handle).join(', ') : ''));
-    }
-    return out;
-  }
 
   // Once (10 December 2026): until that day a new picture or video model was put at the end of its list, so GPT Image 2.6 stood
   // below 2.5 and pictures were still made with the older one, and a Google picture model was only known by "image" in its id,
   // so Nano Banana 3 (gemini-nano-banana-3) was never seen. The 2.6 models are placed again as a run places them now, and where
   // @GeminiAI lists no model of the new naming yet the services are asked once more. Until 13 December only.
   const LAST_PLACED = ['GPTImage26Sunburst', 'GPTImage26Flare'];
-  async function catchUp(site, me) {
-    if (Date.now() > Date.parse('2026-12-13T00:00:00Z')) return null;
-    let ask = false; const low = h => String(h).toLowerCase();
-    for (const app of (await apps()).filter(a => a.service && typeof a.service.catalog === 'function')) {
-      const list = await listOf(app, 'image'); if (!list) continue;
-      const ms = await mediaOf(app, 'image'), late = ms.slice(1).filter(v => LAST_PLACED.some(h => low(h) === low(v.handle)));
-      if (late.length && ms[0] && late.some(v => lineOf(v.model) === lineOf(ms[0].model) && cmpVer(verOf(v.model), verOf(ms[0].model)) > 0)) {
-        const r = await settle(site, me, app, 'image', list, { again: late.map(v => v.handle) });
-        log('[ai] picture models of @' + app.handle + ' placed again: first now @' + (r.lead ? r.lead.handle : '-') + (r.moved.length ? '; ' + r.moved.map(m => '@' + m.handle + ' (' + m.place + ')').join(', ') : ''));
-      }
-      if (app.service.who === 'Google' && ms.length && !ms.some(v => /banana/.test(v.model))) ask = true;
-    }
-    return ask ? discover(site, me) : null;
-  }
 
-  // Once (10 December 2026): an idea of an answer could reply to the post its lead answers, so that post listed the answer
-  // twice (#LearnMenchPlatform). Each such reply is taken back, as `me`: the idea stays, led on to by its lead. Until 13 December.
-  async function strayReplies(site, me) {
-    if (Date.now() > Date.parse('2026-12-13T00:00:00Z')) return 0;
-    const rows = await q(`SELECT r.id, i.hashtag AS idea, qn.hashtag AS asked FROM mench.links r
-        JOIN mench.links n ON n.post_out = r.post_in AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL
-        JOIN mench.links lr ON lr.post_in = n.post_in AND lr.post_out = r.post_out AND lr.type = $1 AND lr.user_in IS NULL AND lr.user_out IS NULL AND lr.id <> r.id
-        JOIN mench.posts i ON i.id = r.post_in JOIN mench.posts l ON l.id = n.post_in JOIN mench.posts qn ON qn.id = r.post_out
-      WHERE r.type = $1 AND r.user_in IS NULL AND r.user_out IS NULL AND i.creator = l.creator AND l.body LIKE $3 AND i.body LIKE $3 ORDER BY r.id`, [REPLY, NEXT, '%' + ASKED + '%']);
-    if (!rows.length) return 0;
-    await write(async run => { for (const r of rows) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, r.id]); });
-    log('[ai] ' + rows.length + ' replies an idea of an answer made to the post its lead answers were taken back: ' + rows.map(r => '#' + r.idea + ' to #' + r.asked).join(', ').slice(0, 1500));
-    return rows.length;
-  }
 
   // How the ledger writes each kind of link, read from its own type tree: the mark ("+#"), the name, the line about it.
   async function marks() {
@@ -1921,14 +1800,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // with the rest of its line), and every later reply that gives two or more of those things a place: a column each,
   // the newest of each writer, a person's as much as a model's. Only the replies this reader may open. Null where the
   // post has no list.
-  // the two users a ranking is read by, found by the handles they were born with: kept once found, and looked for again a
-  // minute later where the ledger does not hold them yet (a page asks for this with every post it opens)
-  let rankAt = { at: 0, ids: null };
+  // the two users a ranking is read by, found by the handles they were born with
   async function rankIds() {
-    if (rankAt.ids || Date.now() - rankAt.at < 60000) return rankAt.ids;
     const at = await idsOf(q, [harness.BORN.things, harness.BORN.rank]);
-    rankAt = { at: Date.now(), ids: at[harness.BORN.things] && at[harness.BORN.rank] ? { things: at[harness.BORN.things], rank: at[harness.BORN.rank] } : null };
-    return rankAt.ids;
+    return at[harness.BORN.things] && at[harness.BORN.rank] ? { things: at[harness.BORN.things], rank: at[harness.BORN.rank] } : null;
   }
   async function rankingOf(me, postId) {
     const ids = await rankIds();
@@ -2655,7 +2530,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   async function harnessOf(me, note) {
     const B = harness.BORN, at = await idsOf(q, [...harness.CHOSEN, ...Object.keys(harness.TWINS), B.lead]), ids = Object.values(at).filter(id => id !== at[B.lead]);
     // the AI app chosen to go first in a ranking (@AIOrchestrator): this user is placed under one of the field's choices (the
-    // newest, should there be two), and that choice is placed under its AI app (harness.leadOptions)
+    // newest, should there be two), and that choice is placed under its AI app (server.js, leadChoices)
     const [lead] = at[B.lead] ? await q(`SELECT a.user_in AS app FROM mench.links l JOIN mench.links o ON o.user_in = $2 AND o.user_out = l.user_in AND o.type = ANY($3) AND o.post_in IS NULL AND o.post_out IS NULL
         JOIN mench.links a ON a.user_out = l.user_in AND a.user_in = ANY($4::bigint[]) AND a.type = ANY($3) AND a.post_in IS NULL AND a.post_out IS NULL
       WHERE l.user_out = $1 AND l.type = ANY($3) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 1`, [me.id, at[B.lead], PLACED, (await apps()).filter(x => x.service).map(x => x.id)]) : [];
@@ -2697,7 +2572,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     for (const b of borns) { const r = rows.find(x => N(x.id) === at[b]); out[b] = r ? (r.name || r.handle) : ''; }
     return out;
   }
-  const POLICY = { balanced: harness.BORN.balanced, lowest: harness.BORN.lowest, best: harness.BORN.best, picks: harness.BORN.picks }, HARNESS = harness.PROFILE.handle.toLowerCase();
+  const POLICY = { balanced: harness.BORN.balanced, lowest: harness.BORN.lowest, best: harness.BORN.best, picks: harness.BORN.picks };
   const spentSays = async b => harness.spentSays(b, (await titles(['aiusage'])).aiusage);      // the budget is raised on AI Settings (15 December), by the name the ledger gives it
   // Where a member's budgets stand: { caps, spent, which, share, state }. state: none (no budget set), ok, near (four
   // fifths of one spent) or spent; `which` is the budget nearest its end, day or month.
@@ -2780,7 +2655,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // what a member is shown of their budgets and choices (AI Usage): never a key
   async function budget(me) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const set = await harnessOf(me), f = await fields(), b = await budgetOf(me, f, set, true), at = await idsOf(q, [harness.PROFILE.handle, harness.BORN.auto, harness.BORN.guard]);
+    const set = await harnessOf(me), f = await fields(), b = await budgetOf(me, f, set, true), at = await idsOf(q, [harness.BORN.profile, harness.BORN.auto, harness.BORN.guard]);
     const named = async id => id ? (await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [id]))[0] || null : null;
     // the member's guardrails (guard.js), as AI Usage says them: which masks are on by the names the ledger gives them, and how many words each list holds (never the words)
     const gs = await guard.of(me).catch(() => null), gu = gs ? gs.users : {};
@@ -2798,7 +2673,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return { ok: true, policy: set.policy, fallback: set.fallback, over: set.over, caps: b.caps, spent: { day: Math.round(b.spent.day * 1e6) / 1e6, week: Math.round((b.spent.week || 0) * 1e6) / 1e6, month: Math.round(b.spent.month * 1e6) / 1e6 }, state: b.state, which: b.which,
       limits: { apps: said(appIds, lim.apps, each.apps), models: said(modelIds, lim.models, each.models), app: await type(T[harness.BORN.appBudget]), model: await type(T[harness.BORN.modelBudget]) },
       alerts: set.alerts,
-      profile: await named(at[harness.PROFILE.handle.toLowerCase()]), auto: await named(at[harness.BORN.auto]),
+      profile: await named(at[harness.BORN.profile]), auto: await named(at[harness.BORN.auto]),
       fields: { day: f.dayCap ? { handle: f.dayCap.handle } : null, week: f.weekCap ? { handle: f.weekCap.handle } : null, month: f.monthCap ? { handle: f.monthCap.handle } : null },
       answer: set.answer, loopEvery: set.loopEvery, rules,
       features: await features.shown(me).catch(e => { log('[ai] the AI features of member ' + me.id + ' could not be read: ' + String(e && e.message || e).slice(0, 160)); return null; }),      // AI Features (apps/3895805.js)
@@ -4249,7 +4124,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     await answer(site, me, p, app, { key: h.key, model: run.model, conn: h.conn }, { m, keep, via: { batch: share, got: { text: got.text, used: got.used }, since: run.since, mark: run.mark || '', code: await namesBox(p.id).catch(() => false) } });      // a post that asked for the sandbox: its batched answer says it ran no code
     return 'answered';
   }
-  const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; commandsAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
   return { tagDraft, tagger, previewDraft, leaveOut: (site, me, post, list) => previewWrites.leaveOut(site, me, post, list), hub, agents, threadList, threadShown, threadSave, defaultOf: me => features.defaultOf(me), readAs, chainUp,
     // What Mench would tell a model for these words, with no post behind them (apps/7694841.js): gathered as for an answer everyone
     // reads, or (alone) one only its member reads; what their guardrails never tell is left out, and `mask` is what they mask
@@ -4258,7 +4132,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     connectionsFor: me => connectionsLine({ me, outside: true }),      // the connections line as an app outside Mench is given it (apps/7694841.js)
     answeredFor: async (me, ids) => new Set(ids.length ? (await q(`SELECT DISTINCT k.post_in FROM mench.links k WHERE k.post_in = ANY($1::bigint[]) AND k.user_in = $2 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($3)`, [ids, me.id, ASKS])).map(r => N(r.post_in)) : []),      // which of these posts are answers an AI wrote for this member (apps/7694844.js)
     resolveModel: async (me, typed) => features.resolve(me, typed ? await features.choiceId(me, typed) : 0), modelChoices: me => features.choices(me),      // who answers for a member: the app or version they name, else their Default AI (apps/7694817.js)
-    hiddenCounts, offRecordAmong, contextKinds, setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, unmapGeneric, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+    hiddenCounts, offRecordAmong, contextKinds, setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

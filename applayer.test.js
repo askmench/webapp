@@ -65,15 +65,8 @@ const tick = ms => new Promise(done => setTimeout(done, ms));
       connect: (cb) => cb ? cb(null, client) : Promise.resolve(client) };
     return { pool, sent, client };
   };
-  await test('nothing is stamped until the ledger takes it', async () => {
-    L.ready(false);
-    const { pool, sent } = fakePool(); L.track(pool);
-    await L.as(5, () => pool.query('SELECT mench.append($1, $2, $3)', [1, 2, 3]));
-    assert.strictEqual(sent[0][1], 'SELECT mench.append($1, $2, $3)');
-    assert.strictEqual(L.isReady(), false);
-  });
   await test('once it does, what a pool sends and what its connections send name the app in hand', async () => {
-    L.ready(true);
+   
     const { pool, sent, client } = fakePool(); L.track(pool);
     await pool.query('SELECT mench.append($1, $2, $3)', [1, 2, 3]);                                   // no app in hand
     await L.as(5, async () => {
@@ -90,14 +83,13 @@ const tick = ms => new Promise(done => setTimeout(done, ms));
     assert.deepStrictEqual(sent.map(x => x[1]), ['SELECT mench.append($1, $2, $3)', 'SELECT mench.append_via(5, $1, $2, $3)', 'SELECT mench.append_via(5, $1, $2, $3, p_voids => $4)',
       'BEGIN', 'SELECT mench.append_via(5, $1, $2, $3, p_value => $4) AS id', 'COMMIT', 'SELECT mench.append_via(5, $1, $2, $3)', 'SELECT 1', 'SELECT mench.append_via(6, $1, $2, $3)']);
     assert.deepStrictEqual(sent[4][2], [1, 2, 3, 'x'], 'what a statement is sent with is not touched');
-    L.ready(false);
+
   });
 
   // the ledger's apps: @apps (10) lists Home, Listings, the app born ListingChannels and called Channels today, and the one born Channels and called Ratings
   const rows = [{ id: 10, handle: 'apps', name: 'Apps', born: 'apps' }, { id: 11, handle: 'Home', name: 'Home', born: 'home' }, { id: 12, handle: 'Listings', name: 'Listings', born: 'listings' },
     { id: 13, handle: 'Channels', name: 'Channels', born: 'listingchannels' }, { id: 14, handle: 'Ratings', name: 'Ratings', born: 'channels' }, { id: 15, handle: 'Post', name: 'Post', born: 'post' }, { id: 16, handle: 'Profile', name: 'Profile', born: 'profile' }];
-  let asked = 0, pulse = 'a';
-  const dir = L.directory({ q: async () => { asked++; return rows; }, home: 10, include: 4230, key: async () => pulse });
+  const dir = L.directory({ q: async () => rows, home: 10, include: 4230 });
   await test('an app is found by the handle it was born with, the one it has today, or its id; anything else is no app', async () => {
     assert.strictEqual(await dir.find('Listings'), 12);
     assert.strictEqual(await dir.find('@listings'), 12);
@@ -108,8 +100,6 @@ const tick = ms => new Promise(done => setTimeout(done, ms));
     assert.strictEqual(await dir.find('channels', true), 13, 'an address names it by the handle it has today');
     assert.strictEqual(await dir.find('14'), 14);
     for (const no of ['', null, undefined, 'Shervin', '999', '12; x', 'listings/1']) assert.strictEqual(await dir.find(no), 0);
-    assert.strictEqual(asked, 1, 'read once while the ledger stands still');
-    pulse = 'b'; await dir.find('Home'); assert.strictEqual(asked, 2, 'and again when it has moved');
   });
   await test('the app of a request: what its page says, or else the page it came from', async () => {
     const req = (app, referer) => ({ headers: { ...(app === undefined ? {} : { 'x-mench-app': app }), ...(referer ? { referer } : {}) } });
@@ -125,14 +115,9 @@ const tick = ms => new Promise(done => setTimeout(done, ms));
     assert.strictEqual(await dir.ofRequest(req(undefined, undefined)), 0);
     assert.strictEqual(await dir.ofRequest(req('', undefined)), 0);
   });
-  await test('a ledger that does not answer leaves the directory as it was read', async () => {
-    const d = L.directory({ q: async () => { if (pulse === 'down') throw new Error('no'); return rows; }, home: 10, include: 4230, key: async () => pulse });
-    pulse = 'c'; assert.strictEqual(await d.find('Home'), 11);
-    pulse = 'down'; assert.strictEqual(await d.find('Home'), 11);
-  });
   await test('work run as no app, inside an app\'s work, leaves its statements as written (the migration defines mench.append itself)', async () => {
     const sent = [], pool = { query: async t => { sent.push(typeof t === 'string' ? t : t.text); return { rows: [] }; }, connect: async () => ({ query: async t => { sent.push(t); return { rows: [] }; }, release() {} }) };
-    L.track(pool); L.ready(true);
+    L.track(pool);
     const define = 'CREATE OR REPLACE FUNCTION mench.append(p_domain bigint) RETURNS bigint';
     await L.as(77, async () => {
       await L.as(0, async () => { await pool.query(define); const c = await pool.connect(); await c.query(define); assert.strictEqual(L.now(), 0); });
@@ -140,6 +125,11 @@ const tick = ms => new Promise(done => setTimeout(done, ms));
       await pool.query('SELECT mench.append(1, 2, 3)');
     });
     assert.deepStrictEqual(sent, [define, define, 'SELECT mench.append_via(77, 1, 2, 3)']);
+  });
+  await test('every statement that writes is told, through the pool or a connection taken from it; a reading is not', async () => {
+    let told = 0; const pool = { query: async () => ({ rows: [] }), connect: async () => ({ query: async () => ({ rows: [] }), release() {} }) };
+    L.track(pool, () => told++); await pool.query('SELECT 1'); await pool.query({ text: '  WITH x AS (SELECT 1) SELECT 1' }); assert.strictEqual(told, 0);
+    await pool.query('SELECT mench.append(1, 2, 3)'); const c = await pool.connect(); await c.query('BEGIN'); await c.query('SELECT 1'); await c.query('COMMIT'); assert.strictEqual(told, 3);
   });
 
   console.log(process.exitCode ? 'applayer: some tests FAILED' : 'applayer: ' + passed + ' tests passed');

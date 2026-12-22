@@ -26,6 +26,7 @@
 // What a model sends back is information: no @handle or #hashtag in it becomes a link, and nothing it says is carried out.
 //
 // Not built: a piece does not yet reference the users it is about (the entities), and none is made for it.
+const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const skill = require('../skills').reads({ DistillWhatIsWorthKeeping: { needs: 'words', may: 'most pieces, title', holds: ['"pieces"', '"k"', '"t"', '"f"', '"d"', '"q"'], both: true } });      // what a model is told, as the ledger has it
 const { idsOf } = require('../born');
@@ -35,11 +36,6 @@ const N = Number, NEXT = 4228, MENTION = 31835, VOID = 44395, REPLIES = [31834, 
 const BORN = { app: 'Distill', type: 'Distilled', memory: 'AIMemory', todo: 'todo' };
 const KINDS = { f: 'fact', d: 'decision', t: 'task', q: 'question' };
 const MOST = { pieces: 40, piece: 400, read: 60000, each: 4000, posts: 300, title: 100, paste: 40000, hour: 20, list: 60, address: 300 };
-const TYPE = { handle: BORN.type, name: 'Distilled', cover: 'far fa-filter', bio: 'A hidden link from a member to a distillation of theirs: what one of their models read for them and broke into facts, decisions, tasks and open questions. Its value says what was read and what kind each piece is.', under: [['Views'], ['HiddenTransaction']] };
-const SPEC = { users: [{ ...TYPE }], place: [['apps', 'Distill', null, null], ['InputsNothing', 'Distill', null, null], ['RequireMemberApps', 'Distill', null, null]] };
-// what it says of itself now that it is built: [handle, as it read, as it reads] (registry.reword: only where the ledger still says the first)
-const REWORD = [['Distill', 'Point it at a conversation, a document, a web page or an import, and one of your models breaks it into entities, which are users, and intents, which are posts: facts, decisions, tasks, open questions. You tick what to keep, and each kept piece links back to its source.',
-  'Point it at a conversation, a document, a web page or words you paste, and one of your models breaks it into facts, decisions, tasks and open questions. You tick what to keep: each kept piece is a post of yours that leads back to its source, and a fact or a decision is told to your AIs as memory.']];
 
 /* ---------- what needs no ledger ---------- */
 // What the model is told and shown: { system, text }
@@ -83,13 +79,10 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) 
     try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
     catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
-  let held = { at: 0, v: null };
-  async function known() {
-    if (held.v && Date.now() - held.at < 60000) return held.v;
+  const known = () => made('the sources of Distill', async () => {
     const at = await idsOf(q, Object.values(BORN)), v = Object.fromEntries(Object.entries(BORN).map(([k, b]) => [k, N(at[b.toLowerCase()]) || 0]));
-    if (v.app && v.type) held = { at: Date.now(), v };
     return v;
-  }
+  });
   const ready = async () => { const k = await known(); if (!k.app || !k.type) throw new Say(Sx('SayDistillIsNotSetUpOnThisLedgerYet', "Distill is not set up on this ledger yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   const pressed = new Map();                                 // the distillations a member asked for this hour
@@ -217,4 +210,4 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], log = () => {} }) 
   }
   return { page, count, act, sourceOf, MOST };
 };
-Object.assign(module.exports, { SPEC, REWORD, BORN, KINDS, MOST, askFor, piecesOf, bodyOf, bodyRead, valueOf, valueRead, keptText, pointed });
+Object.assign(module.exports, { BORN, KINDS, MOST, askFor, piecesOf, bodyOf, bodyRead, valueOf, valueRead, keptText, pointed });

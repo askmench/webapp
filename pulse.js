@@ -1,81 +1,55 @@
 'use strict';
-/* The ledger's two pulses: how the server, and through it every open page, knows that the ledger has changed.
+/* The ledger's pulse: how the server, and through it every open page, knows that the ledger has changed.
+   What Mench is, in full: https://mench.com/about
 
-   Nothing the site shows is written into the code or kept for long: every answer is read from the database when it is
-   asked for. The few things the server holds in memory are dropped when a pulse moves, and read again.
+   `v` is the id of the newest chain that says more than that something was seen: a view is on the ledger like anything
+   else, and no page has to be read again for it. It is asked once a second at the most, whatever the number of readers,
+   and only while somebody reads.
 
-   The first pulse, `v`, is the id of the newest chain, then the number of rows ever written to the mench tables as
-   PostgreSQL counts them. A chain appended through mench.append() moves the first as soon as it is committed. A change
-   made straight in a cache table, or a rebuild, moves the second within a few seconds (PostgreSQL publishes those counts
-   in batches). It is read once a second at the most, whatever the number of readers.
+   The same question says what the chains written since the last reading are about, where a name or a list may have changed:
+   a source written or renamed, a link between two sources made or taken back. That is told (`changed`) to what the server
+   remembers of the ledger's sources (memory.js), which drops what those chains touch and keeps the rest. A note, a reply, a
+   view, and a link that only says something was seen or run (SEEN_ONLY, and what hush() adds) change nothing there. */
+const FAR = 20000, MOST = 4000, EVERY = 1000;                // how many new chains are looked at, how many of them are told one by one, and how often the database is asked
+const SEEN_ONLY = [44176, 3459270, 14067], SEEN_NOTE = 1309378;      // View User, a user listed, View App (the ids social.js writes them with), and View Post
 
-   The second pulse, `names` (Shervin, 21 December 2026, 11:06 am: "We're not making database calls for loading menu items
-   because ... those should all be on cache and just updated once in a while"). Most of what moves the first pulse changes
-   nothing a menu, a label or a list is made of: a post, a reply, a view, a task, the turn of a job. What something on
-   screen is called, the icon it wears and where it stands among others can only change with a chain of a user (a new
-   version of one), a link between two users (one placed under another, taken out, given another number), or a chain that
-   takes one of those back. `names` moves when such a chain was written since the reading before, and stays as it is
-   otherwise. What the server remembers of the ledger's names and lists (the legend in server.js: every word, menu and
-   list a page draws, sent inside the page itself) is read again when `names` moves, and not when a post does.
-
-     - the new chains are looked at in the one question the first pulse already asks, and only those written since the
-       reading before it (twenty thousand ids back at the most: past that, it counts as moved)
-     - a link that only says something was seen or run (View User, a user listed, View App, the turn of a job) moves it
-       not: SEEN_ONLY, and what hush() adds
-     - what is changed without a chain (a cache table written straight, a rebuild) cannot be seen this way, so while the
-       first pulse moves, `names` moves at least once in five minutes: nothing is kept for longer than that
-
-   Only a reading made of users and of the links between two users may be kept by `names`. One that reads a post, a link
-   with a post in it, or a count of them is kept by `v`.
-
-   What Mench is, in full: https://mench.com/about */
-const NAMES_FAR = 20000, NAMES_CEILING = 300000, EVERY = 1000;
-const SEEN_ONLY = [44176, 3459270, 14067];                   // View User, a user listed, View App: the ids social.js writes them with
-
-// the one question: the newest chain, the rows written, and the newest chain since $1 that a name or a list can change with
-// ($1 stands by itself in it: a database that sees the id knows how few chains come after it. Inside a greatest() it could
-// not tell, took them for a third of the ledger, and read all of it once a second to find what those chains take back)
+// the one question: the newest chain, the newest since $1 that is more than a view, and what the chains since $1 are about: [a source, null, "@its handle"], or [a source, a source]
 const ASK = `SELECT tip.last,
-    (SELECT coalesce(sum(pg_stat_get_tuples_inserted(c.oid) + pg_stat_get_tuples_updated(c.oid) + pg_stat_get_tuples_deleted(c.oid)), 0)
-       FROM pg_class c WHERE c.relnamespace = 'mench'::regnamespace AND c.relkind = 'r') AS writes,
-    (SELECT max(c.id) FROM mench.chains c LEFT JOIN mench.chains v ON v.id = c.voids
-      WHERE c.id > $1::bigint AND c.id > tip.last - $3::bigint AND c.post_in IS NULL AND c.post_out IS NULL AND c.type <> ALL($2::bigint[])
-        AND (c.voids IS NULL OR c.user_in IS NOT NULL OR c.user_out IS NOT NULL
-          OR (v.id IS NOT NULL AND v.post_in IS NULL AND v.post_out IS NULL AND v.type <> ALL($2::bigint[])))) AS names
-  FROM (SELECT (SELECT id FROM mench.chains ORDER BY id DESC LIMIT 1) AS last) tip`;
+    (SELECT c.id FROM mench.chains c WHERE c.id > $1::bigint AND c.type <> ALL($2::bigint[]) AND c.type <> ${SEEN_NOTE} ORDER BY c.id DESC LIMIT 1) AS moved,
+    (SELECT json_agg(json_build_array(n.a, n.b, n.h, n.va, n.vb)) FROM (SELECT c.user_in AS a, c.user_out AS b, CASE WHEN c.user_in IS NOT NULL AND c.user_out IS NULL THEN lower(left(split_part(c.value, E'\\n', 1), 130)) END AS h, v.user_in AS va, v.user_out AS vb
+       FROM mench.chains c LEFT JOIN mench.chains v ON v.id = c.voids AND v.post_in IS NULL AND v.post_out IS NULL AND v.type <> ALL($2::bigint[])
+      WHERE c.id > $1::bigint AND c.post_in IS NULL AND c.post_out IS NULL AND c.type <> ALL($2::bigint[]) AND (c.user_in IS NOT NULL OR v.id IS NOT NULL)
+      ORDER BY c.id LIMIT ${MOST + 1}) n) AS about
+  FROM (SELECT id AS last FROM mench.chains ORDER BY id DESC LIMIT 1) tip`;
 
 /* q        asks the database
    on       is there a database to ask? (before it is connected the pulse stays as it is)
+   changed  told what new chains are about: [[source, null, "@handle"], [source, source], ...], or null where that is more than can be told
    now      the clock, in milliseconds
-   far      how many ids back the new chains are looked at
-   ceiling  how long `names` may stay while the first pulse moves, in milliseconds
-   Answers { beat, pulse, names, hush }. `beat` is what was read last: setting beat.at to 0 has the next pulse() ask
-   again at once, which is what the server does after a write of its own. */
-module.exports = ({ q, on = () => true, now = () => Date.now(), far = NAMES_FAR, ceiling = NAMES_CEILING }) => {
+   Answers { beat, pulse, hush }. `beat` is what was read last: setting beat.at to 0 has the next pulse() ask again at once,
+   which is what the server does after a write of its own. */
+module.exports = ({ q, on = () => true, changed = () => {}, now = () => Date.now(), far = FAR }) => {
   const quiet = [...SEEN_ONLY];
-  const beat = { at: 0, v: '0', seen: '', busy: null, last: null, names: '0', turns: 0, namesAt: 0 };
+  const beat = { at: 0, v: '0', busy: null, last: null };
   async function pulse() {
     if (!on() || now() - beat.at < EVERY) return beat.v;
     if (!beat.busy) beat.busy = (async () => {
       try {
-        const [r] = await q(ASK, [beat.last === null ? '9223372036854775807' : String(beat.last), quiet, far]);
-        const last = Number(r.last) || 0, v = String(r.last || 0) + '.' + String(r.writes || 0);
-        // names moves on: the first reading; a ledger that lost chains; more new chains than were looked at; a chain of a
-        // user or between two users; or the first pulse moving once the ceiling has passed
-        if (beat.last === null || last < beat.last || last - beat.last > far || (r.names !== null && r.names !== undefined) || (v !== beat.v && now() - beat.namesAt > ceiling)) {
-          beat.names = String(r.names || last) + '/' + (++beat.turns); beat.namesAt = now(); }
-        beat.last = last; beat.v = v;
+        const [r] = await q(ASK, [beat.last === null ? '9223372036854775807' : String(beat.last), quiet]);
+        const last = Number(r.last) || 0, about = r.about || [], first = beat.last === null, lost = !first && last < beat.last;
+        // a ledger that lost chains, or more new ones than are looked at or told: everything may have changed
+        if (!first && (lost || last - beat.last > far || about.length > MOST)) changed(null);
+        else if (about.length) changed(about.flatMap(([a, b, h, va, vb]) => [...(a ? [[a, b, h]] : []), ...(va ? [[va, vb, null]] : [])]));
+        beat.last = last; if (first || lost || r.moved) beat.v = String(!first && r.moved || last);
       } catch (e) { /* the database did not answer: keep the last reading */ }
       beat.at = now(); beat.busy = null;
       return beat.v;
     })();
     return beat.busy;
   }
-  // the second pulse, read with the first
-  async function names() { await pulse(); return beat.names; }
-  // a type of link between two users that changes no name and no list (the turn of a job): it moves `names` no more
+  // a type of link between two sources that changes no name and no list (the turn of a job): it is not told any more
   const hush = id => { const n = Number(id) || 0; if (n > 0 && !quiet.includes(n)) quiet.push(n); return quiet.length; };
-  return { beat, pulse, names, hush };
+  return { beat, pulse, hush };
 };
 module.exports.SEEN_ONLY = SEEN_ONLY;
 module.exports.ASK = ASK;

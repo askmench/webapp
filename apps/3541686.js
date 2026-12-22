@@ -59,13 +59,11 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
 
   // The kinds of link that mark a thread, by the handles they were born with (registry.js)
   const MARK_HANDLES = ['ConversationRead', 'ConversationPriority', 'ConversationStarred', 'ConversationSnoozed', 'ConversationAssigned', 'ConversationAside', 'ConversationSummary', 'translation', 'PrimaryLanguage'];
-  let markKept = null;
   async function markIds() {
-    if (markKept && now() - markKept.at < 600000 && markKept.ready) return markKept;
-    const got = idsOf ? await idsOf(q, MARK_HANDLES).catch(() => ({})) : {}, k = { at: now() };
+    const got = idsOf ? await idsOf(q, MARK_HANDLES).catch(() => ({})) : {}, k = {};
     for (const h of MARK_HANDLES) k[h] = N(got[h.toLowerCase()]) || 0;
     k.ready = !!(k.ConversationRead && k.ConversationPriority && k.ConversationStarred && k.ConversationSnoozed && k.ConversationAssigned);
-    markKept = k; return k;
+    return k;
   }
   // who may mark a thread: whoever made its connection, the members of the projects it is shared with, the administrators, and the member reading
   async function writersOf(me, sources) {
@@ -144,9 +142,9 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
     out.rows.sort((a, b) => b.last - a.last || b.post - a.post);
     // the property each thread is about, then only what Genie is on for (see aboutListing)
     if (out.rows.length || old.length) {
-      const LISTING = M.KINDS.Listings.one, all = [...out.rows, ...old], byPost = new Map(all.map(r => [r.post, r]));
-      for (const l of await q(`SELECT l.post_in AS post, l.user_in AS u FROM mench.links l JOIN mench.users u ON u.id = l.user_in
-          WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_out IS NULL AND l.post_out IS NULL AND l.value IS NULL AND u.name = $3 AND u.handle ~ '^S[0-9a-f]{14}$' ORDER BY l.id`, [all.map(r => r.post), MENTION, LISTING])) {
+      const all = [...out.rows, ...old], byPost = new Map(all.map(r => [r.post, r]));
+      for (const l of await q(`SELECT l.post_in AS post, l.user_in AS u FROM mench.links l JOIN mench.links k ON k.user_in = $3 AND k.user_out = l.user_in AND k.type = 4230 AND k.post_in IS NULL AND k.post_out IS NULL
+          WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_out IS NULL AND l.post_out IS NULL AND l.value IS NULL ORDER BY l.id`, [all.map(r => r.post), MENTION, N(at.kind.get('Listings')) || 0])) {
         const r = byPost.get(N(l.post)); if (r && !r.listing) r.listing = N(l.u);
       }
     }
@@ -162,11 +160,10 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
     // the listing its first post names, read from the links alone, with its title as the connection that holds it wrote it
     out.listings = new Map(); out.kinds = new Map();
     if (out.rows.length) {
-      const LISTING = M.KINDS.Listings.one;
       const ids = [...new Set(out.rows.map(r => r.listing).filter(Boolean))];
       if (ids.length) {
         const titles = await named(at, ids, trusted);
-        for (const u of await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [ids])) out.listings.set(N(u.id), { handle: u.handle, name: (titles.get(N(u.id)) || {}).text || LISTING });
+        for (const u of await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [ids])) out.listings.set(N(u.id), { handle: u.handle, name: (titles.get(N(u.id)) || {}).text || M.KINDS.Listings.one() });
       }
       for (const u of await q(`SELECT id, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [kinds])) out.kinds.set(kindOf.get(N(u.id)), u.name);
     }

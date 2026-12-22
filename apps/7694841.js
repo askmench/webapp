@@ -21,6 +21,7 @@
 // On the ledger: @ContextServed, a hidden type of link from a member to a kind of context (@AIInstructions, @AISkills,
 // @AIMemory, @AIKnowledge). Its value is `open` or `all`. No link: that kind is not given.
 // No model is asked anything here.
+const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const { idsOf } = require('../born');
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in a post: no sign in it references anything
@@ -33,11 +34,6 @@ const KINDS = ['instructions', 'skills', 'memory', 'knowledge'], LEVELS = ['off'
 // or off, and off until its member turns it on: the user it is kept at is the field of AI Settings that switches the line.
 const LINE = 'connections', LINE_BORN = 'aiconnectionsline', LINE_LEVELS = ['off', 'open'];
 const MOST = { ask: 8000, each: 6000, memory: 600, file: 60000 };
-const TYPE = { handle: BORN.type, name: 'Context Served', cover: 'far fa-server', bio: 'A hidden link from a member to a kind of context (instructions, skills, memory, knowledge): the AI apps they connected from outside Mench may be given that kind. Its value says how much: the open posts of that kind, or everything of theirs.', under: [['Follows'], ['HiddenTransaction']] };
-const SPEC = { users: [{ ...TYPE }], place: [['apps', 'ContextServer', null, null], ['InputsNothing', 'ContextServer', null, null]] };
-// what it says of itself now that it is built: [handle, as it read, as it reads] (registry.reword: only where the ledger still says the first)
-const REWORD = [['ContextServer', 'Claude, ChatGPT and other AI apps connect to Mench and are given the same context Mench would tell: instructions, skills, memory and knowledge. They send back memories and results as posts.',
-  'Claude, ChatGPT and other AI apps connect to Mench and are given the same context Mench would tell: instructions, skills, memory and knowledge. You turn it on kind by kind, and it is off until you do. They send back memories and results as posts.']];
 
 /* ---------- what needs no ledger ---------- */
 const cut = (t, n) => { t = String(t || ''); return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + ' …' : t; };
@@ -60,14 +56,11 @@ function fileOf({ site, handle, instructions = [], skills = [] }) {
 
 module.exports = ({ q, pool, pub, ai, log = () => {} }) => {
   const { Say } = pub;
-  let held = { at: 0, v: null };
-  async function known() {
-    if (held.v && Date.now() - held.at < 60000) return held.v;
+  const known = () => made('the sources of Context Server', async () => {
     const at = await idsOf(q, [...Object.values(BORN), LINE_BORN]), K = await ai.brief.kinds(), v = { app: N(at[BORN.app.toLowerCase()]) || 0, type: N(at[BORN.type.toLowerCase()]) || 0, kinds: K };
     if (at[LINE_BORN]) { const [lu] = await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [at[LINE_BORN]]); if (lu) v.line = { id: N(lu.id), handle: lu.handle, name: lu.name }; }
-    if (v.app && v.type) held = { at: Date.now(), v };
     return v;
-  }
+  });
   const ready = async () => { const k = await known(); if (!k.app || !k.type) throw new Say(Sx('SayContextServerIsNotSetUpOnThisLedgerYet50uy', "Context Server is not set up on this ledger yet")); return k; };
   const onSite = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the site first")); };
   // what a member turned on: { instructions: 'off' | 'open' | 'all', ... }, and the links that say so
@@ -145,4 +138,4 @@ module.exports = ({ q, pool, pub, ai, log = () => {} }) => {
   }
   return { page, count, act, give, remember, settings, known, MOST };
 };
-Object.assign(module.exports, { SPEC, REWORD, BORN, KINDS, LEVELS, LINE, LINE_LEVELS, MOST, given, memoryText, fileOf });
+Object.assign(module.exports, { BORN, KINDS, LEVELS, LINE, LINE_LEVELS, MOST, given, memoryText, fileOf });

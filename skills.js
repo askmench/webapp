@@ -35,10 +35,10 @@
    Kept in memory (`held`), all of them read in one question at a start, and again every five minutes in the background
    (EVERY); one changed on this site is read again at once. Nobody waits for a reading but the first.
 
-   A skill a new part of the code needs is written once by the server, as @Shervin, from skills.new.js, which is emptied
+   A skill a new part of the code needs is written once by the server, as @Shervin, from tray.js, which is emptied
    once the ledger holds it: see that file. */
 const Sx = require('./say');                                  // what the server says in its own words: each text a source on the ledger
-const fresh = require('./skills.new');                        // the ones the ledger is still to be given
+const tray = require('./tray');                                // the ones the ledger is still to be given
 const born = require('./born');
 
 const N = Number, POST = 12273, MENTION = 31835, EVERY = 300000;
@@ -126,8 +126,8 @@ const clean = v => String(v ?? '').replace(/[\u200b\u2060]/g, '');      // a sig
 class Missing extends Error {}
 const made = (words, more = {}) => { const t = clean(words).replace(/\r/g, ''), parts = t.split(/^-{3,}[ \t]*(?:\n|$)/m); return { words: t, whole: compile(t), told: compile(parts[0]), shown: compile(parts.slice(1).join('')), said: null, ...more }; };
 const keep = (key, words, more) => { held.set(key, made(words, more)); };
-// The skill of that name. One the ledger does not hold yet (the first minute of a server that needs a new one) is read from skills.new.js
-const waiting = k => { const n = fresh.SKILLS.find(x => x.key.toLowerCase() === k); if (n) keep(k, String(n.words).trim().replace(/@@(?=[A-Za-z0-9_])/g, '@'), { id: 0, hashtag: n.key }); return held.get(k); };
+// The skill of that name. One the ledger does not hold yet (the first minute of a server that needs a new one) is read from tray.js
+const waiting = k => { const n = tray.skills.find(x => x.key.toLowerCase() === k); if (n) keep(k, String(n.words).trim().replace(/@@(?=[A-Za-z0-9_])/g, '@'), { id: 0, hashtag: n.key }); return held.get(k); };
 const of = key => { const k = String(key).toLowerCase(), h = held.get(k) || waiting(k); if (!h) throw new Missing('the skill #' + key + ' is not in memory: the ledger does not hold it, or it was not read yet'); return h; };
 const linesOf = h => h.said || (h.said = sayings(h.words));
 
@@ -242,12 +242,12 @@ const health = () => ({ at: state.at, of: declared.size, held: held.size, missin
 
 /* ---------- writing the ones the ledger does not hold yet ---------- */
 /**
- * Writes the skills of skills.new.js that this ledger never held, once, as @Shervin: each as it is there, referencing @Skill,
+ * Writes the skills of tray.js that this ledger never held, once, as @Shervin: each as it is there, referencing @Skill,
  * @MENCH and the sources it is about; then the ones that lead to them, so that all of them are one tree. One the ledger
  * holds, or once held, is never written again and never changed.
  * @param {{ pool: any, q: Mench.Query, pub: any, site: { id: number }, by?: string, admin?: boolean, all?: any[], log?: (line: string) => void }} at
  */
-async function write({ pool, q, pub, site, by = 'Shervin', admin = true, all = fresh.SKILLS, log = () => {} }) {
+async function write({ pool, q, pub, site, by = 'Shervin', admin = true, all = tray.skills, log = () => {} }) {
   if (!all.length) return { written: [], led: 0 };
   const handles = [...new Set([...OF, ...all.flatMap(n => n.refs || []), ...all.flatMap(n => [...String(n.words).matchAll(/@@([A-Za-z0-9_]+)/g)].map(m => m[1]))])], at = await born.idsOf(q, [by, ...handles]), me = { id: at[by.toLowerCase()], admin };
   if (!me.id || !at[OF[0].toLowerCase()]) return { written: [], led: 0 };

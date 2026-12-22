@@ -34,6 +34,7 @@
 // that begin with a reference (the ledger's lines: limits, kinds, fields and their values) are never sent and never
 // changed. A new version is written only when the member presses Save after reading it, as a new version of the post
 // (pub.publish, edit): the one before stays on the ledger, voided.
+const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const skill = require('../skills').reads({ TellAnAIAboutNamedSources: { needs: 'sources', may: 'facts, team' }, RewriteContextAsAsked: { needs: 'to do, own words, words', may: 'about', both: true } });      // what a model is told, as the ledger has it
 const { idsOf } = require('../born');
@@ -55,24 +56,6 @@ const MACHINERY = [['apps', 1], ['AIApps', 3], ['AICommands', 1], ['AIContext', 
   ['PostType', 2], ['Legend', 1], ['chainusertype', 1], ['OldUnlockSystem', 1],      // the parts of a form (a question, Required) and the kinds of chain
   ['DynamicInputField', 1], ['DynamicProfiles', 1], ['AllDataTypes', 1],
   ['Memory', 1], ['DynamicInputs', 1], ['WebsiteThemeItems', 1], ['MENCHPlatform', 1], ['InputsNothing', 1], ['HiddenApp', 1]];      // the platform's own settings and lists, its looks, its pages      // every field of a profile (a PMS's fields among them), the profiles, the types of data. (Under a field stands its answer: a user, never a part)
-// What can be asked with one press: [the handle it is born with, its name, its picture, what it says of itself, what the model is told]
-const OPTIONS = [
-  ['OptimizeSummarize', 'Summarize', 'far fa-compress', 'A short version that keeps every fact, name, number, date, rule and decision, and leaves out the rest.'],
-  ['OptimizeEnhance', 'Enhance', 'far fa-wand-magic-sparkles', 'The same post made clearer and more complete as context: each fact, rule or decision said plainly, with nothing invented.'],
-  ['OptimizeShorten', 'Shorten', 'far fa-scissors', 'The same post in fewer words, with nothing it says left out.'],
-  ['OptimizeFixWriting', 'Fix Writing', 'far fa-spell-check', 'Spelling, grammar and punctuation set right, with the wording otherwise left as it is.'],
-  ['OptimizeBullets', 'Bullet Points', 'far fa-list-ul', 'The points of the post as a list, one point a line.'],
-];
-const SPEC = {
-  users: [
-    { handle: BORN.optimize, name: 'Optimize Context', cover: 'far fa-wand-magic-sparkles', under: [[BORN.app, 1]],
-      bio: 'In Context: one of your models rewrites the posts of a user\'s context that you wrote, as you ask: summarize, enhance, or say what to do in your own words. You read each new version, change what you want, and keep the ones you tick as new versions of their posts. The lines of a post that begin with a reference are kept as they are.' },
-    ...OPTIONS.map(([handle, name, cover, bio], i) => ({ handle, name, cover, bio, under: [[BORN.optimize, i + 1]] })),
-    { handle: BORN.untold, name: 'Context Not Told', cover: 'far fa-eye-slash', under: [['Follows', null], ['HiddenTransaction', null]],
-      bio: 'A hidden link from a member to a user: when a post of theirs names that user, their AI is not told its context. Switched in Context.' },
-  ],
-  place: [['apps', BORN.app, null, null], ['InputsNothing', BORN.app, null, null]],
-};
 
 /* ---------- what needs no ledger ---------- */
 const tokensOf = chars => Math.ceil(N(chars || 0) / 4);
@@ -101,16 +84,13 @@ function versionOf(raw, had) {
 
 module.exports = ({ pool, q, pub, ai, under, LIMITS, projects = async _me => [], hidden = async _me => new Set(), site: home = () => null, log = () => {} }) => {      // hidden(me): the members this one muted or blocked (social.js)
   const { Say } = pub;
-  let held = { at: 0, v: null };
-  async function known() {
-    if (held.v && Date.now() - held.at < 60000) return held.v;
+  const known = () => made('the sources of Context', async () => {
     const at = await idsOf(q, [...Object.values(BORN), ...Object.values(KINDS), ...MACHINERY.map(m => m[0])]), v = {
       app: N(at[BORN.app.toLowerCase()]) || 0, optimize: N(at[BORN.optimize.toLowerCase()]) || 0, untold: N(at[BORN.untold.toLowerCase()]) || 0, record: N(at[BORN.record.toLowerCase()]) || 0,
       kinds: Object.entries(KINDS).map(([k, h]) => [k, N(at[h.toLowerCase()]) || 0]).filter(x => x[1]),
       machinery: MACHINERY.map(([h, d]) => [N(at[h.toLowerCase()]) || 0, d]).filter(x => x[0]).concat([[POST_DROPDOWN, 1]]), aiApps: N(at.aiapps) || 0 };
-    if (v.app) held = { at: Date.now(), v };
     return v;
-  }
+  });
   const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayContextIsNotSetUpOnThisLedgerYet', "Context is not set up on this ledger yet")); return k; };
   const onSite = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the site first")); };
   const pressed = new Map();                                 // the posts a member had rewritten this hour
@@ -440,4 +420,4 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, projects = async _me => [],
   }
   return { page, act, told, machinery, split, MOST };
 };
-Object.assign(module.exports, { SPEC, BORN, OPTIONS, MOST, MACHINERY, LEDGER_LINE, split, refsOf, versionOf, askFor, tokensOf });
+Object.assign(module.exports, { BORN, MOST, MACHINERY, LEDGER_LINE, split, refsOf, versionOf, askFor, tokensOf });

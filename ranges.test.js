@@ -9,7 +9,8 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
 
 // A ledger that holds the list as the code asks for it, and a database that knows two time zones
 const born = { idOf: async () => 7 };
-const rows = ranges.OPTIONS.map(([handle, name, cover, bio, value]) => ({ handle, name, cover, about: bio, value }));
+const rows = [['RangeToday', 'Today', 'today'], ['RangeYesterday', 'Yesterday', 'yesterday'], ['RangeLast7Days', 'Last 7 days', 'last 7'], ['RangeLast30Days', 'Last 30 days', 'last 30, default'], ['RangeAllTime', 'All time', 'all'], ['RangeCustom', 'Custom range', 'custom']]
+  .map(([handle, name, value]) => ({ handle, name, cover: 'far fa-calendar', about: '', value }));
 const asked = [];
 const q = async (sql, params) => { asked.push(sql);
   if (/pg_timezone_names/.test(sql)) return ['UTC', 'America/Vancouver'].includes(params[0]) ? [{}] : [];
@@ -31,19 +32,6 @@ const q = async (sql, params) => { asked.push(sql);
 
   await test('a link that says none of these is not a choice', async () => {
     for (const v of ['', null, undefined, 'default', 'last', 'last 0', 'last 99999', 'last -3', 'last 7 days', 'this month', '7', 'today; DROP']) assert.strictEqual(ranges.says(v), null, JSON.stringify(v));
-  });
-
-  await test('the list the ledger is asked to hold: one list under the interface, six choices in order, each saying what it means', async () => {
-    const { users, place } = ranges.SPEC;
-    assert.deepStrictEqual([users[0].handle, users[0].under], ['TimeRange', [['Interface']]]);
-    assert.deepStrictEqual(place.map(p => [p[0], p[2]]), [1, 2, 3, 4, 5, 6].map(n => ['TimeRange', n]));
-    assert.deepStrictEqual(place.map(p => p[1]), users.slice(1).map(u => u.handle));
-    for (const u of users) assert.ok(/^[A-Za-z0-9]{2,55}$/.test(u.handle) && u.name && /^fa[rsb] fa-[a-z0-9-]+$/.test(u.cover) && u.bio && !/\n/.test(u.bio), u.handle);
-    const said = place.map(p => ranges.says(p[3]));
-    assert.ok(said.every(Boolean), 'every value is one the code reads');
-    assert.strictEqual(said.filter(s => s.first).length, 1, 'one of them is where a page opens');
-    assert.deepStrictEqual(said.find(s => s.first), { kind: 'last', days: 30, first: true });
-    assert.deepStrictEqual(said.map(s => s.kind), ['today', 'yesterday', 'last', 'last', 'all', 'custom']);
   });
 
   await test('asked for nothing, a page opens on the choice the ledger marks: the last 30 days, today included', async () => {

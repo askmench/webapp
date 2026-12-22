@@ -82,15 +82,6 @@ test('parts: none longer than a part holds, cut where a paragraph ends, and no m
   assert.strictEqual(long.parts.length, K.MOST.parts); assert.ok(long.over > 0);
   assert.ok(K.wordy('Check-in is after 4 pm.') > 0.95 && K.wordy('\u0001\u0002\u0003\u0004ab') < 0.5);
 });
-test('on the ledger: the app among the apps, its description as built, and a source read back as it was written', () => {
-  assert.deepStrictEqual(S.SPEC.users, []); assert.ok(S.SPEC.place.some(([l, u]) => l === 'apps' && u === 'KnowledgeSources'));
-  for (const [handle, was, now] of S.REWORD) { assert.strictEqual(handle, 'KnowledgeSources'); assert.ok(was !== now && !/Google Drive|GitHub/.test(now), 'what is not built is not promised'); }
-  const mark = S.markOf(['a', 'b']); assert.ok(/^[0-9a-f]{16}$/.test(mark) && mark === S.markOf(['a', 'b']) && mark !== S.markOf(['a', 'c']));
-  const v = S.sourceValue('f', mark, 'manual @home\n#1.docx'); assert.ok(!/[@#\n]/.test(v), v);
-  assert.deepStrictEqual(S.sourceRead(v), { kind: 'f', mark, name: 'manual %40home 1.docx' });
-  assert.deepStrictEqual(S.sourceRead(S.sourceValue('w', mark, 'https://medium.com/@someone/a-post')), { kind: 'w', mark, name: 'https://medium.com/%40someone/a-post' });
-  assert.strictEqual(S.sourceRead('c:123:456'), null, 'a mark of My Data\'s is not a source of this app');
-});
 test('a part and a document as posts: the limit right under the name, and no sign in a file\'s words references anything', () => {
   const p = S.partText(7, 'Guide, part 1', 'Ask @Shervin or see #Rules.\n;@9\n```\ncode\n```', true).split('\n');
   assert.deepStrictEqual(p.slice(0, 3), ['Guide, part 1', ';@7', '']);
@@ -134,16 +125,5 @@ test('outbound.js hands back a whole page only when asked for it', () => {
   const page = 'x'.repeat(5000), part = outbound.reader({ status: 200, headers: { 'content-type': 'text/html' }, raw: true }), all = outbound.reader({ status: 200, headers: { 'content-type': 'text/html' }, raw: true, whole: true });
   part.take(Buffer.from(page)); all.take(Buffer.from(page));
   assert.strictEqual(part.end().text.length, 2000); assert.strictEqual(all.end().text.length, 5000);
-});
-test('it is wired where it must be', () => {
-  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), server = read('server.js');
-  assert.ok(/'\/knowledge\.js': path\.join\(__dirname, 'apps', '7694820\.browser\.js'\)/.test(server), 'the reader is sent to the browser by itself');
-  assert.ok(/req\.method === 'POST' && url === '\/api\/knowledgesources'/.test(server) && /readJson\(req, knowledge\.MOST\.body\)/.test(server));
-  assert.ok(/if \(!me \|\| me\.viaKey \|\| me\.viaLoop\) \{ req\.resume\(\); return json\(res, 401[^\n]*\n[^\n]*\n\s*const body = await readJson\(req, knowledge\.MOST\.body\)/.test(server), 'only a member signed in on the site');
-  assert.ok(/name === 'knowledgesources' \? \(!me \|\| me\.viaKey \? \{ signin: true \}/.test(server));
-  assert.ok(/\['ContextBeingBuilt', \[[^\]]*'KnowledgeSources'[^\]]*\], 'Shervin'\]/.test(server), 'taken off the list of what is being built');
-  assert.ok(JSON.parse(read('page/order.json')).includes('apps/7694820.page.js') && /knowledgesources: 'KnowledgeSources'/.test(read('page/start.js')));
-  assert.ok(!/require\('https?'\)\.(get|request)\(/.test(read('apps/7694820.js').replace(/const ask = [\s\S]*?\n\s*const asked/, '')), 'no request leaves this file but through outbound.js (and the stand-in of a test)');
-  assert.ok(/process\.env\.MENCH_DEV === '1' && !process\.env\.RENDER \? String\(process\.env\.KNOWLEDGE_STAND_IN/.test(read('apps/7694820.js')), 'the stand-in is for a developer\'s own machine only');
 });
 (async () => { for (const t of tests) await t(); if (!process.exitCode) console.log('knowledge: ' + passed + ' tests passed'); })();

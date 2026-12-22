@@ -2,135 +2,11 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const harness = require('./harness'), route = require('./apps/5705432');
+require('./skills').stub();
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 const DECIMAL = 4319, SINGLE = 33331, MULTI_CHOICE = 33332, PROFILES = 42145, FORM = 42179;
-const spec = harness.spec(), by = new Map(spec.users.map(u => [u.handle, u]));
-const under = (u, parent) => (u.under || []).find(x => x[0] === parent);
-const SECRETISH_OF = () => eval(/const SECRETISH = (\/.+?\/i);/.exec(fs.readFileSync(path.join(__dirname, 'profiles.js'), 'utf8'))[1]);
 
-test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 124);      // (77, the thirteen settings of 18 December with their 30 choices, @OffTheRecord, and @AIConnectionsLine with its two choices)
-  assert.strictEqual(spec.users.length - 47, 77);      // (58, @AIResponseDelay with its four choices, the list @AICommands, and the six commands that stand where a test on words stood, 13 December; @AIBudgetWeekly, @AISpendAlerts with its three choices, @AIAppBudget and @AIModelBudget, 15 December)
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 124, 'no handle twice');
-  for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
-  assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
-  assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');
-  for (const id of harness.MEMBERS) assert.ok(spec.place.some(p => p[0] === 'AIHarness' && p[1] === id), 'the profile is for the members placed under ' + id);
-});
-test('the fields are dynamic profile fields, in order: a choice is one choice, a budget is a decimal with a hint', () => {
-  // a field added later takes the place of the one it goes before (15 December): of two at one place the profile lists the later written first
-  harness.ORDER.forEach(h => { const f = by.get(h); assert.ok(f, h); assert.deepStrictEqual(under(f, 'AIHarness'), ['AIHarness', harness.ORDER_WAS.indexOf(harness.BEFORE[h] || h) + 1]); assert.ok(under(f, FORM), h + ' is an input field'); });
-  for (const [h, before] of Object.entries(harness.BEFORE)) assert.strictEqual(harness.ORDER.indexOf(h) + 1, harness.ORDER.indexOf(before), h + ' is listed right before ' + before);
-  { const [h, , , , options] = harness.ALERTS; assert.ok(under(by.get(h), MULTI_CHOICE), h + ' takes several answers'); options.forEach(([o], i) => assert.deepStrictEqual(by.get(o).under, [[h, i + 1]], o + ' is an option of ' + h)); }
-  for (const l of harness.LIMITS) assert.deepStrictEqual(by.get(l.handle).under, [['Follows'], ['HiddenTransaction']], l.handle + ' is a hidden type of link between two users');
-  for (const [h, , , , options] of harness.CHOICES) {
-    assert.ok(under(by.get(h), SINGLE), h + ' takes one answer');
-    options.forEach(([o], i) => assert.deepStrictEqual(by.get(o).under, [[h, i + 1]], o + ' is an option of ' + h));
-  }
-  for (const [h, , , , hint] of harness.NUMBERS) { assert.ok(!under(by.get(h), SINGLE)); assert.ok(spec.place.some(p => p[0] === DECIMAL && p[1] === h && p[3] === hint && /US dollars|Minutes/.test(hint)), h + ' is a decimal whose empty box says what to type'); }
-});
-test('no field reads like a credential, which profiles.js would lock', () => {
-  const src = fs.readFileSync(path.join(__dirname, 'profiles.js'), 'utf8'), m = /const SECRETISH = (\/.+?\/i);/.exec(src);
-  assert.ok(m, 'profiles.js still says what reads like a credential');
-  const secretish = eval(m[1]);
-  const fields = spec.users.filter(u => under(u, FORM));
-  assert.strictEqual(fields.length, 31);      // (17, the thirteen settings of 18 December, and the connections line)
-  assert.ok(fields.length - 14 === 17);      // five of the harness and two more, the response delay, who goes first in a ranking, two of an AI app, four of the guardrails; the weekly budget and the spend alerts (15 December)
-  for (const u of fields) assert.ok(!secretish.test(u.name + ' ' + u.handle), u.handle + ' would be locked');
-});
-test('any service that speaks Chat Completions is an AI app by an address on the ledger', () => {
-  const profile = by.get('AIAppProfile'), endpoint = by.get('AIEndpoint'), own = by.get('AIEndpointOwn');
-  assert.ok(under(profile, PROFILES), 'the profile of an AI app is a dynamic profile');
-  assert.ok(spec.place.some(p => p[0] === 'AIAppProfile' && p[1] === 3467924) && spec.place.some(p => p[0] === 42178 && p[1] === 3467924), 'every user under @AIApps takes it');
-  assert.deepStrictEqual(under(endpoint, 'AIAppProfile'), ['AIAppProfile', 1]); assert.ok(under(endpoint, FORM));
-  assert.ok(spec.place.some(p => p[0] === 4256 && p[1] === 'AIEndpoint' && /^https:\/\//.test(p[3])), 'the address is a link, and its empty box shows one');
-  assert.deepStrictEqual(under(own, 'AIAppProfile'), ['AIAppProfile', 2]); assert.ok(spec.place.some(p => p[0] === 43940 && p[1] === 'AIEndpointOwn'), 'a flag');
-  assert.ok(under(by.get('OpenRouter'), 'AIApps') && under(by.get('OpenAICompatible'), 'AIApps') && under(by.get('OpenAICompatible'), 'AIEndpointOwn'));
-});
-test('the cache is counted and priced on the ledger: two counts under @AIUsage, two price lists in US dollars', () => {
-  for (const h of ['CachedInputTokens', 'CacheWriteTokens']) assert.ok(under(by.get(h), 'AIUsage') && !under(by.get(h), 'USDollars'), h + ' is a count, not a cost');
-  for (const h of ['CachedInputPrice', 'CacheWritePrice']) assert.ok(under(by.get(h), 'USDollars') && !under(by.get(h), 'AIUsage'), h + ' is a price list');
-  const prices = spec.place.filter(p => p[0] === 'CachedInputPrice' || p[0] === 'CacheWritePrice');
-  assert.strictEqual(prices.length, harness.CACHE_PRICES.length + harness.CACHE_PRICES.filter(x => x[2]).length);
-  for (const [, version, , value] of prices) assert.ok(/^[A-Z][A-Za-z0-9]+$/.test(version) && /^\d+(\.\d+)?$/.test(value) && Number(value) > 0, version + ' ' + value);
-  // a maker reads from its cache for less than it reads anew, and writes to it for a little more: checked against the input prices the registry holds
-  const input = new Map(require('./registry').VERSIONS.flatMap(v => v[3]).filter(m => m[3]).map(m => [m[0], Number(m[3])]));
-  for (const [version, read, wrote] of harness.CACHE_PRICES) {
-    assert.ok(input.has(version), version + ' is a version the registry prices');
-    assert.ok(Number(read) < input.get(version) * 0.3, version + ' reads from the cache for much less than its input price');
-    if (wrote) assert.ok(Math.abs(Number(wrote) / input.get(version) - 1.25) < 0.001, version + ' writes to the cache at 1.25 times its input price');
-  }
-});
-test('work that can wait: @Batch, the makers that answer in batches with their share, and the hidden link of a batch in flight', () => {
-  assert.ok(under(by.get('Batch'), 'AICommands'), '@Batch is one of the AI commands');
-  assert.ok(under(by.get('BatchRun'), 'Views') && under(by.get('BatchRun'), 'HiddenTransaction'), 'a batch in flight is a hidden view: the member at the post');
-  const makers = spec.place.filter(p => p[0] === 'Batch');
-  assert.deepStrictEqual(makers.map(p => [p[1], p[3]]), harness.BATCHES);
-  for (const [, , , share] of makers) assert.ok(/^\d{1,3}%$/.test(share) && Number(share.slice(0, -1)) > 0 && Number(share.slice(0, -1)) <= 100, share);
-  assert.strictEqual(harness.batchSays('Anthropic', 0.5, 42 * 60000), 'Answered through the batch service of Anthropic, at 50% of list price. It came back after 42 minutes.');
-  assert.ok(/after a minute\.$/.test(harness.batchSays('OpenAI', 0.5, 20000)) && /after 7\.4 hours\.$/.test(harness.batchSays('OpenAI', 0.5, 7.4 * 3600000)) && /after 89 minutes\.$/.test(harness.batchSays('OpenAI', 0.5, 89 * 60000)) && /after 1\.5 hours\.$/.test(harness.batchSays('OpenAI', 0.5, 90 * 60000)));
-  for (const t of [harness.batchSays('@An#thropic', 0.5, 1), harness.sentSays('Anthropic'), harness.lostSays('Anthropic', 'late'), harness.lostSays('Anthropic', 'gone'), harness.lostSays('Anthropic', 'failed')]) assert.ok(t && t.length < 300, t);
-  assert.ok(!/[@#]/.test(harness.batchSays('@An#thropic', 0.5, 1)));
-});
-test('traces and picks: two counts on the answer, a hidden link for an app that did not answer, the answer its asker picks, and routing by picks', () => {
-  for (const h of ['AnswerSeconds', 'ActionRounds']) assert.ok(under(by.get(h), 'AIUsage'), h + ' is a count on the answer');
-  assert.ok(under(by.get('FailedAnswer'), 'Views') && under(by.get('FailedAnswer'), 'HiddenTransaction'), 'an app that did not answer is a hidden view');
-  assert.ok(under(by.get('BestAnswer'), 'Views') && !under(by.get('BestAnswer'), 'HiddenTransaction'), 'the best answer is a view everyone may see');
-  assert.deepStrictEqual(by.get('RouteMyPicks').under, [['AIRouting', 4]], 'My Picks is the fourth choice of routing');
-  const said = harness.autoSays({ policy: 'picks', picked: { times: 3, of: 7, kind: 'Find' }, among: 4, within: 4, cost: 0.012, kept: [], priced: true }, { weight: 'light', why: 'short' }, 'Claude @Opus 5.5', 0, 'My Picks');
-  assert.strictEqual(said, 'My Picks: Claude Opus 5.5 is the model you picked as best most often on posts that begin with Find: 3 of your 7 picks there. About US$0.012 for this answer.');
-  assert.ok(/^My Picks: Grok 4\.7 is the model you picked as best most often: 2 of your 2 picks\.$/.test(harness.autoSays({ policy: 'picks', picked: { times: 2, of: 2, kind: '' }, among: 3, within: 3, cost: null, kept: [], priced: true }, { weight: 'light', why: 'short' }, 'Grok 4.7', 0, 'My Picks')));
-});
-test('guardrails: a profile of its own for the same members, a choice of several masks and three lists of words', () => {
-  const TEXT = 4255, MULTI = 33332, SECRETISH = /(secret|token|password|passcode|api ?key|\bauth\b|credential|private ?key|\bsid\b)/i;      // profiles.js locks a field that reads like a credential
-  assert.deepStrictEqual(by.get('AIGuardrails').under, [[PROFILES, 10]]);
-  for (const id of harness.MEMBERS) assert.ok(spec.place.some(p => p[0] === 'AIGuardrails' && p[1] === id), 'the profile is for the members placed under ' + id);
-  harness.GUARD_ORDER.forEach((h, i) => { const f = by.get(h); assert.deepStrictEqual(under(f, 'AIGuardrails'), ['AIGuardrails', i + 1]); assert.ok(under(f, FORM), h + ' is an input field'); assert.ok(!SECRETISH.test(f.name + ' ' + f.handle), h + ' does not read like a credential, so the editor shows it'); });
-  assert.ok(under(by.get('AIMask'), MULTI), 'what is masked is a choice of several');
-  assert.deepStrictEqual(harness.MASK[4].map(o => by.get(o[0]).under), [[['AIMask', 1]], [['AIMask', 2]], [['AIMask', 3]], [['AIMask', 4]]]);
-  for (const [h, , , , hint] of harness.LISTS) assert.ok(spec.place.some(p => p[0] === TEXT && p[1] === h && p[3] === hint), h + ' is text, with what its empty box says');
-  // the handles guard.js looks up are the ones asked for here
-  const guard = require('./guard');
-  for (const born of Object.values(guard.BORN)) assert.ok(spec.users.some(u => u.handle.toLowerCase() === born), born);
-});
-test('a pack is the fifth user under @AIContext, after the four kinds a post is told as', () => {
-  assert.deepStrictEqual(by.get('AIPacks').under, [['AIContext', 5]]);
-  assert.strictEqual(require('./brief').PACK, 'aipacks');
-  harness.KINDS.forEach((k, i) => assert.deepStrictEqual(by.get(k.handle).under, [['AIContext', i + 1]]));
-});
-test('a team is an AI app beside @Auto, and its answers say which part they are and what the lead had in view', () => {
-  assert.deepStrictEqual(by.get('AITeam').under, [['AICommands', 2]]);
-  assert.strictEqual(harness.BORN.team, 'aiteam');
-  assert.strictEqual(harness.teamPartSays(2, 3, '#PlanSpringOpening'), "Part 2 of 3 of the team's work on PlanSpringOpening.");
-  assert.strictEqual(harness.teamLeadSays(3, 3, 'Claude Opus 5.5, @Gemini 4 Hydrogen'), "Answered with the team's 3 parts in view, each answered by: Claude Opus 5.5, Gemini 4 Hydrogen.");
-  assert.strictEqual(harness.teamLeadSays(2, 3, 'Claude Opus 5.5'), "Answered with 2 of the team's 3 parts in view, each answered by: Claude Opus 5.5. The rest were not answered.");
-  assert.strictEqual(harness.teamNoneSays(3), "None of the team's 3 parts was answered, so this post was not answered either.");
-});
-test('shared keys: who an answer is billed to is a list of lists, and a workspace takes both profiles', () => {
-  const DYNAMIC_USERS = 42178;
-  assert.ok(by.get('AIBilledTo') && !by.get('AIBilledTo').under, '@AIBilledTo stands by itself');
-  for (const l of ['workspace', 'Listings', 'HomeOwners']) assert.ok(spec.place.some(p => p[0] === 'AIBilledTo' && p[1] === l), l + ' is a list costs are split by');
-  for (const parent of [DYNAMIC_USERS, 'AIHarness', 'AIGuardrails']) assert.ok(spec.place.some(p => p[0] === parent && p[1] === 'workspace'), 'a workspace takes ' + parent);
-  assert.strictEqual(harness.BORN.billedTo, 'aibilledto');
-  assert.strictEqual(harness.sharedSpentSays('@Clean Vancouver', { spent: { day: 2.61 }, caps: { day: 2.5 }, which: 'day' }), "Not asked: Clean Vancouver has spent its AI budget, US$2.61 of US$2.50 in the last 24 hours. Its maker sets it in the team's profile.");
-  assert.strictEqual(harness.sharedOwnerSays('Clean Vancouver'), 'Not asked: the member whose key Clean Vancouver shares has spent their own AI budget.');
-});
-test('a workflow is an AI app beside the team, a run of one a hidden view, and both say what they did', () => {
-  assert.deepStrictEqual(by.get('AIWorkflow').under, [['AICommands', 3]]);
-  assert.ok(under(by.get('WorkflowRun'), 'Views') && under(by.get('WorkflowRun'), 'HiddenTransaction'), 'a run is a hidden view');
-  assert.strictEqual(harness.BORN.flow, 'aiworkflow'); assert.strictEqual(harness.BORN.flowRun, 'workflowrun');
-  assert.strictEqual(harness.flowStepSays(2, 3, 'Draft a reply to the #guest', '#GuestMessageWorkflow'), 'Step 2 of 3 of the workflow GuestMessageWorkflow: Draft a reply to the guest.');
-  assert.strictEqual(harness.flowRunSays('#FormFilledIn', false, 3, 3, ''), 'Set off by FormFilledIn: all 3 steps answered');
-  assert.strictEqual(harness.flowRunSays('#Workflow', true, 1, 3, harness.flowStopSays(2)), 'Run on its own post: 1 of 3 steps answered. Step 2 was not answered, so the run ended there');
-  assert.ok(/leads to none/.test(harness.flowNoneSays('AIWorkflow')) && !/[@#]/.test(harness.flowNoneSays('@AIWorkflow')));
-});
-test('two more fields of the harness: a budget for one answer and the least minutes between runs of a loop', () => {
-  assert.deepStrictEqual(under(by.get('AIBudgetAnswer'), 'AIHarness'), ['AIHarness', 6]);
-  assert.deepStrictEqual(under(by.get('AILoopEvery'), 'AIHarness'), ['AIHarness', 7]);
-  for (const h of ['AIBudgetAnswer', 'AILoopEvery']) assert.ok(spec.place.some(p => p[0] === DECIMAL && p[1] === h && p[3]), h + ' is a decimal with a hint');
-  assert.deepStrictEqual(harness.ORDER_WAS.slice(0, 5), ['AIRouting', 'AIFallback', 'AIBudgetDaily', 'AIBudgetMonthly', 'AIBudgetSpent'], 'the five that were placed first keep their places');
-});
 test('what a rule says: which word, which rule by its ledger name, and never a reference of its own', () => {
   assert.strictEqual(harness.neverSays('Anthropic', 'passport', 'Never Send to an AI'), 'Not sent to Anthropic: the post, or one it answers or leads to, holds \u201cpassport\u201d, and Never Send to an AI in your profile says such a post is sent to no AI.');
   assert.strictEqual(harness.capSays('Claude Fable 5.2', 0.0281, 0.02, 'AI Budget for One Answer'), 'Not asked of Claude Fable 5.2: this answer is taken to cost about US$0.028, more than the US$0.020 that AI Budget for One Answer in your profile allows for one answer.');
@@ -143,13 +19,6 @@ test('what a rule says: which word, which rule by its ledger name, and never a r
   const capped = harness.autoSays({ policy: 'best', among: 2, within: 2, cost: 0.013, kept: [], priced: true, capped: { cap: 0.02, out: 3 } }, { weight: 'light', why: 'short' }, 'Gemini 4 Carbon', 0, 'Best Quality');
   assert.strictEqual(capped, 'Best Quality: Gemini 4 Carbon is the best scored of the 2 models your keys offer. 3 more would cost over the US$0.020 you allow for one answer, and were left out. About US$0.013 for this answer.');
   assert.ok(/One more would cost over the US\$0\.020 you allow for one answer, and was left out\./.test(harness.autoSays({ policy: 'best', among: 2, within: 2, cost: 0.013, kept: [], priced: true, capped: { cap: 0.02, out: 1 } }, { weight: 'light', why: 'short' }, 'Gemini 4 Carbon', 0, 'Best Quality')));
-});
-test('what ai.js looks up by birth handle is what the ledger is asked to hold', () => {
-  for (const h of Object.values(harness.BORN)) assert.ok(spec.users.some(u => u.handle.toLowerCase() === h), h);
-});
-test('Balanced says on the ledger the shares the rules keep', () => {
-  const bio = by.get('RouteBalanced').bio;
-  for (const [w, word] of [['light', 'light'], ['standard', 'standard'], ['heavy', 'heavy']]) assert.ok(new RegExp(Math.round(route.SHARE[w] * 100) + '%[^.]*' + word).test(bio), w + ': ' + bio);
 });
 test('what an answer says holds nothing a post would read as a reference, and fits a line', () => {
   const pick = { policy: 'balanced', share: 0.85, among: 4, within: 2, cost: 0.01234, kept: ['web'], priced: true };
@@ -181,36 +50,6 @@ test('what an answer says holds nothing a post would read as a reference, and fi
 test('money reads to the cent, and finer under a cent', () => {
   assert.strictEqual(harness.money(12.345), 'US$12.35'); assert.strictEqual(harness.money(1), 'US$1.00');
   assert.strictEqual(harness.money(0.0123), 'US$0.012'); assert.strictEqual(harness.money(0.00042), 'US$0.00042');
-});
-test('the code sandbox is a user under @AICommands, the apps whose makers have one are placed under it, and an answer says its runs with a user under @AIUsage', () => {
-  assert.ok(under(by.get('CodeSandbox'), 'AICommands'), '@CodeSandbox is one of the AI commands');
-  assert.deepStrictEqual(harness.SANDBOX_APPS.map(a => spec.place.some(p => p[0] === 'CodeSandbox' && p[1] === a)), harness.SANDBOX_APPS.map(() => true));
-  assert.ok(under(by.get('CodeRuns'), 'AIUsage'), '@CodeRuns is a measure of AI usage');
-  assert.deepStrictEqual([harness.BORN.sandbox, harness.BORN.runs], ['codesandbox', 'coderuns']);
-  assert.ok(/Mench runs no code/.test(by.get('CodeSandbox').bio) && /not counted here/.test(by.get('CodeSandbox').bio), 'its page says who runs the code and what the cost leaves out');
-  assert.ok(!SECRETISH_OF().test('Code Sandbox CodeSandbox') && !SECRETISH_OF().test('Code Runs CodeRuns'));
-  assert.strictEqual(harness.sandboxNoneSays('OpenAI'), 'OpenAI has no sandbox this site can ask for, so it answered without running code.');
-});
-test('six commands stand where a test on the words of a post stood: each a user under @AICommands, and what it asks is said by its reference alone', () => {
-  assert.deepStrictEqual(harness.COMMANDS_MORE.map(c => c.handle), ['DeepThinking', 'QuickAnswer', 'WebSearch', 'MakePicture', 'MakeVideo', 'EmailAnswer']);
-  harness.COMMANDS_MORE.forEach((c, i) => {
-    const u = by.get(c.handle); assert.ok(u, c.handle);
-    assert.deepStrictEqual(u.under, [['AICommands', harness.COMMANDS_FIRST.length + i + 1]], c.handle + ' follows the five the list began with');
-    assert.ok(!('asks' in u), 'what the code is told of it is no part of what the ledger is asked to hold');
-    assert.ok(/[Oo]nly this reference does/.test(u.bio) && u.bio.length < 680, c.handle + ' says no word asks for it');
-    assert.ok(u.bio.split('\n').length === 2 && u.bio.split('\n')[0].length <= 90, c.handle + ' says what it does in one line first, for who is choosing among them');
-    assert.ok(/^far fa-[a-z-]+$/.test(u.cover) && /^[A-Za-z0-9]+$/.test(u.handle) && !/versions$|models$/i.test(u.handle));
-  });
-  assert.deepStrictEqual(harness.ASKS, { deepthinking: 'deep', quickanswer: 'quick', websearch: 'web', makepicture: 'draws', makevideo: 'films', offtherecord: 'offrecord' });
-  assert.strictEqual(harness.BORN.emails, 'emailanswer');
-  // what the rules are told is what a reference says, and nothing a word could
-  assert.deepStrictEqual(route.weigh({ text: 'Analyze and compare these', deep: false }).weight, 'light');
-  assert.deepStrictEqual(route.needs({ web: true, draws: true }, { admin: true }), { video: false, draws: true, films: false, web: true });
-  // and an answer says which command weighed its post, by the name the ledger gives the command today
-  const pick = { policy: 'balanced', among: 4, within: 2, share: 0.97, cost: 0.02, kept: [], priced: true };
-  assert.ok(/The post is heavy: it references Think Hard\.$/.test(harness.autoSays(pick, { weight: 'heavy', why: 'deep', by: '@Think #Hard' }, 'Claude Fable 5.2', 0, 'Balanced').replace(/ About .*$/, '')), harness.autoSays(pick, { weight: 'heavy', why: 'deep', by: '@Think #Hard' }, 'Claude Fable 5.2', 0, 'Balanced'));
-  assert.ok(/The post is light: it references Quick Answer\./.test(harness.autoSays({ ...pick, share: 0.6 }, { weight: 'light', why: 'quick' }, 'Grok 4.7', 0, 'Balanced')), 'the name it was born with where none was handed along');
-  assert.ok(!/thought|reword/.test(fs.readFileSync(path.join(__dirname, 'harness.js'), 'utf8').split('\n').filter(l => /weightSays|deep: Sx|acts: Sx|video: Sx|short: Sx/.test(l)).join('\n')), 'no answer says a word weighed its post');
 });
 test('a post is one question of the hour, however many models it is asked of (15 December)', () => {
   // the count as ai.js keeps it: 60 an hour for one member
@@ -245,19 +84,6 @@ test('every setting harnessOf reads is one it hands back, with none behind a com
   const keys = new Set(Object.keys(harness.settings({}, [])));
   for (const k of ['policy', 'fallback', 'day', 'week', 'month', 'alerts', 'over', 'answer', 'loopEvery', 'lead', 'delay', 'length', 'effort', 'timeout', 'retry', 'followUps', 'askedBy', 'maxModels', 'quiet', 'actions', 'media', 'batchLoops', 'email', 'showCost']) assert.ok(keys.has(k), 'harnessOf hands back "' + k + '"');
 });
-// ---- the settings of AI Settings (chosen 13 December, written 18 December) ----
-test('the thirteen settings are fields of the profile, after the fields that were there, and nothing that was there moved', () => {
-  assert.deepStrictEqual(harness.LATER, ['AIAnswerLength', 'AIReasoningEffort', 'AIAnswerTimeout', 'AIRetry', 'AIFollowUps', 'AIAskedBy', 'AIMaxModels', 'AIQuietHours', 'AIActions', 'AIMedia', 'AIPreferBatch', 'AIAnswerEmail', 'AIShowCost', 'AIConnectionsLine']);
-  harness.LATER.forEach((h, i) => { const f = by.get(h); assert.ok(f && under(f, FORM), h + ' is a field'); assert.deepStrictEqual(under(f, 'AIHarness'), ['AIHarness', harness.ORDER_WAS.length + 1 + i]); });
-  harness.ORDER.forEach(h => assert.deepStrictEqual(under(by.get(h), 'AIHarness'), ['AIHarness', harness.ORDER_WAS.indexOf(harness.BEFORE[h] || h) + 1], h + ' stays where it was'));
-  for (const [h, , , , hint] of harness.COUNTS) assert.ok(!under(by.get(h), SINGLE) && spec.place.some(p => p[0] === DECIMAL && p[1] === h && p[3] === hint), h + ' is a number');
-  for (const [h, , , , hint] of harness.WORDS) assert.ok(!under(by.get(h), SINGLE) && spec.place.some(p => p[0] === 4255 && p[1] === h && p[3] === hint), h + ' is words');
-  // each choice says which of its options holds where nothing is chosen, and it is the one that changes nothing
-  for (const h of harness.LATER.filter(x => under(by.get(x), SINGLE))) { const options = harness.CHOICES.find(c => c[0] === h)[4]; assert.strictEqual(options.filter(o => /Chosen where nothing is\.$/.test(o[3])).length, 1, h); }
-  // every option the code reads is one the ledger is asked to hold
-  for (const k of ['lengthShort', 'lengthLong', 'effortLow', 'effortMedium', 'effortHigh', 'timeout2', 'timeout1', 'timeout30', 'retryOnce', 'followUpsOff', 'askedByLoops', 'askedBySite', 'askedBy', 'maxModels', 'quiet', 'actionsRead', 'actionsOff', 'mediaPictures', 'mediaNone', 'media', 'batchLoops', 'answerEmail', 'answerEmailField', 'costHidden'])
-    assert.ok(spec.users.some(u => u.handle.toLowerCase() === harness.BORN[k]), k + ' is a user: ' + harness.BORN[k]);
-});
 test('quiet hours: two times and a time zone, over midnight, and words that are not two times are no quiet hours', () => {
   const at = iso => new Date(iso), v = '22:00-07:00 America/Vancouver';
   assert.strictEqual(harness.quietOf(v, at('2026-12-18T09:30:00Z')).now, true, '1:30 am in Vancouver');
@@ -284,7 +110,7 @@ test('what a model is asked with: nothing where nothing is chosen, room for a lo
   assert.deepStrictEqual(harness.asking({ length: 'long' }), { most: 12000 }); assert.deepStrictEqual(harness.asking({ effort: 'high' }), { most: 12000, effort: 'high' });
   assert.deepStrictEqual(harness.asking({ effort: 'low', timeout: 30 }), { effort: 'low', ms: 30000 }); assert.deepStrictEqual(harness.asking({ effort: 'extreme', timeout: 999 }), {});
   for (const ms of Object.values({ a: harness.asking({ timeout: 120 }).ms, b: harness.asking({ timeout: 60 }).ms })) assert.ok(ms < 180000, 'shorter than any service is given');
-  assert.strictEqual(harness.lengthRule('standard'), ''); assert.strictEqual(harness.lengthRule(undefined), ''); assert.ok(/short answers/.test(harness.lengthRule('short')) && /at length/.test(harness.lengthRule('long')));
+  assert.strictEqual(harness.lengthRule('standard'), ''); assert.strictEqual(harness.lengthRule(undefined), ''); assert.ok(/KeepTheAnswerShort/.test(harness.lengthRule('short')) && /GiveTheAnswerRoom/.test(harness.lengthRule('long')));
 });
 test('asked once more only where waiting can help, and the most models are the best scored among those asked', () => {
   assert.ok(harness.retries({ error: 'x', trouble: 'busy' }) && harness.retries({ error: 'x', how: 'no reply in time' }) && harness.retries({ error: 'x', how: 'status 503' }));
@@ -319,10 +145,9 @@ test('an answer is emailed once for a post, to a member who chose so, and the co
   assert.ok(/answered your post/.test(harness.answerMailTitle('Claude Fable 5.2')) && harness.answerMailFoot('AI Answer Notifications', 'AI Settings', 'https://mench.com/aisettings').includes('https://mench.com/aisettings'));
 });
 // Off the Record (18 December)
-test('Off the Record: a command under @AICommands, and what is the member\'s own is left out wherever an answer would be told or kept it', () => {
+test('Off the Record: what is the member\'s own is left out wherever an answer would be told or kept it', () => {
   const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), src = read('ai.js'), brief = read('brief.js'), distill = read('apps/7694817.js');
-  const u = by.get('OffTheRecord'); assert.deepStrictEqual(u.under, [['AICommands', 14]]); assert.ok(!('asks' in u) && /[Oo]nly this reference does/.test(u.bio) && /is still told/.test(u.bio) && u.bio.split('\n').length === 2);
-  assert.strictEqual(harness.OFF_RECORD.asks, 'offrecord'); assert.ok(/off the record/.test(harness.offRecordSays()));
+  assert.ok(/off the record/.test(harness.offRecordSays()));
   // what is theirs to switch is not told; what a site, a workspace or a project sets still is
   assert.ok(/&& !\(bare && SWITCHED\.has\(r\.from\)\)\)/.test(brief) && /const SWITCHED = new Set\(\['own', 'saved', 'pack'\]\);/.test(brief));
   assert.ok(/const bare = !!\(await askedBy\(p\.id\)\.catch\(\(\) => \(\{\}\)\)\)\.offrecord;/.test(src) && /brief\.gather\(\{ site, me, p, text, skip: never, agent, bare \}\)/.test(src));

@@ -23,6 +23,7 @@
 // check. When a rule changes what is sent, the answer says so on a line of its own, as it says its token counts; when
 // one stops a post from being sent, a link of the hidden type @FailedAnswer at the post names the rule.
 'use strict';
+const { made } = require('./memory');
 const N = Number;
 const BORN = { mask: 'aimask', keys: 'maskkeys', cards: 'maskcards', emails: 'maskemails', phones: 'maskphones', words: 'aimaskwords', never: 'aineversend', neverAnswer: 'aineveranswer' };
 const KINDS = ['keys', 'cards', 'emails', 'phones'];
@@ -119,15 +120,11 @@ function masker(rules) {
 /* ---------- the ledger ---------- */
 module.exports = ({ q, idsOf, PLACED = [4230, 41011], log = () => {} }) => {
   // the users the rules are kept under, found by the handles they were born with: { mask: { id, handle, name }, ... }
-  let memo = { at: 0, by: null };
-  async function users() {
-    if (memo.by && Date.now() - memo.at < 60000) return memo.by;
+  const users = () => made('the sources of the guardrails', async () => {
     const at = await idsOf(q, Object.values(BORN)), ids = Object.values(at), rows = ids.length ? await q(`SELECT id, handle, name FROM mench.users WHERE id = ANY($1::bigint[])`, [ids]) : [], by = {};
     for (const [k, born] of Object.entries(BORN)) { const r = rows.find(x => N(x.id) === at[born]); if (r) by[k] = { id: N(r.id), handle: r.handle, name: r.name || r.handle }; }
-    memo = { at: Date.now(), by };
     return by;
-  }
-  const reread = () => { memo.at = 0; };
+  });
   // What a member set: { kinds: Set of keys|cards|emails|phones, words, never, neverAnswer, users, any }. One read of their links.
   // `also`: the ids of the workspaces a post names. A workspace takes the same profile, filled by its maker, and its rules
   // hold beside the member's own for a post that names it: what either masks is masked, what either never sends is not sent.
@@ -143,6 +140,6 @@ module.exports = ({ q, idsOf, PLACED = [4230, 41011], log = () => {} }) => {
   }
   // what an answer says its masks did: the name of each kind as the ledger has it, with how many: "Email Addresses 2, Phone Numbers 1"
   const masked = (set, counts) => [...KINDS.map(k => [k, set.users[k]]), ['words', set.users.words]].filter(([k, u]) => u && counts[k]).map(([k, u]) => u.name + ' ' + counts[k]).join(', ');
-  return { users, of, masked, reread };
+  return { users, of, masked };
 };
 Object.assign(module.exports, { BORN, KINDS, LABEL, listOf, holds, finder, luhn, findAll, masker });

@@ -33,42 +33,9 @@ const AA = process.env.MODELS_AA_URL || 'https://artificialanalysis.ai/api/v2/la
   // the endpoint of a paid (Pro) key, which adds time per task: asked first, and the free one when the key is not Pro
   AA_PRO = process.env.MODELS_AA_PRO_URL || (process.env.MODELS_AA_URL ? '' : 'https://artificialanalysis.ai/api/v2/language/models'),
   ARENA = process.env.MODELS_ARENA_URL || 'https://datasets-server.huggingface.co/rows?dataset=lmarena-ai%2Fleaderboard-dataset&config=text_style_control&split=latest';
-// Release days looked up by hand (Shervin, 13 December 2026: "For the models that you do not have a release date for, search
-// online and find their release date, so we have one for every single model"). Neither source gave these a day. Each is
-// written to the ledger once, as @ReleasedOn's link to the version, only while the version has none: a day a source or a
-// person gives later stays. By model id; the day is the maker's own (general availability, or the first public preview
-// where the id is a preview's).
-const RELEASED = {
-  'gemini-4-neon': '2026-11-18', 'gemini-4-hydrogen': '2026-11-12', 'gemini-4-carbon': '2026-11-10', 'gemini-4-argon': '2026-10-13',      // Gemini API changelog
-  'gemini-3.8-flash': '2026-09-02', 'gemini-3.7-flash': '2026-08-13', 'gemini-3.6-flash': '2026-07-21', 'gemini-3.5-flash-lite': '2026-07-21',      // Gemini API changelog
-  'gemini-3.5-flash': '2026-05-19', 'gemini-3.1-flash-lite': '2026-05-07', 'gemini-3.1-pro-preview': '2026-02-19',      // Google Cloud model pages; Google's announcement of the preview
-  'muse-spark-1.3': '2026-09-02', 'muse-spark-1.2': '2026-08-05', 'muse-spark-1.1': '2026-07-09',      // Meta's announcements
-  'muse-wonder-1.0': '2026-10-12', 'muse-ember-1.0': '2026-11-09', 'muse-ember-1.1': '2026-12-08', 'meta/muse-ember-1.1:free': '2026-12-08',
-  'gpt-3.5-turbo': '2023-03-01' };                             // the day OpenAI opened it in its API
-const releasedOf = model => RELEASED[String(model || '').toLowerCase()] || '';
-// Prices looked up by hand (Shervin, 13 December 2026, 11:57 pm: "all the models need to have a pricing set, and hopefully
-// none of them are dashes"): the maker's list price per 1M tokens in US dollars, input and output, standard tier, for a
-// prompt in the shortest context tier. Written once, as @InputPrice's and @OutputPrice's links to the version, only while it
-// has none: a price set by hand or read from a source later stays. Looked up on 14 December 2026.
-const PRICES = {
-  'gemini-4-neon': [3, 15], 'gemini-3.5-flash': [1.5, 9], 'gemini-3.7-flash': [0.75, 3.75],      // Google's Gemini API pricing; Google Cloud's (3.7 Flash: introductory, see PROMOS)
-  'gpt-6.3-astra': [8, 40], 'gpt-6.3-astra-healthcare': [8, 40],      // OpenAI's API pricing page
-  'gpt-6-sol': [2, 10], 'gpt-5.6-sol': [5, 30], 'gpt-5.6-luna': [0.2, 1.2], 'gpt-5.5': [5, 30], 'gpt-5.4': [2.5, 15], 'gpt-5': [1.25, 10], 'gpt-4o': [2.5, 10], 'gpt-3.5-turbo': [0.5, 1.5],      // OpenAI's page for each model
-  'gpt-6.1-terra-healthcare': [1, 5], 'gpt-6-luna-healthcare': [0.1, 0.5],      // OpenAI's healthcare rates of 11 December 2026, the same as GPT-6.1 Terra and GPT-6 Luna (as reported; not on OpenAI's pricing page yet)
-  'grok-4.6': [2, 6], 'grok-4.5': [2, 6],      // xAI's pricing, a prompt under 200,000 tokens
-  'muse-ember-1.0': [0.1, 0.5], 'muse-ember-1.1': [0.07, 0.35] };      // Meta's Model API (1.0 up to 200,000 tokens; 1.1 after its free week)
 // Free periods and promotions looked up by hand: each written once as @ModelPromo's link to the version, while it has none.
 // A free period says "Free until YYYY-MM-DD": the index then shows the version at $0 with an asterisk until that day.
 const INTRO = 'Introductory price through 2026-12-31; $1.50 / $7.50 per 1M tokens from 2027-01-01';
-const PROMOS = {
-  'muse-ember-1.1': 'Free until 2026-12-15 (11:59 pm Pacific) on Meta\'s Model API; then $0.07 / $0.35 per 1M tokens',
-  'gemini-3.8-flash': INTRO, 'gemini-3.7-flash': INTRO, 'gemini-3.6-flash': INTRO };
-// Prices that were written wrong, put right once (Shervin, 16 December 2026, 12:10 pm, greenlighting "Correct two GPT prices"):
-// what was written, and the maker's list price that replaces it. OpenAI's pricing page, read on 16 December 2026: GPT-6.1 Terra
-// $1 / $5 and GPT-6 Luna $0.10 / $0.50 at the Standard tier; $0.50 / $2.50 and $0.05 / $0.25 are its Batch and Flex rates.
-// A price is replaced only while it is still the one written wrong: one set by hand since stays.
-const CORRECTED = { 'gpt-6.1-terra': { was: [0.5, 2.5], now: [1, 5] }, 'gpt-6-luna': { was: [0.05, 0.25], now: [0.1, 0.5] } };
-const priceOf = model => PRICES[String(model || '').toLowerCase()] || null, promoOf = model => PROMOS[String(model || '').toLowerCase()] || '';
 // A free period, read from a promotion's words: { until } while it lasts ("Free until 2026-12-15": the day itself counted, in
 // Vancouver), { until: null } for one with no end ("Free: ..."), null when the words say no free period or it is over
 function freeOf(promo, today) {
@@ -196,7 +163,6 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
       const set = (h, value) => { if (value === '' || value === null || value === undefined) return; const had = v.facts[h]; if (!had || had.value !== String(value)) want.push({ v: v.id, h, value: String(value), old: had ? had.id : null }); };
       if (a) { set('ReleasedOn', a.released); set('IntelligenceIndex', short(a.index, 1)); set('CostPerTask', short(a.perTask, 4)); set('TimePerTask', short(a.perTaskTime, 1)); set('FirstTokenSeconds', short(a.latency, 2)); set('OutputSpeed', short(a.speed, 1)); }
       if (!v.facts.ReleasedOn && !(a && a.released) && made) set('ReleasedOn', made);
-      else if (!v.facts.ReleasedOn && !(a && a.released) && releasedOf(v.model)) set('ReleasedOn', releasedOf(v.model));      // looked up by hand, where no source says
       if (r) set('ArenaScore', short(r.score, 0));
       if (a && a.input !== null && !v.facts.InputPrice) set('InputPrice', short(a.input, 4));
       if (a && a.output !== null && !v.facts.OutputPrice) set('OutputPrice', short(a.output, 4));
@@ -209,46 +175,6 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
     return { ...said, wrote: want.length };
   }
 
-  // The release days looked up by hand, written for every version that still has none: at the start, as the member given
-  // (Shervin). Asks no outside source. Returns how many were written.
-  async function seedReleased(site, me) {
-    const { at, versions } = await rows();
-    if (!at.releasedon) return 0;
-    const want = versions.filter(v => !v.facts.ReleasedOn && releasedOf(v.model));
-    if (want.length) await write(async run => { for (const v of want) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, INCLUDE, at.releasedon, v.id, releasedOf(v.model)]); });
-    if (want.length) log('[models] ' + want.length + ' release days written, looked up by hand: ' + want.map(v => '@' + v.handle + ' ' + releasedOf(v.model)).join(', '));
-    return want.length;
-  }
-  // The prices and promotions looked up by hand (PRICES, PROMOS), written for every version that still has none: at the start,
-  // as the member given (Shervin). Asks no outside source. Returns how many links were written.
-  async function seedPrices(site, me) {
-    const { at, versions } = await rows(), want = [];
-    for (const v of versions) {
-      const p = priceOf(v.model), promo = promoOf(v.model);
-      if (p && at.inputprice && !v.facts.InputPrice) want.push([at.inputprice, v, String(p[0])]);
-      if (p && at.outputprice && !v.facts.OutputPrice) want.push([at.outputprice, v, String(p[1])]);
-      if (promo && at.modelpromo && !v.facts.ModelPromo) want.push([at.modelpromo, v, promo]);
-    }
-    if (!want.length) return 0;
-    await write(async run => { for (const [to, v, value] of want) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, INCLUDE, to, v.id, value]); });
-    log('[models] prices and promotions looked up by hand, written: ' + want.map(([to, v, value]) => '@' + v.handle + ' ' + (to === at.modelpromo ? '(a promotion)' : (to === at.inputprice ? 'in ' : 'out ') + value)).join(', '));
-    return want.length;
-  }
-  // CORRECTED, at a start, as the member given (Shervin): each wrong price link voided and the right one written. Returns how many
-  async function correctPrices(site, me) {
-    const { at, versions } = await rows(), fix = [];
-    for (const v of versions) {
-      const c = CORRECTED[String(v.model || '').toLowerCase()]; if (!c) continue;
-      for (const [k, i, to] of [['InputPrice', 0, at.inputprice], ['OutputPrice', 1, at.outputprice]]) {
-        const f = v.facts[k]; if (!to || !f || num(f.value) !== c.was[i]) continue;
-        fix.push({ v, k, to, old: f.id, value: String(c.now[i]) });
-      }
-    }
-    if (!fix.length) return 0;
-    await write(async run => { for (const x of fix) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, x.old]); await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, INCLUDE, x.to, x.v.id, x.value]); } });
-    log('[models] prices put right, as member ' + me.id + ': ' + fix.map(x => '@' + x.v.handle + ' ' + (x.k === 'InputPrice' ? 'in ' : 'out ') + x.value).join(', '));
-    return fix.length;
-  }
   // the day each of these versions came out, as the ledger has it: version id → 'YYYY-MM-DD'
   async function released(ids) {
     const at = await born.idsOf(q, ['ReleasedOn']), out = new Map();
@@ -280,5 +206,5 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
     return { ok: true, models: list, sources: { aa: { at: await when('IntelligenceIndex'), connected: aaOn }, arena: { at: await when('ArenaScore') } }, admin: !!(me && me.admin) || undefined };
   }
 
-  return { connect, collect, index, seedReleased, seedPrices, correctPrices, released, keyOf, FACTS, freeOf, CORRECTED };
+  return { connect, collect, index, released, keyOf, FACTS, freeOf };
 };

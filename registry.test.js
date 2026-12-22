@@ -1,0 +1,53 @@
+// Writing on the ledger what the code needs (registry.js), and what waits to be written (tray.js): nothing is written twice,
+// nothing where the ledger ever held it, and a database that is away is waited for. Run: node registry.test.js
+// What Mench is, in full: https://mench.com/about
+'use strict';
+process.env.REGISTRY_WAIT_MS = '1';
+const assert = require('assert'), registry = require('./registry'), born = require('./born'), tray = require('./tray');
+let passed = 0; const waiting = [];
+const test = (name, fn) => waiting.push([name, fn]);
+const OWNER = 1, USER = 12274, INCLUDE = 4230;
+
+// a ledger that holds sources by the handles they were born with, and links [parent, child]
+function ledger(held = {}, linked = [], fail = 0) {
+  const w = { held: { shervin: OWNER, ...held }, linked: linked.map(x => x.join(':')), wrote: [], locks: 0, undone: 0, next: 1000, fail };
+  const answer = (sql, args = []) => {
+    if (w.fail > 0) { w.fail--; throw Object.assign(new Error('Connection terminated unexpectedly'), { code: '57P01' }); }
+    if (/^SELECT DISTINCT lower/.test(sql)) return args[0].map(h => h.slice(1)).filter(h => w.held[h]).map(handle => ({ handle }));
+    if (/^SELECT DISTINCT user_in/.test(sql)) return w.linked.filter(k => args[1].map(String).includes(k.split(':')[0]) && args[2].map(String).includes(k.split(':')[1])).map(k => ({ k }));
+    if (/advisory/.test(sql)) { w.locks++; return []; }
+    if (sql === 'ROLLBACK') { w.undone++; return []; }
+    if (/mench\.append/.test(sql)) { w.wrote.push(args); if (args[2] === USER) { const h = args[3].split('\n')[0].slice(1).toLowerCase(); w.held[h] = ++w.next; return [{ id: w.next }]; } w.linked.push(args[3] + ':' + args[4]); return [{ id: ++w.next }]; }
+    if (/AS born/.test(sql)) return (args.find(Array.isArray) || []).map(h => String(h).replace(/^@/, '').toLowerCase()).filter(h => w.held[h]).map(h => ({ born: h, id: w.held[h], live: true }));
+    return [];
+  };
+  const query = async (sql, args) => ({ rows: answer(sql, args) });
+  w.pool = { query, connect: async () => ({ query, release() {} }) };
+  born.forget(); return w;
+}
+const want = { sources: [{ handle: 'NewList', name: 'New list', cover: 'far fa-list', bio: 'What it is.', under: [['Menus', 3]] }, { handle: 'NewEntry', name: 'New entry', cover: 'far fa-star', under: [['NewList', 1, 'first']] }], links: [['Menus', 'OldEntry', 9]] };
+
+test('what the ledger lacks is written once, as its owner, each source under its parents and every link after them', async () => {
+  const w = ledger({ menus: 50, oldentry: 51 }), n = await registry.write(w.pool, { domain: 7, ...want });
+  assert.deepStrictEqual(n, { users: 2, links: 3 });
+  assert.deepStrictEqual(w.wrote, [[7, OWNER, USER, '@NewList\nfar fa-list\nNew list\nWhat it is.'], [7, OWNER, INCLUDE, 50, 1001, 3, null], [7, OWNER, USER, '@NewEntry\nfar fa-star\nNew entry'], [7, OWNER, INCLUDE, 1001, 1003, 1, 'first'], [7, OWNER, INCLUDE, 50, 51, 9, null]]);
+  assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, ...want }), { users: 0, links: 0 }); assert.strictEqual(w.locks, 1, 'the ledger was locked with nothing to write');
+});
+test('a handle the ledger ever held, and a placement it ever held, are not written again', async () => {
+  const w = ledger({ menus: 50, oldentry: 51, newlist: 60 }, [[50, 51]]), n = await registry.write(w.pool, { domain: 7, ...want });
+  assert.deepStrictEqual(n, { users: 1, links: 1 }); assert.strictEqual(w.wrote[1][3], 60);
+});
+test('a parent the ledger does not hold is said, and the rest is written', async () => {
+  const w = ledger({ oldentry: 51 }), said = [], n = await registry.write(w.pool, { domain: 7, ...want, log: m => said.push(m) });
+  assert.deepStrictEqual(n, { users: 2, links: 1 }); assert.strictEqual(said.length, 2); assert.ok(/@NewList was not placed under @Menus/.test(said[0]), said[0]);
+});
+test('a database that is away is waited for; any other trouble takes everything back', async () => {
+  const w = ledger({ menus: 50, oldentry: 51 }, [], 2), said = []; assert.strictEqual((await registry.write(w.pool, { domain: 7, ...want, log: m => said.push(m) })).users, 2); assert.strictEqual(said.length, 1);
+  const x = ledger({ menus: 50, oldentry: 51 }); x.pool.connect = async () => ({ query: async sql => { if (/mench\.append/.test(sql)) throw new Error('refused'); return x.pool.query(sql, [[]]); }, release() {} });
+  await assert.rejects(() => registry.write(x.pool, { domain: 7, ...want }), /refused/); assert.strictEqual(x.undone, 1);
+});
+test('what waits to be written is whole: every source has a handle, a name and a picture, and no handle is there twice', () => {
+  const all = [...tray.sources, ...Object.entries(tray.texts).map(([handle, name]) => ({ handle, name, cover: 'far fa-text' }))], seen = new Set();
+  for (const u of all) { assert.ok(/^[A-Za-z0-9]{1,55}$/.test(u.handle), u.handle); assert.ok(u.name && u.cover, '@' + u.handle + ' has no name or picture'); assert.ok(!seen.has(u.handle.toLowerCase()), '@' + u.handle + ' twice'); seen.add(u.handle.toLowerCase()); }
+});
+(async () => { for (const [name, fn] of waiting) { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e && e.stack || e)); process.exitCode = 1; } } console.log('registry: ' + passed + ' tests passed'); })();

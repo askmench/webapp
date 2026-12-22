@@ -25,30 +25,13 @@
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const born = require('./born');
+const { made } = require('./memory');
 const N = Number;
 const INCLUDE = 4230, PIN = 41011, PLACED = [INCLUDE, PIN];
 const FIELD = { head: 14506, body: 29700, size: 13491 };       // @HeaderFontStyle, @BodyFontStyle, @FontSize: the ledger's own ids for them
 const GOOGLE = 29711, CSS_FAMILY = 29763;                       // @GoogleFontFamily, @CSSFontFamily
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 
-// How large each size draws the text: the list this code asks the ledger to hold, in the shape registry.model() takes.
-const SIZES = { handle: 'CSSFontSize', name: 'CSS Font Size', cover: 'fab fa-css3-alt',
-  bio: 'How large each size of @FontSize draws the text of a page, as a multiple of its usual size: the value of the link that lists the size here (1 leaves the text as it is, 1.15 draws it larger). A number from 0.7 to 1.6.' };
-const SCALES = [[13492, '1'], [13493, '1'], [13494, '1.15']];   // @SmallFont, @MediumFont, @LargeFont
-// Shervin, 9 December 2026, 4:11 am: Small draws the text as it is, not smaller. Most members hold Small from the earlier
-// platform, where it may simply have been what everyone was given, and the 0.9 this code first wrote was its own number.
-// On a ledger that already holds the list, the value is changed once, and only while it is still the 0.9 written here
-// (registry.revalue): a value he sets on the ledger afterwards stands. [the list, the size, as it read, as it reads]
-const REVALUE = [[SIZES.handle, 13492, '0.9', '1']];
-const REWORD = [[SIZES.handle, 'How large each size of @FontSize draws the text of a page, as a multiple of its usual size: the value of the link that lists the size here (0.9, 1, 1.15). A number from 0.7 to 1.6.', SIZES.bio]];      // the list's description named the three numbers
-// What is written depends on what the ledger holds: a ledger without the sizes is asked for nothing.
-async function spec(q) {
-  const have = new Set((await q(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [[FIELD.size, ...SCALES.map(s => s[0])]])).map(r => N(r.id)));
-  if (!have.has(FIELD.size)) return null;
-  const [fonts] = await q(`SELECT l.user_in AS id FROM mench.links l JOIN mench.links g ON g.user_in = l.user_in AND g.user_out = $2 AND g.type = ANY($3) AND ${LIVE('g')}
-    WHERE l.user_out = $1 AND l.type = ANY($3) AND ${LIVE('l')} ORDER BY l.id LIMIT 1`, [FIELD.size, CSS_FAMILY, PLACED]);      // the list that holds both @FontSize and @CSSFontFamily: @PlatformFonts
-  return { users: [{ ...SIZES, under: fonts ? [[N(fonts.id), 6]] : [] }], place: SCALES.filter(([id]) => have.has(id)).map(([id, value], i) => [SIZES.handle, id, i + 1, value]) };
-}
 
 /* ---------- what the ledger's values are read as ---------- */
 const FAMILY = /^[A-Za-z0-9][A-Za-z0-9 ]{0,59}$/, V1 = /^[0-9a-z,]{0,80}$/i, V2 = /^[a-z,]{1,40}@[0-9.,;]{1,160}$/i;
@@ -134,15 +117,12 @@ function head(d) {
   return link('design-head', d.head) + link('design-body', d.body) + '<style id="design">' + rules(d).replace(/</g, '') + '</style>';
 }
 
-module.exports = ({ q, pulse = async () => '', log = () => {} }) => {
-  let memo = { key: null, data: null };
+module.exports = ({ q }) => {
   // Every font and size the ledger offers: { head: [...], body: [...], size: [...] } in each field's order, and `by`,
   // each option by its id. A font is { id, handle, name, css, href }; a size is { id, handle, name, scale }. An option
   // whose value cannot be used is kept in `left`, with why, and offered to nobody as a design.
-  async function catalog() {
-    const key = await pulse();
-    if (memo.data && memo.key === key) return memo.data;
-    const sizes = await born.idOf(q, SIZES.handle).catch(() => 0);
+  const catalog = () => made('the fonts and sizes', async () => {
+    const sizes = await born.idOf(q, 'CSSFontSize').catch(() => 0);
     const rows = await q(`SELECT f.user_in AS field, x.id, x.handle, x.name,
         (SELECT g.value FROM mench.links g WHERE g.user_in = $3 AND g.user_out = x.id AND g.type = ANY($2) AND ${LIVE('g')} ORDER BY g.id DESC LIMIT 1) AS google,
         (SELECT c.value FROM mench.links c WHERE c.user_in = $4 AND c.user_out = x.id AND c.type = ANY($2) AND ${LIVE('c')} ORDER BY c.id DESC LIMIT 1) AS css,
@@ -156,7 +136,7 @@ module.exports = ({ q, pulse = async () => '', log = () => {} }) => {
       if (data.by.has(id) || data.left.some(x => x.id === id)) continue;             // offered once, where it first comes
       if (kind === 'size') {
         const scale = scaleOf(r.scale);
-        if (scale === null) { data.left.push({ ...base, kind, why: r.scale ? Sx('SayItsSizeIsNotANumberFrom07To166vzs', "its size is not a number from 0.7 to 1.6") : Sx('SayNoSizeUnder3bgh', "no size under @{}", SIZES.handle) }); continue; }
+        if (scale === null) { data.left.push({ ...base, kind, why: r.scale ? Sx('SayItsSizeIsNotANumberFrom07To166vzs', "its size is not a number from 0.7 to 1.6") : Sx('SayNoSizeUnder3bgh', "no size under @{}", 'CSSFontSize') }); continue; }
         data.size.push({ ...base, scale }); data.by.set(id, { kind, ...base, scale });
       } else {
         const named = families(r.google), css = cssFamily(r.css) || (named.length ? named.map(f => '"' + f.name + '"').join(', ') : '');
@@ -165,43 +145,26 @@ module.exports = ({ q, pulse = async () => '', log = () => {} }) => {
         data[kind].push(font); data.by.set(id, { kind, ...font });
       }
     }
-    memo = { key, data };
     return data;
-  }
-  const own = new Map();                                       // a user's own choices, until the pulse moves
+  });
   // What one user chose, as the pieces a page is sent: { head, body, size }, each null where nothing was chosen. A font
   // is { handle, name, css, href }, a size { handle, name, scale }. Where a user sits under two options of one field,
   // the first in the field's order is the one, as on the earlier platform.
-  async function pieces(userId) {
+  const pieces = userId => made('the look of ' + (N(userId) || 0), async () => {
     const id = N(userId), none = { head: null, body: null, size: null };
     if (!id) return none;
-    const key = await pulse(), kept = own.get(id);
-    if (kept && kept.key === key) return kept.data;
     const cat = await catalog();
     if (!cat.by.size) return none;
     const under = new Set((await q(`SELECT l.user_in AS id FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = ANY($3) AND ${LIVE('l')}`, [id, [...cat.by.keys()], PLACED])).map(r => N(r.id)));
     const pick = kind => { const o = cat[kind].find(x => under.has(x.id)); return o ? (kind === 'size' ? { handle: o.handle, name: o.name, scale: o.scale } : { handle: o.handle, name: o.name, css: o.css, href: o.href }) : null; };
-    const data = { head: pick('head'), body: pick('body'), size: pick('size') };
-    if (own.size > 5000) own.clear();
-    own.set(id, { key, data });
-    return data;
-  }
+    return { head: pick('head'), body: pick('body'), size: pick('size') };
+  });
   // What the page is sent to try a choice before it is saved: every option by its id, with what it draws.
   async function offered() {
     const cat = await catalog(), out = {};
     for (const [id, o] of cat.by) out[id] = o.kind === 'size' ? { kind: o.kind, scale: o.scale } : { kind: o.kind, css: o.css, href: o.href };
     return { ok: true, options: out };
   }
-  // What the ledger holds, said once when the server starts.
-  async function survey() {
-    const by = f => (f.chosen ? ', chosen by ' + f.chosen : '');
-    const cat = await catalog(), said = f => '@' + f.handle + ' ' + f.css + (f.href ? ' (' + decodeURIComponent(f.href.replace(/^[^?]*\?(?:family=)?/, '').replace(/&display=swap$/, '')) + ')' : ' (not from Google)') + by(f);
-    if (!cat.by.size && !cat.left.length) return log('the ledger offers no fonts and no sizes: pages wear the stylesheet\'s own');
-    log(cat.head.length + ' header fonts: ' + cat.head.map(said).join('; '));
-    log(cat.body.length + ' body fonts: ' + cat.body.map(said).join('; '));
-    log(cat.size.length + ' sizes: ' + cat.size.map(s => '@' + s.handle + ' ×' + s.scale + by(s)).join(', '));
-    if (cat.left.length) log('not offered as a design: ' + cat.left.map(x => '@' + x.handle + ' (' + x.why + ')').join(', '));
-  }
-  return { catalog, pieces, offered, survey };
+  return { catalog, pieces, offered };
 };
-Object.assign(module.exports, { FIELD, GOOGLE, CSS_FAMILY, SIZES, SCALES, REVALUE, REWORD, spec, families, googleHref, cssFamily, scaleOf, scaled, resolve, rules, head });
+Object.assign(module.exports, { FIELD, GOOGLE, CSS_FAMILY, families, googleHref, cssFamily, scaleOf, scaled, resolve, rules, head });

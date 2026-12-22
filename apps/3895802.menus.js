@@ -1,11 +1,7 @@
+// App 3895802 on mench.com: its menus. Under the handle each was born with, what the code calls each choice and the handle that choice was born with.
+// What they are called, how they look and their order are the ledger's (menus.js). What Mench is, in full: https://mench.com/about
 'use strict';
-// The menus of All Models: every row of tabs, choice of a filter, order, column, state and kind it shows, each a source on the
-// ledger placed under its menu (menus.js says how, and what M takes). The page draws them from the ledger; a name here is
-// what its source was born with, once, as @Shervin (21 and 22 December 2026), and what the ledger says since is what shows.
-// What Mench is: https://mench.com/about
-module.exports = M => [
-  M('ModelsColumns', 'Columns of All Models', 'far fa-table-columns',
-    'The columns of the list of AI models. Pressing one orders the list by it.', [
-    ['rank', 'Rank'], ['name', 'Model'], ['score', 'Total score'], ['released', '@ReleasedOn'], ['arena', '@ArenaScore'], ['iq', '@IntelligenceIndex'],
-    ['tpt', '@TimePerTask'], ['cpt', '@CostPerTask'], ['input', 'Price per 1M tokens']], { kind: 'columns' }),
-];
+module.exports = {
+  ModelsColumns: { rank: 'ModelsColumnsRank', name: 'ModelsColumnsModel', score: 'ModelsColumnsTotalScore', released: 'ReleasedOn', arena: 'ArenaScore',
+    iq: 'IntelligenceIndex', tpt: 'TimePerTask', cpt: 'CostPerTask', input: 'ModelsColumnsPricePer1MTokens' },
+};

@@ -11,6 +11,11 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
 const page = (more = {}) => ({ status: 200, type: 'text/html; charset=utf-8', bytes: 5000, ms: 12, text: '<html><head><title>Mench</title></head><body><script src="/app.js?v=1"></script></body></html>', data: null, location: '', ...more });
 const json = (data, more = {}) => ({ status: 200, type: 'application/json', bytes: 200, ms: 9, text: '', data, location: '', ...more });
 
+// The cases as the ledger lists them: a group with a case for every check, and the three groups whose cases are the apps, the
+// endpoints and the sites
+const node = (h, kids = []) => ({ born: h.toLowerCase(), handle: h, name: 'the ledger\'s name for ' + h, cover: '🔗', about: 'about ' + h, kids });
+const TREE = node('TestCases', [node('TestChain', Object.keys(health.RUN).map(h => node(h))), node('TestPages'), node('TestAPI'), node('TestSites')]);
+
 // A server where everything holds. `over` changes what one part answers; `asked` notes every question.
 function world(over = {}) {
   const asked = { q: [], get: [] }, T0 = 1765270000000;
@@ -67,7 +72,7 @@ function world(over = {}) {
     memory: () => ({ used: 310 * 1048576, heap: 140 * 1048576, most: 2048 * 1048576 }), lag: () => ({ mean: 4, max: 180, samples: 6 }),
     answers: () => ({ minutes: 15, total: 1200, bad: 0, last: [] }),
     starts: async () => [{ at: new Date(T0 - 3500000).toISOString(), code: 'abc1234', server: 'x7k2p' }, { at: new Date(T0 - 9000000).toISOString(), code: '9f8e7d6', server: 'q1w2e' }], code: () => 'abc1234',
-    named: async handles => Object.fromEntries(handles.filter(h => h !== 'TestChainRead').map(h => [h.toLowerCase(), { handle: h, name: h === 'TestChain' ? 'The Chain, renamed' : 'the ledger\'s name for ' + h, cover: '🔗', about: 'about ' + h }])),
+    tree: async () => TREE,
     ...over
   };
   return { x, asked };
@@ -75,30 +80,14 @@ function world(over = {}) {
 const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle === handle);
 
 (async () => {
-  await test('what the ledger is asked to hold: the app, its two buttons, ten groups in order and a case for every check', async () => {
-    const s = health.spec(), handles = s.users.map(u => u.handle.toLowerCase());
-    assert.strictEqual(new Set(handles).size, handles.length, 'a handle is written twice');
-    assert.strictEqual(s.users.length, 3 + health.GROUPS.length + health.GROUPS.reduce((n, g) => n + g[4].length, 0));
-    assert.deepStrictEqual(s.users[0].under, [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['SuperpowerOfIdeation']], 'the app is a page for administrators');
-    health.GROUPS.forEach(([handle, , , , cases], i) => {
-      assert.deepStrictEqual(s.users.find(u => u.handle === handle).under, [['TestCases', i + 1]]);
-      cases.forEach(([h, name, cover, about], k) => { assert.deepStrictEqual(s.users.find(u => u.handle === h).under, [[handle, k + 1]]); assert.ok(name && cover && about.length > 20, h + ' says what it is'); assert.strictEqual(typeof health.RUN[h], 'function', h + ' has no check'); });
-    });
-    assert.deepStrictEqual(Object.keys(health.RUN).filter(h => !health.GROUPS.some(g => g[4].some(c => c[0] === h))), [], 'a check with no case');
-    for (const u of s.users) assert.ok(/^[A-Za-z0-9]+$/.test(u.handle) && u.name && u.cover && u.bio, u.handle);
-    assert.deepStrictEqual(health.GROUPS.filter(g => g[5]).map(g => g[5]), ['apps', 'endpoints', 'sites']);
-  });
 
   await test('where everything holds, every case passes and the site is whole', async () => {
     const { x, asked } = world(), h = health(x), r = await h.run({ me: { id: 1 } });
     const failing = r.groups.flatMap(g => g.cases).filter(c => !c.ok).map(c => c.handle + ': ' + c.says);
     assert.deepStrictEqual(failing, []);
-    assert.strictEqual(health.GROUPS.length, 10); assert.strictEqual(health.GROUPS[9][0], 'TestServer', 'a new group goes last, so the groups before it keep their place on the ledger');
-    assert.strictEqual(r.total, 41 + 3 + 6 + 2); assert.strictEqual(r.twice, 0); assert.strictEqual(r.passed, r.total); assert.strictEqual(r.failed, 0); assert.strictEqual(r.healthy, 100);
-    assert.deepStrictEqual(r.groups.map(g => g.handle), health.GROUPS.map(g => g[0]));
-    assert.strictEqual(r.groups[0].name, 'The Chain, renamed', 'a group is called what the ledger calls it today');
+    assert.strictEqual(r.total, Object.keys(health.RUN).length + 3 + 6 + 2); assert.strictEqual(r.twice, 0); assert.strictEqual(r.passed, r.total); assert.strictEqual(r.failed, 0); assert.strictEqual(r.healthy, 100);
+    assert.deepStrictEqual(r.groups.map(g => g.handle), ['TestChain', 'TestPages', 'TestAPI', 'TestSites']);
     assert.strictEqual(caseOf(r, 'TestChainKept').name, 'the ledger\'s name for TestChainKept');
-    assert.strictEqual(caseOf(r, 'TestChainRead').name, 'What the pages read is what the chain says', 'until the ledger holds a case it is called what the code calls it');
     assert.ok(asked.get.every(g => !g.method || g.method === 'GET' || /^\/(mcp|api\/v1\/)/.test(g.path)), 'only the API and the connector are asked with anything but GET');
     assert.ok(asked.q.every(c => !/\b(INSERT|UPDATE|DELETE|mench\.append)\b/i.test(c.sql)), 'nothing is written');
   });
@@ -399,12 +388,6 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     assert.ok(pages.length >= 30 && pages.includes('testcases'), 'the pages were not found in server.js');
     assert.deepStrictEqual(pages.filter(p => !reads.includes(p)), [], 'a page with no line in PAGE_DATA');
     assert.deepStrictEqual(reads.filter(p => !pages.includes(p)), [], 'a line in PAGE_DATA for a page that is not one');
-  });
-
-  await test('the page is given the ledger\'s names for the app and its two buttons, and has a view for it', async () => {
-    const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), app = require('../pageparts').code();
-    for (const h of [health.APP.handle, health.AGAIN.handle, health.COPY.handle]) assert.ok(new RegExp('\\b' + h + ': 0\\b').test(server.slice(server.indexOf('const WORDS = '), server.indexOf('};', server.indexOf('const WORDS = ')))), h + ' is not among the names the pages borrow');      // (the whole table: it grows with every app)
-    assert.ok(/testcases: 'TestCases'/.test(app) && /async testcases\(\) \{/.test(app) && /const PAGES = \[[^\]]*'testcases'/.test(app), 'the page does not draw it');
   });
 
   console.log('health: ' + passed + ' tests passed' + (process.exitCode ? ', some failed' : ''));

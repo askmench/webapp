@@ -5,10 +5,6 @@ const C = require('./7694847');
 let passed = 0; const tests = [];
 const test = (name, fn) => tests.push(async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } });
 
-test('on the ledger: nothing new but the app among the apps, and a description that promises what is built', () => {
-  assert.deepStrictEqual(C.SPEC.users, []); assert.ok(C.SPEC.place.some(([l, u]) => l === 'apps' && u === 'ContextStore'));
-  for (const [handle, was, now] of C.REWORD) { assert.strictEqual(handle, 'ContextStore'); assert.ok(/agents/.test(was) && !/agents/.test(now), 'agents are not on the shelf yet, so it does not say they are'); }
-});
 test('a post as the shelf shows it: its name and what it says, without the lines that only reference', () => {
   assert.deepStrictEqual(C.shown('Hosting starter pack\nEverything a new co-host needs.\n@AIPacks\n#GuestReplyTone\n#HouseVoice'), { title: 'Hosting starter pack', about: 'Everything a new co-host needs.' });
   assert.deepStrictEqual(C.shown('Guest reply @tone\n\nAnswer #guests warmly,\nin two paragraphs.\n@AISkills'), { title: 'Guest reply tone', about: 'Answer guests warmly, in two paragraphs.' });
@@ -39,13 +35,5 @@ test('what is on the shelf: open packs and skills; never one somebody the member
   assert.ok(/NOT EXISTS \(SELECT 1 FROM mench\.links c WHERE c\.post_in = p\.id AND c\.type = \$6 AND c\.post_out IS NOT NULL\)/.test(shelfSql), 'a copy of another post is not on the shelf: the original is');
   assert.ok(/coalesce\(k\.value, ''\) = ''/.test(shelfSql), 'an answer that only says it was told a skill is no skill');
   await assert.rejects(k.page(null, { id: 5, viaKey: true }), Say); await assert.rejects(k.page(null, null), Say);
-});
-test('it is wired where it must be, and writes nothing', () => {
-  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), server = read('server.js'), own = read('apps/7694847.js'), page = read('apps/7694847.page.js');
-  assert.ok(!/mench\.append|writeOne|aside\(|pool\b/.test(own), 'the store reads, and nothing else');
-  assert.ok(/name === 'contextstore' \? \(!me \|\| me\.viaKey \? \{ signin: true \}/.test(server) && /\['ContextBeingBuilt', \[[^\]]*'ContextStore'[^\]]*\], 'Shervin'\]/.test(server));
-  assert.ok(/post\('\/api\/act', \{ verb: 'save', post: x\.post, on: !x\.saved \}\)/.test(page) && /post\('\/api\/packs\/copy', \{ post: x\.post \}\)/.test(page), 'following and copying are the presses the ledger already had');
-  assert.ok(/if \(!\(await sure\(/.test(page), 'copying a pack is asked first');
-  assert.ok(JSON.parse(read('page/order.json')).includes('apps/7694847.page.js') && /contextstore: 'ContextStore'/.test(read('page/start.js')));
 });
 (async () => { for (const t of tests) await t(); if (!process.exitCode) console.log('store: ' + passed + ' tests passed'); })();

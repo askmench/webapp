@@ -20,6 +20,7 @@
 // Nothing is kept beside those links: what a post shows under it, and what a member's Drive lists, is read from them.
 // Who opened what stays hidden, as visits do; that a post has been opened as a sheet, a document or a presentation is all a
 // reader of the post is shown.
+const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const { idsOf } = require('../born');
@@ -41,19 +42,6 @@ const KEEPS = ['Agreements'], COLLECTS = [...OPENS, ...KEEPS], keyOf = h => Stri
 // three: the users a member made (@users), the posts they wrote (@posts), and their files (@Uploads, born @media), My Data's kept files
 // among them. A follower this code has no folder for is left out. [the handle a follower was born with, its folder]
 const FOLDERS = [['users', 'users'], ['posts', 'posts'], ['media', 'files'], ['Credentials', 'credentials'], ...COLLECTS.map(h => [h, keyOf(h)])];      // 7:41 pm: the member's credentials too
-const SPEC = { users: [
-  { handle: BORN.app, name: 'Drive', cover: 'far fa-hard-drive',
-    bio: 'Your files, and every sheet, document and presentation you opened of a post, in one place. A post opened as one of them shows that shortcut under it from then on.',
-    under: [['apps'], ['RequireMemberApps']] },
-  { handle: BORN.type, name: 'Drive Shortcut', cover: 'far fa-hard-drive',
-    bio: 'A type of link, a view: the member at a post they opened as a sheet, a document or a presentation. Its number is the app. It keeps the post in their Drive, and the post shows the shortcut under it. Who opened it is hidden.',
-    under: [['Views'], ['HiddenTransaction']] },
-  { handle: 'Forms', name: 'Forms', cover: 'far fa-list-check',
-    bio: 'A post that references @Start is a form: the tree it leads to, one post a step, filled in from its first step to its last. Which step comes next follows what you pick, so the form changes with the tree. Open one at this address followed by its hashtag.',
-    under: [['apps'], ['IdeaViews']] }],
-  // Forms first among Drive's apps; and it asks for a post, as the other three do (@RequiredIdeaInput: the list named InputsPostOnly today)
-  place: [[BORN.app, 'Forms', 0], [BORN.app, 'sheet', 1], [BORN.app, 'doc', 2], [BORN.app, 'presentation', 3], [BORN.app, 'Agreements', 4], ['RequiredIdeaInput', 'Forms'],
-    [BORN.app, 'users', 5], [BORN.app, 'posts', 6], [BORN.app, 'media', 7], [BORN.app, 'Credentials', 8]] };      // 7:41 pm: Credentials, browsed and brought in from Drive as from its own app      // the three folders that are no app (7:33 pm), written as Shervin, after the apps; their order is the ledger's to change
 const N = Number;
 
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KIND, TITLE, isAdmin = () => false, maySheet = async () => false, created = async () => ({ users: 0, posts: 0, rows: [] }), data = async () => ({ n: 0, rows: [] }), credentials = async () => 0, agreements = async () => null, START = 0, log = () => {} }) => {      // data: the files of a member's imports that are kept (apps/7663199.js)      // START: the id of @Start, which a post references to be a form
@@ -67,10 +55,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
   const IS_OPEN = OPEN.replace('$L', '$2');
   const kindOf = Object.fromEntries(Object.entries(FILE_KIND).map(([k, id]) => [String(id), k]));      // 4260 → photo
 
-  // The app, the type and the apps Drive collects, as the ledger has them now. Read again every minute, and at once when told.
-  let held = { at: 0, v: null };
-  async function known() {
-    if (held.v && Date.now() - held.at < 60000) return held.v;
+  // The app, the type and the apps Drive collects, as the ledger has them now.
+  const known = () => made('the sources of Drive', async () => {
     const at = await idsOf(q, [BORN.app, BORN.type, ...FOLDERS.map(f => f[0])]), app = N(at[BORN.app.toLowerCase()] || at[BORN.app]) || 0, type = N(at[BORN.type.toLowerCase()] || at[BORN.type]) || 0;
     const bornOf = new Map(COLLECTS.map(h => [N(at[h] || at[keyOf(h)]) || 0, keyOf(h)]).filter(x => x[0])), kept = new Set(KEEPS.map(keyOf));
     const folderOf = new Map(FOLDERS.map(([h, key]) => [N(at[h] || at[keyOf(h)]) || 0, key]).filter(x => x[0]));
@@ -80,10 +66,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     // the folders, in the order of @Drive's followers: each once, with the name and picture the ledger gives it
     const seenF = new Set(), folders = rows.filter(r => folderOf.has(N(r.id)) && !seenF.has(N(r.id)) && seenF.add(N(r.id))).map(r => ({ id: N(r.id), key: folderOf.get(N(r.id)), handle: r.handle, name: r.name, cover: r.cover }));
     const v = { app, type, apps, folders, kept, byId: new Map(apps.map(a => [a.id, a])), byKey: new Map(apps.map(a => [a.key, a])) };
-    if (app && type) held = { at: Date.now(), v };
     return v;
-  }
-  const reread = () => { held = { at: 0, v: null }; };
+  });
 
   // A member opened a post with one of Drive's apps: the link that remembers it, written once. Never in the way of the page:
   // a post that is not theirs to open, an app Drive does not collect, a sheet that is not theirs to read, all write nothing.
@@ -212,6 +196,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     });
   }
 
-  return { SPEC, BORN, OPENS, KEEPS, known, reread, opened, at, mine, total, remove, keep, unkeep, keptAt, Refuse };
+  return { BORN, OPENS, KEEPS, known, opened, at, mine, total, remove, keep, unkeep, keptAt, Refuse };
 };
-module.exports.SPEC = SPEC; module.exports.BORN = BORN; module.exports.OPENS = OPENS;
+ module.exports.BORN = BORN; module.exports.OPENS = OPENS;

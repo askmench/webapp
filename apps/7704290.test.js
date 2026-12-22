@@ -91,7 +91,7 @@ function ledger({ loop = false } = {}) {
     if (/FROM mench\.users WHERE id = \$1/.test(sql)) { const u = users.get(Number(args[0])); return u ? [{ id: args[0], ...u, about: u.bio || '' }] : []; }
     if (/FROM mench\.posts p\s+WHERE p\.body IS NOT NULL AND p\.id IN/.test(sql)) return [...posts.values()].filter(p => links.some(l => l.post_in === p.id && args[0].includes(l.user_in) && l.type === args[1] && (l.value === null || l.value === ''))).sort((a, b) => b.id - a.id);
     if (/SELECT l\.post_in, l\.type, l\.user_in, l\.value FROM mench\.links l/.test(sql)) return links.filter(l => args[0].includes(l.post_in));
-    if (/name = \$2 AND handle ~/.test(sql)) return args[0].filter(id => [1, 2, 3, 9].includes(id)).map(id => ({ id }));
+    if (/SELECT user_out AS id FROM mench\.links WHERE user_in = \$2/.test(sql)) return args[1] !== 77 ? [] : args[0].filter(id => [1, 2, 3, 9].includes(id)).map(id => ({ id }));
     if (/FROM mench\.users WHERE id = ANY/.test(sql)) return args[0].filter(id => users.has(id)).map(id => ({ id, ...users.get(id) }));
     if (/l\.type = \$2 AND l\.post_in = ANY\(\$1::bigint\[\]\) AND l\.post_out = ANY/.test(sql)) return leads.filter(l => args[0].includes(l.post_in) && args[0].includes(l.post_out));
     if (/SELECT post_in, user_in, value FROM mench\.links WHERE post_in = ANY/.test(sql)) return links.filter(l => args[0].includes(l.post_in) && args[1].includes(l.user_in) && l.value !== null);
@@ -102,11 +102,10 @@ function ledger({ loop = false } = {}) {
 function app({ loop = false, runs = true, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
   const { q } = ledger({ loop }), wrote = [];
   const pub = { Say, lookup: async () => new Map(), named: body => body, publish: async (pool, q2, o) => { wrote.push(o); return { hashtag: 'NewSkill', id: 900 }; } };
-  const pms = { workspaces: async () => ({ list: [{ handle: 'personal', personal: true }, { handle: 'Superhost' }, { handle: 'Empty' }] }),
-    project: async (m, h) => h === 'Superhost' ? { ok: true, project: { id: PROJECT, handle: h, name: 'Superhost Management', cover: '', creator: 1, site: true }, runs: runs && m.id === 1, members: [{ id: 1, role: 'admin' }, { id: 99, role: 'member' }], connections: [{ id: CONN, kin: [11], handle: 'GuestyCanada', name: 'Guesty Canada', app: 'Guesty' }] }
-      : { ok: true, project: { id: 501, handle: h, name: h, creator: 1 }, runs: true, members: [], connections: [] },
+  const pms = { projects: async m => [{ ok: true, project: { id: PROJECT, handle: 'Superhost', name: 'Superhost Management', cover: '', creator: 1, site: true }, runs: runs && m.id === 1, members: [{ id: 1, role: 'admin' }, { id: 99, role: 'member' }], connections: [{ id: CONN, kin: [11], handle: 'GuestyCanada', name: 'Guesty Canada', app: 'Guesty' }] },
+      { ok: true, project: { id: 501, handle: 'Empty', name: 'Empty', creator: 1 }, runs: true, members: [], connections: [] }],
     projectsAmong: async ids => new Set(ids.filter(id => [PROJECT, OTHER].includes(id))),
-    engine: { ids: async () => ({ field: new Map([['PartNumber', PART], ['ReplyFolder', FOLDER], ['Language', LANG]]) }) } };
+    engine: { ids: async () => ({ kind: new Map([['Listings', 77]]), field: new Map([['PartNumber', PART], ['ReplyFolder', FOLDER], ['Language', LANG]]) }) } };
   const born = { idsOf: async () => ({ skill: SKILL, skills: OLD, loops: LOOPS }) };
   // what a limited post opens to: the people placed under the project (the stand-in's members), as the site's own rule would say
   const mayOpen = async (rows, m) => new Set(rows.filter(r => [1, 99].includes(m.id) && r.hashtag !== 'NoteToAnn').map(r => String(r.id)));

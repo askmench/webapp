@@ -131,14 +131,6 @@ test('one server asks again, twice a minute, and a loop\'s answers are asked as 
   assert.ok(due.includes("asApp('Loops', work)"), 'a loop\'s answer asked again is no longer the doing of Loops');
   assert.ok(due.includes('loopPaused([loop.post])') && due.includes('ai.askAgain(site, who, run, { leave })'), 'a loop paused since is asked all the same');
   assert.ok(server.includes('loopOnce: brief.told !== briefed'), 'a run no longer says when it told its agent what cannot be told again');
-  assert.ok(require('./apps/6172865.js').JOBS.some(j => j[0] === 'JobAnswersAgain'), 'the job has no user in Background View');
-});
-
-test('the page says it of both kinds', () => {
-  const page = read('page/screens.js');
-  assert.strictEqual(require('./menus').plains().aianswertroubles.kids.find(e => e.key === 'again').name, 'the server restarted before it answered: it is being asked again');      // the reasons are the ledger's (@AIAnswerTroubles, menus.js)
-  assert.ok(page.includes("'restart', 'again'].map(k => [k, esc(menuSay('AIAnswerTroubles', k))])"));
-  assert.ok(page.includes('TROUBLE.againloop = TROUBLE.again;'));
 });
 
 console.log('ai.again: ' + passed + ' tests passed');

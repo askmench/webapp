@@ -19,16 +19,16 @@
 //      words of the site) is the one place that happens.
 //
 //   3. The directory: the users placed under @apps, and @apps itself (the app that lists them), found by the handle
-//      each was born with or the one it has today. Read again when the ledger moves.
+//      each was born with or the one it has today.
 //
 // The app says where a chain came from. It is never a reason to refuse one, and it opens nothing: what a member may do
 // is decided as it always was, by who they are. A page can say any app it likes; one that is not an app counts as none.
 'use strict';
 const { AsyncLocalStorage } = require('node:async_hooks');
+const { made } = require('./memory'), { BORN } = require('./born');
 
 const N = Number;
 const hand = new AsyncLocalStorage();
-let on = false;                                             // the ledger takes mench.append_via (db/app.js): until it does, nothing is stamped
 
 /* ---------- 1. the app in hand ---------- */
 const idOf = app => { const id = N(app); return Number.isSafeInteger(id) && id > 0 ? id : 0; };
@@ -46,11 +46,13 @@ function stamp(text, app) {
   return id && typeof text === 'string' && text.includes('mench.append') ? text.replace(CALL, 'mench.append_via(' + id + ', ') : text;
 }
 const MARK = Symbol('mench.app');
+let wrote = () => {};                                       // told of every statement that is not a reading (memory.js: what a page has read before it writes is read again after)
 function through(target) {                                  // a pool, or a connection taken from one
   if (!target || target[MARK]) return target;
   const send = target.query.bind(target);
   target.query = (text, ...rest) => {
-    const app = on ? now() : 0;
+    const app = now(), says = typeof text === 'string' ? text : text && text.text || '';
+    if (!/^\s*(SELECT|WITH)\b/.test(says) || says.includes('mench.append')) wrote();
     if (app) {
       if (typeof text === 'string') text = stamp(text, app);
       else if (text && typeof text.text === 'string' && Object.getPrototypeOf(text) === Object.prototype) text = { ...text, text: stamp(text.text, app) };
@@ -61,7 +63,8 @@ function through(target) {                                  // a pool, or a conn
   return target;
 }
 // Every statement this pool sends, itself or through a connection taken from it, carries the app in hand.
-function track(pool) {
+function track(pool, told) {
+  if (told) wrote = told;
   through(pool);
   const connect = pool.connect.bind(pool);
   pool.connect = (...given) => given.length ? connect(...given) : connect().then(through);      // (with a callback: the pool's own use, whose statement was stamped on its way in)
@@ -69,26 +72,14 @@ function track(pool) {
 }
 
 /* ---------- 3. the directory ---------- */
-// { q, home, include, key }: how to ask the ledger, the id of @apps, the type that places a user under another, and
-// what says the ledger has moved (the pulse)
-function directory({ q, home, include, key }) {
-  let memo = { key: null, born: new Map(), handle: new Map(), ids: new Set(), list: [] }, busy = null;
-  const BORN = `lower(substr(split_part((SELECT bc.value FROM mench.chains bc WHERE bc.id = u.id), E'\\n', 1), 2))`;
-  async function read() {
-    const k = await key();
-    if (memo.key === k) return memo;
-    if (!busy) busy = (async () => {
-      try {
-        const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, ${BORN} AS born FROM mench.users u
-          WHERE u.id = $1 OR EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = u.id AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL) ORDER BY u.id`, [home, include]);
-        const list = rows.map(r => ({ id: N(r.id), handle: r.handle, name: r.name, born: r.born || '' }));
-        memo = { key: k, born: new Map(list.filter(a => a.born).map(a => [a.born, a.id])), handle: new Map(list.map(a => [a.handle.toLowerCase(), a.id])), ids: new Set(list.map(a => a.id)), list };
-      } catch (e) { /* the ledger did not answer: what was read before stands */ }
-      busy = null;
-      return memo;
-    })();
-    return busy;
-  }
+// { q, home, include }: how to ask the ledger, the id of @apps, and the type that places a user under another
+function directory({ q, home, include }) {
+  const read = () => made('the apps, by name', async () => {
+    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, ${BORN('u')} AS born FROM mench.users u
+      WHERE u.id = $1 OR EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = u.id AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL) ORDER BY u.id`, [home, include]);
+    const list = rows.map(r => ({ id: N(r.id), handle: r.handle, name: r.name, born: r.born || '' }));
+    return { born: new Map(list.filter(a => a.born).map(a => [a.born, a.id])), handle: new Map(list.map(a => [a.handle.toLowerCase(), a.id])), ids: new Set(list.map(a => a.id)), list };
+  });
   // An app by a name, or by its id: its id, or 0 when that is not an app. The code names an app by the handle it was born
   // with (a renamed app is still found), so that is looked at first; an address names it by the handle it has today
   // (`address`: that one first), since a handle given up by one app can since have been taken by another.
@@ -111,7 +102,7 @@ function directory({ q, home, include, key }) {
     if (first[0] === '@') return find(named.profile || 'profile');
     return (await find(first, true)) || find(named.post || 'post');
   }
-  return { read, find, ofRequest, forget: () => { memo.key = null; } };
+  return { read, find, ofRequest };
 }
 
-module.exports = { as, enter, now, stamp, track, through, directory, ready: yes => { on = yes !== false; }, isReady: () => on };
+module.exports = { as, enter, now, stamp, track, through, directory };

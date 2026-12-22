@@ -3,6 +3,7 @@
 // The grammar is the engine's. What each prefix means (":@" opens a post only to people under that user,
 // "+#" is a public reply, and so on) is not written here: it is read from the ledger's own type tree.
 'use strict';
+const { made } = require('./memory');
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const Mench = require('./engine/mench.js');
@@ -67,11 +68,9 @@ const TITLE = col => {
 };
 
 /* ---------- the type tree: kinds, their types, and the prefix each type is written with ---------- */
-// The tree is read from the ledger and kept until the server sees the ledger change (forget), or five minutes at the most.
-let tree = null;
-const forget = () => { tree = null; tongues = null; };
-async function types(q) {
-  if (tree && Date.now() - tree.at < 300000) return tree;
+// The tree is read from the ledger and kept in the server's memory (memory.js), which reads it again when a type changes
+const types = q => made('the types of link', () => readTypes(q));
+async function readTypes(q) {
   // Everything a kind or a type is called comes from its user on the ledger: name, cover, the first line of its bio.
   // The order is the ledger's as well: the number on the link that lists it, and among equal numbers the newest link first.
   const heads = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio,
@@ -97,8 +96,7 @@ async function types(q) {
     if (m && kind.key === 'ideas' && t.sign === '#') ref['#'].set(t.prefix, t);           // in a post: # to #
     if (m && kind.key === 'follows' && t.sign === '@') ref.user.set(t.prefix, t);         // in a profile: @ to @
   }
-  tree = { at: Date.now(), kinds, byId, ref, refIds: [...ref['@'].values(), ...ref['#'].values()].map(t => t.id) };
-  return tree;
+  return { at: Date.now(), kinds, byId, ref, refIds: [...ref['@'].values(), ...ref['#'].values()].map(t => t.id) };
 }
 
 /* ---------- reading what a member typed ---------- */
@@ -233,14 +231,12 @@ const clean = text => String(text ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm,
 // ledger holds it like any other reference. An author who references a language (English included) has said which it
 // is, and nothing is added.
 const LANGUAGES = 3287, DEFAULT_LANGUAGE = 'en', CODE = { he: 'iw', id: 'in', yi: 'ji', jv: 'jw' };      // the ledger's list keeps the older codes for these four
-let tongues = null;
-async function languages(q) {
-  if (tongues && Date.now() - tongues.at < 300000) return tongues;
+const languages = q => made('the languages', () => readLanguages(q));
+async function readLanguages(q) {
   const rows = await q(`SELECT u.id, u.handle, u.name, lower(coalesce(l.value, '')) AS code FROM mench.links l JOIN mench.users u ON u.id = l.user_out
     WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL`, [LANGUAGES, INCLUDE]);
-  tongues = { at: Date.now(), ids: new Set(rows.map(r => Number(r.id))), byId: new Map(rows.map(r => [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name || r.handle, code: r.code }])),
+  return { ids: new Set(rows.map(r => Number(r.id))), byId: new Map(rows.map(r => [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name || r.handle, code: r.code }])),
     byCode: new Map(rows.filter(r => r.code).map(r => [r.code, { id: Number(r.id), handle: r.handle, name: r.name || r.handle, code: r.code }])) };
-  return tongues;
 }
 // The text as it will be written: with its language referenced, when it is not English and names none. `code` may be
 // given by whoever wrote the text (an AI says which language it answered in); otherwise the text is read (lang.js).
@@ -479,4 +475,4 @@ async function suggest(q, sign, text, me, openSql, limits, skip = '') {      // 
   return rows.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag, freeTag, clean, lookup, named, types, forget, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag, freeTag, clean, lookup, named, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

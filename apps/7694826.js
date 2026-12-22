@@ -31,20 +31,7 @@ const Sx = require('../say');
 const skill = require('../skills').reads({ AnswerAsAnAgent: { needs: 'agent, about, keeps, notebook', may: 'name, maker, most', holds: ['"notebook"'] } });      // what a model is told, as the ledger has it
 const N = Number, INCLUDE = 4230;
 
-const MODEL = { handle: 'AgentModel', name: 'Agent Model', cover: 'far fa-microchip', under: [['Follows'], ['HiddenTransaction']],
-  bio: 'The model that answers as a custom agent: a link from the agent to an AI app its maker connected, or to one version of it. With none, the maker\'s Default AI answers. One of the hidden types.' };
 const BORN = { list: 'customagents', model: 'agentmodel', notebooks: 'agentnotebooks', building: 'contextbeingbuilt' };
-// written once, as @Shervin: the type, and the two users context management wrote already placed where they belong (the
-// list among the apps; the notebooks among the hidden types of link)
-const SPEC = { users: [{ ...MODEL }],
-  place: [['apps', 'CustomAgents', null, null], ['InputsNothing', 'CustomAgents', null, null], ['RequireMemberApps', 'CustomAgents', null, null],
-    ['Follows', 'AgentNotebooks', null, null], ['HiddenTransaction', 'AgentNotebooks', null, null]] };
-// what the two users say of themselves once they are built: [handle, as it read, as it reads] (registry.reword: only where the ledger still says the first)
-const REWORD = [
-  ['CustomAgents', 'An agent is a user you create: its model, its instructions, skills and knowledge, the connections it may use, and its limits. Reference it in a post, a loop or a workflow step, and share it with a project.',
-    'An agent is a user you create: a name, what it is for, and the model that answers as it. Its instructions, skills, memory and knowledge are the posts of yours that name it. Reference it in a post or a loop and its model answers as the agent, told all of that.'],
-  ['AgentNotebooks', 'Each agent and each loop keeps notes between runs: what it did, what it learned, what is pending. The next run starts from them. You can read, edit or clear them.',
-    'An agent can keep a notebook between runs: what it did, what it learned, what is pending. Each answer it writes starts from the notebook and hands it back as it should stand. You can read, rewrite or clear it, and a loop that references the agent uses the same one.']];
 const MOST = { agents: 40, name: 60, about: 1200, notebook: 1500, told: 1800 };
 
 /* What the model is told when it answers as an agent, before the post (pure). notebook: { on, text } */
@@ -179,4 +166,4 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
   return { mine, asked, modelOf, notebookOf, noteKeep, page, act, count };
 };
 
-module.exports = Object.assign(agentsOf, { SPEC, BORN, MODEL, REWORD, MOST, roleText, noteOf, nameOf });
+module.exports = Object.assign(agentsOf, { BORN, MOST, roleText, noteOf, nameOf });

@@ -22,6 +22,7 @@
 // address is read again when its member presses for it. A scan is not read: it holds pictures of pages, and reading
 // those takes a model.
 const crypto = require('crypto');
+const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const { idsOf } = require('../born');
 const lib = require('./7663199.browser.js');                   // My Data's reader: tags as lines, a long text as pieces
@@ -31,11 +32,6 @@ const { inert, oneLine, whole } = require('./7663199');        // a text made sa
 const N = Number, NEXT = 4228, MENTION = 31835;
 const BORN = { app: 'KnowledgeSources', knowledge: 'AIKnowledge' };
 const MOST = { parts: reader.MOST.parts, each: reader.MOST.each, title: 120, name: 120, address: 300, docs: 200, page: 3 * 1048576, hops: 3, hour: 30, body: 1500000, sample: 400 };
-// its place among the apps: it asks for nothing when it opens, and it is each member's own
-const SPEC = { users: [], place: [['apps', 'KnowledgeSources', null, null], ['InputsNothing', 'KnowledgeSources', null, null]] };
-// what it says of itself now that it is built: [handle, as it read, as it reads] (registry.reword: only where the ledger still says the first)
-const REWORD = [['KnowledgeSources', 'A PDF, a Word file, a text file or a web address becomes a knowledge document split into parts. A Google Drive folder or a GitHub repository is a source that stays current through its connection.',
-  'A PDF, a Word file, a text file or a web address becomes a knowledge document split into parts. Your AIs are told the parts that bear on the post they answer. A page from a web address is read again when you ask for it.']];
 
 /* ---------- what needs no ledger ---------- */
 const markOf = parts => crypto.createHash('sha256').update(parts.join('\n\n')).digest('hex').slice(0, 16);
@@ -70,13 +66,10 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], told = async ()
     try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
     catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
-  let held = { at: 0, v: null };
-  async function known() {
-    if (held.v && Date.now() - held.at < 60000) return held.v;
+  const known = () => made('the sources of Knowledge Sources', async () => {
     const at = await idsOf(q, Object.values(BORN)), v = { app: N(at[BORN.app.toLowerCase()]) || 0, knowledge: N(at[BORN.knowledge.toLowerCase()]) || 0 };
-    if (v.app && v.knowledge) held = { at: Date.now(), v };
     return v;
-  }
+  });
   const ready = async () => { const k = await known(); if (!k.app || !k.knowledge) throw new Say(Sx('SayKnowledgeSourcesIsNotSetUpOnThisLedgerYet3dmu', "Knowledge Sources is not set up on this ledger yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   // In a test on a developer's own machine (MENCH_DEV, never on the host), KNOWLEDGE_STAND_IN names a stand-in for one
@@ -212,4 +205,4 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], told = async ()
   }
   return { page, count, act, add, refresh, remove, fetched, docs, MOST };
 };
-Object.assign(module.exports, { SPEC, REWORD, BORN, MOST, markOf, sourceValue, sourceRead, partsFrom, partText, rootText, addressOf });
+Object.assign(module.exports, { BORN, MOST, markOf, sourceValue, sourceRead, partsFrom, partText, rootText, addressOf });

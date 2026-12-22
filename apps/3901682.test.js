@@ -44,31 +44,17 @@ const bodyOf = e => Object.fromEntries(e.params.filter(p => p.in === 'body').map
   await test('every endpoint says what it is, what it takes and what it answers', () => {
     assert.ok(api.ENDPOINTS.length >= 24);
     for (const e of api.ENDPOINTS) {
-      for (const k of ['key', 'name', 'cover', 'about', 'path']) assert.ok(typeof e[k] === 'string' && e[k], e.key + ' has ' + k);
+      for (const k of ['key', 'path']) assert.ok(typeof e[k] === 'string' && e[k], e.key + ' has ' + k);
+      for (const k of ['name', 'cover', 'about']) assert.ok(!(k in e), e.key + ' says its ' + k + ' here, and it is the ledger\'s to say');
       assert.ok(['read', 'write'].includes(e.group) && ['none', 'read', 'write', 'admin'].includes(e.needs), e.key + ' says its group and what it needs');
       assert.ok(e.method ? !e.methods : Array.isArray(e.methods) && e.methods.length > 1, e.key + ' has a method, or several');
       assert.ok(Array.isArray(e.params) && e.answer && typeof e.run === 'function', e.key + ' has parameters, an example answer and a way to run');
       for (const n of e.path.match(/\{[a-z]+\}/g) || []) assert.ok(e.params.some(p => p.in === 'path' && p.required && '{' + p.name + '}' === n), e.key + ' explains ' + n);
-      for (const p of e.params) assert.ok(['path', 'query', 'body'].includes(p.in) && p.about, e.key + ' explains ' + p.name);
+      for (const p of e.params) assert.ok(['path', 'query', 'body'].includes(p.in) && p.about(), e.key + ' explains ' + p.name);
       assert.ok(e.group !== 'read' || ['none', 'read'].includes(e.needs), e.key + ': a reading endpoint needs no more than a key');
       assert.ok(e.group !== 'write' || ['write', 'admin'].includes(e.needs), e.key + ': a writing endpoint needs a key that may write');
       assert.ok(!(e.methods || [e.method]).some(m => m !== 'GET') || e.needs !== 'none' && e.needs !== 'read', e.key + ': only GET is open to a key that may only read');
     }
-  });
-
-  await test('what the ledger is asked to hold: one user for the app, its lists and every name on its page', () => {
-    const handles = api.SEED.map(w => w.handle), lower = handles.map(h => h.toLowerCase());
-    assert.strictEqual(new Set(lower).size, lower.length, 'no handle twice');
-    for (const w of api.SEED) {
-      assert.ok(/^[A-Za-z][A-Za-z0-9]{1,39}$/.test(w.handle) && w.name && w.cover && w.by === 'Shervin', w.handle + ' has a handle, a name, a picture, and is written as @Shervin');
-      const lists = w.under.map(u => Array.isArray(u) ? u[0] : u);
-      assert.ok(w.handle === 'API' ? lists.includes('apps') : lists.every(l => handles.includes(l)), w.handle + ' sits under a list of the API app');
-    }
-    for (const e of api.ENDPOINTS) assert.ok(handles.includes(e.key), e.key + ' is a user');
-    for (const [, h] of api.SCOPES) assert.ok(handles.includes(h));
-    for (const k of Object.values(api.NEEDS)) assert.ok(handles.includes(k));
-    assert.deepStrictEqual(api.SCOPES.map(s => s[0]), ['read', 'write', 'admin']);
-    assert.ok(api.SEED.filter(w => w.name.includes('{}')).every(w => api.WORDS.some(x => x[0] === w.handle)), 'only the page\'s sentences carry a blank');
   });
 
   await test('an address finds its endpoint', () => {
@@ -189,7 +175,7 @@ const bodyOf = e => Object.fromEntries(e.params.filter(p => p.in === 'body').map
   });
 
   await test('the documentation is made from the same table', async () => {
-    const named = k => { const w = api.SEED.find(x => x.handle === k); return w ? { handle: w.handle, name: w.name, cover: w.cover, about: w.bio, on: true } : { handle: k, name: k, cover: '', about: '', on: false }; };
+    const named = k => ({ handle: k, name: k === 'APISayOpen' ? 'open: {} requests a minute, with a key {} a minute' : k, cover: '', about: 'About ' + k, on: true });
     const d = { where: 'https://mench.com', page: '/api', site: { name: 'MENCH' }, named, limits: { open: 30, key: 120 }, aiApps: ['Claude'], ledger: { chains: 10, users: 3, posts: 4, links: 3, last: { id: '10', hash: 'ab' } },
       kinds: [{ key: 'ideas', name: 'Ideas', about: 'Post to post', types: [{ handle: 'Next', name: 'Next', about: 'Leads | on', prefix: '', sign: '#' }, { handle: 'Unview', name: 'Unview', about: '', prefix: '|', sign: '#' }] },
         { key: 'follows', name: 'Follows', about: 'User to user', types: [{ handle: 'Follow', name: 'Follow', about: '', prefix: '+', sign: '@' }] }, { key: 'views', name: 'Views', about: '', types: [{ handle: 'View', name: 'View', about: '', prefix: null, sign: '' }] }] };

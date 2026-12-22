@@ -21,8 +21,7 @@ function world({ parked = [], also = [], listed = [], tasksHad = {}, states = {}
   const client = { query: async (sql, args) => { if (/mench.append/.test(sql)) appended.push({ type: args[2], a: args[3], b: args[4] }); return { rows: [] }; }, release: () => {} };
   const pool = { connect: async () => client };
   const portfolio = { parked: async (me, o) => ({ rows: parked, also: new Map(also.map(x => [x.id, x]).concat((o.also || []).filter(id => !also.some(x => x.id === id)).map(id => [id, { id, state: 'gone' }]))) }), keepersOf: async () => [10] };
-  const pms = { workspaces: async () => ({ list: [{ handle: 'Me', personal: true }, { handle: 'SuperhostManagement' }] }),
-    project: async () => ({ ok: true, project: { id: 500, handle: 'SuperhostManagement', name: 'Superhost Management' }, members: roles, connections: [{ id: 10, kin: [] }] }),
+  const pms = { projects: async () => [{ ok: true, project: { id: 500, handle: 'SuperhostManagement', name: 'Superhost Management' }, members: roles, connections: [{ id: 10, kin: [] }] }],
     reread: async () => reread, listingPages: async () => new Map(parked.map(x => [x.id, { url: 'https://app.guesty.com/reservations/g' + x.id + '/summary', pms: 'Guesty' }])) };
   const tasks = { one: async (site, me, tag) => ({ hashtag: tag, state: states[tag] || 'Pending' }), create: async (site, me, body) => { made.push(body); return { hashtag: 'Task' + made.length }; },
     comment: async (site, me, body) => { said.push(body); }, setState: async (site, me, body) => { set.push(body); } };
