@@ -2387,6 +2387,11 @@ button.pmschip { cursor: pointer; }
 .appqin .ic, .appqin i { width: 16px; height: 16px; font-size: 15px; flex: none; }
 .appqin input { flex: 1; min-width: 0; height: 42px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; outline: 0; }
 .appqbox .appnone { margin: 14px 0 0; }
+.instl { display: flex; align-items: center; gap: 10px 12px; margin: 14px 16px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }      /* the site kept on a phone as an app (page/install.js) */
+.instl[hidden] { display: none; }
+.instl > .ic, .instl > i { flex: none; width: 18px; height: 18px; font-size: 17px; }
+.instl > span { flex: 1; min-width: 0; }
+.instl .btn { min-height: 34px; padding: 0 14px; }
 .shelf [hidden], .shelf[hidden], h2.sec[hidden], .hint[hidden] { display: none !important; }
 .pmsret code { overflow-wrap: anywhere; user-select: all; }
 .pmsback { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 14px 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }

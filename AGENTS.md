@@ -82,6 +82,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `profiles.js` dynamic profiles: the fields the ledger asks of a user, read from the ledger's own lists.
 - `social.js` what a member does with one press: like, save, follow, subscribe, mute, block, report.
 - `media.js` photos and videos: checked, stripped, named by their SHA-256, kept in a bucket.
+- `sharecard.js` how a site shows itself outside its own pages: what a pasted link says, and the site kept on a phone as an app.
 - `mail.js` who an email is from.
 - `sitekey.js` the site key (`MENCH_SITE_KEY`): sessions, sign-in codes, fingerprints.
 - `applayer.js` the app layer: which app the work now running belongs to, stamped on every chain it writes.

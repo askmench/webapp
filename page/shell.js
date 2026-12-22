@@ -35,6 +35,7 @@
   let lookTry = null;                                                      // a look being tried in the editor, not saved yet
   function lookSet(t) {
     if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m, i) => { m.content = (t ? t === 'dark' : i === 1) ? '#000000' : '#ffffff'; });      // what a phone draws around the page (light first, then dark, in index.html)
   }
   function lookOwn() {
     if (lookTry !== null) return;

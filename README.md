@@ -1092,6 +1092,12 @@ A page has an address only if the ledger holds something by that name. There are
 
 The code knows each app by its id and reads the handle when it builds a link, so renaming `@history` on the ledger moves the page with it, and the menu on the left is those users under their own names and covers. Nothing in the menu, and no page, is named by this code.
 
+### What a link says where it is pasted, and a site kept as an app
+
+`sharecard.js` (Shervin, 22 December 2026, 1:22 pm). A link pasted into a message or another network says the page it leads to: a note its title, its first words and its first photo; a source its name, the first line of its description and its picture; an app what it is; the home page the site's name, tagline and the picture behind it. All of it is read as a visitor reads it: a limited note, a photo of one and an address nobody has say the site's name and nothing more. Only programs that read links and people who are not signed in are sent it; the page of a signed-in member names itself once it is drawn.
+
+A site can be kept on a phone or a computer as an app of its own, under its own name and picture: `/manifest.webmanifest` says what a browser needs for it. On Android and on a computer the line at the top of Apps has an Install button once the browser offers it; on an iPhone or an iPad it says how (Share, then Add to Home Screen). It is the site itself without the browser around it: nothing is kept on the phone, and there is nothing to update.
+
 ### Apps: everything runs through one
 
 Shervin, 12 December 2026: "Apps are used for everything on Mench. Every single view that loads needs to be an app ... any transaction that gets logged on the Menchain could also be mapped to a specific app that triggered that transaction." Files: `applayer.js`, `db/app.js`.

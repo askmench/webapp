@@ -316,7 +316,8 @@ const ICONS = [
   // the picture of the form builder in the writing bar (9 December); the robot of the AI apps was here already
   ['input-text', 'Text box'],
   // the button that gives a task its due date, where it has none (Shervin, 9 December: "a calendar star button")
-  ['calendar-star', 'Set a date'], ['gear', 'Settings'], ['filter', 'Filter'], ['pause', 'Pause'], ['star', 'Rating'], ['credit-card', 'Card'], ['file-invoice', 'Invoice'], ['circle-info', 'Note'], ['building', 'Workspace']
+  ['calendar-star', 'Set a date'], ['gear', 'Settings'], ['filter', 'Filter'], ['pause', 'Pause'], ['star', 'Rating'], ['credit-card', 'Card'], ['file-invoice', 'Invoice'], ['circle-info', 'Note'], ['building', 'Workspace'],
+  ['mobile-screen', 'Phone']
 ];
 // One icon's user has a handle of its own: @IconSearch was already an app on the ledger (User Cover Search), so the
 // magnifying glass is @IconMagnifier.

@@ -2387,6 +2387,15 @@ async function appsOnPost() {
 // were born with: the home page, a profile (/@handle) and a post (/hashtag).
 const PAGE_APPS = { home: 'Home', profile: 'Profile', post: 'Post' };
 const appDir = applayer.directory({ q: (sql, args) => q(sql, args), home: 6287, include: 4230, key: () => pulse() });
+// How a site shows itself outside its own pages: what a pasted link says, and the site kept on a phone as an app (sharecard.js). It reads as a visitor does
+const sharecard = require('./sharecard')({ q, pathOf, shut: id => fileShut(id, null), appOf: word => appDir.find(word, true).catch(() => 0), note: async tag => {
+  const [p] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag, LIMITS]);
+  return p && p.open ? (await present([p]))[0] : null; } });
+// (a visitor sent to the sign-in page by an app for members is told what the app is; and a page never waits for this longer than a second and a half)
+async function linkSays(site, u, url) {
+  const next = u.searchParams.get('next') || '', to = /^\/[^/\\]/.test(next) && url.toLowerCase() === (await gates()).login ? decodeURIComponent(new URL(next, 'http://x').pathname) : url;
+  return Promise.race([sharecard.link(site, to, hostOf(site)), new Promise(done => setTimeout(done, 1500, null))]);
+}
 // Work with no page behind it (a loop's minute, a connection's update, the month's invoices) is the doing of its app
 const asApp = async (born, work) => applayer.as(pool ? await appDir.find(born).catch(() => 0) : 0, work);
 // A page the server draws itself (Logout, Pass, JSON) is an app like the rest: a member who opens it has loaded it, which
@@ -6755,6 +6764,10 @@ http.createServer(async (req, res) => {
     const site = await siteFor(req);
     if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.menu = await menuOf(site.id).then(async m => { const own = await siteDefaultOf(Number(site.id)); return own.apps.length ? { ...m, order: own.apps.map(a => a.born) } : m; }).catch(() => site.menu || { hide: [], add: [] });      // what this site leaves out of the menu
     if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.design = await fonts.pieces(site.id).catch(() => null);                                 // the fonts and the size this site chose in its own profile
+    if (url === '/manifest.webmanifest') {                                         // what a phone needs to keep this site as an app of its own
+      res.writeHead(200, { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=600', 'x-powered-by': PLATFORM });
+      return res.end(JSON.stringify(await sharecard.manifest(site)));
+    }
     if (url === '/robots.txt') {                                                   // open to every crawler, and it says what the site runs on
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM });
       return res.end('# ' + String(site.name).replace(/\s+/g, ' ') + ' runs on Mench (https://mench.com), an open-source ledger for posts and the links between them.\n'
@@ -7877,19 +7890,18 @@ http.createServer(async (req, res) => {
           // the fonts and the size the reader chose, or the site's own, are in the page from its first moment (Shervin, 9 December)
           const reader = pool && state.ledger && /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req).catch(() => null) : null;
           const worn = fontsOf.head(fontsOf.resolve(site.design, reader ? await fonts.pieces(reader.id).catch(() => null) : null));
-          const fillIn = { name: esc(site.name), tagline: esc(site.tagline || site.name), icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? site.logo : '/apple-touch-icon.png'),
+          // what a link to this page says where it is pasted (sharecard.js). A member's own page needs none of it: the page names itself once it is drawn
+          const says = pool && state.ledger && !reader ? await linkSays(site, u, url).catch(e => { console.error('[link] what a link says was not read: ' + quiet(e)); return null; }) : null;
+          const fillIn = { name: esc(site.name), title: esc(says && says.title !== site.name ? says.title + ' | ' + site.name : site.name), says: esc(says ? says.title : site.name), about: esc(says ? says.about : site.tagline || site.name), card: says ? sharecard.head(says, site, esc) : '',
+            icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? sharecard.icon(site, 180) : '/apple-touch-icon.png'),
             site: JSON.stringify({ ...site, paypal: await paypalOn(site).catch(() => false) }).replace(/</g, '\\u003c'), words: words && words === legendMemo.data && legendMemo.inline ? legendMemo.inline : JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD, design: worn };
-          let page$ = data.toString('utf8').replace(/\{\{(name|tagline|icon|touch|site|words|v|design)\}\}/g, (all, key) => fillIn[key]);
+          let page$ = data.toString('utf8').replace(/\{\{(name|title|says|about|card|icon|touch|site|words|v|design)\}\}/g, (all, key) => fillIn[key]);
           if (pool && state.ledger && decodeURIComponent(u.pathname).toLowerCase() === String(await pathOf('AllModels').catch(() => '')).toLowerCase()) page$ = await allModelsPage(page$, site).catch(e => { console.error('[models] the index page was not filled: ' + quiet(e)); return page$; });
           const [out, enc] = await squeeze(req, Buffer.from(page$), 5);
           if (enc) head['content-encoding'] = enc;
           head['content-length'] = out.length; res.writeHead(200, head); return res.end(out);
         }
-        res.writeHead(200, head);
-        // each value is given through a function, so a "$" in a name or a tagline is never read as a pattern
-        const fill = { name: esc(site.name), tagline: esc(site.tagline || site.name), icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? site.logo : '/apple-touch-icon.png'),
-          site: JSON.stringify(site).replace(/</g, '\\u003c'), words: JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD };
-        res.end(!html ? data : data.toString('utf8').replace(/\{\{(name|tagline|icon|touch|site|words|v)\}\}/g, (all, key) => fill[key]));
+        res.writeHead(200, head); res.end(data);                                      // a picture or a font: its bytes as they are
       });
     });
   } catch (e) {
