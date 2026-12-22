@@ -45,7 +45,7 @@ const line = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice
 const N = Number;
 
 const born = require('./born');
-module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '' }) => {
+module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '', asks = null }) => {
   const { Say } = pub;
   class Refuse extends Say {}                                // not theirs to do: answered as 403 rather than 400
   const admin = me => { if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorCanDoThat', "Only an administrator can do that")); };
@@ -483,6 +483,8 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
             const pv = await pub.preview(q, next, me, pid), fresh = pv.refs.filter(x => x.state === 'new').length;
             if (!pv.editing || pv.problems.length || (entry.does === 'mention' ? pv.removes.length !== 0 || fresh !== 1 : pv.removes.length !== 1 || fresh !== 0)) { skip(name, Sx('SayItsTextAndItsLinksDifferOpenItInThePostEdito42ce', "Its text and its links differ. Open it in the Post Editor")); continue; }
             r = await pub.publish(pool, q, { site, me, text: next, edit: pid });
+            // an AI model added to many notes at once answers each of them, as one added to a note by editing it does (22 December 2026)
+            if (asks && r.added && r.added.users.length) await asks(site, me, r).catch(() => {});
           }
         }
         if (r && r.chains) { out.done++; out.chains += r.chains; } else out.same++;

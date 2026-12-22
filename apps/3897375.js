@@ -1189,7 +1189,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const text = lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
       if (text !== String(src.text).replace(/\s+$/, '')) {
         await social.guard(me, text);
-        chains += (await pub.publish(pool, q, { site, me, text, edit: N(post.id), trusted: true })).chains;      // who may change these lines was settled above
+        const done = await pub.publish(pool, q, { site, me, text, edit: N(post.id), trusted: true }); chains += done.chains;      // who may change these lines was settled above
+        if (done.added && done.added.users.length) try { await wake(site, me, done); } catch (e) { /* an AI model its new title names answers it, as one named by editing the note does */ }
       }
     }
     if (body.people !== undefined) chains += (await assign(site, me, { task: post.hashtag, people: body.people })).chains;

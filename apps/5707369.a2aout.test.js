@@ -60,7 +60,7 @@ function world({ perm = 'write', never = [], mask = false, neverAnswer = [], kee
   let allowed = 60;
   // (protocol: as ai.js makes an answer's words safe, a reference that may not be one is kept as words)
   const out = make({ q, pool: {}, pub, pms, idsOf, log: l => logs.push(l), now: () => clock, sleep: async ms => { clock += ms; }, write, add,
-    protocol: async text => String(text).replace(/(^|[^A-Za-z0-9_])([-+!?:;.,|=_~^*]?[@#])(?=[A-Za-z0-9])/gm, '$1$2​'), keepOf: async () => keep, marks: async () => ({ mark: id => ({ 31834: '+#', 31835: '@', 3453361: '_@' })[id] || '' }),
+    protocol: async text => String(text).replace(/(^|[^A-Za-z0-9_])([-+!?:;.,|=_~^*]?[@#])(?=[A-Za-z0-9])/gm, '$1$2​'), keepOf: async () => keep, standsNow: async p => (posts.has(p.id) ? { hashtag: posts.get(p.id).hashtag, keep } : { hashtag: '', keep: [';@Shervin'] }), marks: async () => ({ mark: id => ({ 31834: '+#', 31835: '@', 3453361: '_@' })[id] || '' }),
     guardOf: async () => ({ set: { never, neverAnswer }, mask: masker(), field: k => ({ never: 'Never Send', neverAnswer: 'Never In An Answer' })[k], born: k => ({ never: 'aineversend' })[k] }), spacesFor: async () => [],
     failedAt: async (site, me, postId, appId, model, kind) => { failed.push([postId, appId, model, kind]); }, mayAsk: () => allowed-- > 0, openBody: async p => p.body });
   return { out, agent, CONN, TYPE, posts, links, published, failed, logs, sent, looked, tick: ms => { clock += ms; }, limit: k => { allowed = k; } };
@@ -131,6 +131,14 @@ test('an answer keeps every limit of the post that asked, and then names its ask
   assert.ok(await until(() => w.published.length === 1));
   assert.strictEqual(w.published[0].text, 'Flights\nThree.\n+#WhichFlights\n_@Shervin ' + ASKED + '\n_@Maria\n~@Shervin');
   assert.strictEqual(w.published[0].hashtag.startsWith('R'), true, 'a limited answer is named at random');
+});
+test('an answer goes to the note as it stands when it is written: by the name it has then, and to its asker alone once it is gone (22 December 2026)', async () => {
+  let w = world(); w.agent.next = working; w.agent.later = [working, done('Flights\nThree.')];
+  await w.out.wake(site, me, post); w.posts.get(100).hashtag = 'FlightsToLisbon';
+  assert.ok(await until(() => w.published.length === 1)); assert.ok(w.published[0].text.includes('\n+#FlightsToLisbon\n'), w.published[0].text);
+  w = world(); w.agent.next = working; w.agent.later = [working, done('Flights\nThree.')];
+  await w.out.wake(site, me, post); w.posts.delete(100);
+  assert.ok(await until(() => w.published.length === 1)); assert.strictEqual(w.published[0].text, 'Flights\nThree.\n_@Shervin ' + ASKED + '\n;@Shervin', 'a reply to a name nobody has would make a new, empty note of it');
 });
 test('a task that is not over is noted before anything is waited for, asked about, and answered when it ends', async () => {
   const w = world(); w.agent.next = working; w.agent.later = [working, done('Flights\nThree.')];

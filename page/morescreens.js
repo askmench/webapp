@@ -15,6 +15,7 @@
       const [ic, says, href] = x.kind === 'task' ? ['list-check', Hx('SayGaveYouATask9cjh', "{} gave you a task", who(x.by)), urlOf('tasks') + '?task=' + encodeURIComponent(x.post.hashtag)]
         : x.kind === 'message' ? ['comment', Hx('SaySentYouAMessage6f6g', "{} sent you a message", who(x.by)) + (x.more ? ' <span class="dim">' + Hx('SayAndMore9k2r', "and {} more", x.more) + '</span>' : ''), x.chat ? chatHref(x.chat) : '/' + x.post.hashtag]
         : x.kind === 'reply' ? ['share', (x.yours ? Hx('SayRepliedTo102n', "{} replied to {}", who(x.by), '<i>' + titled(x.yours) + '</i>') : Hx('SayRepliedToYourNote4lq0', "{} replied to your note", who(x.by))), '/' + x.post.hashtag]
+        : x.kind === 'closed' ? ['circle-check', Hx('SaySetYourTaskTo4uaf', "{} set your task to {}", who(x.by), '<b>' + esc(x.state) + '</b>'), urlOf('tasks') + '?task=' + encodeURIComponent(x.post.hashtag)]      // a task they wrote, finished or called off by somebody else
         : x.kind === 'follow' ? ['user', Hx('SayFollowedYou044k', "{} followed you", who(x.by)), '/@' + x.by.handle]
         : x.kind === 'available' ? ['hand', (x.more ? Hx('SayTasksNobodyHasTakenYet3wa6', "{} tasks nobody has taken yet", x.more + 1) : Hx('SayANewTaskNobodyHasTakenYet', "A new task nobody has taken yet")) + (x.ws ? ' ' + Hx('SayIn2tg4', "in {}", '<b>' + esc(x.ws.name) + '</b>') : ''),
           x.more || !x.post ? urlOf('tasks') + '?' + (x.ws ? 'ws=' + encodeURIComponent(x.ws.handle) + '&' : '') + 'view=free' : urlOf('tasks') + '?task=' + encodeURIComponent(x.post.hashtag)]

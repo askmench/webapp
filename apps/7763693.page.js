@@ -49,7 +49,7 @@
   }
   /* ---------- the maker ---------- */
   const dmForm = r => '<form class="dmform" id="dmform" novalidate><div class="dmask"><p class="dmfor" id="dmfor" hidden></p>'
-    + '<label class="dmf"><span>' + Hx('SayYourDomain', "Your domain") + '</span><input class="field dmdom" id="dmdom" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="253" placeholder="' + Hx('SayMybrandCom9qwf', "mybrand.com") + '" value="' + esc(dm.typed) + '"><small id="dmlook" role="status"></small></label>'
+    + '<label class="dmf"><span>' + Hx('SayYourDomain', "Your domain") + '</span><input class="field dmdom" id="dmdom" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="253" placeholder="' + Hx('SayMybrandCom9qwf', "mybrand.com") + '" value="' + esc(dm.typed) + '"><small id="dmlook" role="status"></small></label><p class="dmfor" id="dmown" hidden></p>'
     + '<div id="dmrest"><label class="dmf"><span>' + Hx('SayItsName', "Its name") + '</span><input class="field" id="dmname" type="text" maxlength="60" value="' + esc(dm.own.name ? dm.name : '') + '"><small id="dmhandle"></small></label>'
     + '<label class="dmf"><span>' + Hx('SayInOneLine', "In one line") + '</span><input class="field" id="dmtag" type="text" maxlength="160" value="' + esc(dm.own.line ? dm.line : '') + '"></label>'
     + '<fieldset class="dmf dmkinds"><legend>' + esc(W('SiteKinds')) + '</legend>' + menuChoices('SiteKinds').map(e => '<label class="dmkind' + (dm.kind === e.key ? ' on' : '') + '"><input type="radio" name="dmkind" value="' + esc(e.key) + '"' + (dm.kind === e.key ? ' checked' : '') + '><span>' + coverIcon(e.cover) + '<b>' + esc(e.name) + '</b><small>' + esc(e.about || '') + '</small></span></label>').join('') + '</fieldset>'
@@ -63,6 +63,7 @@
     $('dmaddr').textContent = known ? k.host : dm.typed || Tx('SayMybrandCom9qwf', "mybrand.com");
     $('dmname').placeholder = name; $('dmtag').placeholder = dmLine(); if (!dm.own.note && document.activeElement !== $('dmnote')) $('dmnote').value = dmFirst();
     $('dmhandle').textContent = known && !dm.own.name ? '@' + k.handle : '';
+    $('dmown').hidden = !(known && k.own && !dm.site); if (known && k.own && !dm.site) $('dmown').innerHTML = Hx('SayIsYoursAlready5cpj', "{} is yours already.", '<a href="/@' + esc(k.own.handle) + '">@' + esc(k.own.handle) + '</a>') + ' <button type="button" class="btn small line" data-dmadd="' + esc(k.own.handle) + '" data-dmname="' + esc(k.own.name) + '">' + Hx('SayMakeItThisSite', "Make it this site") + '</button>';
     const old = !!(dm.site || there); $('dmrest').hidden = old; document.querySelector('.dmpreview').hidden = old; $('dmform').classList.toggle('one', old); $('dmtold').hidden = old;      // a site that is made already: only its domain is asked
     $('dmfor').hidden = !dm.site; if (dm.site) $('dmfor').innerHTML = Hx('SayADomainFor7wg7', "A domain for {}", '<b>' + esc(dm.siteName || dm.site) + '</b>') + ' <button type="button" class="btn small line" data-dmnew>' + Hx('SayMakeANewSiteInstead', "Make a new site instead") + '</button>';
     $('dmgo').lastChild.textContent = ' ' + (old ? Tx('SayConnectIt', "Connect it") : Tx('SayMakeMySite', "Make my site"));

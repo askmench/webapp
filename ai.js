@@ -1661,6 +1661,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const keep = limits.map(l => { const mark = m.mark(N(l.type)), name = l.handle || l.hashtag; return mark && name && mark.endsWith(l.handle ? '@' : '#') ? mark + name + (l.value ? ' ' + String(l.value).replace(/\s+/g, ' ').slice(0, 400) : '') : null; });
     return keep.includes(null) || (keep.length && !m.mark(GRANT)) ? null : keep;
   }
+  // The note as it stands when an answer to it is written, which can be minutes after it was asked (22 December 2026). Its
+  // limits: one limited meanwhile was answered in the open, since they were read before the model was asked. And its hashtag:
+  // a reply to a name nobody has any more makes a new, empty note of that name, so a note removed or renamed while a model was
+  // answering came back as one. A note that is gone is answered to whoever asked alone: they paid for it, and it is counted.
+  async function standsNow(p, me, m) {
+    const [row] = await q(`SELECT hashtag FROM mench.posts WHERE id = $1`, [p.id]), alone = [m.mark(27984) + me.handle], keep = row ? await keepOf(p.id, m) : alone;
+    return { hashtag: row ? row.hashtag : '', keep: keep === null ? alone : keep };
+  }
+  // a loop as it is named today, for the same reason: '' once it is gone
+  const loopNow = async me => (me.viaLoop && me.loopTag ? ((await q(`SELECT hashtag FROM mench.posts WHERE lower(hashtag) = lower($1)`, [me.loopTag]))[0] || {}).hashtag || '' : '');
   // A key shared with a workspace answers only while two budgets hold: its owner's own (everything their keys pay for) and
   // the workspace's (everything billed to it), each read from that user's @AIHarness profile. '' when it may answer, else what to say.
   async function sharedStop(h, f) {
@@ -1828,7 +1838,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
 
   // A2A agents (apps/5707369.a2aout.js; Shervin, 10 December): a post that names an agent its writer connected is sent to that agent,
   // and what the agent answers is a post like any answer. No AI app is asked for it, and no token is spent.
-  const agentsOut = pms ? require('./apps/5707369.a2aout')({ q, pool, pub, pms, idsOf, log, write: work => write(work), add: (...a) => add(...a), protocol: (...a) => protocol(...a), keepOf: (...a) => keepOf(...a), marks: () => marks(),
+  const agentsOut = pms ? require('./apps/5707369.a2aout')({ q, pool, pub, pms, idsOf, log, write: work => write(work), add: (...a) => add(...a), protocol: (...a) => protocol(...a), keepOf: (...a) => keepOf(...a), standsNow: (...a) => standsNow(...a), marks: () => marks(),
     guardOf: (...a) => guardOf(...a), spacesFor: (...a) => spacesFor(...a), failedAt: (...a) => failedAt(...a), mayAsk: me => within(asked, me.id, 60), openBody }) : null;
   /* ---------- a ranking (Shervin, 11 December): @AIRanking ----------
      "Because all these different models are trying to rank the same eight products, one of them would first go and
@@ -3178,7 +3188,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return { ok: true, chains, thread: await threadShown(me, N(row.id)) };
   }
   async function answerNow(site, me, p, app, h, { m, keep, tree: read = null, via = {} }, air) {
-    const limited = keep.length > 0;
+    let limited = keep.length > 0;
     // the question: the post as its reader sees it, the posts it answers (oldest first), what it shows, and what on Mench bears on it
     const names = await pub.lookup(q, [p.body], []), say = body => pub.named(String(body || ''), names).trim();
     const thread = [], threadIds = new Set([N(p.id)]);
@@ -3360,6 +3370,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       if (held) { plan = { ...plan, title: harness.heldTitle(await called()), summary: harness.heldSays(held, g.field('neverAnswer')), ideas: [], pictures: [], videos: [] }; log('[ai] an answer of @' + app.handle + ' to #' + p.hashtag + ' was held back for member ' + me.id + ': it holds a word they never want in one'); }
     }
 
+    // from here on the answer is written: to the note as it stands now, under the limits it has now
+    const stands = await standsNow(p, me, m); keep = stands.keep; limited = keep.length > 0;
+
     // A ranking (rank.js). The model that goes first lists the things: each is made a user, or found again, before a word
     // is written, and its post is the list alone. A model that ranks has its order written under its answer, a line for
     // each thing: the user, a space, its place. The sum-up has the places by average written under it. An answer that
@@ -3404,7 +3417,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // Every post written in a run a loop set off answers that loop in a public reply, wherever else it stands: an idea of
     // the answer, or an answer to a step of the loop's tree (Shervin, 14 December 2026, 3:35 pm: "those newly created posts
     // should reference, in a public reply, that original post that created them ... everything is tracked to everything")
-    const loopBack = me.viaLoop && me.loopTag ? m.mark(REPLY) + me.loopTag : '';
+    const loopTag = await loopNow(me), loopBack = loopTag ? m.mark(REPLY) + loopTag : '';
     const writeOne = async (title, text, tail, more) => {
       const budget = { left: MOST_REFS };
       const head = (await protocol(unwired(title), ok, { left: 0 })).replace(/\n/g, ' '), body = await protocol(unwired(text), ok, budget);
@@ -3469,7 +3482,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (many) for (const [i, idea] of plan.ideas.entries()) made.push(await writeOne(idea.title || idea.text.split('\n')[0], idea.title ? idea.text : idea.text.split('\n').slice(1).join('\n'), '', picsOf(i)));
     const only = !many && plan.ideas[0] ? plan.ideas[0] : null;
     const leadText = [plan.summary, only && only.text !== plan.summary ? (only.title && only.title !== plan.title ? only.title + '\n' : '') + only.text : ''].filter(Boolean).join('\n\n');
-    const tail = [m.mark(REPLY) + p.hashtag, ...made.map(x => m.mark(NEXT) + x.hashtag)].join('\n');
+    const tail = [stands.hashtag ? m.mark(REPLY) + stands.hashtag : '', ...made.map(x => m.mark(NEXT) + x.hashtag)].filter(Boolean).join('\n');
     // the lead ends with what the whole answer took: the tokens the service counted, and their cost where the version is priced
     if (got.used && got.used.searches) { const p = await searchPrice(f); spentOn.push({ kind: 'search', use: { searches: got.used.searches }, price: p }); }
     let took = [];
@@ -3567,7 +3580,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // AI): it is made again from what was asked before and what the reply asks (replies.js, remake), by the model that made
   // the one replied to (`asked`) where the ledger still lists it and the key still offers it.
   async function make(site, me, p, app, h, kind, { m, keep, agent = null, model: asked = '', reply = false }) {
-    const limited = keep.length > 0, what = kind === 'video' ? 'video' : 'picture', k = me.id + ':' + app.id;
+    let limited = keep.length > 0; const what = kind === 'video' ? 'video' : 'picture', k = me.id + ':' + app.id;
     const fail = (error, trouble) => { last.set(k, { ok: false, at: Date.now(), error, ...(trouble ? { trouble } : {}) }); log('[ai] @' + app.handle + ' made no ' + what + ' for #' + p.hashtag + ', asked by member ' + me.id + ': ' + error); };
     // a post's own words: without the agent it asks, and without the lines that only reference
     const saidIn = async body => pub.named(String(body || ''), await pub.lookup(q, [body], [])).replace(agent ? new RegExp('[^\\sA-Za-z0-9@#]{0,3}@' + agent.handle + '(?![A-Za-z0-9])', 'gi') : /$^/, ' ').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(l => l && !/^(?:[^\sA-Za-z0-9@#]{0,3}[@#][A-Za-z0-9]+\s*)+$/.test(l)).join('\n').slice(0, 3000).trim();
@@ -3595,6 +3608,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // what it cost is counted once it is made, kept or not: the member's key paid for it
     const use = kind === 'video' ? { seconds: Math.round(N(r.seconds) * 10) / 10 } : r.used ? { ...r.used, images: 1 } : { images: 1 };
     const by = user ? { id: user.id, handle: user.handle } : { id: app.id, handle: app.handle };
+    const stands = await standsNow(p, me, m); keep = stands.keep; limited = keep.length > 0;      // under the limits the note has now, and to the name it has now
     let file = null; try { file = await keepFile(site, by, r.bytes, limited); } catch (e) { file = null; }
     if (!file) return fail(kind === 'video' ? Sx('SayTheVideoWasMadeButCouldNotBeKept', "The video was made but could not be kept") : Sx('SayThePictureWasMadeButCouldNotBeKept', "The picture was made but could not be kept"));
     let took = []; try { took = tally(f, { used: null, price: null }, [{ kind, use, price: r.model === model ? price : null }]); } catch (e) { log('[ai] what a ' + what + ' for #' + p.hashtag + ' took could not be worked out: ' + e.message); }
@@ -3602,7 +3616,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const ok = { marks: new Set(), settings: new Set(), posts: new Set() };
     const head = (await protocol(words.split('\n')[0].slice(0, 140), ok, { left: 0 })).replace(/\n/g, ' ').trim() || (kind === 'video' ? 'A video' : 'A picture');
     const ask = peopleLines(me, h, limited, m), billed = await billedOf(p.id).catch(() => []);
-    const full = [head, '@' + file.handle, m.mark(REPLY) + p.hashtag, ask, keep.join('\n'), ...took, ...billed.map(u => '@' + u.handle + ' ' + BILLED)].filter(x => x && x.trim()).join('\n');
+    const full = [head, '@' + file.handle, stands.hashtag ? m.mark(REPLY) + stands.hashtag : '', ask, keep.join('\n'), ...took, ...billed.map(u => '@' + u.handle + ' ' + BILLED)].filter(x => x && x.trim()).join('\n');
     const base = pub.intentTag(head, head).base;
     let done = null;
     for (let turn = 0; !done; turn++) {
@@ -3677,11 +3691,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const by = await modelUser(site, app, model, h.key), price = await priceOf(f, by.id);
     const took = got.used ? tally(f, { used: got.used, price }, []) : [];
     const tid = (await idsOf(q, [TRANSLATION]))[TRANSLATION], [t] = tid ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [tid]) : [];
-    const full = [head, said, m.mark(REPLY) + p.hashtag, t ? m.mark(AI_LINKS[0]) + t.handle : '', m.mark(AI_LINKS[0]) + me.handle + ' ' + ASKED, ...took].filter(x => x && x.trim()).join('\n');
+    const stands = await standsNow(p, me, m), limited = stands.keep.length > 0;      // open when it was asked: should it have been limited since, so is its translation
+    const full = [head, said, stands.hashtag ? m.mark(REPLY) + stands.hashtag : '', t ? m.mark(AI_LINKS[0]) + t.handle : '', (limited ? m.mark(GRANT) : m.mark(AI_LINKS[0])) + me.handle + ' ' + ASKED, ...stands.keep, ...took].filter(x => x && x.trim()).join('\n');
     const tagBase = pub.intentTag(head + '\n' + said, head).base;
     let done = null;
     for (let turn = 0; !done; turn++) {
-      try { done = await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: await pub.freeTag(q, tagBase), language: to.code }); }      // the language it was asked for, not read from the words
+      try { done = await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: limited ? undefined : await pub.freeTag(q, tagBase), language: to.code }); }      // the language it was asked for, not read from the words
       catch (e) { if (!(e instanceof Say) || !e.taken || turn >= 5) throw e; }
     }
     paid.delete(me.id);

@@ -132,7 +132,7 @@ const hostsIn = v => String(v || '').toLowerCase().split(/[^a-z0-9.-]+/).filter(
 const oneLine = (s, most) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most);
 const BARE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 
-module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget = () => {}, freeHandle, token, guard = async () => {}, HOME, isAdmin, admins = new Set(), write$ = null, email = async () => false, Resolver, answers, service = async () => '',
+module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget = () => {}, freeHandle, token, guard = async () => {}, person = async () => false, HOME, isAdmin, admins = new Set(), write$ = null, email = async () => false, Resolver, answers, service = async () => '',
   target = TARGET, now = Date.now, log = () => {} }) => {
   const { Say } = pub; class Refuse extends Say {}
   const read = dnsReader({ Resolver, target });
@@ -172,7 +172,8 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     const t = tidy(typed); if (t.bad) return { ok: false, bad: t.bad, say: t.bad === 'empty' ? '' : BAD(t.bad) };
     const [d, all, on] = await Promise.all([dnsOf(t.host), listed(), claims(t.host)]), site = all.find(s => s.hosts.includes(t.host)), name = nameFrom(t.host), mine = on.find(c => theirs(me, c));
     return { ok: true, host: t.host, root: d.root, gone: !!d.gone, unknown: !!d.failed && !d.gone, provider: providerOf(d.ns), here: ledHere(d, target), others: on.filter(c => !me || (c.creator !== me.id && c.owner !== me.id)).length,
-      taken: site ? { handle: site.handle, name: site.name, mine: theirs(me, site) } : undefined, waiting: mine ? mine.handle : undefined, name, handle: await freeHandle(q, name) };
+      taken: site ? { handle: site.handle, name: site.name, mine: theirs(me, site) } : undefined, waiting: mine ? mine.handle : undefined, name, handle: await freeHandle(q, name),
+      own: site || !me ? undefined : await owned(me, name.replace(/[^A-Za-z0-9]/g, '')).then(o => (o ? { handle: o.handle, name: o.name } : undefined)) };      // a source of theirs that goes by this name already: it can be the site
   }
 
   // The connection on Render this service is reached through, and the service. `why`: there is none ('none'), or it may only read ('read')
@@ -256,7 +257,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     const k = await ids(); if (!k.waiting || !k.teams) throw new Say(Sx('SayDomainsIsBeingPreparedTryAgainInAMinute5evk', "Domains is being prepared. Try again in a minute"));
     const t = tidy(body.domain); if (t.bad) throw new Say(t.bad === 'empty' ? Sx('SayTypeYourDomainFirst', "Type your domain first") : BAD(t.bad));
     const all = await listed(), on = await claims(), admin = isAdmin(me), taken = all.find(s => s.hosts.includes(t.host)), wanted = String(body.site || '').replace(/^@/, '').toLowerCase();
-    const there = taken || (wanted ? all.find(s => s.handle.toLowerCase() === wanted) || (await owned(wanted)) : null);
+    const there = taken || (wanted ? all.find(s => s.handle.toLowerCase() === wanted) || (await owned(me, wanted)) : null);
     if (taken && !theirs(me, taken)) throw new Say(Sx('SayIsASiteOnMenchAlready7t6e', "{} is a site on Mench already: @{}", t.host, taken.handle));
     if (wanted && (!there || !theirs(me, there))) throw new Refuse(Sx('SayThatIsNotASiteOfYours', "That is not a site of yours"));
     if (taken && taken.site === HOME.id) throw new Say(Sx('SayIsMenchItself9yx9', "{} is Mench itself", t.host));
@@ -268,7 +269,8 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     }
     const d = await dnsOf(t.host, true), proof = ledHere(d, target) || on.some(c => c.host === t.host);
     if (there) {
-      await write(async run => { await add(run, site.id, me.id, INCLUDE, { user_in: k.waiting, user_out: there.site, value: t.host }); if (proof && k.proof) await add(run, site.id, me.id, INCLUDE, { user_in: k.proof, user_out: there.site, value: t.host }); });
+      await write(async run => { if (there.team === false) { await add(run, site.id, me.id, INCLUDE, { user_in: k.teams, user_out: there.site }); await add(run, site.id, me.id, INCLUDE, { user_in: there.site, user_out: me.id }); }
+        await add(run, site.id, me.id, INCLUDE, { user_in: k.waiting, user_out: there.site, value: t.host }); if (proof && k.proof) await add(run, site.id, me.id, INCLUDE, { user_in: k.proof, user_out: there.site, value: t.host }); });
       log(t.host + ' is on its way for @' + there.handle + ', asked by member ' + me.id);
       return { ok: true, host: t.host, site: there.handle };
     }
@@ -299,8 +301,13 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     log('member ' + me.id + ' made @' + made.handle + ' (' + kind + ') for ' + t.host + (proof ? ', to be proved with a line of their own' : ''));
     return { ok: true, host: t.host, site: made.handle, first };
   }
-  const owned = async handle => { const k = await ids(), [u] = await q(`SELECT u.id, u.handle, u.creator, u.name FROM mench.users u WHERE lower(u.handle) = $1 AND EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $2 AND l.user_out = u.id AND l.type = $3 AND ${BARE('l')})`, [handle, k.teams, INCLUDE]);
-    return u ? { site: N(u.id), handle: u.handle, name: u.name, owner: N(u.creator), hosts: [] } : null; };
+  // A source of theirs that is there already (Kazbah, made years before kazbah.io was connected): what they made, and never a
+  // person. `team`: it is a team already, as every site is; one that is not yet becomes one when its domain is connected
+  async function owned(me, handle) {
+    const k = await ids(), [u] = handle ? await q(`SELECT u.id, u.handle, u.creator, u.name, EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $2 AND l.user_out = u.id AND l.type = $3 AND ${BARE('l')}) AS team FROM mench.users u
+      WHERE lower(u.handle) = lower($1) AND u.creator <> u.id AND (u.creator = $4 OR $5)`, [handle, k.teams, INCLUDE, me.id, isAdmin(me)]) : [];
+    return u && !(await person(N(u.id)).catch(() => true)) ? { site: N(u.id), handle: u.handle, name: u.name || u.handle, owner: N(u.creator), hosts: [], team: u.team } : null;
+  }
   // The task for the administrators, the same day, with the answers (Shervin, 22 December 2026, 1:30 pm: "A task for me when
   // someone finishes Connect Your Domain"). It is the member's own note, private to them and the administrators, as the first
   // request for a connector is; the page says so before they press.

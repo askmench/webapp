@@ -56,7 +56,7 @@ function shapeOf(words, name) {
 // Why an agent did not answer, in the one word a failed answer is noted with (ai.js, AI Usage): its key, busy, empty, or an error.
 const kindOf = e => (!(e instanceof PmsError) ? 'error' : e.kind === 'pair' || e.kind === 'refused' ? 'key' : e.kind === 'busy' ? 'busy' : 'error');
 
-module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)), write, add, protocol, keepOf, marks, guardOf, spacesFor, failedAt, mayAsk, openBody }) => {
+module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)), write, add, protocol, keepOf, standsNow, marks, guardOf, spacesFor, failedAt, mayAsk, openBody }) => {
   const Say = pub.Say;
   const settling = new Set(), polling = new Set();           // the answers being written right now (one is written once), and the waiting records this server is asking about itself
   const typeOf = async () => (await idsOf(q, [BORN.asked]))[BORN.asked] || 0;
@@ -170,7 +170,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
       if (got.state === 'auth') return await fail(site, me, p, conn, 'key', rec, 'the agent asks for a sign-in');
       let words = got.state === 'input' ? [got.text, got.says].filter(Boolean).join('\n\n') : got.text || got.says;
       if (!String(words || '').trim()) return await fail(site, me, p, conn, got.state === 'completed' || got.state === 'input' ? 'empty' : 'error', rec, 'it ended ' + got.state + ' and said nothing');
-      const type = await typeOf(), m = await marks(), keep = await keepOf(p.id, m);
+      const type = await typeOf(), m = await marks(), stands = await standsNow(p, me, m), keep = stands.keep;      // the note as it stands now: its limits, and its name (ai.js)
       if (keep === null || !type) return await fail(site, me, p, conn, 'error', rec, 'a limit an answer could not keep');
       // an answer written a moment ago by another turn of this (a restart between the post and its record): the record follows it, and nothing is written twice
       let done = null;
@@ -188,7 +188,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
         const head = (await protocol(title, none, { left: 0 })).replace(/\n/g, ' '), text = await protocol(body, none, { left: 0 });
         const more = held ? '' : got.state === 'input' ? Sx('SayTheAgentAsksForMoreBeforeItGoesOnReplyToThis53mg', "The agent asks for more before it goes on. Reply to this post to answer it.") : got.state === 'failed' || got.state === 'rejected' || got.state === 'canceled' ? Sx('SayTheAgentSaysItDidNotFinishThis7bc3', "The agent says it did not finish this.") : '';
         const limited = keep.length > 0, asker = (limited ? m.mark(GRANT) : m.mark(MENTION)) + me.handle + ' ' + ASKED;
-        const full = [head, text, more, m.mark(REPLY) + p.hashtag, asker, keep.join('\n')].filter(x => x && x.trim()).join('\n');
+        const full = [head, text, more, stands.hashtag ? m.mark(REPLY) + stands.hashtag : '', asker, keep.join('\n')].filter(x => x && x.trim()).join('\n');
         const base = pub.intentTag(head + '\n' + text, head).base;
         for (let turn = 0; !done; turn++) {
           try { done = await pub.publish(pool, q, { site, me: { id: conn.id, admin: false }, text: full, hashtag: limited ? undefined : await pub.freeTag(q, base) }); }      // a limited answer is named at random, as a limited post is

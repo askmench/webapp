@@ -1,0 +1,39 @@
+// Notifications (apps/3898351.js): each thing told once, by the first chain that made it. Its question to the ledger is one
+// statement of SQL, tried on a real one before it is pushed; here a stand-in gives its rows, and what is made of them is tested.
+'use strict';
+const assert = require('assert');
+const make = require('./3898351');
+let passed = 0;
+const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
+const me = { id: 1, handle: 'Shervin' }, asked = [];
+function world({ rows = [], seen = 0, firsts = {} }) {
+  asked.length = 0;
+  const q = async (sql, args) => {
+    if (/^WITH named AS/.test(sql)) { asked.push(sql); const since = args.find((a, i) => i > 3 && typeof a === 'number' && args[i - 1] === 3453406); return rows.filter(r => r.id > (since || 0)).map(r => ({ mine: null, who: null, ws: null, n: null, ...r })); }
+    if (/^WITH RECURSIVE back/.test(sql)) return args[0].filter(id => firsts[id]).map(id => ({ last: id, first: firsts[id] }));
+    if (/max\(id\) AS id FROM mench\.links WHERE type/.test(sql)) return [{ id: seen || null }];
+    if (/max\(id\) AS id FROM mench\.links/.test(sql)) return [{ id: 900 }];
+    if (/FROM mench\.posts p WHERE p\.id = ANY/.test(sql)) return args[0].map(id => ({ id }));
+    if (/SELECT id, time FROM mench\.chains/.test(sql)) return args[0].map(id => ({ id, time: 't' + id }));
+    return [];
+  };
+  return make({ q, pool: {}, LIMITS: [27984], OPEN: 'open($L)', GRANTED: () => 'granted', CARD: 'p.id', present: async list => list.map(p => ({ id: p.id, hashtag: 'N' + p.id, title: 'Note ' + p.id })), social: { TYPE: { seenUser: 9 }, hidden: async () => new Set() },
+    born: { idOf: async (_, h) => ({ Notifications: 50, todo: 60, Finished: 71, Cancelled: 72 })[h] || 0 }, messageSql: async () => ({ sql: 'WITH msgs AS (SELECT 1)', args: [1, 2, 3] }), messageUsers: async ids => new Map(ids.map(i => [i, { id: i, handle: 'U' + i, name: i === 71 ? 'Finished' : 'User ' + i }])), noise: async () => '' });
+}
+(async () => {
+  await test('a name that only moved in its note, and one a merge carried over, is told where it was first told, and is not new again', async () => {
+    const w = world({ seen: 500, firsts: { 800: 400, 700: 650 }, rows: [{ id: 800, kind: 'mention', by: 2, post: 10 }, { id: 750, kind: 'mention', by: 2, post: 11 }, { id: 700, kind: 'mention', by: 2, post: 12 }] });
+    const got = await w.list(null, me); assert.deepStrictEqual(got.items.map(x => [x.id, x.fresh, x.post.hashtag]), [['750', true, 'N11'], ['650', true, 'N12'], ['400', false, 'N10']]); assert.strictEqual(got.unread, 2);
+    assert.strictEqual((await w.count(me)).unread, 2, 'and the bell counts the same');
+  });
+  await test('a task they wrote that somebody else closed says what it was set to, by the name the state has today', async () => {
+    const w = world({ rows: [{ id: 800, kind: 'closed', by: 2, post: 10, ws: 71 }] }), [x] = (await w.list(null, me)).items;
+    assert.deepStrictEqual([x.kind, x.state, x.by.handle, x.post.title, x.ws], ['closed', 'Finished', 'U2', 'Note 10', undefined]);
+  });
+  await test('what is asked of the ledger: a reply that also names them is one line, and whoever does a task is told of its comments', async () => {
+    const w = world({ rows: [] }); await w.list(null, me); const sql = asked[0];
+    assert.ok(/WHERE NOT EXISTS \(SELECT 1 FROM answered an WHERE an\.post = n\.post\)/.test(sql)); assert.ok(/UNION SELECT l\.id, l\.post_in, r\.creator, l\.post_out FROM mench\.links g/.test(sql)); assert.ok(/'closed'/.test(sql));
+    for (const m of require('../given').TYPES()) assert.ok(sql.includes(String(m)), 'both marks that give a task');
+  });
+  console.log(process.exitCode ? 'notifications: some tests failed' : 'notifications: ' + passed + ' tests passed');
+})();
