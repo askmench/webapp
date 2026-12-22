@@ -65,7 +65,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
       return [];
     };
     const threadRows = async (run, conns, post) => { const own = rows.find(r => r[0] === post); return [[own[1], own[2]], ...(before[post] || [])].map(([id, t], i) => ({ id, at: t, depth: 9 - i, blind: 'b' })); };
-    const inbox = inboxOf({ q, pool: null, pub, now: () => NOW * 1000, engine: { ids: async () => at, threadRows }, pms: { readable: async () => [{ id: 7, kin: [], handle: 'G', name: 'G' }] } });
+    const inbox = inboxOf({ q, pool: null, pub, now: () => NOW * 1000, idsOf: async (run, list) => Object.fromEntries(list.map((h, i) => [h.toLowerCase(), 2000 + i])), engine: { ids: async () => at, threadRows }, pms: { readable: async () => [{ id: 7, kin: [], handle: 'G', name: 'G' }] } });
     const ix = await inbox.index({ id: 1 });
     assert.deepStrictEqual(ix.rows.filter(r => r.owed).map(r => r.post).sort(), [100, 102], 'the guest wrote last, with a note after it or without; not the answered, the old, the closed, a review, or one its app no longer has');
     const of = post => ix.rows.find(r => r.post === post);
