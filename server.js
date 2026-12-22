@@ -48,7 +48,17 @@ if (process.env.DATABASE_URL) {
   answerPool.on('error', e => console.error('database', e.message));
   applayer.track(answerPool);
 }
-const q = async (sql, args = []) => (await (pagePool && reading.getStore() ? pagePool : pool).query(sql, args)).rows;
+const q = async (sql, args = []) => { const at = Date.now(); try { return (await (pagePool && reading.getStore() ? pagePool : pool).query(sql, args)).rows; } finally { if (Date.now() - at > 3000) slow(sql, Date.now() - at); } };
+// A question that took more than three seconds is named in the log, so it is found there and not by whoever waits for it: the
+// question as the code asks it, never what it was asked about, and the same one once in ten minutes.
+const slowSaid = new Map();
+function slow(sql, ms) {
+  const line = String(sql).replace(/'[^']*'/g, "'…'").replace(/\d{4,}/g, '#').replace(/\s+/g, ' ').trim(), k = line.slice(0, 120);
+  if (Date.now() - (slowSaid.get(k) || 0) < 600000) return;
+  if (slowSaid.size > 500) slowSaid.clear();
+  slowSaid.set(k, Date.now());
+  console.warn('[slow] ' + (ms / 1000).toFixed(1) + ' s: ' + line.slice(0, 260));
+}
 // Claims (claims.js): what this server is doing that no other may do meanwhile (a loop being run, a background job that is
 // one server's at a time). Each is a lock held on one connection this server keeps for that alone, so no page waits for
 // it, and every claim is free the moment the server stops: that is how a run its server left unfinished is known.
