@@ -6219,6 +6219,6 @@ body.wscarry .toast { visibility: hidden; }
 .pmstm { display: inline-flex; align-items: center; justify-self: start; gap: 5px; min-width: 0; max-width: 100%; height: 28px; padding: 0 9px; border-radius: 999px; font: inherit; font-size: 13px; color: var(--muted); }
 button.pmstm { border: 1px solid var(--line); cursor: pointer; } button.pmstm:hover, button.pmstm:focus-visible { background: var(--hover); color: var(--ink); }
 .pmstm b { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pmstm small { flex: none; font-size: 12px; } .pmstm .pmstn { display: none; }
-.pmstm > .ic, .pmstm > i, .pmstm > svg { flex: none; width: 13px; height: 13px; font-size: 13px; }
+.pmstm > .ic, .pmstm > i, .pmstm > svg { flex: none; font-size: 13px; } .pmstm > svg.ic { width: 13px; height: 13px; }
 @media (max-width: 700px) { .cnx .pmslt { grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto 48px 32px; } .pmstm b, .pmstm small { display: none; } .pmstm .pmstn { display: inline; } }
 @media (max-width: 480px) { .cnx .pmslt { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 40px 32px; row-gap: 0; } .pmslt > * { grid-row: 1 / 3; } .pmslt > .pmsst { grid-area: 1 / 2; } .pmslt > .pmstm { grid-area: 2 / 2; justify-self: end; height: 24px; } }
