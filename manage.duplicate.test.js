@@ -67,6 +67,12 @@ const waits = [(async () => {
   // who makes a user (Shervin, 18 December 2026, 2:29 am): any member while the ledger keeps New User under no superpower
   // (the server says so as `makesUsers`), written as that member; otherwise only the holders of Ideation, as before
   wrote.length = 0;
+  // a member's source that asks for a place in a list is refused before anything is written (it was made, and its place refused)
+  const before = wrote.length;
+  await assert.rejects(manage.createUser({ id: 3 }, { id: 4, makesUsers: true }, { name: 'Placed', under: { of: 9 } }), e => e instanceof Say);
+  // and a handle the code reads as a permission is an administrator's to give
+  await assert.rejects(manage.createUser({ id: 3 }, { id: 4, makesUsers: true }, { name: 'X y', handle: 'SuperpowerOfBilling' }), e => e instanceof Say && /taken/.test(e.message));
+  assert.strictEqual(wrote.length, before, 'nothing was written');
   const member = await manage.createUser({ id: 3 }, { id: 4, makesUsers: true }, { name: 'Made by a member' });
   assert.deepStrictEqual([member.ok, wrote.filter(w => w.user).map(w => w.by)], [true, [4]]);
   await assert.rejects(manage.createUser({ id: 3 }, { id: 4 }, { name: 'Not while it is kept' }), e => e instanceof Say);

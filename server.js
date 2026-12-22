@@ -19,21 +19,24 @@ let pool = null, slowPool = null, answerPool = null;
 if (process.env.DATABASE_URL) {
   const { Pool } = require('pg');
   const url = process.env.DATABASE_URL, ssl = /render\.com/.test(url) ? { rejectUnauthorized: false } : false;
-  pool = new Pool({ connectionString: url, max: 8, ssl });
+  // PostgreSQL compiles a question it takes for a costly one before it runs it (jit). The site's questions are long and their
+  // answers short: gathering a member's notifications took 0.3 seconds and compiling the question 3.9 (22 December 2026).
+  const options = '-c jit=off';
+  pool = new Pool({ connectionString: url, max: 8, ssl, options });
   pool.on('error', e => console.error('database', e.message));
   // Everything this pool sends, itself or through a connection taken from it, carries the app the work in hand belongs to:
   // each mench.append leaves as mench.append_via(app, ...), so every chain says the app it was written through (applayer.js).
   applayer.track(pool);
   // One page reads the ledger itself, the one large table, narrowed however its reader asks (see chains, below). It does so
   // through two connections of its own, each stopped by the database after five seconds, so it cannot slow the rest of the site.
-  slowPool = new Pool({ connectionString: url, max: 2, ssl, statement_timeout: 5000, connectionTimeoutMillis: 8000 });
+  slowPool = new Pool({ connectionString: url, max: 2, ssl, options, statement_timeout: 5000, connectionTimeoutMillis: 8000 });
   slowPool.on('error', e => console.error('database', e.message));
   // The posts AI answers write go through three connections of their own (Shervin, 16 December 2026, 12:16 pm: "Answers
   // take turns"). A post asked of every model version writes a hundred posts and more within a minute, and every one
   // waits for the ledger's writer lock holding a connection. Through the pages' own eight they left none to read with:
   // on 16 December, while one loop's 42 answers were written, 24 of 125 addresses did not answer Test Cases within five
   // seconds. Two are written at a time (ai.js, writing), and each chain still says its app.
-  answerPool = new Pool({ connectionString: url, max: 3, ssl });
+  answerPool = new Pool({ connectionString: url, max: 3, ssl, options });
   answerPool.on('error', e => console.error('database', e.message));
   applayer.track(answerPool);
 }
@@ -3154,6 +3157,9 @@ const api = {
     const [last] = await q(`SELECT id, time FROM mench.chains ORDER BY id DESC LIMIT 1`);
     const key = last.id + '/' + await pulse();              // the newest chain, read this instant, and the pulse (which also moves with the caches)
     if (statsMemo.data && statsMemo.key === key && Date.now() - statsMemo.at < 600000) return statsMemo.data;
+    // counting every chain takes a second, and nearly every reader finds that one was written since: the last count is given at
+    // once while a new one is made, which the page asks for by itself a moment later (it asks again every few seconds)
+    const last$ = statsMemo.data && Date.now() - statsMemo.at < 600000 ? statsMemo.data : null;
     if (!statsMemo.busy) statsMemo.busy = (async () => {
       typeTree = await pub.types(q);
       const [n] = await q(`SELECT (SELECT count(*) FROM mench.chains) AS chains, (SELECT count(*) FROM mench.chains WHERE voids IS NOT NULL) AS voided,
@@ -3215,6 +3221,7 @@ const api = {
           chains: allChains, voided: Number(n.voided), users: Number(n.users), posts: Number(n.posts), links: Number(n.links), last: { id: String(last.id), time: last.time }, kinds } };
       return statsMemo.data;
     })().catch(e => { statsMemo.busy = null; throw e; });
+    if (last$) { statsMemo.busy.catch(e => console.error('[stats] not counted again: ' + quiet(e))); return last$; }
     return statsMemo.busy;
   },
   // A profile, laid out by the ledger's own user menu (@SourceMenu): its entries, in its order, under their own names.
@@ -4863,6 +4870,7 @@ async function signup(site, body, ip) {
     if (await memberBy(run, field, text)) throw new pub.Say(field === PHONE ? Sx('SayThatPhoneNumberIsAlreadyRegisteredSignInWith84ur', "That phone number is already registered. Sign in with it instead") : Sx('SayThatEmailAddressIsAlreadyRegisteredSignInWit7upz', "That email address is already registered. Sign in with it instead"));
     if (asked && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [asked])).length) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another handle", asked));
     const handle = asked || await freeHandle(run, name);
+    if (born.kept(handle)) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another handle", handle));
     const [pick] = await run(`SELECT u.cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND u.cover ~ '^fa' ORDER BY random() LIMIT 1`, [ANIMALS, pub.INCLUDE]);
     const id = await add(GUEST, USER_CHAIN, { value: '@' + handle + '\n' + (pick ? pick.cover : 'far fa-at') + '\n' + name + (bio ? '\n' + bio : '') });
     await add(id, pub.INCLUDE, { user_in: field, user_out: id, value: text });
@@ -5216,7 +5224,7 @@ const ai = require('./ai')({ pool, q, pub, LIMITS, OPEN, acts, pms, freeHandle, 
   alert: async (site, me, rows) => {
     const address = await contactOf(me.id, EMAIL).catch(() => '');
     if (!address) return console.log('[ai] a spend alert for member ' + me.id + ' was not sent: no email address');
-    const harness = require('./harness'), app = (await q(`SELECT u.handle, u.name FROM mench.users u WHERE ${born.BORN('u')} = 'aiusage' LIMIT 1`).catch(() => []))[0] || { handle: 'AISettings', name: 'AI Settings' };
+    const harness = require('./harness'), app = (await q(`SELECT u.handle, u.name FROM mench.users u WHERE ${born.IS('u', "'aiusage'")} LIMIT 1`).catch(() => []))[0] || { handle: 'AISettings', name: 'AI Settings' };
     const at = 'https://' + site.host + '/' + String(app.handle).toLowerCase(), subject = harness.alertTitle(rows);
     const text = rows.map(harness.alertLine).join('\n') + '\n\n' + at + '\n\n' + harness.alertFoot(app.name || app.handle, at);
     if (DEV) return console.log('[dev] spend alert for member ' + me.id + ': ' + subject + '\n' + text);
@@ -5228,8 +5236,8 @@ const ai = require('./ai')({ pool, q, pub, LIMITS, OPEN, acts, pms, freeHandle, 
     const address = await contactOf(me.id, EMAIL).catch(() => '');
     if (!address) return console.log('[ai] an answer was not emailed to member ' + me.id + ': no email address');
     if (await quietNow(me.id).catch(() => false)) return console.log('[ai] an answer was not emailed to member ' + me.id + ': notifications are off');
-    const harness = require('./harness'), app = (await q(`SELECT u.handle, u.name FROM mench.users u WHERE ${born.BORN('u')} = 'aiusage' LIMIT 1`).catch(() => []))[0] || { handle: 'AISettings', name: 'AI Settings' };
-    const field = (await q(`SELECT u.name FROM mench.users u WHERE ${born.BORN('u')} = $1 LIMIT 1`, [harness.BORN.answerEmailField]).catch(() => []))[0] || { name: 'AI Answer Notifications' };
+    const harness = require('./harness'), app = (await q(`SELECT u.handle, u.name FROM mench.users u WHERE ${born.IS('u', "'aiusage'")} LIMIT 1`).catch(() => []))[0] || { handle: 'AISettings', name: 'AI Settings' };
+    const field = (await q(`SELECT u.name FROM mench.users u WHERE ${born.IS('u', '$1')} LIMIT 1`, [harness.BORN.answerEmailField]).catch(() => []))[0] || { name: 'AI Answer Notifications' };
     const at = 'https://' + site.host + '/' + x.answer, settings = 'https://' + site.host + '/' + String(app.handle).toLowerCase(), subject = harness.answerMailTitle(x.by);
     const text = (x.title ? x.title + '\n\n' : '') + at + '\n\n' + harness.answerMailFoot(field.name, app.name || app.handle, settings);
     if (DEV) return console.log('[dev] answer email for member ' + me.id + ': ' + subject + ' | ' + at);
@@ -5420,7 +5428,7 @@ const pinEntry = p => ({ pin: p.kind, born: '', handle: p.kind === 'user' ? p.ha
    edits a menu, its pins and its widgets refuse them, and a menu, pins or widget choices they saved before stay on the
    ledger and are not applied while this holds. */
 async function customizes(me) { return !!me && !me.viaKey && await holds(me.id, 'SuperpowerOfIdeation').catch(() => false); }
-const customizeNot = async () => Sx('SayForNowOnlyMembersWhoHoldCustomizeTheLeftMenu6pkc', "For now, only members who hold {} customize the left menu", ((await q(`SELECT name FROM mench.users u WHERE ${born.BORN('u')} = 'superpowerofideation' LIMIT 1`).catch(() => []))[0] || {}).name || 'Ideation');
+const customizeNot = async () => Sx('SayForNowOnlyMembersWhoHoldCustomizeTheLeftMenu6pkc', "For now, only members who hold {} customize the left menu", ((await q(`SELECT name FROM mench.users u WHERE ${born.IS('u', "'superpowerofideation'")} LIMIT 1`).catch(() => []))[0] || {}).name || 'Ideation');
 async function menuWhole(site, me) {
   if (!(await customizes(me))) return { own: null, pins: [] };
   const own = await mymenu.own(site, me).catch(e => { console.error('[menu] ' + e.message); return null; });
@@ -5742,7 +5750,7 @@ async function passList() {
 // picture is written again without it, as @Shervin (user 1). Only the imported ones, which say "Monday board" in their
 // description; a name already without it is left alone, so this writes nothing a second time.
 async function trimImportedNames() {
-  const [wsHome] = await q(`SELECT id FROM mench.users u WHERE ${born.BORN('u')} = 'workspace' ORDER BY id LIMIT 1`);
+  const [wsHome] = await q(`SELECT id FROM mench.users u WHERE ${born.IS('u', "'workspace'")} ORDER BY id LIMIT 1`);
   if (!wsHome) return;
   const rows = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio, u.version FROM mench.users u
     JOIN mench.links l ON l.user_out = u.id AND l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL WHERE u.creator = 1 AND u.bio LIKE 'Monday board %'`, [wsHome.id, pub.INCLUDE]);
@@ -5997,6 +6005,8 @@ async function start() {
       catch (e) { console.error('[ratings] the reasons of the reviews written anew were not carried over: ' + e.message); } done(); }, 20000));
     api.timeline(HOME, null, () => null).catch(e => console.error('[feed] ' + e.message));      // read the feed's posts once now, so its first reader does not wait for it
     await q(`CREATE INDEX IF NOT EXISTS links_by ON mench.links (creator, id DESC)`).catch(e => console.error('[start] the index on who made a link was not created: ' + e.message));   // "the links this user made", for the user menu
+    await q(`CREATE INDEX IF NOT EXISTS links_dated ON mench.links (left(value, 10), post_in) WHERE user_out IS NULL AND post_out IS NULL AND value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'`)      // the links whose value is a date, by their day: the calendar and its number, asked for on every page (apps/44349.js)
+      .catch(e => console.error('[start] the index of dates was not created: ' + e.message));
     // one superpower (Shervin, 13 December 2026): the others are folded into Ideation and leave the ledger, before anything is placed under one
     await registry.fold(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { if (made.length) { beat.at = 0; menuMemo.clear(); } }, e => console.error('[registry] a superpower was not folded: ' + e.message));
@@ -6440,7 +6450,10 @@ const apiOver = (who, most) => { const now = Date.now(), seen = apiSeen.get(who)
 // machine. So an endpoint can do exactly what its member can do on the site, and nothing the site would refuse.
 const tickets = new Map();
 const fromHere = req => /^(::1|::ffff:127\.0\.0\.1|127\.0\.0\.1)$/.test(req.socket.remoteAddress || '');
-const callerOf = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+// The address a request came from, by which sign-in codes, invitations, new accounts and searches are counted. Cloudflare, which
+// stands before the host, says it in a header of its own that a visitor cannot write. What a visitor sends as X-Forwarded-For
+// is kept in front of it, so its first address is anybody's word: with a new one in each request no limit held (22 December 2026).
+const callerOf = req => String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 function ticketed(req) {                                // null: no ticket · false: one that does not hold · the member it stands for
   const word = req.headers['x-mench-ticket'];
   if (!word) return null;
@@ -6929,7 +6942,7 @@ http.createServer(async (req, res) => {
       }
       if (req.method === 'POST') {
         if (!/application\/json/.test(req.headers['content-type'] || '')) return json(res, 415, { error: Sx('SaySendJSON175d', "Send JSON") });
-        const body = await readJson(req), from = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+        const body = await readJson(req), from = callerOf(req);
         if (url === '/api/logout') { res.setHeader('set-cookie', ['mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0', BACK_GONE]); return json(res, 200, { ok: true }); }
         if (url === '/api/preview' || url === '/api/posts') {                         // writing: what a text would publish, and publishing it
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInToPost', "Sign in to post") });
@@ -7596,6 +7609,7 @@ http.createServer(async (req, res) => {
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           const [, , , what, id, verb] = url.split('/');
           if (!me.admin && !mayEdit(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later") });
+          if (what === 'user' && !id && await isFresh(me) && !mayFresh(me.id, 'source', 15)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later") });      // a new account: as with its notes, fewer than later
           try {
             const done = what === 'user' && !id ? await manage.createUser(site, { ...me, ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), makesUsers: !(await underPower('NewSource')) }, body)      // every member makes users while the ledger keeps New User under no superpower (Shervin, 18 December 2026); placing one under another is still an administrator's
               : what === 'user' && id && !verb ? await manage.saveUser(site, me, id, body)
@@ -7636,7 +7650,7 @@ http.createServer(async (req, res) => {
       if (url === '/api/me') return json(res, 200, { user: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined), ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})) } : me });
       // (a page that was open since before 22 December 2026 asks without `menus`: it draws its menus from whole trees)
       if (url === '/api/legend') { const l = await legend(); return json(res, 200, new URLSearchParams(String(req.url).split('?')[1] || '').get('menus') ? l : { ...l, tree: legendMemo.trees || l.tree }); }
-      if ((url === '/api/search' || url === '/api/suggest') && !mayLook(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim())) return json(res, 429, { error: Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute") });
+      if ((url === '/api/search' || url === '/api/suggest') && !mayLook(callerOf(req))) return json(res, 429, { error: Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute") });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
       if (name === 'manage') {                                                        // what an editor opens with, and what a removal would take with it
         if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });

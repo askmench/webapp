@@ -40,6 +40,18 @@ t('a merged user\'s handle leads to the user it was merged into, and that user a
   born.heirs.clear(); born.forget();
   assert.ok(!born.BORN('u').includes('CASE'), 'with no merge to follow, the birth is the user\'s own');
 });
+t('finding a user by its birth asks the index of names, and never reads the birth of every user', () => {
+  born.heirs.clear();
+  const one = born.IS('u', 'lower($1)'), many = born.IS('u', '$1', true);
+  for (const sql of [one, many]) { assert.ok(sql.includes('bc.type IN (12273, 12274)') && sql.includes("lower(left(split_part(bc.value, E'\\n', 1), 130))"), 'as the index chains_old_name is written'); assert.ok(!/WHERE bc\.id = u\.id/.test(sql)); }
+  born.heirs.set(20, 'skill');
+  assert.ok(/NOT IN \(20\)/.test(born.IS('u', '$1')) && born.IS('u', '$1').includes("(20, 'skill')"), 'a user that took in another answers to that birth, and no longer to its own');
+  born.heirs.clear();
+});
+t('a handle the code reads as a permission, or looks for and does not find, is not given to a member', async () => {
+  born.forget(); born.heirs.clear(); await born.idsOf(ledger(false), ['Skill', 'NotWrittenYet']);
+  assert.deepStrictEqual(['SuperpowerOfBilling', '@notwrittenyet', 'Skill', 'Ana'].map(born.kept), [true, true, false, false]);
+});
 t('an app merged into another app stays the app it was merged into', async () => {
   born.forget(); born.heirs.clear();
   const heirs = await born.settle(ledger(true), { keys: ['skill'], apps: ['skill', 'skills'] });

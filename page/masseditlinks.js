@@ -32,11 +32,28 @@
       + (values > 1 ? '<div class="lvall"><input class="field" id="lvall" maxlength="4000" autocomplete="off" placeholder="' + esc(Tx('SayOneValueForAllOfThem', "One value for all of them")) + '" aria-label="' + esc(Tx('SayOneValueForAllOfThem', "One value for all of them")) + '"><button type="button" class="btn small line" data-lvall>' + Hx('SayApplyToEveryValueShown', "Apply to every value shown") + '</button></div>' : '')
       + (rows.length > 6 ? '<input class="field lvfind" id="lvfind" type="search" autocomplete="off" placeholder="' + esc(Tx('SayFindAPost', "Find a post")) + '" aria-label="' + esc(Tx('SayFindAPost', "Find a post")) + '">' : '')
       + '<ul class="lvs">' + rows.map(p => lvRow(p, u.handle)).join('') + '</ul>'
-      + (r.more ? '<div class="more"><button type="button" class="btn line" data-lvmore="' + esc(r.more) + '">' + esc(W('SeeMore')) + '</button></div>' : '')
+      + (r.more ? '<p class="dim small" data-lvmore>' + Hx('SayReadingTheRest4gcp', "Reading the rest…") + '</p>' : '')
       + '<p class="lvn dim" aria-live="polite"></p>'
       + dlgEnd(rows.length ? Tx('SaySaveValues', "Save values") : '', false, rows.length ? pic('ApplyChanges', 'check') : ''),
       { save: 'linkvalues', user: u.handle });
+    if (r.more) lvRest(d.querySelector('form'), r.more);
     return d;
+  }
+  // The rest of the list comes by itself, page after page. Until it is whole, one value for all of them waits: it is for every
+  // value, not for those that happen to be here.
+  async function lvRest(form, before) {
+    const all = form.querySelector('[data-lvall]'), say = form.querySelector('[data-lvmore]'), here = () => form.isConnected && $('dlg').open;
+    if (all) all.disabled = true;
+    while (before) {
+      let r = null; try { r = await get('/api/manage/linkvalues/' + encodeURIComponent(form.dataset.user) + '?before=' + encodeURIComponent(before)); } catch (err) { r = null; }
+      if (!here()) return;
+      if (!r || !r.ok) { if (say) say.textContent = Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); return; }
+      form.querySelector('.lvs').insertAdjacentHTML('beforeend', r.posts.map(p => lvRow(p, form.dataset.user)).join(''));
+      const find = $('lvfind'); if (find && find.value) find.dispatchEvent(new Event('input', { bubbles: true }));
+      before = r.more;
+    }
+    if (say) say.remove();
+    if (all) all.disabled = false;
   }
   document.addEventListener('input', e => {
     const form = e.target.closest && e.target.closest('#dlg form[data-save="linkvalues"]');
@@ -44,24 +61,20 @@
     if (e.target.matches('[data-lvk]')) return lvCount(form);
     if (e.target.id === 'lvfind') { const v = e.target.value.trim().toLowerCase(); form.querySelectorAll('[data-lvfind]').forEach(li => { li.hidden = !!v && !li.dataset.lvfind.includes(v); }); }
   });
-  document.addEventListener('click', async e => {
+  // Enter in the field for all of them puts its value in, and in the one that finds it does nothing more: it saved the whole
+  // window before, with whatever had been changed until then
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('#lvall, #lvfind')) return;
+    e.preventDefault();
+    const all = e.target.id === 'lvall' && e.target.form.querySelector('[data-lvall]'); if (all) all.click();
+  });
+  document.addEventListener('click', e => {
     const form = e.target.closest && e.target.closest('#dlg form[data-save="linkvalues"]');
-    if (!form) return;
-    const all = e.target.closest('[data-lvall]'), more = e.target.closest('[data-lvmore]');
-    if (all) {                                                // the one value into every field shown (the find narrows them); nothing is saved yet
-      const v = ($('lvall') || {}).value || '';
-      form.querySelectorAll('.lvp:not([hidden]) [data-lvk]:not(:disabled)').forEach(i => { i.value = v; });
-      $('dlg').dataset.dirty = '1';
-      return lvCount(form);
-    }
-    if (more) {
-      more.disabled = true;
-      let r = null; try { r = await get('/api/manage/linkvalues/' + encodeURIComponent(form.dataset.user) + '?before=' + encodeURIComponent(more.dataset.lvmore)); } catch (err) { r = null; }
-      if (!r || !r.ok) { more.disabled = false; return sayIn(form, Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
-      form.querySelector('.lvs').insertAdjacentHTML('beforeend', r.posts.map(p => lvRow(p, form.dataset.user)).join(''));
-      if (r.more) { more.dataset.lvmore = r.more; more.disabled = false; } else more.closest('.more').remove();
-      const find = $('lvfind'); if (find && find.value) find.dispatchEvent(new Event('input', { bubbles: true }));
-    }
+    if (!form || !e.target.closest('[data-lvall]')) return;    // the one value into every field shown (the find narrows them); nothing is saved yet
+    const v = ($('lvall') || {}).value || '';
+    form.querySelectorAll('.lvp:not([hidden]) [data-lvk]:not(:disabled)').forEach(i => { i.value = v; });
+    $('dlg').dataset.dirty = '1';
+    lvCount(form);
   });
   // Saving: the changed values, each with what it was when the window opened. What was saved is taken as the new start; a
   // post left as it was says why under it, with its values still changed, to try again or put back.
@@ -70,8 +83,18 @@
     if (!changed.length) { btn.disabled = false; return sayIn(form, Tx('SayNothingWasChanged', "Nothing was changed")); }
     form.querySelectorAll('.lvwhy').forEach(p => p.remove());
     const changes = changed.map(i => ({ post: i.closest('[data-lvtag]').dataset.lvtag, k: Number(i.dataset.lvk), was: i.dataset.was, value: i.value }));
-    const r = await post('/api/manage/linkvalues/' + encodeURIComponent(form.dataset.user), { changes });
-    if (!r || !r.ok) { btn.disabled = false; return sayIn(form, (r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
+    // a few notes at a time, so any number can be saved at once and the window says how far it is
+    const tags = [...new Set(changes.map(c => c.post))], r = { ok: true, values: 0, done: 0, skipped: [] }, PART = 25, out = form.querySelector('.lvn');
+    for (let at = 0; at < tags.length; at += PART) {
+      const part = new Set(tags.slice(at, at + PART));
+      if (out && tags.length > PART) out.textContent = Tx('SaySavingOfNotes1h0q', "Saving… {} of {} notes", n(at), n(tags.length));
+      let x = null; try { x = await post('/api/manage/linkvalues/' + encodeURIComponent(form.dataset.user), { changes: changes.filter(c => part.has(c.post)) }); } catch (err) { x = null; }
+      if (x && x.ok) { r.values += x.values; r.done += x.done; r.skipped.push(...(x.skipped || [])); continue; }
+      const why = (x && x.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again");
+      if (!r.done && !r.skipped.length) { lvCount(form); btn.disabled = false; return sayIn(form, why); }
+      r.skipped.push(...tags.slice(at).map(post => ({ post, why })));      // what was saved stays saved; the rest says why, and is there to save again
+      break;
+    }
     const left = new Map((r.skipped || []).map(x => [String(x.post).toLowerCase(), x.why]));
     const said = r.values === 1 ? Tx('SaySaved1Value8i9p', "Saved 1 value") : Tx('SaySavedValuesInPosts2db3', "Saved {} values in {} posts", n(r.values), n(r.done));
     if (!left.size) { $('dlg').close(); toast(r.values ? said : Tx('SayNothingWasChanged', "Nothing was changed")); return render(); }

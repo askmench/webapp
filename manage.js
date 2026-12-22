@@ -44,6 +44,7 @@ const isEmoji = c => c.length <= 16 && !/[\w<>&"'\s]/.test(c);
 const line = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const N = Number;
 
+const born = require('./born');
 module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '' }) => {
   const { Say } = pub;
   class Refuse extends Say {}                                // not theirs to do: answered as 403 rather than 400
@@ -154,6 +155,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   async function createUser(site, me, body) {
     if (!me || !(me.ideation || me.makesUsers)) admin(me);
     const copyOf = String(body.copyOf ?? '').trim().replace(/^@/, '');
+    if (body.under && body.under.of) admin(me);             // placed as it is made: asked before anything is written, or a member's source was made and its place then refused
     if (copyOf) admin(me);                                  // a copy carries other members' links (their follows): an administrator's, as Duplicate is
     const views = copyOf ? new Set(((await pub.types(q)).kinds.find(k => k.key === 'views') || { types: [] }).types.map(t => N(t.id))) : null;
     const typed = await readFields({ ...body, handle: String(body.handle ?? '').trim() || undefined }, undefined);
@@ -163,6 +165,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
       const from = copyOf ? (await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [copyOf]))[0] : null;
       if (copyOf && !from) throw new Say(Sx('SayNoLongerExists75oh', "@{} no longer exists", copyOf));
       const handle = typed.handle || await freeHandle(run, typed.name);
+      if (!me.admin && born.kept(handle)) throw new Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another handle", handle));
       const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, USER, valueOf({ ...typed, handle, cover: typed.cover || 'far fa-at' })]);
       const out = { ok: true, id: N(id), handle, chains: 1 };
       if (from) { const c = await copyLinks(run, site, me, N(from.id), from.handle, N(id), views); out.copied = c.copied; out.notCopied = c.notCopied; out.chains += c.copied; }

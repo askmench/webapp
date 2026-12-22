@@ -100,7 +100,7 @@ const waits = [(async () => {
       if (/SELECT id, (hashtag, )?body, creator FROM mench\.posts WHERE lower\(hashtag\)/.test(sql)) { const r = rows[args[0].toLowerCase()]; return r ? [{ hashtag: args[0], creator: 1, ...r }] : []; }
       throw new Error('not asked for here: ' + sql.slice(0, 80));
     };
-    const born = { BORN: () => 'x', idsOf: async () => ({ shervin: 1, todo: 10, viewperstart: 11, estimatedminutes: 12, fixedpayoutcad: 13, cleanvancouver: 14, minfilecount: 15, fixedpayoutusd: 16 }) };
+    const born = { BORN: () => 'x', IS: () => 'x', idsOf: async () => ({ shervin: 1, todo: 10, viewperstart: 11, estimatedminutes: 12, fixedpayoutcad: 13, cleanvancouver: 14, minfilecount: 15, fixedpayoutusd: 16 }) };
     const pub = { POST: 12273, named: b => b, lookup: async () => ({}), publish: async (pool, q2, o) => { published.push(o); return { id: published.length }; } };
     const tasks = { create: async (site, me, body) => { created.push(body); return { hashtag: body.hashtag }; } };
     return { w: make({ pool: {}, q, pub, tasks, born }), published, created };
@@ -167,7 +167,7 @@ const waits = [(async () => {
       if (/c\.time < \$5/.test(sql)) { asked.push(args); return [{ id: 50, hashtag: 'CADClean1B1B', body }, { id: 51, hashtag: 'USDClean1B1B', body: body.replace(';@CleanVancouver', '@CleanVancouver') }]; }
       throw new Error('not asked for here: ' + sql.slice(0, 80));
     };
-    const born = { BORN: () => 'x', idsOf: async () => ({ shervin: 1, cleanvancouver: 14 }) };
+    const born = { BORN: () => 'x', IS: () => 'x', idsOf: async () => ({ shervin: 1, cleanvancouver: 14 }) };
     const pub = { types: async () => ({ ref: { '@': new Map([[';', { id: 27984 }], ['', { id: 5 }]]) } }), named: b => b, lookup: async () => ({}), publish: async (pool, q2, o) => { wrote.push(o); return {}; } };
     assert.deepStrictEqual(await make({ pool: {}, q, pub, tasks: {}, born }).unlimit({ id: 2738 }), ['CADClean1B1B']);
     assert.deepStrictEqual(asked[0].slice(1), [1, 14, 27984, make.UNLIMIT_BEFORE]);
@@ -191,7 +191,7 @@ const waits = [(async () => {
       if (/c\.time < \$4/.test(sql)) { asked.push(args); return [{ id: 50, hashtag: 'CADClean1B1B', body }, { id: 51, hashtag: 'USDClean1B1B', body: body.replace('\n@CleanVancouver', '') }]; }
       throw new Error('not asked for here: ' + sql.slice(0, 80));
     };
-    const born = { BORN: () => 'x', idsOf: async () => ({ shervin: 1, cleanvancouver: 14 }) };
+    const born = { BORN: () => 'x', IS: () => 'x', idsOf: async () => ({ shervin: 1, cleanvancouver: 14 }) };
     const pub = { named: b => b, lookup: async () => ({}), publish: async (pool, q2, o) => { wrote.push(o); return {}; } };
     assert.deepStrictEqual(await make({ pool: {}, q, pub, tasks: {}, born }).unworkspace({ id: 2738 }), ['CADClean1B1B']);
     assert.deepStrictEqual(asked[0].slice(1), [1, 14, make.UNWORKSPACE_BEFORE]);

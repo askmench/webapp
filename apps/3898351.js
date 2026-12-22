@@ -23,7 +23,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
   const ASSIGN = [31835, 27984, 43513, 3453361, 7545, 10573], GRANT = 3453361, INCLUDE = 4230;      // the references that put a user on a post; _@ is the one that gives a task
   const EVER = '9223372036854775807';                    // until @UnassignedTasks is on the ledger, every task is one written before it
   const ANSWERS = [31834, 42337, 1734047];               // Public Reply, Community Notes, Private Reply
-  const FOLLOW = 3453406, MOST = 60, NEXT = 4228;      // NEXT: a post leads on to another (an answer to its ideas)
+  const FOLLOW = 3453406, MOST = 60, NEAR = 100000, NEXT = 4228;      // NEXT: a post leads on to another (an answer to its ideas)
   const isOpen = at => OPEN.replace('$L', at);
   const N = Number;
 
@@ -52,7 +52,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     return printed.id;
   }
   // every notification as a row: the chain that made it, its kind, who, and the post it is about
-  async function rows(me, since = 0, most = MOST) {
+  async function rows(me, since = 0, most = MOST, spaces = since) {      // spaces: from which chain the tasks nobody has taken are counted
     const todo = await born.idOf(q, 'todo'), said = await born.idOf(q, 'PMSMessageAt'), m = await messageSql(me);
     const fresh = Number(ruleFrom) || await born.idOf(q, 'UnassignedTasks'), shelf = await born.idOf(q, 'ArchivedTasks'), fin = await born.idOf(q, 'Finished'), can = await born.idOf(q, 'Cancelled'), states = [await born.idOf(q, 'Pending'), await born.idOf(q, 'Working'), fin, can].filter(Boolean);
     // done: the statuses @CompletedTasks (DONE) lists on the ledger; until it lists any, Finished and Cancelled
@@ -63,12 +63,14 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     const P = i => '$' + (base + i);
     const isTask = at => `(${P(6)}::bigint IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = ${at} AND t.user_in = ${P(6)} AND t.user_out IS NULL AND t.post_out IS NULL))`;
     const sql = `${m.sql},
-      named AS (SELECT DISTINCT ON (l.post_in) l.id, l.post_in AS post, CASE WHEN ${isTask('l.post_in')} THEN l.creator ELSE p.creator END AS by, (l.type = ${GRANT} OR l.post_in < ${P(11)}::bigint) AS given
+      named AS (SELECT l.id, l.post_in AS post, CASE WHEN ${isTask('l.post_in')} THEN l.creator ELSE p.creator END AS by, (l.type = ${GRANT} OR l.post_in < ${P(11)}::bigint) AS given
         FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
         WHERE l.user_in = $1 AND l.type = ANY(${P(1)}::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL AND l.creator <> $1 AND (p.creator <> $1 OR ${isTask('l.post_in')}) AND l.id > ${P(5)}
           AND ((${isOpen(P(2))}) OR ${GRANTED('p', '$1')})
           AND (${P(8)}::bigint IS NULL OR NOT EXISTS (SELECT 1 FROM mench.links cm WHERE cm.post_in = l.post_in AND cm.user_in = ${P(8)} AND cm.user_out IS NULL AND cm.post_out IS NULL))
-          AND NOT EXISTS (SELECT 1 FROM mench.links af WHERE af.post_in = l.post_in AND af.user_in = ANY(${P(17)}::bigint[]) AND af.user_out IS NULL AND af.post_out IS NULL) ORDER BY l.post_in, l.id),
+          AND NOT EXISTS (SELECT 1 FROM mench.links af WHERE af.post_in = l.post_in AND af.user_in = ANY(${P(17)}::bigint[]) AND af.user_out IS NULL AND af.post_out IS NULL)
+          -- a post names them once: by the first of its references, so one written since is not told again for a second one
+          AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.post_in = l.post_in AND o.user_in = $1 AND o.type = ANY(${P(1)}::bigint[]) AND o.user_out IS NULL AND o.post_out IS NULL AND o.creator <> $1 AND o.id < l.id)),
       answered AS (SELECT l.id, l.post_in AS post, r.creator AS by, l.post_out AS mine FROM mench.links l JOIN mench.posts o ON o.id = l.post_out AND o.creator = $1 JOIN mench.posts r ON r.id = l.post_in
         WHERE l.type = ANY(${P(3)}::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL AND r.creator <> $1 AND l.id > ${P(5)}
           AND ((${isOpen(P(2)).replace(/\bp\./g, 'r.')}) OR ${GRANTED('r', '$1')})
@@ -86,7 +88,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
       avail AS (SELECT c.id, c.post, p.creator AS by, c.ws FROM spaces s CROSS JOIN LATERAL (
           SELECT l.id, l.post_in AS post, l.user_in AS ws FROM mench.links l WHERE l.user_in = s.id AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY(${P(10)}::bigint[]) ORDER BY l.post_in DESC LIMIT 300) c
         JOIN mench.posts p ON p.id = c.post
-        WHERE c.id > ${P(5)} AND p.creator <> $1 AND ${isTask('c.post')} AND ((${isOpen(P(2))}) OR ${GRANTED('p', '$1')})
+        WHERE c.id > ${P(19)} AND p.creator <> $1 AND ${isTask('c.post')} AND ((${isOpen(P(2))}) OR ${GRANTED('p', '$1')})
           AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.post_in = c.post AND a.user_in IS NOT NULL AND a.user_out IS NULL AND a.post_out IS NULL AND (a.type = ${GRANT} OR (c.post < ${P(11)}::bigint AND a.type = ANY(${P(10)}::bigint[])))
             AND EXISTS (SELECT 1 FROM mench.links g WHERE g.type = ${INCLUDE} AND g.user_in = ANY(${P(12)}::bigint[]) AND g.user_out = a.user_in AND g.post_in IS NULL AND g.post_out IS NULL))
           AND coalesce((SELECT st.type FROM mench.links st WHERE st.post_in = c.post AND st.post_out = c.post AND st.type = ANY(${P(13)}::bigint[]) AND st.user_out IS NULL ORDER BY st.id DESC LIMIT 1), 0) <> ALL(${P(14)}::bigint[])
@@ -99,13 +101,21 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         UNION ALL SELECT f.id, 'follow', f.by, NULL, NULL, NULL, NULL, NULL FROM followed f
         UNION ALL SELECT max(v.id), 'available', (array_agg(v.by ORDER BY v.id DESC))[1], (array_agg(v.post ORDER BY v.id DESC))[1], NULL, NULL, v.ws, count(*) FROM avail v GROUP BY v.ws      -- one line a workspace: its newest, and how many wait there
       ) x ORDER BY x.id DESC LIMIT ${P(7)}`;
-    return q(sql, [...m.args, MARKS, LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, root && root.id ? root.id : null, ASSIGN, fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiNotes(), await printId()]);
+    return q(sql, [...m.args, MARKS, LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, root && root.id ? root.id : null, ASSIGN, fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiNotes(), await printId(), spaces]);
+  }
+  // The newest of them. Everything that ever concerned a member who is often named takes most of a second to gather and put in
+  // order, to show sixty: the newest chains are asked first, and the whole ledger only where they do not fill the list
+  // (22 December 2026). What is read is the same either way: what is older than a full list is not on it.
+  async function newest(me) {
+    const [tip] = await q(`SELECT max(id) AS id FROM mench.links`), from = N(tip && tip.id) - NEAR;
+    if (from > 0) { const near = await rows(me, from, MOST, 0); if (near.filter(r => N(r.id) > from).length >= MOST * 3) return near; }
+    return rows(me);
   }
 
   async function list(site, me) {
     if (!me) return null;
     const id = await app(), seen = await lastOpen(me, id), away = await social.hidden(me);
-    let all = (await rows(me)).filter(r => !away.has(N(r.by)));
+    let all = (await newest(me)).filter(r => !away.has(N(r.by)));
     // a chat that is talking gives one line: its newest message, with how many came since the last visit
     const chats = new Map();
     all = all.filter(r => { if (r.kind !== 'message') return true; const k = (r.who || []).join('+'); const c = chats.get(k); if (c) { if (N(r.id) > seen) c.more++; return false; } chats.set(k, r); r.more = 0; return true; });

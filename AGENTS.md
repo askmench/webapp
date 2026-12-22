@@ -66,7 +66,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `publish.js` writing a post: what a member typed becomes one post chain and one link chain per reference.
 - `manage.js` changing the ledger by hand: editing and removing users and posts, and the links between users.
 - `registry.js` the users the platform writes for itself, once, when the ledger has never held them.
-- `born.js` finding a user by the handle it was born with.
+- `born.js` finding a user by the handle it was born with. In SQL, `IS('u', …)` finds one (from an index); `BORN('u')` only says the birth of a user already found: compared, it reads every user there is.
 - `refnames.js` names that follow a rename: every text that names a user or a post by its handle or hashtag.
 - `ledgerorder.js` the one order of a list on the ledger, in SQL and in JavaScript.
 - `pulse.js` the ledger's two pulses: the first moves with every chain, the second only with a chain a name or a list

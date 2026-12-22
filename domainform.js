@@ -102,7 +102,7 @@ module.exports = ({ pool, q, pub, born, log = () => {} }) => {
     const ever = async tags => new Set((await q(`SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS tag FROM mench.chains c
       WHERE c.type = $2 AND c.post_in IS NOT NULL AND c.user_in IS NULL AND c.user_out IS NULL AND c.post_out IS NULL AND c.value IS NOT NULL AND lower(substr(split_part(c.value, E'\\n', 1), 2)) = ANY($1)`, [tags.map(t => t.toLowerCase()), pub.POST])).map(r => r.tag));
     if ((await ever([ROOT])).size) return 0;
-    const [by] = await q(`SELECT id, handle FROM mench.users u WHERE ${born.BORN('u')} = 'shervin' OR lower(u.handle) = 'shervin' ORDER BY (${born.BORN('u')} = 'shervin') DESC, u.id LIMIT 1`);
+    const [by] = await q(`SELECT id, handle FROM mench.users u WHERE ${born.IS('u', "'shervin'")} OR lower(u.handle) = 'shervin' ORDER BY (${born.IS('u', "'shervin'")}) DESC, u.id LIMIT 1`);
     if (!by) return 0;
     const me = { id: N(by.id), handle: by.handle, admin: true };
     // every user a step names, under the handle it has today

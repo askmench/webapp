@@ -73,7 +73,7 @@ const ledger = ({ ever = false, held = [] } = {}) => {
     if (/SELECT lower\(hashtag\) AS tag, creator/.test(sql)) return held;
     throw new Error('not asked for here: ' + sql.slice(0, 80));
   };
-  const born = { BORN: () => 'x', idsOf: async (q2, hs) => ({ homebackground: 900, pmsimporter: 902 }) };
+  const born = { BORN: () => 'x', IS: () => 'x', idsOf: async (q2, hs) => ({ homebackground: 900, pmsimporter: 902 }) };
   const pub = { POST: 12273, appNamed: async () => false, publish: async (pool, q2, o) => { published.push(o); return { id: published.length, hashtag: o.hashtag }; } };
   const logs = [];
   return { form: f({ pool: {}, q, pub, born, log: l => logs.push(l) }), published, logs };

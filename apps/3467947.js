@@ -16,7 +16,7 @@
 // twelve. Which agent a connection belongs to is read from the ledger too: @AgentReturns lists each agent with the
 // addresses it sends a member back to.
 'use strict';
-const { BORN, idsOf } = require('../born');
+const { IS, idsOf } = require('../born');
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const oauth = require('../oauth');
 
@@ -171,7 +171,7 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
         steps: { partial: how(a.id, g.partial), full: how(a.id, g.full) }, connections: held.filter(k => k.agent === a.id).map(({ agent, ...k }) => k) });
     }
     // the member's Default AI (apps/3895805.js): the connection that is it says so in Connectors, and any other can be made it there
-    const dflt = me && ai.defaultOf ? await ai.defaultOf(me).catch(() => null) : null, [du] = dflt ? await q(`SELECT handle, name FROM mench.users u WHERE ${BORN('u')} = 'defaultai' LIMIT 1`) : [];
+    const dflt = me && ai.defaultOf ? await ai.defaultOf(me).catch(() => null) : null, [du] = dflt ? await q(`SELECT handle, name FROM mench.users u WHERE ${IS('u', "'defaultai'")} LIMIT 1`) : [];
     if (dflt && du) for (const o of out) if (o.key.on && o.handle === dflt.app.handle) o.default = { handle: du.handle, name: du.name || du.handle, model: dflt.version ? dflt.name : '' };
     return { ok: true, app: g.app, defaultAI: dflt && du ? { handle: du.handle, name: du.name || du.handle } : undefined, address: where + oauth.MCP, partial: g.partial, full: g.full, agents: out, other: g.app ? how(g.app.id, g.full) : null,
       connections: held.filter(k => !k.agent || !apps.some(a => a.id === k.agent)).map(({ agent, ...k }) => k), most: MOST, scopes: await scopes() };
@@ -180,7 +180,7 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
   // The posts that say how, written once: a hashtag the ledger ever held is not written again, so one that was edited
   // stays as it was edited and one that was removed stays removed. Written through the site's own publishing, as @Shervin.
   async function write(site, mark) {
-    const g = await ground(), [by] = await q(`SELECT id, handle FROM mench.users u WHERE ${BORN('u')} = 'shervin' OR lower(u.handle) = 'shervin' ORDER BY (${BORN('u')} = 'shervin') DESC, u.id LIMIT 1`);      // asked for by Shervin, so written as him
+    const g = await ground(), [by] = await q(`SELECT id, handle FROM mench.users u WHERE ${IS('u', "'shervin'")} OR lower(u.handle) = 'shervin' ORDER BY (${IS('u', "'shervin'")}) DESC, u.id LIMIT 1`);      // asked for by Shervin, so written as him
     if (!g.app || !g.partial || !g.full || !by) return 0;
     const want = posts(await ai.apps(), { app: g.app.handle, name: g.app.name, partial: g.partial.handle, full: g.full.handle }, mark);
     const held = new Set((await q(`SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS tag FROM mench.chains c
@@ -201,7 +201,7 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
   // says what the page is. Done only while the ledger has never listed it under @InputsNothing, so whatever is changed
   // there afterwards stands. Written as @Shervin, who asked for it.
   async function settle(site) {
-    const named = async (run, h) => (await run(`SELECT id FROM mench.users u WHERE ${BORN('u')} = lower($1) OR lower(u.handle) = lower($1) ORDER BY (${BORN('u')} = lower($1)) DESC, u.id LIMIT 1`, [h]))[0];
+    const named = async (run, h) => (await run(`SELECT id FROM mench.users u WHERE ${IS('u', 'lower($1)')} OR lower(u.handle) = lower($1) ORDER BY (${IS('u', 'lower($1)')}) DESC, u.id LIMIT 1`, [h]))[0];
     const g = await ground(), none = await named(q, 'InputsNothing'), inputs = await named(q, 'AppInputs'), by = await named(q, 'Shervin');
     if (!g.app || !none || !inputs || !by) return null;
     const EVER = `SELECT 1 FROM mench.chains c WHERE c.type = $3 AND c.user_in = $1 AND c.user_out = $2 AND c.post_in IS NULL AND c.post_out IS NULL LIMIT 1`;

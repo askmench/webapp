@@ -21,6 +21,18 @@ const OWN = alias => `lower(substr(split_part((SELECT bc.value FROM mench.chains
 const heirs = new Map();
 const BORN = alias => heirs.size ? `(CASE ${alias}.id ${[...heirs].map(([id, b]) => `WHEN ${Number(id)} THEN '${String(b).replace(/[^a-z0-9_]/g, '')}'`).join(' ')} ELSE ${OWN(alias)} END)` : OWN(alias);
 
+// "The user `alias` was born with this handle", for finding one: the same question as `BORN(alias) = is`, answered from the
+// index of the names chains were written under (chains_old_name). BORN reads the birth of every user on the ledger to compare
+// it: a start asked that some nine hundred times and took two to three minutes with 80,000 users (22 December 2026).
+// `is` is SQL for one handle in lower case, or, with `many`, for an array of them.
+const LINE = "lower(left(split_part(bc.value, E'\\n', 1), 130))";
+const IS = (alias, is, many = false) => {
+  const own = `${alias}.id = ANY(ARRAY(SELECT bc.id FROM mench.chains bc WHERE bc.type IN (12273, ${USER}) AND ${LINE} = ${many ? `ANY(ARRAY(SELECT '@' || bh FROM unnest(${is}::text[]) bh))` : `'@' || ${is}`} AND bc.type = ${USER} AND bc.user_in = bc.id AND bc.voids IS NULL))`;
+  if (!heirs.size) return `(${own})`;
+  const said = [...heirs].map(([id, b]) => `(${Number(id)}, '${String(b).replace(/[^a-z0-9_]/g, '')}')`).join(', ');
+  return `((${own} AND ${alias}.id NOT IN (${[...heirs.keys()].map(Number).join(', ')})) OR ${alias}.id = ANY(ARRAY(SELECT bx.id FROM (VALUES ${said}) bx(id, born) WHERE bx.born = ${many ? `ANY(${is}::text[])` : is})))`;
+};
+
 // The ids of the users born with these handles: { handle (lower case): id }. A user's birth never changes, so an id once
 // found is kept for as long as the server runs, or until a merge (forget).
 const known = new Map(), absent = new Set();
@@ -32,7 +44,7 @@ const known = new Map(), absent = new Set();
 async function idsOf(q, handles) {
   const want = [...new Set(handles.map(h => String(h).replace(/^@/, '').toLowerCase()))], out = {};
   const missing = want.filter(h => !known.has(h));
-  if (missing.length) for (const r of await q(`SELECT min(u.id) AS id, ${BORN('u')} AS born FROM mench.users u WHERE ${BORN('u')} = ANY($1) GROUP BY 2`, [missing])) known.set(r.born, Number(r.id));
+  if (missing.length) for (const r of await q(`SELECT min(u.id) AS id, ${BORN('u')} AS born FROM mench.users u WHERE ${IS('u', '$1', true)} GROUP BY 2`, [missing])) known.set(r.born, Number(r.id));
   // one born so that is no user now: merged into another, which it leads to
   const gone = missing.filter(h => !known.has(h) && /^[a-z0-9_.]{1,128}$/.test(h));
   if (gone.length) {
@@ -47,6 +59,9 @@ async function idsOf(q, handles) {
 }
 /** the handles this server looked for since it started and the ledger holds no source by (Test Cases says them) */
 const lacking = () => [...absent];
+/** a handle only an administrator gives a source: every @SuperpowerOf…, since the code reads what stands under one as a
+ *  permission, and any the code looks for and the ledger does not hold yet: whoever was born with it first would be it */
+const kept = handle => { const h = String(handle).replace(/^@/, '').toLowerCase(); return h.startsWith('superpowerof') || absent.has(h); };
 /** @type {(q: Mench.Query, handle: string) => Promise<number | null>} */
 const idOf = async (q, handle) => (await idsOf(q, [handle]))[String(handle).replace(/^@/, '').toLowerCase()] || null;
 
@@ -93,4 +108,4 @@ async function settle(q, { keys, apps = [] }) {
 // What was found is found again: after a merge, a user born with a handle may be another one now
 function forget() { known.clear(); }
 
-module.exports = { BORN, OWN, idsOf, idOf, settle, forget, lacking, heirOf, heirs };
+module.exports = { BORN, IS, OWN, idsOf, idOf, settle, forget, lacking, kept, heirOf, heirs };

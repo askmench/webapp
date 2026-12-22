@@ -169,7 +169,7 @@ const order = () => { const out = [], seen = new Set(), visit = p => { if (seen.
 
 module.exports = ({ pool, q, pub, tasks, born, log = () => {} }) => {
   const N = Number;
-  const shervin = async () => { const [by] = await q(`SELECT id, handle FROM mench.users u WHERE ${born.BORN('u')} = 'shervin' OR lower(u.handle) = 'shervin' ORDER BY (${born.BORN('u')} = 'shervin') DESC, u.id LIMIT 1`); return by ? { id: N(by.id), handle: by.handle, admin: true } : null; };
+  const shervin = async () => { const [by] = await q(`SELECT id, handle FROM mench.users u WHERE ${born.IS('u', "'shervin'")} OR lower(u.handle) = 'shervin' ORDER BY (${born.IS('u', "'shervin'")}) DESC, u.id LIMIT 1`); return by ? { id: N(by.id), handle: by.handle, admin: true } : null; };
   const everOf = async tags => new Set((await q(`SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS tag FROM mench.chains c
       WHERE c.type = $2 AND c.post_in IS NOT NULL AND c.user_in IS NULL AND c.user_out IS NULL AND c.post_out IS NULL AND c.value IS NOT NULL AND lower(substr(split_part(c.value, E'\\n', 1), 2)) = ANY($1)`, [tags.map(t => t.toLowerCase()), pub.POST])).map(r => r.tag));
   // every user the posts and templates name, under the handle it has today

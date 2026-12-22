@@ -4,11 +4,11 @@
 'use strict';
 
 const USER = 12274, INCLUDE = 4230;
-const { BORN } = require('./born');
+const { BORN, IS } = require('./born');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 // A user this file names (a list, a type, a model) is the one born with that handle, whatever it is called today; failing
 // that, the one that holds the handle now. Every handle on Mench can change, so a renamed user is still found.
-const NAMED = `(${BORN('u')} = lower($1) OR lower(u.handle) = lower($1)) ORDER BY (${BORN('u')} = lower($1)) DESC, u.id LIMIT 1`;                           // the type of a user chain, and of the link that places one user under another
+const NAMED = `(${IS('u', 'lower($1)')} OR lower(u.handle) = lower($1)) ORDER BY (${IS('u', 'lower($1)')}) DESC, u.id LIMIT 1`;                           // the type of a user chain, and of the link that places one user under another
 
 const WANT = [
   // an app is a user under @apps; its handle is its address (rename it and the address follows), and it reads the whole ledger rather than one post or user
@@ -1200,9 +1200,9 @@ const PLACE = [...KINDED, ...PRIVATE, ...DONE_STATES, ...['Listings', 'Reservati
 
 // The first line of every version of every user that was ever written: "@handle". A handle found here has been held by
 // someone, whatever became of it since, so it is not made again.
-const HELD = `SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle FROM mench.chains c
-  WHERE c.user_in IS NOT NULL AND c.user_out IS NULL AND c.post_in IS NULL AND c.post_out IS NULL AND c.value IS NOT NULL
-    AND lower(substr(split_part(c.value, E'\\n', 1), 2)) = ANY($1)`;
+const HELD = `SELECT DISTINCT substr(lower(left(split_part(c.value, E'\\n', 1), 130)), 2) AS handle FROM mench.chains c
+  WHERE c.type IN (12273, 12274) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(ARRAY(SELECT '@' || h FROM unnest($1::text[]) h))
+    AND c.type = 12274 AND c.user_in IS NOT NULL AND c.user_out IS NULL AND c.post_in IS NULL AND c.post_out IS NULL`;      // from the index of names (chains_old_name), not by reading every chain
 
 const line = text => String(text || '').replace(/\s*\n\s*/g, ' ').trim();        // a user chain is read line by line, so no part may hold a line break
 
@@ -1237,7 +1237,7 @@ WANT.push(
 // `again`: only a user there is now counts as held, for a text of the site that left the ledger and is said once more (words.js, GONE)
 async function seed(pool, { domain, creator, want = WANT, again = false, log = () => {} }) {
   const handles = [...new Set(want.map(w => w.handle.toLowerCase()))];
-  const held = async run => new Set((await run(again ? `SELECT DISTINCT ${BORN('u')} AS handle FROM mench.users u WHERE ${BORN('u')} = ANY($1)` : HELD, [handles])).map(r => r.handle));
+  const held = async run => new Set((await run(again ? `SELECT DISTINCT ${BORN('u')} AS handle FROM mench.users u WHERE ${IS('u', '$1', true)}` : HELD, [handles])).map(r => r.handle));
   const q = async (sql, args) => (await pool.query(sql, args)).rows;
   if ((await held(q)).size === handles.length) return [];                               // the usual start: nothing is missing, so nothing is locked
   const client = await pool.connect(), made = [];
@@ -1656,7 +1656,7 @@ async function order(pool, { domain, creator, lists = VERSIONS, log = () => {} }
   for (const [, list, , models] of lists) {
     for (const [i, [handle, , model, pin, pout]] of models.entries()) {
       const find = run => run(`SELECT l.id, l.user_in, l.user_out FROM mench.links l JOIN mench.users g ON g.id = l.user_in JOIN mench.users u ON u.id = l.user_out
-        WHERE (${BORN('g')} = lower($1) OR lower(g.handle) = lower($1)) AND (lower(u.handle) = lower($2) OR lower(u.name) = lower($3)) AND l.type = $4 AND l.post_in IS NULL AND l.post_out IS NULL AND l.num IS NULL AND coalesce(l.value, '') = ''`, [list, handle, model, INCLUDE]);
+        WHERE (${IS('g', 'lower($1)')} OR lower(g.handle) = lower($1)) AND (lower(u.handle) = lower($2) OR lower(u.name) = lower($3)) AND l.type = $4 AND l.post_in IS NULL AND l.post_out IS NULL AND l.num IS NULL AND coalesce(l.value, '') = ''`, [list, handle, model, INCLUDE]);
       if ((await find(q)).length) await lock(async run => {
         for (const l of await find(run)) {
           await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [domain, creator, INCLUDE, l.user_in, l.user_out, i + 1, model, l.id]);
@@ -1667,8 +1667,8 @@ async function order(pool, { domain, creator, lists = VERSIONS, log = () => {} }
       for (const [priced, price] of [['InputPrice', pin], ['OutputPrice', pout]]) {
         if (!price) continue;
         const want = run => run(`SELECT g.id AS g, u.id AS u FROM mench.users g, mench.users u JOIN mench.links lv ON lv.user_out = u.id AND lv.type = $4 AND lv.post_in IS NULL AND lv.post_out IS NULL
-          JOIN mench.users v ON v.id = lv.user_in AND (${BORN('v')} = lower($3) OR lower(v.handle) = lower($3))
-          WHERE (${BORN('g')} = lower($1) OR lower(g.handle) = lower($1)) AND (lower(u.handle) = lower($2) OR lower(u.name) = lower($5))
+          JOIN mench.users v ON v.id = lv.user_in AND (${IS('v', 'lower($3)')} OR lower(v.handle) = lower($3))
+          WHERE (${IS('g', 'lower($1)')} OR lower(g.handle) = lower($1)) AND (lower(u.handle) = lower($2) OR lower(u.name) = lower($5))
             AND NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.type = $4 AND c.user_in = g.id AND c.user_out = u.id AND c.post_in IS NULL AND c.post_out IS NULL) LIMIT 1`, [priced, handle, list, INCLUDE, model]);
         if (!(await want(q)).length) continue;
         await lock(async run => {
@@ -1777,7 +1777,7 @@ const VOID = 44395;
 async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
   for (const [handle, model] of gone) {
-    const find = run => run(`SELECT u.id, u.version, u.handle FROM mench.users u WHERE ${BORN('u')} = lower($1) ORDER BY u.id LIMIT 1`, [handle]);
+    const find = run => run(`SELECT u.id, u.version, u.handle FROM mench.users u WHERE ${IS('u', 'lower($1)')} ORDER BY u.id LIMIT 1`, [handle]);
     const [pre] = await find(q); if (!pre) continue;                                    // the usual start: it is gone already
     // the links written as its type, looked for before the ledger's writer is held: links have no index by type, so this reads them all once
     const typed = (await q(`SELECT id FROM mench.links WHERE type = $1`, [pre.id])).map(x => Number(x.id));
@@ -1803,7 +1803,7 @@ async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) 
 // for all of them, and one that is linked to anything else than the lists named (`under`) is left as it is, and said.
 async function retireTexts(pool, { domain, creator, handles, under, by = 'Shervin', log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, low = handles.map(h => String(h).toLowerCase());
-  const FIND = `SELECT u.id, u.version, u.handle FROM mench.users u WHERE ${BORN('u')} = ANY($1) ORDER BY u.id`;
+  const FIND = `SELECT u.id, u.version, u.handle FROM mench.users u WHERE ${IS('u', '$1', true)} ORDER BY u.id`;
   if (!low.length || !under.length || !(await q(FIND, [low])).length) return [];              // the usual start
   const client = await pool.connect(), made = [], run = async (sql, args) => (await client.query(sql, args)).rows;
   try {
@@ -1835,7 +1835,7 @@ const FOLD = [['SuperpowerOfModeration', 'SuperpowerOfIdeation', 'Shervin'], ['S
 const CONTACT = [3288, 4783];                             // @EmailAddress, @Phone
 async function fold(pool, { domain, creator, folds = FOLD, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
-  const find = (run, handle) => run(`SELECT u.id, u.version, u.handle FROM mench.users u WHERE ${BORN('u')} = lower($1) ORDER BY u.id LIMIT 1`, [handle]);
+  const find = (run, handle) => run(`SELECT u.id, u.version, u.handle FROM mench.users u WHERE ${IS('u', 'lower($1)')} ORDER BY u.id LIMIT 1`, [handle]);
   for (const [goes, stays, model] of folds) {
     if (!(await find(q, goes)).length) continue;                                         // the usual start: it is gone already
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
@@ -1902,7 +1902,7 @@ async function unlist(pool, { domain, creator, lists = UNLIST, log = () => {} })
       await client.query('SELECT pg_advisory_xact_lock(64167)');
       const [who] = by ? await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [by]) : [];
       const rows = await run(`SELECT l.id, u.handle FROM mench.links l JOIN mench.users g ON g.id = l.user_in JOIN mench.users u ON u.id = l.user_out
-        WHERE ${BORN('g')} = lower($1) AND ${BORN('u')} = ANY($2) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL
+        WHERE ${IS('g', 'lower($1)')} AND ${IS('u', '$2', true)} AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL
           AND ($4::timestamptz IS NULL OR EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = l.id AND c.time < $4::timestamptz)) ORDER BY l.id`, [list, handles.map(h => h.toLowerCase()), INCLUDE, before || null]);
       for (const r of rows) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [domain, who ? Number(who.id) : creator, VOID, r.id]);
       await client.query('COMMIT');

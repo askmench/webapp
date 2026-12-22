@@ -146,6 +146,7 @@ CREATE INDEX links_user_post ON mench.links (user_in, post_in DESC) WHERE user_i
 CREATE INDEX links_member    ON mench.links (user_out, user_in)   WHERE user_out IS NOT NULL;  -- is this user under that user; everything a user is under
 CREATE INDEX links_under     ON mench.links (user_in, num)        WHERE user_out IS NOT NULL;  -- everyone under a user; find a user by a blind index (email, API key)
 CREATE INDEX links_by        ON mench.links (creator, id DESC);                                -- the links a user made, newest first (the server creates it at its start if it is missing)
+CREATE INDEX links_dated     ON mench.links (left(value, 10), post_in) WHERE user_out IS NULL AND post_out IS NULL AND value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}';  -- the links whose value is a date, by their day, for the calendar (the server creates it at its start if it is missing)
 
 -- Search, on PostgreSQL's own text indexes. mench.words() gives the words inside a name ("AtlasCamp2025" is "atlas camp 2025").
 -- It is used inside two of the indexes, so its definition must not change once they exist.
