@@ -55,7 +55,7 @@
   const reachOf = w => { const one = w.ps.length === 1 && w.ps[0].reach; return !w.ps.length || w.others.length || (draft.reply && draft.keep && draft.keep.stop && draft.keep.stop !== onlyLine()) ? null : one ? (w.only ? { n: one.in + one.above + one.site, in: one.in, above: one.above, under: 0, signed: 0, site: one.site } : one) : reachHeld.get(reachKey(w)) || null; };
   function reachSay(ps, r) {
     const name = ps.length === 1 ? ps[0].name || ps[0].handle : '';
-    if (r.n < 2) return Tx('SayOnlyYouCanReadIt', "Only you can read it");
+    if (r.n < 2) return Tx('SayOnlyYouCanReadThisNote', "Only you can read this note");
     if (r.n === r.in) return name ? Tx('SayPeopleCanReadItAllIn71kc', "{} people can read it, all in {}", n(r.n), name) : Tx('SayPeopleCanReadItAllInTheseTeams4kiy', "{} people can read it, all in these teams", n(r.n));
     const parts = [r.in && (name ? Tx('SayIn8hig', "{} in {}", n(r.in), name) : Tx('SayInTheseTeams5xzi', "{} in these teams", n(r.in))),
       r.under && (r.under === 1 ? Tx('Say1InATeamUnder77qk', "1 in a team under") : Tx('SayInTeamsUnder8xc0', "{} in teams under", n(r.under))), r.above && (r.above === 1 ? Tx('Say1InATeamAbove6f2p', "1 in a team above") : Tx('SayInTeamsAbove3lk6', "{} in teams above", n(r.above))),

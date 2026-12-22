@@ -39,7 +39,7 @@ test('a box adds a team or takes it out, and the last one taken out leaves the n
 });
 test('the number says who can open the note, one person or many, and the line stands out where most are in none of the teams chosen', () => {
   const w = open(), of = h => { const x = TEAMS.find(t => t.handle === h); return w.reachSay([x], x.reach); };
-  assert.deepStrictEqual([of('Alone'), of('Camp'), of('Cleaning')], ['Only you can read it', '845 people can read it: 1 in Camp and 844 who signed up there', '4 people can read it: 1 in Cleaning and 3 in teams above']);
+  assert.deepStrictEqual([of('Alone'), of('Camp'), of('Cleaning')], ['Only you can read this note', '845 people can read it: 1 in Camp and 844 who signed up there', '4 people can read it: 1 in Cleaning and 3 in teams above']);
   assert.strictEqual(w.reachSay([TEAMS[0]], { n: 7, in: 7, under: 0, above: 0, signed: 0, site: 0 }), '7 people can read it, all in Operations');
   for (const [text, much] of [[';@Camp', true], [';@Ops', false], [';@Alone', false], [';@Cleaning', true]]) { const x = open('A\n' + text); x.lockSync(x.ta.value); assert.strictEqual(x.sees().much, much, text); }
 });
@@ -59,5 +59,7 @@ test('the menu: a team\'s number, the teams under it one level down, and in many
   assert.ok(!few.includes('wprojq') && !few.includes('The ones you use most'), 'a few teams are all seen at once');
   const many = [...TEAMS, ...Array.from({ length: 12 }, (_, i) => ({ id: 20 + i, handle: 'T' + i, name: 'T' + i, under: 0, used: 0, reach: TEAMS[4].reach }))], big = open('', { teams: many }).whoMenu(many), top = big.slice(big.indexOf('The ones you use most'), big.indexOf('All your teams'));
   assert.deepStrictEqual([...top.matchAll(/data-whoof="(\w+)"/g)].map(m => m[1]), ['Canada', 'Cleaning', 'Ops']); assert.ok(top.includes('<small>Operations › Canada</small>'), 'out of the tree, a team says which ones it is under'); assert.ok(big.includes('wprojq') && !/data-gopen/.test(top));
+  const now = open(';@T3\n;@Cleaning', { teams: many }).whoMenu(many), first = now.slice(0, now.indexOf('The ones you use most')), then = now.slice(now.indexOf('The ones you use most'), now.indexOf('All your teams'));
+  assert.deepStrictEqual([first, then].map(x => [...x.matchAll(/data-whoof="(\w+)"/g)].map(m => m[1])), [['Cleaning', 'T3'], ['Canada', 'Ops']], 'the ones chosen stand first, to be taken out without a search');
 });
 (async () => { for (const [what, fn] of list) { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + what); console.error(e); process.exitCode = 1; } } console.log('who reads a note: ' + passed + ' tests passed'); })();

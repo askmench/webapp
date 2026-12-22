@@ -443,7 +443,7 @@
      teams, see which ones have subteams, and go down one level at a time. At every level, each team shows how many active users
      it would reach"). A press on a team keeps the note to it alone, and the menu closes. Its box adds it to the ones chosen, or
      takes it out again, and the menu stays. The number at its right is of everyone who can open the note (whoReach). In more
-     than PROJMANY teams, the ones this member keeps most notes to stand first, and a field finds a team at any level by the
+     than PROJMANY teams, the ones chosen stand first, then the ones this member keeps most notes to, and a field finds a team at any level by the
      words of its name or its handle; Enter takes the first one found. */
   const PROJMANY = 13;
   const projWords = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -457,8 +457,8 @@
       + (kids.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="' + open + '" aria-controls="' + id + '" title="' + Hx('SayTheTeamsUnder4iyw', "The teams under {}", esc(x.name)) + '" aria-label="' + Hx('SayTheTeamsUnder4iyw', "The teams under {}", esc(x.name)) + '">' + n(kids.length) + icon('chevron-down') + '</button>' : '') + '</div>'
       + (kids.length ? '<div class="gsub" id="' + id + '"' + (open ? '' : ' hidden') + '>' + kids.map(k => whoTeam(k, w)).join('') + '</div>' : ''); }
   function whoTeamsList(w) {
-    const list = proj.list || [], tops = list.filter(x => !x.under || !list.some(y => y.id === x.under)), often = list.length > PROJMANY ? list.filter(x => x.used).sort((a, b) => b.used - a.used).slice(0, 5) : [];
-    return (often.length ? '<p class="wgh">' + Hx('SayTheOnesYouUseMost', "The ones you use most") + '</p>' + often.map(x => whoTeam(x, w, true)).join('') + '<p class="wgh">' + Hx('SayAllYourTeams', "All your teams") + '</p>' : '') + tops.map(x => whoTeam(x, w)).join(''); }
+    const list = proj.list || [], tops = list.filter(x => !x.under || !list.some(y => y.id === x.under)), many = list.length > PROJMANY, now = many ? w.ps : [], often = many ? list.filter(x => x.used && !now.includes(x)).sort((a, b) => b.used - a.used).slice(0, 5) : [];
+    return now.map(x => whoTeam(x, w, true)).join('') + (often.length ? '<p class="wgh">' + Hx('SayTheOnesYouUseMost', "The ones you use most") + '</p>' + often.map(x => whoTeam(x, w, true)).join('') : '') + (now.length || often.length ? '<p class="wgh">' + Hx('SayAllYourTeams', "All your teams") + '</p>' : '') + tops.map(x => whoTeam(x, w)).join(''); }
   // what is typed in the field: the teams that hold every word of it, at every level, in place of the menu's own lines
   const projFind = () => { const q = $('wprojq'), box = $('wgrpp'), found = $('wfound'), ta = $('ta'); if (!q || !box || !found) return;
     const words = projWords(q.value).split(/\s+/).filter(Boolean), hit = !words.length ? [] : (proj.list || []).filter(x => words.every(k => projWords(x.name + ' ' + x.handle).includes(k)));
