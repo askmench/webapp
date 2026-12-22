@@ -45,6 +45,11 @@ async function whole(url) {
     await is('two', 'ana bo cy eve fay', 'either of two teams');
     await is('both', 'ana fay', 'both of two teams');
     await is('gil', 'gil', 'one member');
+    // asking to join opens nothing, whoever the asking is written by; being let in does
+    await q(`INSERT INTO mench.links(id, type, creator, user_in, user_out, value) VALUES ($1, $2, $3, $4, $3, 'join')`, [++link, teams.UNDER, id.gil, id.usa]);
+    await is('usa', 'ana di fay', 'who only asked to join reads nothing');
+    await q(`INSERT INTO mench.links(id, type, creator, user_in, user_out, value) VALUES ($1, $2, 1, $4, $3, 'member')`, [++link, teams.UNDER, id.gil, id.usa]);
+    await is('usa', 'ana di fay gil', 'and reads it once let in');
     teams.tree.sub = 0; await is('ops', 'ana', 'with no tree, only who is placed in the team itself');
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
