@@ -82,9 +82,9 @@ const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 // Teams under teams, in SQL (Shervin, 18 December 2026, 5:50 am: "whenever a user is added to a team, they get to access all
 // the subteams ... when you go to a parent, you can see all the members of all the teams"). A team and every team above
 // it (TEAMS_UP), or under it (TEAMS_DOWN), as a set of ids: `x` is the team (a column or a parameter), `sub` the id of the
-// type @SubTeam. `teamTree.sub` is that id once the ledger holds it (0 before: then nothing is under anything). server.js
-// reads these for who a note kept to a team opens to (GRANTED).
-const teamTree = { sub: 0 };
+// type @SubTeam. `teamTree.sub` is that id once the ledger holds it (0 before: then nothing is under anything). The same tree
+// says who a note kept to a team opens to (teams.js).
+const { tree: teamTree } = require('../teams');
 const TEAMS_UP = (x, sub) => `(WITH RECURSIVE tu(id, n) AS (SELECT (${x})::bigint, 0 UNION ALL SELECT s.user_in, tu.n + 1 FROM tu JOIN mench.links s ON s.user_out = tu.id AND s.type = ${Number(sub)} AND s.user_in IS NOT NULL AND ${LIVE('s')} WHERE tu.n < 5) SELECT id FROM tu)`;
 const TEAMS_DOWN = (x, sub) => `(WITH RECURSIVE td(id, n) AS (SELECT (${x})::bigint, 0 UNION ALL SELECT s.user_out, td.n + 1 FROM td JOIN mench.links s ON s.user_in = td.id AND s.type = ${Number(sub)} AND s.user_out IS NOT NULL AND ${LIVE('s')} WHERE td.n < 5) SELECT id FROM td)`;
 const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'Workspaces', 'WorkspaceNow', 'ProjectCurrency', 'ProjectLanguage', 'PMSCallsWaiting', 'SubTeam'];

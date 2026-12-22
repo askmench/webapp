@@ -124,17 +124,17 @@ const GRANT = 3453361, NAMED = 27984;                         // NAMED: Includes
 // Who a limited post opens to, besides its author: a member it names with ;@ or _@, a member placed under a user it names
 // with ;@ (Includes Any), and a member placed under every user it names with :@ (Includes All). "Placed under" is an Include
 // link from the group to the member, which only the group's own side writes (an administrator), never a member's press.
-const ALL_OF = 43513, UNDER = 4230;
-// A user a post names may be a team with teams above and under it (apps/3900164.js; Shervin, 18 December 2026, 5:50 am: "they get
-// to access all the subteams ... a parent ... would contain all the members of all the subteams"): a note kept to a team
-// opens to whoever is placed in it, in a team under it, or in a team above it. Until the ledger holds @SubTeam, as before.
-const teamTree = () => require('./apps/3900164');
-const GRANTED = (alias, who) => { const w = typeof who === 'string' && who[0] === '$' ? who : Number(who) || 0, TT = teamTree(), sub = TT.teamTree.sub,
-  under = g => `(EXISTS (SELECT 1 FROM mench.links gm WHERE gm.type = ${UNDER} AND gm.user_in = ${g} AND gm.user_out = ${w} AND gm.post_in IS NULL AND gm.post_out IS NULL)`
-    + (sub ? ` OR EXISTS (SELECT 1 FROM (${TT.TEAMS_UP(g, sub)} UNION ${TT.TEAMS_DOWN(g, sub)}) tt(id) JOIN mench.links gt ON gt.user_in = tt.id AND gt.user_out = ${w} AND gt.type = ${UNDER} AND gt.post_in IS NULL AND gt.post_out IS NULL WHERE tt.id <> ${g})` : '') + ')';
+const ALL_OF = 43513;
+// A source a note names may be a team with teams above and under it (Shervin, 18 December 2026, 5:50 am: "they get to access all
+// the subteams ... a parent ... would contain all the members of all the subteams"): a note kept to a team opens to whoever is
+// placed in it, in a team under it, or in a team above it. Whom a reader stands with that way is teams.js, worked out once for
+// a question. No note names a visitor, so nothing is asked for one.
+const teams = require('./teams');
+const GRANTED = (alias, who) => { const w = typeof who === 'string' && who[0] === '$' ? who : Number(who) || 0; if (!w) return 'false';
+  const stands = teams.STANDS_WITH(w);
   return `EXISTS (SELECT 1 FROM mench.links gr WHERE gr.post_in = ${alias}.id AND gr.user_out IS NULL AND gr.post_out IS NULL AND (
-    (gr.type IN (${GRANT}, ${NAMED}) AND gr.user_in = ${w}) OR (gr.type = ${NAMED} AND ${under('gr.user_in')})
-    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.post_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.user_out IS NULL AND ga.post_out IS NULL AND ga.user_in <> ${w} AND NOT ${under('ga.user_in')}))))`; };
+    (gr.type IN (${GRANT}, ${NAMED}) AND gr.user_in = ${w}) OR (gr.type = ${NAMED} AND gr.user_in IN ${stands})
+    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.post_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.user_out IS NULL AND ga.post_out IS NULL AND ga.user_in IS NOT NULL AND ga.user_in <> ${w} AND ga.user_in NOT IN ${stands}))))`; };
 
 /* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
 // Two of them, both read in one question, once a second at the most (pulse.js). The first, pulse(), moves with every
