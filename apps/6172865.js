@@ -50,7 +50,9 @@ const JOBS = [
   ['JobHomePages', 'Warm Home Pages', 'far fa-house', 'Every few seconds each server makes again the home pages read in the last hour whose content changed, so the next visitor is answered at once.'],
   ['JobServerStart', 'Start the Server', 'far fa-power-off', 'Each time a server starts: which code it runs and how long its start took. A new server starts with every change to the code; one that starts again and again on the same code is stopping by itself.'],
   // Shervin, 16 December 2026, 12:16 pm: "Ask again after deploy. An AI answer cut off by a restart is asked once more by the next server" (it is listed last, so the jobs before it keep their places)
-  ['JobAnswersAgain', 'Ask Cut-Off Answers Again', 'far fa-rotate-right', 'Twice a minute the server looks for an AI answer that a restart cut off, and asks it once more, with its member\'s own key. An answer that is cut off a second time is not asked a third time: it is noted at its post as not answered.']];
+  ['JobAnswersAgain', 'Ask Cut-Off Answers Again', 'far fa-rotate-right', 'Twice a minute the server looks for an AI answer that a restart cut off, and asks it once more, with its member\'s own key. An answer that is cut off a second time is not asked a third time: it is noted at its post as not answered.'],
+  // Shervin, 22 December 2026, 1:18 pm: "Catch missed guest messages. Genie picks up any conversation where a guest wrote last in the past day."
+  ['JobGenieCatchUp', 'Catch Missed Guest Messages', 'far fa-message-exclamation', 'Every ten minutes the server looks for a guest\'s message of the last day, or a review of the last seven days, that has no answer and that Genie AI has not read, and has it read, with the key of the member who turned reading on. Nothing is sent.']];
 // What registry.model() takes: the app, the list of its jobs, the two hidden types and the three buttons. Written once, as @Shervin.
 function spec() {
   return { users: [

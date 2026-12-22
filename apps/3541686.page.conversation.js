@@ -46,11 +46,11 @@
     // in the reply box and send as a person's own, or that no skill fits. Once it answered by itself, that is said.
     const g = r.genie; inGenieSaid = g && g.current && g.state === 'read' ? g.reply || '' : '';
     const genie = !g ? '' : g.state === 'auto' ? '<p class="inmarks"><span class="inmark">' + pic('GenieAI', 'robot') + '<span>' + Hx('SayGenieAIAnsweredTheGuestByItself1qho', "Genie AI answered the guest by itself") + (g.skill ? Hx('SayByTheSkill4ap9', ", by the skill {}", esc(g.skill.name)) : '') + '</span></span></p>'
-      : g.current && g.state === 'read' ? '<section class="insum ingenie"><h3>' + pic('GenieAI', 'robot') + esc(W('GenieAI')) + (g.skill ? '<small class="dim">' + esc(g.skill.name) + ' ' + Hx('SaySure8za1', "· {}% sure", n(g.confidence)) + '</small>' : '')
-        + (g.reply ? '<button type="button" class="btn small line" data-ingenie>' + Hx('SayUseThisAnswer', "Use this answer") + '</button>' : '') + '</h3><p>' + esc(g.reply || g.note || '') + '</p></section>' : '';
+      : g.current && g.state === 'read' ? '<section class="insum ingenie"><h3>' + pic('GenieAI', 'robot') + esc(W('GenieAI')) + (g.skill || (g.review && g.reply) ? '<small class="dim">' + (g.skill ? esc(g.skill.name) + ' ' : '') + Hx('SaySure8za1', "· {}% sure", n(g.confidence)) + '</small>' : '')
+        + (g.reply ? '<button type="button" class="btn small line" data-ingenie' + (g.review ? '="copy">' + Hx('SayCopyTheReply', "Copy the reply") : '>' + Hx('SayUseThisAnswer', "Use this answer")) + '</button>' : '') + '</h3><p>' + esc(g.reply || g.note || '') + '</p></section>' : '';
     return (marks ? '<p class="inmarks">' + marks + '</p>' : '') + offer + shown + sum + genie;
   }
-  document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('[data-ingenie]') || !inGenieSaid) return; const box = document.querySelector('form[data-insend] textarea'); if (!box) return; box.value = inGenieSaid; inDraft.text = inGenieSaid; box.focus(); box.dispatchEvent(new Event('input', { bubbles: true })); });
+  document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('[data-ingenie]') || !inGenieSaid) return; if (e.target.closest('[data-ingenie="copy"]')) return copyText(inGenieSaid); const box = document.querySelector('form[data-insend] textarea'); if (!box) return; box.value = inGenieSaid; inDraft.text = inGenieSaid; box.focus(); box.dispatchEvent(new Event('input', { bubbles: true })); });
   const langName = code => { try { return new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
   // read, said as soon as a conversation shows, and in the list beside it
   async function inMarkRead(tag) {
@@ -102,6 +102,8 @@
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     inAfter(tag, what, snooze ? new Date(Date.now() + Number(snooze.dataset.insnooze) * 36e5).toISOString() : '');
   });
+  // a conversation marked done or snoozed waits for no reply any more: the count beside Waiting follows at once
+  const noWait = (row, bx) => { if (row && row.waits) { row.waits = undefined; if (bx) bx.waits = Math.max(0, (bx.waits || 0) - 1); } };
   // what a mark changes in the list beside, at once, then the conversation drawn again
   function inAfter(tag, what, until) {
     const row = msgSide.rows.get(tag), bx = msgSide.box;
@@ -109,7 +111,7 @@
       if (what === 'read' || what === 'unread') row.read = what === 'read';
       if (what === 'priority' || what === 'unpriority') row.priority = what === 'priority';
       if (what === 'star' || what === 'unstar') row.starred = what === 'star';
-      if (what === 'snooze') { row.snoozed = until; row.done = false; if (chatState.status === 'pending' && bx) { msgSide.rows.delete(tag); bx.pending = Math.max(0, (bx.pending || 0) - 1); bx.done = (bx.done || 0) + 1; } }
+      if (what === 'snooze') { row.snoozed = until; row.done = false; noWait(row, bx); if ((chatState.status === 'pending' || chatState.status === 'waiting') && bx) { msgSide.rows.delete(tag); bx.pending = Math.max(0, (bx.pending || 0) - 1); bx.done = (bx.done || 0) + 1; } }
       if (what === 'unsnooze') row.snoozed = undefined;
     }
     toast(menuSay('MessagesDid', what, until ? whenSaid(until) : ''));
@@ -341,6 +343,7 @@
       toast(on ? Tx('SayMarkedAsDone', "Marked as done") : Tx('SayPendingAgain', "Pending again"));
       // shown at once: its row leaves the list it was in (or stays, marked, where the list holds both), and the counts follow
       const tag = done.dataset.indone, row = msgSide.rows.get(tag), bx = msgSide.box;
+      if (on) noWait(row, bx);
       if (row) { if (chatState.status === 'all') row.done = on; else msgSide.rows.delete(tag); }
       if (bx) { bx.pending = Math.max(0, (bx.pending || 0) + (on ? -1 : 1)); bx.done = Math.max(0, (bx.done || 0) + (on ? 1 : -1)); if (chatState.status !== 'all') bx.matching = Math.max(0, (bx.matching || 0) - 1); }
       sideDraw(true, true);
@@ -357,6 +360,7 @@
     if (!r || !r.ok) { over.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
     toast(on ? Tx('SayMarkedAsDone', "Marked as done") : Tx('SayPendingAgain', "Pending again"));
     const row = msgSide.rows.get(tag), bx = msgSide.box;
+    if (on) noWait(row, bx);
     if (row) { row.snoozed = undefined; if (chatState.status === 'all') row.done = on; else if ((chatState.status === 'done') !== on) msgSide.rows.delete(tag); }
     if (bx) { bx.pending = Math.max(0, (bx.pending || 0) + (on ? -1 : 1)); bx.done = Math.max(0, (bx.done || 0) + (on ? 1 : -1)); }
     sideDraw(true, true); menuNumsAt = 0; menuNums(true); render();

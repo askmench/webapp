@@ -349,6 +349,8 @@ WANT.push(
   // its choices are the users under it, drawn in the order of its followers with their own names and icons.
   { handle: 'MessagesStatus', name: 'Status', cover: 'far fa-inbox', by: 'Shervin',
     bio: 'Which conversations Messages lists: the ones still pending, the ones marked done, or all of them.', under: [['Messages', 2]] },
+  // who waits for a reply: what the number beside Messages counts (Shervin, 22 December 2026, 1:18 pm). Born with the number 1, it stands before Pending, the older of the two
+  { handle: 'MessagesWaiting', name: 'Waiting', cover: 'far fa-hourglass-half', by: 'Shervin', bio: 'Conversations where the guest had the last word in the last 7 days, and nobody has answered them or marked them done. The number beside Messages counts these.', under: [['MessagesStatus', 1]] },
   { handle: 'MessagesPending', name: 'Pending', cover: 'far fa-clock', by: 'Shervin', bio: 'Conversations nobody has marked done yet: where every conversation a connection brings in starts.', under: [['MessagesStatus', 1]] },
   { handle: 'MessagesDone', name: 'Done', cover: 'far fa-check', by: 'Shervin', bio: 'Conversations someone marked done. A new message brings one back to pending.', under: [['MessagesStatus', 2]] },
   { handle: 'MessagesAll', name: 'All', cover: 'far fa-layer-group', by: 'Shervin', bio: 'Every conversation, pending and done.', under: [['MessagesStatus', 3]] },

@@ -189,7 +189,7 @@ function stub(c, routes) {
     assert.strictEqual(sent[0].method, 'PUT');
     assert.ok(/\/listings\/abc$/.test(sent[0].url));
     assert.deepStrictEqual(sent[0].body, { title: 'New', publicDescription: { summary: '' }, defaultCheckInTime: '16:00', prices: { cleaningFee: 119.5 }, terms: { minNights: 3 } });      // only what Guesty takes: a field it does not is left out
-    assert.strictEqual(g.writes.Listings.fields.length, 18);
+    assert.strictEqual(g.writes.Listings.fields.length, 21);      // with the house manual, the day of the trash and the host's name (22 December 2026)
     const secret = 'whsec_' + Buffer.from('a key of this address alone').toString('base64'), raw = JSON.stringify({ event: 'reservation.updated.v2', data: { reservationId: 'r1', confirmationCode: 'HM1', createdAt: '2026-01-01T00:00:00.000Z' } });
     const sign = (id, stamp, body, key = secret) => 'v1,' + crypto.createHmac('sha256', Buffer.from(key.replace(/^whsec_/, ''), 'base64')).update(id + '.' + stamp + '.' + body).digest('base64');
     const stamp = String(Math.floor(c.now() / 1000));

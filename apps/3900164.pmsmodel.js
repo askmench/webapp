@@ -93,6 +93,10 @@ const FIELDS = [
   ['HouseRules', 'PMSHouseRules', 'House Rules', '📜', 'text', 'The rules guests agree to at a listing.'],
   ['GuestInteraction', 'PMSGuestInteraction', 'Interaction with Guests', '🤝', 'text', 'How much the host is around during a stay.'],
   ['CheckInInstructions', 'PMSCheckInInstructions', 'Check-in Instructions', '🗝️', 'text', 'How a guest gets into a listing.'],
+  // Shervin, 22 December 2026, 1:18 pm: "Fill the blanks in four skills. House manual, trash day, host name": saved replies name them ({{listing_house_manual}})
+  ['HouseManual', 'PMSHouseManual', 'House Manual', '📖', 'text', 'What a guest is told to live in a listing during their stay, as its house manual says it.'],
+  ['TrashCollectedOn', 'PMSTrashCollectedOn', 'Trash Collected On', '🗑️', 'text', 'When the trash of a listing is collected, and what a guest does with it.'],
+  ['HostName', 'PMSHostName', 'Host Name', '🙋', 'text', 'Who the guests of a listing are told is their host.'],
   ['CleaningInstructions', 'PMSCleaningInstructions', 'Cleaning Instructions', '🧹', 'text', 'What the cleaners of a listing are told.'],
   ['BasePrice', 'PMSBasePrice', 'Base Price', '💵', 'decimal', 'The nightly price a listing starts from. A PMS holds the one it charges before any pricing tool changes it; a pricing tool holds the one it prices around. Each is written by its own connection.'],
   ['WeekendPrice', 'PMSWeekendPrice', 'Weekend Base Price', '💵', 'decimal', 'The nightly price a listing starts from on weekends.'],
@@ -285,7 +289,7 @@ const PROFILE_LIST = [
   ['PMSOwnerProfile', 'PMS Owner Profile', '🔑', 'What a PMS holds about an owner besides who they are.', ['BusinessName', 'BusinessType']],
   ['PMSListingProfile', 'PMS Listing Profile', '🏠', 'What a PMS holds about a listing: what it is, where it is, what it says to guests and what it charges.',
     ['Title', 'Nickname', 'ListingType', 'PropertyType', 'RoomType', 'Active', 'Listed', 'Address', 'Street', 'City', 'State', 'PostalCode', 'Country', 'Latitude', 'Longitude', 'Timezone', 'Accommodates', 'Bedrooms', 'Beds', 'Bathrooms', 'Area',
-      'CheckInTime', 'CheckOutTime', 'Summary', 'Space', 'GuestAccess', 'Neighborhood', 'Transit', 'ListingNotes', 'HouseRules', 'GuestInteraction', 'CheckInInstructions', 'CleaningInstructions', 'BasePrice', 'WeekendPrice', 'Currency',
+      'CheckInTime', 'CheckOutTime', 'Summary', 'Space', 'GuestAccess', 'Neighborhood', 'Transit', 'ListingNotes', 'HouseRules', 'GuestInteraction', 'CheckInInstructions', 'HouseManual', 'TrashCollectedOn', 'HostName', 'CleaningInstructions', 'BasePrice', 'WeekendPrice', 'Currency',
       'CleaningFee', 'SecurityDeposit', 'ExtraPersonFee', 'GuestsIncluded', 'WeeklyFactor', 'MonthlyFactor', 'MinNights', 'MaxNights', 'CancellationPolicy', 'Picture', 'Pictures', 'AirbnbLink', 'BookingLink', 'VrboLink',
       'ListingTags', 'Amenities', 'Channels', 'CreatedAt',
       // a pricing tool's settings come last: a place the ledger gave a field is never changed, so new ones are added at the end

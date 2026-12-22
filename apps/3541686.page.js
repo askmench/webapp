@@ -7,7 +7,7 @@
     source: '', status: 'pending', date: '', from: '', to: '', kind: '', listing: '', group: '', mark: '', assignee: '', panel: false, pick: false, picked: new Set(), lastPick: '' };
   const chatAfresh = () => { Object.assign(chatState, { requests: false, source: '', status: 'pending', date: '', from: '', to: '', kind: '', listing: '', group: '', mark: '', assignee: '', panel: false, pick: false, lastPick: '' }); chatState.picked.clear(); };
   // each menu of the list: [what it sets, the user on the ledger that names it], drawn in the order of that menu's followers
-  const MSG_STATUS = [['pending', 'MessagesPending'], ['done', 'MessagesDone'], ['all', 'MessagesAll'], ['snoozed', 'MessagesSnoozed']];
+  const MSG_STATUS = [['waiting', 'MessagesWaiting'], ['pending', 'MessagesPending'], ['done', 'MessagesDone'], ['all', 'MessagesAll'], ['snoozed', 'MessagesSnoozed']];
   const MSG_SHOW = [['', 'MessagesShowEvery'], ['unread', 'MessagesShowUnread'], ['priority', 'MessagesShowPriority'], ['starred', 'MessagesShowStarred'], ['assigned', 'MessagesShowAssigned']];
   const MSG_DATES = [['', 'MessagesAnyTime'], ['today', 'MessagesToday'], ['yesterday', 'MessagesYesterday'], ['7', 'MessagesLast7Days'], ['30', 'MessagesLast30Days'], ['90', 'MessagesLast90Days'], ['between', 'MessagesBetweenDates']];
   const MSG_GROUPS = [['', 'MessagesNewestFirst'], ['date', 'MessagesByDate'], ['listing', 'MessagesByProperty'], ['source', 'MessagesByConnection'], ['kind', 'MessagesByKind'], ['state', 'MessagesByStatus']];
@@ -118,6 +118,7 @@
       : s.src === 'dm' || !s.inbox ? empty(Tx('SayNoMessagesYet', "No messages yet"), Tx('SayPressNewMessageNameOnePersonOrSeveralAndWrit374e', "Press New message, name one person or several, and write. Only the people you name will read it."))
       : inFilters() ? empty(Tx('SayNoConversationMatches', "No conversation matches"), Tx('SayChangeOrClearTheFiltersAbove0njo', "Change or clear the filters above."))
       : msgSide.box && !msgSide.box.waiting && !(msgSide.box.pending || 0) && !(msgSide.box.done || 0) ? '<div class="empty"><b>' + Hx('SayNoConversationAboutAPropertyGenieIsOnFor48fj', "No conversation about a property Genie is on for") + '</b>' + Hx('SayOnlyTheConversationsAboutPropertiesGenieIsOn5pd4', "Only the conversations about properties Genie is on for are listed here. Turn Genie on for a property in {}.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>'
+      : chatState.status === 'waiting' ? empty(Tx('SayNobodyWaitsForAReply', "Nobody waits for a reply"), Tx('SayAConversationIsHereWhileTheGuestHadTheLastWo3b7t', "A conversation is here while the guest had the last word in the last 7 days and nobody has answered it or marked it done."))
       : chatState.status === 'done' ? empty(Tx('SayNothingDoneYet', "Nothing done yet"), Tx('SayAConversationYouMarkAsDoneIsKeptHere5fzq', "A conversation you mark as done is kept here."))
       : empty(Tx('SayNothingIsPending', "Nothing is pending"), Tx('SayEveryConversationHereHasBeenMarkedAsDoneANew4f2f', "Every conversation here has been marked as done. A new message brings its conversation back."));
   }
@@ -129,7 +130,7 @@
     if (!inbox) return asksBar;
     const old = sources.filter(x => x.old > 0 && (src === '' || src === x.handle));
     const opt = (v, now, label) => '<option value="' + esc(v) + '"' + (v === now ? ' selected' : '') + '>' + label + '</option>';
-    const count = { pending: box.pending || 0, done: box.done || 0, all: (box.pending || 0) + (box.done || 0), snoozed: box.snoozed || 0 }, f = inFilters(), mk = box.marks || {};
+    const count = { waiting: box.waits || 0, pending: box.pending || 0, done: box.done || 0, all: (box.pending || 0) + (box.done || 0), snoozed: box.snoozed || 0 }, f = inFilters(), mk = box.marks || {};
     const status = src === 'dm' ? '' : '<span class="inst" role="group" aria-label="' + esc(W('MessagesStatus')) + '">' + inOrder('MessagesStatus', MSG_STATUS, x => x[1]).map(([v, h]) => '<button type="button" data-instate="' + v + '" aria-pressed="' + (chatState.status === v) + '">' + esc(W(h)) + ' <b>' + n(count[v]) + '</b></button>').join('') + '</span>';
     const tools = src === 'dm' ? '' : '<div class="intools"><button type="button" class="btn line small" data-inpanel aria-expanded="' + !!chatState.panel + '">' + icon('filter') + '<span>' + Hx('SayFilters', "Filters") + '</span>' + (f ? '<b class="inbadge">' + f + '</b>' : '') + '</button>'
       // only unread, priority, starred or assigned (Shervin, 14 December 2026, 5:40 pm)

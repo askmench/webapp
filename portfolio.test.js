@@ -106,5 +106,28 @@ function make() {
     assert.deepStrictEqual(names(say('Checked Out', '2026-12-10', '2026-12-13')), [true, false, false, false]);
     for (const t of [say(null), say('Confirmed', '2026-12-17', '2026-12-19')]) for (const w of ['9988', 'Lockbox Code', 'Cleaning Budget', 'Gym Information']) assert.ok(!t.all.includes(w), w);
   });
+  // Shervin, 22 December 2026, 1:18 pm: "Fill the blanks in four skills. House manual, trash day, host name, luggage storage and next check-in time"
+  await test('the house manual is told near the stay, the day of the trash to a confirmed guest, the host\'s name to anyone', async () => {
+    const lf = { ...LF, HouseManual: 'The heater knob is behind the sofa.', TrashCollectedOn: 'Tuesdays, blue bin.', HostName: 'Shervin' };
+    const say = (status, cin, cout, beside) => { const r = G.told({ lf, lo: LO, bf: status === null ? null : BF(cin, cout), bo: { ReservationStatus: status ? [status] : [] }, guest: 'Ana', today: TODAY, beside }); return { p: new Map(r.place), s: new Map(r.stay ? r.stay.facts : []) }; };
+    const has = t => ['Host name', 'Trash collected on', 'House manual'].map(k => t.p.has(k));
+    assert.deepStrictEqual([has(say(null)), has(say('Inquiry', '2026-12-16', '2026-12-19')), has(say('Confirmed', '2026-12-26', '2026-12-29')), has(say('Confirmed', '2026-12-18', '2026-12-21')), has(say('Checked Out', '2026-12-10', '2026-12-13'))],
+      [[true, false, false], [true, false, false], [true, true, false], [true, true, true], [true, false, false]]);
+    for (const [phase, want] of [['before', [true, false]], ['soon', [true, true]], ['after', [false, false]]]) { const r = G.reads({ booked: true, phase }); assert.deepStrictEqual(['TrashCollectedOn', 'HouseManual'].map(k => r.place.includes(k)), want, phase); }
+    // the nights around the stay: only for a confirmed one that is not over
+    const beside = { before: 'no booking in the unit', after: 'another guest stays in the unit' }, t = say('Confirmed', '2026-12-26', '2026-12-29', beside);
+    assert.deepStrictEqual(['The night before check-in', 'The night after check-out', 'Next check-in time'].map(k => t.s.get(k)), ['no booking in the unit', 'another guest stays in the unit', '16:00']);
+    for (const x of [say('Inquiry', '2026-12-26', '2026-12-29', beside), say('Checked Out', '2026-12-10', '2026-12-13', beside)]) assert.ok(!x.s.has('The night before check-in') && !x.s.has('Next check-in time'));
+  });
+  await test('who stays there the night before and the night after a stay; what is not known is said so', async () => {
+    const at = { from: '2026-12-20', to: '2026-12-23' }, is = o => { const b = G.beside({ ...at, ...o }); return [b.before, b.after].map(w => /^another/.test(w) ? 'taken' : /^no booking/.test(w) ? 'free' : 'unknown'); };
+    assert.deepStrictEqual(is({}), ['free', 'free']);
+    assert.deepStrictEqual(is({ stays: [{ in: '2026-12-17', out: '2026-12-20' }] }), ['taken', 'free'], 'someone leaves on the day they come');
+    assert.deepStrictEqual(is({ stays: [{ in: '2026-12-23', out: '2026-12-26' }] }), ['free', 'taken'], 'someone comes on the day they leave');
+    assert.deepStrictEqual(is({ stays: [{ in: '2026-12-10', out: '2026-12-19' }, { in: '2026-12-24', out: '2026-12-26' }] }), ['free', 'free']);
+    assert.deepStrictEqual(is({ loose: [{ in: '2026-12-18', out: '2026-12-20' }] }), ['unknown', 'free'], 'a booking of the multi-unit that no unit was given yet');
+    assert.deepStrictEqual(is({ multi: true, stays: [] }), ['unknown', 'unknown'], 'the stay itself has no unit yet');
+    assert.strictEqual(G.beside({ from: '', to: '' }), null);
+  });
   console.log('portfolio: ' + n + ' tests passed');
 })().catch(e => { console.error('portfolio: FAILED', e); process.exit(1); });

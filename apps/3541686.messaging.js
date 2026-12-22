@@ -107,6 +107,8 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     for (const line of head.split('\n')) { const m = /^@(\d+) (.+)$/.exec(line.trim()); if (m && keyOf.has(m[1])) out[keyOf.get(m[1])] = m[2].replace(/\u2060/g, '').trim(); }
     return out;
   }
+  // the number on the other side of a thread this member reads, or '': what Genie AI knows a guest who texts by
+  const otherSide = async (me, tag) => { const f = await inbox.found(me, String(tag || '').replace(/^#/, '')); return f ? sitekey.phone((await wiresOf(f)).their) || '' : ''; };
   // A thread this member reads, with its connection and what it runs through. Refused for anyone else.
   async function threadFor(me, tag) {
     inbox.forget(me);
@@ -533,6 +535,6 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   }
   const health = () => ({ connections: stat.size, calls: [...stat.values()].reduce((n, x) => n + x.calls, 0), written: [...stat.values()].reduce((n, x) => n + x.written, 0), waiting: waiting.size });
 
-  return { Refuse, send, genieSend, call, about, froms, lines, line, leaving, hooked, health, memberBy, hookAt };
+  return { Refuse, send, genieSend, otherSide, call, about, froms, lines, line, leaving, hooked, health, memberBy, hookAt };
 };
 module.exports.realPhone = realPhone;

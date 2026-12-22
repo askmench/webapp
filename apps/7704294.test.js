@@ -90,7 +90,7 @@ class Say extends Error {}
 const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17, GenieTells: 18 };
 const MENTION = 31835, ONLY = 27984, ME = { id: 1 }, CONN = 10, PROJECT = 500, HEAD = 9000;
 function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true } = {}) {
-  const out = { told: [] };
+  const out = { told: [], readers: [1], phones: {}, asked: [] };
   const users = new Map([[1, { handle: 'Shervin', name: 'Shervin' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [77, { handle: 'GPT6', name: 'GPT 6' }], ...Object.entries(ID).map(([h, id]) => [id, { handle: h, name: h }])]);
   const posts = new Map([[HEAD, { id: HEAD, hashtag: 'Thread1', body: 'Ana, 18 to 21 December\n;@GuestyCanada', creator: CONN }], [9001, { id: 9001, hashtag: 'Msg1', body: 'x', creator: CONN }], [9002, { id: 9002, hashtag: 'Msg2', body: 'x', creator: CONN }],
     [8000, { id: 8000, hashtag: 'LateCheckout', body: 'Late checkout\n\nUntil 1 pm it is free.', creator: 1 }]]);
@@ -115,6 +115,8 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     if (/SELECT DISTINCT ON \(l\.user_in\) l\.user_in, l\.value FROM mench\.links l WHERE l\.type = \$1 AND l\.user_out = \$2/.test(sql)) { const out = new Map(); for (const l of links.filter(x => x.type === args[0] && x.user_out === args[1] && args[2].includes(x.creator) && x.user_in).sort((a, b) => a.id - b.id)) out.set(l.user_in, l); return [...out.values()]; }
     if (/SELECT id, coalesce\(nullif\(name, ''\), handle\) AS name FROM mench\.users WHERE id = ANY/.test(sql)) return args[0].filter(id => users.has(id)).map(id => ({ id, name: users.get(id).name }));
     if (/SELECT handle FROM mench\.users WHERE id = ANY/.test(sql)) return args[0].filter(id => users.has(id)).map(id => ({ handle: users.get(id).handle }));
+    if (/SELECT l\.post_out, l\.post_in, l\.value FROM mench\.links l WHERE l\.type = \$1/.test(sql)) return links.filter(x => x.type === args[0] && args[1].includes(x.post_out) && /^genie:/.test(x.value || '') && args[2].includes(x.creator)).sort((a, b) => a.id - b.id);
+    if (/SELECT DISTINCT creator FROM mench\.links WHERE type = \$1/.test(sql)) return args[0] === ID.GenieGuestReplies ? out.readers.map(creator => ({ creator })) : [];
     if (/SELECT DISTINCT ON \(l\.post_out\)/.test(sql)) { const out = new Map(); for (const l of links.filter(x => x.type === args[0] && args[1].includes(x.post_out) && /^genie:/.test(x.value || '') && args[2].includes(x.creator)).sort((a, b) => a.id - b.id)) out.set(l.post_out, l); return [...out.values()]; }
     if (/SELECT 1 FROM mench\.links l WHERE l\.type = \$1 AND l\.post_out = \$2 AND l\.value LIKE 'genie:%'/.test(sql)) return links.filter(l => l.type === args[0] && l.post_out === args[1] && /^genie:/.test(l.value || '')).slice(0, 1);
     if (/SELECT hashtag FROM mench\.posts WHERE id = \$1/.test(sql)) { const p = posts.get(Number(args[0])); return p ? [{ hashtag: p.hashtag }] : []; }
@@ -140,9 +142,9 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   const skillsList = [{ hashtag: 'LateCheckout', name: 'Late checkout', when: 'A guest asks to leave later', how: 'Until 1 pm it is free.', scope: { every: true, ids: [], off: 0 } }];
   const skills = { projectsOf: async () => [p], forProject: async () => skillsList };
   const facts = { listing: { id: 5, pid: 0, h: 'S00000000000001', t: 'Suite 201', live: true, facts: [['Check-out time', '11:00']] }, stay: { id: 6, h: 'S00000000000002', guest: 'Ana', status: 'confirmed', booked: true, in: '2026-12-18', out: '2026-12-21', phase: 'soon', facts: [['Guest', 'Ana']] }, today: '2026-12-16' };
-  const portfolio = { genieFacts: async (me, o) => { out.told.push(o.tells || []); return (out.noPlace ? { listing: null, stay: null } : o.reservation || o.listing ? facts : { listing: null, stay: null }); }, genieStays: async () => [{ h: 'S00000000000002', guest: 'Ana', code: 'HM1', in: '2026-12-18', out: '2026-12-21', status: 'confirmed' }] };
+  const portfolio = { stayOfPhone: async (me, phone) => (out.phonesLoading ? null : out.phones[phone]), genieFacts: async (me, o) => { out.told.push(o.tells || []); out.asked.push(o); return (out.noPlace ? { listing: null, stay: null } : o.reservation || o.listing ? facts : { listing: null, stay: null }); }, genieStays: async () => [{ h: 'S00000000000002', guest: 'Ana', code: 'HM1', in: '2026-12-18', out: '2026-12-21', status: 'confirmed' }] };
   const inbox = { forget: () => {}, thread: async () => thread, index: async () => index, found: async (me, tag) => (tag === 'Thread1' ? { row: index.rows[0], source: index.sources[0], post: posts.get(HEAD) } : null) };
-  const messaging = { genieSend: async (me, tag, o) => { sent.push({ auto: true, tag, ...o }); return { ok: true, state: 'sent', via: 'Airbnb' }; }, send: async (site, me, o) => { sent.push({ by: me.id, ...o }); return { ok: true, via: 'Airbnb' }; } };
+  const messaging = { otherSide: async () => out.phone || '', genieSend: async (me, tag, o) => { sent.push({ auto: true, tag, ...o }); return { ok: true, state: 'sent', via: 'Airbnb' }; }, send: async (site, me, o) => { sent.push({ by: me.id, ...o }); return { ok: true, via: 'Airbnb' }; } };
   // the member's custom fields, as apps/3900164.js lists them: two of this project's connection, one of another's
   for (const [id, h, name] of [[301, 'CustomFieldInstructionsCheckin', 'Instructions Checkin'], [302, 'CustomFieldUnitLockboxCode', 'Unit Lockbox Code'], [303, 'CustomFieldPurposeOfYourVisit', 'Purpose of your visit'], [304, 'CustomFieldElsewhere', 'Elsewhere']]) users.set(id, { handle: h, name });
   const field = (id, conn, values) => ({ user: { id, handle: users.get(id).handle, name: users.get(id).name }, type: 'text', fields: [{ connection: conn, values }] });
@@ -162,8 +164,11 @@ t('a guest\'s new message is read once they have stopped writing; one from an im
   const w = world();
   w.a.heard(EVENT); w.a.heard(EVENT);
   assert.deepStrictEqual(w.timers.map(x => [x.ms, x.off]), [[20000, true], [20000, false]], 'the second message waits anew');
-  for (const e of [{ ...EVENT, at: EVENT.at - FRESH - 120 }, { ...EVENT, born: 'GuestReviews' }, { ...EVENT, newest: false }, { ...EVENT, head: 0 }, null]) w.a.heard(e);
+  for (const e of [{ ...EVENT, at: EVENT.at - FRESH - 120 }, { ...EVENT, born: 'PMSEmails' }, { ...EVENT, head: 0 }, { ...EVENT, born: 'GuestReviews', at: EVENT.at - 8 * 86400 }, null]) w.a.heard(e);
   assert.strictEqual(w.timers.length, 2);
+  // a review reaches a PMS days after it was written; a PMS's own note may already stand after a message: both are looked at
+  w.a.heard({ ...EVENT, head: 9500, born: 'GuestReviews', at: EVENT.at - 3 * 86400 }); w.a.heard({ ...EVENT, head: 9600, newest: false }); w.a.heard({ ...EVENT, head: 9700, born: 'PMSTexts' });
+  assert.strictEqual(w.timers.length, 5);
 });
 t('a message that comes while the properties are still being read after a start is looked at again, five times at most', async () => {
   const w = world(); w.index.waiting = true;
@@ -246,7 +251,7 @@ t('the chat: a member asks as a guest would; a turn is a reading kept to them, a
   assert.match(w.asks[1].text, /\nasked = And at 3 pm\?\n[\s\S]*turns: guest = true; words = Can we leave at 1 pm\?;\s+turns: words = Until 1 pm it is free\.;/);
   const page = await w.a.page(ME, { chat: r.chat });
   assert.deepStrictEqual(page.chats.map(c => [c.title, c.turns]), [['Can we leave at 1 pm?', 2]]); assert.deepStrictEqual(page.chat.turns.map(x => x.asked), ['Can we leave at 1 pm?', 'And at 3 pm?']);
-  assert.deepStrictEqual(page.reader, { name: 'ChatGPT', handle: 'ChatGPT', on: false }); assert.deepStrictEqual(page.auto, { on: false, sure: 85 }); assert.deepStrictEqual(w.stands(), [], 'a chat is no conversation');
+  assert.deepStrictEqual(page.reader, { name: 'ChatGPT', handle: 'ChatGPT', on: false }); assert.deepStrictEqual(page.auto, { on: false, sure: SURE.usual }); assert.deepStrictEqual(w.stands(), [], 'a chat is no conversation');
 });
 t('a skill it could read only the start of is never sure enough to go by itself, and says so', async () => {
   const w = world({ auto: '85' });
@@ -308,8 +313,70 @@ t('only whoever runs the project switches sending by itself, with how sure, and 
   await refused(w.a.setAuto({ id: 3 }, ME, { project: 'Superhost', on: true, sure: 90 }), /has to be confirmed/);
   await refused(w.a.setAuto({ id: 3 }, ME, { project: 'Superhost', on: true, sure: 20, confirmed: true }), /a number from 50 to 100/);
   assert.deepStrictEqual(await w.a.setAuto({ id: 3 }, ME, { project: 'Superhost', on: true, sure: 90, confirmed: true }), { ok: true, auto: { on: true, sure: 90 } });
-  assert.deepStrictEqual(await w.a.setAuto({ id: 3 }, ME, { project: 'Superhost', on: false }), { ok: true, auto: { on: false, sure: 85 } });
+  assert.deepStrictEqual(await w.a.setAuto({ id: 3 }, ME, { project: 'Superhost', on: false }), { ok: true, auto: { on: false, sure: SURE.usual } });
   await refused(world({ runs: false }).a.setAuto({ id: 3 }, ME, { project: 'Superhost', on: true, sure: 90, confirmed: true }), /Only whoever runs Superhost Management/);
+});
+
+
+/* ---------- 22 December 2026: what it missed, reviews and texts, and whether it is ready to send by itself ---------- */
+const turnsOf = async n => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };
+t('a conversation whose last word is the guest\'s and that nobody read is read; once, for whoever turned reading on, and not an old one', async () => {
+  const w = world(), row = w.index.rows[0], NOW = Date.parse('2026-12-16T09:01:00Z') / 1000;
+  Object.assign(row, { way: 'in', said: 9002, saidAt: NOW - 3600, tail: 9777 });      // the PMS wrote a note after the message
+  assert.strictEqual(await w.a.catchUp(), 1); assert.deepStrictEqual(w.stands(), ['genie:read:9002']);
+  assert.strictEqual((await w.a.waitingFor(ME, w.p)).length, 1, 'it waits for a person, though the newest post is a note');
+  assert.strictEqual(await w.a.catchUp(), 0); assert.strictEqual(w.asks.length, 1, 'never twice');
+  for (const change of [{ saidAt: NOW - 90000 }, { way: 'out' }, { done: true }, { snoozed: true }]) { const x = world(); Object.assign(x.index.rows[0], { way: 'in', said: 9002, saidAt: NOW - 3600 }, change); assert.strictEqual(await x.a.catchUp(), 0, JSON.stringify(change)); assert.strictEqual(x.asks.length, 0); }
+  const off = world({ featureOn: false }); Object.assign(off.index.rows[0], { way: 'in', said: 9002, saidAt: NOW - 3600 }); assert.strictEqual(await off.a.catchUp(), 0); assert.strictEqual(off.asks.length, 0, 'reading is off');
+  const loading = world(); Object.assign(loading.index.rows[0], { way: 'in', said: 9002, saidAt: NOW - 3600 }); loading.index.waiting = true; assert.strictEqual(await loading.a.catchUp(), 0);
+  // someone else's connection is read with their key, not with this member's
+  const other = world(); Object.assign(other.index.rows[0], { way: 'in', said: 9002, saidAt: NOW - 3600 }); other.index.sources[0].creator = 99; assert.strictEqual(await other.a.catchUp(), 0);
+  // two that come to it at once read it once
+  const two = world(); Object.assign(two.index.rows[0], { way: 'in', said: 9002, saidAt: NOW - 3600 }); const both = await Promise.all([two.a.consider(EVENT), two.a.consider(EVENT)]); assert.deepStrictEqual(both.sort(), ['busy', 'read']); assert.strictEqual(two.asks.length, 1);
+});
+t('a guest\'s review: told what the listing says to anyone and nothing of the stay; answered without a skill; its draft is copied, never sent', async () => {
+  const w = world({ auto: '50', answer: { intent: 'Loved the view, found the bed hard', skill: 0, confidence: 88, reply: 'Thank you, Ana! We heard you about the bed.', person: 'look at the bed' } });
+  Object.assign(w.thread, { kind: 'GuestReviews', about: [{ handle: 'S00000000000001', kind: 'Listing' }, { handle: 'S00000000000002', kind: 'Reservation' }, { handle: 'S00000000000003', name: 'Ana Gomez', kind: 'Guest' }],
+    messages: [{ tag: 'Msg2', way: 'in', who: 'Guest', via: 'Airbnb review', text: 'Great view, hard bed.', time: '2026-12-15T09:00:00Z' }] });
+  Object.assign(w.index.rows[0], { kind: 'GuestReviews' });
+  assert.strictEqual(await w.a.consider({ ...EVENT, born: 'GuestReviews' }), 'read');
+  assert.strictEqual(w.asked[0].reservation, '', 'the booking is not looked at'); assert.deepStrictEqual(w.told[0], [], 'nor a custom field');
+  assert.match(w.asks[0].text, /^\(AnswerAGuestReview, shown\)/m); assert.match(w.asks[0].text, /^guest = Ana$/m); assert.match(w.asks[0].text, /^where = Airbnb$/m); assert.match(w.asks[0].text, /Property: Suite 201\nCheck-out time: 11:00/);
+  const [x] = await w.a.waitingFor(ME, w.p);
+  assert.deepStrictEqual([x.kind, x.skill, x.confidence, x.reply, x.note], ['review', null, 88, 'Thank you, Ana! We heard you about the bed.', '']);
+  assert.deepStrictEqual(w.sent, [], 'however sure it is, and with sending by itself on');
+  await refused(w.a.act({ id: 3 }, ME, { do: 'send', reading: x.reading }), /answered where it stands/); assert.deepStrictEqual(w.sent, []);
+  const g = await w.a.ofThread(ME, 'Thread1'); assert.deepStrictEqual([g.review, g.reply, g.current], [true, 'Thank you, Ana! We heard you about the bed.', true]);
+  assert.deepStrictEqual(await w.a.act({ id: 3 }, ME, { do: 'dismiss', reading: x.reading }), { ok: true, state: 'dismissed' });
+});
+t('a text: read for a guest known by the number they booked with, never sent by itself; from any other number, no AI is asked', async () => {
+  const w = world({ auto: '50' }); w.thread.kind = 'PMSTexts'; w.thread.about = []; w.index.rows[0].kind = 'PMSTexts'; w.phone = '+16045550123';
+  assert.strictEqual(await w.a.consider({ ...EVENT, born: 'PMSTexts' }), 'no guest'); assert.strictEqual(w.asks.length, 0);
+  w.phonesLoading = true; assert.strictEqual(await w.a.consider({ ...EVENT, born: 'PMSTexts' }), 'reading'); w.phonesLoading = false;
+  w.phones['+16045550123'] = { h: 'S00000000000002' };
+  assert.strictEqual(await w.a.consider({ ...EVENT, born: 'PMSTexts' }), 'read'); assert.strictEqual(w.asked[0].reservation, 'S00000000000002');
+  assert.deepStrictEqual(w.sent, []); const [x] = await w.a.waitingFor(ME, w.p); assert.strictEqual(x.kind, 'text');
+  await w.a.act({ id: 3 }, ME, { do: 'send', reading: x.reading }); assert.deepStrictEqual(w.sent, [{ by: 1, thread: 'Thread1', text: 'Until 1 pm it is free.' }]);
+});
+t('is it ready: a draft sent as it was written is good; changed, set aside or passed by is not; ready at 20 good ones and nine in ten', async () => {
+  const w = world(); await w.a.consider(EVENT); const [x] = await w.a.waitingFor(ME, w.p);
+  assert.deepStrictEqual((await w.a.record(ME, w.p)).handled, 0, 'one that still waits says nothing yet');
+  await w.a.act({ id: 3 }, ME, { do: 'send', reading: x.reading, text: 'Until 2 pm it is free.' }); assert.deepStrictEqual(w.stands(), ['genie:read:9002', 'genie:edited:9002']);
+  let r = await w.a.record(ME, w.p); assert.deepStrictEqual([r.good, r.edited, r.handled, r.share, r.ready], [0, 1, 1, 0, false]); assert.deepStrictEqual(r.skills, [{ tag: 'LateCheckout', name: 'Late checkout', good: 0, handled: 1 }]);
+  await refused(w.a.act({ id: 3 }, ME, { do: 'send', reading: x.reading }), /was sent already/);
+  // many: each a conversation of its own, whose reading ended so
+  const many = states => { const m = world(); m.index.rows = []; m.links.length = 0;
+    states.forEach((s, i) => { const head = 30000 + i, msg = 40000 + i, reading = 50000 + i;
+      m.index.rows.push({ post: head, source: CONN, kind: 'Conversations', done: false, snoozed: false, tail: s === 'passed' ? msg + 5000 : msg, said: s === 'passed' ? msg + 5000 : msg, way: s === 'passed' ? 'out' : 'in', last: Date.parse('2026-12-15T00:00:00Z') / 1000 });
+      m.posts.set(reading, { id: reading, hashtag: 'R' + i, body: 'Genie AI: x\nYes.\n@GenieAI thread:' + head, creator: 77 });
+      for (const [h, v] of [['GenieAI', 'thread:' + head], ['GenieSkillUsed', 'LateCheckout'], ['GenieConfidence', '92']]) m.links.push({ id: 60000 + i * 10 + m.links.length, type: MENTION, creator: 77, user_in: ID[h], post_in: reading, value: v });
+      m.links.push({ id: 900000 + i * 2, type: ID.ConversationAside, creator: 1, post_in: reading, post_out: head, value: 'genie:read:' + msg }); if (s !== 'passed' && s !== 'read') m.links.push({ id: 900001 + i * 2, type: ID.ConversationAside, creator: 1, post_in: reading, post_out: head, value: 'genie:' + s + ':' + msg }); });
+    return m; };
+  const of = (n, s) => Array.from({ length: n }, () => s);
+  const yes = many([...of(20, 'sent'), 'edited', 'passed', 'read']); r = await yes.a.record(ME, yes.p); assert.deepStrictEqual([r.good, r.edited, r.passed, r.handled, r.share, r.ready], [20, 1, 1, 22, 91, true]);
+  const few = many(of(19, 'sent')); assert.strictEqual((await few.a.record(ME, few.p)).ready, false, '19 are not 20');
+  const poor = many([...of(20, 'sent'), ...of(3, 'dismissed')]); r = await poor.a.record(ME, poor.p); assert.deepStrictEqual([r.share, r.ready], [87, false], 'fewer than nine in ten');
+  const page = await yes.a.page(ME, { project: 'Superhost' }); assert.strictEqual(page.record.ready, true); assert.strictEqual(page.auto.on, false, 'nothing turned on by itself');
 });
 
 Promise.all(waiting).then(() => console.log('genie ai: ' + passed + ' passed'));

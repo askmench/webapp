@@ -5309,6 +5309,18 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .ga .gahow h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
 .ga .gahow p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
 .ga .gahow a { color: var(--blue); }
+/* is it ready to send by itself: what people did with its drafts (22 December 2026) */
+.ga .garec { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); font-size: 14px; line-height: 1.5; }
+.ga .garec.good { border-color: var(--green); }
+.ga .garec p { margin: 0 0 6px; }
+.ga .garec p:last-child { margin: 0; }
+.ga .garec summary { cursor: pointer; color: var(--muted); width: fit-content; }
+.ga .garec ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.ga .garec li { display: flex; gap: 10px; justify-content: space-between; padding: 4px 0; font-size: 13.5px; }
+.ga .garec li a { min-width: 0; overflow-wrap: anywhere; color: var(--blue); }
+.ga .garec li span { flex: none; color: var(--muted); }
+.ga .ganotice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 12px 16px 0; }
+.ga .ganotice p { flex: 1 1 260px; margin: 0; }
 .ga .gasure { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px 24px; font-size: 14px; }
 .ga .gatells { margin: 6px 0 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; }
 .ga .gatells li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }

@@ -1315,9 +1315,9 @@ const menuCount = require('./menucount')({
     const people = await api.messageUsers([...new Set(open.flatMap(c => c.who.map(Number)))]);
     return { chats: open.map(c => ({ key: c.who.map(Number).filter(id => id !== me.id).map(id => people.get(id)).filter(Boolean).map(x => x.handle).sort((a, b) => a.localeCompare(b)).join('+'),
       ids: (c.others || []).map(String).filter(id => !c.mine || Number(id) > Number(c.mine)) })).filter(c => c.key && c.ids.length),
-      // and every conversation a connection brought in that is still pending (Shervin, 14 December 2026, 3:27 am: "the main number
-      // in the fixed left menu for the messages app should be the total number of pending messages")
-      pending: await inbox.pending(me).catch(() => null) };
+      // and every guest who waits for a reply (Shervin, 22 December 2026, 1:18 pm: "Guests waiting for a reply, instead of about
+      // 10,000 open conversations"; until then, every pending conversation)
+      pending: await inbox.waiting(me).catch(() => null) };
   },
 });
 // The fork (apps/5705313.js; Shervin, 10 December): one file with the schema and the basic users, for anyone to start a Mench of
@@ -5531,7 +5531,7 @@ const supplyOrders = require('./apps/7703601')({ q, pool, pub, pms, portfolio, b
 const skills = require('./apps/7704290')({ q, pool, pub, pms, portfolio, born, mayOpen: (rows, me) => mayOpen(rows, me), LIMITS, admins: ADMINS, log: m => console.log(m) });
 // Genie AI (Shervin, 16 December 2026, 1:44 am): a guest's message read by the member's own AI, matched to a skill of the project and
 // answered in a draft; its chat; and a guest's new message read as a connection writes it (the import says so)
-const genie = require('./apps/7704294')({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, born, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });
+const genie = require('./apps/7704294')({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, born, admins: ADMINS, home: HOME.id, log: m => console.log(m), moved: () => { beat.at = 0; } });
 pms.engine.onInbound(e => genie.heard(e));
 const unassign = require('./apps/7703989')({ q, pool, pub, pms, portfolio, tasks, born, admins: ADMINS, holds: id => holds(id, 'SuperpowerOfIdeation').catch(() => false), log: m => console.log(m) });
 // What the connections brought in is kept in the server's memory, and every start empties it (portfolio.js, warm; Shervin,
@@ -5918,6 +5918,7 @@ jobs.add({ key: 'JobConnections', kept: 'Connectors', reads: async () => { const
   return { every: h.every || 0, turned: h.looked || 0, busy: h.running > 0, said: h.connections + (h.connections === 1 ? ' connection' : ' connections') + (h.running ? ', ' + h.running + (h.running === 1 ? ' import' : ' imports') + ' under way' : ''),
     trouble: (h.troubled || []).filter(c => !c.cut || state.resumed).map(c => '@' + c.handle + ': ' + c.why).join('; ') }; } });
 jobs.add({ key: 'JobGenieBilling', every: 3600000, first: 600000, app: 'GenieBilling', single: true, run: async () => { await genieBilling.tick({ id: HOME.id }); await genieCommission().catch(e => console.error('[genie] the commission posts were not kept in step: ' + quiet(e))); return ''; } });      // a month's Genie invoices, made once it is over
+jobs.add({ key: 'JobGenieCatchUp', every: 600000, first: 120000, app: 'GenieAI', single: true, most: 1200000, run: async () => { const n = await genie.catchUp(); return n ? n + (n === 1 ? ' message read' : ' messages read') : ''; } });      // a guest's message nobody read: one that came just before a restart, or before reading was turned on (Shervin, 22 December 2026, 1:18 pm)
 jobs.add({ key: 'JobTestCases', every: 900000, first: 240000, app: 'TestCases', single: true, most: 300000, run: () => testCasesByClock() });
 jobs.add({ key: 'JobAdministrators', every: 60000, fixed: true, run: async () => { await readAdmins('a minute on'); return ''; } });      // who is an administrator: the ledger says, and each server reads it
 jobs.add({ key: 'JobFileStore', every: 60000, fixed: true, run: async () => { await readFileStore('a minute on'); return ''; } });        // the connection that keeps files
@@ -7092,7 +7093,9 @@ http.createServer(async (req, res) => {
         }
         if (url === '/api/ai/feature') {      // AI Settings: a member's choice for one AI feature: who does it for them, or nobody (apps/3895805.js)
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { const done = await ai.setFeature(site, me, body); beat.at = 0; if (done.chains) console.log('[ai] member ' + me.id + ' chose who does @' + done.feature + ' for them'); return json(res, 200, done); }
+          try { const done = await ai.setFeature(site, me, body); beat.at = 0; if (done.chains) console.log('[ai] member ' + me.id + ' chose who does @' + done.feature + ' for them');
+            if (done.chains && /^genieguestreplies$/i.test(done.feature)) jobs.turn('JobGenieCatchUp').catch(e => console.error('[genie] the messages nobody read were not looked for: ' + quiet(e)));      // reading was turned on: what waits since yesterday is read now
+            return json(res, 200, done); }
           catch (e) {
             if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message });
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });

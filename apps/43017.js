@@ -181,7 +181,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const GUEST_COLUMNS = 'id fullName firstName lastName guestEmail guestOtherEmails guestPhone guestOtherPhones guestHometown address nationality preferredLanguage birthday gender tags notes goodToKnowNotes allergies interests dietaryPreferences returningGuest lastCommunicationDate marketingConsent';
   const TASK_COLUMNS = 'id taskTitle status type listing reservation scheduledFor endTime canStartAfter mustFinishBefore assignee';
   const CHANNEL_FIELDS = '_id platform', channelOnly = i => i && typeof i === 'object' ? { _id: i._id, id: i.id, platform: i.platform } : i;      // of a connection to a booking site, only which site it is
-  const LISTING_FIELDS = '_id accountId title nickname type active isListed listed tags propertyType roomType accommodates bedrooms beds bathrooms areaSquareFeet address timezone defaultCheckInTime defaultCheckOutTime publicDescription prices terms picture pictures amenities integrations owners mtl customFields checkInInstructions cleaning createdAt';
+  const LISTING_FIELDS = '_id accountId title nickname type active isListed listed tags propertyType roomType accommodates bedrooms beds bathrooms areaSquareFeet address timezone defaultCheckInTime defaultCheckOutTime publicDescription prices terms picture pictures amenities integrations owners mtl customFields checkInInstructions cleaning houseManual trashCollectedOn hostName createdAt';
   const reviews = r => { const d = r && (r.data || r); return Array.isArray(d) ? d : (d && (d.reviews || d.results)) || []; };
 
   /* ---------- Guesty's answers, in the one shape ---------- */
@@ -325,6 +325,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       Latitude: a.lat, Longitude: a.lng, Timezone: l.timezone, Accommodates: l.accommodates, Bedrooms: l.bedrooms, Beds: l.beds, Bathrooms: l.bathrooms, Area: l.areaSquareFeet, CheckInTime: l.defaultCheckInTime, CheckOutTime: l.defaultCheckOutTime,
       Summary: pd.summary, Space: pd.space, GuestAccess: pd.access, Neighborhood: pd.neighborhood, Transit: pd.transit, ListingNotes: pd.notes, HouseRules: pd.houseRules, GuestInteraction: pd.interactionWithGuests,
       CheckInInstructions: [told(ci.primaryCheckIn), told(ci.alternativeCheckIn), told(ci.notes)].filter(x => typeof x === 'string' && x.trim()).join('\n\n'), CleaningInstructions: pick(l, 'cleaning', 'instructions'),
+      HouseManual: told(l.houseManual), TrashCollectedOn: told(l.trashCollectedOn), HostName: told(l.hostName),
       BasePrice: pr.basePrice, WeekendPrice: pr.weekendBasePrice, Currency: pr.currency, CleaningFee: pr.cleaningFee, SecurityDeposit: pr.securityDepositFee, ExtraPersonFee: pr.extraPersonFee, GuestsIncluded: pr.guestsIncludedInRegularFee,
       WeeklyFactor: pr.weeklyPriceFactor, MonthlyFactor: pr.monthlyPriceFactor, MinNights: tm.minNights, MaxNights: tm.maxNights, CancellationPolicy: typeof tm.cancellation === 'string' ? tm.cancellation : undefined,
       Picture: picture(l.picture), Pictures: list(l.pictures).map(picture).filter(x => typeof x === 'string').slice(0, 80).join('\n'), AirbnbLink: at.airbnb, BookingLink: at.booking, VrboLink: at.vrbo,
@@ -568,7 +569,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // summary, check-in and check-out time, occupancy, size, cleaning fee, deposit, shortest and longest stay) and the rest
   // of its public description, which Guesty's API lists. [where it sits in Guesty's listing, what it is, whether it must hold something]
   const LISTING_WRITES = { Title: ['title', 'words', true], Nickname: ['nickname', 'words', true], Summary: ['publicDescription.summary', 'words'], Space: ['publicDescription.space', 'words'], GuestAccess: ['publicDescription.access', 'words'],
-    Neighborhood: ['publicDescription.neighborhood', 'words'], Transit: ['publicDescription.transit', 'words'], ListingNotes: ['publicDescription.notes', 'words'], HouseRules: ['publicDescription.houseRules', 'words'], GuestInteraction: ['publicDescription.interactionWithGuests', 'words'],
+    Neighborhood: ['publicDescription.neighborhood', 'words'], Transit: ['publicDescription.transit', 'words'], ListingNotes: ['publicDescription.notes', 'words'], HouseRules: ['publicDescription.houseRules', 'words'], GuestInteraction: ['publicDescription.interactionWithGuests', 'words'], HouseManual: ['houseManual', 'words'], TrashCollectedOn: ['trashCollectedOn', 'words'], HostName: ['hostName', 'words'],
     CheckInTime: ['defaultCheckInTime', 'time', true], CheckOutTime: ['defaultCheckOutTime', 'time', true], Accommodates: ['accommodates', 'whole', true], Area: ['areaSquareFeet', 'number', true],
     CleaningFee: ['prices.cleaningFee', 'number', true], SecurityDeposit: ['prices.securityDepositFee', 'number', true], MinNights: ['terms.minNights', 'whole', true], MaxNights: ['terms.maxNights', 'whole', true] };
   const put = (o, path, v) => { const ks = path.split('.'); let at = o; for (const k of ks.slice(0, -1)) at = at[k] = at[k] || {}; at[ks[ks.length - 1]] = v; };

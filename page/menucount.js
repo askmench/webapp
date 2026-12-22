@@ -8,7 +8,7 @@
      folded; in a phone's bar only what is new). Every number is the same gray, and zero shows as 0 (Shervin, 10 December,
      12:25 pm), except on an icon's corner (the folded menu, a phone's bar), where a 0 would only crowd the icon. A number
      that could not be read shows nothing. A large number is shortened, whole where the pointer rests.
-     Messages: every pending conversation a connection brought in, and each chat where others wrote since the member last wrote there or looked at it in this browser. */
+     Messages: every guest who waits for a reply (the last word of the last 7 days is theirs, and nobody closed it), and each chat where others wrote since the member last wrote there or looked at it in this browser. */
   let menuNumsGot = { counts: {}, kinds: {}, means: {}, chats: null }, menuNumsAt = 0, menuNumsWho = 0;
   const chatSeen = () => { try { return JSON.parse(localStorage.getItem('mench.chatseen') || '{}') || {}; } catch (e) { return {}; } };
   function chatLooked(key, msgs) {                           // a chat opened: what it showed is looked at, in this browser
@@ -20,7 +20,7 @@
   const shortNum = v => v >= 1e6 ? (Math.round(v / 1e5) / 10 + 'M').replace('.0M', 'M') : v >= 1e4 ? Math.round(v / 1e3) + 'K' : v >= 1e3 ? (Math.round(v / 100) / 10 + 'K').replace('.0K', 'K') : String(v);
   function menuPaint() {
     const g = menuNumsGot, seen = chatSeen();
-    // Messages: every pending conversation a connection brought in, and each chat with something unread (Shervin, 14 December 2026, 3:27 am)
+    // Messages: every guest who waits for a reply (Shervin, 22 December 2026, 1:18 pm; every pending conversation until then), and each chat with something unread
     const unread = () => g.chats ? g.chats.filter(ch => ch.ids.some(id => Number(id) > (Number(seen[ch.key]) || 0))).length : null;
     const val = k => k === 'messages' ? (Number.isFinite(g.counts.messages) || g.chats ? (Number(g.counts.messages) || 0) + (unread() || 0) : null) : g.counts[k];
     document.querySelectorAll('[data-mkey]').forEach(a => {
