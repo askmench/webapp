@@ -1,0 +1,61 @@
+// Domains (apps/7763693.js): a member's own domain, from typed to live. DNS, Render and the outside world are stand-ins.
+'use strict';
+const assert = require('assert');
+const D = require('./7763693');
+let passed = 0;
+const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
+const target = D.TARGET, HOST = target.host, IP = target.ip;
+const dns = (host, more = {}) => ({ host, zone: host.split('.').slice(-2).join('.'), root: host.split('.').length === 2, ns: ['ns01.domaincontrol.com'], a: [], aaaa: [], cname: [], www: [], wwwA: [], txt: [], caa: [], target: ['216.24.57.7'], ...more });
+const state = (d, txt) => { const n = D.needs(d, { target, txt }); return { ok: n.ok, lines: Object.fromEntries(n.lines.map(l => [l.key, l.state])), all: n.lines }; };
+(async () => {
+  await test('a domain is read however it is typed', () => {
+    for (const t of ['mybrand.com', ' MyBrand.com ', 'https://www.mybrand.com/shop?x=1', 'www.mybrand.com.', 'http://me@mybrand.com:8080/']) assert.strictEqual(D.tidy(t).host, 'mybrand.com', t);
+    assert.strictEqual(D.tidy('shop.mybrand.co.uk').host, 'shop.mybrand.co.uk'); assert.strictEqual(D.tidy('bücher.de').host, 'xn--bcher-kva.de');
+    assert.strictEqual(D.tidy('').bad, 'empty'); assert.strictEqual(D.tidy('co.uk').host, 'co.uk', 'two parts are a name of their own where the first is no shared ending of three');
+    for (const t of ['mybrand', '10.0.0.1', 'my brand', 'a..com', '-x.com', 'thing.local', 'x.test']) assert.ok(D.tidy(t).bad, t);
+  });
+  await test('the site is named from its domain', () => {
+    assert.strictEqual(D.nameFrom('mybrand.com'), 'Mybrand'); assert.strictEqual(D.nameFrom('atlas-camp.org'), 'Atlas Camp');
+    assert.strictEqual(D.nameFrom('shop.mybrand.co.uk'), 'Mybrand Shop'); assert.strictEqual(D.nameFrom('xn--bcher-kva.de'), 'Bücher');
+  });
+  await test('a root domain needs its address and its www, each said as it stands', () => {
+    assert.deepStrictEqual(state(dns('mybrand.com')).lines, { a: 'missing', www: 'missing' });
+    const wrong = state(dns('mybrand.com', { a: ['192.0.2.1'], www: ['shops.example.net'] })); assert.deepStrictEqual(wrong.lines, { a: 'wrong', www: 'wrong' }); assert.deepStrictEqual(wrong.all[0].now, ['192.0.2.1']);
+    assert.deepStrictEqual(state(dns('mybrand.com', { a: [IP, '192.0.2.1'], www: [HOST] })).lines, { a: 'extra', www: 'ok' }, 'the old address beside the new one sends some visitors elsewhere');
+    const right = state(dns('mybrand.com', { a: [IP], www: [HOST] })); assert.ok(right.ok);
+    assert.ok(state(dns('mybrand.com', { a: ['216.24.57.7'], www: [HOST] })).ok, 'an ALIAS answers with the addresses of the host itself');
+    assert.ok(!state(dns('mybrand.com', { a: [IP], www: ['mybrand.com'] })).ok, 'a www that only leads to the root proves nothing about whose domain it is');
+  });
+  await test('a subdomain needs one record', () => {
+    assert.deepStrictEqual(state(dns('shop.mybrand.com')).all.map(l => [l.type, l.name, l.value]), [['CNAME', 'shop', HOST]]);
+    assert.ok(state(dns('shop.mybrand.com', { cname: [HOST] })).ok);
+    assert.deepStrictEqual(state(dns('shop.mybrand.com', { a: ['192.0.2.9'] })).lines, { sub: 'wrong' });
+  });
+  await test('what else can stand in the way: the orange cloud, an old AAAA, a list of who may make certificates', () => {
+    const cf = { ns: ['ada.ns.cloudflare.com'] };
+    assert.deepStrictEqual(state(dns('mybrand.com', { ...cf, a: ['104.21.3.4'], wwwA: ['172.67.1.1'], aaaa: ['2606:4700::1'] })).lines, { a: 'proxy', www: 'proxy' }, 'the AAAA is Cloudflare\'s own while it stands in front');
+    assert.ok(D.isCloudflare('104.21.3.4') && D.isCloudflare('188.114.97.3') && !D.isCloudflare(IP) && !D.isCloudflare('8.8.8.8'));
+    assert.deepStrictEqual(state(dns('mybrand.com', { a: [IP], www: [HOST], aaaa: ['2001:db8::1'] })).lines, { a: 'ok', www: 'ok', aaaa: 'remove' });
+    const caa = state(dns('mybrand.com', { a: [IP], www: [HOST], caa: [{ critical: 0, issue: 'digicert.com' }] })); assert.strictEqual(caa.all.filter(l => l.key === 'caa').length, 2); assert.ok(!caa.ok);
+    assert.ok(state(dns('mybrand.com', { a: [IP], www: [HOST], caa: [{ issue: 'letsencrypt.org' }, { issue: 'pki.goog; cansignhttpexchanges=yes' }] })).ok);
+  });
+  await test('a line of their own is asked where the records prove nothing', () => {
+    assert.ok(D.ledHere(dns('mybrand.com', { a: [IP] }), target) && D.ledHere(dns('shop.mybrand.com', { cname: [HOST] }), target) && !D.ledHere(dns('mybrand.com', { a: ['192.0.2.1'] }), target));
+    const d = dns('mybrand.com', { a: [IP], www: [HOST] }); assert.ok(!state(d, 'mench-verify=abc').ok); assert.ok(state({ ...d, txt: ['v=spf1 -all', 'mench-verify=abc'] }, 'mench-verify=abc').ok);
+    assert.strictEqual(state(dns('shop.mybrand.com'), 't').all.find(l => l.key === 'txt').name, '_mench.shop');
+  });
+  await test('who keeps the DNS is known by its name servers', () => {
+    for (const [ns, who] of [['ns51.domaincontrol.com', 'godaddy'], ['dns1.registrar-servers.com', 'namecheap'], ['ns-12.awsdns-01.com', 'route53'], ['ns-34.awsdns-04.co.uk', 'route53'], ['kim.ns.cloudflare.com', 'cloudflare'], ['ns1.somewhere.net', '']]) assert.strictEqual(D.providerOf([ns]), who, ns);
+  });
+  await test('a host is one of a site\'s whole hosts, never a part of one', () => { assert.deepStrictEqual(D.hostsIn('MyBrand.com, shop.mybrand.com'), ['mybrand.com', 'shop.mybrand.com']); assert.ok(!D.hostsIn('mybrand.com').includes('brand.com')); });
+  await test('its DNS is asked of the domain\'s own name servers, and one that is not registered is said to be', async () => {
+    const asked = []; class Resolver { setServers(s) { this.s = s; } async resolve(name, type) { asked.push([this.s[0], name, type]); const no = c => { throw Object.assign(new Error(c), { code: c }); };
+      const z = { 'mybrand.com NS': ['NS1.x.net'], 'ns1.x.net A': ['10.0.0.5', '198.41.0.4'], 'mybrand.com A': [IP], 'www.mybrand.com CNAME': [HOST + '.'], [HOST + ' A']: ['216.24.57.7'], '_mench.mybrand.com TXT': [['mench-', 'verify=1']] }; return z[name + ' ' + type] || (name.includes('nowhere') ? no('ENOTFOUND') : no('ENODATA')); } }
+    const read = D.dnsReader({ Resolver, target }), d = await read('mybrand.com');
+    assert.deepStrictEqual([d.root, d.a, d.www, d.txt], [true, [IP], [HOST], ['mench-verify=1']]); assert.ok(asked.some(a => a[0] === '198.41.0.4' && a[1] === 'mybrand.com' && a[2] === 'A'), 'asked at its own name server');
+    assert.ok(!asked.some(a => a[0].startsWith('10.')), 'a name server said to be inside this network is never asked');
+    assert.strictEqual((await read('nowhere-at-all.com')).gone, true);
+    class Silent { setServers() {} async resolve() { throw Object.assign(new Error('t'), { code: 'ETIMEOUT' }); } } const s = await D.dnsReader({ Resolver: Silent, target })('mybrand.com'); assert.ok(!s.gone && s.failed, 'no answer is not the same as not registered');
+  });
+  console.log(passed + ' domain tests passed');
+})();

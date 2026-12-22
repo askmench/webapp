@@ -50,6 +50,7 @@ const KINDS = {
   customagents: 'total', // Custom Agents: the agents the member made (Shervin, 16 December 2026)
   contexthub: 'total',   // Context Hub: the posts the member's AIs are told beyond each post, that are switched on (Shervin, 16 December 2026)
   duplicatecontacts: 'total', // Duplicate Contacts: the groups of users that share an email address or a phone number, still to look over (Shervin, 16 December 2026, 4:07 am)
+  domains: 'total',         // Domains: the member's own domains, live or on their way (Shervin, 22 December 2026, 1:30 pm)
   supplyorders: 'total',    // Supply Orders: the orders the member placed (Shervin, 16 December 2026, 12:56 am)
   genieai: 'total',         // Genie AI: its answers to guests that wait for the member to send or set aside (Shervin, 16 December 2026, 1:44 am)
   skill: 'total',           // Skills: the skills in force in the member's projects, what Genie AI answers by (Shervin, 16 December 2026, 1:44 am)
@@ -107,6 +108,7 @@ const MEANS = {
   customagents: () => Sx('SayAgentsYouMade', "Agents you made"),
   contexthub: () => Sx('SayPostsYourAIsAreToldBeyondEachPostSwitchedOn7u3w', "Posts your AIs are told beyond each post, switched on"),
   duplicatecontacts: () => Sx('SayGroupsOfUsersThatShareAnEmailAddressOrAPhone29tr', "Groups of users that share an email address or a phone number, still to look over"),
+  domains: () => Sx('SayYourOwnDomainsLiveOrOnTheirWay8f1q', "Your own domains, live or on their way"),
   supplyorders: () => Sx('SaySupplyOrdersYouPlaced', "Supply orders you placed"),
   genieai: () => Sx('SayAnswersOfGenieAIsThatWaitForYou1lpc', "Answers of Genie AI's that wait for you"),
   skill: () => Sx('SaySkillsInForceInYourTeams', "Skills in force in your teams"),

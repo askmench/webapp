@@ -66,7 +66,7 @@ t('a note the site writes once is found by the index of names, never by reading 
   assert.deepStrictEqual(seen[0][1], [['#supplyorderform', '#other']]);
   assert.ok(seen[0][0].includes('bc.type IN (12273, 12274)') && seen[0][0].includes("lower(left(split_part(bc.value, E'\\n', 1), 130)) = ANY($1::text[])"), 'as the index chains_old_name is written');
   assert.deepStrictEqual([...await born.notesOf(async () => { throw new Error('asked for nothing'); }, [])], []);
-  for (const f of ['cleaning.js', 'cleantemplates.js', 'domainform.js', 'apps/3467947.js', 'apps/7703601.js']) assert.ok(!/lower\(substr\(split_part\(c\.value/.test(require('fs').readFileSync(require('path').join(__dirname, f), 'utf8')), f + ' reads every note to find one');
+  for (const f of ['cleaning.js', 'cleantemplates.js', 'apps/3467947.js', 'apps/7703601.js']) assert.ok(!/lower\(substr\(split_part\(c\.value/.test(require('fs').readFileSync(require('path').join(__dirname, f), 'utf8')), f + ' reads every note to find one');
 });
 
 chain.then(() => console.log('born: ' + passed + ' tests passed'));

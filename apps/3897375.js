@@ -1039,7 +1039,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
 
   // A comment: a reply to the task that carries the task's own limits, so a private task's comments are as private as it is
-  async function comment(site, me, body) {
+  async function comment(site, me, body, ours = false) {      // `ours`: the server's own code says it (settle): whom the task is open to is not asked of it
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!allowed('made', me.id, 200)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of tasks and comments in one hour. Try again a little later"));
     const words = pub.clean(String(body.text || '')).replace(/\s+$/, '');
@@ -1047,7 +1047,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (words.length > 8000) throw new Say(Sx('SayThatIsTooLongForOneComment8000CharactersAtMo8pki', "That is too long for one comment: 8,000 characters at most"));
     const [task] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.task), LIMITS, me.id]);
     if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That task no longer exists"));
-    if (!may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
+    if (!ours && !may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
     const t = await pub.types(q), answer = t.byId.get(REPLY);
     // a task that is not private has nothing to carry; on one that is, whoever reads the task reads its comments (readers.js)
     const text = [words, (answer && answer.prefix !== null ? answer.prefix + answer.sign : '+#') + task.hashtag, ...(await readers.of(task, me)).map(x => x.line)].join('\n');
@@ -1298,6 +1298,24 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
   if (pub.editWith) pub.editWith({ editors: adminOf, guard: guardEdit, own: ownWords });
 
+  // What a task waited for has happened (apps/7763693.js: a domain went live; checkout.js: a cleaning nobody needs any more): said in a
+  // comment, and its state set, by whoever saw it happen. For the server's own code alone: no request reaches it, so who may
+  // set a state is not asked here. Its steps are left as they stand.
+  async function settle(by, { task, state = '', text = '' }) {
+    const k = await ready(), [post] = await q(`SELECT p.id, p.hashtag FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(task)]);
+    if (!post) return false;
+    const site = { id: N(by.site) || by.id }, me = { ...by, admin: true };
+    if (text) await comment(site, me, { task: post.hashtag, text }, true);
+    if (!state || !k.state[state]) return true;
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+      for (const l of await run(`SELECT id FROM mench.links WHERE post_in = $1 AND post_out = $1 AND type = ANY($2::bigint[]) AND user_out IS NULL ORDER BY id`, [post.id, k.stateIds])) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]);
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_in => $4, p_post_out => $4)`, [site.id, me.id, k.state[state], post.id]);
+      await client.query('COMMIT'); return true;
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+
   // Put away, and back (Shervin, 8 December): a task archived leaves TODO and DONE for a list of its own, Archived. It is
   // a link of the type @ArchivedTasks, written as a state is (from the member, at the task, in the task); taken back, voided.
   // The people it is given to archive it, and its creator.
@@ -1429,6 +1447,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
 
-  return { Refuse, STATES, list, mineOpen, naming, mapped, one, setState, answer, create, comment, newWorkspace, member, ownsWorkspace, edit, assign, adminOf: (me, post) => adminOf(q, me, post), addTime, removeTime, archive, duplicate, workspaceDo };
+  return { Refuse, STATES, list, mineOpen, naming, mapped, one, setState, answer, create, comment, newWorkspace, member, ownsWorkspace, edit, assign, settle, adminOf: (me, post) => adminOf(q, me, post), addTime, removeTime, archive, duplicate, workspaceDo };
 };
 module.exports.asSent = asSent;

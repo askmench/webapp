@@ -43,6 +43,10 @@
 //   POST /v1/services/{id}/rollback                    { deployId } → 201 the deploy
 //   POST /v1/services/{id}/restart                     → 200            POST .../suspend and .../resume → 202
 //   GET  /v1/services/{id}/env-vars                    [{ envVar: { key, value }, cursor }]: only `key` is kept
+//   GET  /v1/services/{id}/custom-domains              [{ customDomain: { id, name, domainType: apex | subdomain, redirectForName,
+//                                                         verificationStatus: verified | unverified, createdAt }, cursor }]
+//   POST /v1/services/{id}/custom-domains              { name } → 201 the domains it made: a root domain brings its www
+//   POST .../custom-domains/{name}/verify              → 202            DELETE .../custom-domains/{name} → 204
 //   GET  /v1/logs?ownerId=&resource=&startTime=&endTime=&direction=backward&limit=&type=&text=&level=
 //                                                      { hasMore, logs: [{ id, timestamp, message, labels: [{ name, value }] }] }
 'use strict';
@@ -90,6 +94,11 @@ function line(l) {
   const req = label('type') === 'request' ? [label('method'), label('path').split('?')[0], label('statusCode')].filter(Boolean).join(' ') + ' ' : '';
   // eslint-disable-next-line no-control-regex
   return { at: when(l.timestamp) || '', type: label('type'), level: label('level'), says: (req + l.message.replace(HIDES, '').replace(/\u001b(?:\[[0-9;?]*[A-Za-z]|[()][A-Za-z0-9])/g, '')).replace(/\s+/g, ' ').trim().slice(0, 500) };
+}
+// A domain a service answers for: its name, whether Render has seen its DNS lead here, and the name it only sends on to.
+function domain(d) {
+  if (!d || typeof d !== 'object' || !text(d.name)) return null;
+  return { id: text(d.id) || '', name: String(d.name).trim().toLowerCase(), root: d.domainType === 'apex', verified: d.verificationStatus === 'verified', goesTo: text(d.redirectForName) || '', created: when(d.createdAt) || '' };
 }
 const DONE = new Set(['live', 'deactivated', 'build_failed', 'update_failed', 'canceled', 'pre_deploy_failed']);      // a deploy that is over, however it ended
 
@@ -167,8 +176,17 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
       const r = await call('GET', '/logs?' + p.toString());
       return { lines: (r && Array.isArray(r.logs) ? r.logs : []).map(line).filter(Boolean), more: !!(r && r.hasMore) };
     }
+    // The domains a service answers for (Shervin, 22 December 2026, 1:30 pm: "add the domain through my Render connection"; asked by
+    // apps/7763693.js, Domains). Adding a root domain also adds its www, which Render sends on to the root. Nothing here costs
+    // anything by itself; Render bills a domain past the ones its plan holds, so what asks this decides how many there may be.
+    const names = id => '/services/' + enc(id) + '/custom-domains';
+    const domains = id => pages(names(id), {}, r => domain(r.customDomain), 1000);
+    const addDomain = async (id, name) => { const r = await call('POST', names(id), { name: String(name) }); return (Array.isArray(r) ? r : [r]).map(x => domain(x && x.customDomain ? x.customDomain : x)).filter(Boolean); };
+    const oneDomain = async (id, name) => { try { const r = await call('GET', names(id) + '/' + enc(name)); return domain(r && r.customDomain ? r.customDomain : r); } catch (e) { if (e.kind === 'missing' || e.status === 404) return null; throw e; } };
+    const checkDomain = async (id, name) => { await call('POST', names(id) + '/' + enc(name) + '/verify'); return oneDomain(id, name); };      // looks at its DNS again, and asks for its certificate
+    const dropDomain = async (id, name) => { try { await call('DELETE', names(id) + '/' + enc(name)); return true; } catch (e) { if (e.kind === 'missing' || e.status === 404) return false; throw e; } };
     const change = async (path, body) => { const r = await call('POST', path, body); kept = null; return r; };
-    return { owners, services, one, deploys, envNames, logs,
+    return { owners, services, one, deploys, envNames, logs, domains, addDomain, oneDomain, checkDomain, dropDomain,
       deploy: (id, what) => change('/services/' + enc(id) + '/deploys', what || {}),
       cancel: (id, dep) => change('/services/' + enc(id) + '/deploys/' + enc(dep) + '/cancel'),
       rollback: (id, dep) => change('/services/' + enc(id) + '/rollback', { deployId: String(dep) }),
@@ -247,3 +265,4 @@ module.exports.service = service;
 module.exports.deploy = deploy;
 module.exports.line = line;
 module.exports.repoOf = repoOf;
+module.exports.domain = domain;

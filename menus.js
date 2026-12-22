@@ -156,7 +156,7 @@ const GROUPS = [
   ['Payroll', own(7687070)], ['Task Mapper', own(7691979)], ['Licenses', own(7676676)], ['Genie Billing', own(5733853)], ['Genie AI', own(7704294)],
   ['All Models', own(3895802)], ['AI Settings', own(3895805)], ['Context', own(7694814)], ['Connectors', own(3900164)], ['Credentials', own(5840354)],
   ['My Data', own(7663199)], ['Forms', own(6016312)], ['Agreements', own(7660434)], ['Share Results', own(7694844)], ['Duplicate Contacts', own(7704966)],
-  ['About', own(3895523)], ['History', own(3445693)], ['Mench for Chrome', own(7722704)], ['Background View', own(6172865)], ['Loops', ['LoopViewKinds']],
+  ['About', own(3895523)], ['History', own(3445693)], ['Mench for Chrome', own(7722704)], ['Domains', own(7763693)], ['Background View', own(6172865)], ['Loops', ['LoopViewKinds']],
   ['Apps', [
     M('AppStoreGroups', 'App Store groups', 'far fa-layer-group',
       'The groups the apps of the App Store stand in, by how far each one is.', [

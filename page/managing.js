@@ -13,7 +13,7 @@
     does === 'sortFollowers' ? !!c.user && !!c.sortable                            // the server says so on the profile: 2 to 34 follow it, and this member may
     : does === 'massEditor' ? !!ME.admin && (!!c.user || !!c.post) && !!c.page        // on the page of a user or a post, whose lists can then be picked from
     : 
-    does === 'editUser' ? !!c.user && (!!ME.admin || !!c.own) && !(c.own && c.page)       // on a member's own profile the Edit Profile button does this, so the dropdown leaves it out
+    does === 'editUser' ? !!c.user && (!!ME.admin || !!c.own || !!c.runs) && !(c.own && c.page)       // on a member's own profile the Edit Profile button does this, so the dropdown leaves it out; `runs`: a team or a site they made
     : does === 'duplicate' ? (c.post ? !!ME.admin || !!c.mine : !!c.user && !!ME.admin)        // a copy to change before it is saved: of a post, whoever may read its source; of a user, whoever may make one
     : does === 'removeUser' ? !!c.user && !c.own && (!!ME.admin || !!c.made)      // an administrator; or whoever made it (a photo they sent), which the server checks again
     : does === 'editPost' || does === 'removePost' || does === 'treeMap' ? !!c.post && (!!ME.admin || !!c.mine)

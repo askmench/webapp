@@ -276,18 +276,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     return { hashtag: tag, listing: l.title, day: x.b.out, was, title, steps: steps.length, start: x.start.slice(11) };
   }
   // a task Cancelled as the member the sync runs for (its creator), as Tasks writes a state: the one before taken back
-  async function cancel(site, me, task) {
-    const k = await idsOf(q, ['Cancelled', 'Pending', 'Working', 'Finished']), ids = ['pending', 'working', 'finished', 'cancelled'].map(h => N(k[h])).filter(Boolean);
-    const [p] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [task.hashtag]);
-    if (!p || !N(k.cancelled)) return;
-    const client = await pool.connect(), run = async (t, a) => (await client.query(t, a)).rows;
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-      for (const h of await run(`SELECT id FROM mench.links WHERE post_in = $1 AND post_out = $1 AND type = ANY($2::bigint[]) AND user_out IS NULL ORDER BY id`, [N(p.id), ids])) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(h.id)]);
-      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $5)`, [site.id, me.id, N(k.cancelled), me.id, N(p.id)]);
-      await client.query('COMMIT');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
-  }
+  const cancel = (site, me, task) => tasks.settle({ ...me, site: site.id }, { task: task.hashtag, state: 'Cancelled' });
   // what a run says, in a line for the loop's view
   const said = r => (r.dry ? 'would have: ' : '') + r.created.length + ' created, ' + r.retimed.length + ' retimed, ' + (r.retitled && r.retitled.length ? r.retitled.length + ' named again, ' : '') + (r.adopted && r.adopted.length ? r.adopted.length + ' taken over, ' : '') + r.cancelled.length + ' cancelled, ' + r.kept + ' already right, of ' + r.checkouts + (r.checkouts === 1 ? ' checkout' : ' checkouts') + ' from ' + r.from + ' to ' + r.to + ' at ' + r.listings + (r.listings === 1 ? ' listing' : ' listings') + ' with a template'
     + (r.already.length ? '; ' + r.already.length + ' already had a task in their group' : '') + (r.past ? '; ' + r.past + ' already past' : '')

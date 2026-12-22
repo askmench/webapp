@@ -50,7 +50,8 @@ const JOBS = [
   ['JobHomePages', 'Warm Home Pages', 'far fa-house', 'Every few seconds each server makes again the home pages read in the last hour whose content changed, so the next visitor is answered at once.'],
   ['JobServerStart', 'Start the Server', 'far fa-power-off', 'Each time a server starts: which code it runs and how long its start took. A new server starts with every change to the code; one that starts again and again on the same code is stopping by itself.'],
   // Shervin, 16 December 2026, 12:16 pm: "Ask again after deploy. An AI answer cut off by a restart is asked once more by the next server" (it is listed last, so the jobs before it keep their places)
-  ['JobAnswersAgain', 'Ask Cut-Off Answers Again', 'far fa-rotate-right', 'Twice a minute the server looks for an AI answer that a restart cut off, and asks it once more, with its member\'s own key. An answer that is cut off a second time is not asked a third time: it is noted at its post as not answered.']];
+  ['JobAnswersAgain', 'Ask Cut-Off Answers Again', 'far fa-rotate-right', 'Twice a minute the server looks for an AI answer that a restart cut off, and asks it once more, with its member\'s own key. An answer that is cut off a second time is not asked a third time: it is noted at its post as not answered.'],
+  ['JobDomains', 'Look for New Domains', 'far fa-globe', 'Every minute the server looks at the DNS of each domain that is on its way to Mench, takes it as far as it goes, and tells its owner the moment it is live.']];
 // What registry.model() takes: the app, the list of its jobs, the two hidden types and the three buttons. Written once, as @Shervin.
 function spec() {
   return { users: [
