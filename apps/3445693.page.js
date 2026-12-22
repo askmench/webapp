@@ -10,7 +10,7 @@
      types out (@ExcludesAny) and the list of types that can be left out in one press (@HiddenTransaction). */
   const LG_KEYS = ['kind', 'type', 'not', 'site', 'app', 'by', 'up', 'down', 'left', 'right', 'user', 'post', 'from', 'to', 'state', 'q', 'order', 'at'];
   const LG_AT = ['app', 'by', 'up', 'down', 'user'], LG_TAG = ['left', 'right', 'post'];     // the filters that name a user, and the ones that name a post
-  const LG_ORDERS = [['new', 'id', 'newest first'], ['old', 'id', 'oldest first'], ['late', 'time', 'latest first'], ['early', 'time', 'earliest first'], ['long', 'value', 'longest first']];
+  const LG_BY = { new: 'id', old: 'id', late: 'time', early: 'time', long: 'value' };      // the field each order goes by; the orders themselves are the ledger's (@LedgerOrders, menus.js)
   const lg = { open: false, rows: new Map(), users: {}, posts: {}, types: {}, fields: [], nodes: [], kinds: [], sites: [], lists: [], out: [], tip: 0, pulse: '', order: 'new', again: '', seq: 0 };
   const lgParams = () => { const sp = new URLSearchParams(location.search), p = {}; for (const k of LG_KEYS) { const v = (sp.get(k) || '').trim(); if (v) p[k] = v; } return p; };
   const lgHref = p => { const s = new URLSearchParams(p).toString(); return urlOf('ledger') + (s ? '?' + s : ''); };
@@ -84,7 +84,7 @@
     const user = x => lgUser(x) + ((lg.users[x] || [])[1] ? ' <span class="dim">' + esc(lg.users[x][1]) + '</span>' : '') + stored('@', x), post = x => lgPost(x) + stored('#', x);
     const show = {
       id: () => '<b>' + r.id + '</b>' + (alone ? '' : ' <a class="btn line small" href="' + urlOf('ledger') + '/' + r.id + '">' + Hx('SayOpenOnItsOwn', "Open on its own") + '</a>'),
-      voids: () => [r.voids === null ? '' : 'Voids ' + lgChain(r.voids) + ' <span class="dim">which it ' + (r.is === 'void' ? 'removes' : 'replaces') + '</span>', r.voidedBy === null ? '' : 'Voided by ' + lgChain(r.voidedBy)].filter(Boolean).join('<br>'),
+      voids: () => [r.voids === null ? '' : Hx('SayVoids0du4', "Voids {}", lgChain(r.voids)) + ' <span class="dim">' + (r.is === 'void' ? Hx('SayWhichItRemoves2eia', "which it removes") : Hx('SayWhichItReplaces4a8o', "which it replaces")) + '</span>', r.voidedBy === null ? '' : Hx('SayVoidedBy1a00', "Voided by {}", lgChain(r.voidedBy))].filter(Boolean).join('<br>'),
       time: () => esc(when.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })) + ' <code class="dim" title="' + Hx('SayTheTimeOnTheChainInUTCToTheMicrosecond9dtr', "The time on the chain, in UTC, to the microsecond") + '">' + esc(utc) + '</code>',
       type: () => via({ name: t.name || '', mark: t.mark }) + stored('@', r.type) + (DIR[t.kind] ? ' <span class="dim">' + DIR[t.kind] + '</span>' : ''),
       site: () => user(r.site), by: () => user(r.by),
@@ -121,7 +121,7 @@
   document.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details.chain') && d.open) chainOpened(d); }, true);
 
   // The numbers at the top, each under the name the ledger gives what it counts, and the line under them.
-  const since = t => { const a = ago(t); return a === 'now' ? 'just now' : a ? a + ' ago' : ''; };          // nothing is said of a time this clock has not reached
+  const since = t => { const a = ago(t); return a === 'now' ? Tx('SayJustNow7at0', "just now") : a ? Tx('SayAgo072k', "{} ago", a) : ''; };          // nothing is said of a time this clock has not reached
   const lgLast = l => !l.last ? Tx('SayNoChainHasBeenWrittenYet4c3y', "No chain has been written yet.") : Hx('SayTheLatestIsChain8qkl', "The latest is chain {}.", '<code>' + esc(l.last.id) + '</code>' + (since(l.last.time) ? Hx('SayWritten4v6e', ", written {}", since(l.last.time)) : ''));
   function lgSummary(l) {
     const tile = (key, handle) => '<a href="/@' + esc(H(handle)) + '"' + ((word(handle) || {}).about ? ' title="' + esc(word(handle).about) + '"' : '') + '><b data-n="' + key + '">' + n(l[key]) + '</b>' + esc(W(handle)) + '</a>';
@@ -153,8 +153,8 @@
     // the control each field is narrowed with; a field without one (a number, a hash) is not offered
     const control = {
       id: f => [[f.name, '<input class="field" name="chain" inputmode="numeric" placeholder="' + Hx('SayItsNumber4hn3', "its number") + '" autocomplete="off">']],
-      voids: f => [[f.name, pick('state', opt('', Tx('SayAny', "Any"), p.state) + opt('live', Tx('SayNoItStillStands4avo', "No: it still stands"), p.state) + opt('voided', Tx('SayYesALaterChainVoidedIt4u5r', "Yes: a later chain voided it"), p.state))]],
-      time: f => [[f.name + ', from', date('from')], [f.name + ', to', date('to')]],
+      voids: f => [[f.name, pick('state', menuOpts('LedgerStanding', p.state || ''))]],
+      time: f => [[Tx('SayFrom3k5z', "{}, from", f.name), date('from')], [Tx('SayTo80kk', "{}, to", f.name), date('to')]],
       type: f => [[f.name, pick('type', opt('', Tx('SayAny', "Any")) + lg.nodes.map(x => opt(x.id, x.name, p.type)).join('') + lg.kinds.map(k => '<optgroup label="' + esc(k.name) + '">' + k.types.map(t => opt(t.id, (t.mark ? t.mark + '  ' : '') + t.name, p.type)).join('') + '</optgroup>').join(''))],
         // one more type to leave out each time one is chosen here; what is left out shows below, and comes back one at a time
         [f.name + ', ' + W('ExcludesAny'), pick('out', opt('', Tx('SayNone', "None")) + lg.lists.map(l => opt(l.id, l.name)).join('') + lg.nodes.map(x => opt(x.id, x.name)).join('') + lg.kinds.map(k => '<optgroup label="' + esc(k.name) + '">' + k.types.map(t => opt(t.id, (t.mark ? t.mark + '  ' : '') + t.name)).join('') + '</optgroup>').join(''))]],
@@ -162,12 +162,12 @@
       app: f => [[f.name, text('app', Tx('SayHandleOfAnAppOr0ForNone2yo2', "@handle of an app, or 0 for none"), 'lgusers')]],
       by: f => [[f.name, text('by', '@handle', 'lgusers')]], ui: f => [[f.name, text('up', '@handle', 'lgusers')]], uo: f => [[f.name, text('down', '@handle', 'lgusers')]],
       pi: f => [[f.name, text('left', '#hashtag', 'lgposts')]], po: f => [[f.name, text('right', '#hashtag', 'lgposts')]],
-      value: f => [[f.name, text('q', 'words in it, three letters or more')]] };
+      value: f => [[f.name, text('q', Tx('SayWordsInItThreeLettersOrMore12x0', "words in it, three letters or more"))]] };
     const panel = lg.fields.flatMap(f => control[f.key] ? control[f.key](f).map(([label, html]) => '<label' + (f.about ? ' title="' + esc(f.about) + '"' : '') + '><span>' + coverIcon(f.cover) + ' ' + esc(label) + '</span>' + html + '</label>') : []).join('');
     return '<form class="lgf" data-lgf>'
       + '<div class="chips">' + chip({ name: Tx('SayAll', "All") }, drop('kind', 'type'), !p.kind && !p.type) + [...lg.nodes.filter(x => x.key !== 'void'), ...lg.kinds].map(x => chip(x, { ...drop('type'), kind: x.key }, p.kind === x.key)).join('') + whole + '</div>'
       + '<div class="lgbar"><button type="button" class="btn line small" data-lgopen aria-expanded="' + lg.open + '" aria-controls="lgpanel">' + pic('FilterBy') + esc(W('FilterBy')) + (on.length ? ' <b class="cnt">' + on.length + '</b>' : '') + '</button>'
-      + '<label class="ord"><span>' + pic('SortBy') + esc(W('SortBy')) + '</span>' + pick('order', LG_ORDERS.map(([v, key, way]) => opt(v, lgName(key) + ', ' + way, p.order || 'new')).join('')) + '</label></div>'
+      + '<label class="ord"><span>' + pic('SortBy') + esc(W('SortBy')) + '</span>' + pick('order', menuChoices('LedgerOrders').map(e => opt(e.key, lgName(LG_BY[e.key]) + ', ' + e.name, p.order || 'new')).join('')) + '</label></div>'
       + '<div class="lgpanel" id="lgpanel"' + (lg.open ? '' : ' hidden') + '>' + panel
       + '<datalist id="lgusers"></datalist><datalist id="lgposts"></datalist>'
       + '<div class="row"><button class="btn small">' + esc(W('Search')) + '</button>' + (on.length || p.kind || p.not ? '<a class="btn line small" data-keep href="' + urlOf('ledger') + '">' + Hx('SayClearAll', "Clear all") + '</a>' : '') + '</div></div>'

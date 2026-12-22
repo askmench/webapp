@@ -15,7 +15,7 @@
     const d = document.createElement('dialog'); d.className = 'dlg wr vdlg'; d.setAttribute('aria-label', Tx('SayAddACredential', "Add a credential"));
     const f = (k, label, type) => '<label class="vf"><span>' + label + '</span>' + (type === 'area' ? '<textarea class="field" name="' + k + '" rows="3"></textarea>' : '<input class="field" name="' + k + '" type="' + (type || 'text') + '" autocomplete="off" spellcheck="false">') + '</label>';
     d.innerHTML = '<form method="dialog" class="sortform"><div class="dhead"><b>' + Hx('SayAddACredential', "Add a credential") + '</b><button type="button" class="tdots" data-vclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
-      + f('title', Hx('SayName', "Name")) + f('url', Hx('SaySiteOrAddress', "Site or address")) + f('username', Hx('SayUserNameOrEmail', "User name or email")) + f('password', Hx('SayPassword', "Password"), 'password') + f('notes', Hx('SayNotes', "Notes"), 'area')
+      + menuPairs('CredentialFields').map(([k, name]) => f(k, name, k === 'password' ? 'password' : k === 'notes' ? 'area' : undefined)).join('')
       + '<p class="err" data-msg role="status"></p><div class="dfoot"><span></span><span><button type="button" class="btn line" data-vclose>' + Hx('SayCancel', "Cancel") + '</button> <button type="button" class="btn" data-vsave>' + Hx('SayKeepItInMyVault', "Keep it in my vault") + '</button></span></div></form>';
     document.body.appendChild(d); d.showModal(); d.addEventListener('close', () => d.remove());
     d.addEventListener('click', async e => { if (e.target.closest('[data-vclose]')) return d.close();
@@ -43,7 +43,7 @@
         if (!r || !r.ok) return say((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
         const c = r.columns, col = (k, label) => '<li><b>' + label + '</b> ' + (c[k] ? (r.headed ? esc(c[k]) : Hx('SayColumn3id9', "column {}", esc(c[k]))) : '<span class="dim">' + Hx('SayNone9j2t', "none") + '</span>') + '</li>';
         d.querySelector('[data-vfound]').innerHTML = '<p><b>' + Hx('SayCredentialsFound30ho', "Credentials found: {}", n(r.found)) + '</b>' + (r.noPassword ? ' <span class="dim">' + Hx('SayOfThemWithoutAPassword49t2', "{} of them without a password", n(r.noPassword)) + '</span>' : '') + '</p>'
-          + '<ul class="vcols">' + col('title', Hx('SayName', "Name")) + col('url', Hx('SaySite', "Site")) + col('username', Hx('SayUserName', "User name")) + col('password', Hx('SayPassword', "Password")) + col('notes', Hx('SayNotes', "Notes")) + '</ul>'
+          + '<ul class="vcols">' + menuPairs('CredentialColumns').map(([k, name]) => col(k, name)).join('') + '</ul>'
           + '<p class="dim">' + Hx('SayTheFirstFew6n84', "The first few:") + ' ' + r.sample.map(s => esc(s.title) + (s.username ? ' (' + esc(s.username) + ')' : '')).join(', ') + '</p>';
         keep.hidden = false; return; }
       if (e.target.closest('[data-vkeep]')) { e.preventDefault(); const b = e.target.closest('[data-vkeep]'); b.disabled = true;

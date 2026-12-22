@@ -38,7 +38,7 @@
       else if (named) stale = true;
       if (!stale || pressed || window.getSelection().toString() || (fx.box && fx.box.open)) return;     // nothing new, or someone is busy, or the page is out of sight under a walk: the next beat tries again
       const [name, arg] = route(), mine = turn;
-      const [site, me, legend] = await Promise.all([ask('/site.json'), ask('/api/me'), named || p.l === undefined ? ask('/api/legend') : null]);      // (a server that says no mark is asked as before)
+      const [site, me, legend] = await Promise.all([ask('/site.json'), ask('/api/me'), named || p.l === undefined ? ask('/api/legend?menus=1') : null]);      // (a server that says no mark is asked as before)
       if (mine !== turn) return;
       let frame = false, renamed = false;
       if (legend && JSON.stringify(legend) !== JSON.stringify(LEDGER)) { LEDGER = legend; frame = renamed = true; }      // something the page names was renamed on the ledger

@@ -84,7 +84,7 @@
         el.className = 'nd ' + (post ? 'npost ' : 'nsite ') + w.role + (w.leaf ? ' leaf' : ''); el.removeAttribute('aria-hidden');
         el.style.setProperty('--i', w.i || 0);
         el.tabIndex = w.role === 'far' ? -1 : 0;
-        el.setAttribute('aria-label', w.role === 'here' ? title + (post ? '. Open this post' : '') : w.role === 'past' ? 'Back to ' + title : title);
+        el.setAttribute('aria-label', w.role === 'here' ? (post ? Tx('SayOpenThisNote1hjt', "{}. Open this note", title) : title) : w.role === 'past' ? Tx('SayBackTo1isk', "Back to {}", title) : title);
         if (w.role === 'here') el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
       }
       // the order in the page is the order on the screen, so the Tab key walks it as the eye does: back, here, the choices from the top

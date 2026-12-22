@@ -189,8 +189,8 @@
       const F = B && B.features && B.features.list && (B.features.features || []).length ? B.features : null;
       const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
       const featBy = x => '<select class="field aifby" data-aifby="' + esc(x.handle) + '" data-was="' + esc(x.to) + '" aria-label="' + Hx('SayWhoDoesIt3wd8', "Who does it: {}", esc(x.name)) + '"' + (x.on ? '' : ' disabled') + '>'
-          + '<option value=""' + (x.to ? '' : ' selected') + '>' + (x.byDefault ? Hx('SayYourDefaultAI1pzw', "Your default AI: {}", esc(x.byDefault.name)) : Hx('SayChosenForEachPost', "Chosen for each post")) + '</option>'
-          + F.choices.map(c => '<optgroup label="' + esc(c.app.name) + '"><option value="' + esc(c.app.handle) + '"' + (same(x.to, c.app.handle) ? ' selected' : '') + '>' + Hx('SayWhicheverModelItAnswersWith3zvd', "{}, whichever model it answers with", esc(c.app.name)) + '</option>'
+          + '<option value=""' + (x.to ? '' : ' selected') + '>' + esc(x.byDefault ? menuSay('AIDoneBy', 'default', x.byDefault.name) : menuSay('AIDoneBy', 'each')) + '</option>'
+          + F.choices.map(c => '<optgroup label="' + esc(c.app.name) + '"><option value="' + esc(c.app.handle) + '"' + (same(x.to, c.app.handle) ? ' selected' : '') + '>' + esc(menuSay('AIDoneBy', 'any', c.app.name)) + '</option>'
             + c.versions.map(v => '<option value="' + esc(v.handle) + '"' + (same(x.to, v.handle) ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('') + '</optgroup>').join('') + '</select>';
       const featRow = x => '<div class="aif"><label class="aifon"><input type="checkbox" data-aifeat="' + esc(x.handle) + '" data-was="' + (x.on ? '1' : '') + '"' + (x.on ? ' checked' : '') + (F.connected ? '' : ' disabled') + '>'
           + '<span data-glance="@' + esc(x.handle) + '">' + coverIcon(x.cover, 'wand-magic-sparkles') + '<b>' + esc(x.name) + '</b></span></label>'
@@ -200,8 +200,8 @@
       const D = F && F.default && F.connected ? F.default : null;
       const dfltRow = !D ? '' : '<div class="aif aidf" id="defaultai"><span class="aifon"><span data-glance="@' + esc(D.handle) + '">' + coverIcon(D.cover, 'star') + '<b>' + esc(D.name) + '</b></span></span>'
           + '<select class="field aifby" data-aidflt="' + esc(D.handle) + '" data-was="' + esc(D.to) + '" aria-label="' + esc(D.name) + '">'
-          + '<option value=""' + (D.to ? '' : ' selected') + '>' + (D.now && D.now.first ? Hx('SayTheAIAppYouConnectedFirst70pz', "The AI app you connected first: {}", esc(D.now.name)) : Hx('SayTheAIAppYouConnectedFirst3r9i', "The AI app you connected first")) + '</option>'
-          + F.choices.map(c => '<optgroup label="' + esc(c.app.name) + '"><option value="' + esc(c.app.handle) + '"' + (same(D.to, c.app.handle) ? ' selected' : '') + '>' + Hx('SayWhicheverModelItAnswersWith3zvd', "{}, whichever model it answers with", esc(c.app.name)) + '</option>'
+          + '<option value=""' + (D.to ? '' : ' selected') + '>' + esc(D.now && D.now.first ? menuSay('AIDoneBy', 'firstof', D.now.name) : menuSay('AIDoneBy', 'first')) + '</option>'
+          + F.choices.map(c => '<optgroup label="' + esc(c.app.name) + '"><option value="' + esc(c.app.handle) + '"' + (same(D.to, c.app.handle) ? ' selected' : '') + '>' + esc(menuSay('AIDoneBy', 'any', c.app.name)) + '</option>'
             + c.versions.map(v => '<option value="' + esc(v.handle) + '"' + (same(D.to, v.handle) ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('') + '</optgroup>').join('') + '</select>'
           + (D.about ? '<p class="aifsay dim">' + esc(D.about) + '</p>' : '') + '</div>';
       const featPart = !F ? '' : '<section class="uhar aiset aifeat" id="aifeatures"><h2 class="sec"><span data-glance="@' + esc(F.list.handle) + '">' + coverIcon(F.list.cover, 'wand-magic-sparkles') + ' ' + esc(F.list.name) + '</span></h2>'
@@ -220,10 +220,9 @@
         .map(c => '<span class="um" title="' + esc(c.currency.name) + '">' + (c.currency.cover && r.currencies.length > 1 ? esc(c.currency.cover) + ' ' : '') + cash(x.cost[c.cost] || 0) + '</span>').join('')
         + (x.answers > x.priced ? '<small title="' + Hx('SayAnswersByVersionsTheLedgerHasNoPriceFor', "Answers by versions the ledger has no price for") + '">' + Hx('SayUnpriced6ib2', "+{} unpriced", (n(x.answers - x.priced))) + '</small>' : '');
       const media = t.images > 0 || t.seconds > 0;      // the columns for pictures and video show once an answer has made one
-      const cells = x => '<td>' + n(x.answers) + '</td><td>' + n(x.input) + (x.cached ? '<small title="' + esc(W('CachedInputTokens')) + '">' + Hx('SayCached1njm', "{} cached", num(x.cached)) + '</small>' : '') + '</td><td>' + n(x.output) + '</td>' + (media ? '<td>' + n(x.images || 0) + '</td><td>' + secs(x.seconds || 0) + '</td>' : '') + '<td>' + money(x) + '</td>';
-      const costName = r.currencies.length === 1 ? r.currencies[0].name : Tx('SayCost', "Cost");
-      const head = first => '<thead><tr><th scope="col">' + first + '</th><th scope="col">' + Hx('SayAnswers', "Answers") + '</th><th scope="col">' + esc(W('InputTokens')) + '</th><th scope="col">' + esc(W('OutputTokens')) + '</th>'
-        + (media ? '<th scope="col">' + esc(W('ImagesMade')) + '</th><th scope="col">' + esc(W('VideoSeconds')) + '</th>' : '') + '<th scope="col">' + esc(costName) + '</th></tr></thead>';
+      const cells = x => menuCells('AIUsageColumns', { answers: '<td>' + n(x.answers) + '</td>', input: '<td>' + n(x.input) + (x.cached ? '<small title="' + esc(W('CachedInputTokens')) + '">' + Hx('SayCached1njm', "{} cached", num(x.cached)) + '</small>' : '') + '</td>', output: '<td>' + n(x.output) + '</td>', images: media ? '<td>' + n(x.images || 0) + '</td>' : '', seconds: media ? '<td>' + secs(x.seconds || 0) + '</td>' : '', cost: '<td>' + money(x) + '</td>' });
+      // the columns are the ledger's (@AIUsageColumns, menus.js); the cost says its currency where there is only one
+      const head = first => '<thead><tr><th scope="col">' + first + '</th>' + menuChoices('AIUsageColumns').filter(e => media || (e.key !== 'images' && e.key !== 'seconds')).map(e => '<th scope="col">' + esc(e.key === 'cost' && r.currencies.length === 1 ? r.currencies[0].name : e.name) + '</th>').join('') + '</tr></thead>';
       const tile = (label, value) => '<div class="ut"><b>' + value + '</b><span>' + esc(label) + '</span></div>';
       /* Traces (Shervin, 10 December): how each model did over the stretch of time, each answer in it with what it says of
          itself, and the apps that were asked and did not answer. Every figure is read back from the ledger: a count or a
@@ -234,17 +233,17 @@
       // an owner), and, where somebody else asked with a key this member shares, by who asked. Read back from the answers' own lines.
       const splitRows = list => list.map(x => '<tr><th scope="row"><a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '">' + coverIcon(x.cover, 'user') + ' ' + esc(x.name) + '</a></th><td>' + n(x.answers) + '</td><td>'
         + ((r.currencies || []).filter(c => x.cost[c.cost] !== undefined).map(c => '<span class="um">' + cash(x.cost[c.cost] || 0) + '</span>').join('') || '<span class="dim">' + Hx('SayNoPrice5imx', "no price") + '</span>') + '</td></tr>').join('');
-      const splitTable = (title, first, list) => !list.length ? '' : '<h2 class="sec"><span>' + title + '</span></h2><div class="utw"><table class="utab usplit"><thead><tr><th scope="col">' + first + '</th><th scope="col">' + Hx('SayAnswers', "Answers") + '</th><th scope="col">' + Hx('SayCost', "Cost") + '</th></tr></thead><tbody>' + splitRows(list) + '</tbody></table></div>';
-      const splits = splitTable(esc(W('AIBilledTo')), Hx('SayWhoItWasFor', "Who it was for"), SP.billed) + splitTable(Hx('SayAskedWithAKeyYouShare', "Asked with a key you share"), Hx('SayWhoAsked', "Who asked"), SP.askers);
+      const splitTable = (title, first, list) => !list.length ? '' : '<h2 class="sec"><span>' + title + '</span></h2><div class="utw"><table class="utab usplit"><thead><tr><th scope="col">' + esc(menuSay('AIUsageSplitColumns', first)) + '</th><th scope="col">' + esc(menuSay('AIUsageSplitColumns', 'answers')) + '</th><th scope="col">' + esc(menuSay('AIUsageSplitColumns', 'cost')) + '</th></tr></thead><tbody>' + splitRows(list) + '</tbody></table></div>';
+      const splits = splitTable(esc(W('AIBilledTo')), 'who', SP.billed) + splitTable(Hx('SayAskedWithAKeyYouShare', "Asked with a key you share"), 'asked', SP.askers);
       const when = at => { const d = new Date(at); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
       const sec1 = x => (Math.round(Number(x || 0) * 10) / 10) + ' s';
       const allVersions = r.apps.flatMap(a => a.versions.map(v => ({ ...v, app: a.name })));
       const picks = v => (ST.picked.find(x => x.version === v.handle) || {}).n || 0, fails = v => ST.failed.filter(x => x.version && x.version === v.handle).reduce((t, x) => t + x.n, 0);
       const strangers = ST.failed.filter(x => !x.version || !allVersions.some(v => v.handle === x.version));      // a model that never answered has no row of its own above
-      const did = !allVersions.length && !strangers.length ? '' : '<h2 class="sec"><span>' + Hx('SayHowEachModelDid', "How each model did") + '</span></h2><div class="utw"><table class="utab udid"><thead><tr><th scope="col">' + Hx('SayModel', "Model") + '</th><th scope="col">' + Hx('SayAnswers', "Answers") + '</th><th scope="col">' + esc(W('BestAnswer')) + '</th><th scope="col">' + esc(W('AnswerSeconds')) + '</th><th scope="col">' + esc(W('FailedAnswer')) + '</th><th scope="col">' + Hx('SayCostAnAnswer', "Cost an answer") + '</th></tr></thead><tbody>'
-        + allVersions.map(v => '<tr><th scope="row">' + (v.handle ? '<a href="/@' + esc(v.handle) + '" data-glance="@' + esc(v.handle) + '">' + coverIcon(v.cover, 'robot') + ' ' + esc(v.name) + '</a>' : esc(v.name || '?')) + (v.app && !String(v.name || '').toLowerCase().startsWith(String(v.app).toLowerCase()) ? '<small>' + esc(v.app) + '</small>' : '') + '</th><td>' + n(v.answers) + '</td><td>' + (picks(v) ? n(picks(v)) : '<span class="dim">0</span>') + '</td><td>' + (v.timed ? sec1(v.took / v.timed) : '<span class="dim">' + Hx('SayNotTimed14h0', "not timed") + '</span>') + '</td><td>' + (fails(v) ? '<span class="ufail">' + n(fails(v)) + '</span>' : '<span class="dim">0</span>') + '</td><td>'
-          + (v.priced ? (r.currencies.length ? r.currencies : []).filter(c => v.cost[c.cost] !== undefined).map(c => '<span class="um">' + cash((v.cost[c.cost] || 0) / v.priced) + '</span>').join('') : '<span class="dim">' + Hx('SayNoPrice5imx', "no price") + '</span>') + '</td></tr>').join('')
-        + strangers.map(x => '<tr><th scope="row">' + (x.version ? '<a href="/@' + esc(x.version) + '" data-glance="@' + esc(x.version) + '">' + esc(x.name) + '</a>' : esc(x.name) + (x.appName ? ' <small>' + esc(x.appName) + '</small>' : '')) + '</th><td>0</td><td><span class="dim">0</span></td><td></td><td><span class="ufail">' + n(x.n) + '</span></td><td></td></tr>').join('')
+      const did = !allVersions.length && !strangers.length ? '' : '<h2 class="sec"><span>' + Hx('SayHowEachModelDid', "How each model did") + '</span></h2><div class="utw"><table class="utab udid"><thead><tr>' + menuHeads('AIUsageModelColumns') + '</tr></thead><tbody>'
+        + allVersions.map(v => '<tr>' + menuCells('AIUsageModelColumns', { model: '<th scope="row">' + (v.handle ? '<a href="/@' + esc(v.handle) + '" data-glance="@' + esc(v.handle) + '">' + coverIcon(v.cover, 'robot') + ' ' + esc(v.name) + '</a>' : esc(v.name || '?')) + (v.app && !String(v.name || '').toLowerCase().startsWith(String(v.app).toLowerCase()) ? '<small>' + esc(v.app) + '</small>' : '') + '</th>', answers: '<td>' + n(v.answers) + '</td>', best: '<td>' + (picks(v) ? n(picks(v)) : '<span class="dim">0</span>') + '</td>', seconds: '<td>' + (v.timed ? sec1(v.took / v.timed) : '<span class="dim">' + Hx('SayNotTimed14h0', "not timed") + '</span>') + '</td>', failed: '<td>' + (fails(v) ? '<span class="ufail">' + n(fails(v)) + '</span>' : '<span class="dim">0</span>') + '</td>',
+          cost: '<td>' + (v.priced ? (r.currencies.length ? r.currencies : []).filter(c => v.cost[c.cost] !== undefined).map(c => '<span class="um">' + cash((v.cost[c.cost] || 0) / v.priced) + '</span>').join('') : '<span class="dim">' + Hx('SayNoPrice5imx', "no price") + '</span>') + '</td>' }) + '</tr>').join('')
+        + strangers.map(x => '<tr>' + menuCells('AIUsageModelColumns', { model: '<th scope="row">' + (x.version ? '<a href="/@' + esc(x.version) + '" data-glance="@' + esc(x.version) + '">' + esc(x.name) + '</a>' : esc(x.name) + (x.appName ? ' <small>' + esc(x.appName) + '</small>' : '')) + '</th>', answers: '<td>0</td>', best: '<td><span class="dim">0</span></td>', seconds: '<td></td>', failed: '<td><span class="ufail">' + n(x.n) + '</span></td>', cost: '<td></td>' }) + '</tr>').join('')
         + '</tbody></table></div>';
       const why = a => [a.auto ? [W('Auto'), a.auto] : null, a.fell ? [W('AIFallback'), a.fell] : null, a.batch ? [(word('Batch') || {}).name || 'Batch', a.batch] : null, a.team ? [W('AITeam'), a.team] : null, a.flow ? [W('AIWorkflow'), a.flow] : null, a.over ? [W('AIBudgetSpent'), a.over] : null,
         ...Object.entries(a.told || {}).map(([k, v]) => [((B && B.told || []).find(t => t.kind === k) || {}).name || k, v])].filter(Boolean);
@@ -256,7 +255,7 @@
               + (a.asker ? '<span>' + Hx('SayAskedBy2dox', "asked by {}", '<a href="/@' + esc(a.asker.handle) + '" data-glance="@' + esc(a.asker.handle) + '">' + esc(a.asker.name) + '</a>') + '</span>' : '')
               + (a.billed || []).map(b => '<span>' + Hx('SayFor6xk3', "for {}", '<a href="/@' + esc(b.handle) + '" data-glance="@' + esc(b.handle) + '">' + esc(b.name) + '</a>') + '</span>').join('') + '</div>'
           + (why(a).length ? '<details class="utd"><summary>' + why(a).map(([k]) => '<span>' + esc(k) + '</span>').join('') + '</summary>' + why(a).map(([k, v]) => '<p class="utw1"><b>' + esc(k) + '</b> ' + esc(v) + '</p>').join('') + '</details>' : '') + '</li>').join('') + '</ul>';
-      const TROUBLE = { credit: Hx('SayOutOfCredit7esj', "out of credit"), busy: Hx('SayTakingNoMoreRequests5yt4', "taking no more requests"), key: Hx('SayItsKeyWasRefused1bsx', "its key was refused"), empty: Hx('SayAnEmptyAnswer7rg4', "an empty answer"), batch: Hx('SayItsBatchDidNotComeBack2z0y', "its batch did not come back"), error: Hx('SayAnError2pk5', "an error"), restart: Hx('SayTheServerRestartedBeforeItAnswered4c0y', "the server restarted before it answered"), again: Hx('SayTheServerRestartedBeforeItAnsweredItIsBeingA8dpf', "the server restarted before it answered: it is being asked again") };
+      const TROUBLE = Object.fromEntries(['credit', 'busy', 'key', 'empty', 'batch', 'error', 'restart', 'again'].map(k => [k, esc(menuSay('AIAnswerTroubles', k))]));
       TROUBLE.againloop = TROUBLE.again;      // the same, for an answer a loop asked for (ai.js, CUT)
       const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget' };      // stopped by a rule of the member's own: named as the ledger names the rule
       const lost = !TR.failed.length ? '' : '<h2 class="sec"><span>' + esc(W('FailedAnswer')) + '</span><small class="dim">' + n(TR.failed.length) + '</small></h2><ul class="utr">'
@@ -355,10 +354,10 @@
       // it sets the filter above to that group, so its connectors can be browsed. Within a group, the latest active first.
       const list = (mine = []) => { const rows = [...mine.map(c => ({ at: pmsAt$(c), html: pmsCard(c, r), bad: pmsBad(c), wait: !c.reads, group: cnGroupOf('p:' + (c.pms ? c.pms.handle : '')) })), ...(agSeen ? agentRows(agSeen).map(x => ({ ...x, group: aiG.handle })) : [])].sort((x, y) => (new Date(y.at || 0) - new Date(x.at || 0)));
         const wrong = rows.filter(x => x.bad), waits = rows.filter(x => !x.bad && x.wait), live = rows.filter(x => !x.bad && !x.wait);
-        return (wrong.length ? '<h2 class="sec cnxbadh" id="connectionerrors"><span>' + icon('circle-xmark') + Hx('SayConnectionErrors8wyc', "Connection Errors") + '</span><b>' + n(wrong.length) + '</b></h2><div class="pmscs cnx cnxbad">' + wrong.map(x => x.html).join('') + '</div>' : '')
+        return (wrong.length ? '<h2 class="sec cnxbadh" id="connectionerrors"><span>' + icon('circle-xmark') + esc(menuSay('ConnectionStages', 'errors')) + '</span><b>' + n(wrong.length) + '</b></h2><div class="pmscs cnx cnxbad">' + wrong.map(x => x.html).join('') + '</div>' : '')
           // the title, its number and the clock over the times are one line (Shervin, 11 December, 3:32 pm): the list has no line of column titles
-          + (waits.length ? '<h2 class="sec cnxh cnxwaith" id="initiating"><span>' + pic('ConnectorRequests', 'clock') + Hx('SayInitiating', "Initiating") + '<b>' + n(waits.length) + '</b></span></h2><div class="pmscs cnx cnxwait">' + waits.map(x => x.html).join('') + '</div>' : '')
-          + '<h2 class="sec cnxh" id="connections"><span>' + pic('PMSConnections', 'link') + Hx('SayLiveConnections6h2o', "Live Connections") + '<b>' + n(live.length) + '</b></span>' + pmsCfAllBtn(mine) + (live.length ? cnxClock() : '') + '</h2>'
+          + (waits.length ? '<h2 class="sec cnxh cnxwaith" id="initiating"><span>' + pic('ConnectorRequests', 'clock') + esc(menuSay('ConnectionStages', 'initiating')) + '<b>' + n(waits.length) + '</b></span></h2><div class="pmscs cnx cnxwait">' + waits.map(x => x.html).join('') + '</div>' : '')
+          + '<h2 class="sec cnxh" id="connections"><span>' + pic('PMSConnections', 'link') + esc(menuSay('ConnectionStages', 'live')) + '<b>' + n(live.length) + '</b></span>' + pmsCfAllBtn(mine) + (live.length ? cnxClock() : '') + '</h2>'
           + (live.length ? cnByGroup(live) : rows.length ? '' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayChooseAConnectorAboveToAddYourFirstConnectio29sx', "Choose a connector above to add your first connection.")))
           + (agSeen ? agentAddress(agSeen) : ''); };
       // a member who may not connect the other apps yet: AI Models, which every member connects, and their connections
@@ -413,7 +412,7 @@
       const [list, box, main] = await Promise.all([get('/api/messages'), get(inboxUrl()).catch(() => null), key ? threadOf(key) : Promise.resolve('')]);
       msgSide.at = at; msgSide.main = main || msgNone();
       ready = (was => () => { if (was) was(); msgSide.shown = msgSide.main; sideWatch(); })(ready);
-      return appHead('Messages', (box && (box.sources || []).some(x => x.lines === 'twilio') ? '<button type="button" class="btn small line" data-innewtext>' + pic('PMSNewThread', 'comment') + '<span>' + esc(W('PMSNewThread')) + '</span></button>' : '') + '<button type="button" class="btn small" data-chatnew>New message</button>')
+      return appHead('Messages', (box && (box.sources || []).some(x => x.lines === 'twilio') ? '<button type="button" class="btn small line" data-innewtext>' + pic('PMSNewThread', 'comment') + '<span>' + esc(W('PMSNewThread')) + '</span></button>' : '') + '<button type="button" class="btn small" data-chatnew>' + Hx('SayNewMessage', "New message") + '</button>')
         + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your conversations") + '">' + fold2Btn('messages') + chatList(list, at, box) + '</nav><section class="mmain">'
         + msgSide.main + '</section></div>';
     },
@@ -427,7 +426,7 @@
       // the groups are the ledger's (@AppStoreGroups, menus.js): each under its own name, with the first line of its description under it, in the order of the menu's followers
       const GROUP = menuChoices('AppStoreGroups').map(e => [e.key, esc(e.name), esc(e.about)]);
       appShelf = new Map(r.apps.map(x => [x.handle.toLowerCase(), x]));
-      const tile = x => { const can = !!(x.href || x.open), tag = can ? 'a' : 'div', flags = [x.power ? 'Needs ' + x.power : '', x.scheduled ? 'Runs on a schedule' : '', x.hidden ? 'Hidden' : ''].filter(Boolean).join(' · ');
+      const tile = x => { const can = !!(x.href || x.open), tag = can ? 'a' : 'div', flags = [x.power ? Tx('SayNeeds6mqw', "Needs {}", x.power) : '', x.scheduled ? Tx('SayRunsOnASchedule', "Runs on a schedule") : '', x.hidden ? Tx('SayHidden', "Hidden") : ''].filter(Boolean).join(' · ');
         return '<' + tag + ' class="app' + (can ? '' : ' off') + '"' + (can ? ' href="' + esc(x.href || '/@' + x.handle) + '"' : ' tabindex="0"') + ' data-glance="@' + esc(x.handle) + '" data-appq="' + esc([x.name, x.handle, x.about || x.bio || ''].join(' ').toLowerCase()) + '"' + (x.open && (x.inputs || !x.href) ? ' data-appin="' + esc(x.handle) + '"' : '')
           + (r.admin && (x.note || flags) ? ' title="' + esc([x.note, flags].filter(Boolean).join(' · ')) + '"' : '') + '><span class="appic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><b>' + esc(x.name) + '</b>' + '</' + tag + '>'; };
       document.title = W('apps') + ' | ' + SITE.name;
@@ -459,7 +458,7 @@
       document.title = W('TestCases') + ' | ' + SITE.name;
       const fresh = tcFresh; tcFresh = false;
       const r = await get('/api/testcases' + (fresh ? '?fresh=1' : '')).catch(() => null);
-      if (!r || !r.ok) return appHead('TestCases') + empty(Tx('SayTheTestCasesCouldNotBeRun', "The test cases could not be run"), 'Try again in a moment.');
+      if (!r || !r.ok) return appHead('TestCases') + empty(Tx('SayTheTestCasesCouldNotBeRun', "The test cases could not be run"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
       if (r.never) return appHead('TestCases') + '<div class="tcs"><p class="hint">' + icon('lock') + ' ' + Hx('SayNotCheckedSinceTheServerStartedTheCasesAreCh9fe9', "Not checked since the server started. The cases are checked when an administrator opens this page.") + '</p></div>';
       tcKept = r;
       const whole = !r.failed, sum = '<div class="tcsum' + (whole ? ' ok' : ' bad') + '"><b>' + (whole ? '100' : esc(String(r.healthy))) + '%</b><div><span>' + (whole ? Hx('SayEveryOneOfTheTestCasesPasses8hbz', "Every one of the {} test cases passes.", n(r.total)) : r.failed === 1 ? Hx('Say1OfTestCasesDoesNotPass9tp4', "1 of {} test cases does not pass.", n(r.total)) : Hx('SayOfTestCasesDoNotPass03mo', "{} of {} test cases do not pass.", n(r.failed), n(r.total)))
@@ -554,11 +553,11 @@
       const app = a => '<div class="frow"><a href="/@' + esc(a.handle) + '">' + avatar(a) + '<span><b>' + esc(a.name) + '</b><small>@' + esc(a.handle) + '</small></span></a>'
         + (a.following ? '<button type="button" class="btn small" data-aiopen="' + esc(a.handle) + '">' + Hx('SayConnect', "Connect") + '</button>' : '<button type="button" class="btn small" data-act="follow" data-ai data-user="' + esc(a.handle) + '" aria-pressed="false">' + esc(W('Follow')) + '</button>') + '</div>';
       return appHead('FirstSteps') + '<div class="fsteps"><p class="fsay">' + esc(s.say) + '</p>'
-        + step(0, '<div class="fgrid">' + r.people.map(person).join('') + '</div><p><a class="at" href="' + urlOf('suggest') + '">' + esc(W('WhoToFollow')) + '</a></p>')
-        + step(1, r.tags.length ? '<div class="ftags">' + r.tags.map(t => '<span class="ftag"><a class="tag" href="/' + esc(t.hashtag) + '">#' + esc(t.hashtag) + '</a>' + tagFollowBtn(t.hashtag, t.on, 0) + '</span>').join('') + '</div>' : '<p class="dim">' + Hx('SayOpenAnyPostAndPressFollowAtItsTop2x7b', "Open any post and press Follow at its top.") + '</p>')
-        + step(2, '<div class="fgrid">' + r.apps.map(app).join('') + '</div>')
-        + step(3, '<p><button type="button" class="btn small line" data-editme="' + esc(ME.handle) + '">' + pic('EditProfile', 'feather') + '<span>' + esc(W('EditProfile')) + '</span></button></p>')
-        + step(4, '<p><button type="button" class="btn small" data-compose>' + pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span></button></p>')
+        + (body => s.keys.map((k, i) => step(i, body[k])).join(''))({ people: '<div class="fgrid">' + r.people.map(person).join('') + '</div><p><a class="at" href="' + urlOf('suggest') + '">' + esc(W('WhoToFollow')) + '</a></p>',
+          tags: r.tags.length ? '<div class="ftags">' + r.tags.map(t => '<span class="ftag"><a class="tag" href="/' + esc(t.hashtag) + '">#' + esc(t.hashtag) + '</a>' + tagFollowBtn(t.hashtag, t.on, 0) + '</span>').join('') + '</div>' : '<p class="dim">' + Hx('SayOpenAnyPostAndPressFollowAtItsTop2x7b', "Open any post and press Follow at its top.") + '</p>',
+          ai: '<div class="fgrid">' + r.apps.map(app).join('') + '</div>',
+          photo: '<p><button type="button" class="btn small line" data-editme="' + esc(ME.handle) + '">' + pic('EditProfile', 'feather') + '<span>' + esc(W('EditProfile')) + '</span></button></p>',
+          posts: '<p><button type="button" class="btn small" data-compose>' + pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span></button></p>' })
         + '<p class="fend"><a class="btn' + (s.left ? ' line' : '') + '" href="' + urlOf('feed') + '">' + (s.left ? Hx('SaySkipToTheFeed', "Skip to the feed") : Hx('SayOpenTheFeed', "Open the feed")) + '</a></p></div>';
     },
     async doc(tag) {
@@ -582,11 +581,11 @@
       if (sheet.by && sheet.by !== 'name' && !s.columns.some(c => c.key === sheet.by)) sheet.by = '';
       document.title = W('sheet') + ': ' + s.title + ' | ' + SITE.name;
       const h = s.hidden, notes = [
-        s.capped ? 'Only the latest ' + n(s.count) + ' members are listed.' : '',
-        h.users ? n(h.users) + (h.users === 1 ? ' column that is' : ' columns that are') + ' members\' own details ' + (h.users === 1 ? 'is' : 'are') + ' shown to administrators only.' : '',
-        h.posts ? n(h.posts) + (h.posts === 1 ? ' column is a post by someone else with nothing in it that is yours to see.' : ' columns are posts by someone else with nothing in them that is yours to see.') : '',
-        h.apps ? 'The ' + (h.apps === 1 ? 'column for an app is' : n(h.apps) + ' columns for apps are') + ' left out until that app is rebuilt.' : '',
-        h.more ? n(h.more) + ' more columns do not fit and are left out.' : ''].filter(Boolean);
+        s.capped ? Tx('SayOnlyTheLatestMembersAreListed5tu0', "Only the latest {} members are listed.", n(s.count)) : '',
+        h.users ? (h.users === 1 ? Tx('Say1ColumnThatIsMembersOwnDetailsIsShownToAdmin581l', "1 column that is members' own details is shown to administrators only.") : Tx('SayColumnsThatAreMembersOwnDetailsAreShownToAdm5j15', "{} columns that are members' own details are shown to administrators only.", n(h.users))) : '',
+        h.posts ? (h.posts === 1 ? Tx('Say1ColumnIsANoteBySomeoneElseWithNothingInItTh91vw', "1 column is a note by someone else with nothing in it that is yours to see.") : Tx('SayColumnsAreNotesBySomeoneElseWithNothingInThe0qyi', "{} columns are notes by someone else with nothing in them that is yours to see.", n(h.posts))) : '',
+        h.apps ? (h.apps === 1 ? Tx('SayTheColumnForAnAppIsLeftOutUntilThatAppIsRebu7p7m', "The column for an app is left out until that app is rebuilt.") : Tx('SayTheColumnsForAppsAreLeftOutUntilThoseAppsAre3rh0', "The {} columns for apps are left out until those apps are rebuilt.", n(h.apps))) : '',
+        h.more ? Tx('SayMoreColumnsDoNotFitAndAreLeftOut81px', "{} more columns do not fit and are left out.", n(h.more)) : ''].filter(Boolean);
       return head(W('sheet'), true, '<a class="btn line small" href="/' + esc(s.hashtag) + '">#' + esc(s.hashtag) + '</a>')
         + '<div class="sheethead"><h2><a href="/' + esc(s.hashtag) + '">' + esc(s.title) + '</a></h2><p>' + ruleOf(s) + '</p>'
         + '<p class="dim">' + icon('lock') + ' ' + (s.admin ? Hx('SayOnlyAdministratorsCanOpenThisSheet2h01', "Only administrators{} can open this sheet.", (s.mine ? ' ' + Hx('SayAndYouAsItsAuthor8axz', "and you, as its author,") : ' ' + Hx('SayAndThePostsAuthor6u5g', "and the post's author"))) : Hx('SayOnlyYouAsItsAuthorAndAdministratorsCanOpenTh91cw', "Only you, as its author, and administrators can open this sheet."))

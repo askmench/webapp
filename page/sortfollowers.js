@@ -9,7 +9,7 @@
     if (r.too) return toast(Tx('SayMoreThanFollowTooManyToSortByHand4jqc', "More than {} follow @{}: too many to sort by hand", r.most || 55, r.user.handle));
     if (r.hidden) return toast(Tx('SaySomeOfTheseFollowsHoldPrivateValuesSoThisLis9i1m', "Some of these follows hold private values, so this list is not sorted by hand"));
     let list = r.rows.slice();
-    const d = document.createElement('dialog'); d.className = 'dlg wr sortdlg'; d.setAttribute('aria-label', 'Sort the followers of @' + r.user.handle);
+    const d = document.createElement('dialog'); d.className = 'dlg wr sortdlg'; d.setAttribute('aria-label', Tx('SaySortTheFollowersOf0sr1', "Sort the followers of @{}", r.user.handle));
     const draw = () => {
       // one thin line a follower: their picture, @handle, then their name; the arrows move it with the keyboard
       d.querySelector('ol').innerHTML = list.map((x, i) => '<li draggable="true" data-link="' + esc(x.link) + '" title="' + esc((i + 1) + '. @' + x.handle + (x.kind ? ' · ' + x.kind : '')) + '">' + avatar(x)

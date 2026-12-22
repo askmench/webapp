@@ -36,10 +36,9 @@
     const btn = (key, ic, label) => '<button type="button" class="tmb" data-tmass="' + key + '"' + (['due', 'people', 'workspace'].includes(key) ? ' aria-haspopup="dialog" aria-expanded="' + (m.panel === key) + '"' : '') + ' aria-label="' + esc(label) + '" title="' + esc(label) + '"' + off + '>' + ic + '<span>' + esc(label) + '</span></button>';
     bar.hidden = false;
     bar.innerHTML = '<div class="tmpanel" data-tmpanel role="dialog"' + (m.panel && !m.busy ? '' : ' hidden') + '></div>'
-      + '<div class="tmbar" role="toolbar" aria-label="' + Hx('SayChangeTheSelectedTasks', "Change the selected tasks") + '">'
+      + '<div class="tmbar" role="toolbar" aria-label="' + esc(W('TasksSelected')) + '">'
       + '<b class="tmn" aria-live="polite">' + (m.busy ? esc(m.busy) : count === 1 ? Hx('Say1Selected32kp', "1 selected") : Hx('SaySelected4dip', "{} selected", n(count))) + '</b>'
-      + btn('due', pic('DueDate', 'calendar'), W('DueDate')) + btn('people', icon('user'), Tx('SayGivenTo', "Given to")) + btn('workspace', wsIcon({ cover: 'far fa-folder-open', name: '' }), W('workspace'))
-      + (shelf ? btn('unarchive', pic('ArchivedTasks', 'box-archive'), Tx('SayBringBack', "Bring back")) : btn('archive', pic('ArchivedTasks', 'box-archive'), Tx('SayArchive', "Archive")))
+      + menuChoices('TasksSelected').filter(x => x.key === 'unarchive' ? shelf : x.key === 'archive' ? !shelf : true).map(x => btn(x.key, coverIcon(x.cover, 'circle-info'), x.name)).join('')
       + '<button type="button" class="tmb tmall" data-tmassall' + off + '>' + Hx('SaySelectAll', "Select all") + '</button>'
       + '<button type="button" class="tmb tmx" data-tmassclear aria-label="' + Hx('SayClearTheSelection', "Clear the selection") + '" title="' + Hx('SayClearTheSelection', "Clear the selection") + '"' + off + '>' + (icon('times') || '×') + '</button></div>';
     if (m.panel && !m.busy) massPanel();

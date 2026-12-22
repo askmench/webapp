@@ -69,13 +69,13 @@
         if (does === 'subscribe' && c.rel && c.rel.subscribe && !(await sure(Tx('SayUnsubscribeFrom9boh', "Unsubscribe from @{}?", c.user), Tx('SayUnsubscribe', "Unsubscribe")))) return;
         const r = await post('/api/act', { verb: does, user: c.user, on: !(c.rel && c.rel[does]) });
         if (!r.ok) return toast(r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
-        toast(W(EXTRA_WORD[does]) + (r.on ? Tx('SayOn2fag', ": on") : Tx('SayOff27kt', ": off")));
+        toast(doName(does) + (r.on ? Tx('SayOn2fag', ": on") : Tx('SayOff27kt', ": off")));
         return render();
       }
-      if (does === 'reportPost' || does === 'reportUser') return dialog(W(EXTRA_WORD[does]), coverIcon('', LACKS[does]),
+      if (does === 'reportPost' || does === 'reportUser') return dialog(doName(does), coverIcon('', LACKS[does]),
         '<p class="say">' + Hx('SayThisGoesToTheModeratorsOfAsAPostOfYoursThatO3xey', "This goes to the moderators of {}, as a post of yours that only they and you can open.", esc(SITE.name)) + '</p>'
         + fl('rr', Tx('SayWhatIsWrongWith0umy', "What is wrong with {}", (c.post ? '#' + c.post : '@' + c.user)), '<textarea class="field" id="rr" name="reason" rows="3" maxlength="500" autofocus></textarea>')
-        + dlgEnd(W(EXTRA_WORD[does]), true), { save: 'report', post: c.post && does === 'reportPost' ? c.post : '', user: does === 'reportUser' ? c.user : '' });
+        + dlgEnd(doName(does), true), { save: 'report', post: c.post && does === 'reportPost' ? c.post : '', user: does === 'reportUser' ? c.user : '' });
       if (does === 'treeMap') return treeMap(entry, c.post);
       if (does === 'editUser') {
         const ed = await get('/api/manage/user/' + encodeURIComponent(c.user) + (c.link && (c.between || c.on) ? '?link=' + encodeURIComponent(c.link) : ''));

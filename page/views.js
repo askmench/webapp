@@ -2,13 +2,10 @@
   let ready = null;                                         // what a view wants done once its HTML is on the page
   // First steps: the words of each step, and its ticks redrawn in place after a press so the lists under them never jump
   function firstSay(d) {
-    const all = [d.people >= 3, d.tags >= 1, d.ai >= 1, !!d.photo, d.posts >= 1], left = all.filter(x => !x).length;
-    return { all, left, say: left ? Tx('SayWelcomeToGoInAnyOrder9c1y', "Welcome, {}. {} to go, in any order.", (ME.name || ME.handle), '' + left + (left === 1 ? ' step' : ' steps')) : Tx('SayAllDoneYourFeedIsReady88la', "All done. Your feed is ready."),
-      steps: [[Tx('SayFollowThreePeople', "Follow three people"), Tx('SayFollowedSoFarTheirPostsComeIntoYourFollowing9yd9', "{} followed so far. Their posts come into your Following.", d.people)],
-        [Tx('SayFollowAHashtag', "Follow a hashtag"), Tx('SayAHashtagIsOnePostFollowItAndEveryPostThatRef8p0m', "A #hashtag is one post. Follow it and every post that references it comes into your Following.")],
-        [Tx('SayConnectAnAIApp7t6t', "Connect an AI app"), d.ai ? Tx('SayConnectedItAnswersThePostsWhereYouReferenceI197m', "Connected. It answers the posts where you reference it, in public, on your key.") : Tx('SayFollowOneAndAddYourOwnKeyItThenAnswersThePos6d5i', "Follow one and add your own key. It then answers the posts where you reference it, in public, on your key.")],
-        [Tx('SayAddYourPhoto', "Add your photo"), Tx('SayARealPhotoGetsYouFollowedFarMoreOftenThanAnI17ed', "A real photo gets you followed far more often than an icon.")],
-        [Tx('SayWriteYourFirstPost', "Write your first post"), Tx('SaySayWhoYouAreOrWhatYouAreWorkingOnReferenceHa0nrd', "Say who you are or what you are working on. Reference @handles and #hashtags as you write.")]] };
+    const done = { people: d.people >= 3, tags: d.tags >= 1, ai: d.ai >= 1, photo: !!d.photo, posts: d.posts >= 1 }, list = menuChoices('FirstStepsList').filter(e => e.key in done);
+    const all = list.map(e => done[e.key]), left = all.filter(x => !x).length;      // the steps are the ledger's (@FirstStepsList, menus.js), in the order of its followers
+    return { all, left, keys: list.map(e => e.key), say: left ? (left === 1 ? Tx('SayWelcome1StepToGo3tzm', "Welcome, {}. 1 step to go.", ME.name || ME.handle) : Tx('SayWelcomeStepsToGoInAnyOrder8nt4', "Welcome, {}. {} steps to go, in any order.", ME.name || ME.handle, left)) : Tx('SayAllDoneYourFeedIsReady88la', "All done. Your feed is ready."),
+      steps: list.map(e => [e.name, e.key === 'ai' && d.ai ? Tx('SayConnectedItAnswersThePostsWhereYouReferenceI197m', "Connected. It answers the posts where you reference it, in public, on your key.") : menuFill(e.about || '', [d.people])]) };
   }
   async function firstTick() {
     if (route()[0] !== 'firststeps' || !document.querySelector('.fsteps')) return;

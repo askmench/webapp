@@ -34,8 +34,8 @@
        who has no menu of their own; saving writes the site's follows and blocks (leftmenu.js checklist). */
     const wl = f.widgets || [];
     const body = f.kind === 'menu' ? '<div class="dpmenu" role="group" aria-label="' + esc(f.name) + '"><p class="dim dpmc" data-dpmc>' + dpMenuSaid(f.options.filter(o => o.on).length, f.options.length, wl.filter(o => o.on).length, wl.length) + '</p>'
-        + dpMenuGroup(f, 'apps', f.options, Hx('SayInTheMenu', "In the menu"), Hx('SayAppsToAdd', "Apps to add"))
-        + (wl.length ? dpMenuGroup(f, 'widgets', wl, Hx('SayWidgetsShown', "Widgets shown"), Hx('SayWidgetsToAdd', "Widgets to add")) : '')
+        + dpMenuGroup(f, 'apps', f.options, esc(menuSay('SiteMenuParts', 'apps')), esc(menuSay('SiteMenuParts', 'appsadd')))
+        + (wl.length ? dpMenuGroup(f, 'widgets', wl, esc(menuSay('SiteMenuParts', 'widgets')), esc(menuSay('SiteMenuParts', 'widgetsadd'))) : '')
         + '<span class="vh" role="status" aria-live="polite" data-dpmlive></span></div>'
       : f.kind === 'choice' ? '<div class="dpo' + (f.options.length > 12 ? ' many' : '') + '" role="' + (f.multi ? 'group' : 'radiogroup') + '" aria-label="' + esc(f.name) + '">'
         + f.options.map(o => '<label' + (o.about ? ' title="' + esc(o.about) + '"' : '') + '><input type="' + (f.multi ? 'checkbox' : 'radio') + '" name="dp' + f.id + '" value="' + o.id + '"' + (LOOKS[String(o.handle || '').toLowerCase()] !== undefined ? ' data-look="' + LOOKS[String(o.handle).toLowerCase()] + '"' : '') + (o.on ? ' checked data-was' : '') + (f.locked ? ' disabled' : '') + '><span>' + coverIcon(o.cover) + esc(o.name) + '</span></label>').join('') + '</div>'

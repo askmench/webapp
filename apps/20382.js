@@ -66,19 +66,19 @@ function number(n) {
 // What one message says, as words: its own, or what it carries.
 function wordsOf(m) {
   const t = String(m && m.type || ''), cap = x => { const c = x && text(x.caption); return c ? '\n' + c : ''; };
-  if (t === 'text') return String((m.text && m.text.body) ?? '').replace(/\r/g, '').trim() || '(no words)';
-  if (t === 'image') return '(a picture)' + cap(m.image);
-  if (t === 'video') return '(a video)' + cap(m.video);
-  if (t === 'audio') return m.audio && m.audio.voice ? '(a voice message)' : '(a sound file)';
-  if (t === 'document') return '(a file' + (m.document && text(m.document.filename) ? ': ' + text(m.document.filename).slice(0, 120) : '') + ')' + cap(m.document);
-  if (t === 'sticker') return '(a sticker)';
-  if (t === 'location') return '(a place' + (m.location && (text(m.location.name) || text(m.location.address)) ? ': ' + [text(m.location.name), text(m.location.address)].filter(Boolean).join(', ').slice(0, 200) : '') + ')';
-  if (t === 'contacts') return '(a contact card)';
-  if (t === 'button') return (m.button && text(m.button.text)) || '(a button was pressed)';
-  if (t === 'interactive') { const i = m.interactive || {}, r = i.button_reply || i.list_reply || null; return (r && text(r.title)) || '(a choice was made)'; }
-  if (t === 'reaction') return m.reaction && text(m.reaction.emoji) ? '(reacted ' + text(m.reaction.emoji).slice(0, 8) + ')' : '(took a reaction back)';
-  if (t === 'order') return '(an order)';
-  return '(a message of a kind that is not read here yet)';
+  if (t === 'text') return String((m.text && m.text.body) ?? '').replace(/\r/g, '').trim() || Sx('SayNoWords4xjg', "(no words)");
+  if (t === 'image') return Sx('SayAPicture7cbw', "(a picture)") + cap(m.image);
+  if (t === 'video') return Sx('SayAVideo657f', "(a video)") + cap(m.video);
+  if (t === 'audio') return m.audio && m.audio.voice ? Sx('SayAVoiceMessage0sqd', "(a voice message)") : Sx('SayASoundFile6eyt', "(a sound file)");
+  if (t === 'document') return (m.document && text(m.document.filename) ? Sx('SayAFile5qfe', "(a file: {})", text(m.document.filename).slice(0, 120)) : Sx('SayAFile1dpt', "(a file)")) + cap(m.document);
+  if (t === 'sticker') return Sx('SayASticker0cu8', "(a sticker)");
+  if (t === 'location') return m.location && (text(m.location.name) || text(m.location.address)) ? Sx('SayAPlace6gc2', "(a place: {})", [text(m.location.name), text(m.location.address)].filter(Boolean).join(', ').slice(0, 200)) : Sx('SayAPlace6ugp', "(a place)");
+  if (t === 'contacts') return Sx('SayAContactCard5rnv', "(a contact card)");
+  if (t === 'button') return (m.button && text(m.button.text)) || Sx('SayAButtonWasPressed83pc', "(a button was pressed)");
+  if (t === 'interactive') { const i = m.interactive || {}, r = i.button_reply || i.list_reply || null; return (r && text(r.title)) || Sx('SayAChoiceWasMade0zh2', "(a choice was made)"); }
+  if (t === 'reaction') return m.reaction && text(m.reaction.emoji) ? Sx('SayReacted81ek', "(reacted {})", text(m.reaction.emoji).slice(0, 8)) : Sx('SayTookAReactionBack2ort', "(took a reaction back)");
+  if (t === 'order') return Sx('SayAnOrder5rd1', "(an order)");
+  return Sx('SayAMessageOfAKindThatIsNotReadHereYet45cn', "(a message of a kind that is not read here yet)");
 }
 // What Meta called with, taken apart: for each number it names, the chats that got something new, and what became of
 // what was sent. Nothing here is trusted before the call's signature is (signed, below).

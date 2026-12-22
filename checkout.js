@@ -178,7 +178,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
         if (!open) { report.closed++; continue; }
         const why = x.why === 'extended' ? Sx('SayTheGuestExtendedTheirStayTheyCheckInAgainOnS7vzd', "the guest extended their stay: they check in again on {}, so there is no checkout to clean", dayName(x.b.out)) : Sx('SayItsReservationWasCancelled5g30', "its reservation was cancelled");
         if (!dry) await cancel(site, me, task);
-        await tell(task.hashtag, 'Cancelled: ' + why + '. No cleaning is needed at ' + l.title + ' on ' + dayName(x.b.out) + '.');
+        await tell(task.hashtag, Sx('SayCancelledNoCleaningIsNeededAtOn7r18', "Cancelled: {}. No cleaning is needed at {} on {}.", why, l.title, dayName(x.b.out)));
         report.cancelled.push({ hashtag: task.hashtag, listing: l.title, day: x.b.out, why: x.why });
         continue;
       }
@@ -200,8 +200,8 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
         if (was.start === x.start && was.due === x.due) { report.kept++; continue; }
         if (!dry) await tasks.edit(site, me, { task: task.hashtag, start: x.start, due: x.due });
         const moved = was.start.slice(0, 10) && was.start.slice(0, 10) !== x.b.out;
-        await tell(task.hashtag, moved ? 'The checkout moved to ' + dayName(x.b.out) + ': this cleaning is now from ' + x.start.slice(11) + ' to ' + x.due.slice(11) + ' that day.'
-          : x.late ? 'Late checkout: the guest leaves at ' + x.late + ', so this cleaning starts then (it is still due by ' + x.due.slice(11) + ').' : 'The guest leaves at the usual time again: this cleaning starts at ' + x.start.slice(11) + '.');
+        await tell(task.hashtag, moved ? Sx('SayTheCheckoutMovedToThisCleaningIsNowFromToTha3qwu', "The checkout moved to {}: this cleaning is now from {} to {} that day.", dayName(x.b.out), x.start.slice(11), x.due.slice(11))
+          : x.late ? Sx('SayLateCheckoutTheGuestLeavesAtSoThisCleaningSt516w', "Late checkout: the guest leaves at {}, so this cleaning starts then (it is still due by {}).", x.late, x.due.slice(11)) : Sx('SayTheGuestLeavesAtTheUsualTimeAgainThisCleanin22oe', "The guest leaves at the usual time again: this cleaning starts at {}.", x.start.slice(11)));
         report.retimed.push({ hashtag: task.hashtag, listing: l.title, day: x.b.out, start: x.start.slice(11), why: moved ? 'moved' : x.late ? Sx('SayLateCheckout3xi6', "late checkout") : Sx('SayUsualTime4q8j', "usual time") });
         continue;
       }
@@ -266,7 +266,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     for (const ln of [...refs, '@' + startH + ' ' + x.start, '@' + dueH + ' ' + x.due, ...keptRefs, '@' + l.handle, '@' + x.b.handle, ...(loop ? ['+#' + loop] : [])]) { const h = handleIn(ln); if (h && seen.has(h)) continue; if (h) seen.add(h); refsOut.push(ln); }
     const text = [title, ...words, ...instructionsOf(l), '', 'Was: ' + plain(was), ...keptWords, '', ...refsOut].join('\n').replace(/\n{3,}/g, '\n\n');
     if (!dry && !(await rewrite(site, me, tag, text))) return null;
-    await tell(tag, 'This cleaning now follows its reservation and the template #' + t.hashtag + ' of ' + l.title + ': its checklist of ' + steps.length + ' steps is added, and it runs from ' + x.start.slice(11) + ' to ' + x.due.slice(11) + ' on ' + dayName(x.b.out) + '.');
+    await tell(tag, Sx('SayThisCleaningNowFollowsItsReservationAndTheTe6905', "This cleaning now follows its reservation and the template #{} of {}: its checklist of {} steps is added, and it runs from {} to {} on {}.", t.hashtag, l.title, steps.length, x.start.slice(11), x.due.slice(11), dayName(x.b.out)));
     return { hashtag: tag, listing: l.title, day: x.b.out, was, title, steps: steps.length, start: x.start.slice(11) };
   }
   // a task Cancelled as the member the sync runs for (its creator), as Tasks writes a state: the one before taken back

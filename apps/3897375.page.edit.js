@@ -46,14 +46,12 @@
     if (item && tk.menu) { e.preventDefault(); e.stopPropagation(); const m = tk.menu; taskMenuClose(); return dotsDo(item.dataset.tdo, m); }
     if (rb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === rb) return taskMenuClose();
       const t = taskOf(rb.dataset.trowmenu); if (!t) return;
-      return dotsMenu(rb, [t.edit && ['edit', pic('IdeaEditor', 'feather'), Tx('SayEditTask', "Edit task")], ['duplicate', icon('plus'), Tx('SayDuplicate', "Duplicate")], ['copyHashtag', pic('CopyHashtag', 'copy'), W('CopyHashtag') || Tx('SayCopyHashtag', "Copy hashtag")],
-        t.forMe && ['leave', icon('right-from-bracket'), Tx('SayStepOffThisTask', "Step off this task")],
-        t.set && ['workspace', wsIcon({ cover: 'far fa-folder-open', name: '' }), t.workspace ? Tx('SayChange963h', "Change {}", (W('workspace').toLowerCase())) : Tx('SaySet3cs3', "Set {}", (W('workspace').toLowerCase()))],
-        t.give && ['people', icon('user'), Tx('SayGivenTo', "Given to")], t.set && ['start', pic('StartAfter', 'clock'), (t.start ? Tx('SayChange', "Change") + ' ' : Tx('SaySet', "Set") + ' ') + W('StartAfter').toLowerCase()], t.set && ['due', pic('DueDate', 'calendar'), (t.due ? Tx('SayChange', "Change") + ' ' : Tx('SaySet', "Set") + ' ') + W('DueDate').toLowerCase()],
-        t.shelve && (t.archived ? ['unarchive', pic('ArchivedTasks', 'box-archive'), Tx('SayBringBack', "Bring back")] : ['archive', pic('ArchivedTasks', 'box-archive'), Tx('SayArchive', "Archive")]), (t.mine || (ME && ME.admin)) && ['delete', icon('times'), Tx('SayDelete', "Delete"), true]]); }
+      // the entries are the ledger's (@TaskMenu, menus.js), in the order of its followers; which of them this task offers is said here
+      const can = { edit: t.edit, duplicate: true, copyHashtag: true, leave: t.forMe, workspace: t.set, people: t.give, start: t.set, due: t.set, unarchive: t.shelve && t.archived, archive: t.shelve && !t.archived, delete: t.mine || (ME && ME.admin) }, had = { workspace: t.workspace, start: t.start, due: t.due };
+      return dotsMenu(rb, menuChoices('TaskMenu').filter(x => can[x.key]).map(x => [x.key, coverIcon(x.cover, 'circle-info'), x.key in had ? (had[x.key] ? Tx('SayChange963h', "Change {}", x.name.toLowerCase()) : Tx('SaySet3cs3', "Set {}", x.name.toLowerCase())) : x.name, x.key === 'delete'])); }
     if (wb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === wb) return taskMenuClose();
       const w = wsBy(wb.dataset.twsmenu); if (!w) return;
-      return dotsMenu(wb, [['edit', pic('SourceEditor', 'feather'), Tx('SayEdit9u9z', "Edit {}", (W('workspace').toLowerCase()))], ['duplicate', icon('plus'), Tx('SayDuplicate', "Duplicate")], ['copyHandle', pic('CopyHandle', 'copy'), W('CopyHandle') || Tx('SayCopyHandle', "Copy handle")], w.archived ? ['unarchive', pic('ArchivedTasks', 'box-archive'), Tx('SayBringBack', "Bring back")] : ['archive', pic('ArchivedTasks', 'box-archive'), Tx('SayArchive', "Archive")], ['delete', icon('times'), Tx('SayDelete', "Delete"), true]]); }
+      return dotsMenu(wb, menuChoices('TaskTeamMenu').filter(x => x.key === 'unarchive' ? w.archived : x.key === 'archive' ? !w.archived : true).map(x => [x.key, coverIcon(x.cover, 'circle-info'), x.key === 'edit' ? menuFill(x.name, [W('workspace').toLowerCase()]) : x.name, x.key === 'delete'])); }
   }, true);
   function taskMenuClose(back) { if (!tk.menu) return; tk.menu.menu.remove(); tk.menu.btn.setAttribute('aria-expanded', 'false'); if (back && tk.menu.btn.isConnected) tk.menu.btn.focus(); tk.menu = null; }
   function taskMenu(btn) {
@@ -62,7 +60,7 @@
     menu.className = 'ddmenu tsmenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', W('TaskStatus'));
     // Working starts their clock and every other state stops it: the menu says which it would do
     const t = taskOf(btn.dataset.tstate), early = t && t.start && Date.parse(t.start.replace(' ', 'T')) > Date.now() ? ', though it is to start after ' + dueLabel(t.start).toLowerCase() : '';
-    const note = s => btn.dataset.tin ? '' : s === 'Working' ? (mine ? 'your clock is running' : 'starts your clock' + early) : mine || now === 'Working' ? 'stops the clock' : '';      // a step's status keeps no clock
+    const note = s => btn.dataset.tin ? '' : s === 'Working' ? (mine ? Tx('SayYourClockIsRunning5711', "your clock is running") : Tx('SayStartsYourClock1ug6', "starts your clock") + early) : mine || now === 'Working' ? Tx('SayStopsTheClock7ui6', "stops the clock") : '';      // a step's status keeps no clock
     menu.innerHTML = inOrder('TaskStatus', T_STATES).map(s => '<button type="button" role="menuitemradio" aria-checked="' + (s === now) + '" data-tset="' + s + '">' + stateIcon(s) + '<span>' + esc(W(s)) + (note(s) && (s !== now || s === 'Working') ? '<small>' + note(s) + '</small>' : '') + '</span>' + (s === now ? icon('check') : '') + '</button>').join('');
     (btn.closest('dialog') || document.body).appendChild(menu);
     const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;

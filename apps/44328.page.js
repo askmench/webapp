@@ -38,7 +38,7 @@
       const parts = fxParts(p), any = parts.some(x => x.given), must = p.required || parts.some(x => x.kind === 'single' || x.kind === 'sign');
       if (!any && !must) return '';
       if (!fx.data.signed && parts.some(x => x.kind !== 'single' && x.kind !== 'multi')) return Tx('SaySignInToAnswerThisStep', "Sign in to answer this step");
-      const names = { single: Tx('SayAChoice9jyv', "a choice"), multi: Tx('SayAChoice9jyv', "a choice"), file: Tx('SayAPhotoOrAVideo5d0s', "a photo or a video"), sign: Tx('SayYourSignature40c8', "your signature"), text: Tx('SayYourAnswerInWords8kad', "your answer in words"), date: Tx('SayADate8qf0', "a date"), number: Tx('SayANumber5ci0', "a number"), url: Tx('SayAWebAddress6v3w', "a web address") };
+      const names = Object.fromEntries(['single', 'multi', 'file', 'sign', 'text', 'date', 'number', 'url'].map(k => [k, menuSay('FormStillMissing', k)]));
       return Tx('SayThisStepAsksForAllOfItsAnswersTogetherStillM5wgp', "This step asks for all of its answers together. Still missing: {}", parts.filter(x => !x.given).map(x => names[x.kind]).join(', '));
     }
     if (p.input === 'single') return Tx('SayPickOneToGoOn', "Pick one to go on");
@@ -80,7 +80,7 @@
     SIG.strokes = sigStrokes(a.drawn); setTimeout(sigPaint, 0);
     return '<div class="fxsign"><p class="fxhow">' + esc(W('AgreementSign')) + ' <span class="fxmust">' + esc(W('Required')) + '</span></p>'
       + '<label class="fxfield"><span class="fxhow">' + Hx('SayYourFullName', "Your full name") + '</span><input id="fxv" type="text" maxlength="120" autocomplete="name" value="' + esc(a.value) + '"></label>'
-      + '<div class="fxsigmode" role="group" aria-label="' + Hx('SayHowYouSign', "How you sign") + '"><button type="button" class="btn small line" data-fx="sigtype" aria-pressed="' + !draw + '">' + icon('keyboard') + ' ' + Hx('SayWriteIt', "Write it") + '</button><button type="button" class="btn small line" data-fx="sigdraw" aria-pressed="' + draw + '">' + icon('pen') + ' ' + Hx('SayDrawIt', "Draw it") + '</button></div>'
+      + '<div class="fxsigmode" role="group" aria-label="' + esc(W('SignModes')) + '">' + menuChoices('SignModes').map(e => '<button type="button" class="btn small line" data-fx="sig' + e.key + '" aria-pressed="' + (draw === (e.key === 'draw')) + '">' + coverIcon(e.cover, 'pen') + ' ' + esc(e.name) + '</button>').join('') + '</div>'
       + '<div class="fxsigbox write" id="fxsigtb"' + (draw ? ' hidden' : '') + '><span class="agrsig hand" id="fxsigt" data-blank="' + esc(blank) + '">' + esc(a.value.trim() || blank) + '</span></div>'
       + '<div class="fxsigbox draw" id="fxsigdb"' + (draw ? '' : ' hidden') + '><canvas id="fxsigc" width="' + SIG.w + '" height="' + SIG.h + '" aria-label="' + Hx('SayDrawYourSignatureHere', "Draw your signature here") + '"></canvas><span class="fxsighint dim">' + Hx('SayDrawYourSignatureHere', "Draw your signature here") + '</span><button type="button" class="btn small line" data-fx="sigclear">' + Hx('SayClear', "Clear") + '</button></div>'
       + '<details class="fxterms"><summary>' + Hx('SayTheTermsOfSigning', "The terms of signing") + '</summary><p>' + Hx('SayBySigningYouAgreeThatTheNameYouWriteOrTheSig65z9', "By signing you agree that the name you write or the signature you draw here is your electronic signature and stands for your handwritten one; that you have read this post and agree to what it says; that you sign as yourself, with the account you are signed in to; and that your name, your signature and the time you signed are kept on the Mench ledger, where the author of this post and its administrators can read them. They, or you, can take the signature back later, which is recorded too.") + '</p></details>'
@@ -114,7 +114,7 @@
       + '<p class="fxfiled" id="fxfiled"' + (a.file ? '' : ' hidden') + '>' + icon('check') + '<span>' + (a.file ? Hx('SaySent90d1', "Sent: @{}", esc(a.file)) : '') + '</span></p></div>';
     // (one written answer is the field #fxv; among several each is told apart by its kind)
     const typed = k => { const v = several ? String(a.vals[k] || '') : a.value, id = several ? 'data-fxk="' + k + '"' : 'id="fxv"';
-      return '<label class="fxfield"><span class="fxhow">' + ({ text: Tx('SayYourAnswer', "Your answer"), number: Tx('SayANumber', "A number"), date: Tx('SayADate', "A date"), url: Tx('SayAWebAddress', "A web address") })[k] + mark + '</span>'
+      return '<label class="fxfield"><span class="fxhow">' + esc(menuSay('FormFields', k)) + mark + '</span>'
         + (k === 'text' ? '<textarea ' + id + ' rows="' + (several ? 3 : 4) + '" maxlength="5000">' + esc(v) + '</textarea>'
           : '<input ' + id + ' ' + (k === 'number' ? 'type="text" inputmode="decimal"' : k === 'date' ? 'type="date"' : 'type="url" placeholder="https://"') + ' value="' + esc(v) + '">') + '</label>'; };
     let ask = '';

@@ -1234,9 +1234,10 @@ WANT.push(
     under: [['ForYou', 1]] }
 );
 
-async function seed(pool, { domain, creator, want = WANT, log = () => {} }) {
+// `again`: only a user there is now counts as held, for a text of the site that left the ledger and is said once more (words.js, GONE)
+async function seed(pool, { domain, creator, want = WANT, again = false, log = () => {} }) {
   const handles = [...new Set(want.map(w => w.handle.toLowerCase()))];
-  const held = async run => new Set((await run(HELD, [handles])).map(r => r.handle));
+  const held = async run => new Set((await run(again ? `SELECT DISTINCT ${BORN('u')} AS handle FROM mench.users u WHERE ${BORN('u')} = ANY($1)` : HELD, [handles])).map(r => r.handle));
   const q = async (sql, args) => (await pool.query(sql, args)).rows;
   if ((await held(q)).size === handles.length) return [];                               // the usual start: nothing is missing, so nothing is locked
   const client = await pool.connect(), made = [];
@@ -1707,6 +1708,40 @@ async function arrange(pool, { domain, creator, lists = ARRANGE, log = () => {} 
   return made;
 }
 
+// Entries that join a list after everything it holds, in the order given (Shervin, 22 December 2026, 1:07 am: "nothing
+// should be hard-coded in the code"): six entries of the dropdowns were added by the code after the ledger's own. A list may
+// end in entries with no number, which stand last, so an entry with a number would stand before them: those are given the
+// numbers they stand at first, and the new ones the numbers after. Once: an entry the ledger ever held in that list is not
+// put there again. [the list, by its id or the handle it was born with; its new entries, by theirs; who asked]
+const JOIN = [[11047, ['ReportPost', 'MassEditor'], 'Shervin'], [14955, ['ReportPost'], 'Shervin'], [28787, ['ReportPost'], 'Shervin'],
+  [12887, ['Subscribe', 'Mute', 'Block', 'ReportUser', 'SortFollowers', 'MassEditor'], 'Shervin'], [14956, ['ReportUser'], 'Shervin']];
+// (the four that are types of link are older than this code: found by their ids)
+const JOIN_ID = { ReportPost: 3464734, ReportUser: 3464720, Subscribe: 32486, Mute: 42580, Block: 3484679 };
+async function join(pool, { domain, creator, lists = JOIN, ids = JOIN_ID, log = () => {} }) {
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [], { idsOf } = require('./born');
+  const born = await idsOf(q, lists.flatMap(([g, hs, by]) => [g, ...hs, by]).filter(x => typeof x === 'string' && !ids[x])), idOf = x => typeof x === 'number' ? x : ids[x] || born[String(x).toLowerCase()] || 0;
+  const EVER = `SELECT DISTINCT user_out FROM mench.chains WHERE type = $1 AND user_in = $2 AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`;
+  for (const [g, handles, by] of lists) {
+    const list = idOf(g), want = handles.map(h => [h, idOf(h)]).filter(([h, id]) => { if (!id) log('@' + h + ' did not join @' + g + ': no such user'); return id; });
+    if (!list || !want.length || !(await q(`SELECT 1 FROM mench.users WHERE id = $1`, [list])).length) continue;
+    const ever = new Set((await q(EVER, [INCLUDE, list, want.map(x => x[1])])).map(r => Number(r.user_out)));
+    if (want.every(x => ever.has(x[1]))) continue;            // the usual start
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const held = new Set((await run(EVER, [INCLUDE, list, want.map(x => x[1])])).map(r => Number(r.user_out))), author = idOf(by) || creator;
+      const rows = await run(`SELECT l.id, l.num, l.user_out, l.value FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [list, INCLUDE]);
+      let at = rows.reduce((m, r) => Math.max(m, Number(r.num) || 0), 0), numbered = 0, joined = 0;
+      for (const r of rows) if (!Number(r.num)) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [domain, author, INCLUDE, list, r.user_out, ++at, r.value || null, r.id]); numbered++; }
+      for (const [, id] of want) if (!held.has(id)) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6)`, [domain, author, INCLUDE, list, id, ++at]); joined++; }
+      await client.query('COMMIT');
+      made.push([list, joined]); log(joined + ' entries joined the list of user ' + list + ' after what it held, ' + numbered + ' of which were given the number they stood at' + (idOf(by) ? ', as @' + by : ''));
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  return made;
+}
+
 // Users the platform no longer has a use for, removed from the ledger once, as a removal always is: every link above and
 // under the user is voided, then the user itself. Each is written as the model that removed it, at the request named.
 // [the handle it was born with, the model's handle]
@@ -1760,6 +1795,30 @@ async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) 
       await client.query('COMMIT');
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
+  return made;
+}
+
+// The same for many at once that nothing but their list holds: the texts the site no longer says (words.js, GONE). One look
+// for all of them, and one that is linked to anything else than the lists named (`under`) is left as it is, and said.
+async function retireTexts(pool, { domain, creator, handles, under, by = 'Shervin', log = () => {} }) {
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, low = handles.map(h => String(h).toLowerCase());
+  const FIND = `SELECT u.id, u.version, u.handle FROM mench.users u WHERE ${BORN('u')} = ANY($1) ORDER BY u.id`;
+  if (!low.length || !under.length || !(await q(FIND, [low])).length) return [];              // the usual start
+  const client = await pool.connect(), made = [], run = async (sql, args) => (await client.query(sql, args)).rows;
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(64167)');
+    const [who] = await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [by]), author = who ? Number(who.id) : creator;
+    for (const u of await run(FIND, [low])) {
+      const links = await run(`SELECT id, user_in, user_out, type, post_in, post_out FROM mench.links WHERE user_in = $1 OR user_out = $1 ORDER BY id`, [u.id]);
+      const other = links.filter(l => !(Number(l.user_out) === Number(u.id) && Number(l.type) === INCLUDE && l.post_in === null && l.post_out === null && under.includes(Number(l.user_in))));
+      if (other.length) { log('@' + u.handle + ' is said no more, and stays: something else is linked to it'); continue; }
+      for (const id of [...links.map(l => l.id), u.version]) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [domain, author, VOID, id]);
+      made.push(u.handle);
+    }
+    await client.query('COMMIT');
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  if (made.length) log(made.length + ' texts the site no longer says left the ledger, as @' + by + ': ' + made.map(h => '@' + h).join(', '));
   return made;
 }
 
@@ -1953,6 +2012,11 @@ const patient = (fn, { tries = 40, wait = Number(process.env.REGISTRY_WAIT_MS) |
 };
 [seed, rename, reword, revalue, describe, retire, model, move] = [seed, rename, reword, revalue, describe, retire, model, move].map(f => patient(f));
 
+// Two entries of the dropdowns had a name in the code alone until 22 December 2026 (Shervin, 1:07 am: "make sure every object or
+// entity is represented as a user on the chain"): the window that puts a source's followers in order, and picking many at once.
+WANT.push({ handle: 'SortFollowers', name: 'Sort followers', cover: 'far fa-list-ul', by: 'Shervin', bio: 'Put the followers of a source in order, by dragging them or all at once. A menu, a list and a set of tabs stand in the order of their followers.', under: ['Interface'] },
+  { handle: 'MassEditor', name: 'Mass editor', cover: 'far fa-check', by: 'Shervin', bio: 'Pick many sources or notes of a page and do one thing to all of them at once.', under: ['Interface'] });
+
 // The window a note is written in is New Note (Shervin, 18 December 2026, 5:20 am: "the new post model, which should now be
 // named 'new note'"). Its name only, and only while it still reads New Post.
 // Teams under teams (Shervin, 18 December 2026, 5:39 am; apps/3900164.js): the type of the link that puts one team under another.
@@ -1968,4 +2032,4 @@ RENAME.push(['Projects', 'Projects', 'Teams', 'Shervin'], ['Workspaces', 'Projec
 REHANDLE.push(['Projects', 'Teams', 'Shervin'], ['ProjectTeamUser', 'TeamMember', 'Shervin'], ['ProjectCurrency', 'TeamCurrency', 'Shervin'], ['ProjectLanguage', 'TeamLanguage', 'Shervin'],
   ['ProjectContext', 'TeamContext', 'Shervin'], ['ChannelTaskProjects', 'ChannelTaskTeams', 'Shervin']);
 REWORD.push(['Workspaces', 'The projects you belong to: a company, a team or a client, and your personal one. A shared project has members, and the connections that belong to it are read by all of them. Make a new one, ask to join one, and choose the projects each of your connections belongs to, when you connect it or here. Every site with a domain is a project, and what an administrator shares with the home site\'s project is used by the whole platform.', 'The teams you belong to: a company, a crew or a client, and your personal one. A team has members, and the connections that belong to it are read by all of them. A team can belong to another team, and you can belong to as many as you like. Make a new one, ask to join one, and choose the teams each of your connections belongs to, when you connect it or here. Tasks belong to a team too. Every site with a domain is a team, and what an administrator shares with the home site\'s team is used by the whole platform.']);
-module.exports = { FOLD, fold, away, patient, REHANDLE, rehandle, KINDED, ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, MOVE, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, revalue, order, arrange, unlist, move, model };
+module.exports = { FOLD, fold, away, patient, REHANDLE, rehandle, KINDED, ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, MOVE, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, revalue, order, arrange, unlist, move, model, JOIN, join, retireTexts };

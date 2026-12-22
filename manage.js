@@ -17,7 +17,8 @@ const Sx = require('./say');                                  // what the server
 const USER = 12274, POST = 12273, VOID = 44395, INCLUDE = 4230;
 const DROPDOWNS = 14980;                                     // @Dropdowns: lists the eight dropdowns
 const WHERE = { 11047: 'post', 14955: 'postLink', 32069: 'postView', 28787: 'postUser', 12887: 'user', 14956: 'userLink', 32070: 'userView', 28792: 'userPost' };
-const DOES = { 31912: 'editUser', 31911: 'editPost', 44335: 'treeMap', 10673: 'unlink', 42649: 'removeUser', 42648: 'removePost', 3445693: 'history' };   // the entries this code knows how to carry out
+const DOES = { 31912: 'editUser', 31911: 'editPost', 44335: 'treeMap', 10673: 'unlink', 42649: 'removeUser', 42648: 'removePost', 3445693: 'history',
+  32486: 'subscribe', 42580: 'mute', 3484679: 'block', 3464720: 'reportUser', 3464734: 'reportPost' };   // the entries this code knows how to carry out
 // Bulk: the ledger lists what can be done to many users at once (@PlayerApps, "User Apps") and to many posts at once
 // (@IdeaApps, "Post Mass Updates"). These are the entries of those two lists this code carries out, and what each asks for.
 const BULK_LISTS = { users: 4997, posts: 12589 };
@@ -78,12 +79,12 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   async function menus() {
     // entries this code wrote itself (Duplicate, Copy handle, Copy hashtag), found by the handles they were born with
     const out = {};
-    const BORN_DOES = { duplicatecopy: 'duplicate', copyhandle: 'copyHandle', copyhashtag: 'copyHashtag', invitelink: 'inviteLink', downloadmydata: 'downloadData', verifywebsite: 'verifyWebsite', loginas: 'loginAs', masseditlinks: 'linkValues', mergeusers: 'mergeUsers', aiedit: 'aiEdit', aisources: 'aiSources', addtocontext: 'addContext' };
+    const BORN_DOES = { duplicatecopy: 'duplicate', copyhandle: 'copyHandle', copyhashtag: 'copyHashtag', invitelink: 'inviteLink', downloadmydata: 'downloadData', verifywebsite: 'verifyWebsite', loginas: 'loginAs', masseditlinks: 'linkValues', mergeusers: 'mergeUsers', aiedit: 'aiEdit', aisources: 'aiSources', addtocontext: 'addContext', sortfollowers: 'sortFollowers', masseditor: 'massEditor' };
     const born = idsOf ? await idsOf(q, Object.keys(BORN_DOES)).catch(() => ({})) : {}, doesOf = new Map(Object.entries(born).map(([h, id]) => [Number(id), BORN_DOES[h]]));
     for (const d of await under(DROPDOWNS)) {
       const key = WHERE[d.id];
       if (!key) continue;
-      out[key] = { id: d.id, name: d.name, cover: d.cover, items: (await under(d.id)).filter(e => DOES[e.id] || doesOf.has(Number(e.id))).map(e => ({ id: e.id, name: e.name, cover: e.cover, does: DOES[e.id] || doesOf.get(Number(e.id)) })) };
+      out[key] = { id: d.id, name: d.name, cover: d.cover, items: (await under(d.id)).filter(e => DOES[e.id] || doesOf.has(Number(e.id))).map(e => ({ id: e.id, name: e.name, cover: /^[^\w\s]{1,2}[@#]$/.test(e.cover || '') ? '' : e.cover, does: DOES[e.id] || doesOf.get(Number(e.id)) })) };      // (a type of link wears its mark, which is no icon)
     }
     // what can be done to many at once, for the bar that appears when rows are selected
     const named = new Map((await q(`SELECT id, name, cover FROM mench.users WHERE id = ANY($1)`, [Object.values(BULK_ALSO).flat().map(x => x[0])])).map(r => [N(r.id), r]));

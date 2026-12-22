@@ -112,8 +112,7 @@
       if (what === 'snooze') { row.snoozed = until; row.done = false; if (chatState.status === 'pending' && bx) { msgSide.rows.delete(tag); bx.pending = Math.max(0, (bx.pending || 0) - 1); bx.done = (bx.done || 0) + 1; } }
       if (what === 'unsnooze') row.snoozed = undefined;
     }
-    toast({ read: Tx('SayMarkedAsRead', "Marked as read"), unread: Tx('SayMarkedAsUnread', "Marked as unread"), priority: Tx('SayFlaggedAsAPriority', "Flagged as a priority"), unpriority: Tx('SayNotAPriorityAnyMore', "Not a priority any more"),
-      star: Tx('SayStarred', "Starred"), unstar: Tx('SayUnstarred', "Unstarred"), snooze: Tx('SaySnoozedUntil3mhs', "Snoozed until {}", until ? whenSaid(until) : ''), unsnooze: Tx('SayTheSnoozeIsOver', "The snooze is over"), assign: Tx('SayAssigned', "Assigned"), unassign: Tx('SayAssignedToNoOne', "Assigned to no one") }[what] || '');
+    toast(menuSay('MessagesDid', what, until ? whenSaid(until) : ''));
     menuNumsAt = 0; menuNums(true); render();
   }
   document.addEventListener('submit', async e => {
@@ -402,7 +401,7 @@
       const drop = m.answers ? new Set(['+#' + m.answers.hashtag.toLowerCase()]) : null;      // the line that names the message it answers is shown as the quote above it
       const body = rich((m.title && !(drop && drop.has(m.title.toLowerCase())) ? m.title + '\n' : '') + String(m.text || ''), m.known, m.files, m.task ? 'task' : 'chat', drop);      // a task in a chat reads as it does in the task app, which it opens in
       const snip = [m.title || '', ...String(m.text || '').split('\n')].filter(l => !/^\s*[;+][@#]/.test(l)).join(' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-      return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '" data-mby="' + esc(m.by.name || m.by.handle) + '" data-msnip="' + esc(snip || 'A photo or a video') + '">' + (group && !m.mine ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
+      return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '" data-mby="' + esc(m.by.name || m.by.handle) + '" data-msnip="' + esc(snip || Tx('SayAPhotoOrAVideo', "A photo or a video")) + '">' + (group && !m.mine ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
         + '<div class="bubble">' + (group && !m.mine ? '<b class="msgby">' + esc(m.by.name || m.by.handle) + '</b>' : '')
         + (m.answers ? '<button type="button" class="msgq" data-mgo="' + esc(m.answers.hashtag) + '"><b>' + esc(m.answers.name) + '</b><span>' + esc(m.answers.text) + '</span></button>' : '')
         + (m.closed ? '<p class="dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</p>' : (m.task ? '<a class="msgtask" href="' + esc(urlOf('tasks') + '?task=' + encodeURIComponent(m.hashtag)) + '">' + pic('tasks', 'list-check') + esc(W('todo')) + '</a>' : '') + body.html + mediaOf({ files: body.media }, body.media))

@@ -98,9 +98,8 @@
       + '<textarea class="field" id="skwhen" rows="2" maxlength="600" placeholder="' + Hx('SayAGuestAsksToLeaveLaterThanTheCheckoutTime', "A guest asks to leave later than the checkout time") + '">' + esc(d.when) + '</textarea></label>'
       + '<label class="skf"><span>' + Hx('SayWhatGenieSaysOrDoes5ey1', "What Genie says or does") + '</span><small>' + Hx('SayWhatHoldsTrueAndHowToAnswerGenieAnswersFromT3v7e', "What holds true, and how to answer. Genie answers from this and never beyond it.") + '</small>'
       + '<textarea class="field" id="skhow" rows="7" maxlength="6000" placeholder="' + Hx('SayCheckoutIsAt11AmALaterCheckoutIsFreeUntil1Pm3ddn', "Checkout is at 11 am. A later checkout is free until 1 pm when nobody arrives that day…") + '">' + esc(d.how) + '</textarea></label>'
-      + '<fieldset class="skf skscope"><legend>' + Hx('SayAppliesTo', "Applies to") + '</legend>'
-      + '<label class="skopt"><input type="radio" name="skscope" value="every"' + (sk.scope === 'every' ? ' checked' : '') + '><span>' + Hx('SayEveryPropertyGenieIsOnForIn0vj1', "Every property Genie is on for in {}", (esc(p.name || ''))) + '</span></label>'
-      + '<label class="skopt"><input type="radio" name="skscope" value="only"' + (sk.scope === 'only' ? ' checked' : '') + (r.listings.length ? '' : ' disabled') + '><span>' + Hx('SayOnlyThePropertiesIChoose92p5', "Only the properties I choose") + '</span></label>'
+      + '<fieldset class="skf skscope"><legend>' + esc(W('SkillAppliesTo')) + '</legend>'
+      + menuPairs('SkillAppliesTo', {}, { every: [esc(p.name || '')] }).map(([k, name]) => '<label class="skopt"><input type="radio" name="skscope" value="' + k + '"' + (sk.scope === k ? ' checked' : '') + (k === 'only' && !r.listings.length ? ' disabled' : '') + '><span>' + name + '</span></label>').join('')
       + '<div id="skonly"' + (sk.scope === 'only' ? '' : ' hidden') + '>' + skOnly(r) + '</div></fieldset>'
       + '<div class="skgo"><p class="exsay" id="sksay" role="status" hidden></p><button class="btn line" type="button" data-skcancel>' + Hx('SayCancel', "Cancel") + '</button><button class="btn" type="submit" id="skadd">' + icon('check') + ' ' + Hx('SayAddTheSkill', "Add the skill") + '</button></div></form>';
   }

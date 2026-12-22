@@ -23,6 +23,7 @@
 //                   and fees), before channel fees and expenses
 //   its fee         rate × share × income, in the currency its stays were paid in
 'use strict';
+const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 
 const N = v => Number(v) || 0;
 const r2 = x => Math.round(x * 100) / 100;
@@ -105,9 +106,9 @@ const money = (amount, currency) => { try { return new Intl.NumberFormat('en-US'
 
 // An invoice as a post's words: its first line, the sum, and a line a property
 function invoiceText({ company, ym, currency, total }, rows) {
-  const lines = ['Genie invoice for ' + nameOf(ym) + ', ' + String(currency).toUpperCase(),
-    'For ' + company + ': ' + money(total.fee, currency) + ', on ' + money(total.income, currency) + ' earned by ' + total.props + (total.props === 1 ? ' Genie property' : ' Genie properties') + '.', ''];
-  for (const r of rows) if (r.fee[currency]) lines.push('- ' + String(r.title).replace(/[@#]/g, '') + ': ' + r.rate + '% of ' + money(r.income[currency], currency) + (r.share < 1 ? ' × ' + Math.round(r.share * 1000) / 10 + '% of the month' : '') + ' = ' + money(r.fee[currency], currency));
+  const lines = [Sx('SayGenieInvoiceFor7spr', "Genie invoice for {}, {}", nameOf(ym), String(currency).toUpperCase()),
+    total.props === 1 ? Sx('SayForOnEarnedBy1GenieProperty7rqg', "For {}: {}, on {} earned by 1 Genie property.", company, money(total.fee, currency), money(total.income, currency)) : Sx('SayForOnEarnedByGenieProperties44mf', "For {}: {}, on {} earned by {} Genie properties.", company, money(total.fee, currency), money(total.income, currency), total.props), ''];
+  for (const r of rows) if (r.fee[currency]) lines.push('- ' + (r.share < 1 ? Sx('SayOfOfTheMonth97lt', "{}: {}% of {} × {}% of the month = {}", String(r.title).replace(/[@#]/g, ''), r.rate, money(r.income[currency], currency), Math.round(r.share * 1000) / 10, money(r.fee[currency], currency)) : Sx('SayOf6q4y', "{}: {}% of {} = {}", String(r.title).replace(/[@#]/g, ''), r.rate, money(r.income[currency], currency), money(r.fee[currency], currency))));
   return lines.join('\n');
 }
 

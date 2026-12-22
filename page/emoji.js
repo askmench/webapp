@@ -16,10 +16,10 @@
   }
   // The groups are named by icons, not by an emoji, so a group is never taken for an emoji to insert (Shervin, 8 December):
   // the one in view is drawn solid and dark, the others thin and grey.
-  const EMO_ICON = { 'Smileys & Emotion': 'face-smile', 'People & Body': 'hand', 'Animals & Nature': 'paw', 'Food & Drink': 'burger', 'Travel & Places': 'plane', 'Activities': 'futbol', 'Objects': 'lightbulb', 'Symbols': 'heart', 'Flags': 'flag' };
+  const emoGroup = g => menuEntry('EmojiGroups', g) || { name: g, cover: '' };      // their names and their icons are the ledger's (@EmojiGroups, menus.js)
   function emoTabs(on) {
     const bar = $('emotabs'); if (!bar || !EMO.data) return;
-    const tabs = [...(EMO.recent.length ? [['r', Tx('SayRecentlyUsed', "Recently used"), 'clock']] : []), ...EMO.data.map((g, i) => [String(i), g.g, EMO_ICON[g.g] || 'face-smile'])];
+    const tabs = [...(EMO.recent.length ? [['r', Tx('SayRecentlyUsed', "Recently used"), 'clock']] : []), ...EMO.data.map((g, i) => [String(i), emoGroup(g.g).name, ((/\bfa-(?!sharp\b)([a-z0-9-]+)/.exec(emoGroup(g.g).cover) || [])[1]) || 'face-smile'])];
     bar.dataset.on = on;
     bar.innerHTML = tabs.map(([k, name, ic]) => '<button type="button" role="tab" data-emog="' + k + '" aria-selected="' + (k === on) + '" title="' + esc(name) + '" aria-label="' + esc(name) + '">' + icon(ic + (k === on ? '-on' : '')) + '</button>').join('');
   }

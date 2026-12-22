@@ -26,7 +26,7 @@
           + (p.kept ? '<a class="u dskept" href="/' + esc(p.kept) + '">' + Hx('SayKept', "Kept") + '</a>' : '') + '</li>').join('') + '</ul>'
         : '<p class="dim">' + Hx('SayItFoundNothingWorthKeepingInWhatItRead8fve', "It found nothing worth keeping in what it read.") + '</p>')
       + (open ? (o.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayWhatItReadIsNotOpenToEveryoneSoWhatYouKeepIs15f8', "What it read is not open to everyone, so what you keep is limited to you.") + '</p>'
-          : fl('dsalone', Tx('SayWhoCanReadIt', "Who can read it"), '<select class="field" id="dsalone" name="alone"><option value="1" selected>' + Hx('SayOnlyYou', "Only you") + '</option><option value="0">' + Hx('SayEveryone', "Everyone") + '</option></select>',
+          : fl('dsalone', W('WhoCanReadIt'), '<select class="field" id="dsalone" name="alone">' + menuOpts('WhoCanReadIt', '1') + '</select>',
             Hx('SayOnlyYouYourAIsAreToldAKeptFactForPostsOnlyYo4ouh', "Only you: your AIs are told a kept fact for posts only you can read. Everyone: it is told for any post of yours, and anyone can open it.")))
         + '<p class="hint">' + Hx('SayAFactOrADecisionIsKeptAsMemoryYourAIsAreTold6zbr', "A fact or a decision is kept as memory your AIs are told. A task is kept as a task. An open question is kept as a post.") + (o.source.kind === 'post' ? ' ' + Hx('SayEachLeadsBackToThePostThatWasRead07wg', "Each leads back to the post that was read.") : '') + '</p>' : '')
       + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-dsclose>' + Hx('SayClose', "Close") + '</button>' + (open ? '<button class="btn">' + Hx('SayKeepWhatIsTicked', "Keep what is ticked") + '</button>' : '') + '</div></form>';

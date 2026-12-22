@@ -25,7 +25,7 @@
   const pmsCfWho = r => !pmscf.conns.length && !r.all ? '<div class="pfchips pmscfw"><button type="button" class="pfchip" data-pmscfgo="">' + Hx('SayAllConnections', "All connections") + '</button></div>'
     : '<div class="pfchips pmscfw" role="group" aria-label="' + Hx('SayConnection', "Connection") + '"><button type="button" class="pfchip" data-pmscfgo="" aria-pressed="' + !!r.all + '">' + Hx('SayAllConnections', "All connections") + '</button>'
       + pmscf.conns.map(c => '<button type="button" class="pfchip" data-pmscfgo="' + esc(c.connection) + '" aria-pressed="' + (!r.all && r.connection === c.connection) + '">' + esc(c.name) + '</button>').join('') + '</div>';
-  const pmsCfTabs = (r, k, count) => '<div class="pfchips" role="tablist">' + r.kinds.map(x => '<button type="button" class="pfchip" role="tab" data-pmscfk="' + esc(x.born) + '" aria-pressed="' + (x.born === k.born) + '">' + (x.born === 'ReservationCustomFields' ? Hx('SayReservations', "Reservations") : Hx('SayListings', "Listings")) + ' <small>' + n(count(x)) + '</small></button>').join('') + '</div>';
+  const pmsCfTabs = (r, k, count) => '<div class="pfchips" role="tablist">' + r.kinds.map(x => '<button type="button" class="pfchip" role="tab" data-pmscfk="' + esc(x.born) + '" aria-pressed="' + (x.born === k.born) + '">' + esc(W(x.born === 'ReservationCustomFields' ? 'Reservations' : 'Listings')) + ' <small>' + n(count(x)) + '</small></button>').join('') + '</div>';
   // every connection: one row a user, and under it each connection's field mapped to it
   function pmsCfDrawAll() {
     const r = pmscf.data, k = r.kinds.find(x => x.born === pmscf.tab) || r.kinds[0], q = pmscf.q.toLowerCase();
@@ -158,12 +158,12 @@
   const pmsKept = new Map(), pmsOpened = new Map();           // by connection: its latest report, and the kinds standing open in it (kept while the page is open, so a page drawn again shows it as it was)
   const pmsOff = new Map(), pmsLive = new Set();              // by connection: the kinds a member unticked in its preview; the connections with an import under way
   const pmsBox = handle => $('pmsr-' + String(handle).toLowerCase());
-  const pmsAgo = t => ago(t) === 'now' ? 'just now' : esc(ago(t)) + ' ago';
-  const pmsAgoText = t => ago(t) === 'now' ? 'just now' : ago(t) + ' ago';
+  const pmsAgo = t => ago(t) === 'now' ? Hx('SayJustNow7at0', "just now") : Hx('SayAgo072k', "{} ago", esc(ago(t)));
+  const pmsAgoText = t => ago(t) === 'now' ? Tx('SayJustNow7at0', "just now") : Tx('SayAgo072k', "{} ago", ago(t));
   // the site PMS Importer is open on, as the ledger names it: what is connected and imported here is placed under its user
   // a report names the site its connection belongs to; with none, the site the page is open on
   const pmsSiteOf = r => (r && r.site) || (pmsSeen && pmsSeen.site) || { handle: SITE.handle, name: SITE.name, cover: '', host: '' };
-  const pmsAt = s => s.handle ? '<a class="u" href="/@' + esc(s.handle) + '" data-glance="@' + esc(s.handle) + '">@' + esc(s.handle) + '</a>' : esc(s.name || 'this site');
+  const pmsAt = s => s.handle ? '<a class="u" href="/@' + esc(s.handle) + '" data-glance="@' + esc(s.handle) + '">@' + esc(s.handle) + '</a>' : esc(s.name || Tx('SayThisSite8caw', "this site"));
   const pmsMany = (count, one, many) => '<b>' + n(count) + '</b> ' + (count === 1 ? one : many);
   // (a connection that holds no property, person, booking or post, such as a hosting or a code account, is said by the kinds it does hold, as the ledger names them)
   const pmsHolds = t => { if (!t.properties && !t.people && !t.reservations && !t.posts && t.kinds && t.kinds.length) return t.kinds.map(k => '<b>' + n(k.n) + '</b> ' + esc(k.name)).join(', ');

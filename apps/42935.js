@@ -109,10 +109,10 @@ function gather(messages, calls) {
 function callWords(c) {
   if (c.way === 'in') {
     const legs = Array.isArray(c.legs) ? c.legs : [], taken = legs.filter(l => l.status === 'completed' && N(l.duration) > 0).sort((a, b) => N(b.duration) - N(a.duration))[0];
-    if (legs.length) return taken ? 'Call answered, ' + lasted(taken.duration) : 'Missed call';
-    return c.status === 'completed' ? 'Call, ' + lasted(c.duration) : c.status === 'busy' ? 'Call: the line was busy' : c.status === 'failed' ? 'Call failed' : 'Missed call';
+    if (legs.length) return taken ? Sx('SayCallAnswered0c9i', "Call answered, {}", lasted(taken.duration)) : Sx('SayMissedCall', "Missed call");
+    return c.status === 'completed' ? Sx('SayCall351t', "Call, {}", lasted(c.duration)) : c.status === 'busy' ? Sx('SayCallTheLineWasBusy4wiz', "Call: the line was busy") : c.status === 'failed' ? Sx('SayCallFailed', "Call failed") : Sx('SayMissedCall', "Missed call");
   }
-  return c.status === 'completed' ? 'Call, ' + lasted(c.duration) : c.status === 'busy' ? 'Call: their line was busy' : c.status === 'no-answer' ? 'Call: no answer' : c.status === 'canceled' ? 'Call canceled' : 'Call failed';
+  return c.status === 'completed' ? Sx('SayCall351t', "Call, {}", lasted(c.duration)) : c.status === 'busy' ? Sx('SayCallTheirLineWasBusy776z', "Call: their line was busy") : c.status === 'no-answer' ? Sx('SayCallNoAnswer08xl', "Call: no answer") : c.status === 'canceled' ? Sx('SayCallCanceled', "Call canceled") : Sx('SayCallFailed', "Call failed");
 }
 // One text as a message of its thread, and, when it did not arrive, the note that says so. `their` is the other side's
 // address. `all`: a text a person sent from Mench is kept whatever it opens with.

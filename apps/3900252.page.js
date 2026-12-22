@@ -51,21 +51,18 @@
   function rtFilters(r) {
     const f = r.filters || { channels: [], connections: [], listings: [], patterns: [] }, q = rt.q, opt = (v, label, on) => '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + label + '</option>';
     const sel = (name, every, list, now) => '<select class="field" name="' + name + '" aria-label="' + every + '">' + opt('', every, !now) + list.map(x => opt(x.v, esc(x.label) + (x.n === undefined ? '' : ' (' + n(x.n) + ')'), low(now) === low(x.v))).join('') + '</select>';
-    const now = rtScoreNow(q), group = (label, list) => '<optgroup label="' + label + '">' + list.map(x => opt(x[0], x[1], now === x[0])).join('') + '</optgroup>';
-    const score = '<select class="field" name="score" aria-label="' + Hx('SayEveryRating', "Every rating") + '">' + opt('', Hx('SayEveryRating', "Every rating"), !now)
-      + group(Hx('SayPerfectOrNot', "Perfect or not"), [['eq10', Hx('SayPerfect10OutOf103g9s', "Perfect: 10 out of 10")], ['lt10', Hx('SayImperfectBelow102fwj', "Imperfect: below 10")]])
-      + group(Hx('SayAndUp', "And up"), [9, 8, 7, 6, 5].map(v => ['ge' + v, Hx('SayAndUp5700', "{} and up", v)]))
-      + group(Hx('SayBelow', "Below"), [9, 8, 7, 6, 5].map(v => ['lt' + v, Hx('SayBelow898f', "Below {}", v)]))
-      + group(Hx('SayOneRating', "One rating"), [9, 8, 7, 6, 5, 4, 3, 2, 1].map(v => ['eq' + v, Hx('SayOnly7zgr', "Only {}", v)]))
-      + opt('range', Hx('SayBetweenTwoRatings', "Between two ratings"), now === 'range') + '</select>'
+    const now = rtScoreNow(q);
+    // the scores offered are the ledger's (@RatingsScore, menus.js), in groups: an entry with entries under it is a group
+    const kidsOf = e => (e.kids || []).filter(k => k.key !== undefined);
+    const score = '<select class="field" name="score" aria-label="' + esc(W('RatingsScore')) + '">' + menuChoices('RatingsScore').map(e => kidsOf(e).length ? '<optgroup label="' + esc(e.name) + '">' + kidsOf(e).map(k => opt(k.key, esc(k.name), now === k.key)).join('') + '</optgroup>' : opt(e.key, esc(e.name), now === e.key)).join('') + '</select>'
       + (now === 'range' ? '<span class="rtrange"><input class="field" type="number" name="min" min="1" max="10" step="1" value="' + esc(q.min || '1') + '" aria-label="' + Hx('SayFromThisRating', "From this rating") + '"><span>' + Hx('SayTo81va', "to") + '</span><input class="field" type="number" name="max" min="1" max="10" step="1" value="' + esc(q.max || '10') + '" aria-label="' + Hx('SayToThisRating', "To this rating") + '"></span>' : '');
-    const pats = f.patterns || [], pat = pats.length ? '<select class="field" name="pattern" aria-label="' + Hx('SayEveryPattern', "Every pattern") + '">' + opt('', Hx('SayEveryPattern', "Every pattern"), !q.pattern)
+    const pats = f.patterns || [], pat = pats.length ? '<select class="field" name="pattern" aria-label="' + esc(menuSay('RatingsNarrow', 'pattern')) + '">' + opt('', esc(menuSay('RatingsNarrow', 'pattern')), !q.pattern)
       + pats.flatMap(x => [opt(x.key + ':lacking', esc(x.name) + ': ' + Hx('SayLacking6t0b', "lacking"), q.pattern === x.key && q.feel !== 'praised'), opt(x.key + ':praised', esc(x.name) + ': ' + Hx('SayPraised5yo5', "praised"), q.pattern === x.key && q.feel === 'praised')]).join('') + '</select>' : '';
     const set = q.channel || q.connection || q.listing || now || q.pattern || q.todo;
     return '<form class="pfbarq rtf" id="rtf" autocomplete="off"><div class="pfrow">' + score
-      + sel('channel', Hx('SayEveryChannel', "Every channel"), f.channels.map(x => ({ v: x.name || '-', label: x.name || Tx('SayNoChannelNamed', "No channel named"), n: x.n })), q.channel)
-      + sel('connection', Hx('SayEveryConnection', "Every connection"), f.connections.map(x => ({ v: x.h, label: x.name, n: x.n })), q.connection)
-      + sel('listing', Hx('SayEveryListing', "Every listing"), (f.listings || []).map(x => ({ v: x.h, label: x.name, n: x.n })), q.listing) + pat
+      + sel('channel', esc(menuSay('RatingsNarrow', 'channel')), f.channels.map(x => ({ v: x.name || '-', label: x.name || Tx('SayNoChannelNamed', "No channel named"), n: x.n })), q.channel)
+      + sel('connection', esc(menuSay('RatingsNarrow', 'connection')), f.connections.map(x => ({ v: x.h, label: x.name, n: x.n })), q.connection)
+      + sel('listing', esc(menuSay('RatingsNarrow', 'listing')), (f.listings || []).map(x => ({ v: x.h, label: x.name, n: x.n })), q.listing) + pat
       + (pats.length ? '<label class="rttodo"><input type="checkbox" name="todo" value="1"' + (q.todo ? ' checked' : '') + '><span>' + Hx('SayWithASuggestedTask', "With a suggested task") + '</span></label>' : '')
       + (set ? '<button type="button" class="btn small line" data-rtclear>' + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div></form>';
   }
@@ -127,13 +124,13 @@
     const to = (extra, label) => '<a href="' + urlOf('channels') + '?' + new URLSearchParams(extra) + '">' + label + '</a>', none = '<span class="dim">0</span>';
     const th = list => '<thead><tr>' + list.map(c => '<th scope="col"' + (c[1] ? ' class="num"' : '') + '>' + c[0] + '</th>').join('') + '</tr></thead>';
     return '<p class="pfrsum rtsum">' + Hx('SayOfRatingsAreReadWhatGuestsFoundLackingByPatt3ur5', "{} of {} ratings are read. What guests found lacking, by pattern: the ones that cost the most among the latest {} come first.", '<b>' + n(r.read) + '</b>', n(r.total), n(r.window)) + '</p>'
-      + (r.rows.length ? '<div class="pftable rttab"><table>' + th([[Hx('SayPattern', "Pattern")], [Hx('SayFoundLacking', "Found lacking"), 1], [Hx('SayAmongTheLatest35o7', "Among the latest {}", n(r.window)), 1], [Hx('SayTheirAverage', "Their average"), 1], [Hx('SayPraised', "Praised"), 1], [Hx('SaySuggestedTasks', "Suggested tasks"), 1], [Hx('SayTasksMade', "Tasks made"), 1], [Hx('SayDone', "Done"), 1]]) + '<tbody>'
-        + r.rows.map(x => '<tr><th scope="row"><span class="rtpn">' + (x.cover && !/\bfa-/.test(x.cover) ? '<span aria-hidden="true">' + esc(x.cover) + '</span>' : '') + (x.lacking ? to({ pattern: x.key, feel: 'lacking' }, esc(x.name)) : to({ pattern: x.key, feel: 'praised' }, esc(x.name))) + '</span><small>' + esc(x.about) + '</small>'
+      + (r.rows.length ? '<div class="pftable rttab"><table>' + th(menuPairs('RatingsPatternColumns', { lacking: 1, latest: 1, average: 1, praised: 1, suggested: 1, made: 1, done: 1 }, { latest: [n(r.window)] }).map(p => [p[1], p[2]])) + '<tbody>'
+        + r.rows.map(x => '<tr>' + menuCells('RatingsPatternColumns', { pattern: '<th scope="row"><span class="rtpn">' + (x.cover && !/\bfa-/.test(x.cover) ? '<span aria-hidden="true">' + esc(x.cover) + '</span>' : '') + (x.lacking ? to({ pattern: x.key, feel: 'lacking' }, esc(x.name)) : to({ pattern: x.key, feel: 'praised' }, esc(x.name))) + '</span><small>' + esc(x.about) + '</small>'
           // what was suggested for it most often, and where it was found lacking most: the pattern's fix across the board
           + (x.fixes && x.fixes.length ? '<span class="rtfix">' + icon('lightbulb') + '<span>' + x.fixes.map(f => esc(f.title) + (f.n > 1 ? ' <small>' + Hx('SayTimes7sk0', "{} times", n(f.n)) + '</small>' : '')).join('<br>') + '</span></span>' : '')
-          + (x.at && x.at.length ? '<span class="rtat">' + Hx('SayMostAt7jvp', "Most at: {}", x.at.map(o => '<a href="' + urlOf('channels') + '?' + new URLSearchParams({ listing: o.h, pattern: x.key, feel: 'lacking' }) + '">' + esc(o.t) + '</a> <small>' + n(o.n) + '</small>').join(', ')) + '</span>' : '') + '</th>'
-          + '<td class="num">' + (x.lacking ? to({ pattern: x.key, feel: 'lacking' }, n(x.lacking)) : none) + '</td><td class="num">' + (x.counting ? '<b>' + n(x.counting) + '</b>' : none) + '</td><td class="num">' + (x.lacking ? rtScore(x.rating) : '<span class="dim">–</span>') + '</td>'
-          + '<td class="num">' + (x.praised ? to({ pattern: x.key, feel: 'praised' }, n(x.praised)) : none) + '</td><td class="num">' + (x.open ? to({ pattern: x.key, todo: '1' }, n(x.open)) : none) + '</td><td class="num">' + (x.made ? n(x.made) : none) + '</td><td class="num">' + (x.done ? n(x.done) : none) + '</td></tr>').join('') + '</tbody></table></div>'
+          + (x.at && x.at.length ? '<span class="rtat">' + Hx('SayMostAt7jvp', "Most at: {}", x.at.map(o => '<a href="' + urlOf('channels') + '?' + new URLSearchParams({ listing: o.h, pattern: x.key, feel: 'lacking' }) + '">' + esc(o.t) + '</a> <small>' + n(o.n) + '</small>').join(', ')) + '</span>' : '') + '</th>',
+          lacking: '<td class="num">' + (x.lacking ? to({ pattern: x.key, feel: 'lacking' }, n(x.lacking)) : none) + '</td>', latest: '<td class="num">' + (x.counting ? '<b>' + n(x.counting) + '</b>' : none) + '</td>', average: '<td class="num">' + (x.lacking ? rtScore(x.rating) : '<span class="dim">–</span>') + '</td>',
+          praised: '<td class="num">' + (x.praised ? to({ pattern: x.key, feel: 'praised' }, n(x.praised)) : none) + '</td>', suggested: '<td class="num">' + (x.open ? to({ pattern: x.key, todo: '1' }, n(x.open)) : none) + '</td>', made: '<td class="num">' + (x.made ? n(x.made) : none) + '</td>', done: '<td class="num">' + (x.done ? n(x.done) : none) + '</td>' }) + '</tr>').join('') + '</tbody></table></div>'
         : empty(Tx('SayNoPatternYet', "No pattern yet"), Tx('SayPatternsShowOnceYourRatingsAreRead3dix', "Patterns show once your ratings are read.")));
   }
   // One rating, opened: where it stands, what it is tied to, why it was given, and the tasks suggested from it
@@ -150,11 +147,13 @@
     let r = null; try { r = await ask('/api/channels/one?rating=' + encodeURIComponent(tag) + (rt.q.window ? '&window=' + rt.q.window : '')); } catch (e) { r = null; }
     if (!r || !r.rating) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     const x = r.rating, row = (label, val) => val ? '<div><dt>' + label + '</dt><dd>' + val + '</dd></div>' : '';
-    const ties = '<dl class="rtties">' + row(Hx('SayListing', "Listing"), x.listing ? rtAt(x.listing.h, x.listing.t) : '<span class="dim">' + Hx('SayNoneNamed', "None named") + '</span>')
-      + row(Hx('SayReservation', "Reservation"), x.reservation ? rtAt(x.reservation.h, x.reservation.code || '@' + x.reservation.h) + (x.reservation.from ? ' <small class="dim">' + esc(x.reservation.from) + ' – ' + esc(x.reservation.to) + '</small>' : '') : '<span class="dim">' + (r.tied === false ? Hx('SayStillBeingRead', "Still being read") : Hx('SayNoneNamed', "None named")) + '</span>')
-      + row(Hx('SayGuest', "Guest"), x.person ? rtAt(x.person.h, x.person.name) : x.guest ? esc(x.guest) : '<span class="dim">' + (r.tied === false ? Hx('SayStillBeingRead', "Still being read") : Hx('SayNoneNamed', "None named")) + '</span>')
-      + row(Hx('SayChannel', "Channel"), esc(x.channel || '')) + row(Hx('SayReceived', "Received"), esc(rtDay(x.at)))
-      + (x.sub ? row(Hx('SayCategoryScores', "Category scores"), Object.entries(x.sub).map(([k, v]) => '<span class="rtsub' + (v < 10 ? ' lo' : '') + '">' + esc(k.replace(/([a-z])([A-Z])/g, '$1 $2')) + ' <b>' + rtTen(v) + '</b></span>').join('')) : '') + '</dl>';
+    const tie = { listing: x.listing ? rtAt(x.listing.h, x.listing.t) : '<span class="dim">' + Hx('SayNoneNamed', "None named") + '</span>',
+      reservation: x.reservation ? rtAt(x.reservation.h, x.reservation.code || '@' + x.reservation.h) + (x.reservation.from ? ' <small class="dim">' + esc(x.reservation.from) + ' – ' + esc(x.reservation.to) + '</small>' : '') : '<span class="dim">' + (r.tied === false ? Hx('SayStillBeingRead', "Still being read") : Hx('SayNoneNamed', "None named")) + '</span>',
+      guest: x.person ? rtAt(x.person.h, x.person.name) : x.guest ? esc(x.guest) : '<span class="dim">' + (r.tied === false ? Hx('SayStillBeingRead', "Still being read") : Hx('SayNoneNamed', "None named")) + '</span>',
+      channel: esc(x.channel || ''),
+      received: esc(rtDay(x.at)),
+      categories: x.sub ? Object.entries(x.sub).map(([k, v]) => '<span class="rtsub' + (v < 10 ? ' lo' : '') + '">' + esc(k.replace(/([a-z])([A-Z])/g, '$1 $2')) + ' <b>' + rtTen(v) + '</b></span>').join('') : '' };
+    const ties = '<dl class="rtties">' + menuPairs('RatingFacts', tie).map(l => row(l[1], l[2])).join('') + '</dl>';
     const why = x.reasons.length ? '<ul class="rtwl">' + x.reasons.map(z => '<li>' + rtChip(z) + '<span>' + esc(z.why || '') + '</span></li>').join('') + '</ul>'
       : '<p class="dim">' + (x.read ? Hx('SayA10WithNoWordsNothingToRead739d', "A 10 with no words: nothing to read.") : Hx('SayNotReadYetReadYourRatingsFromTheRatingsPageT18lo', "Not read yet. Read your ratings from the Ratings page to see why it was given and what to do.")) + '</p>';
     const tasks = x.tasks.length ? '<ul class="rttl">' + x.tasks.map(rtTaskRow).join('') + '</ul>'
@@ -169,14 +168,13 @@
   const low = v => String(v || '').toLowerCase();
   function rtTable(r) {
     const last = x => x.last ? rtDay(x.last) : '<span class="dim">–</span>', num$ = x => x.ratings ? n(x.ratings) : '<span class="dim">0</span>';
-    const th = list => '<thead><tr>' + list.map(c => '<th scope="col"' + (c[1] ? ' class="num"' : '') + '>' + c[0] + '</th>').join('') + '</tr></thead>';
-    const avg = Hx('SayAverageOutOf106uz6', "Average, out of 10"), tot = Hx('SayRatings', "Ratings"), latest = Hx('SayLatestRating', "Latest rating");
+    const num = { listings: 'num', ratings: 'num', average: 'num', latest: 'num' }, cell = v => '<td class="num">' + v + '</td>';      // the columns are the ledger's (menus.js), in the order of their list's followers
     // a row leads to its ratings: the first tab, narrowed to it
     const to = (key, v, label) => '<a href="' + urlOf('channels') + '?' + new URLSearchParams({ [key]: v }) + '">' + esc(label) + '</a>';
-    if (r.tab === 'connections') return '<div class="pftable rttab"><table>' + th([[esc(W('PMSConnections'))], [tot, 1], [avg, 1], [latest, 1]]) + '<tbody>'
-      + r.rows.map(x => '<tr><th scope="row">' + to('connection', x.h, x.name) + '<small>' + esc(x.app) + '</small></th><td class="num">' + num$(x) + '</td><td class="num">' + rtScore(x.rating) + '</td><td class="num">' + last(x) + '</td></tr>').join('') + '</tbody></table></div>';
-    if (r.tab === 'channels') return '<div class="pftable rttab"><table>' + th([[Hx('SayChannel', "Channel")], [Hx('SayActiveListings', "Active listings"), 1], [tot, 1], [avg, 1], [latest, 1]]) + '<tbody>'
-      + r.rows.map(x => '<tr><th scope="row">' + to('channel', x.name || '-', x.name || Tx('SayNoChannelNamed', "No channel named")) + '</th><td class="num">' + n(x.listings) + '</td><td class="num">' + num$(x) + '</td><td class="num">' + rtScore(x.rating) + '</td><td class="num">' + last(x) + '</td></tr>').join('') + '</tbody></table></div>';
+    if (r.tab === 'connections') return '<div class="pftable rttab"><table><thead><tr>' + menuHeads('RatingsConnectionColumns', num) + '</tr></thead><tbody>'
+      + r.rows.map(x => '<tr>' + menuCells('RatingsConnectionColumns', { connection: '<th scope="row">' + to('connection', x.h, x.name) + '<small>' + esc(x.app) + '</small></th>', ratings: cell(num$(x)), average: cell(rtScore(x.rating)), latest: cell(last(x)) }) + '</tr>').join('') + '</tbody></table></div>';
+    if (r.tab === 'channels') return '<div class="pftable rttab"><table><thead><tr>' + menuHeads('RatingsChannelColumns', num) + '</tr></thead><tbody>'
+      + r.rows.map(x => '<tr>' + menuCells('RatingsChannelColumns', { channel: '<th scope="row">' + to('channel', x.name || '-', x.name || Tx('SayNoChannelNamed', "No channel named")) + '</th>', listings: cell(n(x.listings)), ratings: cell(num$(x)), average: cell(rtScore(x.rating)), latest: cell(last(x)) }) + '</tr>').join('') + '</tbody></table></div>';
     return rtGrid(r);
   }
   // Listings (Shervin, 13 December 2026, 11:16 pm): one line a listing, a column a channel with its name standing upright,

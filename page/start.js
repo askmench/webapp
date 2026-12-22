@@ -29,7 +29,7 @@
   // What things are called. A part of this page that stands for a user on the ledger (an app, a menu entry, a button)
   // shows that user's own name and cover. They arrive with the page and are read again whenever the ledger changes.
   let LEDGER = window.MENCH_WORDS || { words: {} };
-  const word = handle => (LEDGER.words || {})[String(handle).toLowerCase()] || null;
+  const word = handle => (LEDGER.words || {})[String(handle).toLowerCase()] || menuNode(handle);      // (an entry of a menu is named by its tree, below)
   const W = handle => (word(handle) || {}).name || handle;   // the name the ledger gives it; its handle when the ledger does not have it
   // A menu made of the users of one list on the ledger stands in the order of that list's followers (LEDGER.under, read on
   // the server with ledgerorder.js), never in an order of this code's own: re-sorting the followers of the list re-sorts the
@@ -43,18 +43,37 @@
   // on it does, whatever it is called today), and '' for a user somebody placed there on the ledger since. Nothing of a
   // menu is typed here: its names, its icons, its order and what it holds are the ledger's.
   let treeFrom = null, treeAt = new Map();                  // the entries of the trees by their `k`, found again when the ledger was read again
+  // (a menu of one level comes in as few words as say it, menus.js wire: { h, n, c, s: [[key, name, { c, a, h, s }]], o }; opened here into the same shape)
+  const menuOpen = (k, t) => { if (t.kids) return t;
+    const entry = ([key, name, m = {}], cover) => { const c = m.c || cover; return { k: '', key, id: 0, handle: m.h || '', name, cover: c, about: m.a || '', kids: (m.s || []).map(x => entry(x, c)) }; };
+    return { k, id: 0, handle: t.h, name: t.n, cover: t.c, about: '', kids: (t.s || []).map(e => entry(e, t.c)), off: (t.o || []).map(e => entry(e, t.c)) }; };
   const menuNode = key => {
-    if (treeFrom !== LEDGER.tree) { treeFrom = LEDGER.tree; treeAt = new Map(); const walk = n => { if (n.k && !treeAt.has(n.k)) treeAt.set(n.k, n); (n.kids || []).forEach(walk); }; Object.values(treeFrom || {}).forEach(walk); }
+    if (treeFrom !== LEDGER.tree) { treeFrom = LEDGER.tree; treeAt = new Map(); const walk = n => { if (n.k && !treeAt.has(n.k)) treeAt.set(n.k, n); (n.kids || []).forEach(walk); }; Object.entries(treeFrom || {}).forEach(([k, t]) => walk(menuOpen(k, t))); }
     return treeAt.get(String(key).toLowerCase()) || null;
   };
   const menuKids = key => (menuNode(key) || {}).kids || [];
-  // (a page the server of before a deploy sent, read by this script: it has no trees, so they are asked for once, now)
-  if (!LEDGER.tree) fetch('/api/legend', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(l => { if (l && l.tree && !LEDGER.tree) LEDGER = l; }).catch(() => {});
+  // (a page the server of before a deploy sent, read by this script: it has not every menu, so they are asked for once, now)
+  const menusWhole = l => !!(l && l.tree && l.tree.months);
+  if (!menusWhole(LEDGER)) fetch('/api/legend?menus=1', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(l => { if (menusWhole(l) && !menusWhole(LEDGER)) LEDGER = l; }).catch(() => {});
   // The choices of a menu of one level (a row of tabs, the choices of a filter, the orders of a list), in the ledger's order:
   // each { key, name, cover, about, handle }. `key` is what this code calls the choice (menus.js says it once, where the
   // entry is declared), so the code decides by the key and says the name. A user somebody placed under the menu on the
   // ledger since has no key and is left out here: a press on it could mean nothing.
   const menuChoices = list => menuKids(list).filter(e => e.key !== undefined);
+  // The same choices as this page's lists take them: [key, name (safe for HTML), what the code adds to it (a count)].
+  // `vals`: for a name with a {} in it, what goes there, by key.
+  const menuFill = (name, vals) => { let i = 0; return vals ? name.replace(/\{\}/g, () => i < vals.length ? '' + vals[i++] : '') : name; };
+  const menuPairs = (list, more = {}, vals = {}) => menuChoices(list).map(e => [e.key, menuFill(esc(e.name), vals[e.key]), more[e.key]]);
+  // The name of one choice, as plain text: a state, a kind, a role. One taken out of its list on the ledger keeps its name
+  // here (menu.off), since something may still be in that state.
+  const menuEntry = (list, key) => { const n = menuNode(list); return n ? [...(n.kids || []), ...(n.off || [])].find(x => x.key === String(key)) || null : null; };
+  const menuSay = (list, key, ...vals) => { const e = menuEntry(list, key); return e ? menuFill(e.name, vals) : ''; };
+  const menuRich = s => esc(s).replace(/&lt;(\/?)(b|i|em|strong|code|kbd|small)&gt;/g, '<$1$2>');      // a name or a description with those few tags kept, safe for HTML
+  // The choices as the options of a select; the headings of a table; and one row of it, its cells ({ key: html }) in the
+  // order of its headings. Sort the followers of the list and the columns move with it.
+  const menuOpts = (list, now = '', vals = {}) => menuPairs(list, {}, vals).map(([k, name]) => '<option value="' + esc(k) + '"' + (String(now) === k ? ' selected' : '') + '>' + name + '</option>').join('');
+  const menuHeads = (list, cls = {}, vals = {}) => menuPairs(list, {}, vals).map(([k, name]) => '<th scope="col"' + (cls[k] ? ' class="' + cls[k] + '"' : '') + '>' + name + '</th>').join('');
+  const menuCells = (list, cells) => menuChoices(list).map(e => cells[e.key] === undefined ? '' : cells[e.key]).join('');
   const menuHolds = (n, key) => !!n && (n.kids || []).some(k => k.k === String(key).toLowerCase());      // whether an entry holds a list the code knows
   // What the page says in its own words. Every such text is also a user on the ledger, born with the text as its name
   // and listed under @Words (words.js; the server writes the users it finds in this file at its start). The page shows
@@ -96,7 +115,7 @@
   const get = async path => {
     const r = await fetch(path, { headers: asked({ accept: 'application/json' }) });
     if (r.status === 404) { if (heard) heard.push(path + ' 404'); return null; }
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The server did not answer');
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || Tx('SayTheServerDidNotAnswer', "The server did not answer"));
     const text = await r.text();
     if (heard) heard.push(path + ' ' + text);
     return JSON.parse(text);

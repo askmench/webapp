@@ -5,9 +5,8 @@
   // Artificial Analysis's three (Shervin, 14 December 2026, 12:07 am): "the intelligence score, the time per task score, the
   // cost per task score ... Indicate that it's a reference to that website": each column says so, and the sources below it
   const AM_AA = { iq: 1, tpt: 1, cpt: 1 };
-  const AM_COLS = [['rank', () => Tx('SayRank', "Rank")], ['name', () => Tx('SayModel', "Model")], ['score', () => Tx('SayTotalScore', "Total score")], ['released', () => W('ReleasedOn')], ['arena', () => W('ArenaScore')],
-    ['iq', () => W('IntelligenceIndex')], ['tpt', () => W('TimePerTask')], ['cpt', () => W('CostPerTask')],
-    ['input', () => Tx('SayPricePer1MTokens1s2u', "Price per 1M tokens")]];      // (the Intelligence Index, Best Answer, cost per task, latency and output speed were taken out on 13 December: no model had any of them)
+  // the columns are the ledger's (@ModelsColumns, menus.js), in the order of its followers, each under its own name
+  // (the Intelligence Index, Best Answer, cost per task, latency and output speed were taken out on 13 December: no model had any of them)
   const amMoney = v => v === null || v === undefined ? '–' : '$' + (v >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100);
   // a model's price (Shervin, 13 December 2026, 11:57 pm): $0 / $0 while it is free, with an asterisk where the free period
   // has an end, which resting on it tells, and the price after it; dashes where the price is not known

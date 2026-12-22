@@ -323,7 +323,7 @@ async function writeMenu() {
     for (const k of kinds) for (const x of k.types) add(x.handle);
     for (const list of Object.values(fs.forms || {})) for (const x of list) add(x.handle);
     for (const l of [L.forms, L.ai, L.ai && L.ai.commands]) if (l) { add(l.handle); for (const u of l.items || []) { add(u.handle); for (const v of u.versions || []) add(v.handle); } }
-    { const walk = n => { add(n.handle); (n.kids || []).forEach(walk); }; Object.values((await legend()).tree || {}).forEach(walk); }      // every entry of the menus the ledger holds as trees (menus.js)
+    { const walk = n => { add(n.handle); (n.kids || []).forEach(walk); }; Object.values((await legend()).tree || {}).filter(n => n.kids).forEach(walk); }      // every entry of the bar, as the ledger holds its tree (menus.js)
     const tips = {};
     if (handles.size) for (const u of await q(`SELECT handle, name, bio FROM mench.users WHERE lower(handle) = ANY($1)`, [[...handles]])) tips[u.handle.toLowerCase()] = [u.name || u.handle, tipOf(u.bio)];
     return { at: Date.now(), kinds, fs, tips };
@@ -972,22 +972,24 @@ async function newModelsRun(site, me, loop) {
 async function newModelsEmail(site, me, loop, found, added) {
   const address = await contactOf(Number(me.id), EMAIL);
   if (!address) return console.log('[models] member ' + me.id + ' keeps no email address: no report');
-  const origin = 'https://' + (/\./.test(String(site.host || '')) ? site.host : 'mench.com'), one = added.length === 1, kinds = { chat: '', image: ' (makes pictures)', video: ' (makes video)' };
-  const lines = [one ? 'One new AI model was added to ' + site.name + ' today.' : added.length + ' new AI models were added to ' + site.name + ' today.',
-    'The loop that checks every day asked each AI company you connected, with your own key, which models it offers, and found ' + (one ? 'this one' : 'these') + ' that ' + site.name + ' did not list yet. '
-      + (added.some(a => a.kind === 'chat') ? 'A model that answers posts was first asked one short question with your key, to be sure it writes. ' : '') + (one ? 'It is' : 'Each is') + ' a user of ' + (one ? 'its' : 'their') + ' own now, ready to reference in a post.', ''];
+  const origin = 'https://' + (/\./.test(String(site.host || '')) ? site.host : 'mench.com'), one = added.length === 1, kinds = { chat: name => name, image: name => Sx('SayMakesPictures84id', "{} (makes pictures)", name), video: name => Sx('SayMakesVideo8l85', "{} (makes video)", name) };
+  const lines = [one ? Sx('SayOneNewAIModelWasAddedToToday7ewr', "One new AI model was added to {} today.", site.name) : Sx('SayNewAIModelsWereAddedToToday2z46', "{} new AI models were added to {} today.", added.length, site.name),
+    [one ? Sx('SayTheLoopThatChecksEveryDayAskedEachAICompanyY65m1', "The loop that checks every day asked each AI company you connected, with your own key, which models it offers, and found this one that {} did not list yet.", site.name)
+      : Sx('SayTheLoopThatChecksEveryDayAskedEachAICompanyY3k7z', "The loop that checks every day asked each AI company you connected, with your own key, which models it offers, and found these that {} did not list yet.", site.name),
+    added.some(a => a.kind === 'chat') ? Sx('SayAModelThatAnswersNotesWasFirstAskedOneShortQ5hij', "A model that answers notes was first asked one short question with your key, to be sure it writes.") : '',
+    one ? Sx('SayItIsASourceOfItsOwnNowReadyToReferenceInANot6e45', "It is a source of its own now, ready to reference in a note.") : Sx('SayEachIsASourceOfItsOwnNowReadyToReferenceInAN4fee', "Each is a source of its own now, ready to reference in a note.")].filter(Boolean).join(' '), ''];
   for (const r of found.filter(x => x.added.length)) {
     lines.push(r.name + (r.who ? ' (' + r.who + ')' : ''));
-    for (const a of r.added) lines.push('- ' + a.name + kinds[a.kind] + ': ' + a.model + ', @' + a.handle + ' ' + origin + '/@' + a.handle + (a.first ? '. It is first on the list, so @' + r.app + ' answers with it now'
-      : a.kind === 'chat' ? '. Number ' + a.place + ' on the list of versions: @' + r.app + ' still answers with ' + (a.lead ? a.lead.name : 'the first') + ', and a post that references @' + a.handle + ' is answered by it' : ''));
-    if (r.failed.length) lines.push('- Offered but not added, since it did not answer in writing: ' + r.failed.join(', '));
+    for (const a of r.added) lines.push('- ' + (kinds[a.kind] || kinds.chat)(a.name) + ': ' + a.model + ', @' + a.handle + ' ' + origin + '/@' + a.handle + (a.first ? '. ' + Sx('SayItIsFirstOnTheListSoAnswersWithItNow0kvg', "It is first on the list, so @{} answers with it now", r.app)
+      : a.kind === 'chat' ? '. ' + Sx('SayNumberOnTheListOfVersionsStillAnswersWithAnd5ddq', "Number {} on the list of versions: @{} still answers with {}, and a note that references @{} is answered by it", a.place, r.app, a.lead ? a.lead.name : Sx('SayTheFirst4m3b', "the first"), a.handle) : ''));
+    if (r.failed.length) lines.push('- ' + Sx('SayOfferedButNotAddedSinceItDidNotAnswerInWriti065w', "Offered but not added, since it did not answer in writing: {}", r.failed.join(', ')));
     lines.push('');
   }
-  lines.push('None of them has a price on the ledger yet: what they write is costed once one is set under @InputPrice and @OutputPrice (or @ImagePrice and @VideoPrice).');
+  lines.push(Sx('SayNoneOfThemHasAPriceOnTheLedgerYetWhatTheyWri8xc5', "None of them has a price on the ledger yet: what they write is costed once one is set under @InputPrice and @OutputPrice (or @ImagePrice and @VideoPrice)."));
   const quiet$ = found.filter(r => r.note);
-  if (quiet$.length) lines.push('Not asked or not answered: ' + quiet$.map(r => r.name + ' (' + r.note + ')').join(', ') + '.');
-  lines.push('', 'The loop: ' + origin + '/' + loop.hashtag, 'Every loop you keep: ' + origin + (await pathOf('Loops')));
-  const subject = (one ? 'A new AI model' : added.length + ' new AI models') + ' added to ' + site.name;
+  if (quiet$.length) lines.push(Sx('SayNotAskedOrNotAnswered9edb', "Not asked or not answered: {}.", quiet$.map(r => r.name + ' (' + r.note + ')').join(', ')));
+  lines.push('', Sx('SayTheLoop6akz', "The loop: {}", origin + '/' + loop.hashtag), Sx('SayEveryLoopYouKeep4k8w', "Every loop you keep: {}", origin + (await pathOf('Loops'))));
+  const subject = one ? Sx('SayANewAIModelAddedTo018o', "A new AI model added to {}", site.name) : Sx('SayNewAIModelsAddedTo4ogr', "{} new AI models added to {}", added.length, site.name);
   if (DEV) return console.log('[dev] new models email for member ' + me.id + ': ' + subject + '\n' + lines.join('\n'));
   await sendEmail(address, subject, lines.join('\n'), site);
   console.log('[models] member ' + me.id + ' was emailed the ' + added.length + ' new models');
@@ -1860,8 +1862,13 @@ const SAYS = { want: null, ids: new Map(), under: [], key: null, said: {} };
 // The users of the site's own texts are kept out of what people search and choose from: a search for "task" is for the
 // task app and for people, not for forty sentences that mention a task. They are found when what is typed asks for them
 // by their own handles (@Say…, @Words…), and they stay open at their addresses, under @Words, and behind Alt and a click.
-const quietUsers = (alias, typed) => !SAYS.under.length || /^@?\s*(say|words)/i.test(String(typed || '').trim()) ? ''
-  : ` AND NOT EXISTS (SELECT 1 FROM mench.links wl WHERE wl.user_out = ${alias}.id AND wl.user_in IN (${SAYS.under.join(',')}))`;
+const quietUsers = (alias, typed, admin = false) => (!SAYS.under.length || /^@?\s*(say|words)/i.test(String(typed || '').trim()) ? ''
+  : ` AND NOT EXISTS (SELECT 1 FROM mench.links wl WHERE wl.user_out = ${alias}.id AND wl.user_in IN (${SAYS.under.join(',')}))`)
+  // The entries of the menus the same (menus.js: a tab, a column, a state, each a source of its own): kept out of what a note
+  // references and of a member's search, and found by whoever changes them: an administrator's search, or a menu's own handle
+  + (admin || !MENU_ENTRIES.ids.length || MENU_ENTRIES.asked(typed) ? '' : ` AND NOT (${alias}.id = ANY('{${MENU_ENTRIES.ids.join(',')}}'::bigint[]))`);
+const MENU_ENTRIES = { ids: [], asked: typed => { const t = String(typed || '').trim().replace(/^@/, '').toLowerCase(); return t.length > 4 && menuTrees.TREES.some(x => t.startsWith(x.root.handle.toLowerCase())); } };
+async function menuEntriesFound() { const ids = await born.idsOf(q, menuTrees.entries()); MENU_ENTRIES.ids = [...new Set(Object.values(ids).map(Number).filter(Boolean))]; }
 const saySources = () => wording.sources(__dirname);       // the page, then every source of the server
 async function seedWords() {
   const want = wording.want(saySources()), all = [want.root, ...want.lists, ...want.words];
@@ -1871,10 +1878,16 @@ async function seedWords() {
   if (made) { console.log('[words] ' + made + ' users written for the texts of the site'); beat.at = 0; }
   // the users of the texts, found once by the handles they were born with. A user the ledger held under such a handle
   // before @Words itself was written is somebody else's, and is left alone.
+  // a text that had left the ledger (wording.GONE) and is said again is written again
+  const goneOnce = new Set(wording.GONE.map(h => h.toLowerCase())), back = want.words.filter(w => goneOnce.has(w.handle.toLowerCase()));
+  if (back.length) { const n = (await registry.seed(pool, { domain: HOME.id, creator: HOME.id, want: back, again: true, log: line => console.log('[words] ' + line) })).length; if (n) { console.log('[words] ' + n + ' texts are said again, and are on the ledger again'); beat.at = 0; } }
   const ids = await born.idsOf(q, all.map(w => w.handle)), root = ids[want.root.handle.toLowerCase()] || 0;
   SAYS.ids = new Map(root ? want.words.map(w => [w.handle, ids[w.handle.toLowerCase()] || 0]).filter(([, id]) => id > root) : []);
   SAYS.under = root ? [want.root, ...want.lists].map(w => ids[w.handle.toLowerCase()] || 0).filter(id => id >= root) : [];
   SAYS.want = want; SAYS.key = null;
+  // and the ones it says no more leave it, once
+  const saidStill = new Set(want.words.map(w => w.handle.toLowerCase()));
+  await registry.retireTexts(pool, { domain: HOME.id, creator: HOME.id, handles: wording.GONE.filter(h => !saidStill.has(h.toLowerCase())), under: SAYS.under, log: line => console.log('[words] ' + line) }).then(gone => { if (gone.length) beat.at = 0; }, e => console.error('[words] nothing left the ledger: ' + e.message));
   console.log('[words] ' + SAYS.ids.size + ' of ' + want.words.length + ' texts of the site are users on the ledger, in ' + want.lists.length + ' lists under @' + want.root.handle);
   const said = await saidNow();
   if (Object.keys(said).length) console.log('[words] ' + Object.keys(said).length + ' texts say something else on the ledger than in the source, and are said as the ledger has them');
@@ -1926,20 +1939,18 @@ async function legend() {
   return reading;
 }
 async function legendRead(key) {
+  lists.clear();                                             // the lists remembered before the ledger moved: whoever asks first after it did (a job of the server's own asks without fresh()) reads them again, or what was then kept would be a reading of before
   const words = {};
   for (const [name] of registry.ICONS) if (WORDS[registry.iconHandle(name)] === undefined) WORDS[registry.iconHandle(name)] = 0;      // the icons: users this code wrote, found by the handles they were born with
-  const treeUsers = menuTrees.treeSpec().users;              // the entries of the menus the ledger holds as trees (menus.js): users this code wrote, found the same way
-  for (const u of treeUsers) if (WORDS[u.handle] === undefined) WORDS[u.handle] = 0;
   // a word with no id is a user this code wrote (registry.js), found by the handle it was born with, so renaming it moves nothing
   const keys = Object.keys(WORDS), bornIds = await born.idsOf(q, keys.filter(k => !WORDS[k])), idOfWord = k => WORDS[k] || bornIds[k.toLowerCase()] || 0;
   const unborn = keys.filter(k => !idOfWord(k)).map(k => k.toLowerCase());      // one written by hand, under the handle it has today
   if (unborn.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [unborn])) bornIds[r.h] = Number(r.id);
   const found = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE id = ANY($1)`, [keys.map(idOfWord).filter(Boolean)]);
   for (const k of keys) { const r = found.find(x => Number(x.id) === idOfWord(k)); if (r) words[k.toLowerCase()] = asWord(r); }
-  // an entry of a tree the ledger does not hold yet (a start that has not written it) is named as menus.js has it, so no button is ever blank
-  for (const u of treeUsers) if (!words[u.handle.toLowerCase()]) words[u.handle.toLowerCase()] = { id: 0, handle: u.handle, name: u.name, cover: u.cover || '', about: String(u.bio || '').split('\n')[0] };
   const keyById = new Map(keys.filter(k => idOfWord(k)).map(k => [idOfWord(k), k.toLowerCase()]));      // a user by the name this code has for it
   const set = await under(LEDGER.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
+  let trees = null;
   const data = { words, said: await saidNow().catch(e => { console.error('[words] ' + e.message); return {}; }), statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34),
     codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2),
     menus: await manage.menus(),
@@ -1953,15 +1964,16 @@ async function legendRead(key) {
     // every list among the users this code names, in the order of its followers (ledgerorder.js): the page draws a menu made
     // of a list's users in this order and in no order of its own (Shervin, 13 December 2026, 6:30 pm)
     under: await listsInOrder(keyById),
-    // the menus of several levels, each a tree of users on the ledger read whole: the page draws a menu from its tree and
-    // types nothing of it (menus.js; Shervin, 21 December 2026, 11:06 am). Where the ledger cannot be read, as menus.js has them
-    tree: await menuTrees.tree(q, { idsOf: born.idsOf, include: pub.INCLUDE, order: ledgerOrder.UNDER }).catch(e => { console.error('[menus] the trees were not read: ' + e.message); return menuTrees.plains(); }),
+    // every menu, each a tree of users on the ledger read whole: the page draws a menu from its tree and types nothing of it
+    // (menus.js; Shervin, 21 December 2026, 11:06 am), and finds a menu's own name there too. Where the ledger cannot be read, as
+    // menus.js has them. A menu of one level is sent in as few words as say it (wire)
+    tree: menuTrees.wire(trees = await menuTrees.tree(q, { idsOf: born.idsOf, include: pub.INCLUDE, order: ledgerOrder.UNDER }).catch(e => { console.error('[menus] the trees were not read: ' + e.message); return menuTrees.plains(); })),
     orgs: await orgHandles() };                                                       // the organisations, drawn square (see orgHandles)
   // its mark: what it holds, in twelve characters. The same reading has the same mark, so a page that holds it is not sent it again
   const text = JSON.stringify(data);
   data.mark = crypto.createHash('sha256').update(text).digest('base64url').slice(0, 12);
   // (`inline`: as it is written into a page, made once for every page sent until the next reading)
-  legendMemo = { key, data, inline: JSON.stringify(data).replace(/</g, '\\u003c'), busy: legendMemo.busy, busyKey: legendMemo.busyKey, built: (legendMemo.built || 0) + 1, at: Date.now() };
+  legendMemo = { key, data, trees, inline: JSON.stringify(data).replace(/</g, '\\u003c'), busy: legendMemo.busy, busyKey: legendMemo.busyKey, built: (legendMemo.built || 0) + 1, at: Date.now() };
   return data;
 }
 
@@ -4041,7 +4053,7 @@ const api = {
     // Each query is let give its own number on the first page; on a later one, enough to fill that page whole and one more.
     // One that gave all it was let give may have more (capped): the page says more is there.
     const users = async (where, tier, order, limit, args, loose) => { const n = narrow('u', args.length + 1, loose), L = deep ? uFrom + nU + 1 : limit;
-      const rows = await q(`SELECT ${U}, ${tier} AS tier FROM mench.users u WHERE (${where})${n.sql}${quietUsers('u', raw)} ORDER BY ${order} LIMIT ${L}`, [...args, ...n.args]);
+      const rows = await q(`SELECT ${U}, ${tier} AS tier FROM mench.users u WHERE (${where})${n.sql}${quietUsers('u', raw, admin)} ORDER BY ${order} LIMIT ${L}`, [...args, ...n.args]);
       if (rows.length >= L) capped.u = true;
       return rows; };
     const posts = async (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60, loose = false) => { const n = narrow('p', 4 + args.length, loose), L = deep ? pFrom + nP + 1 : limit;
@@ -4104,7 +4116,7 @@ const api = {
       if (searching.fuzzy && !deep && !named.length && !phrases.length && !minus.length && out.users.length + out.posts.length < 3 && compact.length >= 4) {      // almost nothing: names spelled nearly the same
         const G = searching.trgm, NEAR = `OPERATOR(${G}.%)`;
         const [fu, fp] = await Promise.all([
-          noU ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.users u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietUsers('u', raw)}
+          noU ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.users u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietUsers('u', raw, admin)}
             ORDER BY greatest(${G}.similarity(lower(u.handle), $1), ${G}.similarity(lower(coalesce(u.name, '')), $2)) DESC, u.id LIMIT 5`, [compact, s]),
           noP ? [] : posts(`lower(p.hashtag) ${NEAR} $4`, '20', [compact], `${G}.similarity(lower(p.hashtag), $4) DESC, p.id DESC`, 8)]);
         out.fuzzy = fu.length + fp.length > 0 && out.users.length + out.posts.length === 0;
@@ -4909,18 +4921,18 @@ const hostOf = site => 'https://' + (/\./.test(String(site && site.host || '')) 
 const connectorTell = {
   async requested(site, r) {
     const origin = hostOf(site);
-    const lines = ['@' + r.by.handle + ' asked to connect ' + r.app.name + ' on ' + site.name + ', as @' + r.connection + ', for @' + r.project + '.',
-      'It is the first request for ' + r.app.name + ': its connector is not built yet, and nothing is read from it.', '',
-      ...(r.app.about ? ['What ' + r.app.name + ' is: ' + r.app.about, ''] : []),
-      ...(r.need ? ['What they need: ' + r.need] : []),
-      r.gave.length ? 'What they entered: ' + r.gave.join(', ') + '. Each is kept as a private value on the connection and is not in this email.' : 'They entered nothing to connect with yet.',
-      ...(r.left.length ? ['Left empty: ' + r.left.join(', ') + '.'] : []), '',
-      'The decision is a task given to you, with two choices:',
-      '  Yes, approve: its connector is built, and this connection and the next ones start working.',
-      '  No, decline: the request is closed, and @' + r.by.handle + ' is told.', '',
-      'Open the task and choose: ' + origin + '/' + r.task,
-      'Every task given to you: ' + origin + (await pathOf('tasks').catch(() => '/tasks'))];
-    const subject = 'Approve the connector for ' + r.app.name + '? @' + r.by.handle + ' asked for it on ' + site.name;
+    const lines = [Sx('SayAskedToConnectOnAsFor2oww', "@{} asked to connect {} on {}, as @{}, for @{}.", r.by.handle, r.app.name, site.name, r.connection, r.project),
+      Sx('SayItIsTheFirstRequestForItsConnectorIsNotBuilt083l', "It is the first request for {}: its connector is not built yet, and nothing is read from it.", r.app.name), '',
+      ...(r.app.about ? [Sx('SayWhatIs5ie6', "What {} is: {}", r.app.name, r.app.about), ''] : []),
+      ...(r.need ? [Sx('SayWhatTheyNeed9vbd', "What they need: {}", r.need)] : []),
+      r.gave.length ? Sx('SayWhatTheyEnteredEachIsKeptAsAPrivateValueOnTh13c5', "What they entered: {}. Each is kept as a private value on the connection and is not in this email.", r.gave.join(', ')) : Sx('SayTheyEnteredNothingToConnectWithYet6hlz', "They entered nothing to connect with yet."),
+      ...(r.left.length ? [Sx('SayLeftEmpty3g4w', "Left empty: {}.", r.left.join(', '))] : []), '',
+      Sx('SayTheDecisionIsATaskGivenToYouWithTwoChoices385x', "The decision is a task given to you, with two choices:"),
+      '  ' + Sx('SayYesApproveItsConnectorIsBuiltAndThisConnecti0736', "Yes, approve: its connector is built, and this connection and the next ones start working."),
+      '  ' + Sx('SayNoDeclineTheRequestIsClosedAndIsTold4cof', "No, decline: the request is closed, and @{} is told.", r.by.handle), '',
+      Sx('SayOpenTheTaskAndChoose5o4q', "Open the task and choose: {}", origin + '/' + r.task),
+      Sx('SayEveryTaskGivenToYou89sg', "Every task given to you: {}", origin + (await pathOf('tasks').catch(() => '/tasks')))];
+    const subject = Sx('SayApproveTheConnectorForAskedForItOn5l0p', "Approve the connector for {}? @{} asked for it on {}", r.app.name, r.by.handle, site.name);
     let sent = 0;
     for (const a of r.admins) {
       const address = await contactOf(Number(a.id), EMAIL).catch(() => null);
@@ -4938,10 +4950,10 @@ const connectorTell = {
       told.add(Number(a.id));
       const address = await contactOf(Number(a.id), EMAIL).catch(() => null);
       if (!address || await quietNow(Number(a.id)).catch(() => false)) continue;
-      const subject = d.app.name + ': your request was ' + d.decision, lines = [yes
-        ? '@' + d.by.handle + ' approved your request to connect ' + d.app.name + ' on ' + site.name + '. Its connector is being built: your connection @' + a.connection + ' starts working once it is, with nothing more to do.'
-        : '@' + d.by.handle + ' declined your request to connect ' + d.app.name + ' on ' + site.name + '. Your connection @' + a.connection + ' stays as it is and reads nothing. You can ask again from Connectors.',
-        '', 'Your connections: ' + origin + (await pathOf('PMSImporter').catch(() => '/connectors'))];
+      const subject = yes ? Sx('SayYourRequestWasApproved1rk7', "{}: your request was approved", d.app.name) : Sx('SayYourRequestWasDeclined8vfp', "{}: your request was declined", d.app.name), lines = [yes
+        ? Sx('SayApprovedYourRequestToConnectOnItsConnectorIs1qu4', "@{} approved your request to connect {} on {}. Its connector is being built: your connection @{} starts working once it is, with nothing more to do.", d.by.handle, d.app.name, site.name, a.connection)
+        : Sx('SayDeclinedYourRequestToConnectOnYourConnection29rt', "@{} declined your request to connect {} on {}. Your connection @{} stays as it is and reads nothing. You can ask again from Connectors.", d.by.handle, d.app.name, site.name, a.connection),
+        '', Sx('SayYourConnections3sgj', "Your connections: {}", origin + (await pathOf('PMSImporter').catch(() => '/connectors')))];
       if (DEV) { console.log('[dev] connector decision email for member ' + a.id + ': ' + subject + '\n' + lines.join('\n')); continue; }
       try { await sendEmail(address, subject, lines.join('\n'), site); } catch (e) { console.error('[pms] member ' + a.id + ' was not emailed the decision on @' + d.app.handle + ': ' + quiet(e)); }
     }
@@ -5991,6 +6003,10 @@ async function start() {
     // and the menus of several levels, each a tree of users written once as @Shervin (21 December 2026, 11:06 am): the bar of the New Note window first
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: menuTrees.spec(), log: line => console.log('[menus] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[menus] menus placed on the ledger: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[menus] the menus were not placed: ' + e.message));
+    // (the menus that stood under @Menus themselves stand in their app's group; and the names he said yes to on 22 December 2026)
+    await registry.move(pool, { domain: HOME.id, creator: HOME.id, moves: menuTrees.MOVES, log: line => console.log('[menus] ' + line) }).then(made => { if (made.length) beat.at = 0; }, e => console.error('[menus] nothing was moved to its group: ' + e.message));
+    await registry.rename(pool, { domain: HOME.id, creator: HOME.id, names: menuTrees.RENAMES, log: line => console.log('[menus] ' + line) }).then(made => { if (made.length) beat.at = 0; }, e => console.error('[menus] nothing was renamed: ' + e.message));
+    await menuEntriesFound().catch(e => console.error('[menus] the entries were not found: ' + e.message));
     // what each PMS asks for when it is connected: the fields they share, and each PMS's own questions (registry.js)
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: registry.pmsAsks(), log: line => console.log('[registry] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[registry] what the PMSs ask: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[registry] what the PMSs ask was not written: ' + e.message));
@@ -6160,6 +6176,7 @@ async function start() {
     await registry.reword(pool, { domain: HOME.id, creator: HOME.id, said: [...registry.REWORD, ...require('./apps/3900164.pmsmodel').REWORD, ...require('./apps/3900164.connectors').REWORD, ...fontsOf.REWORD, ...require('./apps/3904955').REWORD, ...require('./harness').REWORD, ...require('./leftmenu').REWORD], log: line => console.log('[registry] ' + line.slice(0, 300)) })
       .then(made => { if (made.length) beat.at = 0; }, e => console.error('[registry] a description was not brought up to date: ' + e.message));
     await registry.arrange(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not put in order: ' + e.message));
+    await registry.join(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).then(made => { if (made.length) beat.at = 0; }, e => console.error('[registry] the dropdowns were not added to: ' + e.message));
     await registry.place(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const [g, u] of made) console.log('[registry] placed @' + u + ' under @' + g); }, e => console.error('[registry] nothing was placed: ' + e.message));
     await registry.move(pool, { domain: HOME.id, creator: HOME.id, moves: registry.MOVE, log: line => console.log('[registry] ' + line) })
@@ -7592,7 +7609,8 @@ http.createServer(async (req, res) => {
         return exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
       }
       if (url === '/api/me') return json(res, 200, { user: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined), ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})) } : me });
-      if (url === '/api/legend') return json(res, 200, await legend());
+      // (a page that was open since before 22 December 2026 asks without `menus`: it draws its menus from whole trees)
+      if (url === '/api/legend') { const l = await legend(); return json(res, 200, new URLSearchParams(String(req.url).split('?')[1] || '').get('menus') ? l : { ...l, tree: legendMemo.trees || l.tree }); }
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim())) return json(res, 429, { error: Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute") });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
       if (name === 'manage') {                                                        // what an editor opens with, and what a removal would take with it

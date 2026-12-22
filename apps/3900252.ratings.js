@@ -79,10 +79,10 @@ const keyOf = born => String(born || '').toLowerCase().replace(/^pattern(?=.)/, 
    with no words needs no AI: a 10 says nothing to do, and one below 10 is mapped to "No reason given" with the one task
    there is, to ask the guest. */
 const MOST = { batch: 8, reasons: 4, tasks: 3, title: 90, what: 320, why: 120, words: 1500 };
-const ASK_TITLE = 'Ask the guest what kept this stay from a 10', ASK_WHAT = rating => 'They rated the stay ' + rating + ' out of 10 and wrote nothing about why. Message them through the booking site, thank them, and ask what one thing would have made it a 10. Note the answer on this rating so it can be mapped.';
+const ASK_TITLE = () => Sx('SayAskTheGuestWhatKeptThisStayFromA100g29', "Ask the guest what kept this stay from a 10"), ASK_WHAT = rating => Sx('SayTheyRatedTheStayOutOf10AndWroteNothingAboutW1uc5', "They rated the stay {} out of 10 and wrote nothing about why. Message them through the booking site, thank them, and ask what one thing would have made it a 10. Note the answer on this rating so it can be mapped.", rating);
 const needsAI = row => !!String(row.words || '').trim();
 // what a rating with no words comes to, with no AI asked: null when there is nothing to do (a 10)
-const silent = row => row.value >= 10 ? { reasons: [], tasks: [] } : { reasons: [{ pattern: NO_REASON, feel: -1, why: Sx('SayRatedOutOf10WithNoWords7q7s', "Rated {} out of 10 with no words", row.value) }], tasks: [{ pattern: NO_REASON, title: ASK_TITLE, what: ASK_WHAT(row.value) }] };
+const silent = row => row.value >= 10 ? { reasons: [], tasks: [] } : { reasons: [{ pattern: NO_REASON, feel: -1, why: Sx('SayRatedOutOf10WithNoWords7q7s', "Rated {} out of 10 with no words", row.value) }], tasks: [{ pattern: NO_REASON, title: ASK_TITLE(), what: ASK_WHAT(row.value) }] };
 
 const rule = patterns => 'You read guest ratings of short-term rentals for the team that runs them. Their goal is a 10 out of 10 on every stay. For each rating, say what lies behind it and what the team should do so the next guest gives a 10.\n\n'
   + 'Map what the guest says to these patterns, by key:\n' + patterns.map(p => '- ' + p.key + ': ' + p.name + '. ' + p.about).join('\n') + '\n\n'
@@ -122,7 +122,7 @@ function answer(text, batch, patterns) {
       tasks.push({ pattern: p, title, what });
     }
     if (!reasons.length) reasons.push(row.value >= 10 ? { pattern: OVERALL, feel: 1, why: Sx('SayA10WithNothingParticularNamed2tld', "A 10 with nothing particular named") } : { pattern: tasks[0] ? tasks[0].pattern : NO_REASON, feel: -1, why: Sx('SayRatedOutOf10TheWordsNameNoClearCause6tn1', "Rated {} out of 10; the words name no clear cause", row.value) });
-    if (row.value < 10 && !tasks.length) tasks.push({ pattern: NO_REASON, title: ASK_TITLE, what: 'They rated the stay ' + row.value + ' out of 10 and their words do not say what cost the points. Message them through the booking site and ask what one thing would have made it a 10.' });
+    if (row.value < 10 && !tasks.length) tasks.push({ pattern: NO_REASON, title: ASK_TITLE(), what: Sx('SayTheyRatedTheStayOutOf10AndTheirWordsDoNotSay3z5g', "They rated the stay {} out of 10 and their words do not say what cost the points. Message them through the booking site and ask what one thing would have made it a 10.", row.value) });
     return { reasons, tasks };
   });
 }
@@ -153,4 +153,4 @@ function addLines(sets) {
   return [...said, ...[...sums].map(([h, v]) => '@' + h + ' ' + amount(v))];
 }
 
-module.exports = { WINDOWS, WINDOW, windowOf, rolling, scoreOf, scoreFits, PATTERNS, NO_REASON, OVERALL, keyOf, MOST, needsAI, silent, fallback, rule, question, parse, answer, taskText, taskWords, addLines, ASK_TITLE };
+module.exports = { WINDOWS, WINDOW, windowOf, rolling, scoreOf, scoreFits, PATTERNS, NO_REASON, OVERALL, keyOf, MOST, needsAI, silent, fallback, rule, question, parse, answer, taskText, taskWords, addLines, get ASK_TITLE() { return ASK_TITLE(); } };

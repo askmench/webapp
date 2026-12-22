@@ -164,11 +164,11 @@ test('a form\'s settings stand inside its reference, with no X; a previewed phot
 
 test('no title of the bar or of its menus is typed in the page: each is the name of its entry on the ledger', () => {
   // Shervin, 21 December 2026, 11:06 am: "a platform that has very little code or any titles written inside of it"
-  for (const said of ['Reply', 'Public', 'Just me', 'Upload', 'To a user', 'To a post', 'Emoji', 'AI Replies', 'Add to your post', 'Who can read this post', 'Everyone can read it', 'Only you can read it'])
+  for (const said of ['Reply', 'Public', 'Just me', 'Upload', 'To a source', 'To a note', 'Emoji', 'AI Replies', 'Add to your note', 'Who can read this note', 'Everyone can read it', 'Only you can read it'])
     assert.ok(!(writing + composer).includes(', "' + said + '")'), '"' + said + '" is typed in the page again: it is the name of a user under @NewNoteMenu');
   const all = []; (function walk(n) { all.push(n.name); n.kids.forEach(walk); })(TREE);
-  for (const said of ['Reply', 'Public', 'Just me', 'Upload', 'To a user', 'To a post', 'Emoji', 'AI Replies', 'Add to your post', 'Who can read this post']) assert.ok(all.includes(said), '"' + said + '" is no entry of the tree menus.js writes');
-  assert.ok(server.includes("tree: await menuTrees.tree(q, { idsOf: born.idsOf, include: pub.INCLUDE, order: ledgerOrder.UNDER })"), 'the trees are no longer part of what the server remembers of the ledger and sends with every page');
+  for (const said of ['Reply', 'Public', 'Just me', 'Upload', 'To a source', 'To a note', 'Emoji', 'AI Replies', 'Add to your note', 'Who can read this note']) assert.ok(all.includes(said), '"' + said + '" is no entry of the tree menus.js writes');
+  assert.ok(server.includes("tree: menuTrees.wire(trees = await menuTrees.tree(q, { idsOf: born.idsOf, include: pub.INCLUDE, order: ledgerOrder.UNDER })"), 'the trees are no longer part of what the server remembers of the ledger and sends with every page');
 });
 
 console.log('writing.bar: ' + passed + ' tests passed');
