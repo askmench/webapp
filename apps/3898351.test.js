@@ -31,9 +31,14 @@ function world({ rows = [], seen = 0, firsts = {} }) {
     const w = world({ rows: [{ id: 800, kind: 'closed', by: 2, post: 10, ws: 71 }] }), [x] = (await w.list(null, me)).items;
     assert.deepStrictEqual([x.kind, x.state, x.by.handle, x.post.title, x.ws], ['closed', 'Finished', 'U2', 'Note 10', undefined]);
   });
+  await test('a task handed on says whom it is with, a date that moved says the date, a team says what they are in it', async () => {
+    const w = world({ seen: 500, firsts: { 900: 100, 850: 100, 800: 100 }, rows: [{ id: 900, kind: 'moved', by: 2, post: 10, said: '2026-12-30 16:00' }, { id: 850, kind: 'placed', by: 2, ws: 7, said: 'admin' }, { id: 700, kind: 'handed', by: 2, post: 11, ws: 3 }] });
+    const got = await w.list(null, me); assert.deepStrictEqual(got.items.map(x => [x.id, x.kind, x.day || x.role || x.to.handle, x.ws && x.ws.handle]), [['900', 'moved', '2026-12-30 16:00', undefined], ['850', 'placed', 'admin', 'U7'], ['700', 'handed', 'U3', undefined]]);
+    assert.strictEqual(got.unread, 3, 'a date and a place in a team are told by the chain that says them now, not by the first one before it');
+  });
   await test('what is asked of the ledger: a reply that also names them is one line, and whoever does a task is told of its comments', async () => {
     const w = world({ rows: [] }); await w.list(null, me); const sql = asked[0];
-    assert.ok(/WHERE NOT \(EXISTS \(SELECT 1 FROM answered an WHERE an\.post = n\.post\) OR EXISTS \(SELECT 1 FROM mench\.links nx/.test(sql)); assert.ok(/UNION SELECT l\.id, l\.post_in, r\.creator, l\.post_out FROM mench\.links g/.test(sql)); assert.ok(/'closed'/.test(sql));
+    assert.ok(/WHERE NOT \(EXISTS \(SELECT 1 FROM answered an WHERE an\.post = n\.post\) OR EXISTS \(SELECT 1 FROM mench\.links nx/.test(sql)); assert.ok(/UNION SELECT l\.id, l\.post_in, r\.creator, l\.post_out FROM mench\.links g/.test(sql)); for (const kind of ['closed', 'handed', 'moved', 'placed']) assert.ok(sql.includes("'" + kind + "'"), kind);
     for (const m of require('../given').TYPES()) assert.ok(sql.includes(String(m)), 'both marks that give a task');
   });
   console.log(process.exitCode ? 'notifications: some tests failed' : 'notifications: ' + passed + ' tests passed');

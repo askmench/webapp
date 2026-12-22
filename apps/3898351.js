@@ -12,6 +12,9 @@
 //                                        of each: a company's owner would hear of every one of them
 //   a message                            a post limited with ;@ to a chat they are in, by someone else (the newest per chat)
 //   a task of theirs closed              Finished or Cancelled (or whatever @CompletedTasks lists) set by someone else on a task they wrote
+//   a task of theirs handed on           somebody else gave the work of a task they wrote to another, or took it themselves
+//   a date moved                         somebody else put another due date on a task they wrote, or whose work is given to them
+//   a team                               whoever runs a team placed them in it, or made them its administrator
 //   a mention                            any other post that references them, by someone else (not a message of a
 //                                        conversation a connection carries: that is read in Messages, and an AI assistant's
 //                                        answer there names the member whose key it was asked with, every time; and not
@@ -58,6 +61,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     const doneList = await born.idOf(q, 'CompletedTasks'), listed = doneList && states.length ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = 4230 AND user_out = ANY($2::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [doneList, states])).map(r => Number(r.user_out)) : [];
     const done = listed.length ? listed : [fin, can].filter(Boolean);
     const every = (await teams.now()).byId, placed = [...(await teams.of(me)).in.keys()];
+    const due = await born.idOf(q, 'DueDate');
     const base = m.args.length;                            // messageSql takes $1..$3; what follows here is numbered after them
     const P = i => '$' + (base + i);
     const isTask = at => `(${P(6)}::bigint IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = ${at} AND t.user_in = ${P(6)} AND t.user_out IS NULL AND t.post_out IS NULL))`;
@@ -86,6 +90,17 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
       -- a task of theirs that somebody else finished or called off
       closed AS (SELECT st.id, st.post_in AS post, st.creator AS by, st.type AS state FROM mench.links st JOIN mench.posts p ON p.id = st.post_in AND p.creator = $1
         WHERE st.type = ANY(${P(14)}::bigint[]) AND st.post_out = st.post_in AND st.user_out IS NULL AND st.creator <> $1 AND st.id > ${P(5)}),
+      -- the tasks they wrote or do, for what others change of one: who has it (a name that only moved in its note is not a change), and when it is due
+      tasks AS (SELECT t.post_in AS id, p.creator = $1 AS mine FROM mench.links t JOIN mench.posts p ON p.id = t.post_in WHERE t.user_in = ${P(6)}::bigint AND t.post_in IS NOT NULL AND t.user_out IS NULL AND t.post_out IS NULL
+        AND (p.creator = $1 OR (EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = t.post_in AND w.user_in = $1 AND ${GIVES('w')} AND w.user_out IS NULL AND w.post_out IS NULL) AND ((${isOpen(P(2))}) OR ${GRANTED('p', '$1')})))),
+      handed AS (SELECT g.id, g.post_in AS post, g.creator AS by, g.user_in AS whom FROM tasks k JOIN mench.links g ON g.post_in = k.id
+        WHERE k.mine AND ${GIVES('g')} AND g.user_in IS NOT NULL AND g.user_in <> $1 AND g.creator <> $1 AND g.user_out IS NULL AND g.post_out IS NULL AND g.id > ${P(5)}
+          AND NOT EXISTS (SELECT 1 FROM mench.chains c JOIN mench.chains o ON o.id = c.voids WHERE c.id = g.id AND o.user_in = g.user_in)),
+      moved AS (SELECT d.id, d.post_in AS post, d.creator AS by, d.value AS day FROM tasks k JOIN mench.links d ON d.post_in = k.id
+        JOIN LATERAL (SELECT o.value FROM mench.chains o WHERE o.post_in = d.post_in AND o.user_in = d.user_in AND o.user_out IS NULL AND o.post_out IS NULL AND o.id < d.id ORDER BY o.id DESC LIMIT 1) was ON was.value IS DISTINCT FROM d.value
+        WHERE d.user_in = ${P(21)}::bigint AND d.creator <> $1 AND d.user_out IS NULL AND d.post_out IS NULL AND d.value ~ '^\\d{4}-\\d\\d-\\d\\d' AND d.id > ${P(5)}),
+      placed AS (SELECT pl.id, pl.creator AS by, pl.user_in AS ws, pl.value AS role FROM mench.links pl WHERE pl.type = ${INCLUDE} AND pl.user_out = $1 AND pl.user_in = ANY(${P(20)}::bigint[]) AND pl.value IN ('member', 'admin')
+        AND pl.creator <> $1 AND pl.post_in IS NULL AND pl.post_out IS NULL AND pl.id > ${P(5)}),
       ${m.sql.replace(/^WITH /, '')},      -- which of those are a message of a chat
       followed AS (SELECT l.id, l.user_out AS by FROM mench.links l WHERE l.type = ${P(4)} AND l.user_in = $1 AND l.user_out IS NOT NULL AND l.user_out <> $1 AND l.post_in IS NULL AND l.post_out IS NULL AND l.id > ${P(5)}),
       -- the teams this member is placed in or follows, and in each the newest three hundred tasks: those nobody has taken
@@ -101,27 +116,31 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
       SELECT * FROM (
         SELECT n.id, CASE WHEN EXISTS (SELECT 1 FROM msgs WHERE msgs.id = n.post) THEN 'message'
           WHEN n.given AND ${isTask('n.post')} THEN 'task' ELSE 'mention' END AS kind,
-          n.by, n.post, NULL::bigint AS mine, (SELECT who FROM msgs WHERE msgs.id = n.post) AS who, NULL::bigint AS ws, NULL::bigint AS n FROM named n
+          n.by, n.post, NULL::bigint AS mine, (SELECT who FROM msgs WHERE msgs.id = n.post) AS who, NULL::bigint AS ws, NULL::bigint AS n, NULL::text AS said FROM named n
           -- a reply that also names them (every answer of an AI names who asked it) is told once, as the reply it is; and so are the
           -- ideas such an answer leads on to, each a note of its own that names them too
           WHERE NOT (EXISTS (SELECT 1 FROM answered an WHERE an.post = n.post) OR EXISTS (SELECT 1 FROM mench.links nx JOIN answered an ON an.post = nx.post_in AND an.by = n.by
             WHERE nx.post_out = n.post AND nx.type = ${P(16)} AND nx.user_in IS NULL AND nx.user_out IS NULL)) OR EXISTS (SELECT 1 FROM msgs WHERE msgs.id = n.post) OR (n.given AND ${isTask('n.post')})
-        UNION ALL SELECT a.id, 'reply', a.by, a.post, a.mine, NULL, NULL, NULL FROM answered a WHERE NOT EXISTS (SELECT 1 FROM msgs WHERE msgs.id = a.post)      -- an answer inside a chat is told as the message it is, once
-        UNION ALL SELECT f.id, 'follow', f.by, NULL, NULL, NULL, NULL, NULL FROM followed f
-        UNION ALL SELECT cl.id, 'closed', cl.by, cl.post, NULL, NULL, cl.state, NULL FROM closed cl
-        UNION ALL SELECT max(v.id), 'available', (array_agg(v.by ORDER BY v.id DESC))[1], (array_agg(v.post ORDER BY v.id DESC))[1], NULL, NULL, v.ws, count(*) FROM avail v GROUP BY v.ws      -- one line a team: its newest, and how many wait there
+        UNION ALL SELECT a.id, 'reply', a.by, a.post, a.mine, NULL, NULL, NULL, NULL FROM answered a WHERE NOT EXISTS (SELECT 1 FROM msgs WHERE msgs.id = a.post)      -- an answer inside a chat is told as the message it is, once
+        UNION ALL SELECT f.id, 'follow', f.by, NULL, NULL, NULL, NULL, NULL, NULL FROM followed f
+        UNION ALL SELECT cl.id, 'closed', cl.by, cl.post, NULL, NULL, cl.state, NULL, NULL FROM closed cl
+        UNION ALL SELECT hd.id, 'handed', hd.by, hd.post, NULL, NULL, hd.whom, NULL, NULL FROM handed hd
+        UNION ALL SELECT mv.id, 'moved', mv.by, mv.post, NULL, NULL, NULL, NULL, mv.day FROM moved mv
+        UNION ALL SELECT pd.id, 'placed', pd.by, NULL, NULL, NULL, pd.ws, NULL, pd.role FROM placed pd
+        UNION ALL SELECT max(v.id), 'available', (array_agg(v.by ORDER BY v.id DESC))[1], (array_agg(v.post ORDER BY v.id DESC))[1], NULL, NULL, v.ws, count(*), NULL FROM avail v GROUP BY v.ws      -- one line a team: its newest, and how many wait there
       ) x ORDER BY x.id DESC LIMIT ${P(7)}`;
-    return firsts(await q(sql, [...m.args, MARKS(), LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, todo ? placed : [], ASSIGN(), fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiNotes(), await printId(), spaces, todo ? [...every.keys()] : []]), since);
+    return firsts(await q(sql, [...m.args, MARKS(), LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, todo ? placed : [], ASSIGN(), fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiNotes(), await printId(), spaces, [...every.keys()], due || null]), since);
   }
   // Each line by the first chain that made it. An edit that puts a line above a name writes that name's link again, under a new
   // number (publish.js keeps the order of a note's references), and a merge writes every link of the one it takes in: both told
   // whoever was named a second time, as if it were new (22 December 2026).
   async function firsts(list, since) {
-    const own = list.filter(r => r.kind !== 'available').map(r => N(r.id)); if (!own.length) return list;
+    // (a date that moved and a place in a team are told by the chain that says them now: each says something the one before it did not)
+    const as = r => !['available', 'moved', 'placed'].includes(r.kind), own = list.filter(as).map(r => N(r.id)); if (!own.length) return list;
     const at = new Map((await q(`WITH RECURSIVE back AS (SELECT c.id AS last, c.id, c.voids, c.post_in FROM mench.chains c WHERE c.id = ANY($1::bigint[]) AND c.voids IS NOT NULL
         UNION ALL SELECT b.last, c.id, c.voids, c.post_in FROM back b JOIN mench.chains c ON c.id = b.voids WHERE c.post_in IS NOT DISTINCT FROM b.post_in AND num_nonnulls(c.user_in, c.user_out, c.post_in, c.post_out) > 1)
       SELECT last, min(id) AS first FROM back GROUP BY last`, [own])).map(r => [N(r.last), N(r.first)]));
-    return list.map(r => (r.kind !== 'available' && at.has(N(r.id)) ? { ...r, id: at.get(N(r.id)) } : r)).filter(r => r.kind === 'available' || N(r.id) > since).sort((a, b) => N(b.id) - N(a.id));
+    return list.map(r => (as(r) && at.has(N(r.id)) ? { ...r, id: at.get(N(r.id)) } : r)).filter(r => r.kind === 'available' || N(r.id) > since).sort((a, b) => N(b.id) - N(a.id));
   }
   // The newest of them. Everything that ever concerned a member who is often named takes most of a second to gather and put in
   // order, to show sixty: the newest chains are asked first, and the whole ledger only where they do not fill the list
@@ -155,7 +174,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
       items: all.map(r => ({ id: String(r.id), kind: r.kind, at: time.get(String(r.id)) || null, by: people.get(N(r.by)) || null, post: r.post ? card(r.post) : null, yours: r.mine ? card(r.mine) : null,
         chat: r.kind === 'message' ? (r.who || []).map(N).filter(x => x !== me.id).map(x => (people.get(x) || {}).handle).filter(Boolean).sort((a, b) => a.localeCompare(b)).join('+') : undefined,
         state: r.kind === 'closed' ? (s => (s ? s.name || s.handle : ''))(people.get(N(r.ws))) : undefined,      // what their task was set to, by the name the state has today
-        ws: r.kind === 'available' ? (w => (w ? { handle: w.handle, name: w.name || w.handle } : null))(people.get(N(r.ws))) : undefined,
+        to: r.kind === 'handed' ? people.get(N(r.ws)) || null : undefined, day: r.kind === 'moved' ? String(r.said || '').slice(0, 16) : undefined, role: r.kind === 'placed' ? String(r.said || '') : undefined,      // whom their task is with now, the date it was moved to, what they are in the team
+        ws: r.kind === 'available' || r.kind === 'placed' ? (w => (w ? { handle: w.handle, name: w.name || w.handle } : null))(people.get(N(r.ws))) : undefined,
         more: (r.kind === 'available' ? N(r.n) - 1 : r.more) || undefined, fresh: N(r.id) > seen })),
       unread: all.filter(r => N(r.id) > seen).length };
   }
