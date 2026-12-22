@@ -61,111 +61,127 @@
     for (const [from, to] of spans) if (at > from && at < to) at = from;          // (never back inside one)
     return { text: t.slice(0, at).trimEnd() + '…', cut: true };
   }
-  // A long post's preview opens where it stands: Show more puts the whole of it in place of the preview, without going into the post
-  const longPosts = new Map();
-  const moreBtn = (key, keep) => '<button type="button" class="linkish pmore" data-pmore="' + esc(key) + '"' + (keep ? ' data-keep="1"' : '') + '>' + Hx('SayShowMore', "Show more") + '</button>';
+  /* The words of a note as a page shows them: whole, or a preview cut cleanly with Show more under it, which puts the whole of
+     it in place of the preview without going into the note. The notes inside it stand where its words name them; a line that
+     is one of them alone does not count in the length of its words, and shows under a preview all the same.
+       p       the note                              most    how much of its words, in characters
+       keep    no line is left out to be shown otherwise (a reply above a note shows no quotes and no polls)
+       each    how much of a note inside it that is open is shown before Show more, and of the ones inside those
+       trail   the notes this one stands in, so none is ever shown inside itself
+       said    the lines the note it stands in says of itself (@ToDo, who asked an AI): not said again in each note inside it
+       pick    what a press on Choose does, where the notes inside are what a question offers (screens.js) */
+  const EMB_CARD = 280, EMB_PAGE = 1500, bodies = new Map(); let bodyNo = 0;
+  const kept = (map, key, v, most) => { if (map.size >= most && !map.has(key)) map.delete(map.keys().next().value); map.set(key, v); return v; };      // remembered while the page is open, the oldest forgotten first
+  const moreBtn = () => '<button type="button" class="linkish pmore" data-pmore>' + Hx('SayShowMore', "Show more") + '</button>';
+  function bodyDraw(b) {
+    const { p, keep, said } = b, E = embedsOf(b), drop = keep ? said : dropOf(p), own = E && E.how !== 'steps' ? embLines(p.text, E) : null, words = own ? own.words : p.text, short = b.whole ? { text: p.text, cut: false } : shortOf(words, b.most);
+    if (!short.cut) { const all = rich(p.text, p.known, p.files, undefined, drop, E, p.hashtag); return { html: all.html, media: mediaOf(p, all.media) }; }
+    const shown = new Set(), top = rich(short.text, p.known, p.files, undefined, drop, E && { ...E, part: true }, p.hashtag, shown), rest = own && own.lines ? rich(own.lines, p.known, [], undefined, drop, E, p.hashtag, shown).html : '';
+    return { html: top.html + moreBtn() + rest, media: mediaOf(p, top.media) };
+  }
+  function bodyOf(p, o) {
+    const b = { p, each: EMB_CARD, trail: [], ...o }, key = String(++bodyNo), d = bodyDraw(b); kept(bodies, key, b, 6000);
+    return { html: '<div class="pbody" data-body="' + key + '">' + d.html + '</div>', media: '<div class="pmedia">' + d.media + '</div>' };
+  }
+  const cardBody = (p, most, keep) => bodyOf(p, { most, keep });
+  const bodyAt = el => { const box = el.closest('.pbody'); return box ? bodies.get(box.dataset.body) : null; };
+  function bodyAgain(el) {                                 // drawn again where it stands: what was pressed changed what is shown of it
+    const box = el.closest('.pbody'), b = box && bodies.get(box.dataset.body); if (!b) return null;
+    const d = bodyDraw(b), over = box.closest('.text'), media = over && over.parentNode.querySelector(':scope > .pmedia'); box.innerHTML = d.html; if (media) media.innerHTML = d.media;
+    return box;
+  }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-pmore]'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
-    const p = longPosts.get(b.dataset.pmore), box = b.closest('.text'); if (!p || !box) return;
-    if (p.embedsCut && p.hashtag) {                         // a list sent only some of the posts it leads on to: the rest are read from its page first
-      if (b.disabled) return; b.disabled = true;
-      return ask('/api/post/' + encodeURIComponent(p.hashtag) + '?inside=1').then(r => {
-        if (r && Array.isArray(r.embeds)) p.embeds = r.embeds;
-        p.embedsCut = false; b.disabled = false; if (b.isConnected) b.click(); });
-    }
-    const body = rich(p.text, p.known, p.files, undefined, b.dataset.keep ? undefined : dropOf(p), embedsOf(p, EMB_CARD), p.hashtag), rest = box.parentNode.querySelector(':scope > .pmedia');
-    b.remove(); box.querySelector('.pbody').innerHTML = body.html;
-    if (rest) rest.innerHTML = mediaOf(p, body.media);
-    const leads = box.parentNode.querySelector(':scope > .leads');      // what it leads on to, by title: the ones now shown inside it go
-    if (leads) { for (const a of leads.querySelectorAll('a.tag')) if (body.embedded.has(a.getAttribute('href').slice(1).toLowerCase())) a.closest('li').remove(); if (!leads.children.length) leads.remove(); }
+    const of = bodyAt(b); if (of) { of.whole = true; bodyAgain(b); }
   }, true);
-  // The posts a post leads on to, shown inside it (Shervin, 14 December 2026: "In a post, if there are immediate hashtag
-  // references, their content should be visible with an indentation, and the user should be able to toggle each hashtag
-  // reference's content open and closed. By default, it's open"). The server sends them with the post (embedsOf in
-  // server.js): each one stands under the line that references it, indented, the line itself at the top with a toggle on
-  // its left, then the post's title, then the rest of its words, its photos and its videos. One level: what a post shown
-  // inside another leads on to stays a link. Every post view has them: the post's page, the conversation above it, its
-  // replies, feeds, profiles, saved posts, search. A site's home page, Focus and chats read posts their own way.
-  const EMB_CARD = 280, EMB_PAGE = 1500;                    // how much of a post shown inside another is shown before Show more: in a list, and on the post's own page
-  const embedsOf = (p, most) => p && p.embeds && p.embeds.length ? { map: new Map(p.embeds.map(e => [String(e.hashtag).toLowerCase(), { ...e, inside: true }])), at: String(p.hashtag || '').toLowerCase(), by: p.author ? p.author.id : 0, most } : null;
-  const embShut = new Set();                                // the ones the reader closed, so the page keeps them closed when it is drawn again
+  /* The notes inside a note (Shervin, 14 December 2026: "if there are immediate hashtag references, their content should be
+     visible with an indentation, and the user should be able to toggle each hashtag reference's content open and closed").
+     Which of them show, and how open, comes with the note (inside.js on the server): p.opens is 'open', 'closed' or 'steps'.
+       open      under the line that references it, indented: its title, its words, its photos, and what it leads on to
+       closed    one line, its title. A press opens it where it stands, and reads it then; the notes inside it are lines in
+                 turn, so a reader goes as deep as they like and never leaves the page
+       steps     a walk that is not begun says how many steps it has. Its writer can open them
+     What a reader opened or closed stays so while the page is open, in that view of it; nothing is written. */
+  const embGot = new Map(), embNow = new Map(), embAll = new Map(), embTouched = new Set();      // the words of the notes read so far; whether each stands open in the view it is in; the notes whose reader asked for the rest of theirs, and those whose reader opened or closed one
+  const embKeep = (tag, c) => kept(embGot, String(tag).toLowerCase(), { c, at: Date.now() }, 800);
+  const embKey = (at, tag) => location.pathname + ' ' + at + '>' + String(tag).toLowerCase();
+  const embStands = (key, first) => embNow.has(key) ? embNow.get(key) : kept(embNow, key, first, 6000);
   const embSay = (shut, tag) => shut ? Tx('SayShowWhatSays7n09', "Show what #{} says", tag) : Tx('SayHideWhatSays0agc', "Hide what #{} says", tag);
-  // the posts a line references that are shown inside: each once in a post, where it is first referenced, and only a plain #
-  // (no mark): the reference that leads on to it
+  const embedsOf = b => { const all = b.p && b.p.more && embAll.get(location.pathname + ' ' + String(b.p.hashtag).toLowerCase()); if (all) { b.p.embeds = all; b.p.more = 0; }
+    return b.p && b.p.opens && ((b.p.embeds || []).length || b.p.steps) ? { p: b.p, how: b.p.opens, each: b.each, pick: b.pick, at: String(b.p.hashtag || '').toLowerCase(), by: b.p.author ? b.p.author.id : 0,
+    says: new Set(String(b.p.text || '').split('\n').map(l => l.trim().toLowerCase()).filter(l => /^@[a-z0-9]/.test(l))), trail: [...b.trail, String(b.p.hashtag || '').toLowerCase()], map: new Map((b.p.embeds || []).map(e => [String(e.hashtag).toLowerCase(), e])) } : null; };
+  // the lines of a note's words that are one note inside it alone, and the words without them. One that is not among those
+  // sent (past the first few of a card) is only counted, under them
+  const embName = line => { const m = /^#([A-Za-z0-9][A-Za-z0-9._]{0,130}?)[._]*(?:\s|$)/.exec(line.trim()); return m ? m[1].toLowerCase() : ''; };
+  const embAlone = (line, E) => { const k = embName(line); return !!k && (E.map.has(k) || E.p.more > 0); };
+  const embLines = (text, E) => { const all = String(text || '').split('\n'); return { words: all.filter(l => !embAlone(l, E)).join('\n').replace(/\n{3,}/g, '\n\n').trimEnd(), lines: all.filter(l => embAlone(l, E)).join('\n') }; };
+  // the notes a line references that are shown inside: each once in a note, where it is first referenced, and only a plain #
+  // (no mark): the reference that leads on to it. One this note itself stands in stays a link
   const embedsIn = (line, real, E, shown) => { const out = [];
     for (const m of line.matchAll(/(^|[\s(\[{"'])#([A-Za-z0-9][A-Za-z0-9._]{0,80})/g)) {
       const name = m[2].replace(/[._]+$/, ''), k = name.toLowerCase(), e = E.map.get(k);
-      if (!e || shown.has(k) || (real && !real.has('#' + name) && !real.has('#' + k))) continue;
+      if (!e || shown.has(k) || E.trail.includes(k) || (real && !real.has('#' + name) && !real.has('#' + k))) continue;
       shown.add(k); out.push(e);
     }
     return out; };
-  function embedBlock(e, line, E) {                          // line: the line that references it, drawn, when it is that reference alone (and what it says of it)
-    const key = E.at + '>' + String(e.hashtag).toLowerCase(), shut = embShut.has(key), other = e.author && E.by && e.author.id !== E.by;
-    const top = line || '<a class="tag ref" href="/' + esc(e.hashtag) + '">#' + esc(e.hashtag) + '</a>';
-    const inner = e.closed ? '<p class="dim">' + icon('lock') + ' ' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some members only.", esc(e.hashtag)) + '</p>'
-      : (() => { const b = cardBody(e, E.most, true); return '<div class="text"><p class="t">' + titleOf(e) + '</p>' + b.html + '</div>' + b.media; })();
-    return '<div class="emb' + (shut ? ' shut' : '') + '" data-go="/' + esc(e.hashtag) + '" data-emb="' + esc(key) + '">'
-      + '<div class="embh"><button type="button" class="embt" data-embt="' + esc(e.hashtag) + '" aria-expanded="' + (shut ? 'false' : 'true') + '" aria-label="' + esc(embSay(shut, e.hashtag)) + '" title="' + esc(embSay(shut, e.hashtag)) + '">' + icon('chevron-down') + '</button>'
-      + '<p>' + top + (other ? '<span class="embby">' + avatar(e.author, 's') + '<span>' + esc(e.author.name || e.author.handle) + '</span></span>' : '') + '</p></div>'
-      + '<div class="embb">' + inner + '</div></div>';
+  const embTurn = (tag, shut, say = embSay(shut, tag)) => '<button type="button" class="embt" data-embt="' + esc(tag) + '" aria-expanded="' + (shut ? 'false' : 'true') + '" aria-label="' + esc(say) + '" title="' + esc(say) + '">' + icon('chevron-down') + '</button>';
+  // One of them. line: the line that references it, drawn, when it is that reference alone (with what it says of it). Its own
+  // line is the same open and closed, its title and its reference, and a press on it turns it; with nothing under its title
+  // there is nothing to open, and the press goes to it
+  function embedBlock(e, line, E) {
+    const tag = String(e.hashtag).toLowerCase(), key = embKey(E.at, tag);
+    if (e.closed) return '<p class="embl lock">' + icon('lock') + ' ' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some members only.", esc(e.hashtag)) + '</p>';
+    if (e.time) embKeep(tag, e);
+    const got = embGot.get(tag), full = e.time ? e : got && got.c.title === e.title ? got.c : null, open = embStands(key, E.how === 'open') && !!full, who = (full || e).author, bare = full ? !String(full.text || '').trim() && !(full.files || []).length : !!e.bare;
+    const head = (bare ? '<span class="embt" aria-hidden="true"></span>' : embTurn(e.hashtag, !open)) + '<p class="embl"><span class="embn">' + (open && full.title ? titleOf(full) : esc((full || e).title || '#' + e.hashtag)) + '</span>'
+      + (who && E.by && who.id !== E.by ? '<span class="embby">' + avatar(who, 's') + '<span>' + esc(who.name || who.handle) + '</span></span>' : '') + '<span class="embr">' + (line || '<a class="tag ref" href="/' + esc(e.hashtag) + '">#' + esc(e.hashtag) + '</a>') + '</span></p>' + (E.pick ? E.pick(e) : '');
+    const at = '" data-emb="' + esc(key) + '" data-of="' + esc(e.hashtag) + '"><div class="embh">' + head + '</div>';
+    if (bare) return '<div class="emb shut bare" data-go="/' + esc(e.hashtag) + at + '</div>';
+    if (!open) return '<div class="emb shut' + at + '</div>';
+    const b = bodyOf(full, { most: e.time ? E.each : EMB_PAGE, keep: true, trail: E.trail, said: E.says });      // (one its reader opened says as much as on a page)
+    return '<div class="emb" data-go="/' + esc(e.hashtag) + at + '<div class="embb"><button type="button" class="embs" data-embs tabindex="-1" aria-hidden="true"></button><div class="text">' + b.html + '</div>' + b.media + '</div></div>';
   }
-  // Expand all and Minimize all (Shervin, 14 December: "add a button at the top to expand all and minimize all, because
-  // initially it's expanded all. That expand all/minimize all menu should pop up only when the user starts expanding or
-  // starts minimizing the first item ... in light gray at the very top of the menu"): one light gray line above the first
-  // post shown inside a post that shows two or more, hidden until its reader opens or closes one of them, and kept from
-  // then on as the page is drawn again. The one that would change nothing is dimmed.
-  const embTouched = new Set();                             // the posts whose reader has opened or closed one shown inside them
-  const embAllSays = () => [Tx('SayExpandAll', "Expand all"), Tx('SayMinimizeAll', "Minimize all")];
-  function embAllBar(E, tags) {
-    const shut = [...tags].filter(t => embShut.has(E.at + '>' + t)).length, [open, close] = embAllSays();
-    return '<div class="emball" data-emball="' + esc(E.at) + '"' + (embTouched.has(E.at) ? '' : ' hidden') + '>'
-      + '<button type="button" data-emball-do="open"' + (shut ? '' : ' disabled') + '>' + icon('chevron-down') + '<span>' + esc(open) + '</span></button>'
-      + '<button type="button" data-emball-do="shut"' + (shut < tags.size ? '' : ' disabled') + '>' + icon('chevron-up') + '<span>' + esc(close) + '</span></button></div>';
+  // A walk that is not begun: how many steps it has, and for its writer, who alone is sent them, a press that shows them
+  function embSteps(E) {
+    const n0 = E.p.steps, say = n0 === 1 ? Hx('Say1Step0div', "1 step") : Hx('SayStepsOneAtATime52zo', "{} steps, one at a time", n(n0)), key = embKey(E.at, '');
+    if (!E.map.size) return '<p class="embst">' + pic('Start', 'play') + ' ' + say + '</p>';
+    const open = embStands(key, false);
+    return '<div class="emb steps' + (open ? '' : ' shut') + '" data-emb="' + esc(key) + '"><div class="embh">' + embTurn(E.p.hashtag, !open, open ? Tx('SayHideItsSteps', "Hide its steps") : Tx('SayShowItsSteps', "Show its steps")) + '<p class="embl"><span class="embn">' + say + '</span></p></div>' + (open ? '<div class="embb">' + [...E.map.values()].map(e => embedBlock(e, '', { ...E, how: 'closed' })).join('') + '</div>' : '') + '</div>';
   }
-  const embSet = (box, shut) => {                           // one post shown inside, opened or closed
-    box.classList.toggle('shut', shut);
-    const b = box.querySelector(':scope > .embh > .embt');
-    if (b) { b.setAttribute('aria-expanded', shut ? 'false' : 'true'); b.setAttribute('aria-label', embSay(shut, b.dataset.embt)); b.title = embSay(shut, b.dataset.embt); }
-    if (shut) embShut.add(box.dataset.emb); else embShut.delete(box.dataset.emb);
-  };
-  const embAllSync = (host, held) => {                      // the bar of the post these are shown inside: shown, and the one that would do nothing dimmed
-    const bar = host && host.querySelector(':scope > .emball'); if (!bar) return;
-    embTouched.add(bar.dataset.emball);
-    if (bar.hidden) {                                       // appearing, it does not move what was just pressed from under the pointer
-      const was = held ? held.getBoundingClientRect().top : 0;
-      bar.hidden = false;
-      if (held) { const moved = held.getBoundingClientRect().top - was; if (moved) window.scrollBy(0, moved); }
+  /* Expand all and Minimize all (Shervin, 14 December: "add a button at the top to expand all and minimize all ... That expand
+     all/minimize all menu should pop up only when the user starts expanding or starts minimizing the first item ... in light
+     gray at the very top of the menu"): one light gray line above the first note inside a note that holds two or more, there
+     once its reader has opened or closed one of them. The one that would change nothing is dimmed. */
+  const embAllBar = (E, tags) => { if (E.trail.length > 1 || !embTouched.has(location.pathname + ' ' + E.at)) return '';      // (for the note itself: one inside it has none of its own)
+    const open = [...tags].filter(t => embStands(embKey(E.at, t), E.how === 'open')).length, all = open === tags.size && !E.p.more;
+    return '<div class="emball"><button type="button" data-emball="open"' + (all ? ' disabled' : '') + '>' + icon('chevron-down') + '<span>' + Hx('SayExpandAll', "Expand all") + '</span></button>'
+      + '<button type="button" data-emball="shut"' + (open ? '' : ' disabled') + '>' + icon('chevron-up') + '<span>' + Hx('SayMinimizeAll', "Minimize all") + '</span></button></div>'; };
+  // One note read, to be opened where it stands; with `all`, every note inside it with its words
+  const embRead = async (tag, all) => { const r = await get('/api/post/' + encodeURIComponent(tag) + '?inside=' + (all ? 'all' : 'lines')).catch(() => null); return r && r.card ? r.card : null; };
+  document.addEventListener('click', async e => {
+    const at = e.target.closest('[data-embt], [data-embs], [data-embmore], [data-emball], .emb:not(.bare) > .embh'); if (!at || (at.matches('.embh') && e.target.closest('a, button'))) return;
+    e.preventDefault(); e.stopPropagation();                // a press here is not a press on the note around it
+    const of = bodyAt(at); if (!of) return; const p = of.p, tag = String(p.hashtag).toLowerCase(), view = location.pathname;
+    const missed = () => toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")), here = () => location.pathname === view && document.contains(at);
+    if (at.matches('[data-embmore], [data-emball]')) {
+      const all = at.dataset.emball; if (at.classList.contains('busy')) return; at.classList.add('busy');
+      if (all === 'open' ? p.more || (p.embeds || []).some(x => !x.closed && !x.time && !embGot.has(String(x.hashtag).toLowerCase())) : !all) { const c = await embRead(p.hashtag, all === 'open'); at.classList.remove('busy'); if (!c) return missed(); p.embeds = kept(embAll, view + ' ' + tag, c.embeds || [], 400); p.more = 0; if (!here()) return; }
+      if (all) for (const x of p.embeds || []) kept(embNow, embKey(tag, x.hashtag), all === 'open', 6000);
+      const box = bodyAgain(at), next = all && !e.detail && box && box.querySelector('.emball button:not([disabled])'); if (next) next.focus({ preventScroll: true });      // (pressed with the keyboard, the focus stays where the press was)
+      return;
     }
-    const all = host.querySelectorAll(':scope > .emb'), shut = host.querySelectorAll(':scope > .emb.shut').length;
-    bar.querySelector('[data-emball-do=open]').disabled = !shut;
-    bar.querySelector('[data-emball-do=shut]').disabled = shut >= all.length;
-  };
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-embt]'); if (!b) return;
-    e.preventDefault(); e.stopPropagation();                // a press on the toggle is not a press on the post around it
-    const box = b.closest('.emb'); if (!box) return;
-    embSet(box, !box.classList.contains('shut'));
-    embAllSync(box.parentNode, b);
+    const box = at.closest('.emb'), shut = box.classList.contains('shut'), of1 = box.dataset.of, up = box.getBoundingClientRect().top;
+    const had = of1 && embGot.get(of1.toLowerCase());
+    if (shut && of1 && !(had && Date.now() - had.at < 60000)) { if (box.classList.contains('busy')) return; box.classList.add('busy'); const c = await embRead(of1); box.classList.remove('busy'); if (c) embKeep(of1, c); else if (!had) return missed(); if (!here()) return; }
+    kept(embNow, box.dataset.emb, shut, 6000); if (of1) embTouched.add(view + ' ' + tag);
+    const again = bodyAgain(at), now = again && [...again.querySelectorAll('.emb')].find(x => x.dataset.emb === box.dataset.emb); if (!now) return;
+    const head = document.querySelector('.head'), least = head ? head.offsetHeight + 8 : 8, to = up < least && !shut ? least : up;      // what was pressed stays where it was; closed from far below its top, its line comes into view
+    window.scrollBy(0, now.getBoundingClientRect().top - to); if (!e.detail) now.querySelector('[data-embt]').focus({ preventScroll: true });
   }, true);
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-emball-do]'); if (!b) return;
-    e.preventDefault(); e.stopPropagation();                // nor is a press on Expand all or Minimize all
-    const bar = b.closest('.emball'), host = bar && bar.parentNode; if (!host) return;
-    for (const box of host.querySelectorAll(':scope > .emb')) embSet(box, b.dataset.emballDo === 'shut');
-    embAllSync(host);
-    const other = bar.querySelector('button:not([disabled])'); if (other && document.activeElement === b) other.focus();      // the button pressed is now dimmed: the other one takes the focus
-  }, true);
-  // a post's words as a card shows them: the whole of them, or a preview cut cleanly with Show more under it
-  function cardBody(p, most, keep) {                       // keep: no line is left out to be shown otherwise (a reply above a post shows no quotes or polls)
-    const short = shortOf(p.text, most), body = rich(short.text, p.known, p.files, undefined, keep ? undefined : dropOf(p), embedsOf(p, EMB_CARD), p.hashtag);
-    if (!short.cut && !p.embedsCut) return { html: body.html, media: mediaOf(p, body.media), embedded: body.embedded };      // (a list that sent only some of the posts it leads on to: Show more brings the rest)
-    const key = (p.inside ? 'in:' : '') + String(p.id || p.hashtag); longPosts.set(key, p);      // (a post shown inside another has a key of its own: it carries nothing inside it)
-    return { html: '<div class="pbody">' + body.html + '</div>' + moreBtn(key, keep), media: '<div class="pmedia">' + mediaOf(p, body.media) + '</div>', embedded: body.embedded };
-  }
-  function rich(text, known, files, minimal, drop, E, at) {           // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos. E: the posts shown inside it (embedsOf)
-    const real = known ? new Set(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [], embedded = new Set();
-    let group = [], firstIn = -1;
+  function rich(text, known, files, minimal, drop, E, at, shown) {    // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos. E: the notes inside it (embedsOf); shown: those shown already
+    const real = known ? new Set(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [], embedded = shown || new Set();
+    let group = [], firstIn = -1, lastIn = -1;
     const hides = ME && Array.isArray(ME.hides) && ME.hides.length ? new Set(ME.hides) : null;
     const flush = () => { if (group.length) { out.push(mediaBlock(group)); group = []; } };
     for (const line of String(text || '').split('\n')) {
@@ -179,6 +195,8 @@
       if (minimal === 'home') { if (/^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t)) continue; if (!t && (!out.length || /^<p>\s*<\/p>$/.test(out[out.length - 1]))) continue; }
       else if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t) || (minimal === 'task' && (dueLine().test(t) || /^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t))))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show
       flush();
+      if (E && !minimal && E.how === 'steps' && /^#[A-Za-z0-9]/.test(t)) { if (firstIn < 0) { firstIn = out.length; out.push(embSteps(E)); } continue; }      // (a plain # that begins a line leads on to a step)
+      if (E && !minimal && E.p.more && embAlone(t, E) && !E.map.has(embName(t))) continue;
       const drawn = refsIn(esc(line), real, minimal ? '' : at).replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (all, lead, url) => lead + '<a href="' + url + '" rel="noopener nofollow" target="_blank">' + url.replace(/^https?:\/\//, '').slice(0, 48) + '</a>');
       const inside = E && !minimal ? embedsIn(line, real, E, embedded) : [];
       if (inside.length) {                                 // the posts it references, each under it; a line that is one of them alone is that post's top line
@@ -186,23 +204,24 @@
         if (!alone) out.push('<p>' + drawn + '</p>');
         if (firstIn < 0) firstIn = out.length;
         for (const e of inside) out.push(embedBlock(e, alone ? drawn : '', E));
+        lastIn = out.length;
         continue;
       }
       out.push('<p>' + drawn + '</p>');
     }
     flush();
     if (minimal === 'home') while (out.length && /^<p>\s*<\/p>$/.test(out[out.length - 1])) out.pop();      // and no empty lines left after them
-    if (firstIn >= 0 && embedded.size > 1) out.splice(firstIn, 0, embAllBar(E, embedded));
+    if (lastIn >= 0 && !E.part) { if (E.p.more) out.splice(lastIn, 0, '<p class="embm"><button type="button" class="linkish" data-embmore>' + Hx('SayMore4ihj', "{} more", n(E.p.more)) + '</button></p>'); if (embedded.size > 1 || E.p.more) out.splice(firstIn, 0, embAllBar(E, embedded)); }
     return { html: out.join(''), media: (files || []).filter(f => !placed.has(f.handle)), embedded };      // media: the photos and videos it did not place; embedded: the posts shown inside it
   }
   const via = v => v && v.name ? '<span class="via">' + (v.mark ? '<code>' + esc(v.mark) + '</code>' : '') + esc(v.name) + '</span>' : '';
   // The lines of a post shown otherwise than as text: the posts it quotes, and a poll's options and marks
-  const insideOf = p => new Set((p.embeds || []).map(e => String(e.hashtag).toLowerCase()));      // the posts shown inside it: a quote among them is shown there, not beneath
-  const dropOf = p => { const ins = insideOf(p), d = new Set((p.quoting || []).filter(x => !ins.has(x.hashtag.toLowerCase())).map(x => '#' + x.hashtag.toLowerCase()));
+  const quoted = p => (p.opens ? [] : p.quoting || []);      // a view that shows the notes inside a note shows a quoted one there, and not beneath
+  const dropOf = p => { const d = new Set(quoted(p).map(x => '#' + x.hashtag.toLowerCase()));
     if (p.poll) { for (const o of p.poll.options) d.add('#' + o.hashtag.toLowerCase()); for (const h of [H('Poll'), 'SingleChoice', 'MultipleChoice']) if (h) d.add('@' + h.toLowerCase()); }
     return d.size ? d : null; };
   // A quoted post, beneath the words that quote it (Shervin, 8 December)
-  const quotesOf = p => (p.quoting || []).filter(x => !insideOf(p).has(x.hashtag.toLowerCase())).map(x => '<a class="qpost" href="/' + esc(x.hashtag) + '"><span class="qwho">' + avatar(x.author, 's') + '<b>' + esc(x.author.name || x.author.handle) + '</b><span>@' + esc(x.author.handle) + '</span></span><span class="qt">' + esc(x.title) + '</span></a>').join('');
+  const quotesOf = p => quoted(p).map(x => '<a class="qpost" href="/' + esc(x.hashtag) + '"><span class="qwho">' + avatar(x.author, 's') + '<b>' + esc(x.author.name || x.author.handle) + '</b><span>@' + esc(x.author.handle) + '</span></span><span class="qt">' + esc(x.title) + '</span></a>').join('');
   // A poll (Shervin, 8 December): its options, voted on where it is read. How many chose each is shown once the reader
   // has voted, and to its author; a vote can be changed by pressing another option.
   const pollOf = p => { const P = p.poll; if (!P) return '';
@@ -270,7 +289,7 @@
     el.querySelector('.pvoters').textContent = voters + (voters === 1 ? ' ' + Tx('SayPersonVoted61nl', "person voted") : ' ' + Tx('SayPeopleVoted8cpj', "people voted")) + (shown || !ME ? '' : ' ' + Tx('SayVoteToSeeTheResults5682', "· vote to see the results"));
   }
   function card(p, bare, menu) {                          // bare: without the row of counts under it, as on a home page; menu: which of the ledger's dropdowns it carries
-    const body = cardBody(p, 420);
+    const body = p.only ? bodyOf(p, { most: EMB_PAGE, each: EMB_PAGE }) : cardBody(p, 420);      // (the only reply to the note being read is what its reader came for)
     return '<article class="post" data-go="/' + esc(p.hashtag) + '">' + '<a href="/@' + esc(p.author.handle) + '" aria-label="' + esc(p.author.name) + '">' + avatar(p.author) + '</a><div>'
       + (bare === true || p.locked ? '' : dd(typeof menu === 'string' ? menu : 'post', { post: p.hashtag, mine: !!ME && ME.id === p.author.id, ...(p.answered ? { told: 1 } : {}), ...(p.link && p.of ? { user: p.of, own: !!ME && ME.handle === p.of, link: p.link, on: true } : {}) }))
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
@@ -278,8 +297,6 @@
       + (p.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' ' + Hx('SayPinned6pov', "· Pinned") : '') + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div>'
       + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + titleOf(p) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorAndThePeopleItNamesCanRe02r7', "Private: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>' + body.media + pollOf(p) + askedOf(p) + quotesOf(p)
-      // what it leads on to, by title: an AI's answer shows the ideas it was divided into, each a post of its own
-      + ((leads => leads.length ? '<ol class="leads">' + leads.map(x => '<li><a class="tag" href="/' + esc(x.hashtag) + '">' + esc(x.title) + '</a></li>').join('') + '</ol>' : '')((p.leads || []).filter(x => !(body.embedded || new Set()).has(String(x.hashtag).toLowerCase()))))
       + (bare === true || p.locked ? '' : actsOf(p))
       + '</div></article>';
   }

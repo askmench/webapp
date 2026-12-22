@@ -36,56 +36,18 @@ module.exports = {
   ].map(([icon, name], i) => ({ handle: 'Icon' + icon.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(''), name, cover: 'far fa-' + icon, bio: 'An icon of the site: its cover is the picture drawn.', under: [['Interface', 85 + i]] })).concat([
     // what a document shows under a source a note references (apps/44348.js; Shervin, 22 December 2026, 3:52 pm)
     { handle: 'SourceList', name: 'Source List', cover: 'far fa-list-ul', under: [['Interface']],
-      bio: 'Reference this in a note, and Documents shows, under each source the note references on a line of its own, the sources that one lists: each with its picture, its name and what it is, as the ledger has them at that moment.' }]),
+      bio: 'Reference this in a note, and Documents shows, under each source the note references on a line of its own, the sources that one lists: each with its picture, its name and what it is, as the ledger has them at that moment.' },
+    // what opens of the notes inside a note (inside.js; Shervin, 22 December 2026, 1:27 pm: "Give me one rule for what opens, kept on the ledger so a note's writer can change it for their note")
+    { handle: 'NotesInside', name: 'Notes inside a note', cover: 'fas fa-list-tree', bio: 'What shows of the notes a note leads on to, by where it is read. Each place under this holds the choice that counts there: @NotesOpen or @NotesClosed. A note that references one of the two says so for itself, wherever it is read.', under: [['NotesMenus', 4]] },
+    { handle: 'NotesInsideOnItsPage', name: 'On its own page', cover: 'fas fa-file-lines', bio: 'The page of the note itself, where its reader came to read it.', under: [['NotesInside', 1]] },
+    { handle: 'NotesInsideOnlyReply', name: 'As the only reply', cover: 'fas fa-comment', bio: 'The one reply to the note whose page is read: an answer its reader came for. Of several replies, each is somewhere else.', under: [['NotesInside', 2]] },
+    { handle: 'NotesInsideElsewhere', name: 'Everywhere else', cover: 'fas fa-list-ul', bio: 'Where a note is passed by: a feed, a profile, a search, the conversation above a note, one reply of several.', under: [['NotesInside', 3]] },
+    { handle: 'NotesOpen', name: 'Notes Open', cover: 'fas fa-chevron-down', bio: 'The notes inside a note show with their words. Reference this in a note and its notes stand open wherever it is read.', under: [['NotesInsideOnItsPage', 1], ['NotesInsideOnlyReply', 1]] },
+    { handle: 'NotesClosed', name: 'Notes Closed', cover: 'fas fa-chevron-right', bio: 'The notes inside a note show as one line each, by title, until they are pressed. Reference this in a note and its notes stand closed wherever it is read.', under: [['NotesInsideElsewhere', 1]] }
+  ]),
   /** @type {any[][]} */ links: [],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [
-    // talking with an AI through replies (conversation.js; Shervin, 22 December 2026, 1:27 pm: "one conversation that never loses its thread")
-    { key: 'ShowAConversationFromItsFirstNote', title: 'Show an AI the whole conversation a reply belongs to, from its first note on', when: 'When a note that asks an AI is a reply: what was said before it, oldest first.', refs: ['AIApps', 'AIFollowUps'], after: 'AnswerEveryNoteWell', words: `
-{{each notes}}
-{{if gap}}
-({{gap}} more came here, and are not shown.)
-
-{{end}}
-#{{note}} by @{{by}}{{if you}} (you){{end}}{{if answers}}, a reply to #{{answers}}{{end}}{{if short}}, shortened{{end}}:
-{{if hidden}}
-(Kept to other readers than this reply, so its words are not shown.)
-{{else}}
-{{words}}
-{{end}}
-{{if parts}}
-Its parts{{if about}}, of which the reply after it is about #{{about}}{{end}}:
-{{end}}
-{{each ideas}}
-- #{{idea}}: {{says}}
-{{end}}
-
-{{end}}
-{{if files}}
-Attached from this conversation, before anything the note itself shows:
-{{files}}
-{{end}}` },
-    { key: 'GoOnWithAConversation', title: 'Go on with a conversation as one person would, and never lose its thread', when: 'When a note that asks an AI is a reply, after the rules every answer is told.', refs: ['AIApps', 'AIFollowUps'], after: 'AnswerEveryNoteWell', words: `
-The note is a reply. What was said before it is shown first, from the first note on. Go on with that conversation:
-- Answer what the reply says or asks, with all that came before in mind. What was decided stands until somebody changes it, and a correction holds from then on.
-- The notes marked (you) are your own. Build on them, and where you now see something differently, say so.
-{{if about}}
-- The reply is about #{{about}}, one part of a longer answer. Answer about that part.
-{{end}}
-- Do not say again what has been said, unless you are asked to.
-- Be as long as the reply calls for, and no longer. To a thank-you, or a remark that asks for nothing, one friendly sentence is the whole answer: give it as the title, and leave the summary and the ideas empty.` },
-    { key: 'MakeOnlyWhatAReplyAsksFor', title: 'Make a picture or a video again only when a reply asks for one, and change the one there is', when: 'When a note replies in a conversation that holds a picture or a video an AI made.', refs: ['MakePicture', 'MakeVideo', 'AIFollowUps'], after: 'AnswerEveryNoteWell', words: `
-An AI made this in the conversation, and it is shown to you: {{made}}. Making a picture or a video costs the member money every time, so first see whether the reply asks for one.
-- It asks for nothing to be made (a thank-you, an opinion, a question about what is shown): answer in words, and leave "pictures" and "videos" empty.
-{{if pictures}}
-- It asks for a picture to be changed: ask for one in "pictures", and say three things of it. "from": the @name of the picture to change. "change": what is to be different, and what stays as it is. "prompt": the whole picture as it should look then, in detail, for a picture model that has not seen the first one.
-{{end}}
-{{if videos}}
-- It asks for a video to be changed: the same three things, in "videos".
-- It asks for a video to go on: one in "videos", with "from", with "extend" in place of "change": what happens next, with "seconds": how long the added part is, and with "prompt": the whole video in detail.
-- It asks for a picture to move: one in "videos", with "from": the @name of the picture, "change": what happens in it, and "prompt".
-{{end}}
-- It asks for another one, and not for a change: ask for it without "from".` },
   ],
   // About, as one tree of notes (Shervin, 22 December 2026, 3:52 pm)
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ notes: [
@@ -215,6 +177,9 @@ It names a club, leads on to the first step, and opens to members only. When a l
     { key: 'JoinNotesIntoAPath', title: 'Join notes into a path',
   words: `A # name on a line of its own makes that note the next step. Name several, and the path goes on in each of them. Readers walk it one step at a time, read it whole as a document, or watch it as slides.`,
   refs: ['doc', 'presentation'] },
+    { key: 'PutNotesInsideANote', title: 'Put notes inside a note',
+  words: `Write a note's # name in another note, and it shows inside that note. On a note's own page the notes inside it are open. Everywhere else each is one line: press it and it opens where it stands, as deep as you like.
+A path shows its steps one at a time. Reference @@NotesOpen or @@NotesClosed in your note to say otherwise for it. On a phone, hold any name to see who or what it is.`, after: 'WriteNotesThatLeadSomewhere' },
     { key: 'LetReadersChooseTheirWay', title: 'Let readers choose their way',
   words: `Reference @SingleChoice and the reader takes one of the notes yours leads to. With @MultipleChoice they take any of them. Each choice leads its own way, as deep as you like, and is kept as a link.`,
   refs: ['Reply'] },

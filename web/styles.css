@@ -81,7 +81,7 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 .text p { margin: 0 0 2px; }
 .text .t { font-weight: 500; }
 .text a.tag, .text a.at { font-weight: 500; }
-.text a.at, .text a.tag { color: var(--blue); }      /* a reference reads exactly as it is written, mark and sign included */
+.text a.at, .text a.tag { color: var(--blue); -webkit-touch-callout: none; }      /* a reference reads exactly as it is written, mark and sign included; held on a phone, it opens its card (glance.js) */
 .text a.ref:hover { text-decoration: underline; }
 .text .media { margin: 10px 0; }
 .media.one figcaption a.at { color: var(--blue); margin-right: .3em; }
@@ -1163,33 +1163,53 @@ dialog.sheet .btn.danger { background: var(--red); color: #fff; border-color: va
 @media (max-width: 960px) { .rail .sugg { display: none; } }
 body.lit .rail .sugg { display: none; }
 
-/* what a post leads on to, listed under it (an answer's ideas) */
-.leads { margin: 8px 0 2px; padding: 0 0 0 22px; display: grid; gap: 3px; font-size: 15px; }
-.leads li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
-.leads a.tag { font-weight: 600; }
-/* A post shown inside the post that references it (Shervin, 14 December 2026): the line that references it on top, with a
-   toggle on its left; under it, indented along a line, its title, its words, its photos and its videos. Open until closed. */
-.emb { margin: 4px 0 8px; }
-.embh { display: flex; align-items: flex-start; gap: 2px; margin-left: -6px; }
-.embh > p { flex: 1; min-width: 0; margin: 0; }
-.embt { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; margin-top: calc((1.4em - 24px) / 2); border-radius: 6px; color: var(--muted); }
-.embt:hover, .embt:focus-visible { background: var(--hover); color: var(--ink); }
+/* The notes inside a note (posts.js, embedBlock; inside.js says how open). Each has a line of its own, the same open and
+   closed: a toggle, its title, its reference. Open, its words, its photos and what it leads on to stand under it, indented
+   along a line. */
+.emb { margin: 0 -8px; padding: 1px 8px; border-radius: 10px; }      /* the frame a pointer shades: its words stay where they were */
+.emb:not(.shut) { margin-top: 2px; margin-bottom: 8px; padding-bottom: 4px; }
+.embh { display: flex; align-items: flex-start; gap: 2px; min-height: 28px; margin-left: -6px; padding: 2px 0; cursor: pointer; }
+.embt { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); }
+button.embt:hover, button.embt:focus-visible { background: var(--hover); color: var(--ink); }
 .embt .ic { width: 11px; height: 11px; transition: transform .15s; }
 .embt i { font-size: 11px; transition: transform .15s; }
-.emb.shut .embt .ic, .emb.shut .embt i { transform: rotate(-90deg); }
-.embb { margin: 2px 0 0 5px; padding: 2px 0 2px 15px; border-left: 2px solid var(--line); font-size: 15px; line-height: 1.4; }
-.emb:hover > .embb { border-left-color: color-mix(in srgb, var(--muted) 55%, var(--line)); }
-.emb.shut > .embb { display: none; }
-.emb .embb .text { margin: 0; font-size: inherit; line-height: inherit; }
-.emb .embb .text .t { font-weight: 600; }
-.embb .media { margin: 8px 0 4px; }
-.embby { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; color: var(--muted); font-size: 13px; font-weight: 400; vertical-align: middle; }
+.emb.shut > .embh .embt .ic, .emb.shut > .embh .embt i { transform: rotate(-90deg); }
+.emb.bare > .embh .embt::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--muted); }
+.emb.busy > .embh .embt { animation: pagespin .8s linear infinite; }
+.text .embl { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 0; padding-top: 2px; font-size: 15px; line-height: 20px; }
+.embn { max-width: 100%; font-weight: 600; overflow-wrap: anywhere; }
+.emb.shut .embn { font-weight: 500; }
+.embr { max-width: 100%; font-size: 13px; overflow-wrap: anywhere; }
+.embr a.tag { font-weight: 400; }
+.emb.shut > .embh .embl { max-height: 22px; overflow: hidden; }      /* one line: the reference is there where there is room for the whole of it */
+.emb.shut > .embh .embn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.embby { flex: none; display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; font-weight: 400; }
 .embby .av.s { width: 18px; height: 18px; font-size: 9px; }
+.embpick { flex: none; margin-left: 8px; }
+.embb { position: relative; margin: 0 0 0 5px; padding: 0 0 2px 15px; border-left: 2px solid var(--line); font-size: 15px; line-height: 1.4; }
+.embs { position: absolute; top: 0; bottom: 0; left: -9px; width: 16px; padding: 0; border: 0; background: none; cursor: pointer; }      /* the line along an open note closes it, wherever in it the reader is */
+.embs:hover::after { content: ""; position: absolute; top: 0; bottom: 0; left: 7px; width: 2px; background: var(--ink); }
+.emb:hover > .embb { border-left-color: color-mix(in srgb, var(--muted) 55%, var(--line)); }
+.emb .embb .text { margin: 0; font-size: inherit; line-height: inherit; }
+.embb .media { margin: 8px 0 4px; }
+.embb .embb .embb .embb { padding-left: 9px; margin-left: 2px; }      /* far down, the indent gives way to the words */
+.text p.embl.lock, .embst { display: block; margin: 4px 0; font-size: 15px; color: var(--muted); }
+p.embl.lock svg, p.embl.lock i, .embst svg, .embst i { width: 12px; height: 12px; font-size: 12px; margin: 0 7px 0 1px; }
+.text .embm { margin: 2px 0 6px 20px; }
+.embm .linkish { font-size: 14px; }
 .now .embb { font-size: 17px; }
-.emb { margin: 4px -8px 8px; padding: 2px 8px 4px; border-radius: 10px; }      /* the frame a pointer shades: its words stay where they were */
-/* Expand all and Minimize all: one light gray line above the first post shown inside, once its reader has opened or closed one */
+.now .embl { font-size: 17px; line-height: 22px; }
+.now .emb.shut > .embh .embl { max-height: 24px; }
+.now .embb .embb { font-size: 15px; }
+.now .embb .embl { font-size: 15px; line-height: 20px; }
+@media (max-width: 690px) {      /* a narrow screen gives a title a second line, and the reference shows once the note is open */
+  .embh { min-height: 32px; padding: 4px 0; }
+  .emb.shut > .embh .embr { display: none; }
+  .emb.shut > .embh .embl, .now .emb.shut > .embh .embl { max-height: none; }
+  .emb.shut > .embh .embn { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}
+/* Expand all and Minimize all: one light gray line above the first note inside, once its reader has opened or closed one */
 .emball { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 6px 0 2px; font-size: 13px; line-height: 1.3; }
-.emball[hidden] { display: none; }
 .emball button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; margin-left: -6px; border-radius: 6px; color: var(--muted); opacity: .8; }
 .emball button .ic { width: 10px; height: 10px; }
 .emball button i { font-size: 10px; }
@@ -4786,7 +4806,7 @@ button.automore:hover { background: none; }
 @media (hover: hover) and (pointer: fine) {
   article.post[data-go], a.post, a.rel, .pfp, .pfr, .nsr, .emb[data-go] { cursor: pointer; transition: background-color .12s ease; }
   article.post[data-go]:hover, a.post:hover, a.rel:hover, .pfp:hover, .pfr:hover, .nsr:hover { background: var(--hover); }
-  .emb[data-go]:hover { background: var(--hover); }
+  .emb[data-go]:hover, .emb.shut:hover { background: var(--hover); }
   article.post[data-go]:has(.emb[data-go]:hover), .now:has(.emb[data-go]:hover) { background: none; }
 }
 @media (hover: none) { .post:hover, .rel:hover { background: none; } }      /* a phone's touch leaves no shade behind on a row it did not open */

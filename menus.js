@@ -14,6 +14,7 @@
      names   its choices are also looked up one by one, to name a state or a kind (menuSay): one taken out of the list on the
              ledger leaves the menu, and what is still in that state keeps its name
      tips    the page says what each choice says of itself, so it is sent the page
+     server  it is no menu of a page but a rule the server keeps (inside.js): the page is not sent it
    An app's own menus are in apps/<its id>.menus.js; what stands here belongs to several apps, or to none. */
 const fs = require('fs'), path = require('path'), { UNDER } = require('./ledgerorder');
 const low = h => String(h).toLowerCase(), N = Number;
@@ -21,6 +22,7 @@ const MENUS = Object.assign({
   EmojiGroups: { _: 'names', 'Smileys & Emotion': 'EmojiGroupsSmileysEmotion', 'People & Body': 'EmojiGroupsPeopleBody', 'Animals & Nature': 'EmojiGroupsAnimalsNature',
     'Food & Drink': 'EmojiGroupsFoodDrink', 'Travel & Places': 'EmojiGroupsTravelPlaces', Activities: 'EmojiGroupsActivities', Objects: 'EmojiGroupsObjects',
     Symbols: 'EmojiGroupsSymbols', Flags: 'EmojiGroupsFlags' },
+  NotesInside: { _: 'server', page: ['NotesInsideOnItsPage', { open: 'NotesOpen', closed: 'NotesClosed' }], only: ['NotesInsideOnlyReply', { open: 'NotesOpen', closed: 'NotesClosed' }], else: ['NotesInsideElsewhere', { open: 'NotesOpen', closed: 'NotesClosed' }] },
   CoverKinds: { emoji: 'CoverKindsEmoji', icon: 'CoverKindsIcon', upload: 'FileUpload' },
   MergeKeeps: { name: 'MergeKeepsName', handle: 'MergeKeepsHandle', cover: 'MergeKeepsPicture', bio: 'MergeKeepsDescription' },
   SortFollowersBy: { recent: 'SortFollowersByMostRecent', name: 'SortFollowersByName', handle: 'SortFollowersByHandle' },
@@ -95,7 +97,7 @@ async function tree(q, { idsOf, include }) {
 function wire(trees) {
   const out = {}, plainly = /, a menu of the site\.$/;       // (a description that only says which menu the choice is of is not said)
   for (const m of ROOTS) {
-    const n = trees[low(m)]; if (!n) continue;
+    const n = trees[low(m)]; if (!n || flags(m).includes('server')) continue;
     if (BARS[m]) { out[low(m)] = n; continue; }
     const tips = flags(m).includes('tips');
     const entry = (e, cover) => { const more = {}, kids = e.kids.filter(k => k.key !== undefined);

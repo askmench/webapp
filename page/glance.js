@@ -51,7 +51,18 @@
     clearTimeout(gl.wait); gl.wait = setTimeout(() => { if (a.matches(':hover') && document.contains(a)) glOpen(a); }, 380);
   });
   document.addEventListener('mouseout', e => { const a = glRef(e.target); if (a) { clearTimeout(gl.wait); if (gl.for === a) glLater(); } });
-  document.addEventListener('focusin', e => { const a = glRef(e.target); if (a && a.matches(':focus-visible')) glOpen(a); else if (gl.box && !e.target.closest('.glance, .peek')) glClose(); });
+  // On a phone nothing can rest on a reference: holding it opens the same card, and letting go does not follow the link
+  // (Shervin, 22 December 2026, 1:27 pm: what a reference shows "besides its card when I rest on it")
+  const hold = { wait: 0, x: 0, y: 0, on: null, box: null }, holdOff = () => { clearTimeout(hold.wait); hold.wait = 0; };
+  document.addEventListener('pointerdown', e => { holdOff(); hold.on = null; const a = e.pointerType === 'touch' && e.isPrimary ? glRef(e.target) : null; if (!a) return;
+    hold.x = e.clientX; hold.y = e.clientY; hold.wait = setTimeout(() => { hold.wait = 0; if (document.contains(a)) { hold.on = a; glOpen(a); hold.box = gl.box; } }, 420); });
+  document.addEventListener('pointermove', e => { if (hold.wait && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) holdOff(); });
+  for (const t of ['pointerup', 'pointercancel', 'scroll']) document.addEventListener(t, holdOff, true);
+  document.addEventListener('contextmenu', e => { if (hold.wait || (hold.on && hold.on.contains(e.target))) e.preventDefault(); });
+  document.addEventListener('click', e => { const a = hold.on; hold.on = null;
+    if (a && a.contains(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    else if (hold.box && hold.box === gl.box && !e.target.closest('.glance, .peek')) { e.preventDefault(); e.stopImmediatePropagation(); glClose(); } }, true);      // (a tap beside a card a finger opened closes it, and does nothing else)
+  document.addEventListener('focusin', e => { if (hold.on && hold.on.contains(e.target)) return; const a = glRef(e.target); if (a && a.matches(':focus-visible')) glOpen(a); else if (gl.box && !e.target.closest('.glance, .peek')) glClose(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && gl.box && !peekBox) glClose(); });
   window.addEventListener('popstate', glClose);
   document.addEventListener('click', e => {                 // the eye at the end of a row: the same card, for a screen with nothing to hover with

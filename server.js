@@ -1866,7 +1866,7 @@ function readable(body, names, known) {
   const shown = String(body || '').split('\n').map(l => named(l, names, known)), first = shown.findIndex(l => l.trim());
   return { title: first < 0 ? '' : shown[first].trim(), text: first < 0 ? '' : shown.slice(first + 1).join('\n').trim() };
 }
-async function present(rows, { embeds = false } = {}) {      // embeds: each post comes with the posts it leads on to (embedsOf), for the views that show them inside it ('page': all of them, on the post's own page)
+async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: where they are read, for the views that show the notes a note leads on to inside it (inside.js): 'page', 'only', 'else'
   typeTree = await pub.types(q); await quietIds();
   // a limited post's words, for this reader where they may read them; a post they may not open shows its hashtag alone
   const { bodies, limited, opened } = await readFor(rows);
@@ -1879,8 +1879,8 @@ async function present(rows, { embeds = false } = {}) {      // embeds: each pos
     FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = ANY($1) AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = $4 AND u.cover ~ '^https://' ORDER BY l.id`, [rows.map(r => r.id), Object.values(FILE_KIND), pub.INCLUDE, T.mention]))
     if (f.kind && (!limited.has(String(f.post_in)) || opened.has(String(f.post_in))) && fileIds.add(Number(f.uid)))
       shows.set(String(f.post_in), [...(shows.get(String(f.post_in)) || []), { handle: f.handle, url: fileUrl(f.cover), kind: kindOfFile(f.kind), says: await valueOf(f.post_in, f.value) }]);
-  // the posts that are a starting point: they reference @start, and only they offer to be walked from the top
-  const starts = new Set(rows.length ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1) AND type = $2 AND user_in = $3 AND user_out IS NULL AND post_out IS NULL`, [rows.map(r => r.id), T.mention, T.startUser])).map(r => String(r.post_in)) : []);
+  // the notes that are a starting point: they reference @start, and only they offer to be walked from the top; and what each says of the notes inside it
+  const marked = await inside.marks(rows.map(r => r.id)), { starts } = marked;
   const saids = new Map(); for (const r of rows) if (r.said) saids.set(String(r.id) + ':' + r.link, await valueOf(r.id, r.said));
   const shaped = await shapes(rows.filter(r => Number(r.follows || 0) > 0).map(r => r.id));
   // reposts and quotes (Shervin, 8 December): a quote is a post by someone else that references this one, not as a reply
@@ -1902,13 +1902,13 @@ async function present(rows, { embeds = false } = {}) {      // embeds: each pos
     if (l.length < 2) l.push({ hashtag: x.hashtag, title: x.title || '#' + x.hashtag, author: { handle: x.handle, name: x.name || '', cover: x.cover || '' } });
     quoting.set(k, l);
   }
-  // the posts each one leads on to, shown inside it (embedsOf): only where its reader may read its words, and never a poll's options, which are the poll
-  const inside = embeds ? await embedsOf(rows.filter(r => bodies.get(String(r.id)) !== null && !polls.get(String(r.id))), embeds === 'page') : new Map();
+  // the notes each one leads on to, inside it (inside.js): only where its reader may read its words, and never a poll's options, which are the poll
+  const within = embeds ? await inside.of(rows.filter(r => bodies.get(String(r.id)) !== null && !polls.get(String(r.id))), embeds, marked, deep) : new Map();
   const tongues = await pub.languages(q), langOf = body => { for (const m of String(body || '').matchAll(/(^|[\s(\[{"'])@(\d+)(?![A-Za-z0-9])/g)) { const l = tongues.byId.get(Number(m[2])); if (l) return { handle: l.handle, name: l.name, code: l.code }; } return undefined; };
   return rows.map(r => {
     const known = new Set(), { title, text } = readable(textOf(r), names, known), a = names.un.get(Number(r.creator)) || {};
     const secret = limited.has(String(r.id)), said = r.said ? saids.get(String(r.id) + ':' + r.link) : undefined;
-    const s = r.stats || {}, n = k => Number(s[k] || 0);
+    const s = r.stats || {}, n = k => Number(s[k] || 0), ins = within.get(String(r.id)) || {};
     return { id: Number(r.id), hashtag: r.hashtag, title, text,
       known: [...known],                                       // the references in the text that exist, so the page links those and nothing else
       files: shows.get(String(r.id)) || [],
@@ -1919,38 +1919,8 @@ async function present(rows, { embeds = false } = {}) {      // embeds: each pos
       said: said ? String(said) : undefined, hidden: r.said && !said ? true : undefined,
       secret: secret || undefined, closed: secret && !opened.has(String(r.id)) ? true : undefined, starts: starts.has(String(r.id)) || undefined,
       answered: forReader.has(Number(r.id)) || undefined,
-      embeds: inside.has(String(r.id)) ? inside.get(String(r.id)).list : undefined, embedsCut: inside.has(String(r.id)) && inside.get(String(r.id)).cut || undefined };
+      embeds: ins.list, opens: ins.how, more: ins.more || undefined, steps: ins.steps || undefined };
   });
-}
-// The posts each of these leads on to, shown inside it, indented under the line that references them (Shervin, 14 December
-// 2026: "In a post, if there are immediate hashtag references, their content should be visible with an indentation, and
-// the user should be able to toggle each hashtag reference's content open and closed. By default, it's open"). A post
-// leads on to another by a #hashtag in its words: a Next link. Only those: the post a reply answers (+#) stands above it,
-// and a copy's original (=#) or a limit (:# and the rest) is not what a post says. One level: what a post shown inside
-// another leads on to stays a link. One this reader may not open comes with its hashtag alone, closed.
-// Every one it leads on to is shown (Shervin, 14 December: "at some point, the expanded menu stops, and it no longer expands
-// the menus for additional posts that are referenced"): on a post's own page all of them (EMBED.page, which no post comes
-// near); in a list the first EMBED.list a post leads on to, which is more than its preview shows, and one page EMBED.all
-// at the most. A post with more than its list sent says so (embedsCut), and its Show more reads the rest from its page.
-const EMBED = { page: 400, list: 40, all: 600 };
-async function embedsOf(rows, whole) {
-  const EACH = whole ? EMBED.page : EMBED.list, ALL = whole ? EMBED.page : EMBED.all, cut = new Set();
-  const ids = rows.map(r => r.id), out = new Map();
-  if (!ids.length) return out;
-  const each = new Map(), want = new Set();
-  for (const l of await q(`SELECT l.post_in, l.post_out FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.post_out IS NOT NULL AND l.post_out <> l.post_in
-      AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.post_in, ${ledgerOrder.LEADS('l')}`, [ids, T.next])) {
-    const k = String(l.post_in), id = String(l.post_out), list = each.get(k) || [];
-    if (list.includes(id)) continue;
-    if (list.length >= EACH || (!want.has(id) && want.size >= ALL)) { cut.add(k); continue; }
-    list.push(id); want.add(id); each.set(k, list);
-  }
-  if (!want.size) { for (const k of cut) out.set(k, { cut: true, list: [] }); return out; }
-  const shown = new Map((await present(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE p.id = ANY($1::bigint[])`, [[...want], LIMITS]))).map(c => [String(c.id), c]));
-  for (const k of cut) if (!each.has(k)) each.set(k, []);
-  for (const [k, list] of each) out.set(k, { cut: cut.has(k), list: list.map(id => shown.get(id)).filter(Boolean).map(c => c.closed ? { id: c.id, hashtag: c.hashtag, closed: true }      // (nothing of it but its hashtag, which the words that reference it hold already)
-    : { id: c.id, hashtag: c.hashtag, title: c.title, text: c.text, known: c.known, files: c.files, time: c.time, author: c.author, lang: c.lang, limited: c.limited || undefined }) });
-  return out;
 }
 const shapeOut = x => x && { min: x.min, max: x.max, dmin: x.dmin, dmax: x.dmax, more: x.more };
 let feedPool = { at: 0, rows: null };                         // the posts the feed may show, with their worth: see api.timeline
@@ -2593,8 +2563,8 @@ const api = {
     }
     if (!p.open && !p.granted && Number(p.creator) !== mine && !admin) return { locked: true, hashtag: p.hashtag };
     const quick = tab === COUNTS_ONLY;                                              // a glance: only the entries of its menu and their counts
-    const [card] = quick ? [null] : await present([p], { embeds: 'page' });
-    if (tab === INSIDE_ONLY) return { hashtag: card.hashtag, embeds: card.embeds || [] };      // the posts it leads on to, for a list that sent only some of them (?inside=1)
+    const [card] = quick ? [null] : await present([p], { embeds: tab === INSIDE_LINES ? 'lines' : tab === INSIDE_ALL ? 'all' : 'page' });
+    if (tab === INSIDE_LINES || tab === INSIDE_ALL) return { card };      // the note alone, to be opened where it stands: what it leads on to as lines (?inside=lines), or open (?inside=all)
     const nexts = quick ? [] : await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 ORDER BY ${ledgerOrder.LEADS('l')}`, [p.id, T.next, LIMITS]);
     const prev = quick ? [] : await q(`SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, admin]);
     const marks = (await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startUser]])).map(x => Number(x.user_in));
@@ -2632,7 +2602,7 @@ const api = {
       const k = KNOWN[e.id];
       e.types = await k.types();
       e.hidden = e.types.filter(t => HIDE.has(t));
-      if (!every) e.types = e.types.filter(t => !HIDE.has(t));
+      if (!every) e.types = e.types.filter(t => !HIDE.has(t) && !(t === T.next && e.id === LEDGER.references && marks.includes(T.startUser)));      // (the steps of a walk are met one at a time: inside.js)
       e.args = [p.id, e.types, LIMITS]; counts[e.id] = await countOf(`SELECT count(*) AS n FROM ${k.from}`, e.args);
     }
     const tabs = menu.filter(e => counts[e.id] === null || counts[e.id] > 0).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
@@ -2658,7 +2628,7 @@ const api = {
       // a value on a link is the member's own (what they answered, a name they gave): read by its author and administrators only
       const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, typeOf = r => viaOf(r.type) || { name: '' }, plain = v => shut || NOISE.test(v || '') || (!every && k.shape === 'views') ? '' : String(v || '').slice(0, 400);
       if (k.shape === 'replies') {                           // the posts that answer this one, as the posts they are, newest first
-        list.posts = await leadsOf((await present(page(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, l.id AS link, l.type AS via FROM ${k.from}${cut} ${ORDER}`, e.args)), { embeds: true })).map(c => ({ ...c, pinned: false })), mine, admin);
+        list.posts = (await present(page(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, l.id AS link, l.type AS via FROM ${k.from}${cut} ${ORDER}`, e.args)), { embeds: counts[now.id] === 1 ? 'only' : 'else' })).map(c => ({ ...c, pinned: false, only: counts[now.id] === 1 || undefined }));
       } else if (k.shape === 'references') {
         // a post this reader may not open is named by its hashtag alone, as it is in the text: its words are kept back
         const rows = await q(`SELECT l.id, l.type, ${TIME}, b.id AS post, b.hashtag, ${TITLE('b.body')} AS title, ${admin ? 'true' : `(${B_OPEN} OR b.creator = ${Number(mine)})`} AS may FROM ${k.from}${cut} ${ORDER}`, e.args);
@@ -2679,7 +2649,7 @@ const api = {
     // under that answer). A note above this reader may not open is shown as closed, by its hashtag alone.
     const over = await conversation.up(q, p.id, 40), near = over.slice(0, 12).map(r => r.id).reverse(), more = over.length > near.length;
     const thread = near.length ? await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.posts p WHERE p.id = ANY($1::bigint[]) ORDER BY array_position($1::bigint[], p.id)`, [near, LIMITS]) : [];
-    const shownUp = await present(thread.filter(r => r.open || r.granted || Number(r.creator) === mine || admin), { embeds: true }), byId = new Map(shownUp.map(c => [c.id, c]));
+    const shownUp = await present(thread.filter(r => r.open || r.granted || Number(r.creator) === mine || admin), { embeds: 'else' }), byId = new Map(shownUp.map(c => [c.id, c]));
     const above = thread.map(r => byId.get(Number(r.id)) || { id: Number(r.id), hashtag: r.hashtag, locked: true });
     // its translations, and whether this reader can ask for one: only with an AI app of their own connected
     const translations = await ai.translationsOf(p.id).catch(() => []), translators = p.open && me ? (await ai.mine(me).catch(() => [])).map(a => ({ handle: a.handle, name: a.name })) : [];
@@ -2721,7 +2691,7 @@ const api = {
     const PER = (await legend()).perPage, cut = /^\d{1,18}$/.test(before || '') ? ` AND l.id < ${before}` : '';
     const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, l.id AS link FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
       WHERE l.type = $3 AND l.user_in = $1 AND l.user_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1')})${cut} ORDER BY l.id DESC LIMIT ${PER + 1}`, [me.id, LIMITS, T.save, isAdmin(me)]);
-    return { shape: 'posts', posts: await present(rows.slice(0, PER), { embeds: true }), rows: [], more: rows.length > PER ? String(rows[PER - 1].link) : null };
+    return { shape: 'posts', posts: await present(rows.slice(0, PER), { embeds: 'else' }), rows: [], more: rows.length > PER ? String(rows[PER - 1].link) : null };
   },
   // The feed (@feed): posts from across the ledger, one after another, in the two lists the ledger places under it.
   //
@@ -2765,7 +2735,7 @@ const api = {
       const t = await trending(site, hiddenFrom);
       const at = Math.max(0, Math.min(400, N(/^\d{1,3}$/.test(arg('before') || '') ? arg('before') : 0))), ids = t.ids.slice(at, at + PER);
       const rows = ids.length ? await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($2) AND ${OPEN.replace('$L', '$1')}`, [LIMITS, ids]) : [];
-      const byId = new Map(rows.map(r => [N(r.id), r])), cards = await present(ids.map(id => byId.get(id)).filter(Boolean), { embeds: true });
+      const byId = new Map(rows.map(r => [N(r.id), r])), cards = await present(ids.map(id => byId.get(id)).filter(Boolean), { embeds: 'else' });
       for (const c of cards) { const n = t.score.get(c.id); if (n) c.why = n.say; }
       const mutedT = await mutedOf(mine0);
       return out({ posts: cards.filter(c => !isMuted(c, mutedT)), tags: at ? undefined : t.tags.filter(x => !mutedT.includes('#' + x.hashtag.toLowerCase())), more: at + PER < t.ids.length ? String(at + PER) : null });
@@ -2784,7 +2754,7 @@ const api = {
         d AS (SELECT DISTINCT ON (id) id, at, by FROM c WHERE ($6::bigint IS NULL OR at < $6) ORDER BY id, at DESC)
         SELECT ${CARD}, d.at AS feed_at, d.by AS reposted_by FROM mench.posts p JOIN d ON d.id = p.id WHERE ${ALONE} AND NOT (p.creator = ANY($5)) ORDER BY d.at DESC LIMIT ${PER + 1}`,
         [LIMITS, REPLIES, follows, tags, [...hiddenFrom], before, rt]);
-      const cards = await present(rows.slice(0, PER), { embeds: true }), followed = new Set(follows);
+      const cards = await present(rows.slice(0, PER), { embeds: 'else' }), followed = new Set(follows);
       const via = await tagsReferenced(cards.filter(c => !followed.has(c.author.id)).map(c => c.id), tags);
       const byIds = [...new Set(rows.map(r => r.reposted_by).filter(Boolean).map(Number))], who = new Map(byIds.length ? (await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1)`, [byIds])).map(u => [Number(u.id), u.handle]) : []);
       rows.slice(0, PER).forEach((r, i) => { const c = cards[i]; if (!c) return; if (r.reposted_by) c.why = Sx('SayReposted3o4y', "@{} reposted", (who.get(Number(r.reposted_by)) || '')); else if (via.has(c.id)) c.why = Sx('SayReferencesWhichYouFollow9tyk', "References #{}, which you follow", via.get(c.id)); });
@@ -2874,7 +2844,7 @@ const api = {
     const whys = (feedOrders.get(key) || {}).whys || new Map();
     const ids = order.slice(at, at + PER);
     const rows = ids.length ? await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($2) AND ${OPEN.replace('$L', '$1')}`, [LIMITS, ids]) : [];
-    const byId = new Map(rows.map(r => [N(r.id), r])), cards = await present(ids.map(id => byId.get(id)).filter(Boolean), { embeds: true });
+    const byId = new Map(rows.map(r => [N(r.id), r])), cards = await present(ids.map(id => byId.get(id)).filter(Boolean), { embeds: 'else' });
     await whyOf(cards, whys, { me, site, follows, tags });
     if (me && fewerType) for (const c of cards) c.fewer = true;      // each carries Show fewer like this
     const mutedY = await mutedOf(mine0);
@@ -3075,9 +3045,9 @@ const api = {
       return may ? { value: plainOf(r), private: true } : { hidden: every && priv || undefined, value: every ? shown(r) : '' }; };
     const typeOf = r => viaOf(r.type) || { name: '' };
     if (k.shape === 'posts') {
-      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM ${k.from}${cut} ${ORDER}`, e.args), 'id'), { embeds: true });
+      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM ${k.from}${cut} ${ORDER}`, e.args), 'id'), { embeds: 'else' });
     } else if (k.shape === 'mentions') {
-      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, ${GRANTED('p', mine)} AS granted, l.id AS link, l.type AS via, l.value AS said FROM ${k.from}${cut} ${ORDER}`, e.args), 'link'), { embeds: true });
+      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, ${GRANTED('p', mine)} AS granted, l.id AS link, l.type AS via, l.value AS said FROM ${k.from}${cut} ${ORDER}`, e.args), 'link'), { embeds: 'else' });
       // a post this reader may not open is listed, since the link is theirs, but its words are kept back
       if (!admin) out.posts = out.posts.map(c => c.limited && !c.granted && c.author.id !== mine ? { ...c, title: '', text: '', known: [], files: [], locked: true, said: undefined, hidden: undefined } : c);
       out.posts = out.posts.map(c => ({ ...c, of: u.handle }));                         // whose link it is: the value on it is changed from this row
@@ -3838,7 +3808,7 @@ const api = {
     if (served) for (const r of chosen) served.p.add(String(r.id));
     const byValue = new Map(chosen.filter(r => r.matched).map(r => [String(r.id), r.matched]));
     lap('counts');
-    const cards = (await present(chosen, { embeds: full === 'page' })).map(c => byValue.has(String(c.id)) ? { ...c, matched: byValue.get(String(c.id)) } : c);
+    const cards = (await present(chosen, { embeds: full === 'page' ? 'else' : '' })).map(c => byValue.has(String(c.id)) ? { ...c, matched: byValue.get(String(c.id)) } : c);
     if (full) { const cs = await countsSoon; out.users = out.users.map(u => ({ ...u, counts: cs.get(u.id) })); }      // on the search page a user shows its counts, as a post does
     lap('cards');
     const lit = [...new Set([...(s.match(/[\p{L}\p{N}]+/gu) || []), ...phrases.flatMap(x => x.match(/[\p{L}\p{N}]+/gu) || [])])];
@@ -4550,6 +4520,7 @@ const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise 
 const commandRules = require('./commands');      // AI commands: what a note references beside its AI to say how it is answered
 const { CHOICE } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the note it answers, until its writer says otherwise
 pub.editWith({ within: readers.within });                     // and who reads what is written inside a note: the choices of a question, and the note a new #hashtag starts
+const inside = require('./inside')({ q, pub, legend, idsOf: born.idsOf, T, LIMITS, OPEN, CARD, TITLE, present, readFor, isAdmin: me => isAdmin(me), reader: readerNow });      // which of the notes a note leads on to show with it, and how open
 const newNote = require('./apps/44403')({ q, pool, idsOf: born.idsOf, isAdmin: me => isAdmin(me), VOID: pub.VOID, Say: pub.Say, Refuse: social.Refuse });      // New Note: who read a member's last new note, where their next one starts
 // PMS Importer: a member's connections to the property management systems they use (apps/3900164.js), and the one it speaks to so far (apps/43017.js)
 const standIn = name => process.env.RENDER ? undefined : process.env[name] || undefined;      // a test points Guesty's addresses at a stand-in; on Render they are never anything but Guesty's own
@@ -5199,22 +5170,11 @@ async function fileUser(site, me, kept) {
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
 }
 // The files among these users: id → { handle, url, kind }.
-const INSIDE_ONLY = '\u0000inside';                         // api.post asked for the posts shown inside it alone: all of them, for a list's Show more
+const INSIDE_LINES = '\u0000lines', INSIDE_ALL = '\u0000all';      // api.post asked for one note to open where it stands, with the notes inside it (inside.js)
 const COUNTS_ONLY = '\u0000counts';                         // api.user and api.post asked for their menu's counts alone (a glance)
 const report = { memo: new Map() };                           // the pages of api.report, until the pulse moves
 let tofollowMemo = { at: 0, rows: null };                      // the members most followed, the same for every reader, read again every five minutes
 const aiContext = (...a) => api.aiAround(...a);
-// What each of these posts leads on to, by title: an answer that was divided into its ideas shows them under it, so two
-// answers to the same post can be read side by side without opening either. Only what this reader may open.
-async function leadsOf(cards, mine, admin) {
-  const ids = cards.filter(c => c.counts.next > 0).map(c => c.id);
-  if (!ids.length) return cards;
-  const rows = await q(`SELECT l.post_in AS at, p.hashtag, ${TITLE('p.body')} AS title FROM mench.links l JOIN mench.posts p ON p.id = l.post_out
-    WHERE l.post_in = ANY($1) AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY ${ledgerOrder.LEADS('l')}`, [ids, T.next, LIMITS, mine || 0, !!admin]);
-  const names = await lookup(rows.map(r => r.title), []), by = new Map();
-  for (const r of rows) { const k = String(r.at); if (!by.has(k)) by.set(k, []); if (by.get(k).length < 8) by.get(k).push({ hashtag: r.hashtag, title: named(r.title || '', names) || '#' + r.hashtag }); }
-  return cards.map(c => by.has(String(c.id)) ? { ...c, leads: by.get(String(c.id)) } : c);
-}
 // A message's words as its chat shows them: the lines that only say who it is for (;@member) are left out.
 const messageText = c => String(c.text || '') === '' && !c.title ? '' : [c.title, c.text].filter(x => x !== undefined && x !== null && x !== '').join('\n').split('\n').filter(l => !/^\s*;@[A-Za-z0-9_]+\s*$/.test(l)).join('\n').trim();
 // The users that stand for AI versions, whose answers in a chat belong to it
@@ -6964,7 +6924,7 @@ const serve = async (req, res) => {
         : name === 'order' ? await orderRead(me, decodeURIComponent(rest[0] || '')).catch(e => ({ error: e.message }))
         : name === 'handle' ? { handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '' }      // a handle made from a name, free on the ledger: what a new user or workspace is offered
         : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'shares' ? await ai.shares(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say || e instanceof ai.Refuse ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'usage' ? await usageOf(me, { range: arg('range'), from: arg('from'), to: arg('to'), tz: arg('tz') })
-        : name === 'skill' ? await ai.brief.skillMd(me, arg('post')).then(x => x ? { ok: true, ...x } : { ok: false, error: Sx('SayThereIsNoSuchSkillOrItIsNotOpenToYou7o1j', "There is no such skill, or it is not open to you") }) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await homeFeed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('inside') === '1' ? INSIDE_ONLY : arg('links'), arg('before'), arg('type'))
+        : name === 'skill' ? await ai.brief.skillMd(me, arg('post')).then(x => x ? { ok: true, ...x } : { ok: false, error: Sx('SayThereIsNoSuchSkillOrItIsNotOpenToYou7o1j', "There is no such skill, or it is not open to you") }) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await homeFeed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('inside') === 'lines' ? INSIDE_LINES : arg('inside') === 'all' ? INSIDE_ALL : arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'readers' ? await readers.to(rest.join('/'), me).then(async r => ({ ok: true, lines: r.lines, names: r.names, ai: r.id ? (await ai.whoHears(me, r.id).catch(e => { console.error('[ai] who hears a reply was not read: ' + quiet(e)); return null; })) || undefined : undefined }))      // who reads a reply to this note, and which AI answers it: its window says both before it is published
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))

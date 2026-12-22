@@ -77,6 +77,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `given.js` who the work of a note is given to: `=@` (Given To), and `_@` (Admin User) as a task was given until 22 December
   2026. No note names its own writer as its admin.
 - `readers.js` who reads a reply: whoever may read the note it answers, until its writer says otherwise.
+- `inside.js` the notes inside a note: which of the notes it leads on to show with it, and how open. One rule, a list on the ledger (`@NotesInside`).
 - `pulse.js` the ledger's pulse: what the newest chain is, asked once a second at the most, and what the new ones are about, which `memory.js` is told.
 - `merge.js` Merge, from a user's dropdown: one user into another.
 - `linkvalues.js` Mass Edit Links, from a user's dropdown: the value on each post that references a user.

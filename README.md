@@ -180,19 +180,30 @@ A chain has thirteen columns. The last, `app`, is the app it was written through
 
 `/stats` shows the totals and every type of link with its count, read from the ledger's own type tree and checked as often as the ledger says (see "What things are called").
 
-## Posts shown inside the post that references them
+## Notes inside a note
 
-A post that leads on to another, by a `#hashtag` in its words (a Next link), shows that post inside it (Shervin, 14 December 2026: "In a post, if there are immediate hashtag references, their content should be visible with an indentation, and the user should be able to toggle each hashtag reference's content open and closed. By default, it's open").
+A note that leads on to another, by a `#hashtag` in its words (a Next link), holds that note inside it (Shervin, 14 December 2026: "if there are immediate hashtag references, their content should be visible with an indentation, and the user should be able to toggle each hashtag reference's content open and closed ... more like a comprehensive menu"). One rule says how open (22 December 2026, 1:27 pm: "Give me one rule for what opens, kept on the ledger so a note's writer can change it for their note"):
 
-- **Where.** Under the line that references it, indented along a line. The line itself is its top line, with a toggle on its left; a line with other words around the reference stays as written, with the post under it. Then the post's title, the rest of its words, its photos and its videos. A post by someone else says whose it is.
-- **Open until closed.** The toggle closes it and opens it again, and the page keeps it closed while it is open. A press on what it says opens that post.
-- **One level.** What a post shown inside another leads on to stays a link. Only a plain `#`: the post a reply answers (`+#`) stands above it, and a copy's original (`=#`) or a limit (`:#` and the rest) is not what a post says. A poll's options are the poll.
+> **A note is open where you came to read it, and one line where you pass it by.**
+
+| Where it is read | What shows of the notes inside it |
+|---|---|
+| On its own page | Each one open: its words, its photos, and what it leads on to in turn as one line each |
+| As the only reply to the note being read | Open too: the one answer is what its reader came for |
+| Everywhere else: a feed, a profile, a search, the conversation above a note, one reply of several | One line each, its title: five of them, and how many more |
+| A walk (`@Start`) not begun yet | None, only how many steps it has. Its writer, and an administrator, can open them |
+
+- **Kept on the ledger.** The list `@NotesInside` holds the three places, and each place holds the choice that counts there, `@NotesOpen` or `@NotesClosed`: move one, and every page follows. A note that references `@NotesOpen` or `@NotesClosed` says so for itself wherever it is read, a walk too. A walk's `References` name its steps to its writer alone, and only its writer is offered to read it as one document.
+- **One line for each, the same open and closed.** A toggle, its title, its reference as it is written with what the line says of it, and whose it is where somebody else wrote it. A press on the line opens it where it stands and closes it again; a press on its words or its hashtag goes to it. The line along the side of an open one closes it too, from however far down, and its title comes back into view.
+- **As deep as a reader likes.** The notes inside one that is opened are lines in turn, read when they are pressed, and nothing moves from under the pointer. A note is never shown inside itself: where it leads back to one it stands in, the reference is a link. The same note referenced twice shows where it is referenced first.
+- **Remembered while the page is open**, for each view: gone to a note and back, what was open is open. Nothing of it is written to the ledger.
+- **A question's answers** (`@SingleChoice`, `@MultipleChoice`) are the notes inside it, each with a Choose beside its title. A poll's options are the poll.
+- **Nothing said twice.** A line about a source that the outer note says word for word (`@ToDo`, who asked an AI) is not said again in each note inside it.
 - **What a reader may not open** shows its hashtag and a lock, and nothing else of it is sent.
-- **How much.** In a list, the first 280 characters of each, with Show more in place; on the post's own page, 1,500. Every post a post leads on to is shown inside it (Shervin, 14 December, 5:23 pm: "at some point, the expanded menu stops ... which is a bug that needs to be fixed"; it stopped at 12). On the post's own page, all of them (400, which no post comes near). In a list, the first 40 of each post and 600 on one page; a post with more says so (`embedsCut`), its card has Show more, and Show more reads the rest from `GET /api/post/<hashtag>?inside=1` (the posts shown inside it, and nothing else).
-- **Expand all, Minimize all.** A post that shows two or more has one light gray line above the first of them, with Expand all and Minimize all. It is hidden until its reader opens or closes one of them, as all are open at first, and stays from then on while the page is drawn again; the one that would change nothing is dimmed. Appearing, it does not move the toggle just pressed. Nothing of it is written to the ledger: what is open is the reader's view.
-- **Nothing said twice.** The post's page has no "Also leads to": everything a post leads on to is referenced in its words, and is shown there.
-- **Every post view**: the post's page, the conversation above it, its replies, feeds, profiles, saved posts and the search page. A site's home page, Focus, a document and chats read posts their own way and are as they were. A quoted post shown inside is not quoted again beneath, and a card's list of what it leads on to names only what is not yet shown inside it.
-- **Code.** `embedsOf` in `server.js` (asked for with `present(rows, { embeds: true })`, or `'page'` for all of them), `embedsOf`, `embedBlock`, `embAllBar` and `rich` in the page's code (`page/` and `apps/<id>.page.js`, joined by `pageparts.js`), `.emb` and `.emball` in `web/styles.css`.
+- **How much.** Of an open one, 1,500 characters, or 280 where a list shows it open because its writer says so, with Show more in place. The lines stand under a preview however much of the words is shown. A list sends titles only, and a note is read when it is opened: `GET /api/post/<hashtag>?inside=lines` gives one note with its notes as lines, `?inside=all` with all of them open.
+- **Expand all, Minimize all.** One light gray line above the first of two or more, there once their reader has opened or closed one.
+- **Only a plain `#`.** What a reply answers (`+#`) stands above it, and a copy's original (`=#`) or a limit (`:#` and the rest) is not what a note says. A site's home page, Focus, a document and chats read notes their own way.
+- **Code.** `inside.js` (the rule, and what of a note's notes is sent; `present(rows, { embeds: 'page' | 'only' | 'else' })` says where they are read), `bodyOf`, `embedBlock` and `rich` in `page/posts.js`, `.emb` in `web/styles.css`.
 
 ### An app referenced is a shortcut to it
 
