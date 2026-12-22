@@ -65,13 +65,10 @@
   // stood, and is the only way a task is done). `small`: its picture alone, with its name to read on hover
   const stateBtn = (t, tag, both, inTask, small) => ('<button type="button" class="tstate s-' + t.state.toLowerCase() + (small ? ' tsmall' : '') + (t.tracked && t.tracked.mine ? ' on' : '') + '" data-tstate="' + esc(tag) + '"' + (inTask ? ' data-tin="' + esc(inTask) + '"' : '') + (small && t.on ? ' title="' + esc(W(t.state)) + '"' : '') + ' data-now="' + esc(t.state) + '"' + (t.tracked && t.tracked.mine ? ' data-mine="1"' : '') + ' aria-haspopup="menu" aria-expanded="false"'
     + ' aria-label="' + esc(W('TaskStatus') + ': ' + W(t.state)) + '"' + (t.on ? '' : ' disabled title="' + (t.unassigned ? Hx('SayNobodyHasTakenThisTaskYet', "Nobody has taken this task yet") : Hx('SayOnlyThePeopleThisTaskIsGivenToChangeItsStatu2pu3', "Only the people this task is given to change its status")) + '"') + '>' + (t.tracked && t.tracked.mine ? '<i class="tdot"></i>' : stateIcon(t.state)) + '<span>' + esc(W(t.state)) + '</span></button>');
-  // two faces, then how many more (Shervin, 9 December). In a row of the list, where the check stood (13 December): one face,
-  // and from 11:52 pm "if there are two or even three users, show them all in a vertical alignment": up to three, one above
-  // the other, and under them how many more. Resting on them names everyone.
-  const peopleOf = (list, faces = 2) => { const stack = faces === 'stack', most = stack ? 3 : faces, joint = (stack || faces === 1) && list.length > 1;
-    return '<span class="tppl' + (stack ? ' stack' + (list.length > 1 ? ' many' : '') : faces === 1 ? ' one' : '') + '"' + (joint ? ' title="' + esc(list.map(u => (u.name || u.handle) + ' @' + u.handle).join(', ')) + '"' : '') + '>'
-      + list.slice(0, most).map(u => '<span class="tper"' + (joint ? '' : ' title="' + esc((u.name || u.handle) + ' @' + u.handle) + '"') + '>' + avatar(u, 's') + '</span>').join('')
-      + (list.length > most ? '<i>+' + (list.length - most) + '</i>' : '') + '</span>'; };
+  // who a task is given to, side by side (Shervin, 22 December 2026, 2:13 pm: "a maximum of three users: the first user's icon
+  // is shown in full, and the second and third are half icons"; with more than three "instead of the third user, you just
+  // say +"). Resting on them names everyone.
+  const peopleOf = list => '<span class="tppl" title="' + esc(list.map(u => (u.name || u.handle) + ' @' + u.handle).join(', ')) + '">' + list.slice(0, list.length > 3 ? 2 : 3).map(u => avatar(u, 's')).join('') + (list.length > 3 ? '<span class="av s">+</span>' : '') + '</span>';
   // a workspace under its own picture: an emoji or a photo once its maker gave it one, the folder until then
   const wsIcon = w => { const c = String((w && w.cover) || '').trim();
     return /^(https:\/\/|\/)\S+$/.test(c) ? '<img class="wsi" src="' + esc(c) + '" alt="" loading="lazy">'
@@ -87,9 +84,9 @@
   // One field of a task, in the list and in its window alike: a press on it opens what changes it (a list of
   // workspaces, the people on it, a calendar). Whoever may not change the task sees the same thing, without the press.
   const T_FIELD = { workspace: () => W('workspace'), people: () => Tx('SayPeople', "People"), start: () => W('StartAfter'), due: () => W('DueDate') };
-  function fieldCell(t, what, late, wide, faces) {
+  function fieldCell(t, what, late, wide) {
     const inner = what === 'workspace' ? (t.workspace ? wsIcon(t.workspace) + '<span>' + esc(t.workspace.name) + '</span>' : '')
-      : what === 'people' ? (!t.people.length ? nobody() : wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people, faces))
+      : what === 'people' ? (!t.people.length ? nobody() : wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people))
       : t[what] ? '<time datetime="' + esc(t[what]) + '" title="' + esc(dueLabel(t[what]) + ' · ' + t[what]) + '">' + esc(wide ? dueLabel(t[what]) : rowWhen(t[what])) + '</time>' + (wide ? '<small class="dim">' + esc(t[what]) + '</small>' : '') : '';
     const cls = 'tcell f-' + what + (late ? ' late' : '') + (inner ? '' : ' none') + (wide ? ' wide' : '');
     // a task with no due date shows a calendar with a star in its place, in the list and in its window: a press opens the calendar that sets one (Shervin, 9 December)
@@ -113,23 +110,23 @@
   });
   function taskRow(t) {
     const done = taskClosed(t), late = !done && taskGroup(t) === 'past';      // done: its status is one DONE lists
-    // two lines (Shervin, 13 December): who it is given to, the title and its ⋯ across the first; the status where the
-    // check stood, under who it is given to (7:00 pm: no check at all, a task is done by its status alone), then the
-    // dates, the time and the project, on the second, in one line and all of it gray
+    // two lines (Shervin, 13 December): its check, the title and its ⋯ on the first; who it is given to, the status (a task is
+    // done by its status alone), then the dates, the time and the team on the second, in one line and all but the faces gray.
+    // The check stands beside the title and the people under it since 22 December 2026, 2:13 pm: until then the other way round
     // chosen with its check, the whole line is marked (Shervin, 20 December 2026, 1:34 pm; apps/3897375.page.mass.js)
     const sel = tk.sel.has(t.hashtag);
     return '<li class="trow' + (t.state === 'Finished' ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + (sel ? ' sel' : '') + '" data-task="' + esc(t.hashtag) + '">'
-      + '<span class="tp">' + fieldCell(t, 'people', false, false, 'stack') + '</span>'
+      + '<label class="tselw"><input type="checkbox" data-tsel="' + esc(t.hashtag) + '"' + (sel ? ' checked' : '') + ' aria-label="' + Hx('SaySelect5hj3', "Select {}", esc(t.title || '#' + t.hashtag)) + '"></label>'
       + '<span class="tt"><a href="' + esc(taskHref(t.hashtag)) + '" data-topen="' + esc(t.hashtag) + '">' + esc(t.title || '#' + t.hashtag) + '</a>'
         + (t.steps ? '<small class="tprog' + (t.steps[0] === t.steps[1] ? ' all' : '') + '" title="' + Hx('SayStepsDone', "Steps done") + '">' + icon('list-check') + t.steps[0] + '/' + t.steps[1] + '</small>' : '')
         + (t.under ? '<small class="tpar" title="' + Hx('SayAStepOfThisTask', "A step of this task") + '">↳ <a href="' + esc(taskHref(t.under.hashtag)) + '" data-topen="' + esc(t.under.hashtag) + '">' + esc(t.under.title || '#' + t.under.hashtag) + '</a></small>' : '')
         + '</span>'
       + '<button type="button" class="tdots trdots" data-trowmenu="' + esc(t.hashtag) + '" aria-haspopup="menu" aria-expanded="false" aria-label="' + Hx('SayMoreFor5o70', "More for {}", (esc(t.title || '#' + t.hashtag))) + '">' + icon('ellipsis-h') + '</button>'
+      + '<span class="tp">' + fieldCell(t, 'people') + '</span>'
       // the second line in columns of one width on every row (Shervin, 8 December): the status, the due date, then the time
       // where there is any, and last the workspace. A task that is not to be started before a day says that day first,
       // before when it is due (Shervin, 9 December): the two dates read in the order they come
       + '<div class="tinfo">'
-      + '<label class="tselw"><input type="checkbox" data-tsel="' + esc(t.hashtag) + '"' + (sel ? ' checked' : '') + ' aria-label="' + Hx('SaySelect5hj3', "Select {}", esc(t.title || '#' + t.hashtag)) + '"></label>'
       + '<span class="ts">' + stateBtn(t, t.hashtag) + '</span>'
       + (t.start ? '<span class="tsa" title="' + esc(T_FIELD.start()) + '"><span class="tkey">' + pic('StartAfter', 'clock') + '</span>' + fieldCell(t, 'start') + '</span>' : t.set ? '<span class="tsa">' + fieldCell(t, 'start') + '</span>' : '')
       + '<span class="td" title="' + esc(T_FIELD.due()) + '">' + (t.due || t.set ? (t.due ? '<span class="tkey">' + pic('DueDate', 'calendar') + '</span>' : '') + fieldCell(t, 'due', late) : '') + '</span>'

@@ -15,5 +15,5 @@
     "maxNodeModuleJsDepth": 0
   },
   "include": ["*.js", "apps/*.js", "engine/*.js", "tools/*.js", "db/*.js", "types.d.ts"],
-  "exclude": ["node_modules", "genie", "**/*.test.js", "apps/*.page.js", "apps/*.page.*.js", "apps/*.browser.js"]
+  "exclude": ["node_modules", "**/*.test.js", "apps/*.page.js", "apps/*.page.*.js", "apps/*.browser.js"]
 }

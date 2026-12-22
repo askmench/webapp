@@ -49,6 +49,8 @@
  "page/views.js",
  "apps/3467947.page.js",
  "apps/3901682.page.js",
+ "page/install.js",
+ "page/points.js",
  "page/screens.js",
  "apps/3897349.page.js",
  "page/menucount.js",

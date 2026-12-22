@@ -20,7 +20,7 @@ const fs = require('fs'), path = require('path'), { execFileSync } = require('ch
 
 const ROOT = path.join(__dirname, '..');
 const TEXT = /\.(js|json|md|css|html|sql|yml|yaml|txt)$/i;
-const SKIP = new Set(['node_modules', '.git', 'genie']);       // what is not this repository's own code (genie/ has a package of its own)
+const SKIP = new Set(['node_modules', '.git']);       // what is not this repository's own code
 const OWN = new Set([path.join('tools', 'appid.js'), path.join('tools', 'appid.test.js')]);      // this script and its test: their numbers are examples
 
 // Every text file of the repository that could name the number: [relative paths]

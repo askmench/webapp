@@ -51,7 +51,6 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | `db/` | The schema (`schema.sql`), what keeps a database to it at each start (`keep.js`), and the scripts that bring an older ledger up to it. |
 | `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its user was merged into another (`node tools/appid.js <old id> <new id>`). |
 | `docs/` | The rules, and the index of working notes. |
-| `genie/` | A separate small service with its own `package.json`. Not part of `npm test`. |
 | `types.d.ts`, `jsconfig.json` | The shapes of the ledger for type notes, and what `npm run types` checks. |
 | `*.test.js` | A test lies beside the file it tests. `npm test` runs every one. |
 
@@ -73,6 +72,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
   note kept to a team goes by it (`GRANTED` in `server.js`), worked out once for a question.
 - `given.js` who the work of a note is given to: `=@` (Given To), and `_@` (Admin User) as a task was given until 22 December
   2026. No note names its own writer as its admin.
+- `readers.js` who reads a reply: whoever may read the note it answers, until its writer says otherwise.
 - `pulse.js` the ledger's two pulses: the first moves with every chain, the second only with a chain a name or a list
   can change with (a user, a link between two users). What the server remembers of names, menus and lists is kept by
   the second.
@@ -80,8 +80,10 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `linkvalues.js` Mass Edit Links, from a user's dropdown: the value on each post that references a user.
 - `unique.js` Unique per User: an email or a phone number belongs to one user.
 - `profiles.js` dynamic profiles: the fields the ledger asks of a user, read from the ledger's own lists.
+- `points.js` points: what a member earned by discovering notes, and by writing notes others discover, counted from the ledger.
 - `social.js` what a member does with one press: like, save, follow, subscribe, mute, block, report.
 - `media.js` photos and videos: checked, stripped, named by their SHA-256, kept in a bucket.
+- `sharecard.js` how a site shows itself outside its own pages: what a pasted link says, and the site kept on a phone as an app.
 - `mail.js` who an email is from.
 - `sitekey.js` the site key (`MENCH_SITE_KEY`): sessions, sign-in codes, fingerprints.
 - `applayer.js` the app layer: which app the work now running belongs to, stamped on every chain it writes.

@@ -5,7 +5,6 @@
 // A test is a file whose name ends in .test.js, wherever it lies (beside the code it tests: the root, apps/, page/,
 // engine/, db/, tools/). Each runs in a process of its own, as `node <file>` would run it, and passes when it ends with
 // no error. Nothing is listed by hand: a new test file is run from the day it is written. None of them needs a database.
-// Genie's own app (genie/) has its own package and its own tests.
 //
 //   node tools/test.js              every test
 //   node tools/test.js apps/        only the tests whose path holds these words
@@ -14,11 +13,11 @@
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 
-// Every test file under a folder, by name; what is installed, Git's own folder and Genie's app are not looked into.
+// Every test file under a folder, by name; what is installed and Git's own folder are not looked into.
 function tests(dir = ROOT) {
   const out = [];
   for (const f of fs.readdirSync(dir).sort()) {
-    if (dir === ROOT && /^(node_modules|\.git|genie|coverage)$/.test(f)) continue;
+    if (dir === ROOT && /^(node_modules|\.git|coverage)$/.test(f)) continue;
     const p = path.join(dir, f), st = fs.statSync(p);
     if (st.isDirectory()) out.push(...tests(p)); else if (/\.test\.js$/.test(f)) out.push(path.relative(ROOT, p).split(path.sep).join('/'));
   }

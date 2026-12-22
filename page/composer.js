@@ -2,83 +2,104 @@
      A new post, a reply and a change to a post are all written in a window that opens over the page the reader is on,
      and closes back onto it: the page underneath is not left. The composer has no address of its own. */
   const replyMark = () => { const mark = ((word('PublicReply') || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#'; };
-  // Who can read a post is said by a button of the bar (Shervin, 18 December 2026, 4:32 am: "I want to add a third one that
-  // says 'public,' which posts by default public, and that drop-down would make it more clear. We remove it from the plus
-  // drop-down ... They can say 'just me,' or they can select a project"). Until then it was a lock: a button of the row
-  // from 8 December, and from 17 December a line of the plus menu, Locked to you.
-  //   Public        no limit on the post: everyone reads it. What a new post is.
-  //   Just me       ;@ and the writer's own handle on a line of its own, which limits the post to its author
-  //   a project     ;@ and the project's handle: the post belongs to the project and is kept to its members
-  // One of them at a time: choosing one takes out the others. A limit the writer typed themselves (another user named
-  // with ;@, a post that limits) is not the button's to take out quietly: the button then says Limited, and Public asks
-  // first, naming what it has to remove ("it's going to give them a warning"). What limits a post is found by the
-  // preview of the post, as the server reads it (lockSeen).
+  // What a reply is called: the ledger's name for it, Public Reply, where everyone will read it; a reply to a limited note is kept to
+  // that note's readers (readers.js), so it is not called public
+  const replyWord = limited => limited ? Tx('SayReply', "Reply") : W('PublicReply');
+  const replyIs = () => replyWord(!draft.pub && (draft.keep === undefined ? !!draft.lim : !!draft.keep));
+  /* Who can read a note is said by a button of the bar, and its menu is one choice (Shervin, 18 December 2026, 4:32 am: "posts
+     by default public ... They can say 'just me,' or they can select a project"; 22 December, 1:27 pm: a reply starts with
+     the readers of the note it answers, the last choice follows its member to every device, and a team's note can be public).
+       Public               no limit on the note: everyone reads it. What a new note is
+       Public, for a team   @Team on a line of its own: everyone reads it, and it is the team's
+       Just me              ;@ and the writer's own handle, which limits the note to its author
+       a team               ;@ and the team's handle: the note is the team's and is kept to its members
+       the note's readers   in a reply to a limited note alone: the limits of that note (readers.js), which the reply starts with
+     Choosing one takes out the others. A limit the writer typed themselves (another person named with ;@, a note that
+     limits) is not the button's to take out quietly: the button then names it, or says Limited, and Public asks first.
+     What limits a note is found by the preview of its words, as the server reads them (lockSeen). */
   const privLine = () => ';@' + (ME ? ME.handle : '');
   const privOn = text => !!ME && String(text || '').split('\n').some(l => l.trim().toLowerCase() === privLine().toLowerCase());
-  let lockSeen = [];                                        // the limits the last preview found: { mark, type }
+  let lockSeen = [];                                        // the limits the last preview found: { mark, type, name }
   const limitIn = (text, mark) => new RegExp('(^|[\\s(\\[{"\'])' + mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])', 'i').test(text);
-  // who reads the post as its words now stand: { mine, ps: [the member's projects it is limited to], others: [limits typed by hand] }
+  const lineIs = (text, line) => String(text || '').split('\n').some(l => l.trim().toLowerCase() === line.toLowerCase());
+  const markOfLine = line => (/^\S+/.exec(line) || [''])[0];      // (a limit may carry a value after its name)
+  // what a choice of the menu writes in the note: a line of its own
+  const whoLine = to => to === 'me' ? privLine() : to[0] === '+' ? to.slice(1) : to[0] === '@' ? ';' + to : '';
+  // the lines the first words will carry (whoDue): for a new note what its writer chose last, for a reply the readers of the note it answers
+  const whoLines = () => draft.edit ? [] : draft.reply ? (draft.keep && !draft.pub && !draft.kept ? draft.keep.lines : []) : draft.who ? [whoLine(draft.who)] : [];
+  // who reads the note as its words now stand: { mine, ps: [the member's teams it is kept to], pub: [their teams it is public for], others: [limits typed by hand, or the ones of the note a reply answers] }
   function whoOf(text) {
-    if (!String(text || '').trim() && whoWaits()) { const to = draft.who;      // nothing written yet: what was chosen last time, which the first words will carry (whoDue)
-      return { mine: to === 'me', ps: to[0] === '@' ? (proj.list || []).filter(x => x.handle.toLowerCase() === to.slice(1).toLowerCase()) : [], others: [] }; }
-    const t = String(text || ''), me = privLine().toLowerCase(), mine = !!ME && limitIn(t, privLine()), ps = (proj.list || []).filter(w => limitIn(t, ';@' + w.handle));
-    const own = new Set([me, ...ps.map(w => (';@' + w.handle).toLowerCase())]);
-    return { mine, ps, others: lockSeen.filter(x => !own.has(x.mark.toLowerCase()) && limitIn(t, x.mark)) };
+    let seen = lockSeen, t = String(text || '');
+    if (!t.trim() && whoLines().length) { t = whoLines().join('\n'); seen = draft.keep ? draft.keep.lines.map((l, i) => ({ mark: markOfLine(l), type: '', name: draft.keep.names[i] })) : []; }      // nothing written yet: the first words carry these
+    const me = privLine().toLowerCase(), mine = !!ME && limitIn(t, privLine()), list = proj.list || [], ps = list.filter(w => limitIn(t, ';@' + w.handle)), own = new Set([me, ...ps.map(w => (';@' + w.handle).toLowerCase())]);
+    return { mine, ps, pub: list.filter(w => lineIs(t, '@' + w.handle)), others: seen.filter(x => !own.has(x.mark.toLowerCase()) && limitIn(t, x.mark)) };
   }
-  const whoList = xs => xs.length < 2 ? xs[0] || '' : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
-  const whoMarks = w => whoList(w.others.map(x => x.mark + (x.type ? ' (' + x.type + ')' : '')));
-  const whoWord = w => w.others.length ? Tx('SayLimited', "Limited") : w.ps.length ? w.ps.map(x => x.name || x.handle).join(', ') : w.mine ? W('NewNoteJustMe') : W('NewNotePublic');
-  const whoSays = w => w.others.length ? Tx('SayWhoCanReadThisPostYouAndWhoever51rn', "Who can read this post: you and whoever {} {}", whoMarks(w), w.others.length === 1 ? Tx('SayNames5w1t', "names") : Tx('SayName2dvu', "name"))
-    : w.ps.length ? Tx('SayWhoCanReadThisPostTheMembersOf61r4', "Who can read this post: the members of {}", whoList(w.ps.map(x => x.name || x.handle))) : w.mine ? Tx('SayWhoCanReadThisPostOnlyYou8ft3', "Who can read this post: only you") : Tx('SayWhoCanReadThisPostEveryone8bs7', "Who can read this post: everyone");
-  /* What was chosen is remembered for the next new note (Shervin, 18 December 2026, 5:20 am: "whatever they choose from this
-     list, you should remember for the future post. For example, if restricted to a certain team, then the next time that
-     user clicks on 'new post,' that restriction should also apply ... It should not be the case for the reply").
-       kept       in this browser, for this member (mench.who.<their id>): 'me', a team by its handle, or nothing for Public.
-                  Written when they choose in a new note; never from a reply or from a change to a note
-       applied    to a new note only. The button says it as the window opens, and the limit is written under the first
-                  words they type (whoDue): an empty note holds no line of its own, so closing it asks nothing
+  const whoList = xs => xs.length < 2 ? xs[0] || '' : Tx('SayAnd8uyy', "{} and {}", xs.slice(0, -1).join(', '), xs[xs.length - 1]);
+  const whoMarks = w => whoList(w.others.map(x => x.name && x.mark.startsWith(';@') ? x.name : x.mark + (x.type ? ' (' + x.type + ')' : '')));
+  const whoNames = w => [...w.ps.map(x => x.name || x.handle), ...w.others.map(x => x.name || x.mark.slice(2))];
+  const whoWord = w => w.others.length ? (w.others.every(x => x.mark.startsWith(';@')) ? whoNames(w).join(', ') : Tx('SayLimited', "Limited")) : w.ps.length ? whoNames(w).join(', ') : w.mine ? W('NewNoteJustMe')
+    : W('NewNotePublic') + (w.pub.length ? ' · ' + w.pub.map(x => x.name || x.handle).join(', ') : '');
+  const whoSays = w => w.others.length ? Tx('SayWhoCanReadThisNoteYouAndWhoeverNames34hk', "Who can read this note: you and whoever {} names", whoMarks({ others: [...w.ps.map(x => ({ mark: ';@' + x.handle, name: x.name })), ...w.others] }))
+    : w.ps.length ? Tx('SayWhoCanReadThisNoteTheMembersOf0fke', "Who can read this note: the members of {}", whoList(whoNames(w))) : w.mine ? Tx('SayWhoCanReadThisNoteOnlyYou2zi5', "Who can read this note: only you")
+    : w.pub.length ? Tx('SayWhoCanReadThisNoteEveryoneItBelongsTo2p59', "Who can read this note: everyone. It belongs to {}", whoList(w.pub.map(x => x.name || x.handle))) : Tx('SayWhoCanReadThisNoteEveryone6cc9', "Who can read this note: everyone");
+  /* What was chosen for the last new note is where the next one starts (Shervin, 18 December 2026, 5:20 am: "whatever they
+     choose from this list, you should remember for the future post ... It should not be the case for the reply"). It is a
+     link of the member's on the ledger, so it is there on every device (apps/44403.js), and comes with who they are.
+       applied    to a new note only. The button says it as the window opens, and the line is written under the first words
+                  they type (whoDue): an empty note holds no line of its own, so closing it asks nothing
        a team they have left is not applied, and is forgotten */
-  const whoKey = () => 'mench.who.' + (ME ? ME.id : 0);
-  const whoKept = () => { try { const v = localStorage.getItem(whoKey()) || ''; return v === 'me' || /^@[A-Za-z0-9_]{1,80}$/.test(v) ? v : ''; } catch (e) { return ''; } };
-  const whoKeep = to => { try { if (to && to !== 'public') localStorage.setItem(whoKey(), to); else localStorage.removeItem(whoKey()); } catch (e) { /* a browser that keeps nothing starts each note Public */ } };
+  const whoKept = () => { if (!ME) return '';
+    try { const k = 'mench.who.' + ME.id, was = localStorage.getItem(k); if (was) { localStorage.removeItem(k); if (!ME.writes) whoKeep(was); } } catch (e) { /* a browser that keeps nothing */ }      // chosen before 22 December 2026, when this browser alone kept it: carried over once
+    return /^(me|\+?@[A-Za-z0-9_]{1,80})$/.test(ME.writes || '') ? ME.writes : ''; };
+  const whoKeep = to => { const v = to === 'public' ? '' : to; if (!ME || (ME.writes || '') === v) return; ME.writes = v; post('/api/newnote', { who: v }).catch(() => {}); };
   const whoFresh = () => !draft.edit && !draft.reply;
-  const whoWaits = () => !!draft.who && whoFresh();
   function whoDue() {
-    const ta = $('ta'); if (!ta || !whoWaits() || !ta.value.trim()) return;
-    const to = draft.who; if (to[0] === '@' && !proj.list) return;      // their teams are not read yet: once they are (composer)
-    draft.who = '';
-    const team = to[0] === '@' ? proj.list.find(x => x.handle.toLowerCase() === to.slice(1).toLowerCase()) : null;
-    if (to[0] === '@' && !team) return whoKeep('');
-    const line = to === 'me' ? privLine() : ';@' + team.handle;
-    if (lockSeen.some(x => limitIn(ta.value, x.mark)) || limitIn(ta.value, line) || limitIn(ta.value, privLine())) return;      // it says who reads it already
+    const ta = $('ta'), lines = whoLines(); if (!ta || !lines.length || !ta.value.trim()) return;
+    if (!draft.reply && draft.who !== 'me') {                 // a team of theirs: once their teams are read (composer), and only one they are still in
+      if (!proj.list) return;
+      const h = draft.who.replace(/^\+?@/, '').toLowerCase();
+      if (!proj.list.some(x => x.handle.toLowerCase() === h)) { draft.who = ''; return whoKeep(''); }
+    }
+    draft.who = ''; if (draft.reply) draft.kept = true;
+    if (lockSeen.some(x => limitIn(ta.value, x.mark)) || limitIn(ta.value, privLine())) return;      // it says who reads it already
+    const add = lines.filter(l => !lineIs(ta.value, l) && !limitIn(ta.value, markOfLine(l))); if (!add.length) return;
     const a = ta.selectionStart, b = ta.selectionEnd;
-    ta.value = ta.value + '\n' + line; ta.setSelectionRange(a, b);      // under the words, the caret where it was
+    ta.value = ta.value + '\n' + add.join('\n'); ta.setSelectionRange(a, b);      // under the words, the caret where it was
     draft.text = ta.value; grow(ta); planSoon();
   }
-  // the button as the words now stand; true while the post carries any limit
+  // the button as the words now stand; true while the note carries any limit
   function lockSync(text) {
-    const w = whoOf(text), on = w.mine || w.ps.length > 0 || w.others.length > 0, l = $('wwhol'), b = l && l.closest('button');
-    if (l) { const word = whoWord(w); if (l.textContent !== word) l.textContent = word; b.classList.toggle('has', on); b.title = whoSays(w); }
+    const w = whoOf(text), on = w.mine || w.ps.length > 0 || w.others.length > 0, l = $('wwhol'), b = l && l.closest('button'), wait = !!draft.reply && draft.keep === undefined;
+    if (l) { const word = wait ? '…' : whoWord(w); if (l.textContent !== word) l.textContent = word; b.classList.toggle('has', on || w.pub.length > 0); b.title = whoSays(w); }
+    if (draft.reply) {                                        // and what the window calls the reply: public, or not
+      const word = replyIs(), ta = $('ta'), pub = $('pub'), was = [replyWord(true), replyWord(false)];
+      document.querySelectorAll('#wr [data-reword]').forEach(x => { if (x.textContent !== word) x.textContent = word; });
+      if (ta && ta.placeholder !== word) ta.placeholder = word;
+      if (pub && pub.textContent !== word && was.includes(pub.textContent)) pub.textContent = word;
+    }
     return on;
   }
-  // One chosen in the button's menu: 'public', 'me', or a project by its handle ('@Handle')
+  // A reply to a limited note is made public only once its writer has said so: true when they have
+  const replyOpen = async () => draft.pub || !draft.reply || !draft.keep || (draft.pub = await sure(Tx('SayMakeYourReplyPublic2o8f', "Make your reply public?"), Tx('SayMakeItPublic', "Make it public"), Tx('SayTheNoteItAnswersCanBeReadByOnlyEveryoneWillB8nsc', "The note it answers can be read by {} only. Everyone will be able to read your reply.", whoList(draft.keep.names))));
+  // One chosen in the button's menu: 'public', 'me', a team by its handle ('@Handle'), a team the note is public for ('+@Handle'), or 'keep', the readers of the note a reply answers
   async function whoPick(to) {
     const ta = $('ta'); if (!ta) return;
-    const w = whoOf(ta.value), keep = to === 'me' ? privLine() : to[0] === '@' ? ';@' + to.slice(1) : '';
-    const fresh = whoFresh();
-    if (to === 'public' && w.others.length) {                 // limits the writer typed: asked first, each named
-      const ok = await sure(Tx('SayMakeThisPostPublic7au0', "Make this post public?"), Tx('SayRemoveAndMakePublic', "Remove and make public"), Tx('SayToBePublicTheOtherLimitsOnThisPostHaveToBeRe79m6', "To be public, the other limits on this post have to be removed: {}. Everyone will then be able to read it.", whoMarks(w)));
+    const w = whoOf(ta.value), fresh = whoFresh(), keep = to === 'keep' ? (draft.keep ? draft.keep.lines : []) : [whoLine(to)].filter(Boolean), open = to === 'public' || to[0] === '+';
+    if (open && draft.reply && draft.keep) { if (!(await replyOpen()) || !$('ta')) return; }
+    else if (open && w.others.length) {                       // limits the writer typed: asked first, each named
+      const ok = await sure(Tx('SayMakeThisNotePublic5v42', "Make this note public?"), Tx('SayRemoveAndMakePublic', "Remove and make public"), Tx('SayToBePublicTheOtherLimitsOnThisNoteHaveToBeRe9ibk', "To be public, the other limits on this note have to be removed: {}. Everyone will then be able to read it.", whoMarks(w)));
       if (!ok || !$('ta')) return;
     }
-    if (fresh) whoKeep(to);                                   // remembered for their next new note
-    if (fresh && !ta.value.trim()) { draft.who = to === 'public' ? '' : to; lockSync(''); ta.focus(); return; }      // nothing written yet: the first words carry it
-    draft.who = '';
-    // what leaves the words: the writer's own limit and their projects', and for Public every other limit too
-    const out = [privLine(), ...(proj.list || []).map(x => ';@' + x.handle), ...(to === 'public' ? w.others.map(x => x.mark) : [])].filter(m => m.toLowerCase() !== keep.toLowerCase());
-    const low = new Set(out.map(m => m.toLowerCase())), inLine = out.map(m => new RegExp('(^|[\\s(\\[{"\'])' + m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])[ \\t]?', 'gi'));
-    let text = ta.value.split('\n').filter(l => { const ws = l.trim().toLowerCase().split(/\s+/).filter(Boolean); return !ws.length || !ws.every(x => low.has(x)); })      // a line that is only such limits goes whole
+    if (!open) draft.pub = false;
+    if (fresh) whoKeep(to);                                   // where their next new note starts
+    if (!ta.value.trim() && (fresh || to === 'keep' || to === 'public')) { draft.who = fresh && to !== 'public' ? to : ''; draft.kept = false; lockSync(''); ta.focus(); return; }      // nothing written yet: the first words carry it
+    draft.who = ''; draft.kept = true;
+    // what leaves the words: the writer's own limit, their teams', and where everyone or the note's readers are chosen every other limit too; and a team the note was public for
+    const out = [privLine(), ...(proj.list || []).map(x => ';@' + x.handle), ...(open || to === 'keep' || draft.keep ? w.others.map(x => x.mark) : [])].filter(m => !keep.some(k => markOfLine(k).toLowerCase() === m.toLowerCase()));
+    const low = new Set(out.map(m => m.toLowerCase())), teams = new Set((proj.list || []).map(x => '@' + x.handle.toLowerCase())), inLine = out.map(m => new RegExp('(^|[\\s(\\[{"\'])' + m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])[ \\t]?', 'gi'));
+    let text = ta.value.split('\n').filter(l => { const ws = l.trim().toLowerCase().split(/\s+/).filter(Boolean); return !ws.length || !(ws.every(x => low.has(x)) || (ws.length === 1 && teams.has(ws[0]) && !keep.some(k => k.toLowerCase() === ws[0]))); })      // a line that is only such limits, or only a team of theirs, goes whole
       .map(l => inLine.reduce((a, re) => a.replace(re, '$1'), l)).join('\n').replace(/\n+$/, '');                                                                       // one inside a line leaves the line
-    if (keep && !limitIn(text, keep)) text = text.replace(/\s+$/, '') + (text.trim() ? '\n' : '') + keep;
+    for (const k of keep) if (k[0] === '@' ? !lineIs(text, k) : !limitIn(text, markOfLine(k))) text = text.replace(/\s+$/, '') + (text.trim() ? '\n' : '') + k;
     if (text === ta.value) return lockSync(text);
     ta.value = text;
     draft.text = ta.value; grow(ta); planSoon(); lockSync(ta.value); clearTimeout(sg.timer); closeSug(); if (ta.form.dataset.named === '1') { const f = ta.form, box = $('tag'); f.dataset.named = ''; $('naming').hidden = true; if (box.value === f.dataset.auto) { box.value = ''; draft.hashtag = ''; } const p = $('pub'); p.textContent = pubWord(); p.disabled = false; } ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);      // not an input event: no list of names opens over the bar
@@ -90,8 +111,8 @@
     // (the line break right after <textarea> is dropped by every HTML parser, so the words' own first line, empty where New Post
     // opens with the title still to write above a reference, comes after it: 18 December 2026)
     return '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
-      + (draft.reply ? '<p class="reto">' + icon('comment') + ' ' + esc(W('PublicReply')) + ' <a class="tag" href="/' + esc(draft.reply) + '">' + esc(draft.reply) + '</a></p>' : '')
-      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(W('PublicReply')) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayPostText', "Post text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>'
+      + (draft.reply ? '<p class="reto">' + icon('comment') + ' <span data-reword>' + esc(replyIs()) + '</span> <a class="tag" href="/' + esc(draft.reply) + '">' + esc(draft.reply) + '</a></p>' : '')
+      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayPostText', "Post text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>'
       + (draft.edit ? tagLine() : '')
       + '<div class="pollin" id="pollin">' + pollIn() + '</div>'
       + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
@@ -106,7 +127,7 @@
       // The file chooser of an upload stays here, unseen: the Upload line of the plus menu opens it.
       + (SITE.uploads ? '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
       + barBtns()
-      + '<button class="btn" id="pub">' + (draft.edit ? Hx('SaySave', "Save") : draft.reply ? esc(W('PublicReply')) : Hx('SayPublish', "Publish")) + '</button></div>'
+      + '<button class="btn" id="pub">' + (draft.edit ? Hx('SaySave', "Save") : draft.reply ? esc(replyIs()) : Hx('SayPublish', "Publish")) + '</button></div>'
       + '<div class="wdrop" id="wdrop" role="menu" hidden></div>'      // under the bar: the menu that is open
       // a new post is named when it is done: its hashtag comes up under this row at the first press of Publish, and what its writer's AI suggests for it
       + (draft.edit ? '<div class="naming" id="naming" hidden><div class="refs" id="refs"></div></div>' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="tagai" id="tagai" aria-live="polite"></div><div class="refs" id="refs"></div></div>')      // an edit is read for the users it names too (readEdit)
@@ -133,7 +154,7 @@
     else if (b.matches('[data-pdrop]') && draft.poll) { draft.poll.options.splice(Number(b.dataset.pdrop), 1); redrawIns(); }
   });
   const tagLine = () => '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SayHashtag', "Hashtag") + '" value="' + esc(draft.hashtag) + '" placeholder="' + Hx('SayChosenFromYourFirstLine0o38', "chosen from your first line") + '"></label><p class="tagsay" id="tagsay" role="status" aria-live="polite"></p>';
-  const pubWord = () => draft.edit ? 'Save' : draft.reply ? W('PublicReply') : Tx('SayPublish', "Publish");
+  const pubWord = () => draft.edit ? 'Save' : draft.reply ? replyIs() : Tx('SayPublish', "Publish");
   // the hashtag in the box, checked against every hashtag on the ledger while it is typed
   let tagWait = 0, tagTurn = 0;
   function tagCheck(now) {
@@ -282,11 +303,12 @@
       // opened to add one line to a post (Context Hub: share an item with a project, apps/7694814.page.js): the line is put at
       // its end unless the post has it already, and nothing is written until its writer presses Publish
       if (o.addLine) { const line = String(o.addLine).trim(); if (line && !String(draft.text || '').split('\n').some(l => l.trim().toLowerCase() === line.toLowerCase())) draft.text = String(draft.text || '').replace(/\s+$/, '') + '\n' + line; }
-    } else if (o.reply) { if (draft.reply !== o.reply) draft = { ...BLANK(), reply: o.reply }; }
+    } else if (o.reply) { if (draft.reply !== o.reply) draft = { ...BLANK(), reply: o.reply, lim: !!o.limited }; }
     else if (draft.edit || draft.reply) draft = BLANK();
     if (o.text && !draft.edit && !String(draft.text || '').trim()) draft.text = o.text;      // opened with words to start from (an AI app asked about a post)
     if (!draft.edit && !draft.reply) draft.open = /^\/[a-z0-9]{1,55}\/$/.test(String(o.open || '')) ? o.open : '';      // opened from Drive's plus: the address the post opens at once it is published (/sheet/), else none
     draft.who = whoFresh() && !/(^|[\s(\[{"'])[;:_]@[A-Za-z0-9_]/.test(draft.text || '') ? whoKept() : '';      // a new note starts with who read the last one: Just me or a team (whoDue)
+    if (draft.reply && draft.keep === undefined) { const to = draft.reply; get('/api/readers/' + encodeURIComponent(to)).then(r => { if (draft.reply === to) draft.keep = r && r.lines && r.lines.length ? r : null; }, () => { if (draft.reply === to) draft.keep = null; }).then(() => { const t = $('ta'); if (t && draft.reply === to) { whoDue(); lockSync(t.value); } }); }      // a reply starts with the readers of the note it answers (whoLines). Not read: the server gives them as it is published
     let d = $('wr');
     if (!d) {
       d = document.createElement('dialog'); d.id = 'wr'; d.className = 'dlg wr'; document.body.appendChild(d);
@@ -304,9 +326,9 @@
     d.dataset.was = draft.text || '';
     // this window is an app: New Post for a post or a reply, Post Editor for a post being changed. Opening it is a view of that app
     { const app = draft.edit ? 'IdeaEditor' : 'NewIdea', arrives = !(d.open && d.dataset.app === app); d.dataset.app = app; if (arrives) setTimeout(() => appLoaded(app), 0); }
-    const title = draft.edit ? W('IdeaEditor') + ' #' + draft.tag : draft.reply ? W('PublicReply') : W('NewIdea');
+    const title = draft.edit ? W('IdeaEditor') + ' #' + draft.tag : draft.reply ? replyIs() : W('NewIdea');
     d.setAttribute('aria-label', title);
-    d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>' + composeForm();
+    d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span' + (draft.reply ? ' data-reword' : '') + '>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>' + composeForm();
     if (!d.open) d.showModal();
     const ta = $('ta'); grow(ta); ta.focus(); const at = o.atStart ? 0 : ta.value.length; ta.setSelectionRange(at, at); plan();
     pickSync(aiRefs(ta.value));      // what Reply and Project say, where the words reference some already (a post being changed)
@@ -318,7 +340,7 @@
   }
   document.addEventListener('click', e => {
     const r = e.target.closest('[data-reply-to]'), nu = e.target.closest('[data-newuser]');
-    if (r) { e.preventDefault(); e.stopPropagation(); return composer({ reply: r.dataset.replyTo }); }
+    if (r) { e.preventDefault(); e.stopPropagation(); return composer({ reply: r.dataset.replyTo, limited: r.dataset.limited === '1' }); }
     if (nu) { e.preventDefault(); e.stopPropagation(); return newUser(nu.dataset.of ? { of: nu.dataset.of, side: nu.dataset.side } : null); }
     if (e.target.closest('[data-compose]')) { e.preventDefault(); e.stopPropagation(); composer(); }
   }, true);

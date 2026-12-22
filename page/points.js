@@ -1,0 +1,6 @@
+  /* Points (points.js): what a member earned by discovering notes, and by writing notes others discover. They stand on a
+     person's profile, under their description, and at the end of a walk. Asked for once the page is drawn, so no page waits for them. */
+  const pointsLine = (r, own) => '<a href="/@' + esc(H('Points')) + '" data-glance="@' + esc(H('Points')) + '">' + pic('Points', 'star') + ' <b>' + n(r.points) + '</b> ' + esc(W('Points')) + '</a> <span>'
+    + [r.reading ? (own ? Hx('SayForNotesYouDiscovered6pms', "{} for notes you discovered", n(r.reading)) : Hx('SayForNotesTheyDiscovered7f7u', "{} for notes they discovered", n(r.reading))) : '', r.written ? (own ? Hx('SayForNotesOfYoursOthersDiscovered38ai', "{} for notes of yours others discovered", n(r.written)) : Hx('SayForNotesOfTheirsOthersDiscovered26e0', "{} for notes of theirs others discovered", n(r.written))) : ''].filter(Boolean).join(', ') + '</span>';
+  async function pointsFill() { const box = $('vpts'); if (!box) return; const r = await get('/api/points/' + encodeURIComponent(box.dataset.of)).catch(() => null);
+    if (r && r.points && box.isConnected) { box.innerHTML = pointsLine(r, !!ME && ME.handle.toLowerCase() === box.dataset.of.toLowerCase()); box.hidden = false; } }

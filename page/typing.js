@@ -32,6 +32,8 @@
     const msg = f.querySelector('[data-msg]'), btn = $('pub');
     if (btn.disabled) return;
     msg.textContent = ''; closeSug(); refShut();      // (a menu of the bar left open closes: what follows is shown under the bar)
+    // a reply to a limited note whose limits were taken out of its words by hand: public only once its writer says so (composer.js, replyOpen)
+    if (draft.reply && draft.keep && !draft.pub && !lockSync(f.text.value) && !(await replyOpen())) { draft.kept = false; whoDue(); return lockSync(f.text.value); }
     if (!draft.edit && f.dataset.named !== '1') return nameIt(f);      // the first press names the post; the second publishes it
     // an edit whose words changed is read for the users it names, as a new post is (Shervin, 13 December, 11:36 pm: creating
     // and editing work the same); where the reading finds something, it is shown and the next press saves
@@ -44,14 +46,14 @@
       const add = draft.reply ? { lines: [] } : await readLines();
       if (add.error) { msg.textContent = add.error; btn.disabled = false; return; }
       const words = add.lines.length ? String(f.text.value).replace(/\s+$/, '') + '\n' + add.lines.join('\n') : f.text.value;
-      const r = await post('/api/posts', { text: fullText(words), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(options ? { options, multi: !!draft.poll.multi } : {}), ...(Array.isArray(draft.without) && draft.without.length ? { without: draft.without } : {}) });      // without: the posts of their context left out of this one post (Send Preview)
+      const r = await post('/api/posts', { text: fullText(words), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(options ? { options, multi: !!draft.poll.multi } : {}), ...(Array.isArray(draft.without) && draft.without.length ? { without: draft.without } : {}), ...(draft.reply && draft.pub ? { public: true } : {}) });      // without: the posts of their context left out of this one post (Send Preview). public: a reply its writer made public (readers.js)
       if (!r.ok) { msg.textContent = r.error || Tx('SayThatWasNotPublished', "That was not published"); btn.disabled = false; return; }
       const saved = !!draft.edit, replied = draft.reply, was = draft.tag || '', win = $('wr'), opens = saved || replied ? '' : draft.open || ''; draft = BLANK();
       // an agent the post names that was not sent it (apps/5707369.a2aout.js), and why: its connection may only be read, say
       const notAsked = x => (x.held || []).slice(0, 3).map(h => Tx('SayWasNotAsked712c', ". @{} was not asked: {}", String(h.handle || ''), String(h.why || ''))).join('');
       if (win && win.open) { win.close();
         if (saved && was && decodeURIComponent(location.pathname.slice(1)).toLowerCase() === was.toLowerCase() && was.toLowerCase() !== r.hashtag.toLowerCase()) history.replaceState(null, '', '/' + r.hashtag + location.search);      // the page underneath is this post, under the hashtag it had
-        if (opens) go(opens + r.hashtag); else render(); toast((saved ? Tx('SaySaved', "Saved") : replied ? W('PublicReply') : Tx('SayPublished', "Published")) + (() => { const later = r.batched || [], now = (r.asks || []).filter(a => !later.includes(a));      // an answer through a maker's batch service comes when the batch does (@Batch)
+        if (opens) go(opens + r.hashtag); else render(); toast((saved ? Tx('SaySaved', "Saved") : (replied ? replyWord(r.limited) : Tx('SayPublished', "Published")) + (r.kept ? Tx('SayForOnly89fh', ", for {} only", r.kept.join(', ')) : '')) + (() => { const later = r.batched || [], now = (r.asks || []).filter(a => !later.includes(a));      // an answer through a maker's batch service comes when the batch does (@Batch)
           return (now.length ? Tx('SayAnswering7aht', ". {} answering", '' + (now.map(a => '@' + a).join(' and ')) + (now.length > 1 ? ' ' + Tx('SayAre90sa', "are") : ' ' + Tx('SayIs3rzp', "is"))) : '')
             + (r.stopped ? Tx('SayNotSentToAnAIItHolds16zj', ". Not sent to an AI: it holds \u201c{}\u201d ({})", r.stopped.word, r.stopped.field) : '')
             + (later.length ? Tx('SayWhenItsBatchComesBackWithinADay5uld', ". {} when its batch comes back, within a day", later.map(a => '@' + a).join(' and ') + ' ' + (later.length > 1 ? Tx('SayAnswer3mty', "answer") : Tx('SayAnswers40m8', "answers"))) : '') + notAsked(r); })(), '/' + r.hashtag, '#' + r.hashtag); }      // written over a page: the page stays, with the way to the post

@@ -1,0 +1,90 @@
+'use strict';
+/* Who reads a reply: whoever may read the note it answers, until its writer says otherwise.
+
+   A reply is a note of its own, and a note that names no readers is public. So a reply to a note kept to a team stood open
+   to everyone, and nothing said so (Shervin, 22 December 2026, 1:27 pm: "Start a reply with the readers of the note it
+   answers"). Since that day a reply carries them, written in it like any limit:
+
+     the limits of the note        each as it stands there: ;@Team, :@Group, :#Note, with its value
+     whom its work is given to     (=@ and _@, given.js) read the note whatever its limits. The reply names them ;@, to read
+                                   it: =@ would give them the reply as work, and _@ would make them its admins
+     who wrote it                  named ;@ where the limits leave them out: a reply has to reach whom it answers. A person
+                                   alone, since an AI model and a connection read nothing
+
+   A reply that says itself who reads it stands as it is written. One its writer makes public is public: the window asks
+   first (page/composer.js), and a program says so (`public: true`).
+
+   Three things read this: the one door a member's note is written through (server.js, /api/posts), so a reply from the site,
+   from the API and from an agent all keep it; the window of a reply, which says who will read it before it is published; and
+   the comments of a task (apps/3897375.js), which have kept their task's readers since 9 December.
+
+   What Mench is, in full: https://mench.com/about */
+const given = require('./given');
+const ledgerOrder = require('./ledgerorder');
+
+const NAMED = 27984;                                           // Includes Any (;@): who a note names this way may read it
+const ANSWERS = [31834, 42337, 1734047];                       // Public Reply, Community Notes, Private Reply: the links that make a note an answer to another
+const N = Number;
+const said = v => (v ? ' ' + String(v).replace(/\s+/g, ' ').trim().slice(0, 400) : '');
+
+/* The lines a reply starts with, from the links of the note it answers.
+     rows     [{ type, value, user_in, handle, name, hashtag }]: its limits, and whom its work is given to
+     limits   the types that limit who reads a note
+     mark     a type's id → the mark that writes it, as the ledger has it
+     me       { id, handle }: who writes the reply
+     writer   { handle, name } of the note, only where its limits leave them out
+   Each { line, name }. Nothing for a note with no limit. Where one of its limits cannot be written again (its mark is gone
+   from the ledger, or what it named is), the others alone could open the reply to more people than the note: then it is kept
+   to the two who speak. */
+function linesOf(rows, { limits, mark, me, writer = null }) {
+  if (!rows.some(r => limits.includes(N(r.type)))) return [];
+  const out = new Map(), read = mark(NAMED), put = (line, name) => { if (!out.has(line.toLowerCase())) out.set(line.toLowerCase(), { line, name }); };
+  let whole = !!read && read.endsWith('@');
+  for (const r of rows) {
+    const work = !limits.includes(N(r.type)), m = work ? read : mark(N(r.type)), to = r.handle || r.hashtag;
+    if (work && N(r.user_in) === N(me.id)) continue;           // whoever writes the reply reads it as its writer
+    if (m && to && m.endsWith(r.handle ? '@' : '#')) put(m + to + said(work ? '' : r.value), r.handle ? r.name || r.handle : '#' + r.hashtag);
+    else if (!work) whole = false;
+  }
+  if (!whole) { out.clear(); put((read || ';@') + me.handle, me.name || me.handle); }
+  if (writer) put((read || ';@') + writer.handle, writer.name || writer.handle);
+  return [...out.values()];
+}
+
+module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin = me => !!(me && me.admin) }) => {
+  /** The lines a reply of this member's to this note starts with. @param post { id, creator } a note they may read */
+  async function of(post, me, run = q) {
+    const t = await pub.types(run), mark = id => { const x = t.byId.get(N(id)); return x && x.prefix !== null && x.prefix !== undefined ? x.prefix + x.sign : ''; };
+    const rows = await run(`SELECT l.type, l.value, l.user_in, u.handle, u.name, b.hashtag FROM mench.links l LEFT JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.posts b ON b.id = l.post_out
+      WHERE l.post_in = $1 AND l.type = ANY($2::bigint[]) AND l.user_out IS NULL AND num_nonnulls(l.user_in, l.post_out) = 1 ORDER BY ${ledgerOrder.LEADS('l')}`, [post.id, [...LIMITS, ...given.TYPES()]]);
+    if (!rows.some(r => LIMITS.includes(N(r.type)))) return [];
+    let writer = null;
+    if (N(post.creator) !== N(me.id)) {
+      const [w] = await run(`SELECT u.id, u.handle, u.name, ${GRANTED('p', N(post.creator))} AS reads FROM mench.posts p JOIN mench.users u ON u.id = p.creator WHERE p.id = $1`, [post.id]);
+      if (w && !w.reads && (await realPeople([N(w.id)])).human.has(N(w.id))) writer = w;
+    }
+    return linesOf(rows, { limits: LIMITS, mark, me, writer });
+  }
+  /** What this text of a member's still has to say of who reads it, as it is published: nothing where it names its readers,
+      where it answers no note, and where the notes it answers are open. A note they may not open tells them nothing here. */
+  async function due(text, me, run = q) {
+    const parsed = await pub.parse(run, String(text || ''));
+    if (pub.isLimited(parsed)) return [];
+    const to = [...new Set(parsed.refs.filter(r => r.sign === '#' && !r.creates && r.node && r.as && ANSWERS.includes(N(r.as.id))).map(r => N(r.node.id)))].slice(0, 20);
+    if (!to.length) return [];
+    const closed = await run(`SELECT p.id, p.creator FROM mench.posts p WHERE p.id = ANY($1::bigint[]) AND NOT ${OPEN.replace('$L', '$2')} AND (p.creator = $3 OR $4 OR ${GRANTED('p', '$3')}) ORDER BY p.id`, [to, LIMITS, me.id, isAdmin(me)]);
+    const out = new Map();
+    for (const p of closed) for (const x of await of(p, me, run)) if (!out.has(x.line.toLowerCase())) out.set(x.line.toLowerCase(), x);
+    return [...out.values()];
+  }
+  /** The same, for the window of a reply to the note of this hashtag: the lines, and whom they name. Empty for an open note,
+      for a visitor, and for a note that is not open to them. */
+  async function to(tag, me) {
+    const [p] = me ? await q(`SELECT p.id, p.creator FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR $3 OR ${OPEN.replace('$L', '$4')} OR ${GRANTED('p', '$2')})`, [String(tag || '').replace(/^#/, ''), me.id, isAdmin(me), LIMITS]) : [];
+    const kept = p ? await of(p, me) : [];
+    return { ok: true, lines: kept.map(x => x.line), names: kept.map(x => x.name) };
+  }
+  return { of, due, to };
+};
+module.exports.linesOf = linesOf;
+module.exports.ANSWERS = ANSWERS;

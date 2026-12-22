@@ -151,10 +151,10 @@ const ENDPOINTS = [
     answer: { hashtag: 'HowToBrewFilterCoffee', url: 'https://mench.com/HowToBrewFilterCoffee', chains: 3 }, status: 201,
     run: async c => { const r = got(await c.inner('POST', '/api/posts', { text: textOf(c), hashtag: str(c.body.hashtag).replace(/^#/, '') || undefined })); return { hashtag: r.hashtag, url: c.where + '/' + r.hashtag, chains: num(r.chains) }; } },
   { key: 'APIReply', name: 'Reply to a post', cover: 'far fa-reply', group: 'write', needs: 'write', method: 'POST', path: '/posts/{hashtag}/replies',
-    about: 'Answer a post in public. A reply is a post like any other that names the post it answers with the reply mark; this endpoint adds that line for you.',
-    params: [P.hashtag, { name: 'text', in: 'body', required: true, about: 'The reply as plain text', eg: 'Grind finer than you think.' }], answer: { hashtag: 'GrindFiner', url: 'https://mench.com/GrindFiner', reply_to: 'HowToBrewFilterCoffee', chains: 3 }, status: 201,
-    run: async c => { const to = await readPost(c, tagOf(c.params.hashtag)), r = got(await c.inner('POST', '/api/posts', { text: textOf(c).replace(/\s+$/, '') + '\n' + (await c.replyMark()) + to.hashtag }));
-      return { hashtag: r.hashtag, url: c.where + '/' + r.hashtag, reply_to: to.hashtag, chains: num(r.chains) }; } },
+    about: 'Answer a post. A reply is a post like any other that names the post it answers with the reply mark; this endpoint adds that line for you. Whoever can read the post can read the reply: everyone, or where the post is limited its readers alone.',
+    params: [P.hashtag, { name: 'text', in: 'body', required: true, about: 'The reply as plain text', eg: 'Grind finer than you think.' }, { name: 'public', in: 'body', about: 'true to let everyone read a reply to a limited post' }], answer: { hashtag: 'GrindFiner', url: 'https://mench.com/GrindFiner', reply_to: 'HowToBrewFilterCoffee', chains: 3 }, status: 201,
+    run: async c => { const to = await readPost(c, tagOf(c.params.hashtag)), r = got(await c.inner('POST', '/api/posts', { text: textOf(c).replace(/\s+$/, '') + '\n' + (await c.replyMark()) + to.hashtag, ...(c.body.public === true || c.body.public === 'true' ? { public: true } : {}) }));
+      return { hashtag: r.hashtag, url: c.where + '/' + r.hashtag, reply_to: to.hashtag, readers: r.kept || undefined, chains: num(r.chains) }; } },
   { key: 'APIEditPost', name: 'Change a post', cover: 'far fa-pen-to-square', group: 'write', needs: 'write', method: 'PATCH', path: '/posts/{hashtag}',
     about: 'Replace the text of one of your own posts. Nothing on the ledger is changed in place: the change is a new chain that voids the one before, and the post keeps its hashtag. Read the post as it was written first, change that, and send the whole text back.',
     params: [P.hashtag, { name: 'text', in: 'body', required: true, about: 'The whole post as it should now read', eg: 'How to brew filter coffee\nSeven steps, twelve minutes.' }], answer: { hashtag: 'HowToBrewFilterCoffee', url: 'https://mench.com/HowToBrewFilterCoffee', chains: 2 },
@@ -399,4 +399,6 @@ function openapi(d) {
     components: { securitySchemes: { key: { type: 'http', scheme: 'bearer', description: 'A key a member made at ' + where + d.page } }, schemas: { Refusal: { type: 'object', properties: { error: { type: 'string' } }, required: ['error'] } } } };
 }
 
-module.exports = { BASE, ENDPOINTS, SCOPES, CASES, WORDS, SEED, NEEDS, Fail, find, ordered, listing, curl, markdown, openapi };
+// a description that changed: the user, what it said, what it says now (registry.reword)
+const REWORD = [['APIReply', 'Answer a post in public. A reply is a post like any other that names the post it answers with the reply mark; this endpoint adds that line for you.', ENDPOINTS.find(e => e.key === 'APIReply').about]];
+module.exports = { REWORD, BASE, ENDPOINTS, SCOPES, CASES, WORDS, SEED, NEEDS, Fail, find, ordered, listing, curl, markdown, openapi };

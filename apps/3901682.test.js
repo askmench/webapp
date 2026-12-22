@@ -114,6 +114,8 @@ const bodyOf = e => Object.fromEntries(e.params.filter(p => p.in === 'body').map
     r = request('POST', '/posts/Tag/replies', { body: { text: 'I agree  \n' } }); out = await r.run();
     assert.deepStrictEqual(r.calls[1], { method: 'POST', path: '/api/posts', data: { text: 'I agree\n+#Tag' } }, 'a reply names the post it answers, with the mark the ledger gives a reply');
     assert.strictEqual(out.reply_to, 'Tag');
+    r = request('POST', '/posts/Tag/replies', { body: { text: 'For everyone', public: true } }); await r.run();
+    assert.strictEqual(r.calls[1].data.public, true, 'a reply its writer makes public is no longer sent as such: a reply to a limited post keeps its readers otherwise (readers.js)');
     r = request('PATCH', '/posts/Tag', { body: { text: 'A title\nNew words' } }); await r.run();
     assert.deepStrictEqual(r.calls[1], { method: 'POST', path: '/api/posts', data: { text: 'A title\nNew words', edit: '9' } }, 'a change is sent as an edit of the post, by its number');
     r = request('PUT', '/posts/Tag/like'); out = await r.run(); assert.deepStrictEqual(r.calls, [{ method: 'POST', path: '/api/act', data: { verb: 'like', post: 'Tag', on: true } }]); assert.deepStrictEqual(out, { on: true, likes: 3 });

@@ -12,26 +12,26 @@ let passed = 0; const waiting = [];
 const test = (name, fn) => waiting.push(Promise.resolve().then(fn).then(() => passed++, e => { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; }));
 const names = n => n.kids.map(k => k.name || '@' + k.handle), keys = n => n.kids.map(k => k.k);
 
-test('the New Note bar is a tree of three levels: the plus, Reply, who reads it, each with what it opens', () => {
+test('the New Note bar is a tree of three levels: the plus, Ask, who reads it, each with what it opens', () => {
   const bar = menus.plains().newnotemenu;
   assert.deepStrictEqual(keys(bar), ['newnoteadd', 'newnotereply', 'newnotewho']);
   const [add, reply, who] = bar.kids;
   assert.deepStrictEqual(keys(add), ['newnoteupload', 'newnotetosource', 'newnotetonote', 'newnoteemoji']);
   assert.deepStrictEqual(keys(reply), ['posttype', 'newnoteaireplies']);          // the forms (Human Replies), then the AI
   assert.deepStrictEqual(keys(reply.kids[1]), ['aiapps']);
-  assert.deepStrictEqual(keys(who), ['newnotepublic', 'newnotejustme', 'workspaces']);
+  assert.deepStrictEqual(keys(who), ['newnoteasanswered', 'newnotepublic', 'newnoteforteam', 'newnotejustme', 'workspaces']);
   assert.deepStrictEqual(keys(add.kids[1]), ['mentions']); assert.deepStrictEqual(keys(add.kids[2]), ['ideas']);
 });
 
 test('every name is what the bar said on 21 December 2026, word for word, but the four that said post and user', () => {
   const bar = menus.plains().newnotemenu, [add, reply, who] = bar.kids;
-  assert.deepStrictEqual([add.name, reply.name], ['Add to your note', 'Reply']);
+  assert.deepStrictEqual([add.name, reply.name], ['Add to your note', 'Ask']);      // Reply until 22 December 2026
   assert.deepStrictEqual(names(add), ['Upload', 'To a source', 'To a note', 'Emoji']);
   assert.strictEqual(reply.kids[1].name, 'AI Replies');
   assert.strictEqual(who.name, 'Who can read this note');
   // Shervin's yes of 22 December 2026: each is renamed once, only while it still reads as it did, and the tree says the new name
-  for (const [handle, was, now, by] of menus.RENAMES) { assert.ok(/post|user/.test(was) && /note|source/.test(now) && by === 'Shervin', handle); assert.ok(menus.treeSpec().users.some(u => u.handle === handle && u.name === now), handle + ' is written with another name'); }
-  assert.deepStrictEqual(who.kids.slice(0, 2).map(k => [k.name, k.about]), [['Public', 'Everyone can read it'], ['Just me', 'Only you can read it']]);
+  for (const [handle, was, now, by] of menus.RENAMES) { assert.ok((/post|user/.test(was) && /note|source/.test(now) || handle === 'NewNoteReply') && by === 'Shervin', handle); assert.ok(menus.treeSpec().users.some(u => u.handle === handle && u.name === now), handle + ' is written with another name'); }
+  assert.deepStrictEqual(who.kids.slice(0, 4).map(k => [k.name, k.about]), [['Same as the note', 'Whoever can read the note it answers can read your reply'], ['Public', 'Everyone can read it'], ['Public, for a team', 'Everyone can read it, and it belongs to one of your teams'], ['Just me', 'Only you can read it']]);
 });
 
 test('every user a tree writes has a handle of letters and digits, a name, an icon and a description, and no handle is written twice', () => {
@@ -134,7 +134,7 @@ test('each entry is placed under the one above it at the place it stands in, a u
   assert.deepStrictEqual([under('NewNoteAdd'), under('NewNoteReply'), under('NewNoteWho')], [['NewNoteMenu', 1], ['NewNoteMenu', 2], ['NewNoteMenu', 3]]);
   assert.deepStrictEqual(under('NewNoteAIReplies'), ['NewNoteReply', 2]);            // after the forms, which the ledger already holds
   assert.ok(place.some(p => p[0] === 'NewNoteReply' && p[1] === 'PostType' && p[2] === 1));
-  assert.ok(place.some(p => p[0] === 'NewNoteWho' && p[1] === 'Workspaces' && p[2] === 3));
+  assert.ok(place.some(p => p[0] === 'NewNoteWho' && p[1] === 'Workspaces' && p[2] === 5));
   assert.ok(place.some(p => p[0] === 'NewNoteAIReplies' && p[1] === 'AIApps' && p[2] === 1));
 });
 
