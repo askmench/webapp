@@ -1556,7 +1556,7 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .g-past h2 { color: var(--red); }
 .tlist { list-style: none; margin: 0; padding: 0; }
 .trow { min-height: 52px; padding-block: 6px; border-bottom: 1px solid var(--line); }
-.trow:hover { background: var(--soft); }
+.trow:hover { --row: var(--soft); background: var(--row); }
 .trow > span { min-width: 0; }
 .tt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .tt > a { font-weight: 500; overflow-wrap: anywhere; }
@@ -1585,11 +1585,13 @@ button.tcell:hover, button.tcell[aria-expanded="true"] { background: var(--hover
 .wsi.ic svg, .wsi.ic i { width: 15px; height: 15px; font-size: 15px; }
 .twshead .wsi { width: 28px; height: 28px; border-radius: 8px; font-size: 24px; }
 .twshead .wsi.ic svg, .twshead .wsi.ic i { width: 22px; height: 22px; font-size: 22px; }
-.tppl { display: inline-flex; align-items: center; }
-.tper + .tper { margin-left: -8px; }
-.tper { display: inline-flex; }
-.tppl .av { border: 2px solid var(--bg); }
-.tppl i { margin-left: 4px; font: 500 12px var(--mono); font-style: normal; color: var(--muted); }
+/* who a task is given to (Shervin, 22 December 2026, 2:13 pm): the first face whole, the second and the third half behind the
+   one before. What stands in a half, a letter or the plus of "more than three", stands in the half that is seen */
+.tppl { display: inline-flex; isolation: isolate; }
+.tppl .av { position: relative; z-index: 2; width: 22px; height: 22px; font-size: 9px; box-shadow: inset 0 0 0 1px var(--line), 0 0 0 2px var(--row, var(--bg)); }      /* parted by a ring of the line's own colour */
+.tppl .av + .av { z-index: 1; margin-left: -11px; }
+.tppl .av + .av + .av { z-index: 0; }
+.tppl .av + .av:not(:has(img)) { padding-left: 13px; }
 .td { font-size: 14px; white-space: nowrap; }
 time.late, span.late { color: var(--red); font-weight: 500; }
 .tstate { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 11px 4px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; }
@@ -2134,17 +2136,15 @@ body.full .main { border: 0; max-width: none; }
 .write .ins.emob svg, .write .ins.emob i, .write .ins.more svg, .write .ins.more i { width: 17px; height: 17px; font-size: 17px; }
 .ins.priv[aria-pressed="true"], .ins.priv[aria-pressed="true"]:hover { background: var(--hover); color: var(--ink); opacity: 1; }
 
-/* The second line of a task in fixed columns (Shervin, 8 December): people (room for three), status, due date, each the
+/* The second line of a task in fixed columns (Shervin, 8 December): status, due date, each the
    same width on every row whatever it holds, so the columns line up down the list; the workspace comes last. */
 .tmain .trow > .tinfo { flex-wrap: wrap; gap: 6px 10px; }
-.tmain .trow > .tinfo > span.tp, .tmain .trow > .tinfo > span.ts, .tmain .trow > .tinfo > span.td { flex: none; display: inline-flex; visibility: visible; }
-.tmain .trow > .tinfo > span.tp { width: var(--tcol-p, 88px); }
+.tmain .trow > .tinfo > span.ts, .tmain .trow > .tinfo > span.td { flex: none; display: inline-flex; visibility: visible; }
 .tmain .trow > .tinfo > span.ts { width: var(--tcol-s, 108px); }
 .tmain .trow > .tinfo > span.td { width: var(--tcol-d, 104px); }
-.tmain .trow > .tinfo > span.tp:not(.show):has(> .tcell.none), .tmain .trow > .tinfo > span.td:not(.show):has(> .tcell.none) { display: inline-flex; visibility: hidden; }      /* an empty column keeps its room */
+.tmain .trow > .tinfo > span.td:not(.show):has(> .tcell.none) { display: inline-flex; visibility: hidden; }      /* an empty column keeps its room */
 .tmain .trow > .tinfo > span.td .tcell { max-width: none; white-space: nowrap; }
-.tmain .trow > .tinfo > span.tp .tppl { flex-wrap: nowrap; }
-@container (max-width: 420px) { .tmain .trow > .tinfo { gap: 6px 8px; --tcol-p: 80px; --tcol-s: 104px; --tcol-d: 100px; } }
+@container (max-width: 420px) { .tmain .trow > .tinfo { gap: 6px 8px; --tcol-s: 104px; --tcol-d: 100px; } }
 
 /* PMS Importer: the PMSs as a shelf, the member's connections as cards, a preview as rows that open onto their fields */
 /* a connection is one line: its name, how it stands, a button for each thing done with it; the rest opens under the line */
@@ -2856,16 +2856,13 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .tgroup[hidden], .tlist[hidden], .tlist > li[hidden] { display: none; }
 .tmain .trow > .tinfo { flex-wrap: nowrap; gap: 4px 6px; font-size: 12.5px; overflow: hidden; }
 .tmain .trow > .tinfo > span { gap: 3px; }
-.tmain .trow > .tinfo > span.tp { width: var(--tcol-p, 62px); }
 .tmain .trow > .tinfo > span.ts { width: var(--tcol-s, 88px); }
 .tmain .trow > .tinfo > span.td { width: var(--tcol-d, 104px); }      /* room for the hour too: "Dec 15, 11a" (15 December 2026, 9:58 am) */
 .tmain .trow > .tinfo > span.tw { flex: 0 1 auto; min-width: 0; }
 .tmain .trow > .tinfo .tcell { max-width: 150px; padding: 1px 4px; margin-left: -4px; gap: 3px; }
 .tmain .trow > .tinfo .tstate { padding: 2px 7px 2px 5px; font-size: 11.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tmain .trow > .tinfo .tppl .av.s { width: 22px; height: 22px; font-size: 9px; }
-.tmain .trow > .tinfo .tppl i { margin-left: 2px; font-size: 11px; }
 .trow { min-height: 46px; padding-block: 4px; }
-@container (max-width: 420px) { .tmain .trow > .tinfo { gap: 4px 5px; --tcol-p: 58px; --tcol-s: 84px; --tcol-d: 94px; } }
+@container (max-width: 420px) { .tmain .trow > .tinfo { gap: 4px 5px; --tcol-s: 84px; --tcol-d: 94px; } }
 
 /* Connectors: what a connection syncs (Shervin, 9 December, 3:35 pm). One row for each kind of thing its app holds: its
    icon, its name with how it is kept in step underneath, and a dropdown that says what Mench may do with it. The same
@@ -3965,9 +3962,7 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 
 /* Drive as files and folders (12 December, 4:43 pm): six folders on its first page, and the way back inside one */
 /* Tasks: several chosen with their checks, and the bar at the foot of the list that changes them all (20 December 2026) */
-.tmain .trow.sel, .tmain .trow.sel:hover { background: color-mix(in srgb, var(--blue) 13%, var(--bg)); box-shadow: inset 3px 0 0 var(--blue); }
-.tmain .trow > .tinfo > .tselw { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; margin: -4px 0 -4px -6px; border-radius: 7px; cursor: pointer; }
-.tmain .trow > .tinfo > .tselw:hover { background: var(--hover); }
+.tmain .trow.sel, .tmain .trow.sel:hover { --row: color-mix(in srgb, var(--blue) 13%, var(--bg)); background: var(--row); box-shadow: inset 3px 0 0 var(--blue); }
 .tselw input { width: 16px; height: 16px; margin: 0; accent-color: var(--blue); cursor: pointer; }
 .tmain .tgroup h2 { display: flex; align-items: flex-start; } .tmain .tgroup h2 > button { flex: 1; min-width: 0; width: auto; padding-left: 6px; }
 .tmain .tgroup h2 > .tgsel { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; margin: 11px 0 0 10px; border-radius: 7px; cursor: pointer; }      /* from the top, in line with the heading's words: a folded heading is taller below, and the check does not move (20 December 2026, 2:15 pm) */
@@ -4395,17 +4390,18 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
 .mydata .mdcont .btn .av { width: 18px; height: 18px; font-size: 9px; }
 .mydata .mdcont .mdgo { margin-top: 12px; }
 
-/* ---------- a task's two lines (Shervin, 13 December) ----------
-   First line: who the task is given to, then the title and its ⋯. Second line: no check (7:00 pm: a task is done by its
-   status alone): the status stands where the check stood, under who it is given to, then the dates, the time and the
-   project, in one line that never wraps. Everything on that line is gray: the status whatever it is, an overdue date, a
-   running clock, and a project's own picture drawn in gray tones. */
-.tmain .tlist .trow { grid-template-columns: 30px minmax(0, 1fr) 30px; grid-template-areas: "p t m" "i i i"; }
-.tmain .tlist .trow > .tp { grid-area: p; display: grid; place-items: center; width: 30px; height: 30px; min-width: 0; }
-.tmain .tlist .trow > .tp > .tcell { justify-content: center; width: 30px; height: 30px; min-height: 0; margin: 0; padding: 0; border-radius: 50%; }
-.tmain .tlist .trow > .tp .tppl.one { position: relative; }
-.tmain .tlist .trow > .tp .tppl.one .av.s { width: 26px; height: 26px; font-size: 10px; }
-.tmain .tlist .trow > .tp .tppl.one > i { position: absolute; right: -7px; bottom: -4px; margin: 0; padding: 0 3px; min-width: 15px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font: 600 9.5px/13px var(--mono); text-align: center; color: var(--muted); }
+/* ---------- a task's two lines (Shervin, 13 December, and 22 December 2026, 2:13 pm) ----------
+   Two columns: its check and, under it, who it is given to (room for a whole face and two halves); the title with its ⋯ and,
+   under the title, the status, the dates, the time and the team, in one line that never wraps. All of that line is gray: the
+   status whatever it is, an overdue date, a running clock, and a team's own picture drawn in gray tones. */
+.tmain .tlist .trow { grid-template-columns: 36px minmax(0, 1fr) 30px; grid-template-areas: "c t m" "p i i"; }
+.tmain .trow > .tselw { grid-area: c; align-self: start; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 1px 0 0 -6px; border-radius: 7px; cursor: pointer; }
+.tmain .trow > .tselw:hover { background: var(--hover); }
+.tmain .tlist .trow > .tt { align-self: start; padding: 3px 0; }      /* the first line of a long title stays beside its check */
+.tmain .tlist .trow > .trdots { align-self: start; }
+.tmain .tlist .trow > .tp { grid-area: p; display: flex; min-width: 0; margin-left: -3px; }
+.tmain .tlist .trow > .tp > .tcell { max-width: none; min-height: 0; margin: 0; padding: 0; border-radius: 11px; }
+.tmain .tlist .trow > .tp .tfree { width: 22px; height: 22px; }
 .tmain .tlist .trow > .tinfo { grid-area: i; }
 .tmain .tlist .trow > .tinfo, .tmain .tlist .trow > .tinfo * { color: var(--muted); }
 .tmain .tlist .trow > .tinfo .late { font-weight: inherit; }
@@ -4422,14 +4418,6 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
 .tmain .tlist .trow > .tinfo > span.tw > .tcell { max-width: calc(100% + 6px); min-width: 0; }
 .tmain .tlist .trow > .tinfo > span.tw > .tcell > span:not(.wsi) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tmain .tlist .trow > .tinfo > span.tw > .tcell > .wsi { flex: none; }
-/* who it is given to, where the check stood: two or three faces one above the other, the more under them (11:52 pm) */
-.tmain .tlist .trow > .tp:has(.tppl.many) { height: auto; }
-.tmain .tlist .trow > .tp > .tcell:has(.tppl.many) { height: auto; padding: 2px 0; border-radius: 15px; }
-.tmain .tlist .trow > .tp .tppl.stack { display: flex; flex-direction: column; align-items: center; }
-.tmain .tlist .trow > .tp .tppl.stack .av.s { width: 26px; height: 26px; font-size: 10px; }
-.tmain .tlist .trow > .tp .tppl.stack.many .av.s { width: 22px; height: 22px; font-size: 9px; }
-.tmain .tlist .trow > .tp .tppl.stack.many .tper + .tper { margin-top: -5px; }
-.tmain .tlist .trow > .tp .tppl.stack > i { margin: 1px 0 0; font: 600 9.5px/12px var(--mono); font-style: normal; color: var(--muted); }
 
 /* a step's status in a task's window, where its check stood: its picture alone, its name on hover and to a screen reader */
 .tstep > .tstate.tsmall { position: relative; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); }
