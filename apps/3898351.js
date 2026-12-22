@@ -24,7 +24,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
   const ASSIGN = () => [...MARKS(), 7545, 10573], GIVES = at => `${at}.type IN (${given.TYPES().join(', ')})`, INCLUDE = 4230;      // the references that put a user on a post, and the ones among them that give a task
   const EVER = '9223372036854775807';                    // until @UnassignedTasks is on the ledger, every task is one written before it
   const ANSWERS = [31834, 42337, 1734047];               // Public Reply, Community Notes, Private Reply
-  const FOLLOW = 3453406, MOST = 60, NEAR = 100000, NEXT = 4228;      // NEXT: a post leads on to another (an answer to its ideas)
+  const FOLLOW = 3453406, MOST = 60, NEAR = [30000, 300000], NEXT = 4228;      // NEXT: a post leads on to another (an answer to its ideas)
   const isOpen = at => OPEN.replace('$L', at);
   const N = Number;
 
@@ -108,8 +108,9 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
   // order, to show sixty: the newest chains are asked first, and the whole ledger only where they do not fill the list
   // (22 December 2026). What is read is the same either way: what is older than a full list is not on it.
   async function newest(me) {
-    const [tip] = await q(`SELECT max(id) AS id FROM mench.links`), from = N(tip && tip.id) - NEAR;
-    if (from > 0) {
+    const [tip] = await q(`SELECT max(id) AS id FROM mench.links`);
+    for (const far of NEAR) {
+      const from = N(tip && tip.id) - far; if (from <= 0) break;
       const near = await rows(me, from);
       // a line of tasks nobody has taken says how many wait in all, so they are counted in full, and only where such a line is listed
       if (near.length >= MOST * 3) return near.some(r => r.kind === 'available') ? rows(me, from, MOST, 0) : near;
