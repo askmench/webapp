@@ -33,8 +33,8 @@
       if (what === 'edit') return act('editUser', { k: 'user', user: w.handle });
       if (what === 'copyHandle') return copyText('@' + w.handle);
       if (what === 'duplicate' || what === 'archive' || what === 'unarchive' || what === 'delete') {
-        if (what === 'delete' && !(await sure(Tx('SayDelete9whx', "Delete {}?", w.name), Tx('SayDelete', "Delete"), Tx('SayTheTeamIsTakenOffTheLedgersListsAndItsMember1wlf', "The team is taken off the ledger's lists and its members are let go. Its tasks stay, without it. The ledger keeps the record.")))) return;
-        const r = await post('/api/tasks/workspace/' + what, { workspace: w.handle }).catch(() => null);
+        if (what === 'delete' && !(await sure(Tx('SayDelete9whx', "Delete {}?", w.name), Tx('SayDelete', "Delete"), Tx('SayTheTeamIsTakenOffTheLedgersListsItsMembersAr6d5j', "The team is taken off the ledger's lists, its members are let go, and the teams under it go up to where it stood. Its tasks stay, without it. The ledger keeps the record.")))) return;
+        const r = await post('/api/teams', { do: what, workspace: w.handle, confirmed: what === 'delete' || undefined }).catch(() => null);
         if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
         toast(what === 'duplicate' ? Tx('SayDuplicatedAs6t14', "Duplicated as @{}", r.handle) : what === 'archive' ? Tx('SayArchived', "Archived") : what === 'unarchive' ? Tx('SayBackInYourTeams', "Back in your teams") : Tx('SayDeleted', "Deleted"));
         return go(what === 'duplicate' ? listHref(r.handle, '') : listHref('', what === 'unarchive' ? '' : tk.view));
@@ -76,8 +76,14 @@
      an edit of its lines), and the people and the calendar stay open for the next one. On the box that adds a task the
      calendar writes the date into the words being typed instead. */
   const taskOf = tag => { const low = String(tag || '').toLowerCase(); return !low ? null : (tk.cur && tk.cur.hashtag.toLowerCase() === low ? tk.cur : (tk.data ? tk.data.tasks : []).find(x => x.hashtag.toLowerCase() === low)) || null; };
-  const wsMine = () => (tk.data ? tk.data.workspaces : []).filter(w => w.mine || w.member || w.follows);
+  const wsMine = () => (tk.data ? tk.data.workspaces : []).filter(w => w.member || w.follows);
   const wsBy = handle => (tk.data ? tk.data.workspaces : []).find(w => w.handle.toLowerCase() === String(handle || '').toLowerCase()) || null;
+  /* The teams stand under each other here as they do in Teams (Shervin, 22 December 2026, 1:28 pm: "Tasks has its own list of 27
+     teams, and the tree doesn't reach them"), and come in that order. wsAbove: the ones above one, nearest first; wsWithin:
+     one and every team under it, since its list and its number hold their tasks too; wsDeep: how far in one is drawn in a list */
+  const wsAbove = w => { const out = []; for (let x = w && w.under ? wsBy(w.under) : null; x && !out.includes(x); x = x.under ? wsBy(x.under) : null) out.push(x); return out; };
+  const wsWithin = handle => { const low = String(handle).toLowerCase(); return new Set([low, ...(tk.data ? tk.data.workspaces : []).filter(w => wsAbove(w).some(x => x.handle.toLowerCase() === low)).map(w => w.handle.toLowerCase())]); };
+  const wsDeep = (w, list) => wsAbove(w).filter(x => list.includes(x)).length;
   const taskPopValue = p => p.sel ? p.sel + (p.time ? ' ' + p.time : '') : '';
   function taskPopClose(back) {
     const p = tk.pop; if (!p) return;
@@ -124,7 +130,7 @@
     const t = p.tag ? taskOf(p.tag) : null, x = icon('times') || '×', plus = icon('plus') || '+', tick = icon('check') || '✓';
     if (p.tag && !t) return taskPopClose();
     if (p.what === 'workspace') {
-      const cur = t.workspace ? t.workspace.handle.toLowerCase() : '', list = wsMine(), row = (w, on, off) => '<button type="button" role="menuitemradio" aria-checked="' + on + '"' + (off ? ' disabled' : ' data-tpws="' + esc(w.handle) + '"') + (on ? ' data-tfocus' : '') + '>' + wsIcon(w) + '<span>' + esc(w.name) + '</span>' + (on ? tick : '') + '</button>';
+      const cur = t.workspace ? t.workspace.handle.toLowerCase() : '', list = wsMine(), row = (w, on, off) => '<button type="button" role="menuitemradio" style="--d:' + wsDeep(w, list) + '" aria-checked="' + on + '"' + (off ? ' disabled' : ' data-tpws="' + esc(w.handle) + '"') + (on ? ' data-tfocus' : '') + '>' + wsIcon(w) + '<span>' + esc(w.name) + '</span>' + (on ? tick : '') + '</button>';
       p.el.innerHTML = '<p class="tpoph">' + esc(W('workspace')) + '</p>' + list.map(w => row(w, w.handle.toLowerCase() === cur)).join('')
         + (cur && !list.some(w => w.handle.toLowerCase() === cur) ? row(t.workspace, true, true) : '')
         + '<button type="button" role="menuitemradio" aria-checked="' + !cur + '" data-tpws=""' + (cur ? '' : ' data-tfocus') + '><span class="wsi ic">' + x + '</span><span>' + Hx('SayNone', "None") + '</span>' + (cur ? '' : tick) + '</button>'

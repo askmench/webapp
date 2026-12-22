@@ -10,6 +10,9 @@
                                    it: =@ would give them the reply as work, and _@ would make them its admins
      who wrote it                  named ;@ where the limits leave them out: a reply has to reach whom it answers. A person
                                    alone, since an AI model and a connection read nothing
+     how far it goes in a team     a note kept to a team reaches the teams under it too, but for a task, a skill and what
+                                   payroll writes (teams.js). A reply to one of those is none of them, so it says it:
+                                   @OnlyThisTeam, or @OnlyWhoRunsTheTeam. Said even in a reply that names its readers itself
 
    A reply that says itself who reads it stands as it is written. One its writer makes public is public: the window asks
    first (page/composer.js), and a program says so (`public: true`).
@@ -21,6 +24,7 @@
    What Mench is, in full: https://mench.com/about */
 const given = require('./given');
 const ledgerOrder = require('./ledgerorder');
+const teams = require('./teams');
 
 const NAMED = 27984;                                           // Includes Any (;@): who a note names this way may read it
 const ANSWERS = [31834, 42337, 1734047];                       // Public Reply, Community Notes, Private Reply: the links that make a note an answer to another
@@ -63,25 +67,27 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin = me => !
       const [w] = await run(`SELECT u.id, u.handle, u.name, ${GRANTED('p', N(post.creator))} AS reads FROM mench.posts p JOIN mench.users u ON u.id = p.creator WHERE p.id = $1`, [post.id]);
       if (w && !w.reads && (await realPeople([N(w.id)])).human.has(N(w.id))) writer = w;
     }
-    return linesOf(rows, { limits: LIMITS, mark, me, writer });
+    const stop = await teams.stops(run, post.id);
+    return [...linesOf(rows, { limits: LIMITS, mark, me, writer }), ...(stop ? [{ line: stop, name: '', stop: true }] : [])];
   }
-  /** What this text of a member's still has to say of who reads it, as it is published: nothing where it names its readers,
-      where it answers no note, and where the notes it answers are open. A note they may not open tells them nothing here. */
+  /** What this text of a member's still has to say of who reads it, as it is published: nothing where it names its readers
+      (but that it goes no further than its team, where the note it answers does not), where it answers no note, and where
+      the notes it answers are open. A note they may not open tells them nothing here. */
   async function due(text, me, run = q) {
-    const parsed = await pub.parse(run, String(text || ''));
-    if (pub.isLimited(parsed)) return [];
+    const parsed = await pub.parse(run, String(text || '')), says = pub.isLimited(parsed), p = teams.held(), at = r => (r.sign === '@' && r.node ? N(r.node.id) : 0);
+    if (says && !(p.kept.length + p.own.length && parsed.refs.some(r => r.as && LIMITS.includes(N(r.as.id)) && p.byId.has(at(r))) && !parsed.refs.some(r => [...p.kept, ...p.own].includes(at(r))))) return [];
     const to = [...new Set(parsed.refs.filter(r => r.sign === '#' && !r.creates && r.node && r.as && ANSWERS.includes(N(r.as.id))).map(r => N(r.node.id)))].slice(0, 20);
     if (!to.length) return [];
     const closed = await run(`SELECT p.id, p.creator FROM mench.posts p WHERE p.id = ANY($1::bigint[]) AND NOT ${OPEN.replace('$L', '$2')} AND (p.creator = $3 OR $4 OR ${GRANTED('p', '$3')}) ORDER BY p.id`, [to, LIMITS, me.id, isAdmin(me)]);
     const out = new Map();
-    for (const p of closed) for (const x of await of(p, me, run)) if (!out.has(x.line.toLowerCase())) out.set(x.line.toLowerCase(), x);
+    for (const c of closed) for (const x of await of(c, me, run)) if ((x.stop || !says) && !out.has(x.line.toLowerCase())) out.set(x.line.toLowerCase(), x);
     return [...out.values()];
   }
   /** The same, for the window of a reply to the note of this hashtag: the lines, and whom they name. Empty for an open note,
       for a visitor, and for a note that is not open to them. */
   async function to(tag, me) {
     const [p] = me ? await q(`SELECT p.id, p.creator FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR $3 OR ${OPEN.replace('$L', '$4')} OR ${GRANTED('p', '$2')})`, [String(tag || '').replace(/^#/, ''), me.id, isAdmin(me), LIMITS]) : [];
-    const kept = p ? await of(p, me) : [];
+    const kept = p ? (await of(p, me)).filter(x => !x.stop) : [];
     return { ok: true, lines: kept.map(x => x.line), names: kept.map(x => x.name) };
   }
   return { of, due, to };

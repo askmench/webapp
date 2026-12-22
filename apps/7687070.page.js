@@ -140,7 +140,7 @@
   function prTeam(r) {
     const cur = (r.currency && r.currency.code) || '';
     const rows = r.people.map(x => '<tr>' + menuCells('PayrollTeamColumns', { person: '<th scope="row"><a href="/@' + esc(x.handle) + '">' + esc(x.name) + '</a>' + (x.job ? '<small class="dim">' + esc(x.job) + '</small>' : '') + '</th>',
-      in: '<td>' + esc(menuSay('TeamRoles', x.kind === 'team' ? 'staff' : x.role === 'maker' ? 'maker' : x.role === 'admin' ? 'admin' : 'member')) + (x.kind === 'team' && x.via && x.via.length ? ' <small class="dim">' + esc(x.via.map(v => '@' + v).join(', ')) + '</small>' : '') + '</td>',
+      in: '<td>' + esc(menuSay('TeamRoles', x.kind === 'team' ? 'staff' : x.role === 'admin' ? 'admin' : 'member')) + (x.kind === 'team' && x.via && x.via.length ? ' <small class="dim">' + esc(x.via.map(v => '@' + v).join(', ')) + '</small>' : '') + '</td>',
       rate: '<td><input class="prnum" data-prrate="' + esc(x.handle) + '" inputmode="decimal" value="' + (x.rate === null ? '' : esc(x.rate)) + '" placeholder="–" aria-label="' + Hx('SayHourlyRateOf52p4', "Hourly rate of {}", esc(x.name)) + '"></td>',
       rent: '<td><input class="prnum" data-prrent="' + esc(x.handle) + '" inputmode="decimal" value="' + (x.rent === null ? '' : esc(x.rent)) + '" placeholder="–" aria-label="' + Hx('SayRentOf967u', "Rent of {}", esc(x.name)) + '"></td>' }) + '</tr>').join('');
     return (r.people.length ? '<div class="pftable prteam"><table><thead><tr>' + menuPairs('PayrollTeamColumns').map(([k, name]) => '<th scope="col">' + name + (cur && (k === 'rate' || k === 'rent') ? ' (' + esc(cur) + ')' : '') + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>'

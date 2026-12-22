@@ -74,6 +74,7 @@ const ledgerOrder = require('../ledgerorder');      // the one order of a list o
 const crypto = require('crypto');
 const M = require('./3900164.pmsmodel');
 const { idsOf } = require('../born');
+const teams = require('../teams');                    // which teams there are
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, USER = 12274, FORM = 42179;
 const givenTo = require('../given');                            // the marks that give a task to a member: _@ and =@
@@ -961,16 +962,16 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     }
     return lines.join('\n') + (body ? '\n\n' + body : '');
   }
-  // The workspace a connection's tasks are in: a user of its own, made by the connection and placed under @workspace. The
+  // The team a connection's tasks are in: one of its own, made by the connection and placed on the list of teams. The
   // member is not placed under it: the task list shows a member the newest five hundred of their tasks, and a PMS holds
-  // thousands. Who wants them there follows the workspace.
+  // thousands. Who wants them there follows the team.
   async function spaceOf(c) {
     if (c.space) return c.space;
-    const ws = c.at.extra.workspace, [had] = await q(`SELECT l.user_out AS id FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} AND u.creator = ANY($3::bigint[]) ORDER BY (u.creator = $4) DESC, l.id LIMIT 1`, [ws, INCLUDE, [c.by, ...c.kin], c.by]);
+    const ws = c.at.extra.workspace, whose = [c.by, ...c.kin], had = [...(await teams.now()).byId.values()].filter(t => whose.includes(t.creator)).sort((a, b) => (b.creator === c.by) - (a.creator === c.by) || a.id - b.id)[0];
     if (had) { c.space = N(had.id); await place(c, [c.space]); return c.space; }
     c.space = await write(async run => {
       const handle = await freeHandle(run, (camel(c.conn.handle) || 'PMS') + 'Tasks'), name = whole(String(c.conn.name || c.conn.handle).replace(/\s+/g, ' ').trim().slice(0, 60)) + ' Tasks';
-      const [id] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\nfar fa-folder-open\n' + name + '\nThe tasks a PMS connection brought in. Each is a task like any other: follow this workspace to have them in your task list.' }]);
+      const [id] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\nfar fa-folder-open\n' + name + '\nThe tasks a PMS connection brought in. Each is a task like any other: follow this team to have them in your task list.' }]);
       const placing = sited(c, [id]);
       await addMany(run, c.site, c.by, [link(ws, id), ...placing]); c.chains += 2 + placing.length;
       return id;

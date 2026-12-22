@@ -140,7 +140,7 @@
       if (kind === 'linkvalues') return await linkValuesSave(form, btn);
       if (kind === 'merge') return await mergeSave(form, btn);
       if (kind === 'newworkspace') {
-        const r = await post('/api/tasks/workspace', { name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio') });
+        const r = await post('/api/teams', { do: 'new', name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio') });
         if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
         $('dlg').close(); toast(Tx('SayNew7rbo', "New {}", (W('workspace').toLowerCase())), '/@' + r.handle, '@' + r.handle); return go(urlOf('tasks') + '?ws=' + encodeURIComponent(r.handle));
       }

@@ -2,6 +2,6 @@
 // What they are called, how they look and their order are the ledger's (menus.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
-  TeamRoles: { _: 'names', staff: 'TeamRolesStaffMember', maker: 'TeamRolesMadeIt', admin: 'TeamRolesAdministrator', member: 'TeamRolesMember' },
+  TeamRoles: { _: 'names', staff: 'TeamRolesStaffMember', admin: 'TeamRolesAdministrator', member: 'TeamRolesMember' },
   TeamDefaults: { _: 'names', currency: 'TeamDefaultsCurrency', language: 'TeamDefaultsLanguage' },
 };

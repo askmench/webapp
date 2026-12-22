@@ -24,10 +24,11 @@
        #<the delivery chosen> <the day it is for>
        #<an item> <how many>                    (each item asked for, in the form's order)
        #<the custom order's step>               (when one was written)
-       ;@<the project>
+       ;@<the project>, and @OnlyThisTeam: it is about one of the project's own properties, and goes no further (teams.js)
    So each item's post holds every order that asked for it, with how many. */
 'use strict';
 const Sx = require('../say');
+const teams = require('../teams');
 
 const N = Number;
 const ROOT = 'SupplyOrderForm';
@@ -71,7 +72,7 @@ function shapeOf(root, kids, cards, asks, refs, marks) {
   return steps;
 }
 
-module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, log = () => {}, readForm = null }) => {
+module.exports = ({ q, pool, pub, teamsApp, portfolio, born, present, marksOf, CARD, log = () => {}, readForm = null }) => {
   const Say = pub.Say;
   // the tree's first post: the post #SupplyOrderForm was born as, whatever it is named today
   async function rootId() {
@@ -117,12 +118,11 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
   // the projects a member belongs to whose connections bring listings in: the ones an order can be for
   async function projectsOf(me) {
     const out = [];
-    for (const p of await pms.projects(me)) {
-      if (!p.connections.length) continue;
+    for (const p of (await teamsApp.mine(me)).filter(t => t.connections.length)) {
       const conns = [...new Set(p.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))];
       const has = await portfolio.genieChoices(me, conns);       // null while the listings are read: offered meanwhile
       if (has && !(has.rows || []).length) continue;            // a project whose connections bring no Genie property in (MENCH's: AWS, PayPal)
-      out.push({ id: N(p.project.id), handle: p.project.handle, name: p.project.name, cover: p.project.cover, runs: !!p.runs, conns });
+      out.push({ id: p.id, handle: p.handle, name: p.name, cover: p.cover, runs: !!p.runs, conns });
     }
     return out;
   }
@@ -210,7 +210,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, present, marksOf, CARD, 
     if (custom.length && !customStep) throw new Say(Sx('SayThisFormTakesNoCustomOrder', "This form takes no custom order"));
     if (!items.length && !custom.length) throw new Say(Sx('SayEnterHowManyOfAtLeastOneItemOrWriteACustomOr62n9', "Enter how many of at least one item, or write a custom order"));
     const text = [inert(Sx('SaySupplyOrderFor9brh', "Supply order for {}", l.t)), ...custom, '', '@' + l.h, '#' + o.hashtag + ' ' + when,
-      ...items.map(([s, v]) => '#' + s.hashtag + ' ' + v), ...(custom.length ? ['#' + customStep.hashtag] : []), ';@' + p.handle].join('\n');
+      ...items.map(([s, v]) => '#' + s.hashtag + ' ' + v), ...(custom.length ? ['#' + customStep.hashtag] : []), ...[teams.held().marks.kept].filter(Boolean), ';@' + p.handle].join('\n');
     const done = await pub.publish(pool, q, { site, me: { id: me.id, admin: !!me.admin }, text, language: 'en' });
     log('[supply orders] member ' + me.id + ' ordered ' + items.length + ' items' + (custom.length ? ' and a custom order' : '') + ' for project ' + p.id + ': #' + done.hashtag);
     return { ok: true, hashtag: done.hashtag, day: when, checkout: !!o.checkout, items: items.length, custom: !!custom.length };

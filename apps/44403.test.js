@@ -1,14 +1,14 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert');
-const make = require('./44403');
+const make = require('./44403'), rule = require('../teams');
 
 class Say extends Error {} class Refuse extends Error {}
 const KEPT = 90, FOR = 91, VOID = 44395, me = { id: 1, handle: 'Shervin' }, site = { id: 5 };
 // a ledger of links between a member and whom they write for, and what is written on it
 function ledger(links = [], { teams = {}, admin = false, ids = { newnotewho: KEPT, newnoteforteam: FOR } } = {}) {
   const wrote = []; let next = 1000;
+  rule.stub(Object.entries(teams).map(([handle, id]) => ({ id, handle, people: { [me.id]: 'member' } })).concat({ id: 99, handle: 'NotMine', people: { 2: 'admin' } }));
   const q = async (sql, args) => {
-    if (/SELECT u\.id FROM mench\.users/.test(sql)) return teams[args[0].toLowerCase()] ? [{ id: teams[args[0].toLowerCase()] }] : [];
     if (/mench\.append/.test(sql)) { const [domain, creator, type, from, to, voids] = args; wrote.push({ domain, creator, type, from, to, voids });
       if (voids) links.splice(links.findIndex(l => l.id === voids), 1); else links.push({ id: ++next, type, user_out: to, handle: (Object.entries(teams).find(([, id]) => id === to) || ['Shervin'])[0] }); return [{ id: next }]; }
     if (/FROM mench\.links l/.test(sql)) { const l = links.filter(x => args[1].includes(x.type)); return /DESC LIMIT 1/.test(sql) ? l.slice(-1) : l; }

@@ -23,6 +23,6 @@ test('a line checked while the task is being read again stays checked', () => {
 });
 test('how many photos a step asks for is said once, by its form, and not again as a line of its words', () => {
   assert.ok(/if \(a\.min && minH\) e\.text = /.test(server));
-  assert.ok(/\.tdlg form:not\(\.tans\), \.tmdlg form \{ padding: 0; \}/.test(css), 'what a step asks has lost its frame');
+  assert.ok(/\.tdlg form:not\(\.tans\) \{ padding: 0; \}/.test(css), 'what a step asks has lost its frame');
 });
 console.log(passed + ' answers to a step tests passed');

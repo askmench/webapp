@@ -24,14 +24,13 @@ function app({ listings = { rows: LISTINGS }, currency = CAD, files = { receipt1
     if (/count\(\*\) AS n/.test(sql)) return [{ n: '3' }];
     return [];
   };
-  const pms = {
-    currencies: async () => new Set([CAD, USD].map(c => c.handle.toLowerCase())),
-    projects: async () => [{ ok: true, project: PROJECT, currency, connections: [{ id: 10, kin: [11] }] }, { ok: true, project: { id: 501, handle: 'NoCurrencyYet', name: 'NoCurrencyYet' }, currency: null, connections: [] }],
-  };
+  const teamsApp = { choices: async () => ({ currencies: [CAD, USD] }),
+    mine: async () => [{ ...PROJECT, role: 'member', currency, connections: [{ id: 10, kin: [11] }] }, { id: 501, handle: 'NoCurrencyYet', name: 'NoCurrencyYet', role: 'member', currency: null, connections: [] },
+      { id: 502, handle: 'UnderMine', name: 'UnderMine', role: '', currency, connections: [] }] };      // a team under theirs, which they open and which does not pay them
   const seen = {};
   const portfolio = { genieChoices: async (me, conns) => { seen.conns = conns; return listings; } };
   const pub = { Say, INCLUDE: 4230, publish: async (pool, qq, o) => { wrote.push(o); return { hashtag: 'Expense1' }; } };
-  const a = make({ q, pool: {}, pub, pms, portfolio, idsOf: async () => ({ payrollexpense: 31 }), present: async rows => rows.map(r => ({ id: r.id, title: '' })), codeOf, amountOf });
+  const a = make({ q, pool: {}, pub, teamsApp, portfolio, idsOf: async () => ({ payrollexpense: 31 }), present: async rows => rows.map(r => ({ id: r.id, title: '' })), codeOf, amountOf });
   return { a, wrote, asked, seen };
 }
 const good = { project: 'SuperhostManagement', amount: '24.50', listing: 'Listing1', title: 'Paper towels', receipt: 'receipt1' };
@@ -80,6 +79,7 @@ t('the property is one of the listings Genie is on for in that team', async () =
 t('a project that is not the member\'s, or has no currency, takes no expense', async () => {
   await refused(app().a.add('site', ME, { ...good, project: 'NoCurrencyYet' }), /currency/);
   await refused(app().a.add('site', ME, { ...good, project: 'AnotherTeam' }), /currency/);
+  await refused(app().a.add('site', ME, { ...good, project: 'UnderMine' }), /currency/);
 });
 t('the form\'s data: the project asked for, its currency, its listings', async () => {
   const p = await app().a.form(ME, { project: 'SuperhostManagement' });

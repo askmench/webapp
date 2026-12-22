@@ -5,7 +5,7 @@
   const saysHandle = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_|=]?@' + rxSafe(h) + '(?![A-Za-z0-9_])', 'i').test(text);
   const addField = (text, handle) => { const m = new RegExp('^[ \\t]*@' + rxSafe(handle) + '[ \\t]+(\\d{4}-\\d{2}-\\d{2}(?:[ T]\\d{1,2}:\\d{2})?)[ \\t]*$', 'im').exec(text); return m ? m[1].replace('T', ' ') : ''; };
   const addWs = text => wsMine().find(w => saysHandle(text, w.handle)) || null;
-  const wsHere = () => { const w = tk.ws ? wsBy(tk.ws) : null; return w && (w.mine || w.member || w.follows) ? w : null; };
+  const wsHere = () => { const w = tk.ws ? wsBy(tk.ws) : null; return w && (w.member || w.follows) ? w : null; };
   function taskAddSync(force) {
     const f = document.querySelector('[data-tadd]'), ta = f && f.elements.text, row = f && f.querySelector('[data-taddrow]');
     if (!row) return;
@@ -17,7 +17,7 @@
     const meOn = taskAddMine(text);
     // the workspace is asked for until the task names one: then the question has been answered, and it goes
     const html = (named ? '' : here ? '<span class="taddin" title="' + esc(W('workspace')) + '">' + wsIcon(here) + '<span>' + esc(here.name) + '</span></span>'
-        : list.length ? '<select class="field taddws" data-taddws aria-label="' + esc(W('workspace')) + '"><option value="">' + esc(W('workspace')) + '</option>' + list.map(w => '<option value="' + esc(w.handle) + '">' + esc(w.name) + '</option>').join('') + '</select>' : '')
+        : list.length ? '<select class="field taddws" data-taddws aria-label="' + esc(W('workspace')) + '"><option value="">' + esc(W('workspace')) + '</option>' + list.map(w => '<option value="' + esc(w.handle) + '">' + '\u00a0\u00a0'.repeat(wsDeep(w, list)) + esc(w.name) + '</option>').join('') + '</select>' : '')
       + (text.trim() || tk.add.priv || folk.length ? '<span class="taddppl" role="group" aria-label="' + Hx('SayWhoTheTaskIsGivenTo', "Who the task is given to") + '">'
         + '<button type="button" class="tchip tme" data-taddme aria-pressed="' + meOn + '" title="' + (meOn ? Hx('SayGivenToYouPressToLeaveItForWhoeverTakesIt8j3b', "Given to you. Press to leave it for whoever takes it") : Hx('SayGivenToNobodyYetPressToGiveItToYourself26ps', "Given to nobody yet. Press to give it to yourself")) + '">' + avatar(ME, 'xs') + '<span>' + Hx('SayMe', "Me") + '</span></button>'
         + folk.map(u => '<button type="button" class="tchip" data-taddwho="' + esc(u.handle) + '" title="' + Hx('SayGiveTheTaskTo9jby', "Give the task to @{}", esc(u.handle)) + '">' + avatar(u, 'xs') + '<span>' + esc((u.name || u.handle).split(' ')[0]) + '</span></button>').join('') + '</span>' : '')
@@ -163,8 +163,6 @@
     if (ed) { e.preventDefault(); return composer({ edit: ed.dataset.tedit }); }
     const we = e.target.closest('[data-twsedit]');      // a workspace is a user: its name and its picture are changed where any user's are
     if (we) { e.preventDefault(); return act('editUser', { k: 'user', user: we.dataset.twsedit, own: true }); }
-    const mb = e.target.closest('[data-tmembers]');
-    if (mb) { e.preventDefault(); return taskMembers(mb.dataset.tmembers); }
     const trm = e.target.closest('[data-ttimerm]');
     if (trm) {
       e.preventDefault();
@@ -173,16 +171,6 @@
       if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
       return taskAfter();
     }
-  });
-  // people are suggested while they are typed in the box that adds a member to a workspace
-  let tkSug = 0;
-  document.addEventListener('input', e => {
-    const f = e.target.closest('[data-tsug]'); if (!f) return;
-    clearTimeout(tkSug);
-    const sign = f.dataset.tsug, last = f.value.split(/[\s,]+/).pop().replace(/^[;:_]?[@#]/, '');
-    if (!last) return;
-    tkSug = setTimeout(async () => { const got = await ask('/api/suggest?sign=' + encodeURIComponent(sign) + '&q=' + encodeURIComponent(last)), list = $(f.getAttribute('list')), before = f.value.replace(/[^\s,]*$/, '');
-      if (got && list) list.innerHTML = got.map(x => '<option value="' + esc(before + sign + x.name) + '">' + esc(x.title || '') + '</option>').join(''); }, 150);
   });
   document.addEventListener('submit', async e => {
     const f = e.target;
@@ -225,14 +213,6 @@
       if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
       return taskAfter();
     }
-    if (f.matches('[data-twsform]')) {
-      e.preventDefault();
-      const msg = f.querySelector('[data-msg]'), name = f.name.value.trim();
-      if (name.length < 2) { msg.textContent = Tx('SayGiveItAName', "Give it a name"); return; }
-      const r = await post('/api/tasks/workspace', { name }).catch(() => null);
-      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
-      return go(urlOf('tasks') + '?ws=' + encodeURIComponent(r.handle));
-    }
     if (f.matches('[data-tcomment]')) {
       e.preventDefault();
       const msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn'), text = f.text.value.trim(), tag = f.dataset.tcomment;
@@ -244,36 +224,8 @@
       tk.draft.delete(tag.toLowerCase()); f.text.value = '';
       return taskOpen(tag);
     }
-    if (f.matches('[data-tmemberform]')) {
-      e.preventDefault();
-      const msg = f.querySelector('[data-msg]'), who = f.who.value.trim();
-      if (!who) { msg.textContent = Tx('SayTypeHandle3e0g', "Type @handle"); return; }
-      const r = await post('/api/tasks/member', { workspace: f.dataset.tmemberform, handle: who }).catch(() => null);
-      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
-      await render(); return taskMembers(f.dataset.tmemberform);
-    }
   });
   document.addEventListener('keydown', e => { if (e.target.matches('[data-tcomment] textarea') && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.target.form.requestSubmit(); } });
   document.addEventListener('input', e => { if (e.target.matches('[data-tcomment] textarea')) tk.draft.set(e.target.form.dataset.tcomment.toLowerCase(), e.target.value); });
-  // the members of a workspace its maker made: they open its private tasks. Added and taken away by the maker alone.
-  function taskMembers(handle) {
-    const w = tk.data && tk.data.workspaces.find(x => x.handle === handle);
-    if (!w || !w.members) return;
-    let d = $('tmdlg');
-    if (!d) { d = document.createElement('dialog'); d.id = 'tmdlg'; d.className = 'dlg wr tmdlg'; document.body.appendChild(d);
-      d.addEventListener('click', async e => {
-        if (e.target === d || e.target.closest('[data-close]')) return d.close();
-        const rm = e.target.closest('[data-tmemberrm]');
-        if (rm) { const r = await post('/api/tasks/member', { workspace: d.dataset.ws, handle: rm.dataset.tmemberrm, remove: true }).catch(() => null);
-          if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-          await render(); taskMembers(d.dataset.ws); }
-      }); }
-    d.dataset.ws = handle;
-    d.innerHTML = '<div class="wrhead"><h2>' + coverIcon(w.cover, 'folder-open') + '<span>' + Hx('SayMembersOf5vcx', "Members of {}", esc(w.name)) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
-      + '<div class="tbody"><p class="hint">' + Hx('SayItsMembersReadTheTasksThatArePrivateToWritte3xa0', "Its members read the tasks that are private to @{} (written with ;@{}), and can change any task in it.", esc(w.handle), esc(w.handle)) + '</p>'
-      + '<ul class="tmembers">' + w.members.map(u => '<li>' + avatar(u, 's') + '<span>' + esc(u.name) + ' <small class="dim">@' + esc(u.handle) + '</small></span>' + (u.handle === ME.handle ? '<small class="dim">' + Hx('SayYouMadeIt', "You made it") + '</small>' : '<button type="button" class="btn line small" data-tmemberrm="' + esc(u.handle) + '">' + Hx('SayRemove', "Remove") + '</button>') + '</li>').join('') + '</ul>'
-      + '<form class="tmemberform" data-tmemberform="' + esc(w.handle) + '"><input class="field" name="who" list="tmbl" placeholder="' + Hx('SayHandle1gjc', "@handle") + '" aria-label="' + Hx('SayAMemberToAdd', "A member to add") + '" autocomplete="off" data-tsug="@"><datalist id="tmbl"></datalist><button class="btn small">' + Hx('SayAdd', "Add") + '</button><p class="err" data-msg role="alert"></p></form></div>';
-    if (!d.open) d.showModal();
-  }
 
   const dueLine = () => new RegExp('^@(' + H('DueDate') + '|' + H('StartAfter') + ')(\\s|$)', 'i');      // the two dates of a task: its window shows them as fields

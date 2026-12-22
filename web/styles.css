@@ -1510,9 +1510,7 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .tside a b { padding-right: 2px; font: 500 12px var(--mono); color: var(--muted); }
 .tside h2 { margin: 16px 10px 4px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .tnewws { color: var(--muted); }
-.twsform { display: grid; gap: 6px; padding: 2px 4px 8px; }
-.twsform[hidden] { display: none; }
-.twsform .err, .tadd .err, .tcomform .err, .tmemberform .err { margin: 0; }
+.tadd .err, .tcomform .err { margin: 0; }
 .tmain { min-width: 0; container-type: inline-size; }
 .twshead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 14px 16px 2px; font-size: 18px; font-weight: 700; }
 .twshead > a:hover { text-decoration: underline; }
@@ -1675,7 +1673,7 @@ dialog.sheet .col .btn { height: auto; padding: 10px 14px; white-space: normal; 
 
 /* a task in its window: its fields, its words, its steps, its comments and its history */
 dialog.wr.tdlg { width: min(760px, calc(100vw - 16px)); }
-.tdlg form:not(.tans), .tmdlg form { padding: 0; }      /* a window's own forms sit in its body, not in a frame of their own; what a step asks has one */
+.tdlg form:not(.tans) { padding: 0; }      /* a window's own forms sit in its body, not in a frame of their own; what a step asks has one */
 .tdlg .wrhead h2 > svg, .tdlg .wrhead h2 > i { flex: none; }
 .tbody { padding: 6px 20px 22px; }
 .tload { padding: 28px 20px; margin: 0; }
@@ -1691,7 +1689,7 @@ dialog.wr.tdlg { width: min(760px, calc(100vw - 16px)); }
 .tsec { padding: 14px 0 8px; border-top: 1px solid var(--line); }
 .tsec h3 { margin: 0 0 10px; font-size: 16px; }
 .tsec h3 span { margin-left: 6px; font-size: 14px; font-weight: 400; color: var(--muted); }
-.tsteps, .tcoms, .thist, .tmembers { list-style: none; margin: 0; padding: 0; }
+.tsteps, .tcoms, .thist { list-style: none; margin: 0; padding: 0; }
 .tstep { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 6px; align-items: start; padding: 3px 0 3px calc(var(--d, 0) * 24px); }
 .tstep > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding-top: 4px; }
 .tstep > div > a { font-weight: 500; }
@@ -1738,12 +1736,6 @@ dd .tterm b { font-weight: 600; }
 .thist { display: grid; gap: 9px; }
 .thist li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 14px; }
 .thist a { font-weight: 500; }
-.tmembers { display: grid; gap: 8px; margin: 10px 0 14px; }
-.tmembers li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
-.tmemberform { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.tmemberform .err { grid-column: 1 / -1; }
-.tmemberform .err:empty { display: none; }
-.tmdlg .tbody .hint { margin: 12px 0 0; }
 .msgtask { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 4px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); font-size: 12px; font-weight: 700; }
 .msgtask svg, .msgtask i { width: 12px; height: 12px; font-size: 12px; }
 
@@ -1768,9 +1760,6 @@ dd .tterm b { font-weight: 600; }
   .tside a > span:not(.wsi), .tnewws span { flex: none; max-width: 180px; }
   .tside a[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
   .tside a[aria-current] b { color: inherit; }
-  .twsform { flex: none; display: flex; align-items: center; padding: 0; }
-  .twsform[hidden] { display: none; }
-  .twsform .field { width: 170px; padding: 5px 10px; }
 }
 @media (max-width: 600px) {
   .thead { display: none; }
@@ -2059,6 +2048,14 @@ body.lit .railtools button { color: inherit; opacity: .9; }
 .tsrow .tdots:hover, .tsrow .tdots[aria-expanded="true"] { background: var(--bg); border-color: var(--muted); }
 @media (hover: none) { .tsrow .tdots { opacity: 0; } .tsrow:focus-within .tdots, .tsrow .tdots[aria-expanded="true"] { opacity: 1; } }
 @media (max-width: 690px) { .tsrow .tdots { position: static; margin: 0; border: 0; box-shadow: none; opacity: 1; } }
+/* a team under another stands in from it, beside the tasks and in the menus that put a task in one; its chevron folds the teams under it */
+.tside:has(.tsfold) .tsrow > a { padding-left: calc(18px + var(--d, 0) * 14px); }
+.tsfold { position: absolute; left: calc(1px + var(--d, 0) * 14px); top: 50%; z-index: 2; display: inline-grid; place-items: center; width: 17px; height: 26px; margin-top: -13px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.tsfold:hover, .tsfold:focus-visible { color: var(--ink); }
+.tsfold svg, .tsfold i { width: 9px; height: 9px; font-size: 9px; }
+.tsrow.tsaway { display: none; }
+@media (max-width: 860px) { .tsfold { display: none; } .tsrow.tsaway { display: flex; } .tside.tside .tsrow > a { padding-left: 12px; } }      /* a row of chips on a narrow window: every team, side by side */
+.tpop.ddmenu [data-tpws], .tmws [data-tmws] { padding-left: calc(10px + var(--d, 0) * 16px); }
 
 /* Sort followers: a window as tall as the screen, one thin line a follower, to drag or move with its arrows (Shervin, 10 December) */
 dialog.sortdlg { width: min(520px, calc(100vw - 24px)); height: calc(100dvh - 24px); max-height: calc(100dvh - 24px); overflow: hidden; }
@@ -2106,7 +2103,8 @@ body.full .main { border: 0; max-width: none; }
 .tasks.f2 .tside a > b { position: absolute; right: -4px; top: 0; min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--soft); border: 1px solid var(--line); font-size: 10.5px; line-height: 15px; text-align: center; }
 .tasks.f2 .twshd { margin: 10px 0 2px; justify-content: center; border-top: 1px solid var(--line); padding-top: 8px; width: 44px; }
 .tasks.f2 .tsrow { width: auto; }
-.tasks.f2 .tsrow .tdots { display: none; }
+.tasks.f2 .tsrow .tdots, .tasks.f2 .tsfold { display: none; }
+.tasks.f2 .tside .tsrow > a { padding-left: 6px; }
 .mcols.f2 { grid-template-columns: 76px minmax(0, 1fr); }
 .mcols.f2 .chatmid, .mcols.f2 .chatwhen, .mcols.f2 .chatnew { display: none; }
 .mcols.f2 .mside .chats a { justify-content: center; padding: 10px 6px; }

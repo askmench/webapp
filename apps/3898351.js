@@ -5,10 +5,11 @@
 //   a task given to the member           a post that references @todo and gives them its work (_@ or =@, given.js), by someone else: whoever
 //                                        wrote that line gave it to them (a task written before _@ was how a task
 //                                        is given names them in any way)
-//   a task nobody has taken              a post that references @todo, names no member with _@, is in a workspace the
-//                                        member is one of the people of (they made it, are placed under it, or follow
-//                                        it), was written by someone else, and is neither done nor put away: one line a
-//                                        workspace, with how many wait there (Shervin, 9 December). Taken, it is gone.
+//   a task nobody has taken              a post that references @todo, names no member with _@, is in a team the member is
+//                                        placed in (teams.js) or follows, was written by someone else, and is neither done
+//                                        nor put away: one line a team, with how many wait there (Shervin, 9 December).
+//                                        Taken, it is gone. Whoever is in a team above opens those tasks, and is not told
+//                                        of each: a company's owner would hear of every one of them
 //   a message                            a post limited with ;@ to a chat they are in, by someone else (the newest per chat)
 //   a task of theirs closed              Finished or Cancelled (or whatever @CompletedTasks lists) set by someone else on a task they wrote
 //   a mention                            any other post that references them, by someone else (not a message of a
@@ -23,6 +24,7 @@
 // When the member opens @Notifications, a View User link to it is written (hidden, from them): what came after the newest
 // of those is new. Only posts the member may open are listed, and nobody they muted or blocked, or who blocked them.
 const given = require('../given'), { made } = require('../memory');
+const teams = require('../teams');      // which teams a member is placed in
 module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, messageSql, messageUsers, noise, members = async () => [], ruleFrom = 0 }) => {
   const MARKS = () => [31835, 27984, 43513, ...given.TYPES()];          // Mention, ;@ Includes Any, :@ Includes All, and the two that give a task: _@ Admin User and =@ Given To (given.js)
   const ASSIGN = () => [...MARKS(), 7545, 10573], GIVES = at => `${at}.type IN (${given.TYPES().join(', ')})`, INCLUDE = 4230;      // the references that put a user on a post, and the ones among them that give a task
@@ -55,7 +57,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     // done: the statuses @CompletedTasks (DONE) lists on the ledger; until it lists any, Finished and Cancelled
     const doneList = await born.idOf(q, 'CompletedTasks'), listed = doneList && states.length ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = 4230 AND user_out = ANY($2::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [doneList, states])).map(r => Number(r.user_out)) : [];
     const done = listed.length ? listed : [fin, can].filter(Boolean);
-    const [root] = todo ? await q(`SELECT coalesce($1::bigint, (SELECT min(id) FROM mench.users WHERE lower(handle) = 'workspace')) AS id`, [await born.idOf(q, 'workspace') || null]) : [];
+    const every = (await teams.now()).byId, placed = [...(await teams.of(me)).in.keys()];
     const base = m.args.length;                            // messageSql takes $1..$3; what follows here is numbered after them
     const P = i => '$' + (base + i);
     const isTask = at => `(${P(6)}::bigint IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = ${at} AND t.user_in = ${P(6)} AND t.user_out IS NULL AND t.post_out IS NULL))`;
@@ -86,10 +88,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         WHERE st.type = ANY(${P(14)}::bigint[]) AND st.post_out = st.post_in AND st.user_out IS NULL AND st.creator <> $1 AND st.id > ${P(5)}),
       ${m.sql.replace(/^WITH /, '')},      -- which of those are a message of a chat
       followed AS (SELECT l.id, l.user_out AS by FROM mench.links l WHERE l.type = ${P(4)} AND l.user_in = $1 AND l.user_out IS NOT NULL AND l.user_out <> $1 AND l.post_in IS NULL AND l.post_out IS NULL AND l.id > ${P(5)}),
-      -- the workspaces this member is one of the people of, and in each the newest three hundred tasks: those nobody has taken
-      spaces AS (SELECT w.user_out AS id FROM mench.links w JOIN mench.users u ON u.id = w.user_out
-        WHERE w.type = ${INCLUDE} AND w.user_in = ${P(9)}::bigint AND w.post_in IS NULL AND w.post_out IS NULL
-          AND (u.creator = $1 OR EXISTS (SELECT 1 FROM mench.links wm WHERE wm.type IN (${INCLUDE}, ${FOLLOW}) AND wm.user_in = w.user_out AND wm.user_out = $1 AND wm.post_in IS NULL AND wm.post_out IS NULL))),
+      -- the teams this member is placed in or follows, and in each the newest three hundred tasks: those nobody has taken
+      spaces AS (SELECT unnest(${P(9)}::bigint[]) AS id UNION SELECT wm.user_in FROM mench.links wm WHERE wm.type = ${FOLLOW} AND wm.user_out = $1 AND wm.user_in = ANY(${P(20)}::bigint[]) AND wm.post_in IS NULL AND wm.post_out IS NULL),
       avail AS (SELECT c.id, c.post, p.creator AS by, c.ws FROM spaces s CROSS JOIN LATERAL (
           SELECT l.id, l.post_in AS post, l.user_in AS ws FROM mench.links l WHERE l.user_in = s.id AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY(${P(10)}::bigint[]) ORDER BY l.post_in DESC LIMIT 300) c
         JOIN mench.posts p ON p.id = c.post
@@ -109,9 +109,9 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         UNION ALL SELECT a.id, 'reply', a.by, a.post, a.mine, NULL, NULL, NULL FROM answered a WHERE NOT EXISTS (SELECT 1 FROM msgs WHERE msgs.id = a.post)      -- an answer inside a chat is told as the message it is, once
         UNION ALL SELECT f.id, 'follow', f.by, NULL, NULL, NULL, NULL, NULL FROM followed f
         UNION ALL SELECT cl.id, 'closed', cl.by, cl.post, NULL, NULL, cl.state, NULL FROM closed cl
-        UNION ALL SELECT max(v.id), 'available', (array_agg(v.by ORDER BY v.id DESC))[1], (array_agg(v.post ORDER BY v.id DESC))[1], NULL, NULL, v.ws, count(*) FROM avail v GROUP BY v.ws      -- one line a workspace: its newest, and how many wait there
+        UNION ALL SELECT max(v.id), 'available', (array_agg(v.by ORDER BY v.id DESC))[1], (array_agg(v.post ORDER BY v.id DESC))[1], NULL, NULL, v.ws, count(*) FROM avail v GROUP BY v.ws      -- one line a team: its newest, and how many wait there
       ) x ORDER BY x.id DESC LIMIT ${P(7)}`;
-    return firsts(await q(sql, [...m.args, MARKS(), LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, root && root.id ? root.id : null, ASSIGN(), fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiNotes(), await printId(), spaces]), since);
+    return firsts(await q(sql, [...m.args, MARKS(), LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null, todo ? placed : [], ASSIGN(), fresh || EVER, await members(), states, done, shelf || null, NEXT, await aiNotes(), await printId(), spaces, todo ? [...every.keys()] : []]), since);
   }
   // Each line by the first chain that made it. An edit that puts a line above a name writes that name's link again, under a new
   // number (publish.js keeps the order of a note's references), and a merge writes every link of the one it takes in: both told

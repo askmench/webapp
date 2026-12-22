@@ -71,8 +71,9 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `born.js` finding a user by the handle it was born with. In SQL, `IS('u', …)` finds one (from an index); `BORN('u')` only says the birth of a user already found: compared, it reads every user there is.
 - `refnames.js` names that follow a rename: every text that names a user or a post by its handle or hashtag.
 - `ledgerorder.js` the one order of a list on the ledger, in SQL and in JavaScript.
-- `teams.js` who a member stands with: the teams they are placed in, and the teams above and under those. Who may read a
-  note kept to a team goes by it (`GRANTED` in `server.js`), worked out once for a question.
+- `teams.js` who is in a team, what that opens and who runs it: the one rule. Every screen and every check asks it (`of`,
+  `readers`, `ran`; in SQL, `GRANTED` in `server.js`), and none works it out again. What is changed about a team is
+  `apps/5734145.js`.
 - `given.js` who the work of a note is given to: `=@` (Given To), and `_@` (Admin User) as a task was given until 22 December
   2026. No note names its own writer as its admin.
 - `readers.js` who reads a reply: whoever may read the note it answers, until its writer says otherwise.

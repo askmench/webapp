@@ -10,7 +10,7 @@ class Say extends Error {}
 const LIST = 900, TODO = 901, DUE = 902, ME = { id: 1, handle: 'Shervin' };
 const multi = { id: 50, h: 'MultiElz', t: 'VASUIT @ 5658ELZ', units: 6 };
 const B = (id, state, more = {}) => ({ id, h: 'Res' + id, guest: 'Guest ' + id, code: 'HM' + id, in: '2026-12-20', out: '2026-12-23', status: state === 'cancelled' ? 'canceled' : 'confirmed', channel: 'Airbnb', state, keepers: [10], multi, unit: state === 'assigned' ? { id: 51, h: 'R201', t: 'VASUIT R201-5658ELZ' } : null, ...more });
-function world({ parked = [], also = [], listed = [], tasksHad = {}, states = {}, reread = { read: 0, changed: 0, gone: [] }, holds = true, roles = [{ id: 1, handle: 'Shervin', role: 'admin' }, { id: 7, handle: 'Amir', role: 'member' }] } = {}) {
+function world({ parked = [], also = [], listed = [], tasksHad = {}, states = {}, reread = { read: 0, changed: 0, gone: [] }, holds = true, roles = [{ id: 1, handle: 'Shervin', role: 'admin' }, { id: 7, handle: 'Amir', role: 'member' }], above = null } = {}) {
   const appended = [], made = [], said = [], set = [];
   const q = async (sql, args) => {
     if (/SELECT id, user_out FROM mench.links WHERE user_in = \$1 AND type = \$2/.test(sql)) return listed.map(([id, link]) => ({ id: link, user_out: id }));
@@ -21,12 +21,12 @@ function world({ parked = [], also = [], listed = [], tasksHad = {}, states = {}
   const client = { query: async (sql, args) => { if (/mench.append/.test(sql)) appended.push({ type: args[2], a: args[3], b: args[4] }); return { rows: [] }; }, release: () => {} };
   const pool = { connect: async () => client };
   const portfolio = { parked: async (me, o) => ({ rows: parked, also: new Map(also.map(x => [x.id, x]).concat((o.also || []).filter(id => !also.some(x => x.id === id)).map(id => [id, { id, state: 'gone' }]))) }), keepersOf: async () => [10] };
-  const pms = { projects: async () => [{ ok: true, project: { id: 500, handle: 'SuperhostManagement', name: 'Superhost Management' }, members: roles, connections: [{ id: 10, kin: [] }] }],
-    reread: async () => reread, listingPages: async () => new Map(parked.map(x => [x.id, { url: 'https://app.guesty.com/reservations/g' + x.id + '/summary', pms: 'Guesty' }])) };
+  const teamsApp = { mine: async () => [{ id: 500, handle: 'SuperhostManagement', name: 'Superhost Management', up: above ? 501 : 0, members: roles, connections: [{ id: 10, kin: [] }] }, ...(above ? [{ id: 501, handle: 'Superhost', name: 'Superhost', up: 0, members: above, connections: [] }] : [])] };
+  const pms = { reread: async () => reread, listingPages: async () => new Map(parked.map(x => [x.id, { url: 'https://app.guesty.com/reservations/g' + x.id + '/summary', pms: 'Guesty' }])) };
   const tasks = { one: async (site, me, tag) => ({ hashtag: tag, state: states[tag] || 'Pending' }), create: async (site, me, body) => { made.push(body); return { hashtag: 'Task' + made.length }; },
     comment: async (site, me, body) => { said.push(body); }, setState: async (site, me, body) => { set.push(body); } };
   const born = { idsOf: async () => ({ unassigned: LIST, todo: TODO, duedate: DUE, loops: 903 }), idOf: async () => 0 };
-  const a = make({ q, pool, pub: { Say }, pms, portfolio, tasks, born, admins: new Set([1]), holds: async () => holds });
+  const a = make({ q, pool, pub: { Say }, pms, teamsApp, portfolio, tasks, born, admins: new Set([1]), holds: async () => holds });
   return { a, appended, made, said, set };
 }
 const SITE = { id: 1 };
@@ -94,6 +94,11 @@ t('a project that names no administrator: the site\'s administrators among its m
   const w = world({ parked: [B(101, 'parked')], roles: [{ id: 1, handle: 'Shervin', role: 'member' }, { id: 7, handle: 'Amir', role: 'member' }] });
   await w.a.check(SITE, ME);
   assert.ok(w.made[0].text.split('\n').includes('_@Shervin')); assert.ok(!w.made[0].text.includes('_@Amir'));
+});
+t('a team that names no administrator under one that does: whoever runs the team above it', async () => {
+  const w = world({ parked: [B(101, 'parked')], roles: [{ id: 7, handle: 'Amir', role: 'member' }], above: [{ id: 9, handle: 'Maya', role: 'admin' }, { id: 1, handle: 'Shervin', role: 'member' }] });
+  await w.a.check(SITE, ME);
+  assert.ok(w.made[0].text.split('\n').includes('_@Maya')); assert.ok(!/_@(Amir|Shervin)/.test(w.made[0].text));
 });
 t('a guest\'s name from the PMS names nobody in the task', async () => {
   const w = world({ parked: [B(101, 'parked', { guest: 'Ana @Nadine #vip' })] });

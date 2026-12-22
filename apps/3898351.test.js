@@ -3,6 +3,7 @@
 'use strict';
 const assert = require('assert');
 const make = require('./3898351');
+require('../teams').stub();      // (a ledger with no teams: who is in one is teams.test.js)
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 const me = { id: 1, handle: 'Shervin' }, asked = [];

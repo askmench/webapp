@@ -41,7 +41,7 @@ function closing(x) {
   return ['Cancelled', Sx('SayTheReservationIsNoLongerBroughtInFromItsPMS4h7f', "The reservation is no longer brought in from its PMS.")];
 }
 
-module.exports = ({ q, pool, pub, pms, portfolio, tasks, born, admins = new Set(), holds = async () => true, log = () => {} }) => {
+module.exports = ({ q, pool, pub, pms, teamsApp, portfolio, tasks, born, admins = new Set(), holds = async () => true, log = () => {} }) => {
   const Say = pub.Say;
   async function ids() { const k = await born.idsOf(q, ['Unassigned', 'todo', 'DueDate', 'Loops']); return { list: N(k.unassigned) || 0, todo: N(k.todo) || 0, due: N(k.duedate) || 0, loops: N(k.loops) || 0 }; }
   const handleOf = async id => { const [r] = id ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [id]) : []; return r ? r.handle : ''; };
@@ -63,15 +63,15 @@ module.exports = ({ q, pool, pub, pms, portfolio, tasks, born, admins = new Set(
   }
   // the projects of the member, and who administers each: connection id → [{ project, admins: [{ id, handle }] }]
   async function projectsByConnection(me) {
-    const out = new Map();
-    for (const p of await pms.projects(me)) {
+    const all = await teamsApp.mine(me), out = new Map(), up = t => all.find(x => x.id === t.up);
+    for (const p of all) {
       if (!p.connections.length) continue;
-      // its administrators: the members it makes administrators (and its maker); a project that names none is run by the
+      // its administrators, or those of the nearest team above it that names some; a team that names none is run by the
       // site's administrators among its members; failing those, by whoever runs the check
-      let heads = (p.members || []).filter(m => m.role === 'admin' || m.role === 'maker');
-      if (!heads.length) heads = (p.members || []).filter(m => admins.has(N(m.id)));
+      let heads = []; for (let t = p; t && !heads.length; t = t.closed ? null : up(t)) heads = t.members.filter(m => m.role === 'admin');
+      if (!heads.length) heads = p.members.filter(m => admins.has(N(m.id)));
       if (!heads.length) heads = [{ id: me.id, handle: me.handle }];
-      const x = { project: { id: N(p.project.id), handle: p.project.handle, name: p.project.name }, admins: heads.map(m => ({ id: N(m.id), handle: m.handle })) };
+      const x = { project: { id: p.id, handle: p.handle, name: p.name }, admins: heads.map(m => ({ id: N(m.id), handle: m.handle })) };
       for (const c of p.connections) for (const id of [c.id, ...(c.kin || [])].map(N)) { if (!out.has(id)) out.set(id, []); if (!out.get(id).some(y => y.project.id === x.project.id)) out.get(id).push(x); }
     }
     return out;

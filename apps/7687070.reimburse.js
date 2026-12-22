@@ -11,7 +11,8 @@
    which is already set ... Later on, it's going to show up in the payroll for them to be reimbursed as an expense, so it
    should all be tied together."
 
-   Who: a member signed in on the site, for a project they belong to whose currency is set (Projects, @ProjectCurrency).
+   Who: a member signed in on the site, for a team they are placed in whose currency is set (Teams, @ProjectCurrency): the
+   teams whose payroll pays them.
    The team is the project; its currency is the expense's.
    What they choose: the project (where they belong to more than one with a currency), a listing Genie is on for among
    those its connections brought in (found by its nickname, title or address), the amount, a title, and a photo of the
@@ -23,9 +24,10 @@
        @<the listing>
        @<the receipt's file>
        ;@<the project>
-   limited to the project, as every post of a payroll is. Payroll (apps/7687070.js) pays it back to them in the period it
+   limited to the project, as every post of a payroll is, and read by who runs it and by whoever wrote it. Payroll (apps/7687070.js) pays it back to them in the period it
    was written in, beside the reimbursements whoever runs the project adds there. */
 const Sx = require('../say');
+const teams = require('../teams');                    // who ran a team when something was written for it
 
 const N = Number;
 const MOST = 100000;          // the largest expense, as Payroll's own
@@ -34,37 +36,33 @@ const MOST = 100000;          // the largest expense, as Payroll's own
 const inert = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
 
 // `codeOf`, `amountOf`: Payroll's own (apps/7687070.js), handed in, since that file requires this one
-module.exports = ({ q, pool, pub, pms, portfolio, idsOf, present, codeOf, amountOf, photoKind = 4260, log = () => {} }) => {
+module.exports = ({ q, pool, pub, teamsApp, portfolio, idsOf, present, codeOf, amountOf, photoKind = 4260, log = () => {} }) => {
   const Say = pub.Say;
   const handleOf = async id => { const [r] = id ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [id]) : []; return r ? r.handle : ''; };
   async function ids() { const k = await idsOf(q, ['PayrollExpense']); return { expense: N(k.payrollexpense) || 0 }; }
 
-  // the projects a member belongs to whose currency is set: the ones an expense can be for
+  // the teams a member is placed in whose currency is set: the ones an expense can be for
   async function projectsOf(me) {
-    const out = [];
-    out.currencies = await pms.currencies();      // the currencies the ledger lists (Projects' choices), by handle
-    for (const p of await pms.projects(me)) {
-      if (!p.currency) continue;
-      out.push({ id: N(p.project.id), handle: p.project.handle, name: p.project.name, cover: p.project.cover,
-        currency: { handle: p.currency.handle, name: p.currency.name, code: codeOf(p.currency) },
-        conns: [...new Set(p.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))] });
-    }
+    const out = (await teamsApp.mine(me)).filter(t => t.role && t.currency).map(t => ({ id: t.id, handle: t.handle, name: t.name, cover: t.cover,
+      currency: { handle: t.currency.handle, name: t.currency.name, code: codeOf(t.currency) }, conns: [...new Set(t.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))] }));
+    out.currencies = new Set((await teamsApp.choices()).currencies.map(c => String(c.handle).toLowerCase()));      // the currencies the ledger lists (Teams' choices), by handle
     return out;
   }
 
   // The member's reimbursements in a project, newest first: every post of theirs that references @PayrollExpense and the
-  // project (those they added), and every one whoever runs it (`by`) added for them to one of its payrolls (`periods`, the
+  // project (those they added), and every one whoever ran it then added for them to one of its payrolls (`periods`, the
   // ids of their posts): a reply to it that references @PayrollExpense and them
-  async function mine(me, k, currencies = new Set(), { project = 0, by = [], periods = [] } = {}) {
+  async function mine(me, k, currencies = new Set(), { project = 0, periods = [] } = {}) {
     if (!k.expense) return [];
-    const rows = await q(`SELECT p.id, p.hashtag, p.creator, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
+    const by = project ? await teams.ran(project) : () => false;
+    const rows = (await q(`SELECT p.id, p.version, p.hashtag, p.creator, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
         (SELECT json_agg(json_build_object('u', l.user_in, 'v', l.value, 't', l.type)) FROM mench.links l WHERE l.post_in = p.id AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL) AS refs
       FROM mench.posts p WHERE p.body IS NOT NULL
         AND EXISTS (SELECT 1 FROM mench.links e WHERE e.post_in = p.id AND e.user_in = $2 AND e.user_out IS NULL AND e.post_out IS NULL)
         AND ((p.creator = $1 AND ($3::bigint = 0 OR EXISTS (SELECT 1 FROM mench.links j WHERE j.post_in = p.id AND j.user_in = $3 AND j.user_out IS NULL AND j.post_out IS NULL)))
-          OR (p.creator = ANY($4::bigint[]) AND EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = p.id AND w.user_in = $1 AND w.user_out IS NULL AND w.post_out IS NULL)
-            AND EXISTS (SELECT 1 FROM mench.links r WHERE r.post_in = p.id AND r.post_out = ANY($5::bigint[]) AND r.type = 31834)))
-      ORDER BY p.id DESC LIMIT 80`, [me.id, k.expense, project, by.map(N), periods.map(N)]);
+          OR (p.creator <> $1 AND EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = p.id AND w.user_in = $1 AND w.user_out IS NULL AND w.post_out IS NULL)
+            AND EXISTS (SELECT 1 FROM mench.links r WHERE r.post_in = p.id AND r.post_out = ANY($4::bigint[]) AND r.type = 31834)))
+      ORDER BY p.id DESC LIMIT 80`, [me.id, k.expense, project, periods.map(N)])).filter(r => N(r.creator) === me.id || by(r.creator, r.version));
     if (!rows.length) return [];
     const cards = new Map((await present(rows)).map(c => [N(c.id), c]));
     const named = new Map((await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`,

@@ -27,6 +27,7 @@
 const Sx = require('./say');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const born = require('./born');
+const teams = require('./teams');                      // which sources are teams
 const M = require('./apps/3900164.pmsmodel');
 const RT = require('./apps/3900252.ratings');
 const BILL = require('./apps/5733853.billing');                          // what a stay earns, for Genie Billing                             // the windows, the score filter and the patterns of Ratings
@@ -129,7 +130,7 @@ function genieTold({ lf = null, lo = {}, bf = null, bo = {}, guest = '', address
   return { stay, place };
 }
 
-module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(), Say, Refuse, tasks = null, licensing = null, listingPages = null, log = () => {} }) => {
+module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, tasks = null, newTeam = null, licensing = null, listingPages = null, log = () => {} }) => {
   const stores = new Map();                                  // by the connections read: what they brought in, opened
 
   /* ---------- who reads what ---------- */
@@ -1304,8 +1305,8 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
      project's), as Genie's switch. A channel that counts is expected on every property that qualifies: one missing from
      it counts against the score. (From 10:37 pm to 11:05 pm a channel counted only once ticked, @ChannelActivated, retired.) */
   async function chanIds() {
-    const got = await born.idsOf(q, ['ChannelDeactivated', 'ChannelNotApplicable', 'ChannelApplicable', 'ChannelAccepts', 'ChannelTask', 'ChannelTaskProjects', 'CompletedTasks', 'todo', 'workspace', 'ChannelLiveRating', 'ChannelPageGone', 'ChannelPage', 'ChannelsWithoutPages', 'ChannelsWithoutReset']).catch(() => ({}));
-    return { live: N(got.channelliverating), gone: N(got.channelpagegone), page: N(got.channelpage), nopage: N(got.channelswithoutpages), noreset: N(got.channelswithoutreset), off: N(got.channeldeactivated), na: N(got.channelnotapplicable), yes: N(got.channelapplicable), takes: N(got.channelaccepts), task: N(got.channeltask), projects: N(got.channeltaskprojects), done: N(got.completedtasks), todo: N(got.todo), workspace: N(got.workspace) };
+    const got = await born.idsOf(q, ['ChannelDeactivated', 'ChannelNotApplicable', 'ChannelApplicable', 'ChannelAccepts', 'ChannelTask', 'ChannelTaskProjects', 'CompletedTasks', 'todo', 'ChannelLiveRating', 'ChannelPageGone', 'ChannelPage', 'ChannelsWithoutPages', 'ChannelsWithoutReset']).catch(() => ({}));
+    return { live: N(got.channelliverating), gone: N(got.channelpagegone), page: N(got.channelpage), nopage: N(got.channelswithoutpages), noreset: N(got.channelswithoutreset), off: N(got.channeldeactivated), na: N(got.channelnotapplicable), yes: N(got.channelapplicable), takes: N(got.channelaccepts), task: N(got.channeltask), projects: N(got.channeltaskprojects), done: N(got.completedtasks), todo: N(got.todo) };
   }
   async function planOf(st, r, me, props, units) {
     // Channels is set for a project (a channel ticked off there is off for its listings). With no project in use any more
@@ -1757,7 +1758,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const inert = t => String(t || '').replace(/[\r\n]+/g, ' ').replace(/([@#])/g, '$1⁠').trim().slice(0, 120);      // a name from a PMS names nobody and makes no post
   async function chanTasksMake(site, me, plan, props, units, body) {
     const K = plan.K;
-    if (!tasks || !K.task || !K.projects || !K.todo || !K.workspace) throw new Say(Sx('SayTasksAreNotSetUpForChannelsOnThisLedgerYet8uj1', "Tasks are not set up for Channels on this ledger yet"));
+    if (!tasks || !newTeam || !K.task || !K.projects || !K.todo) throw new Say(Sx('SayTasksAreNotSetUpForChannelsOnThisLedgerYet8uj1', "Tasks are not set up for Channels on this ledger yet"));
     const list = Array.isArray(body.cells) ? body.cells : [];
     if (!list.length) throw new Say(Sx('SayPickTheCellsToMakeTasksOfFirst', "Pick the cells to make tasks of first"));
     if (list.length > MOST_TASKS) throw new Say(Sx('SayThatIsMoreTasksThanOneGoMakesAtMost505i', "That is more tasks than one go makes: {} at most", MOST_TASKS));
@@ -1773,9 +1774,8 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       todo.push({ o, cid, name, need });
     }
     if (!todo.length) return { ok: true, made: 0, had, fine };
-    // the member's Channels project in Tasks: theirs, listed under @ChannelTaskProjects and still under @workspace; made the first time
-    const [mine] = await q(`SELECT u.id, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND ${LIVE('l')}
-        AND EXISTS (SELECT 1 FROM mench.links w WHERE w.user_in = $4 AND w.user_out = u.id AND w.type = $3 AND ${LIVE('w')}) ORDER BY l.id LIMIT 1`, [K.projects, me.id, INCLUDE, K.workspace]);
+    // the member's Channels team: theirs, listed under @ChannelTaskProjects and still a team; made the first time
+    const every = (await teams.now()).byId, [mine] = await q(`SELECT u.id, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND ${LIVE('l')} AND u.id = ANY($4::bigint[]) ORDER BY l.id LIMIT 1`, [K.projects, me.id, INCLUDE, [...every.keys()]]);
     const [who] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [me.id]);
     if (!who) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     let ws = mine ? mine.handle : '';
@@ -1784,7 +1784,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       let want = 'ChannelTasks';
       if (await taken(want)) want = ('ChannelTasks' + String(who.handle).replace(/[^A-Za-z0-9]/g, '')).slice(0, 55);
       if (await taken(want)) want = '';
-      const made = await tasks.newWorkspace(site, me, { name: Sx('SayChannels', "Channels"), handle: want, cover: 'far fa-tower-broadcast', bio: Sx('SayTasksFromTheChannelsAppEachAListingThatNeeds4rab', "Tasks from the Channels app: each a listing that needs attention on a channel, given to whoever made it.") });
+      const made = await newTeam(site, me, { name: Sx('SayChannels', "Channels"), handle: want, cover: 'far fa-tower-broadcast', bio: Sx('SayTasksFromTheChannelsAppEachAListingThatNeeds4rab', "Tasks from the Channels app: each a listing that needs attention on a channel, given to whoever made it.") });
       ws = made.handle;
       const [u] = await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [ws]);
       if (u) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, INCLUDE, K.projects, N(u.id)]);

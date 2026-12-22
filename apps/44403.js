@@ -14,7 +14,7 @@
    The page writes it as a word: 'me', '@Team' (kept to it), '+@Team' (public, for it), '' (Public).
 
    What Mench is, in full: https://mench.com/about */
-const { STANDS_WITH } = require('../teams');
+const teams = require('../teams');                          // which teams a member opens
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 
 const KEPT = 'NewNoteWho', FOR = 'NewNoteForTeam', N = Number;
@@ -38,8 +38,8 @@ module.exports = ({ q, pool, idsOf, isAdmin, VOID, Say, Refuse }) => {
     let type = 0, node = 0;
     if (to === 'me') { type = k.kept; node = N(me.id); }
     else if (team) {
-      const [u] = await q(`SELECT u.id FROM mench.users u WHERE lower(u.handle) = lower($1) AND ($3 OR u.id IN ${STANDS_WITH('$2')})`, [team[2], me.id, !!isAdmin(me)]);
-      if (!u) throw new Say(Sx('SayIsNotOneOfYourTeams0nbz', "@{} is not one of your teams", team[2]));
+      const u = teams.find(await teams.now(), team[2]);
+      if (!u || !(isAdmin(me) || (await teams.of(me)).opens.has(u.id))) throw new Say(Sx('SayIsNotOneOfYourTeams0nbz', "@{} is not one of your teams", team[2]));
       type = team[1] ? k.forTeam : k.kept; node = N(u.id);
     } else if (to && to !== 'public') throw new Say(Sx('SayChooseEveryoneYourselfOrOneOfYourTeams9hhf', "Choose everyone, yourself or one of your teams"));
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;

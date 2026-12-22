@@ -114,12 +114,12 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
   }
 
   // every item of context a member has, of every kind, each with where it came from: [{ kind, id, hashtag, text, title, from, by, creator }]
-  // (`projects`: the projects the member belongs to. In an answer a project's context is told for a post that names the
-  // project; here every project of theirs is listed, since the page is about no one post)
+  // (`projects`: the teams the member opens, and those above them. In an answer a team's context is told for a post that names
+  // the team or one under it; here every one of them is listed, since the page is about no one post)
   async function itemsOf(site, me, projects = []) {
     const K = await brief.kinds(), handles = Object.values(K).map(k => k.handle), out = [];
     for (const [kind, k] of Object.entries(K)) {
-      const rows = await brief.postsOf(me, k, { site, workspaces: [], projects }, 300), lim = await brief.limitsOf(rows.map(r => r.id));
+      const rows = await brief.postsOf(me, k, { site, projects }, 300), lim = await brief.limitsOf(rows.map(r => r.id));
       for (const x of await brief.read(me, rows, handles, lim)) out.push({ ...x, kind, kindUser: k, limits: lim.get(x.id) || '' });
     }
     return out;
@@ -175,7 +175,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
     const chats = threads ? (await threads.list(me).catch(() => [])).map(c => { const t = c.memory ? told.by.get(N(c.memory.id)) : null, { id, ...memory } = c.memory || {};
       return { ...c, memory: c.memory ? { ...memory, tokens: tokensOf(memory.chars), told: t ? t.told : 0, cost: t && t.priced ? Math.round(t.cost * 1e6) / 1e6 : null, last: t ? t.last : null } : null }; }) : [];
     const thread = threads ? { feature: await named(at[BORN.thread]), on: await threads.on(me).catch(() => false), chats } : null;
-    return { ok: true, app: hub, costs: await named(at[BORN.costs]), projects: projects.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, runs: !!p.runs })), thread, days: DAYS, since: told.sinceAt || null, charsAToken: CHARS_A_TOKEN, kinds, rows,
+    return { ok: true, app: hub, costs: await named(at[BORN.costs]), projects: projects.filter(p => p.opens !== false).map(p => ({ handle: p.handle, name: p.name, cover: p.cover, runs: !!p.runs })), thread, days: DAYS, since: told.sinceAt || null, charsAToken: CHARS_A_TOKEN, kinds, rows,
       totals: { items: rows.length, on: live.length, tokens: live.reduce((t, r) => t + r.tokens, 0), told: rows.reduce((t, r) => t + r.told, 0), toldTokens: rows.reduce((t, r) => t + r.toldTokens, 0),
         cost: rows.some(r => r.cost !== null) ? Math.round(rows.reduce((t, r) => t + (r.cost || 0), 0) * 1e6) / 1e6 : null, flagged: rows.filter(r => r.flags.length).length } };
   }
@@ -277,7 +277,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, ANY = 27
   }
   // how many items a member's AIs are told today: the number beside the app in the menu
   async function count(me) { if (!me) return 0; const off = await brief.offFor(me), K = await brief.kinds(), projects = await brief.projects(me).catch(() => []); let n = 0;
-    for (const k of Object.values(K)) n += (await brief.postsOf(me, k, { site: null, workspaces: [], projects }, 300)).filter(r => !(off.has(r.id) && brief.SWITCHED.has(r.from))).length;
+    for (const k of Object.values(K)) n += (await brief.postsOf(me, k, { site: null, projects }, 300)).filter(r => !(off.has(r.id) && brief.SWITCHED.has(r.from))).length;
     return n; }
   // Thread Memory: one conversation as its member keeps it, found by the hashtag of any post in it; and their own words or pins for it
   async function thread(me, tag) {

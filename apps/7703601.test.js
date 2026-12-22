@@ -61,9 +61,10 @@ const LIST = [{ h: 'Room201', t: 'VASUIT R201-5658ELZ', address: '5658 Elizabeth
 function app({ list = { rows: LIST, checkouts: true }, steps = shaped() } = {}) {
   const wrote = [];
   const pub = { Say, POST: 12273, publish: async (pool, q, o) => { wrote.push(o); return { hashtag: 'Order1' }; } };
-  const pms = { projects: async () => [{ ok: true, project: { id: 502, handle: 'MENCH', name: 'MENCH' }, connections: [{ id: 20 }] }, { ok: true, project: { id: 500, handle: 'SuperhostManagement', name: 'Superhost Management' }, runs: true, connections: [{ id: 10, kin: [11] }] },
-    { ok: true, project: { id: 501, handle: 'Empty', name: 'Empty' }, connections: [] }] };
-  const a = make({ q: async () => [], pool: {}, pub, pms, portfolio: { genieChoices: async (me, conns) => conns.includes(10) ? list : { rows: [] } }, born: {}, present: async r => r, marksOf: async () => new Map(), CARD: '', readForm: async () => ({ steps }) });
+  // (their teams, in one reading: apps/5734145.js, mine)
+  const teamsApp = { mine: async () => [{ id: 502, handle: 'MENCH', name: 'MENCH', connections: [{ id: 20 }] }, { id: 500, handle: 'SuperhostManagement', name: 'Superhost Management', runs: true, connections: [{ id: 10, kin: [11] }] }, { id: 501, handle: 'Empty', name: 'Empty', connections: [] }] };
+  require('../teams').stub();
+  const a = make({ q: async () => [], pool: {}, pub, teamsApp, portfolio: { genieChoices: async (me, conns) => conns.includes(10) ? list : { rows: [] } }, born: {}, present: async r => r, marksOf: async () => new Map(), CARD: '', readForm: async () => ({ steps }) });
   return { a, wrote };
 }
 const good = { project: 'SuperhostManagement', listing: 'Room201', delivery: 'SupplyOrderToday', items: { SupplyPaperTowels: 2, SupplyPillows: '1', SupplyShampoo: 0 }, custom: '' };
@@ -74,7 +75,7 @@ t('an order is one post, as the member: the property, the delivery with its day,
   const { a, wrote } = app(), r = await a.add('site', ME, good);
   assert.deepStrictEqual(r, { ok: true, hashtag: 'Order1', day: today, checkout: false, items: 2, custom: false });
   assert.strictEqual(wrote[0].me.id, 77);
-  assert.strictEqual(wrote[0].text, 'Supply order for VASUIT R201-5658ELZ\n\n@Room201\n#SupplyOrderToday ' + today + '\n#SupplyPaperTowels 2\n#SupplyPillows 1\n;@SuperhostManagement');
+  assert.strictEqual(wrote[0].text, 'Supply order for VASUIT R201-5658ELZ\n\n@Room201\n#SupplyOrderToday ' + today + '\n#SupplyPaperTowels 2\n#SupplyPillows 1\n@OnlyThisTeam\n;@SuperhostManagement');
 });
 t('upon the next checkout: the day its next guest checks out', async () => {
   const { a, wrote } = app(), r = await a.add('site', ME, { ...good, delivery: 'supplyordernextcheckout' });
@@ -86,7 +87,7 @@ t('upon the next checkout: the day its next guest checks out', async () => {
 t('the custom order, written in, names nobody and leads to its step', async () => {
   const { a, wrote } = app();
   await a.add('site', ME, { ...good, items: {}, custom: '2 x bleach\n\n1 mop for @Nadine #now', listing: 'Studio' });
-  assert.strictEqual(wrote[0].text, 'Supply order for Cambie #​3 Studio\n2 x bleach\n1 mop for @​Nadine #​now\n\n@Studio\n#SupplyOrderToday ' + today + '\n#SupplyOrderCustom\n;@SuperhostManagement');
+  assert.strictEqual(wrote[0].text, 'Supply order for Cambie #​3 Studio\n2 x bleach\n1 mop for @​Nadine #​now\n\n@Studio\n#SupplyOrderToday ' + today + '\n#SupplyOrderCustom\n@OnlyThisTeam\n;@SuperhostManagement');
   assert.strictEqual(inert('#3'), '#​3');
 });
 t('what is needed: a project of theirs, a Genie property, a delivery the form offers, and something to order', async () => {

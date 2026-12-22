@@ -23,6 +23,7 @@
 const { made } = require('./memory');
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const teams = require('./teams');                      // who opens a team, and which teams are above one
 const { BORN, idsOf } = require('./born');                      // users this file knows by name are found by the handles they were born with
 const arenaRules = require('./apps/7694832');      // Model Arena: what a model is told when a post asks for a review or a consensus
 // What a model is told stands in no file: each instruction is a skill on the ledger, read from memory by the hashtag it was
@@ -664,7 +665,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   const { Say } = pub;
   class Refuse extends Say {}
   // what an AI is told beyond the post it answers: its member's instructions, skills, memory and knowledge, each a post (brief.js)
-  const brief = require('./brief')({ q, pub, idsOf, LIMITS, openBody, admins, log, projects: async me => (pms && pms.projectsOf ? pms.projectsOf(me) : []), agents: me => agents.mine(me), named: o => usersContext(o), connections: o => connectionsLine(o) });
+  const brief = require('./brief')({ q, pub, idsOf, LIMITS, openBody, admins, log, projects: me => teams.told(me), agents: me => agents.mine(me), named: o => usersContext(o), connections: o => connectionsLine(o) });
   // AI Features (apps/3895805.js; Shervin, 15 December 2026): what a member's connected AI does for them by itself, each a
   // user under @AIFeatures and a hidden type of link from the member to whoever does it for them, or to @AIFeatureOff
   // Context Hub (apps/7694814.js): what an answer was told is noted at each of those posts, and a member switches a post of context off
@@ -698,7 +699,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // Guardrails (guard.js; Shervin, 10 December): what a member set in their @AIGuardrails profile, and the masks of one
   // answer. Read before anything is sent for them. Where it cannot be read nothing is sent: a rule is not skipped.
   const guard = guardRules({ q, idsOf, PLACED, log });
-  const guardOf = async (me, spaces = []) => { const set = await guard.of(me, spaces.map(w => w.id)); return { set, mask: guardRules.masker({ kinds: set.kinds, words: set.words }), field: k => (set.users[k] || {}).name || '', born: k => guardRules.BORN[k] }; };
+  // (a team keeps to what the teams above it set, as with their instructions: brief.js)
+  const guardOf = async (me, spaces = []) => { const set = await guard.of(me, [...new Set(spaces.flatMap(w => [w.id, ...teams.above(teams.held(), w.id)]))]); return { set, mask: guardRules.masker({ kinds: set.kinds, words: set.words }), field: k => (set.users[k] || {}).name || '', born: k => guardRules.BORN[k] }; };
   // a link of the hidden type @FailedAnswer: the member at the post an app was asked and did not answer, or a rule stopped
   const failedAt = async (site, me, postId, appId, model, kind) => { try { const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed];
     if (type) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, postId, appId, ((String(model || '').replace(/\s+/g, '') || '-') + ' ' + kind).slice(0, 200)]); } catch (e) { log('[ai] what stopped an answer to post ' + postId + ' was not noted: ' + String(e && e.message).slice(0, 120)); } };
@@ -861,22 +863,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return c ? { key: c.key, model: c.model, conn: c.id, handle: c.handle, name: c.name } : null;
   }
   /* ---------- shared keys, and who an answer is billed to (Shervin, 10 December) ----------
-     A member shares a connection of theirs with a workspace by placing the workspace under the connection: a link only
-     the connection's own maker writes, so nobody shares a key that is not theirs. A post that names that workspace,
-     written by one of its people (its maker, or a member placed under it), is then answered with the shared key where
-     its writer asks for that app or for @Auto. The key never leaves the server and is never shown, to the people of the
-     workspace least of all. The answer says who asked, whose key paid, and who it is billed to, on its own post: the cost
-     counts against the budgets of the member whose key it is, and of the workspace. */
-  // the workspaces a post names of which this member is one of the people: [{ id, handle, name, maker }]
-  async function spacesFor(me, postId) {
-    const ws = (await idsOf(q, ['workspace'])).workspace; if (!me || !ws) return [];
-    return (await q(`SELECT DISTINCT w.id, w.handle, w.name, w.creator FROM mench.links m JOIN mench.users w ON w.id = m.user_in
-        JOIN mench.links wl ON wl.user_in = $2 AND wl.user_out = w.id AND wl.type = $3 AND wl.post_in IS NULL AND wl.post_out IS NULL
-      WHERE m.post_in = $1 AND m.user_out IS NULL AND m.post_out IS NULL
-        AND (w.creator = $4 OR EXISTS (SELECT 1 FROM mench.links mm WHERE mm.user_in = w.id AND mm.user_out = $4 AND mm.type = $3 AND mm.post_in IS NULL AND mm.post_out IS NULL)) ORDER BY w.id LIMIT 4`, [postId, ws, INCLUDE, me.id]))
-      .map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, maker: N(r.creator) }));
-  }
-  // the connections shared with those workspaces: app id → { key, model, conn, handle, name, shared: { owner: { id, handle }, workspace: { id, handle, name } } }.
+     A member shares a connection of theirs with a team by placing the team under the connection: a link only the
+     connection's own maker writes, so nobody shares a key that is not theirs. A post that names that team, written by
+     somebody who opens it (teams.js: placed in it, or in a team above it), is then answered with the shared key where its
+     writer asks for that app or for @Auto. The key never leaves the server and is never shown, to the people of the team
+     least of all. The answer says who asked, whose key paid, and who it is billed to, on its own post: the cost counts
+     against the budgets of the member whose key it is, and of the team. */
+  // the teams among these sources that this member opens, four at the most: [{ id, handle, name }]
+  const spacesAmong = async (me, ids) => { const p = await teams.now(), { opens } = await teams.of(me); return [...new Set(ids.map(N))].filter(id => opens.has(id)).sort((a, b) => a - b).slice(0, 4).map(id => p.byId.get(id)).map(t => ({ id: t.id, handle: t.handle, name: t.name })); };
+  // those a post names
+  const spacesFor = async (me, postId) => (me ? spacesAmong(me, (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL`, [postId])).map(r => r.user_in)) : []);
+  // the connections shared with those teams: app id → { key, model, conn, handle, name, shared: { owner: { id, handle }, workspace: { id, handle, name } } }.
   // The member's own shared connection comes first, then the oldest share.
   async function sharedFor(me, spaces) {
     const out = new Map(), a = await at(), all = (await apps()).filter(x => x.service);
@@ -892,33 +889,28 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       out.set(N(r.app), { key: String(r.key), model: String(r.model || ''), conn: N(r.id), handle: r.handle, name: r.name || r.handle, app: N(r.app), id: N(r.id), shared: { owner: { id: N(r.creator), handle: r.oh }, workspace: { id: w.id, handle: w.handle, name: w.name } } }); }
     return out;
   }
-  // the workspaces a member may share a connection with (those they made, and those they are a member of), each with whether this connection is shared with it
+  // the teams a member may share a connection with (those they open), each with whether this connection is shared with it
   async function shares(me, name) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const app = await appFor(name), h = app.service ? await held(q, me, app.id) : null, ws = (await idsOf(q, ['workspace'])).workspace;
-    if (!h || !ws) return { ok: true, connected: !!h, workspaces: [] };
-    const rows = await q(`SELECT w.id, w.handle, w.name, coalesce(w.cover, '') AS cover, (w.creator = $2) AS mine,
-        EXISTS (SELECT 1 FROM mench.links s WHERE s.user_in = $4 AND s.user_out = w.id AND s.type = $3 AND s.creator = $2 AND s.post_in IS NULL AND s.post_out IS NULL) AS shared
-      FROM mench.links wl JOIN mench.users w ON w.id = wl.user_out
-      WHERE wl.user_in = $1 AND wl.type = $3 AND wl.post_in IS NULL AND wl.post_out IS NULL
-        AND (w.creator = $2 OR EXISTS (SELECT 1 FROM mench.links mm WHERE mm.user_in = w.id AND mm.user_out = $2 AND mm.type = $3 AND mm.post_in IS NULL AND mm.post_out IS NULL)) ORDER BY w.name, w.id LIMIT 200`, [ws, me.id, INCLUDE, h.conn]);
-    return { ok: true, connected: true, connection: { handle: h.handle, name: h.name }, workspaces: rows.map(r => ({ handle: r.handle, name: r.name || r.handle, cover: r.cover, mine: !!r.mine, shared: !!r.shared })) };
+    const app = await appFor(name), h = app.service ? await held(q, me, app.id) : null, p = await teams.now(), list = [...(await teams.of(me)).opens].map(id => p.byId.get(id)).filter(t => !t.archived);
+    if (!h || !list.length) return { ok: true, connected: !!h, workspaces: [] };
+    const on = new Set((await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND user_out = ANY($2::bigint[]) AND type = $3 AND creator = $4 AND post_in IS NULL AND post_out IS NULL`, [h.conn, list.map(t => t.id), INCLUDE, me.id])).map(r => N(r.user_out)));
+    return { ok: true, connected: true, connection: { handle: h.handle, name: h.name }, workspaces: list.sort((a, b) => a.name.localeCompare(b.name)).map(t => ({ handle: t.handle, name: t.name, cover: t.cover, shared: on.has(t.id) })) };
   }
-  // share a connection with a workspace, or stop: { app, workspace, on }
+  // share a connection with a team, or stop: { app, workspace, on }
   async function share(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (me.viaKey) throw new Refuse(Sx('SayAKeyIsSharedByItsMemberSignedInOnTheSite3wg9', "A key is shared by its member, signed in on the site"));
-    const app = await appFor(body.app), h = app.service ? await held(q, me, app.id) : null, ws = (await idsOf(q, ['workspace'])).workspace;
+    const app = await appFor(body.app), h = app.service ? await held(q, me, app.id) : null;
     if (!h) throw new Say(Sx('SayConnectWithYourOwnKeyFirst1k31', "Connect @{} with your own key first", app.handle));
-    const [w] = ws ? await q(`SELECT w.id, w.handle, w.name FROM mench.users w JOIN mench.links wl ON wl.user_in = $1 AND wl.user_out = w.id AND wl.type = $3 AND wl.post_in IS NULL AND wl.post_out IS NULL
-      WHERE lower(w.handle) = lower($4) AND (w.creator = $2 OR EXISTS (SELECT 1 FROM mench.links mm WHERE mm.user_in = w.id AND mm.user_out = $2 AND mm.type = $3 AND mm.post_in IS NULL AND mm.post_out IS NULL))`, [ws, me.id, INCLUDE, String(body.workspace || '').replace(/^@/, '').slice(0, 60)]) : [];
-    if (!w) throw new Say(Sx('SayShareAKeyWithATeamYouMadeOrOneYouAreAMemberO4ei4', "Share a key with a team you made, or one you are a member of"));
+    const w = teams.find(await teams.now(), body.workspace), mine = w && (await teams.of(me)).opens.has(w.id);
+    if (!mine) throw new Say(Sx('SayShareAKeyWithATeamYouAreIn', "Share a key with a team you are in"));
     const on = body.on !== false;
     return write(async run => {
       const has = await run(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND creator = $4 AND post_in IS NULL AND post_out IS NULL`, [h.conn, w.id, INCLUDE, me.id]);
       if (on && !has.length) await add(run, site, me.id, INCLUDE, { user_in: h.conn, user_out: N(w.id) });
       if (!on) for (const l of has) await add(run, site, me.id, VOID, { voids: N(l.id) });
-      log('[ai] member ' + me.id + (on ? ' shares' : ' no longer shares') + ' their connection to @' + app.handle + ' with the workspace @' + w.handle);
+      log('[ai] member ' + me.id + (on ? ' shares' : ' no longer shares') + ' their connection to @' + app.handle + ' with the team @' + w.handle);
       return { ok: true, on, workspace: w.handle };
     });
   }
@@ -1554,7 +1546,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const limits = await q(`SELECT l.type, l.value, u.handle, b.hashtag FROM mench.links l LEFT JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.posts b ON b.id = l.post_out
       WHERE l.post_in = $1 AND l.type = ANY($2) ORDER BY l.id`, [postId, LIMITS]);
     const keep = limits.map(l => { const mark = m.mark(N(l.type)), name = l.handle || l.hashtag; return mark && name && mark.endsWith(l.handle ? '@' : '#') ? mark + name + (l.value ? ' ' + String(l.value).replace(/\s+/g, ' ').slice(0, 400) : '') : null; });
-    return keep.includes(null) || (keep.length && !m.mark(GRANT)) ? null : keep;
+    if (keep.includes(null) || (keep.length && !m.mark(GRANT))) return null;
+    const stop = keep.length ? await teams.stops(q, postId) : ''; if (stop) keep.push(stop);      // a task of a team answered: the answer goes no further than the task
+    return keep;
   }
   // The note as it stands when an answer to it is written, which can be minutes after it was asked (22 December 2026). Its
   // limits: one limited meanwhile was answered in the open, since they were read before the model was asked. And its hashtag:
@@ -3955,11 +3949,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       if (!ag && !want.size && commands.alone(all, d.mentions)) { const others = [...d.mentions, ...replied].filter(id => !all.some(a => a.id === id));
         const theirs = (await writersOf(others, all).catch(() => [])).length > 0 || (agentsOut ? (await agentsOut.agentsAmong(me, others).catch(() => [])).length > 0 : false), dv = theirs ? null : await features.defaultOf(me).catch(() => null);
         if (dv) add(dv.app.id, dv.model || LATEST, 'default'); } }
-    // a key shared with a workspace the draft names stands in for its writer's own, for the apps it covers
-    const wsId = (await idsOf(q, ['workspace'])).workspace;
-    const spaces = wsId && d.users.length ? (await q(`SELECT DISTINCT w.id, w.handle, w.name, w.creator FROM mench.users w JOIN mench.links wl ON wl.user_in = $2 AND wl.user_out = w.id AND wl.type = $3 AND wl.post_in IS NULL AND wl.post_out IS NULL
-      WHERE w.id = ANY($1::bigint[]) AND (w.creator = $4 OR EXISTS (SELECT 1 FROM mench.links mm WHERE mm.user_in = w.id AND mm.user_out = $4 AND mm.type = $3 AND mm.post_in IS NULL AND mm.post_out IS NULL)) ORDER BY w.id LIMIT 4`, [d.users, wsId, INCLUDE, me.id]))
-      .map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, maker: N(r.creator) })) : [];
+    // a key shared with a team the draft names stands in for its writer's own, for the apps it covers
+    const spaces = d.users.length ? await spacesAmong(me, d.users) : [];
     const shared = await sharedFor(me, spaces), heldX = async appId => shared.get(N(appId)) || held(q, me, appId);
     // the writers of the posts it replies to (replies.js)
     const again = new Map();

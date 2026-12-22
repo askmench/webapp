@@ -67,9 +67,9 @@
     }
     if (m.panel === 'workspace') {
       const now = new Set(list.map(t => t.workspace ? t.workspace.handle.toLowerCase() : '')), only = now.size === 1 ? [...now][0] : null, mine = wsMine();
-      const row = (handle, inner, on) => '<button type="button" role="menuitemradio" aria-checked="' + on + '" data-tmws="' + esc(handle) + '">' + inner + (on ? tick : '') + '</button>';
+      const row = (handle, inner, on, deep = 0) => '<button type="button" role="menuitemradio" style="--d:' + deep + '" aria-checked="' + on + '" data-tmws="' + esc(handle) + '">' + inner + (on ? tick : '') + '</button>';
       el.setAttribute('aria-label', W('workspace'));
-      el.innerHTML = '<p class="tpoph">' + esc(W('workspace')) + '</p><div class="tmws ddmenu">' + mine.map(w => row(w.handle, wsIcon(w) + '<span>' + esc(w.name) + '</span>', only === w.handle.toLowerCase())).join('')
+      el.innerHTML = '<p class="tpoph">' + esc(W('workspace')) + '</p><div class="tmws ddmenu">' + mine.map(w => row(w.handle, wsIcon(w) + '<span>' + esc(w.name) + '</span>', only === w.handle.toLowerCase(), wsDeep(w, mine))).join('')
         + row('', '<span class="wsi ic">' + x + '</span><span>' + Hx('SayNone', "None") + '</span>', only === '') + '</div>'
         + (mine.length ? '' : '<p class="hint">' + Hx('SayYouHaveNoYetMakeOneWithTheButtonOnTheLeft30bo', "You have no {} yet. Make one with the button on the left.", (esc(W('workspace').toLowerCase()))) + '</p>');
       return;

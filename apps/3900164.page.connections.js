@@ -376,7 +376,7 @@
   // `now`: the teams a connection belongs to already, ticked; one its maker is no longer a member of is listed too, so it can be taken out of it
   async function pmsProjectsFill(now = []) {
     const at = document.querySelector('#dlg [data-pmspjlist]'); if (!at) return;
-    const r = await get('/api/teams').catch(() => null), on = new Set(now.map(t => t.handle.toLowerCase())), list = r && r.ok ? r.list.filter(w => !w.personal) : null;
+    const r = await get('/api/teams').catch(() => null), on = new Set(now.map(t => t.handle.toLowerCase())), list = r && r.ok ? r.list.filter(w => !w.shut && !w.archived) : null;
     if (list) for (const t of now) if (!list.some(w => w.handle.toLowerCase() === t.handle.toLowerCase())) list.push(t);
     if (!document.body.contains(at)) return;
     at.innerHTML = !list ? '<span class="dim">' + Hx('SayTheyCouldNotBeReadTheConnectionWillBeYoursAl9aq4', "They could not be read. The connection will be yours alone.") + '</span>'

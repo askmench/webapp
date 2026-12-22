@@ -49,6 +49,7 @@
 'use strict';
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
+const teams = require('../teams');                    // who ran a team when a skill was written
 const M = require('./3900164.pmsmodel');                       // the one shape every PMS is brought into: what a listing's user is called
 
 const N = Number;
@@ -82,16 +83,17 @@ function compose({ name, when, how, kind, listings = [], project }) {
   return [one(name), ...(one(when) ? [one(when)] : []), '', body, '@' + kind, ...listings.map(h => '@' + h), ';@' + project].join('\n');
 }
 /* Whether a skill is in force for a project, and why not: fixed rules, on what its post references and who wrote it.
-     s        { creator, projects: [the projects it names], limits: [the users it is limited to with ;@] }
-     p        { id, runners: Set (who runs it), conns: Set (its connections, with the earlier ones each took up) }
+     s        { creator, version, projects: [the projects it names], limits: [the users it is limited to with ;@] }
+     p        { id, runners: Set (who runs it), wrote: (who, version) → did they run it when they wrote that (teams.js, ran),
+                conns: Set (its connections, with the earlier ones each took up) }
    '' when it is in force, or the reason it is not: 'other' (it is another project's, or kept to someone else),
-   'writer' (it is not written by whoever runs the project) */
+   'writer' (it is not written by whoever runs the project. One that names the project stays its own after its writer has left) */
 function inForce(s, p) {
   const limits = (s.limits || []).map(N), creator = N(s.creator), named = (s.projects || []).map(N);
   if (p.conns.has(creator)) return limits.some(id => p.conns.has(id)) ? '' : 'other';      // what one of its connections brought in, kept to that connection
   if (named.length) { if (!named.includes(N(p.id))) return 'other'; }
   else if (limits.some(id => id !== creator)) return 'other';                             // kept to someone else: not this project's
-  return p.runners.has(creator) ? '' : 'writer';
+  return (named.length && p.wrote ? p.wrote(creator, s.version) : p.runners.has(creator)) ? '' : 'writer';
 }
 /* Which properties a skill applies to, among those Genie is on for in its project.
      named      the listings it references (ids)
@@ -117,7 +119,7 @@ function tagsOf(s, fields = new Set()) {
 const appliesTo = (scope, listingId) => !!scope && (scope.every || scope.ids.includes(N(listingId)));
 
 /* ---------- the ledger ---------- */
-module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], admins = new Set(), log = () => {}, now = () => Date.now() }) => {
+module.exports = ({ q, pool, pub, pms, teamsApp, portfolio, born, mayOpen, LIMITS = [], admins = new Set(), log = () => {}, now = () => Date.now() }) => {
   const Say = pub.Say;
   // the users a skill references: { ids: [@Skill, @Skills], own: { id, handle, name, cover } (the app's: what a new skill references) }
   const kinds = () => made('the sources a skill references', async () => {
@@ -131,17 +133,16 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
   async function projectsOf(me) {
     const had = projKept.get(me.id);
     if (had && now() - had.at < 30000) return had.list;
-    const out = [], read = (await pms.projects(me)).filter(p => p.connections.length)
+    const out = [], read = (await teamsApp.mine(me)).filter(p => p.connections.length)
       .map(p => ({ p, conns: [...new Set(p.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))] }));
     // the properties of each that Genie is on for, asked side by side: null while the listings are read (it is offered meanwhile)
-    const held = await Promise.all(read.map(x => portfolio.genieChoices(me, x.conns).catch(() => null)));
+    const held = await Promise.all(read.map(x => portfolio.genieChoices(me, x.conns).catch(() => null))), wrote = await Promise.all(read.map(x => teams.ran(x.p.id)));
     read.forEach(({ p, conns }, i) => {
       const has = held[i];
       if (has && !(has.rows || []).length) return;                               // a project whose connections bring no property Genie is on for (MENCH's: AWS, PayPal)
-      // who runs it: its maker and its administrators, the site's administrators, and this member where the project says they do
-      const people = new Set((p.members || []).map(m => N(m.id)).filter(Boolean));
-      const runners = new Set([...(p.members || []).filter(m => m.role === 'maker' || m.role === 'admin').map(m => N(m.id)), ...(p.project.site ? [] : [N(p.project.creator)]), ...[...admins].map(N), ...(p.runs ? [me.id] : [])].filter(Boolean));
-      out.push({ id: N(p.project.id), handle: p.project.handle, name: p.project.name, cover: p.project.cover, runs: !!p.runs, runners, people, conns: new Set(conns), known: !!has, listings: has ? has.rows || [] : null,
+      // who runs it, by a team above it too, and the site's administrators (teams.js)
+      const people = new Set(p.members.map(m => N(m.id))), runners = new Set(p.runners);
+      out.push({ id: p.id, handle: p.handle, name: p.name, cover: p.cover, runs: !!p.runs, runners, wrote: wrote[i], people, conns: new Set(conns), known: !!has, listings: has ? has.rows || [] : null,
         list: p.connections.map(c => ({ id: N(c.id), kin: (c.kin || []).map(N), handle: c.handle, name: c.name, app: c.app || '' })) });
     });
     out.sort((a, b) => (b.known ? 1 : 0) - (a.known ? 1 : 0));      // the ones known to hold such a property first: the page opens on the first
@@ -164,11 +165,11 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
   async function all() {
     const K = await kinds();
     if (!K.ids.length) return [];
-    const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time FROM mench.posts p
+    const rows = await q(`SELECT p.id, p.version, p.hashtag, p.body, p.creator, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time FROM mench.posts p
       WHERE p.body IS NOT NULL AND p.id IN (SELECT k.post_in FROM mench.links k WHERE k.user_in = ANY($1::bigint[]) AND k.type = $2 AND k.post_in IS NOT NULL AND k.user_out IS NULL AND k.post_out IS NULL AND coalesce(k.value, '') = '')
       ORDER BY p.id DESC LIMIT ${MOST.posts}`, [K.ids, MENTION]);
     if (!rows.length) return [];
-    const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), hashtag: r.hashtag, body: String(r.body || ''), creator: N(r.creator), time: r.time, names: [], mentions: [], limits: [], readers: [], limited: false, plain: [], listings: [] }]));
+    const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), version: N(r.version), hashtag: r.hashtag, body: String(r.body || ''), creator: N(r.creator), time: r.time, names: [], mentions: [], limits: [], readers: [], limited: false, plain: [], listings: [] }]));
     for (const l of await q(`SELECT l.post_in, l.type, l.user_in, l.value FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id`, [[...by.keys()]])) {
       const s = by.get(N(l.post_in)), u = N(l.user_in), t = N(l.type);
       if (!s || K.ids.includes(u)) continue;
@@ -181,7 +182,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, mayOpen, LIMITS = [], ad
     // which of the sources referenced plainly are listings: what an import placed under @Listings
     const plain = [...new Set([...by.values()].flatMap(s => s.plain))];
     // which of the users it names are projects, and which posts are a later part of a long saved reply (the first part is the skill)
-    const isProject = await pms.projectsAmong([...new Set([...by.values()].flatMap(s => s.names))]);
+    const isProject = await teamsApp.among([...new Set([...by.values()].flatMap(s => s.names))]);
     const E = await pms.engine.ids().catch(() => null), part = E ? N(E.field.get('PartNumber')) || 0 : 0;
     const isListing = new Set(plain.length && E ? (await q(`SELECT user_out AS id FROM mench.links WHERE user_in = $2 AND user_out = ANY($1::bigint[]) AND type = 4230 AND post_in IS NULL AND post_out IS NULL`, [plain, N(E.kind.get('Listings')) || 0])).map(r => N(r.id)) : []);
     for (const s of by.values()) { s.listings = s.plain.filter(id => isListing.has(id)); s.projects = s.names.filter(id => isProject.has(id)); s.part = !!part && s.names.includes(part); delete s.plain; }

@@ -23,7 +23,8 @@
        references the project and @PayrollExpense with its amount; until 16 December 2026 the app Expenses);
      less their rent, every payroll, where one is set for them (@PayrollRent).
 
-   On the ledger, all of it written by whoever runs the project, and read only where it was:
+   On the ledger, all of it written by whoever runs the project, and read only where it was (teams.js, ran: what an administrator
+   wrote stands after they have left; what they write after leaving is no part of it):
      the frequency          a link from the project to @PayrollWeekly, @PayrollBiweekly, @PayrollSemimonthly or @PayrollMonthly (type @PayrollFrequency)
      the pay days           a link from the project to @Payroll (type @PayrollPayDays), its value "22,7" (twice a month: the
                             day the first half is paid, then the day of the next month the second half is), "7" once a month
@@ -47,12 +48,13 @@
 const { made } = require('../memory');
 const Sx = require('../say');
 const reimbursements = require('./7687070.reimburse');
+const teams = require('../teams');                    // who is in a team, who runs it, and who ran it when something was written
 
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, REPLY = 31834;
 const FREQS = [['weekly', 'PayrollWeekly', 7], ['biweekly', 'PayrollBiweekly', 14], ['semimonthly', 'PayrollSemimonthly', 0], ['monthly', 'PayrollMonthly', 0]];
 const NAMES = ['Payroll', 'PayrollFrequency', 'PayrollPayDays', 'PayrollStartsOn', 'PayrollNotes', 'PayrollStart', 'PayrollEnd', 'PayrollPayDate', 'PayrollExpense', 'PayrollAdjustment',
-  'PayrollHourlyRate', 'PayrollRent', 'ProjectTeamUser', 'PayrollNextPeriod', 'FixedPayoutCAD', 'FixedPayoutUSD', 'todo', 'workspace', 'Finished', 'Pending', 'Working', 'Cancelled',
+  'PayrollHourlyRate', 'PayrollRent', 'ProjectTeamUser', 'PayrollNextPeriod', 'FixedPayoutCAD', 'FixedPayoutUSD', 'todo', 'Finished', 'Pending', 'Working', 'Cancelled',
   'TimeTracked', 'TimeStarted', 'TimeEnded', ...FREQS.map(f => f[1])];
 const ZONE = 'America/Vancouver';
 
@@ -120,50 +122,51 @@ function breakdown(s) {
   return out;
 }
 
-module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, present, admins = new Set(), photoKind = 4260, log = () => {}, now = Date.now }) => {
+module.exports = ({ q, pool, pub, teamsApp, portfolio, idsOf, OPEN, LIMITS, GRANTED, present, admins = new Set(), photoKind = 4260, log = () => {}, now = Date.now }) => {
   const Say = pub.Say, isOpen = at => OPEN.replace('$L', at);
-  const rb = reimbursements({ q, pool, pub, pms, portfolio, idsOf, present, codeOf, amountOf, photoKind, log });
+  const rb = reimbursements({ q, pool, pub, teamsApp, portfolio, idsOf, present, codeOf, amountOf, photoKind, log });
   const ids = () => made('the sources of Payroll', async () => {
     const got = await idsOf(q, NAMES), k = {};
     for (const n of NAMES) k[n] = N(got[n.toLowerCase()]) || 0;
-    const missing = ['todo', 'workspace'].filter(n => !k[n]);
+    const missing = ['todo'].filter(n => !k[n]);
     if (missing.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [missing.map(x => x.toLowerCase())])) k[missing.find(x => x.toLowerCase() === r.h)] = N(r.id);
     return k;
   });
   const ready = k => !!(k.Payroll && k.PayrollFrequency && k.PayrollStart && k.PayrollEnd && k.PayrollPayDate);
 
-  // The project as whoever asks sees it (apps/3900164.js), and whether they run it: only they read and write its payroll
+  // The team as whoever asks sees it (apps/5734145.js), and whether they run it: only they read and write its payroll
   async function projectFor(me, handle) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
-    const p = await pms.project(me, handle);
+    const p = await teamsApp.one(me, handle);
     if (!p.runs) throw new Say(Sx('SayOnlyWhoRunsThisTeamSeesItsPayroll', "Only who runs this team sees its payroll"));
     return p;
   }
-  // who writes for a project: its maker, its administrators and the site's
-  const runnersOf = p => new Set([p.project.creator, ...[...admins].map(N), ...p.members.filter(m => m.role === 'admin' || m.role === 'maker').map(m => N(m.id))].filter(Boolean));
-
-  // The newest link of a type from the project to each user it points at, written by one of these: Map user id → { value, id }
-  async function setFrom(type, pid, by, to = null) {
+  // every team a member runs, read together, each as `one` gives it
+  const runsAll = async me => (await teamsApp.mine(me)).filter(t => t.runs).map(t => ({ ...t, project: t }));
+  // The newest link of a type from the project to each user it points at: Map user id → { value, id }. Such a link is written
+  // here, by who runs the team, or by a site administrator, and by nobody else
+  async function setFrom(type, pid, to = null) {
     const out = new Map();
     if (!type) return out;
-    for (const r of await q(`SELECT id, user_out, value FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL AND creator = ANY($3::bigint[])${to ? ' AND user_out = $4' : ''} ORDER BY id`,
-      to ? [type, pid, [...by], to] : [type, pid, [...by]])) out.set(N(r.user_out), { value: r.value, id: N(r.id) });
+    for (const r of await q(`SELECT id, user_out, value FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL${to ? ' AND user_out = $3' : ''} ORDER BY id`,
+      to ? [type, pid, to] : [type, pid])) out.set(N(r.user_out), { value: r.value, id: N(r.id) });
     return out;
   }
-  async function settingsOf(k, p, by) {
-    const pid = p.project.id, f = await setFrom(k.PayrollFrequency, pid, by), last = [...f.entries()].sort((a, b) => b[1].id - a[1].id)[0];
+  async function settingsOf(k, p) {
+    const pid = p.project.id, f = await setFrom(k.PayrollFrequency, pid), last = [...f.entries()].sort((a, b) => b[1].id - a[1].id)[0];
     const freq = last ? (FREQS.find(x => k[x[1]] === last[0]) || [])[0] : '';
-    const one = async type => { const m = await setFrom(type, pid, by, k.Payroll); const x = m.get(k.Payroll); return x ? x.value : ''; };
+    const one = async type => { const m = await setFrom(type, pid, k.Payroll); const x = m.get(k.Payroll); return x ? x.value : ''; };
     const payV = await one(k.PayrollPayDays), anchor = await one(k.PayrollStartsOn), notes = await one(k.PayrollNotes);
     return { freq: freq || '', pay: freq ? payDaysOf(freq, payV) : [], anchor: isDay(anchor) ? anchor : '', notes: notes || '', saved: !!freq };
   }
 
-  // A project's people: its members, and its team (see the top of this file)
-  async function peopleOf(me, k, p, by) {
+  // A project's people: its members, and its team (see the top of this file). Those placed in the team itself: who is in a team
+  // under it is paid by that one, so nobody is paid twice
+  async function peopleOf(me, k, p) {
     const out = [];
     for (const m of p.members) out.push({ id: N(m.id), handle: m.handle, name: m.name, cover: m.cover, kind: 'member', role: m.role, how: 'member' });
     const team = await portfolio.teamUsers(me).catch(() => null), pid = p.project.id;
-    const hand = await setFrom(k.ProjectTeamUser, pid, by);
+    const hand = await setFrom(k.ProjectTeamUser, pid);
     if (team) for (const t of team) {
       const said = hand.get(t.id), mark = said ? String(said.value || '').toLowerCase() : '';
       const byConn = t.projects.includes(pid), inIt = mark === 'in' || (byConn && mark !== 'out');
@@ -174,27 +177,27 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
     return { people: out, team, reading: team === null };
   }
 
-  // The periods added for a project: posts that reference @Payroll and the project, with their days, by who runs it
-  async function periodsOf(k, p, by) {
-    const rows = await q(`SELECT p.id, p.hashtag, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
+  // The periods added for a project: posts that reference @Payroll and the project, with their days, by who ran it then
+  async function periodsOf(k, p) {
+    const by = await teams.ran(p.project.id), rows = await q(`SELECT p.id, p.version, p.creator, p.hashtag, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
         (SELECT l.value FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $3 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 1) AS start,
         (SELECT l.value FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $4 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 1) AS "end",
         (SELECT l.value FROM mench.links l WHERE l.post_in = p.id AND l.user_in = $5 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 1) AS pay
-      FROM mench.posts p WHERE p.body IS NOT NULL AND p.creator = ANY($6::bigint[])
+      FROM mench.posts p WHERE p.body IS NOT NULL
         AND p.id IN (SELECT a.post_in FROM mench.links a WHERE a.user_in = $1 AND a.post_in IS NOT NULL AND a.user_out IS NULL AND a.post_out IS NULL)
         AND EXISTS (SELECT 1 FROM mench.links b WHERE b.post_in = p.id AND b.user_in = $2 AND b.user_out IS NULL AND b.post_out IS NULL)
-      ORDER BY p.id DESC LIMIT 400`, [k.Payroll, p.project.id, k.PayrollStart, k.PayrollEnd, k.PayrollPayDate, [...by]]);
+      ORDER BY p.id DESC LIMIT 400`, [k.Payroll, p.project.id, k.PayrollStart, k.PayrollEnd, k.PayrollPayDate]);
     const seen = new Set(), out = [];
     for (const r of rows) {
       const start = String(r.start || '').trim(), end = String(r.end || '').trim();
-      if (!isDay(start) || !isDay(end) || seen.has(start + end)) continue;
+      if (!isDay(start) || !isDay(end) || seen.has(start + end) || !by(r.creator, r.version)) continue;
       seen.add(start + end); out.push({ id: N(r.id), hashtag: r.hashtag, start, end, pay: isDay(String(r.pay || '').trim()) ? String(r.pay).trim() : '', time: r.time });
     }
     return out.sort((a, b) => b.start.localeCompare(a.start));
   }
 
   // Everything a period pays, person by person
-  async function compute(me, k, p, by, people, period, set) {
+  async function compute(me, k, p, people, period, set) {
     const ids = people.map(x => x.id), byId = new Map(people.map(x => [x.id, x])), cur = codeOf(p.currency);
     const from = new Date(dayStarts(period.start)).toISOString(), to = new Date(dayStarts(addDays(period.end, 1))).toISOString();
     const rows = ids.length && k.todo && k.Finished ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, (${isOpen('$5')}) AS open, ${GRANTED('p', '$6')} AS granted, fin.at
@@ -229,11 +232,11 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
       for (const r of await q(`SELECT post_in, user_in, value FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL ORDER BY id`, [taskIds, [k.FixedPayoutCAD, k.FixedPayoutUSD].filter(Boolean)])) {
         const v = amountOf(r.value); if (v !== null) payouts.set(N(r.post_in), { cur: N(r.user_in) === k.FixedPayoutCAD ? 'CAD' : 'USD', amount: v });
       }
-      if (k.workspace) for (const r of await q(`SELECT r.post_in, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.links r JOIN mench.users u ON u.id = r.user_in
-          WHERE r.post_in = ANY($1::bigint[]) AND r.user_out IS NULL AND r.post_out IS NULL AND EXISTS (SELECT 1 FROM mench.links g WHERE g.type = ${INCLUDE} AND g.user_in = $2 AND g.user_out = r.user_in AND g.post_in IS NULL AND g.post_out IS NULL) ORDER BY r.id`, [taskIds, k.workspace]))
-        if (!groups.has(N(r.post_in))) groups.set(N(r.post_in), { handle: r.handle, name: r.name });
+      const all = (await teams.now()).byId;                  // the team each is in, where it names one: the first it names
+      if (all.size) for (const r of await q(`SELECT post_in, user_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL ORDER BY id`, [taskIds, [...all.keys()]]))
+        if (!groups.has(N(r.post_in))) groups.set(N(r.post_in), { handle: all.get(N(r.user_in)).handle, name: all.get(N(r.user_in)).name });
     }
-    const rate = await setFrom(k.PayrollHourlyRate, p.project.id, by), rent = await setFrom(k.PayrollRent, p.project.id, by);
+    const rate = await setFrom(k.PayrollHourlyRate, p.project.id), rent = await setFrom(k.PayrollRent, p.project.id);
     const sheet = new Map(people.map(x => [x.id, { person: x, tasks: [], earned: {}, hours: 0, custom: 0, expenses: [], adjustments: [], rent: 0, rate: rate.has(x.id) ? amountOf(rate.get(x.id).value) : null, net: {}, unpriced: 0 }]));
     const tasks = [];
     for (const r of done) {
@@ -261,10 +264,10 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
         s.tasks.push({ hashtag: t.hashtag, title: t.title, cur: amount === null ? '' : cur, amount, hours: Math.round(h * 100) / 100, custom: true, split: who.length || 1 });
       }
     }
-    // what this payroll adds or takes away for each of them: replies to its post, by who runs the project
-    const items = period.id ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
+    // what this payroll adds or takes away for each of them: replies to its post, by who ran the project then
+    const by = await teams.ran(p.project.id), items = period.id ? (await q(`SELECT p.id, p.version, p.hashtag, p.body, p.creator, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
         (SELECT json_agg(json_build_object('u', l.user_in, 'v', l.value)) FROM mench.links l WHERE l.post_in = p.id AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL) AS refs
-      FROM mench.posts p WHERE p.body IS NOT NULL AND p.creator = ANY($2::bigint[]) AND p.id IN (SELECT r.post_in FROM mench.links r WHERE r.post_out = $1 AND r.type = ${REPLY} AND r.post_in IS NOT NULL) ORDER BY p.id`, [period.id, [...by]]) : [];
+      FROM mench.posts p WHERE p.body IS NOT NULL AND p.id IN (SELECT r.post_in FROM mench.links r WHERE r.post_out = $1 AND r.type = ${REPLY} AND r.post_in IS NOT NULL) ORDER BY p.id`, [period.id])).filter(r => by(r.creator, r.version)) : [];
     const itemCards = new Map((items.length ? await present(items) : []).map(c => [N(c.id), c]));
     for (const it of items) {
       const refs = it.refs || [], kind = refs.find(x => N(x.u) === k.PayrollExpense) ? 'expense' : refs.find(x => N(x.u) === k.PayrollAdjustment) ? 'adjustment' : '';
@@ -308,17 +311,17 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
   // asked for (or the current one, by its settings), and what it pays
   async function page(me, query = {}) {
     if (!me) return { signin: true };
-    const k = await ids(), mine = await pms.runsWhat(me);
+    const k = await ids(), mine = (await teamsApp.brief(me)).filter(t => t.runs).map(({ handle, name, cover }) => ({ handle, name, cover }));
     if (!ready(k)) return { ok: true, preparing: true, projects: mine };
     if (!mine.length) return { ok: true, projects: [], none: true };
     // the one asked for; else the first whose payroll is set; else the first they run
     const want = String(query.project || '').replace(/^@/, '').toLowerCase();
     let pick = mine.find(x => x.handle.toLowerCase() === want);
     if (!pick) { const set = new Set((await q(`SELECT DISTINCT u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.type = $1 AND l.post_in IS NULL AND l.post_out IS NULL`, [k.PayrollFrequency])).map(r => r.handle.toLowerCase())); pick = mine.find(x => set.has(x.handle.toLowerCase())) || mine[0]; }
-    const p = await projectFor(me, pick.handle), by = runnersOf(p), saved = await settingsOf(k, p, by);
+    const p = await projectFor(me, pick.handle), saved = await settingsOf(k, p);
     // a payroll not set yet is shown as twice a month, paid on the 22nd and the 7th, until it is saved (Shervin's own, 4:37 pm)
     const set = saved.freq ? saved : { ...saved, freq: 'semimonthly', pay: DEFAULT_PAY.semimonthly };
-    const { people, reading } = await peopleOf(me, k, p, by), periods = await periodsOf(k, p, by), today = todayIn(now());
+    const { people, reading } = await peopleOf(me, k, p), periods = await periodsOf(k, p), today = todayIn(now());
     let period = null;
     {
       const asked = isDay(query.start) ? periods.find(x => x.start === query.start) || periodOf(set, query.start) : null;
@@ -328,13 +331,13 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
       period.current = period.start <= today && today <= period.end;
       period.before = beforeOf(set, period).start; period.after = nextOf(set, period).start;
     }
-    const rate = await setFrom(k.PayrollHourlyRate, p.project.id, by), rent = await setFrom(k.PayrollRent, p.project.id, by);
+    const rate = await setFrom(k.PayrollHourlyRate, p.project.id), rent = await setFrom(k.PayrollRent, p.project.id);
     const out = { ok: true, projects: mine, project: { handle: p.project.handle, name: p.project.name, cover: p.project.cover }, currency: p.currency ? { handle: p.currency.handle, name: p.currency.name, code: codeOf(p.currency) } : null,
       settings: set, freqs: FREQS.map(([key, handle]) => ({ key, handle })), periods: periods.map(({ id, time, ...x }) => x), today, reading,
       people: people.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, kind: x.kind, role: x.role, job: x.job, via: x.via, how: x.how,
         rate: rate.has(x.id) ? amountOf(rate.get(x.id).value) : null, rent: rent.has(x.id) ? amountOf(rent.get(x.id).value) : null })) };
     if (period) {
-      const c = await compute(me, k, p, by, people, period, set);
+      const c = await compute(me, k, p, people, period, set);
       out.period = { start: period.start, end: period.end, pay: period.pay, hashtag: period.hashtag || null, added: !!period.hashtag, current: !!period.current, before: period.before, after: period.after };
       out.sheet = c.sheet.map(s => ({ handle: s.person.handle, tasks: s.tasks, earned: s.earned, hours: s.hours, unpriced: s.unpriced, custom: s.custom, expenses: s.expenses, adjustments: s.adjustments, rent: s.rent, rate: s.rate, net: s.net }));
       out.tasks = c.tasks; out.totals = c.totals;
@@ -348,35 +351,28 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
     if (!me) return { signin: true };
     const k = await ids();
     if (!ready(k)) return { ok: true, preparing: true };
-    // which projects to offer is said by the list of the member's projects alone (who runs each, its people, how many
-    // connections it has): only the one shown is read in full
-    const all = (await pms.workspaces(me)).list.filter(x => !x.personal), set = new Set((await q(`SELECT DISTINCT l.user_in FROM mench.chains c JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND l.type = $1 AND l.post_in IS NULL AND l.post_out IS NULL`, [k.PayrollFrequency])).map(r => N(r.user_in)));
-    const idOf = new Map(all.length ? (await q(`SELECT id, lower(handle) AS h FROM mench.users WHERE lower(handle) = ANY($1)`, [all.map(x => x.handle.toLowerCase())])).map(r => [r.h, N(r.id)]) : []);
-    const isIn = w => (w.people || []).some(m => N(m.id) === me.id);
-    // those whose payroll is set, that they are one of the people of or run; none such, those they run (the one whose payroll
-    // would pay the most people first: the largest team, then the most connections), so the project's own tabs are there to set one
-    const withPay = all.filter(w => set.has(idOf.get(w.handle.toLowerCase())) && (w.runs || isIn(w))).sort((a, b) => isIn(b) - isIn(a));
-    let mine = withPay;
+    // which teams to offer: those whose payroll is set, that they are placed in themselves (who is paid) or run; none such, those
+    // they run (the one whose payroll would pay the most people first), so the team's own tabs are there to set one
+    const all = await teamsApp.brief(me), set = new Set((await q(`SELECT DISTINCT l.user_in FROM mench.chains c JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND l.type = $1 AND l.post_in IS NULL AND l.post_out IS NULL`, [k.PayrollFrequency])).map(r => N(r.user_in)));
+    let mine = all.filter(t => set.has(t.id) && (t.runs || t.role)).sort((a, b) => !!b.role - !!a.role);
     if (!mine.length) {
-      const runs = all.filter(w => w.runs), teams = await teamCounts(me, runs.map(w => idOf.get(w.handle.toLowerCase())).filter(Boolean)).catch(() => null) || new Map();
-      const team = w => teams.get(idOf.get(w.handle.toLowerCase())) || 0;
-      mine = runs.sort((a, b) => (team(b) - team(a)) || ((N(b.connections) || 0) - (N(a.connections) || 0)));
+      const runs = all.filter(t => t.runs), staff = await staffIn(me, runs.map(t => t.id)).catch(() => null) || new Map(), size = t => (staff.get(t.id) || []).length;
+      mine = runs.sort((a, b) => (size(b) - size(a)) || (b.direct - a.direct));
     }
     if (!mine.length) return { ok: true, projects: [], none: true };
     const want = String(query.project || '').replace(/^@/, '').toLowerCase(), pick = mine.find(x => x.handle.toLowerCase() === want) || mine[0];
-    const p = await pms.project(me, pick.handle);
-    const by = runnersOf(p), saved = await settingsOf(k, p, by), sets = saved.freq ? saved : { ...saved, freq: 'semimonthly', pay: DEFAULT_PAY.semimonthly };
+    const p = await teamsApp.one(me, pick.handle), saved = await settingsOf(k, p), sets = saved.freq ? saved : { ...saved, freq: 'semimonthly', pay: DEFAULT_PAY.semimonthly };
     const m = p.members.find(x => N(x.id) === me.id), person = m ? { id: me.id, handle: m.handle, name: m.name, cover: m.cover, kind: 'member', role: m.role } : null;
-    const periods = await periodsOf(k, p, by), today = todayIn(now()), pages = Math.max(1, Math.ceil(periods.length / PER_PAGE));
+    const periods = await periodsOf(k, p), today = todayIn(now()), pages = Math.max(1, Math.ceil(periods.length / PER_PAGE));
     const at = Math.min(Math.max(0, Math.floor(N(query.page) || 0)), pages - 1), shown = person && saved.freq ? periods.slice(at * PER_PAGE, at * PER_PAGE + PER_PAGE) : [];
     const lines = await Promise.all(shown.map(async x => {
-      const c = await compute(me, k, p, by, [person], x, sets), s = c.sheet[0] || { tasks: [], expenses: [], adjustments: [], net: {}, earned: {} };
+      const c = await compute(me, k, p, [person], x, sets), s = c.sheet[0] || { tasks: [], expenses: [], adjustments: [], net: {}, earned: {} };
       return { start: x.start, end: x.end, pay: x.pay, hashtag: x.hashtag, current: x.start <= today && today <= x.end, paid: !!x.pay && x.pay <= today,
         net: s.net, rate: s.rate, lines: { tasks: s.tasks, reimbursements: s.expenses, adjustments: s.adjustments, rent: s.rent }, breakdown: breakdown(s) };
     }));
     const cur = p.currency ? { handle: p.currency.handle, name: p.currency.name, code: codeOf(p.currency) } : null;
     const rk = await rb.ids(), currencies = new Set((p.currencies || []).map(c => String(c.handle).toLowerCase()));
-    const rbs = person ? await rb.mine(me, rk, currencies, { project: N(p.project.id), by: [...by], periods: periods.map(x => x.id) }) : [];
+    const rbs = person ? await rb.mine(me, rk, currencies, { project: N(p.project.id), periods: periods.map(x => x.id) }) : [];
     // the payroll each reimbursement is paid back in: the period of the day it was written, by the project's settings (Vancouver time)
     for (const x of rbs) { const d = todayIn(Date.parse(x.time)), per = periodOf(sets, d); x.period = { start: per.start, end: per.end }; if (!x.currency && cur) x.currency = cur.code; }
     return { ok: true, view: 'mine', projects: mine.map(x => ({ handle: x.handle, name: x.name, runs: !!x.runs })),
@@ -396,7 +392,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
   async function act(site, me, body = {}) {
     const k = await ids();
     if (!ready(k)) throw new Say(Sx('SayPayrollIsBeingPreparedTryAgainInAMinute5aza', "Payroll is being prepared. Try again in a minute"));
-    const p = await projectFor(me, body.project), by = runnersOf(p), pid = p.project.id, what = String(body.do || '');
+    const p = await projectFor(me, body.project), pid = p.project.id, what = String(body.do || '');
     const link = async (run, type, to, value) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6) AS id`, [site.id, me.id, type, pid, to, value ?? null]))[0].id);
     const voidAll = async (run, type, to) => { for (const l of await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [type, pid, to])) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]); };
     const write = async work => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SELECT pg_advisory_xact_lock(64167)'); const r = await work((t, a) => c.query(t, a).then(x => x.rows)); await c.query('COMMIT'); return r; } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); } };
@@ -404,7 +400,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
       const f = FREQS.find(x => x[0] === body.freq);
       if (!f) throw new Say(Sx('SayChooseHowOftenThePayrollIsMade', "Choose how often the payroll is made"));
       const pay = payDaysOf(f[0], body.pay).join(','), anchor = isDay(body.anchor) ? body.anchor : '', notes = String(body.notes || '').replace(/\r/g, '').trim().slice(0, 2000);
-      const had = await settingsOf(k, p, by);
+      const had = await settingsOf(k, p);
       await write(async run => {
         if (had.freq !== f[0]) { for (const [, h] of FREQS) if (k[h]) await voidAll(run, k.PayrollFrequency, k[h]); await link(run, k.PayrollFrequency, k[f[1]]); }
         for (const [type, v, was] of [[k.PayrollPayDays, pay, had.pay.join(',')], [k.PayrollStartsOn, anchor, had.anchor], [k.PayrollNotes, notes, had.notes]]) {
@@ -431,7 +427,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
         log('[payroll] member ' + me.id + (on ? ' added team user ' : ' took team user ') + uid + (on ? ' to' : ' out of') + ' project ' + pid);
         return { ok: true };
       }
-      const { people } = await peopleOf(me, k, p, by);
+      const { people } = await peopleOf(me, k, p);
       if (!people.some(x => x.id === uid)) throw new Say(Sx('SayThatPersonIsNotInThisTeam', "That person is not in this team"));
       const one = v => { if (v === undefined) return undefined; const s = String(v ?? '').trim(); if (!s) return ''; const n = amountOf(s); if (n === null || n < 0 || n > 100000) throw new Say(Sx('SayAnAmountIsANumberSuchAs250usi', "An amount is a number, such as 25")); return String(n); };
       const rate = one(body.rate), rent = one(body.rent);
@@ -441,21 +437,22 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
       return { ok: true };
     }
     if (what === 'period') {
-      const set = await settingsOf(k, p, by);
+      const set = await settingsOf(k, p);
       if (!set.freq) throw new Say(Sx('SaySetHowOftenThePayrollIsMadeFirst', "Set how often the payroll is made first"));
       if (!isDay(body.start)) throw new Say(Sx('SayChooseADayOfThePeriod', "Choose a day of the period"));
-      return addPeriod(site, me, k, p, by, set, periodOf(set, body.start), '');
+      return addPeriod(site, me, k, p, set, periodOf(set, body.start), '');
     }
     if (what === 'item') {
-      const periods = await periodsOf(k, p, by), per = periods.find(x => x.hashtag.toLowerCase() === String(body.period || '').replace(/^#/, '').toLowerCase());
+      const periods = await periodsOf(k, p), per = periods.find(x => x.hashtag.toLowerCase() === String(body.period || '').replace(/^#/, '').toLowerCase());
       if (!per) throw new Say(Sx('SayAddThisPayrollFirst', "Add this payroll first"));
-      const { people } = await peopleOf(me, k, p, by), h = String(body.person || '').replace(/^@/, '').toLowerCase(), who = people.find(x => x.handle.toLowerCase() === h);
+      const { people } = await peopleOf(me, k, p), h = String(body.person || '').replace(/^@/, '').toLowerCase(), who = people.find(x => x.handle.toLowerCase() === h);
       if (!who) throw new Say(Sx('SayThatPersonIsNotInThisTeam', "That person is not in this team"));
       const kind = body.kind === 'adjustment' ? 'adjustment' : 'expense', amount = amountOf(body.amount);      // 'expense': a reimbursement (its name since 16 December 2026)
       if (amount === null || amount === 0 || Math.abs(amount) > 100000 || (kind === 'expense' && amount < 0)) throw new Say(Sx('SayAnAmountIsANumberSuchAs250usi', "An amount is a number, such as 25"));
       const note = String(body.note || '').replace(/\s+/g, ' ').trim().slice(0, 120) || (kind === 'expense' ? 'Reimbursement' : 'Adjustment');
       const typeH = (await q(`SELECT handle FROM mench.users WHERE id = $1`, [kind === 'expense' ? k.PayrollExpense : k.PayrollAdjustment]))[0].handle;
-      const text = [(kind === 'expense' ? 'Reimbursement' : 'Adjustment') + ' for ' + who.name + ': ' + note, '@' + typeH + ' ' + amount, '@' + who.handle, '+#' + per.hashtag, ';@' + p.project.handle].join('\n');
+      // read by who runs the team (@OnlyWhoRunsTheTeam: teams.js), and by whom it is for
+      const text = [(kind === 'expense' ? 'Reimbursement' : 'Adjustment') + ' for ' + who.name + ': ' + note, '@' + typeH + ' ' + amount, (who.id === me.id ? '@' : ';@') + who.handle, '+#' + per.hashtag, ';@' + p.project.handle].join('\n');
       const done = await pub.publish(pool, q, { site, me: { id: me.id, admin: !!me.admin }, text, language: 'en' });
       log('[payroll] member ' + me.id + ' added ' + (kind === 'expense' ? 'a reimbursement' : 'an adjustment') + ' to payroll #' + per.hashtag);
       return { ok: true, hashtag: done.hashtag };
@@ -464,8 +461,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
   }
 
   // A period's post, written as whoever adds it: once (a period already added is said to be so)
-  async function addPeriod(site, me, k, p, by, set, period, loopTag) {
-    const had = (await periodsOf(k, p, by)).find(x => x.start === period.start && x.end === period.end);
+  async function addPeriod(site, me, k, p, set, period, loopTag) {
+    const had = (await periodsOf(k, p)).find(x => x.start === period.start && x.end === period.end);
     if (had) return { ok: true, already: true, hashtag: had.hashtag, period };
     const hs = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[k.Payroll, k.PayrollStart, k.PayrollEnd, k.PayrollPayDate]])).map(u => [N(u.id), u.handle]));
     const label = d => { const [y, m, dd] = parts(d); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
@@ -481,44 +478,40 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
   async function loopRun(site, me, loop, refs = []) {
     const k = await ids();
     if (!ready(k)) return { found: [], trouble: ['payroll is not ready on this ledger yet'] };
-    const mine = (await pms.projects(me)).filter(p => p.runs), named = await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [refs.map(N)]);
+    const mine = await runsAll(me), named = await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [refs.map(N)]);
     const some = mine.filter(p => named.some(n => n.handle.toLowerCase() === p.project.handle.toLowerCase())), found = [], trouble = [];
     for (const p of some.length ? some : mine) {
       try {
-        const by = runnersOf(p), set = await settingsOf(k, p, by); if (!set.freq) continue;
-        const r = await addPeriod(site, me, k, p, by, set, periodOf(set, todayIn(now())), loop.hashtag);
+        const set = await settingsOf(k, p); if (!set.freq) continue;
+        const r = await addPeriod(site, me, k, p, set, periodOf(set, todayIn(now())), loop.hashtag);
         if (!r.already) found.push('added the payroll of @' + p.project.handle + ' for ' + r.period.start + ' to ' + r.period.end + ' as #' + r.hashtag);
       } catch (e) { trouble.push('the payroll of @' + p.project.handle + ' was not added: ' + String(e && e.message || e).slice(0, 160)); }
     }
     return { found, trouble };
   }
 
-  // Projects' team section (Shervin, 14 December 2026, 4:37 pm: "In the projects app, allow the selection of team users to be
-  // assigned once they're imported and Genie is activated"): its people with their roles, its settings, its team users and
-  // why each is in it, and the Genie team users it could take
+  // A team as its line in Teams opens (Shervin, 14 December 2026, 4:37 pm: "In the projects app, allow the selection of team
+  // users to be assigned once they're imported and Genie is activated"): the team itself (apps/5734145.js, one), its staff and
+  // why each is in it, and the staff Genie is on for that it could take
   async function projectView(me, handle) {
-    const k = await ids(), p = await pms.project(me, handle), by = runnersOf(p);
-    const { people, team, reading } = await peopleOf(me, k, p, by), inIt = people.filter(x => x.kind === 'team'), there = new Set(inIt.map(x => x.id));
+    const k = await ids(), p = await teamsApp.one(me, handle);
+    const { people, team, reading } = await peopleOf(me, k, p), inIt = people.filter(x => x.kind === 'team'), there = new Set(inIt.map(x => x.id));
     const conns = new Set(p.connections.map(c => c.handle));
-    // (its id, the teams under it and their members go along: the page places it in the tree by its id, and lists both; Shervin, 18 December 2026, 5:50 am)
-    return { ok: true, project: { id: p.project.id, handle: p.project.handle, name: p.project.name, cover: p.project.cover }, runs: p.runs,
-      members: p.members.map(({ id, ...m }) => m), below: (p.below || []).map(({ id, ...m }) => m), subteams: p.subteams || [], asking: p.asking.map(({ id, ...m }) => m), currency: p.currency, language: p.language, currencies: p.currencies, languages: p.languages,
-      connections: p.connections.map(c => ({ handle: c.handle, name: c.name, app: c.app })), reading,
-      team: inIt.map(x => ({ handle: x.handle, name: x.name, job: x.job, via: x.via, how: x.how })),
+    return { ...p, reading, team: inIt.map(x => ({ id: x.id, handle: x.handle, name: x.name, job: x.job, via: x.via, how: x.how })),
       others: (team || []).filter(t => t.genie && !there.has(t.id)).map(t => ({ handle: t.handle, name: t.name, job: t.job, via: t.via })),
       off: (team || []).filter(t => !t.genie && t.via.some(h => conns.has(h))).length };
   }
-  // How many team users each project has, for the list of Projects, where they are counted with its members (Shervin, 15 December
-  // 2026, 8:25 am: team and members are one list). Null while the team is still being read from the connections.
-  async function teamCounts(me, pids) {
-    const k = await ids(), out = new Map(pids.map(p => [N(p), 0]));
+  // The staff of each of these teams, for the list of Teams: Map(team → [their ids]). Null while they are still being read
+  // from the connections
+  async function staffIn(me, pids) {
+    const k = await ids(), out = new Map(pids.map(p => [N(p), []]));
     if (!out.size) return out;
     const team = await portfolio.teamUsers(me, 1500).catch(() => null);
     if (!team) return null;
     const hand = new Map();
     if (k.ProjectTeamUser) for (const r of await q(`SELECT user_in, user_out, value FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [k.ProjectTeamUser, [...out.keys()]]))
       hand.set(N(r.user_in) + ':' + N(r.user_out), String(r.value || '').toLowerCase());
-    for (const pid of out.keys()) out.set(pid, team.filter(t => { const mark = hand.get(pid + ':' + t.id) || ''; return t.genie && (mark === 'in' || (t.projects.includes(pid) && mark !== 'out')); }).length);
+    for (const pid of out.keys()) out.set(pid, team.filter(t => { const mark = hand.get(pid + ':' + t.id) || ''; return t.genie && (mark === 'in' || (t.projects.includes(pid) && mark !== 'out')); }).map(t => t.id));
     return out;
   }
   // the left menu's number for Payroll: the people of the first payroll the member runs, once one is set
@@ -531,16 +524,16 @@ module.exports = ({ q, pool, pub, pms, portfolio, idsOf, OPEN, LIMITS, GRANTED, 
     const set = new Set((await q(`SELECT DISTINCT l.user_in FROM mench.chains c JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND l.type = $1 AND l.post_in IS NULL AND l.post_out IS NULL`, [k.PayrollFrequency])).map(r => N(r.user_in)));
     const keep = n => { counted.set(me.id, { at: now(), n }); return n; };
     if (!set.size) return keep(0);
-    for (const p of await pms.projects(me)) {
-      if (!p.runs || !set.has(p.project.id)) continue;
-      const by = runnersOf(p), s = await settingsOf(k, p, by); if (!s.freq) continue;
-      const { people, reading } = await peopleOf(me, k, p, by);
+    for (const p of await runsAll(me)) {
+      if (!set.has(p.project.id)) continue;
+      const s = await settingsOf(k, p); if (!s.freq) continue;
+      const { people, reading } = await peopleOf(me, k, p);
       return reading ? null : keep(people.length);
     }
     return keep(0);
   }
   const forget = me => counted.delete(me.id);
 
-  return { page, history, reimburseForm, reimburse, act, loopRun, projectView, teamCounts, count, forget, ids, Say };
+  return { page, history, reimburseForm, reimburse, act, loopRun, projectView, staffIn, count, forget, ids, Say };
 };
 Object.assign(module.exports, { periodOf, nextOf, beforeOf, payDaysOf, dayStarts, todayIn, codeOf, amountOf, FREQS, breakdown, PER_PAGE });

@@ -46,6 +46,9 @@ t('not in force: another project\'s, kept to someone else, or not written by who
   assert.strictEqual(inForce({ creator: 7, projects: [600], limits: [600] }, P), 'other');
   assert.strictEqual(inForce({ creator: 7, projects: [], limits: [42] }, P), 'other', 'kept to a person or a group that is no project');
   assert.strictEqual(inForce({ creator: 99, projects: [500], limits: [500] }, P), 'writer', 'a member who does not run it');
+  // written for the project while its writer ran it: the project's, after they have left; written since, or for no project: not
+  const left = { ...P, wrote: (who, at) => who === 99 && at < 1000 };
+  assert.deepStrictEqual([inForce({ creator: 99, version: 900, projects: [500], limits: [500] }, left), inForce({ creator: 99, version: 1100, projects: [500], limits: [500] }, left), inForce({ creator: 99, version: 900, projects: [], limits: [] }, left)], ['', 'writer', 'writer']);
   assert.strictEqual(inForce({ creator: 99, projects: [], limits: [] }, P), 'writer', 'anyone\'s open post');
 });
 t('a saved reply is a skill of the projects of the connection that brought it in, and of no other', () => {
@@ -102,14 +105,14 @@ function ledger({ loop = false } = {}) {
 function app({ loop = false, runs = true, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
   const { q } = ledger({ loop }), wrote = [];
   const pub = { Say, lookup: async () => new Map(), named: body => body, publish: async (pool, q2, o) => { wrote.push(o); return { hashtag: 'NewSkill', id: 900 }; } };
-  const pms = { projects: async m => [{ ok: true, project: { id: PROJECT, handle: 'Superhost', name: 'Superhost Management', cover: '', creator: 1, site: true }, runs: runs && m.id === 1, members: [{ id: 1, role: 'admin' }, { id: 99, role: 'member' }], connections: [{ id: CONN, kin: [11], handle: 'GuestyCanada', name: 'Guesty Canada', app: 'Guesty' }] },
-      { ok: true, project: { id: 501, handle: 'Empty', name: 'Empty', creator: 1 }, runs: true, members: [], connections: [] }],
-    projectsAmong: async ids => new Set(ids.filter(id => [PROJECT, OTHER].includes(id))),
-    engine: { ids: async () => ({ kind: new Map([['Listings', 77]]), field: new Map([['PartNumber', PART], ['ReplyFolder', FOLDER], ['Language', LANG]]) }) } };
+  require('../teams').stub([{ id: PROJECT, handle: 'Superhost', people: { 1: 'admin', 99: 'member' } }]);
+  const teamsApp = { among: async ids => new Set(ids.filter(id => [PROJECT, OTHER].includes(id))), mine: async m => [{ id: PROJECT, handle: 'Superhost', name: 'Superhost Management', cover: '', runs: runs && m.id === 1, runners: [1], members: [{ id: 1, role: 'admin' }, { id: 99, role: 'member' }], connections: [{ id: CONN, kin: [11], handle: 'GuestyCanada', name: 'Guesty Canada', app: 'Guesty' }] }
+      , { id: 501, handle: 'Empty', name: 'Empty', cover: '', runs: true, runners: [1], members: [], connections: [] }] };
+  const pms = { engine: { ids: async () => ({ kind: new Map([['Listings', 77]]), field: new Map([['PartNumber', PART], ['ReplyFolder', FOLDER], ['Language', LANG]]) }) } };
   const born = { idsOf: async () => ({ skill: SKILL, skills: OLD, loops: LOOPS }) };
   // what a limited post opens to: the people placed under the project (the stand-in's members), as the site's own rule would say
   const mayOpen = async (rows, m) => new Set(rows.filter(r => [1, 99].includes(m.id) && r.hashtag !== 'NoteToAnn').map(r => String(r.id)));
-  const a = make({ q, pool: {}, pub, pms, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], admins: new Set() });
+  const a = make({ q, pool: {}, pub, pms, teamsApp, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], admins: new Set() });
   return { a, wrote };
 }
 const refused = async (p, re) => { try { await p; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.message); assert.match(e.message, re); return; } assert.fail('it went through'); };

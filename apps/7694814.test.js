@@ -37,11 +37,11 @@ test('it is wired where it must be', () => {
   assert.ok(/const SWITCHED = new Set\(\['own', 'saved', 'pack'\]\)/.test(brief), 'and only what is theirs to switch: never what a site or a project sets');
   assert.ok(/url === '\/api\/contexthub'/.test(server) && /name === 'contexthub' \? \(!me \|\| me\.viaKey \? \{ signin: true \}/.test(server), 'read and written by a member signed in on the site, never through a key');
   assert.ok(JSON.parse(read('page/order.json')).includes('apps/7694814.page.js'));
-  // Project Context: what those who run a project wrote, naming it, is told for a post that names the project, and is nobody's to switch off but theirs
-  assert.ok(/p\.creator = ANY\(\$2::bigint\[\]\) AND EXISTS \(SELECT 1 FROM mench\.links w WHERE w\.post_in = p\.id AND w\.user_in = \$3/.test(brief) && /from: 'project', project: \{/.test(brief), 'a project\'s context is what its runners wrote that names it');
-  assert.ok(/projects: theirs\.filter\(x => inPost\.has\(N\(x\.id\)\)\)/.test(brief), 'and it is told only for a post that names the project');
+  // Project Context: what those who ran a team wrote then, naming it, is told for a note that names the team or one under it, and is nobody's to switch off but theirs
+  assert.ok(brief.includes('if (!wrote.get(t.id)(N(r.creator), N(r.version))) continue;') && /from: 'project', project: \{/.test(brief), 'a team\'s context is what somebody who ran it wrote that names it');
+  assert.ok(brief.includes('const said = open.filter(x => inPost.has(N(x.id)))'), 'and it is told only for a note that names the team');
   assert.ok(!/SWITCHED = new Set\(\[[^\]]*'project'/.test(brief), 'a member does not switch off what their project sets');
-  assert.ok(/projects: async me => \(pms && pms\.projectsOf \? pms\.projectsOf\(me\) : \[\]\)/.test(ai));
+  assert.ok(ai.includes('projects: me => teams.told(me)'));
   assert.ok(/composer\(\{ edit: row\.post, addLine: '@' \+ to\.dataset\.cxto \}\)/.test(read('apps/7694814.page.js')), 'sharing opens the post to change: nothing is written until its writer publishes');
   assert.ok(/contexthub: 'ContextHub'/.test(read('page/start.js')));
 });

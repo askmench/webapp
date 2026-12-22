@@ -459,7 +459,7 @@ module.exports = ({ pool, q, pub, keys, ai, admin = () => false, fresh = async (
     const K = await ai.brief.kinds().catch(() => ({})), out = { memory: [], instructions: [] };
     for (const kind of ['memory', 'instructions']) {
       if (!K[kind]) continue;
-      const rows = (await ai.brief.postsOf(me, K[kind], { site, workspaces: [] }, 300).catch(() => [])).filter(r => r.from === 'own' && N(r.creator) === me.id);
+      const rows = (await ai.brief.postsOf(me, K[kind], { site }, 300).catch(() => [])).filter(r => r.from === 'own' && N(r.creator) === me.id);
       const names = await pub.lookup(q, rows.map(r => r.body || ''), []);
       for (const r of rows) { const t = heldWords(pub.named(String(r.body || ''), names), true); if (t) out[kind].push(t); }
     }
