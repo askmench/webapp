@@ -1,5 +1,5 @@
 // App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). The connection a site uses. A site's own texts, its
-// own email and its files each go through a connection an administrator made in Connectors, and the ledger says which:
+// own email, its files and the GIFs of its notes each go through a connection an administrator made in Connectors, and the ledger says which:
 //
 //   a site uses a connection by following it     a Follow link from the site's own user to the connection (user_in the
 //                                                connection, user_out the site), written by an administrator: the same
@@ -24,9 +24,9 @@ const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 const PHONE = /^\+[1-9]\d{6,14}$/;
 
 // What a site's own work goes through: [what it is for, the app as its connector is born]
-const USES = { texts: 'twilio', email: 'AWS', files: 'AWS', payments: 'Paypal' };
+const USES = { texts: 'twilio', email: 'AWS', files: 'AWS', payments: 'Paypal', gifs: 'GIPHY' };
 
-module.exports = ({ q, pool, pub, pms, admins, home, moved = () => {}, log = () => {} }) => {
+module.exports = ({ q, pool, pub, pms, admins, home, moved = () => {}, fresh = async () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub;
   // Every connection of one app an administrator made, and the follows of sites at them that an administrator wrote, newest first
   const read = bornAs => made('what sites use of ' + bornAs, async () => {
@@ -57,10 +57,10 @@ module.exports = ({ q, pool, pub, pms, admins, home, moved = () => {}, log = () 
   async function set(site, me, { connection, on = true, from = '' } = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!admins.has(N(me.id))) throw new Refuse(Sx('SayWhichConnectionASiteUsesIsAnAdministratorsTo6kps', "Which connection a site uses is an administrator's to say"));
-    const want = String(connection || '').replace(/^@/, '').toLowerCase();
+    const want = String(connection || '').replace(/^@/, '').toLowerCase(); await fresh();      // a connection made a moment ago is known: it is assigned to the home team as it is made
     let found = null, app = '';
     for (const bornAs of new Set(Object.values(USES))) { const c = (await read(bornAs)).conns.find(x => x.handle.toLowerCase() === want); if (c) { found = c; app = bornAs; break; } }
-    if (!found) throw new Say(Sx('SayASiteUsesAConnectionOfTwilioAmazonWebService80dg', "A site uses a connection of Twilio, Amazon Web Services or PayPal that an administrator made and that imports for a team"));
+    if (!found) throw new Say(Sx('SayASiteUsesAConnectionOfTwilioAmazonWebService9u2n', "A site uses a connection of Twilio, Amazon Web Services, PayPal or GIPHY that an administrator made and that belongs to a team"));
     // the number texts go out from: asked of a Twilio connection alone, and nothing for any other
     const number = app === 'twilio' ? String(from || '').replace(/[\s().-]/g, '') : '';
     if (number && !PHONE.test(number)) throw new Say(Sx('SayWriteTheNumberTextsGoOutFromInFullWithItsCou6f5s', "Write the number texts go out from in full, with its country code: +17785550123"));

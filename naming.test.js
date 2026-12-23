@@ -63,6 +63,10 @@ test('a title with nothing to name it by is named from the words of the whole po
   assert.strictEqual(pub.intentTag('سلام دوستان\nCleaning the studio, cleaning the kitchen', 'سلام دوستان').base, 'CleaningStudioKitchen');
   assert.strictEqual(pub.intentTag('Need a plumber ASAP\nThe kitchen sink leaks', 'Need a plumber ASAP').base, 'NeedPlumberASAP');
 });
+test('a note that is a picture and nothing else is named by its kind; one with words under the picture, by them', () => {
+  const gif = 'https://media1.giphy.com/media/v1.Y2lk/giphy.gif?cid=ab&ct=g'; assert.strictEqual(pub.intentTag(gif, gif).base, 'GIF'); assert.strictEqual(pub.intentTag('https://a.example/b.jpg', 'https://a.example/b.jpg').base, 'JPG');
+  assert.ok(pub.PICTURE.test(gif) && !pub.PICTURE.test(gif + ' and words') && !pub.PICTURE.test('https://a.example/page'));
+});
 test('naming spends no tokens: the first press, a post published with no hashtag and its preview call no AI', () => {
   const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), from = server.indexOf('  async naming(site, body, me) {'), body = server.slice(from, server.indexOf('\n  },', from));
   assert.ok(!/\bai\.|\.ask\(|service/.test(body), 'the first press asks an AI');

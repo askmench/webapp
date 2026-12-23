@@ -403,6 +403,7 @@
   // a line of the plus, as its entry on the ledger says it: its name, its cover, and what a press does
   const addLine = e => e.k === 'newnoteupload' ? (SITE.uploads ? wline('data-upload title="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '"', coverIcon(e.cover, 'image'), e.name) : '')
     : e.k === 'newnoteemoji' ? wline('data-emoji', coverIcon(e.cover, 'face-smile'), e.name)
+    : e.k === 'newnotegif' ? (SITE.gifs ? wline('data-gifs', coverIcon(e.cover, 'image'), e.name) : '')      // where a GIPHY connection serves the site (apps/6293.page.js)
     : subKind(e) ? wsubOf(subKind(e), e)
     : e.k ? '' : wline('data-insline="@' + esc(e.handle) + '" title="' + esc(e.about || '') + '"', coverIcon(e.cover, 'at'), e.name);      // placed on the ledger since: referenced in the note
   const addMenu = () => '<div class="wadd" id="wadd">' + menuKids('NewNoteAdd').map(addLine).join('') + '</div>';
@@ -485,7 +486,7 @@
     if (!box.hidden && box.dataset.kind === kind) return refShut();
     const mine = kind === 'who' ? await projData() : null;
     if (!$('wdrop') || !document.contains(btn)) return;
-    const emo = $('emo'); if (emo) emo.hidden = true;        // one menu at a time
+    for (const id of ['emo', 'gif']) if ($(id)) $(id).hidden = true;        // one menu at a time
     clearTimeout(wsub.t); wsub.open = '';
     if (box.hidden) wkeep0();                                // the window stands where it stood before the menu opened
     box.classList.toggle('wide', kind === 'reply');          // the Reply menu takes the whole width of the window: two lists side by side (wcol)

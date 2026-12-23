@@ -1028,6 +1028,7 @@ const innerIds = () => made('the parts of the site itself', async () => {
 // seen as it is used. A line that references a photo or video is where the page shows it.
 function readable(body, names, known) {
   const shown = String(body || '').split('\n').map(l => named(l, names, known)), first = shown.findIndex(l => l.trim());
+  if (first >= 0 && pub.PICTURE.test(shown[first].trim())) return { title: '', text: shown.slice(first).join('\n').trim() };      // a note that begins with one has no title: a GIF is shown, and not its address
   return { title: first < 0 ? '' : shown[first].trim(), text: first < 0 ? '' : shown.slice(first + 1).join('\n').trim() };
 }
 async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: where they are read, for the views that show the notes a note leads on to inside it (inside.js): 'page', 'only', 'else'
@@ -1878,6 +1879,7 @@ const pms = require('./apps/3900164')({ pool, q, pub, teamOrder: me => teamsApp.
     require('./apps/20326')({ base: standIn('PMS_BASE_STRIPE') }),
     // the accounts a site's own email, files and payments go through (apps/19997.js, apps/6290.js)
     require('./apps/19997')({ endpoint: standIn('PMS_BASE_AWS') ? () => standIn('PMS_BASE_AWS') : undefined }), require('./apps/6290')({ base: standIn('PMS_BASE_PAYPAL') }),
+    require('./apps/6293')({ base: standIn('PMS_BASE_GIPHY') }),      // the GIFs of the New Note window (apps/6293.js)
     require('./apps/5700030')({ base: standIn('PMS_BASE_RENDER') }), require('./apps/3303')({ base: standIn('PMS_BASE_GITHUB'), tokenUrl: standIn('PMS_TOKEN_GITHUB'), authUrl: standIn('PMS_AUTH_GITHUB') }),
     // AI tool apps: any MCP server a member connects by its address. Its tools are what an AI app a member asks calls through the
     // connection (apps/5707023.js)
@@ -1891,7 +1893,7 @@ const teamsApp = require('./apps/5734145')({ pool, q, pub, Refuse: pub.Refuse, i
 // The connection a site uses (apps/3900164.siteuses.js): a site's own texts, email and files go through a connection an
 // administrator made in Connectors, which the site follows on the ledger. See the senders (sendEmail, sendText) and the file
 // store (readFileStore).
-const uses = require('./apps/3900164.siteuses')({ q, pool, pub, pms, admins: ADMINS, home: HOME.id, moved: () => { beat.at = 0; }, log: m => console.log(m) });
+const uses = require('./apps/3900164.siteuses')({ q, pool, pub, pms, admins: ADMINS, home: HOME.id, moved: () => { beat.at = 0; }, fresh: () => { beat.at = 0; return fresh(); }, log: m => console.log(m) });
 // Assigning a connection to the home team says that the whole platform uses it. So when an administrator assigns a Twilio,
 // Amazon Web Services or PayPal connection to @MENCH (apps/3900164.js tells), the home site is set to use it by the rule above;
 // taken out of @MENCH, that is taken back. One the home site already uses is left as it is, with the number its texts go out
@@ -1942,7 +1944,11 @@ async function readFileStore(why) {
   fileStoreIs = is;
 }
 // What a site's follow of a connection is for, as the page says it: by the app the connection is of
-const USED_FOR = { twilio: ['texts'], AWS: ['email', 'files'], Paypal: ['payments'] };
+const USED_FOR = { twilio: ['texts'], AWS: ['email', 'files'], Paypal: ['payments'], GIPHY: ['gifs'] };
+// The GIFs of the New Note window: offered where a GIPHY connection serves the site, and what the picker asks with (apps/6293.js)
+const gifsFor = require('./apps/6293').pickerOf({ uses, pms }), gifsOn = async site => !!site && !!((await uses.of('GIPHY', site.id).catch(() => null)) || {}).conn;
+// the site as a page is told it: with what a connection of its own, or the home site's, lets a note hold (paypal: this domain has a PayPal connection of its own, so its PayPal forms are offered)
+const siteSaid = async site => ({ ...site, paypal: await paypalOn(site).catch(() => false), gifs: await gifsOn(site).catch(() => false) });
 // For the Connectors page: which of an administrator's connections a site could use, and which this site uses now
 async function usesSaid(site, me) {
   if (!me || !ADMINS.has(Number(me.id))) return null;
@@ -3262,6 +3268,7 @@ const READS = new Map(Object.entries({
     contextserver: async (site, me, arg) => arg('give') ? told(ctxServer.give(site, me, { for: arg('for') || '', about: arg('about') || '', key: arg('key') || '' })) : me.viaKey ? { signin: true } : ctxServer.page(site, me, { key: arg('key') || 0 })      // what a key of the member is given (give=1), or the member's own page
   },
   here: {
+    gifs: site => gifsFor(site),                                            // what the GIF picker asks GIPHY with, from the member's own browser (apps/6293.js)
     mydata: (site, me) => told(myData.state(site, me)), 'mydata/chats': (site, me, arg) => told(myData.chats(me, some(arg, 'before', 'n'))), 'mydata/memory': (site, me) => told(myData.memory(site, me)), 'mydata/chat': (site, me, arg) => told(myData.conversation(site, me, arg('post'))),
     contexthub: (site, me, arg) => arg('sources') ? ai.hub.sources(site, me, arg('sources')) : arg('thread') ? ai.hub.thread(me, arg('thread')) : ai.hub.page(site, me), contextstore: (site, me) => storeApp.page(site, me), shareresults: (site, me) => shareApp.page(site, me),
     modelarena: (site, me, arg) => told(arenaApp.page(site, me, arg('post'))), distill: (site, me, arg) => told(distillApp.page(site, me, arg('post'))), knowledgesources: (site, me) => knowledge.page(site, me), customagents: (site, me) => ai.agents.page(site, me),
@@ -3587,7 +3594,7 @@ const serve = async (req, res) => {
       return tree ? json(res, 200, tree) : json(res, 404, { error: Sx('SayNotFound', "Not found") });
     }
     if (url.startsWith('/api/') || url === '/ledger.json' || url === '/site.json' || url === '/status.json') {
-      if (url === '/site.json' || url === '/api/site') return json(res, 200, { ...site, paypal: await paypalOn(site).catch(() => false) });      // (paypal: this domain has a PayPal connection of its own, so its PayPal forms are offered)
+      if (url === '/site.json' || url === '/api/site') return json(res, 200, await siteSaid(site));
       // how things stand, in words that give nothing away: the detail is in the server's log
       if (url === '/status.json') return json(res, 200, { database: !pool ? 'not connected' : state.ledger ? 'ledger loaded' : 'connected, no ledger found yet',
         signIn: state.ready ? 'open' : state.trouble ? 'not available' : pool ? 'being prepared' : 'waiting for the database',
@@ -3718,7 +3725,7 @@ const serve = async (req, res) => {
           const says = pool && state.ledger && !reader ? await linkSays(site, u, url).catch(e => { console.error('[link] what a link says was not read: ' + quiet(e)); return null; }) : null;
           const fillIn = { name: esc(site.name), title: esc(says && says.title !== site.name ? says.title + ' | ' + site.name : site.name), says: esc(says ? says.title : site.name), about: esc(says ? says.about : site.tagline || site.name), card: says ? sharecard.head(says, site, esc) : '',
             icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? sharecard.icon(site, 180) : '/apple-touch-icon.png'),
-            site: JSON.stringify({ ...site, paypal: await paypalOn(site).catch(() => false) }).replace(/</g, '\\u003c'), words: words && words === legendHeld.data ? legendHeld.inline : JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD, design: worn, pulse: beat.v };
+            site: JSON.stringify(await siteSaid(site)).replace(/</g, '\\u003c'), words: words && words === legendHeld.data ? legendHeld.inline : JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD, design: worn, pulse: beat.v };
           let page$ = data.toString('utf8').replace(/\{\{(name|title|says|about|card|icon|touch|site|words|v|design|pulse)\}\}/g, (all, key) => fillIn[key]);
           if (pool && state.ledger && decodeURIComponent(u.pathname).toLowerCase() === String(await pathOf('AllModels').catch(() => '')).toLowerCase()) page$ = await allModelsPage(page$, site).catch(e => { console.error('[models] the index page was not filled: ' + quiet(e)); return page$; });
           const [out, enc] = await squeeze(req, Buffer.from(page$), 5);

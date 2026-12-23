@@ -41,7 +41,8 @@
       + (why ? '<button type="button" class="rlock" data-rlock="' + esc(why) + '" aria-label="' + esc(why) + '" title="' + esc(why) + '">' + icon('lock') + '</button>' : '') + tail;
   });
   // A post's title as it is shown: its references drawn as they are in its words
-  const titleOf = p => { const t = p.title || '#' + p.hashtag; return p.title ? refsIn(esc(t), p.known ? new Set([...p.known, ...p.known.map(k => k.toLowerCase())]) : null) : esc(t); };
+  const titleOf = p => { if (!p.title && MEDIA.test(String(p.text || '').split('\n')[0].trim())) return '';      // it begins with a picture, which stands where a title would
+    const t = p.title || '#' + p.hashtag; return p.title ? refsIn(esc(t), p.known ? new Set([...p.known, ...p.known.map(k => k.toLowerCase())]) : null) : esc(t); };
   // Where a long post is cut for its preview: never inside a reference to a user or a post, nor inside an address. The cut moves
   // to just before the reference, or just after it when before would leave too little, and then back to the end of a line or a
   // word where one is near. { text, cut }: the words shown and whether any were left out.

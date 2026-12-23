@@ -10,6 +10,7 @@
   async function emojiOpen(btn) {
     const box = $('emo'); if (!box) return;
     if (!box.hidden) { box.hidden = true; return; }
+    if ($('gif')) $('gif').hidden = true;                    // one menu at a time
     box.hidden = false; emoRead();
     if (!EMO.data) { box.innerHTML = '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>'; try { EMO.data = await (await fetch('/emoji.json')).json(); } catch (e) { box.innerHTML = '<p class="warn">' + Hx('SayTheEmojisDidNotLoadTryAgain8908', "The emojis did not load. Try again") + '</p>'; return; } }
     // (it is opened from the plus menu of the writing window, which closes as it does: so it carries its own way to close)

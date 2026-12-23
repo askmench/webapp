@@ -59,10 +59,11 @@
       + (k.n ? ' · ' + (k.opens ? '<button type="button" class="u" data-pmsbrowse="' + esc(c.handle) + '" data-kind="' + esc(k.handle) + '">' + Hx('SayOnTheLedger88kz', "{} on the ledger", n(k.n)) + '</button>' : Hx('SayOnTheLedger88kz', "{} on the ledger", n(k.n))) : '') + '</small></span>'
       + pmsPermPick(k, k.perm, 'data-pmsperm="' + esc(k.handle) + '"') + '</div>').join('') + '</div>';
   // What a site itself sends goes through a connection it follows (apps/3900164.siteuses.js). An administrator sees, on a
-  // connection of Twilio, Amazon Web Services or PayPal that an administrator made, whether the site they are on uses it,
+  // connection of Twilio, Amazon Web Services, PayPal or GIPHY that an administrator made, whether the site they are on uses it,
   // and says so there. Taking it back is asked once more.
   const pmsUseSays = (what, site) => what === 'texts' ? [Hx('SaySendsItsOwnTextsThroughThisConnectionSignInC2hwq', "{} sends its own texts through this connection: sign-in codes and notices.", site), Hx('SayCanSendItsOwnTextsThroughThisConnectionSignI1vrt', "{} can send its own texts through this connection: sign-in codes and notices.", site)]
     : what === 'email' ? [Hx('SaySendsItsOwnEmailThroughThisConnectionAndKeep70oz', "{} sends its own email through this connection and keeps its photos and videos in its bucket.", site), Hx('SayCanSendItsOwnEmailThroughThisConnectionAndKe1hxw', "{} can send its own email through this connection and keep its photos and videos in its bucket.", site)]
+    : what === 'gifs' ? [Hx('SayGIFsFromThisConnectionAreOfferedToTheMembers7qlk', "GIFs from this connection are offered to the members of {} in the New Note window.", site), Hx('SayGIFsFromThisConnectionCanBeOfferedToTheMembe0lge', "GIFs from this connection can be offered to the members of {} in the New Note window.", site)]
     : [Hx('SayIsSetToTakePaymentsThroughThisConnectionNoth5hk5', "{} is set to take payments through this connection. Nothing takes payments through it yet.", site), Hx('SayCanBeSetToTakePaymentsThroughThisConnectionN6jtg', "{} can be set to take payments through this connection. Nothing takes payments through it yet.", site)];
   const pmsUses = (c, r) => {
     const u = r && r.uses && r.uses[c.handle]; if (!u || !c.company) return '';

@@ -129,13 +129,17 @@ async function parse(q, text) {
   }
   // The title is the first line that says something. A line that opens with a reference and goes on counts; a line that
   // is a reference and nothing else is passed over while another line can be the title, and stands as the title when none can.
-  const bare = l => l.structural && l.segs.filter(s => s.ref).length === 1 && l.segs.every(s => s.ref || !(s.text || '').trim());
+  // So is a line that is the address of a picture, which the page shows.
+  const bare = l => (l.structural && l.segs.filter(s => s.ref).length === 1 && l.segs.every(s => s.ref || !(s.text || '').trim())) || PICTURE.test(l.raw.trim());
   for (const ln of parsed.lines) ln.bare = bare(ln);
   parsed.title = (parsed.lines.find(l => !l.bare && l.raw.trim()) || parsed.lines.find(l => l.raw.trim()) || { raw: '' }).raw.trim();
   return parsed;
 }
 
+// the address of a photo or a video alone on a line: the page shows it (MEDIA in page/renderers.js)
+const PICTURE = /^https:\/\/\S+\.(jpe?g|png|gif|webp|mp4|webm|mov)(\?\S*)?$/i;
 const baseTag = title => {
+  const shown = PICTURE.exec(String(title).trim()); if (shown) return shown[1].toUpperCase();      // a note that is a picture and nothing else: GIF, JPG
   let base = String(title).replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('').slice(0, 40);
   if (base.length < 3 || !/[A-Za-z]/.test(base)) base = 'Note' + base;
   return base;
@@ -403,4 +407,4 @@ async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = 
   return best.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, POST, VOID, INCLUDE, Say, Refuse, REF, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, clean, lookup, named, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { KIND, POST, VOID, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, clean, lookup, named, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

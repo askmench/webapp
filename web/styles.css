@@ -5206,6 +5206,8 @@ dialog.cxtdlg .fl small { display: block; }
 .wsets .wslist .wic .cve { font-size: 13px; line-height: 1; }
 /* the emoji list closes by its own button, now that the button that opens it is a line of the plus menu */
 .emo .emohead { display: flex; align-items: center; gap: 6px; }
+.giflist { max-height: 320px; overflow-y: auto; overscroll-behavior: contain; margin-top: 8px; } .gifgrid { columns: 3 105px; column-gap: 6px; } .gifgrid button { display: block; width: 100%; margin: 0 0 6px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--hover); cursor: pointer; break-inside: avoid; } .gifgrid img { display: block; width: 100%; height: auto; } .gifgrid button:hover, .gifgrid button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.gifby { margin: 8px 2px 0; font-size: 12px; font-weight: 700; color: var(--muted); } .text .t:empty { display: none; }
 .emo .emohead .field { flex: 1; min-width: 0; }
 .emo .emohead .ins { flex: none; display: inline-grid; place-items: center; width: 32px; min-width: 32px; height: 32px; padding: 0; border-radius: 50%; color: var(--muted); }
 .emo .emohead .ins:hover { background: var(--hover); color: var(--ink); }
