@@ -38,7 +38,6 @@ const OF = ['Skill', 'MENCH'];                                 // what every ski
 /* ---------- a skill as a template: pure ---------- */
 const TAG = /\{\{\s*([^{}]*?)\s*\}\}/g, NAME = /^[A-Za-z][A-Za-z0-9 _-]*$/;
 const CONTROL = /^[ \t]*(\{\{\s*(?:if\b[^{}]*|else|end|each\b[^{}]*)\}\})[ \t]*(?:\n|$)/gm;      // a tag alone on its line takes the line with it
-const WAS = { team: 'space', 'of team': 'of space' }, nameOf = n => WAS[n] || n;      // a value is named by the word the code has for it now; a skill written before that word still reads
 const HOLD = '\u0001', SHUT = '\u0002', NOTHING = '\u0003';      // a value's place while the words around it are laid out, and the place of an empty one
 /**
  * The words of a note read into what is to be said: { nodes, names, lists, error }
@@ -52,11 +51,11 @@ function compile(words) {
     if (m.index > at) top().to.push({ text: src.slice(at, m.index) });
     at = m.index + m[0].length;
     const say = m[1], cond = /^if\s+(not\s+)?(.+)$/.exec(say), each = /^each\s+(.+)$/.exec(say);
-    if (cond) { const node = { when: nameOf(cond[2].trim()), not: !!cond[1], yes: [], no: [], at: m.index, inline: false }; names.add(node.when); top().to.push(node); stack.push({ to: node.yes, kind: 'if', node }); }
+    if (cond) { const node = { when: cond[2].trim(), not: !!cond[1], yes: [], no: [], at: m.index, inline: false }; names.add(node.when); top().to.push(node); stack.push({ to: node.yes, kind: 'if', node }); }
     else if (each) { const node = { each: each[1].trim(), of: [] }; lists.add(node.each); top().to.push(node); stack.push({ to: node.of, kind: 'each', node }); }
     else if (say === 'else') { const s = top(); if (s.kind !== 'if' || s.other) { error = error || 'else'; continue; } s.other = true; s.to = s.node.no; }
     else if (say === 'end') { if (stack.length < 2) { error = error || 'end'; continue; } const s = stack.pop(); if (s.kind === 'if') s.node.inline = !src.slice(s.node.at, m.index).includes('\n'); }
-    else if (NAME.test(say)) { names.add(nameOf(say)); top().to.push({ value: nameOf(say) }); }
+    else if (NAME.test(say)) { names.add(say); top().to.push({ value: say }); }
     else error = error || say || '{{}}';
   }
   if (at < src.length) root.push({ text: src.slice(at) });

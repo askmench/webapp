@@ -40,6 +40,10 @@ const readAt = new Function('READS', 'Sx', 'onSite', at('async function readAt('
   assert.deepStrictEqual([await says('a/b', null), await says('a/b', who.key), await says('a/b', who.member)], ['200 sign in', '200 sign in', '404 Not found'], 'read on the site alone');
   assert.deepStrictEqual([await says('m', null), await says('m', who.key), await says('k', null), await says('k', who.key)], ['200 sign in', '404 No such address', '401 Sign in first', '200 1']);
 
+  // a text asked for by a name its source or note had before is at the name it has now
+  const were = { '@teams': 'Spaces', '#putpeopleinteams': 'PutPeopleInSpaces' }, textNow = new Function('formerly', at('const textNow = ', '\n') + '\nreturn textNow;')(async (sign, name) => were[sign + name.toLowerCase()] || null);
+  assert.deepStrictEqual(await Promise.all(['/@Teams.md', '/PutPeopleInTeams.md', '/about.md', '/@Teams', '/api/teams.md'].map(textNow)), ['/@Spaces.md', '/PutPeopleInSpaces.md', '', '', '']);
+
   // every address the page asks for, or writes to, is there to answer
   const page = require('./pageparts').code(), lost = new Set(), elsewhere = /^(pulse$|media|mydata\/file|export\.(json|md)|ext\/|site$|v1\b)/, known = (table, path) => table.has(path) || table.has(path.split('/')[0]);
   for (const [, verb, path] of page.matchAll(/\b(get|peekAt|fetch|post|ask)\(\s*'\/api\/([a-z0-9/.]+)/g)) if (!elsewhere.test(path)) { const p = path.replace(/\/$/, ''); if (!(verb === 'post' ? known(all, p) : known(reads, p) || known(all, p))) lost.add(verb + ' ' + p); }

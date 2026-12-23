@@ -1527,6 +1527,8 @@ async function formerly(sign, name) {
   if (!now && sign === '@') { const into = (await merging.mergedInto([id]).catch(() => new Map())).get(Number(id)); if (into) { id = into; [now] = await q(`SELECT handle AS name FROM mench.users WHERE id = $1`, [id]); } }      // a user merged into another: its old names lead to that one
   return now && now.name.toLowerCase() !== key.slice(1) ? now.name : null;
 }
+// The text of a source or a note asked for by a name it had before is at the name it has now, as its page is: where that is, or ''
+const textNow = async url => { const m = /^\/(@?)([A-Za-z0-9]{1,119})\.md$/.exec(url), now = m ? await formerly(m[1] || '#', m[2]).catch(() => null) : null; return now ? '/' + m[1] + now + '.md' : ''; };
 /* ---------- messages: email through Amazon SES, texts through Twilio ---------- */
 // Each goes through the connection the site uses (apps/3900164.siteuses.js): an AWS connection for email, a Twilio connection for
 // texts, made in Connectors by an administrator and followed by the site. A site that follows none uses the home site's. No
@@ -3542,6 +3544,8 @@ const serve = async (req, res) => {
       res.writeHead(200, { 'content-type': (url === '/llms.txt' ? 'text/plain' : 'text/markdown') + '; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM });
       return res.end(text);
     }
+    const moved = req.method === 'GET' && pool && state.ledger && !read ? await textNow(url) : '';
+    if (moved) { res.writeHead(302, { location: moved, 'cache-control': 'no-cache', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM }); return res.end(); }
     // An entry of the left menu that is a note and no app leads to that note as a document, and so does its bare address
     // (/about to /documents/about)
     if ((req.method === 'GET' || req.method === 'HEAD') && pool && state.ledger && /^\/[A-Za-z0-9]{1,55}$/.test(url)) {
