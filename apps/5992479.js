@@ -26,8 +26,10 @@ module.exports = ({ ai, api, myData, q }) => {
     const START = `p.creator = $1 AND p.body IS NOT NULL AND p.id <> ALL('{${engine.all().join(',')}}'::bigint[]) AND (${myData.BROUGHT('p', '$4')} OR ((EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL)${cmds.length ? ` OR (${named1(cmds)} AND NOT ${named1(told.length ? told : [0])})` : ''})
       AND NOT EXISTS (SELECT 1 FROM mench.links r JOIN mench.posts o ON o.id = r.post_out WHERE r.post_in = p.id AND r.type = ANY($3::bigint[]) AND r.user_in IS NULL AND o.creator = ANY($2::bigint[]))
       AND NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.post_in = p.id AND g.user_in = ANY('{${guides.join(',')}}'::bigint[]) AND g.user_out IS NULL AND g.post_out IS NULL)))`;
-    const [c] = await q(`SELECT count(*)::int AS n FROM mench.posts p WHERE ${START}`, [me.id, all, REPLY, mine]);
-    const rows = await q(`SELECT p.id, p.hashtag, p.body, (SELECT time FROM mench.chains c WHERE c.id = p.id) AS at FROM mench.posts p WHERE ${START} AND ($5::bigint = 0 OR p.id < $5) ORDER BY p.id DESC LIMIT $6`, [me.id, all, REPLY, mine, from, most + 1]);
+    // (every conversation is found once: how many there are, and this page of them)
+    const found = await q(`WITH s AS MATERIALIZED (SELECT p.id FROM mench.posts p WHERE ${START}), i AS (SELECT id FROM s WHERE $5::bigint = 0 OR id < $5 ORDER BY id DESC LIMIT $6)
+      SELECT (SELECT count(*)::int FROM s) AS n, p.id, p.hashtag, p.body, (SELECT time FROM mench.chains c WHERE c.id = p.id) AS at FROM (SELECT 1) one LEFT JOIN i ON true LEFT JOIN mench.posts p ON p.id = i.id ORDER BY p.id DESC`, [me.id, all, REPLY, mine, from, most + 1]);
+    const [c] = found, rows = found.filter(r => r.id);
     const page = rows.slice(0, most), under = new Map();
     if (page.length) for (const r of await q(`WITH RECURSIVE t AS (SELECT p.id AS root, p.id, 0 AS depth FROM mench.posts p WHERE p.id = ANY($1::bigint[])
           UNION ALL SELECT t.root, l.post_in, t.depth + 1 FROM t JOIN mench.links l ON l.post_out = t.id AND l.type = ANY($2::bigint[]) AND l.user_in IS NULL AND l.post_in IS NOT NULL WHERE t.depth < 12)

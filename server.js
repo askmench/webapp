@@ -57,9 +57,9 @@ if (process.env.DATABASE_URL) {
   answerPool.on('error', e => console.error('database', e.message));
   applayer.track(answerPool);
 }
-const asking = () => { const { took } = reader.getStore() || {}; return took ? took.asks() : () => {}; };      // one more question of a page whose time an administrator asked for (timed.js)
+const asking = (sql, args) => { const { took } = reader.getStore() || {}; return took ? took.asks(sql, args) : () => {}; };      // one more question of a page whose time an administrator asked for (timed.js)
 const ask = async (sql, args = []) => { const at = Date.now(), via = pagePool && reading.getStore() ? pagePool : pool, line = via.idleCount || via.totalCount < via.options.max ? 0 : via.waitingCount + 1;
-  const had = asking();
+  const had = asking(sql, args);
   try { return (await via.query(sql, args)).rows; } finally { had(); if (Date.now() - at > 3000) slow(sql, Date.now() - at, line); } };      // the database itself; line: its place among the questions that waited for a connection
 // A count on a page. Nothing on a page needs it to be read, and on a source with a great deal under it one can take minutes:
 // each has four seconds, after which the database stops it (countPool). Gives the rows, or null where it was stopped; that
@@ -68,7 +68,7 @@ const tooLong = new Map();
 async function counted(sql, args = []) {
   const key = crypto.createHash('sha256').update(sql + '\n' + JSON.stringify(args)).digest('hex');
   if (Date.now() - (tooLong.get(key) || 0) < 600000) return null;
-  const had = asking();
+  const had = asking(sql, args);
   try { return (await (countPool || pool).query(sql, args)).rows; }
   catch (e) { if (e.code !== '57014') throw e;                 // (57014: stopped by the limit)
     if (tooLong.size > 2000) tooLong.clear();
@@ -1174,7 +1174,6 @@ async function countsOf(ids, full) {
   return out;
 }
 const profileCounts = new Map();                            // a profile's post counts, remembered for a minute
-let countsMemo = { key: '', data: null };                    // the totals on the ledger page, counted again only when the pulse has moved
 const TREE_MOST = 2000;                                     // the most posts one tree is read to: its map, its document, its JSON
 // the note `p` leads on by the link `l` on a line of its own, with no words beside it (a body keeps its references by number)
 const ON_A_LINE = (l, p) => `(E'\\n' || ${p}.body || E'\\n') ~ (E'\\n[ \\t]*#' || ${l}.post_out || E'[ \\t]*\\n')`;
@@ -1214,14 +1213,11 @@ async function shapes(roots) {
 const { measure } = require('./shape');
 const api = {
   async site(site) { return site; },
+  // The totals. Counting every row takes most of a second, so that is done every five minutes, behind whoever asks, and the chains written since are added
   async ledger() {
-    const key = await pulse();
-    if (!countsMemo.data || countsMemo.key !== key) {
-      const [r] = await q(`SELECT (SELECT count(*) FROM mench.chains) AS chains, (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM mench.posts) AS posts, (SELECT count(*) FROM mench.links) AS links`);
-      const [last] = await q(`SELECT id, time FROM mench.chains ORDER BY id DESC LIMIT 1`);
-      countsMemo = { key, data: { chains: Number(r.chains), users: Number(r.users), posts: Number(r.posts), links: Number(r.links), last } };
-    }
-    return { ...countsMemo.data };
+    const all = await made('how much there is in all', async () => (await q(`SELECT (SELECT max(id) FROM mench.chains) AS upto, (SELECT count(*) FROM mench.chains) AS chains, (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM mench.posts) AS posts, (SELECT count(*) FROM mench.links) AS links`))[0]);
+    const [{ since, ...last }] = await q(`SELECT c.id, c.time, (SELECT count(*) FROM mench.chains n WHERE n.id > $1) AS since FROM mench.chains c ORDER BY c.id DESC LIMIT 1`, [all.upto]);
+    return { chains: Number(all.chains) + Number(since), users: Number(all.users), posts: Number(all.posts), links: Number(all.links), last };
   },
   // What its author typed, with names: the text to edit.
   async source(site, tag, me) {
@@ -2858,7 +2854,7 @@ function squeeze(req, buf, quality) {
 const json = (res, code, body) => {
   const send = () => {
     const req = res.req, buf = Buffer.from(JSON.stringify(body)), head = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache', 'x-powered-by': PLATFORM, vary: 'Accept-Encoding, Cookie' }, took = (reader.getStore() || {}).took;
-    if (took) head['server-timing'] = took.says();
+    if (took) { head['server-timing'] = took.says(); if (req.headers['x-timing'] === 'plan') took.plan(ask, line => console.log(line)); }
     if (code === 200 && req && req.method === 'GET' && !req.headers['x-asked']) {      // (an answer to typed words is kept by no browser)
       const tag = 'W/"' + crypto.createHash('sha1').update(buf).digest('base64url').slice(0, 22) + '"';
       head.etag = tag;

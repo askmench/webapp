@@ -1,6 +1,7 @@
 // App 27238 on mench.com: Login As (@LoginAs).
 // An administrator signs in as another member, to see the site as they do, and comes back.
 'use strict';
+const ledgerOrder = require('../ledgerorder');
 const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
@@ -27,7 +28,7 @@ module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quie
     const members = `SELECT DISTINCT u.id, u.handle, u.name, u.cover FROM mench.users u JOIN mench.links c ON c.user_out = u.id AND c.user_in = ANY($1::bigint[]) AND c.value IS NOT NULL AND c.post_in IS NULL AND c.post_out IS NULL`;
     const all = await q(members, [[EMAIL, PHONE]]), may = all.filter(u => Number(u.id) !== me.id && !held.has(Number(u.id)) && !ADMINS.has(Number(u.id)));
     const fit = words ? may.filter(u => (u.handle + ' ' + (u.name || '')).toLowerCase().includes(words)) : may;
-    fit.sort((a, b) => String(a.name || a.handle).localeCompare(String(b.name || b.handle), undefined, { sensitivity: 'base' }));
+    fit.sort((a, b) => ledgerOrder.names(String(a.name || a.handle), String(b.name || b.handle)));
     return { ok: true, total: may.length, found: fit.length, rows: fit.slice(0, 40).map(u => ({ handle: u.handle, name: u.name || '', cover: u.cover || '' })) };
   }
   async function loginAs(site, me, body) {

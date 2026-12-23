@@ -1,6 +1,7 @@
 // App 5840354 on mench.com: Credentials (@Credentials).
 // A member's credentials as the ledger holds them: listed, opened for the member alone, added, changed, brought in and taken out.
 'use strict';
+const ledgerOrder = require('../ledgerorder');
 const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
 
@@ -22,7 +23,7 @@ module.exports = ({ beat, holds, keys, pool, q }) => {
     const { type, root } = await vaultFor(me), rows = [];
     for (const r of await vaultRows(q, type, me)) try { const e = vault.open(root, me.id, r.value); rows.push({ id: String(r.id), title: e.title, url: e.url, username: e.username, password: !!e.password, notes: !!e.notes, at: r.at }); }
       catch (e) { rows.push({ id: String(r.id), title: Sx('SayACredentialThatCouldNotBeOpened', "A credential that could not be opened"), url: '', username: '', password: false, notes: false, at: r.at, broken: true }); }
-    rows.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+    rows.sort((a, b) => ledgerOrder.names(a.title, b.title));
     return { ok: true, total: rows.length, rows };
   }
   async function vaultDo(site, me, body = {}) {

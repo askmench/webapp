@@ -448,7 +448,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return {
       fields: marks.map(r => { const m = markOf(r.value); return m.id ? { id: m.id, name: m.name || r.name || r.handle, user: { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover }, type: types.get(N(r.id)) || 'text', values: counts.get(N(r.id)) || 0 } : null; }).filter(Boolean),
       shared: shared.map(r => ({ user: N(r.id), conn: N(r.conn), name: markOf(r.value).name })).filter(x => x.conn),
-      choices: choices.map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover })).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+      choices: choices.map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover })).sort((a, b) => ledgerOrder.names(a.name, b.name))
     };
   }
   // The user a connection keeps a record of a kind as, by the id its PMS gave it (the first line of the link that places it under the kind). 0 when it holds none.

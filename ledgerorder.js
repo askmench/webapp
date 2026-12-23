@@ -2,11 +2,9 @@
 'use strict';
 // The order of a list on the ledger, written once for every reader.
 //
-// Until this file, the same list was read in three orders: the page of a user's followers took a number of 0 as "never
-// sorted" and the newest first, the dropdowns took a 0 as coming before 1, and the left menu took the oldest first among
-// equal numbers. So the left menu, the Tasks menu and Drive could stand in another order than the followers of the user
-// they are drawn from. Every query that reads a list orders it with one of the two below, and nothing else orders by a
-// link's number by hand (ledgerorder.test.js reads every file to hold that).
+// Every query that reads a list orders it with one of the two below, and nothing else orders by a link's number by hand
+// (ledgerorder.test.js reads every file to hold that): so the left menu, the Tasks menu and Drive stand in the order of the
+// followers of the source they are drawn from.
 
 // What stands under a user (its followers): first the ones numbered by hand, 1, 2, 3 ... (Sort followers writes those),
 // then the ones with no number, or 0 (what Reset order writes), the newest first. Equal numbers: the newest first.
@@ -26,4 +24,9 @@ const under = rows => rows.slice().sort((x, y) => {
   return Number(y.id) - Number(x.id);
 });
 
-module.exports = { UNDER, LEADS, BACK, under };
+// Names in the order a reader expects, capitals and accents aside; titles besides read a number in them as one, so Unit 2 comes
+// before Unit 10. One collator for each: told how each time, localeCompare makes a new one for every pair, and 25,000 names take
+// more than a second, in which the server answers nobody, and not twenty milliseconds.
+const { compare: names } = new Intl.Collator(undefined, { sensitivity: 'base' }), { compare: titles } = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+
+module.exports = { UNDER, LEADS, BACK, under, names, titles };

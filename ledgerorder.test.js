@@ -30,6 +30,14 @@ test('no file orders by a link\'s number by hand', () => {
   assert.deepStrictEqual(found, [], 'ordered by hand, not with ledgerorder.js:\n' + found.join('\n'));
 });
 
+test('names stand in the order a reader expects, and are never compared by a collator made for each pair', () => {
+  assert.deepStrictEqual(['unit 10', 'Élan', 'Unit 2', 'zebra', 'elan 2'].sort(order.titles), ['Élan', 'elan 2', 'Unit 2', 'unit 10', 'zebra']);
+  assert.deepStrictEqual(['b10', 'B2', 'á', 'A1'].sort(order.names), ['á', 'A1', 'b10', 'B2']);
+  const found = []; for (const dir of ['', 'apps/', 'engine/', 'db/']) for (const f of fs.readdirSync(path.join(__dirname, dir))) if (/\.js$/.test(f) && !/\.test\.js$|\.page\./.test(f))
+    fs.readFileSync(path.join(__dirname, dir, f), 'utf8').split('\n').forEach((l, i) => { if (/localeCompare\([^;]*, undefined, \{/.test(l)) found.push(dir + f + ':' + (i + 1)); });
+  assert.deepStrictEqual(found, [], 'use ledgerOrder.names or ledgerOrder.titles');
+});
+
 test('every file that orders a list asks ledgerorder.js for it', () => {
   const root = __dirname;
   for (const f of fs.readdirSync(root).filter(f => f.endsWith('.js') && !f.endsWith('.test.js') && f !== 'ledgerorder.js')) {

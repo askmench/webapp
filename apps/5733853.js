@@ -18,6 +18,7 @@
 //                      Charge, or at once when the invoice is made if an administrator turned @GenieAutoCharge on. It is off
 //                      until then
 'use strict';
+const ledgerOrder = require('../ledgerorder');
 const Sx = require('../say');
 const B = require('./5733853.billing');
 const born = require('../born');
@@ -92,7 +93,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     const owes = new Set(props.filter(p => owing.has(p.id)).map(p => p.h));
     out.props = props.map(p => { const r = row(p.id); return { h: p.h, title: p.title, kind: p.kind, rate: B.rateOf(p.kind, set.rates), via: p.via, multi: p.multi || undefined, on: p.on, since: p.intervals.length ? new Date(p.intervals[p.intervals.length - 1][0]).toISOString() : '', share: r ? Math.round(r.share * 1000) / 1000 : 0, income: r ? r.income : {}, fee: r ? r.fee : {} }; })
       .filter(p => p.on || owes.has(p.h))      // one on for a few minutes and off again, owing nothing in any of the three months, is not listed
-      .sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || a.title.localeCompare(b.title, undefined, { numeric: true }));
+      .sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || ledgerOrder.titles(a.title, b.title));
     out.invoices = (await invoicesOf(K, co.id)).map(({ post, ...x }) => x);
     // its cards, as Stripe holds them, in the order they are tried
     out.cards = [];

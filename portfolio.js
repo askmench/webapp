@@ -450,7 +450,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     // each listing's custom fields at its PMS, a press away
     const at = listingPages ? await listingPages(me, 'ListingCustomFields', rows.map(x => x.id)).catch(() => new Map()) : new Map();
     for (const x of rows) { const pg = at.get(x.id); if (pg) x.pms = { url: pg.url, name: pg.pms, own: pg.own || undefined }; delete x.id; }
-    const cmp = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+    const cmp = (a, b) => ledgerOrder.titles(String(a), String(b));
     rows.sort((a, b) => cmp(a.parent || a.t, b.parent || b.t) || (a.multi ? -1 : b.multi ? 1 : 0) || cmp(a.t, b.t));
     // each field with how many listings hold a value of their own in it: the fullest first
     const filled = cols.map((f, i) => rows.filter(x => x.cells[i] && !x.cells[i].up).length);
@@ -486,7 +486,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const rows = lists.map(o => { const p = parentOf(st, o);
       return { id: o.id, pid: p ? p.id : 0, h: o.handle, t: titleOf(o) || o.handle, nick: o.f.Nickname || '', title: o.f.Title || '', address: placeOf(o.f),      // (id, pid: the listing's own user and its multi-unit's, for what is kept by them: a skill's scope, apps/7704290.js)
         parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id) || undefined, ...(booked ? { next: ends.get(o.id) || '' } : {}) }; });
-    const cmp = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+    const cmp = (a, b) => ledgerOrder.titles(String(a), String(b));
     rows.sort((a, b) => cmp(a.parent || a.t, b.parent || b.t) || (a.multi ? -1 : b.multi ? 1 : 0) || cmp(a.t, b.t));
     return { rows, checkouts: next ? booked : undefined };
   }
@@ -627,7 +627,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       out.push({ id: o.id, handle: o.handle, name: f.FullName || f.Email || f.Phone || o.handle, email: f.Email || '', phone: f.Phone || '', job: f.JobTitle || '',
         genie: on.has(o.id), via: [...new Set(cs.map(c => c.handle))], projects: [...new Set(cs.flatMap(c => (c.workspaces || []).map(N)))] });
     }
-    return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    return out.sort((a, b) => ledgerOrder.names(a.name, b.name));
   }
   // and whom those are, by name
   async function peopleById(ids) {
@@ -670,7 +670,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
         tags: o.o.ListingTags || [], ch: o.o.Channels || [], ptype: (o.o.PropertyType || [])[0] || '', active: yes(f.Active), listed: yes(f.Listed), gone: o.gone ? day(f.DeletedAt) || '-' : undefined,
         beds: num(f.Bedrooms), baths: num(f.Bathrooms), guests: num(f.Accommodates), price: num(f.BasePrice), cur: f.Currency || '', src: sources(r, o),
         genie: g ? { on: true, via: !!g.via || undefined, by: who.get(g.by) || null, at: g.at } : null };
-    }).sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' }));
+    }).sort((a, b) => ledgerOrder.titles(a.t, b.t));
     return { ok: true, listings: rows, connections: r.conns.map(c => ({ handle: c.handle, name: c.name, app: c.app ? c.app.name : '' })), genie: await genieId() ? true : undefined, can: (await sets(me, r)).any || undefined };
   }
 
@@ -744,7 +744,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       if (says === 'off') bulk.on++; else if (says === 'on') bulk.off++;
       list.push({ o, name, says });
     }
-    list.sort((a, b) => (!a.name - !b.name) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    list.sort((a, b) => (!a.name - !b.name) || ledgerOrder.names(a.name, b.name));
     return { list, genie, bulk, sources: r.conns.map(c => ({ handle: c.handle, name: c.name, n: srcN.get(c.handle) || 0 })) };
   }
   // Genie on or off for people: { on, people: [handles] } or { on, filter: { q, kind, genie, source } } for everyone the page's
@@ -865,7 +865,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const sums = {}; for (const b of rows) { const k = b.cur || ''; const s = sums[k] || (sums[k] = { n: 0, nights: 0, total: 0, payout: 0 }); s.n++; s.nights += b.nights || 0; s.total += b.total || 0; s.payout += b.payout || 0; }
     // the listings a booking can be narrowed to: every one Genie is on for, a unit under its multi-unit's name
     const places = [...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id)).map(o => { const p = parentOf(st, o); return { h: o.handle, t: titleOf(o) + (p && kindOfListing(o) !== 'multi' ? ' · ' + titleOf(p) : '') }; })
-      .sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true })).slice(0, 800);
+      .sort((a, b) => ledgerOrder.titles(a.t, b.t)).slice(0, 800);
     const base = { ok: true, total: rows.length, of: all.length, activated: on.size, sums, places, statuses: [...statuses].map(([name, n]) => ({ name, n, booked: standing.taken(name) })).sort((a, b) => b.n - a.n), channels: [...channels].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n) };
     if (query.view === 'calendar') {
       const from = day(query.from) || new Date().toISOString().slice(0, 10), days = Math.max(7, Math.min(62, N(query.days) || 30)), to = new Date(Date.parse(from + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
@@ -880,7 +880,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       const byH = new Map(lists.map(o => [o.handle, laneOf(o)]));
       for (const b of shown) { if (!b.listing) continue; if (!byH.has(b.listing.h)) { const o = byHandle.get(b.listing.h); byH.set(b.listing.h, o ? laneOf(o) : { h: b.listing.h, t: b.listing.t, parent: b.listing.parent, ph: '', bars: [] }); } byH.get(b.listing.h).bars.push(b); }
       for (const l of [...byH.values()]) if (l.ph && !byH.has(l.ph) && byHandle.has(l.ph)) byH.set(l.ph, laneOf(byHandle.get(l.ph)));
-      const cmp = (x, y) => x.localeCompare(y, undefined, { numeric: true }), head = l => l.ph && byH.has(l.ph) ? byH.get(l.ph) : l;
+      const cmp = (x, y) => ledgerOrder.titles(x, y), head = l => l.ph && byH.has(l.ph) ? byH.get(l.ph) : l;
       const lanes = [...byH.values()].sort((a, b) => { const x = head(a), y = head(b); return x === y ? (b === x) - (a === x) || cmp(a.t, b.t) : cmp(x.t, y.t) || cmp(x.h, y.h); });
       return { ...base, view: 'calendar', from, days, lanes: lanes.slice(0, 600), more: lanes.length > 600 || undefined };
     }
@@ -1077,7 +1077,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     if (tab === 'ratings') {
       // what the list can be narrowed by, each with how many ratings it holds
       const tally = (key, label) => { const m = new Map(); for (const x of rows) { const k = key(x); if (k === null) continue; const t = m.get(k) || { ...label(x), n: 0 }; t.n++; m.set(k, t); } return [...m.values()]; };
-      const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+      const byName = (a, b) => ledgerOrder.titles(a.name, b.name);
       const filters = { channels: tally(x => x.site, x => ({ name: x.site })).sort((a, b) => b.n - a.n || byName(a, b)),
         connections: tally(x => (conns.get(x.keeper) || {}).handle || null, x => { const c = conns.get(x.keeper); return { h: c.handle, name: c.name }; }).sort(byName),
         listings: tally(x => (propOf(x) || {}).handle || null, x => { const o = propOf(x); return { h: o.handle, name: titleOf(o) || '@' + o.handle }; }).sort(byName),
@@ -1147,7 +1147,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       rows: shown.map(o => { const t = by.get(o.id) || { all: [], per: new Map(), last: 0 };
         return { h: o.handle, t: titleOf(o) || '@' + o.handle, where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), active: active(o) || undefined, multi: kindOfListing(o) === 'multi' || undefined,
           ratings: t.all.length, rating: mean(t.all), last: iso(t.last), per: Object.fromEntries([...t.per].map(([c, list]) => [c, { n: list.length, rating: mean(list) }])) }; })
-      .sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || (b.last || '').localeCompare(a.last || '') || a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' })) };
+      .sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || (b.last || '').localeCompare(a.last || '') || ledgerOrder.titles(a.t, b.t)) };
   }
   // For the reader (apps/3900252.ratingsread.js): this member's ratings that are not read yet, the latest first, each with what is
   // asked about it and what a task suggested from it names; and the patterns they are mapped to
@@ -1458,7 +1458,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       return { h: o.handle, t: titleOf(o) || '@' + o.handle, pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), type: kindOfListing(o), units: us.length, room: plan.roomsOf(o).join(', '),
         active: yes(o.f.Active), listed: yes(o.f.Listed), core, src: sources(r, o), channels: chans, live: g ? g.live : chans.filter(c => c.state === 'live').length, need: g ? g.need : 0, ratings: a.n, rating: AVG(a.sum, a.n), cell,
         missing: g ? g.missing : [] };
-    }).sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' }));
+    }).sort((a, b) => ledgerOrder.titles(a.t, b.t));
     const rows = all_.filter(x => x.core), tucked = all_.filter(x => !x.core);
     const names = [...sums.keys()].sort((a, b) => sums.get(b).listings - sums.get(a).listings || a.localeCompare(b));
     for (const x of tucked) { const has = new Set(x.channels.map(c => c.name)); x.missing = names.filter(c => !has.has(c)); }
@@ -1607,7 +1607,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       return { h: o.handle, t: titleOf(o) || '@' + o.handle, where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), room: plan.roomsOf(o).join(', '), state,
         license: t || null, pms: g || undefined, channels,
         from: c ? { conn: c.handle, name: c.name, pms: c.pms, perm: c.perm, can: c.can || undefined, keys: c.can && c.keys.length ? c.keys : undefined, writes: c.writes || undefined, url: pages.get(o.id) || '' } : null };
-    }).sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' }));
+    }).sort((a, b) => ledgerOrder.titles(a.t, b.t));
     const counts$ = sum.total - sum.exempt;
     return { ok: true, today, soonDays: LIC_SOON, people: !!people, ...sum, percent: counts$ > 0 ? Math.round(sum.licensed / counts$ * 100) : null, can: !me.viaKey,
       // the connections the licenses come from: what each may do with them, and whether it is reading them right now
@@ -1629,7 +1629,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       if (asked.length) { const hay = words([f.FullName, f.BusinessName, f.Company, f.Email, f.Phone, String(f.Phone || '').replace(/\D/g, '')].filter(Boolean).join(' ')).join(' '); if (!asked.every(w => hay.includes(w))) continue; }
       rows.push({ h: p.handle, name, kind: p.kind, email: f.Email || '', phone: f.Phone || '', owns: own.has(p.id) || undefined });
     }
-    rows.sort((a, b) => (b.owns ? 1 : 0) - (a.owns ? 1 : 0) || (a.kind === b.kind ? 0 : a.kind === 'HomeOwners' ? -1 : 1) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    rows.sort((a, b) => (b.owns ? 1 : 0) - (a.owns ? 1 : 0) || (a.kind === b.kind ? 0 : a.kind === 'HomeOwners' ? -1 : 1) || ledgerOrder.names(a.name, b.name));
     return { ok: true, rows: rows.slice(0, 40), more: rows.length > 40 || undefined };
   }
   // A listing's license changed, where its connection may send the change to its PMS (licensing conns: can): body { listing,
@@ -1854,7 +1854,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const around = o => { const p = parentOf(st, o), ids = new Set([o.id]); if (p) ids.add(p.id); for (const x of st.objs.values()) if (x.kind === 'Listings' && x.id !== o.id && (parentOf(st, x) || {}).id === o.id) ids.add(x.id); return ids; };
     return {
       names: r.names,
-      listings: () => [...st.objs.values()].filter(o => o.kind === 'Listings').map(listingOf).sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' })),
+      listings: () => [...st.objs.values()].filter(o => o.kind === 'Listings').map(listingOf).sort((a, b) => ledgerOrder.titles(a.t, b.t)),
       listing: h => listingOf(byHandle(h, ['Listings'])),
       person: h => personOf(byHandle(h, PEOPLE)),
       booking: h => { const o = byHandle(h, ['Reservations']); if (!o) return null; const b = bookingRow(st, o), g = o.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests') || null;

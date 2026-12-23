@@ -34,6 +34,7 @@
                         no such link nothing is sent by itself: every reading waits for a person
        done             never set here. Only a person says a conversation is done (apps/3541686.js) */
 'use strict';
+const ledgerOrder = require('../ledgerorder');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text a user on the ledger
 const skill = require('../skills').reads({
@@ -253,7 +254,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const chosen = await tellsOf(p), fields = p.runs ? await customOf(site, me, p) : [];
     const rows = p.runs ? fields.map(f => ({ handle: f.handle, name: f.name, of: f.of, values: f.values, tier: (chosen.get(f.id) || {}).tier || 'off' }))
       : (await tellsFor(p)).map(f => ({ name: f.name, of: f.of, tier: f.tier }));
-    return { ok: true, can: !!p.runs, ready: !!(await users()).tells, fields: rows.sort((a, b) => (a.of === 'Listings' ? 0 : 1) - (b.of === 'Listings' ? 0 : 1) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })) };
+    return { ok: true, can: !!p.runs, ready: !!(await users()).tells, fields: rows.sort((a, b) => (a.of === 'Listings' ? 0 : 1) - (b.of === 'Listings' ? 0 : 1) || ledgerOrder.names(a.name, b.name)) };
   }
   // POST { do: 'tell', project, field: its user's handle, tier: anyone | confirmed | near | off, confirmed }
   async function setTell(site, me, body = {}) {

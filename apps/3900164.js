@@ -1093,7 +1093,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         const want = g.api && g.api.error ? pmsDoc : pmsNow, inherited = !(g.api && g.api.error) && pmsNow === '' && pmsDoc !== '';
         return { id, name: (f && f.name) || (a && a.name) || (d && d.name) || '', kind: d ? d.object : '', user: f ? f.user.handle : '', pms: pmsNow, pmsListing: pmsDoc, mench,
           state: !f ? (want !== '' || pmsDoc !== '' ? 'not mapped' : 'no value') : want === mench ? (want === '' ? (inherited ? 'from its multi-unit' : 'empty') : 'same') : want === '' ? 'only on Mench' : mench === '' ? 'missing on Mench' : pmsNow === '' && mench.startsWith(pmsDoc.replace(/(\.\.\.|…)$/, '')) ? 'same' : 'differs' };
-      }).sort((x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: 'base' }));
+      }).sort((x, y) => ledgerOrder.names(x.name, y.name));
       // every other field an import writes of a listing (active, listed, its channels' status, its prices ...): how each stands, without its value
       let standard = [];
       if (g.raw) {
@@ -1128,7 +1128,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const also = new Map();
       for (const x of m.shared) { const c = others.get(x.conn); (also.get(x.user) || also.set(x.user, []).get(x.user)).push(c ? { connection: c.handle, name: c.name, field: x.name } : { other: true }); }
       out.push({ born: k.born, handle: u ? u.handle : k.born, name: u ? u.name || u.handle : k.born, perm: (perms.get(k.born) || {}).perm || 'none', of: M.KINDS[k.born].of,
-        fields: m.fields.map(f => ({ ...f, also: (also.get(f.user.id) || []).reduce((a, x) => x.other ? (a.find(y => y.other) ? a.map(y => y.other ? { ...y, n: y.n + 1 } : y) : [...a, { other: true, n: 1 }]) : [...a, x], []) })).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
+        fields: m.fields.map(f => ({ ...f, also: (also.get(f.user.id) || []).reduce((a, x) => x.other ? (a.find(y => y.other) ? a.map(y => y.other ? { ...y, n: y.n + 1 } : y) : [...a, { other: true, n: 1 }]) : [...a, x], []) })).sort((a, b) => ledgerOrder.names(a.name, b.name)),
         choices: m.choices });
     }
     return { ok: true, connection: conn.handle, name: conn.name, pms: conn.pms.name, mine: N(conn.creator) === N(me.id), running: !!(runs.get(conn.id) && runs.get(conn.id).state === 'running'), kinds: out };
@@ -1159,7 +1159,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const order = b => b === 'ReservationCustomFields' ? 0 : 1;      // bookings first, as he named them
     return { ok: true, all: true, connections: conns.map(c => ({ connection: c.handle, name: c.name, pms: c.pms.name })),
       kinds: [...kinds.values()].sort((a, b) => order(a.born) - order(b.born)).map(k => ({ born: k.born, handle: k.handle, name: k.name, of: k.of, fields: k.fields, conns: k.conns,
-        users: [...k.users.values()].map(r => ({ ...r, values: r.fields.reduce((s, x) => s + x.values, 0) })).sort((a, b) => b.fields.length - a.fields.length || a.user.name.localeCompare(b.user.name, undefined, { sensitivity: 'base' })) })) };
+        users: [...k.users.values()].map(r => ({ ...r, values: r.fields.reduce((s, x) => s + x.values, 0) })).sort((a, b) => b.fields.length - a.fields.length || ledgerOrder.names(a.user.name, b.user.name)) })) };
   }
   // body: { connection, kind: ReservationCustomFields | ListingCustomFields, field: its id at the PMS, to: a field user's handle, or 'new' }
   async function mapCustom(site, me, body) {
