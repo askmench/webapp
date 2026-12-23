@@ -29,7 +29,7 @@ module.exports = {
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ sources: [],
   /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ his: [],
-  /** @type {any[]} */ changes: [],
+  /** @type {any[]} */ changes: [{ note: 'ChangeTheSiteOnItsLedger', was: 'Rename one, and every sentence that says it follows', now: 'Rename one, and every sentence that says it follows\n@NamedAfter what takes its name from another source, as New Note does from Note. Rename Note, and New Note is shown to you in the new words' }],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ notes: []

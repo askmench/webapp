@@ -18,6 +18,10 @@ t('what stands for something else is left as it is: another word, a value, code,
   for (const s of ['A space-separated list, and a multi-space one', 'A spaceship, aerospace and whitespace', '{space} and {{space}}', '`space` in code', 'mench.com https://mench.com/spaces/one', '@Spaces and #spaces', '{ "space": 1 }']) assert.strictEqual(text(s), s);
   assert.strictEqual(to('Sources', 'Entities').text('An open source app, its source code and a source'), 'An open source app, its source code and an entity', 'nor a phrase in which the word is no term of ours');
 });
+t('a tag that names nothing on the ledger is said for any of its kind, and is a word like another', () => {
+  const { text } = to('Notes', 'Big Ideas', { shown: ['#note', '#notes'] });
+  assert.strictEqual(text('#note finds one, Next #Note, #notes all, and @note is a source, #noted another'), '#bigidea finds one, Next #BigIdea, #bigideas all, and @note is a source, #noted another');
+});
 t('a name of several words, and the last word of it where the site says it short', () => {
   const { text } = to('AI Models', 'AI Assistants', { term: true, short: true });
   assert.strictEqual(text('AI Models answer. An AI model costs what a model costs'), 'AI Assistants answer. An AI assistant costs what an assistant costs');
@@ -46,7 +50,7 @@ async function whole(url) {
     const src = (h, name, bio = '', cover = 'x', domain = home) => on(domain, domain === home ? home : other, USER, { v: '@' + h + '\n' + cover + '\n' + name + (bio ? '\n' + bio : '') });
     await on(home, home, INCLUDE, { ui: power, uo: me });
     const named = await src('NamedAfter', 'Named After'); await on(home, home, INCLUDE, { ui: FOLLOWS, uo: named });
-    const spaces = await src('Workspaces', 'Spaces', 'The spaces you belong to.'), one = await src('workspace', 'Space'), only = await src('OnlyThisSpace', 'Only this space', 'For the members of one space'), loose = await src('ClosedSpaces', 'Closed spaces'), tasks = await src('Jobs', 'Jobs', 'What there is to do, space by space');
+    const spaces = await src('Workspaces', 'Spaces', 'The spaces you belong to, each an @space and none an @OnlyThisSpace.'), one = await src('workspace', 'Space'), only = await src('OnlyThisSpace', 'Only this space', 'For the members of one space'), loose = await src('ClosedSpaces', 'Closed spaces'), tasks = await src('Jobs', 'Jobs', 'What there is to do, space by space');
     const text = await src('SayNoSpace', 'No {space}'), lobby = await src('Lobby', 'Lobby'), photo = await src('Photo1', 'A space at night', '', 'https://x.test/a.jpg'), theirs = await src('Rocket', 'Space travel', '', 'x', other), ada = await src('Ada', 'Ada', 'Lives in a small space');
     for (const c of [one, only, lobby]) await on(home, me, named, { ui: spaces, uo: c });
     const hint = await on(home, home, INCLUDE, { ui: tasks, uo: only, v: 'the space it is in' }), form = await src('PMSCredentials', 'Credentials'), field = await src('Company', 'Company'), asked = (await on(home, home, INCLUDE, { ui: form, uo: field }), await on(home, home, INCLUDE, { ui: tasks, uo: field, v: 'Which of your spaces' })), secret = await on(home, home, INCLUDE, { ui: tasks, uo: one, v: 'a private space' });
@@ -77,7 +81,7 @@ async function whole(url) {
     const together = require('./together'), keys = new Set(['n' + one, 'n' + only, 'a' + spaces, 'l' + hint, 'p' + rule, 'n' + loose, 'n' + theirs, 'a' + ada, 'l' + secret, 'p' + foreign, 'nonsense']), site = { id: home }, who = { id: me };
     const wrote = await together(pool, async run => { const [v] = await run(`SELECT version FROM mench.users WHERE id = $1`, [spaces]); await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [home, me, USER, spaces, v.version, '@Projects\nx\nProjects\n' + u.bio]); return rel.write(run, site, who, u, now, keys, plan); });
     assert.deepStrictEqual([wrote.names, wrote.texts], [3, 2]);
-    assert.deepStrictEqual(await Promise.all([spaces, one, only, loose, tasks, theirs, ada].map(async id => { const r = await row(id); return [r.handle, r.name, r.bio]; })), [['Projects', 'Projects', 'The projects you belong to.'], ['workspace', 'Project', ''], ['OnlyThisProject', 'Only this project', 'For the members of one space'],
+    assert.deepStrictEqual(await Promise.all([spaces, one, only, loose, tasks, theirs, ada].map(async id => { const r = await row(id); return [r.handle, r.name, r.bio]; })), [['Projects', 'Projects', 'The projects you belong to, each an @project and none an @OnlyThisSpace.'], ['workspace', 'Project', ''], ['OnlyThisProject', 'Only this project', 'For the members of one space'],
       ['ClosedProjects', 'Closed projects', ''], ['Jobs', 'Jobs', 'What there is to do, space by space'], ['Rocket', 'Space travel', ''], ['Ada', 'Ada', 'Lives in a small space']], 'a key nobody offered changes nothing');
     assert.strictEqual((await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3`, [tasks, only, INCLUDE]))[0].value, 'the project it is in');
     assert.strictEqual((await q(`SELECT value FROM mench.links WHERE id = $1`, [secret]))[0].value, 'a private space');
