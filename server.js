@@ -157,7 +157,7 @@ const GRANTED = (alias, who) => { const w = typeof who === 'string' && who[0] ==
 // named `a`; `mine` is the reader's id, 0 for a visitor.
 const FILE_SEEN = (a, mine) => { const w = Number(mine) || 0, lim = `'{${LIMITS.join(',')}}'::bigint[]`;
   return `(coalesce(${a}.cover, '') !~ '^(https?:/)?/' OR ${a}.creator = ${w} OR NOT ${IS_FILE.replace(/\bu\.id\b/g, a + '.id')}
-    OR EXISTS (SELECT 1 FROM mench.links fs JOIN mench.posts p ON p.id = fs.post_in WHERE fs.user_in = ${a}.id AND fs.user_out IS NULL AND fs.post_out IS NULL AND (${OPEN.replace('$L', lim)}${w ? ` OR p.creator = ${w} OR ${GRANTED('p', w)}` : ''})))`; };
+    OR EXISTS (SELECT 1 FROM mench.links fs JOIN mench.posts p ON p.id = fs.post_in WHERE fs.user_in = ${a}.id AND fs.user_out IS NULL AND fs.post_out IS NULL AND (${OPEN.replace('$L', lim)}${w ? ` OR p.creator = ${w} OR ${GRANTED('p', w)}` : ''}) OFFSET 0))`; };
 const fileShut = async (id, me) => !(me && isAdmin(me)) && !(await q(`SELECT 1 FROM mench.users u WHERE u.id = $1 AND ${FILE_SEEN('u', me ? me.id : 0)}`, [id])).length;      // a file this reader may not see
 
 /* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
@@ -3239,9 +3239,9 @@ const READS = new Map(Object.entries({
     searchguide: site => api.searchGuide(site),
     // (of=members: who has an account; of=mine: what this member made that is nobody's account, anything of the kind for an administrator)
     suggest: async (site, me, arg, rest, req) => { looks(req); const of = arg('of');
-      const kind = !['members', 'mine'].includes(of) ? '' : ` AND ${of === 'mine' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.links ml WHERE ml.user_out = u.id AND ml.user_in IN (${(await members()).map(Number).concat(0).join(',')}) AND ml.type = ${pub.INCLUDE} AND ml.post_in IS NULL AND ml.post_out IS NULL)`
+      const among = !['members', 'mine'].includes(of) ? '' : ` AND ${of === 'mine' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.links ml WHERE ml.user_out = u.id AND ml.user_in IN (${(await members()).map(Number).concat(0).join(',')}) AND ml.type = ${pub.INCLUDE} AND ml.post_in IS NULL AND ml.post_out IS NULL)`
         + (of === 'mine' && !(me && ADMINS.has(Number(me.id))) ? ` AND u.creator = ${me ? Number(me.id) : 0}` : '');
-      return pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, quietUsers('u', arg('q'), false, me ? me.id : 0) + kind); },
+      return pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, { among, skip: quietUsers('u', arg('q'), false, me ? me.id : 0) }); },
     // writing
     handle: async (site, me, arg) => ({ handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '' }),      // a handle made from a name, free on the ledger: what a new source is offered
     formsettings: () => formSettings(), writemenu: () => writeMenu(),

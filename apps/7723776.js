@@ -102,19 +102,24 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
     return u ? { id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, about: String(u.bio).split('\n')[0].slice(0, 400), bio: u.bio } : null; };
   const shown = rows => rows.map(r => ({ handle: r.handle, name: r.name || r.handle, cover: r.cover || '' }));
 
-  // Which of these users are the site's own parts, by the lists they stand under (MACHINERY): a set of ids
+  // Which of these sources are the site's own parts, by the lists they stand under (MACHINERY): a set of ids. The lists, and what
+  // stands under them down to the last step but one, are few and kept in memory: only the last step is asked, of the sources in hand.
+  // (a link with a value from a field to a source is the field's answer, the source's website or email, and makes it no part of
+  // the site; only a version is listed with a value, its model's id, so only under the AI apps does a value count)
+  const holders = tops => made('the lists the parts of the site stand under: ' + JSON.stringify(tops), async () => {
+    const k = await known(), out = { any: new Set(), bare: new Set() };
+    for (const [top, steps] of tops) {
+      const into = top === k.aiApps ? out.any : out.bare; let at = [top]; into.add(top);
+      for (let d = 1; d < steps && at.length; d++) { at = (await q(`SELECT DISTINCT l.user_out AS id FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL${into === out.bare ? " AND coalesce(l.value, '') = ''" : ''}`, [at, INCLUDE])).map(r => N(r.id)).filter(id => !into.has(id)); at.forEach(id => into.add(id)); }
+    }
+    return { any: [...out.any], bare: [...out.bare] };
+  });
   async function machinery(ids, only = null) {      // only: [[a list's id, steps]] in place of MACHINERY
     ids = [...new Set(ids.map(N).filter(Boolean))]; if (!ids.length) return new Set();
-    const k = await known(), tops = only || k.machinery, deep = Math.max(...tops.map(t => t[1]));
-    if (!tops.length) return new Set();
-    // (a link with a value from a field to a user is the field's answer, the user's website or email, and makes it no part of
-    // the site; only a version is listed with a value, its model's id, so only under the AI apps does a value count)
-    const rows = await q(`WITH RECURSIVE up(id, top, d, valued) AS (
-        SELECT l.user_out, l.user_in, 1, coalesce(l.value, '') <> '' FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL
-        UNION ALL SELECT up.id, l.user_in, up.d + 1, up.valued OR coalesce(l.value, '') <> '' FROM up JOIN mench.links l ON l.user_out = up.top AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL WHERE up.d < $3)
-      SELECT DISTINCT id, top, d, valued FROM up WHERE top = ANY($4::bigint[])`, [ids, INCLUDE, deep, tops.map(t => t[0])]);
-    const most = new Map(tops), out = new Set(only ? [] : k.kinds.map(x => x[1]).filter(id => ids.includes(id))), ais = k.aiApps;
-    for (const r of rows) if (N(r.d) <= (most.get(N(r.top)) || 0) && (!r.valued || N(r.top) === ais)) out.add(N(r.id));
+    const k = await known(), tops = only || k.machinery; if (!tops.length) return new Set();
+    const { any, bare } = await holders(tops), out = new Set(only ? [] : k.kinds.map(x => x[1]).filter(id => ids.includes(id)));
+    for (const r of await q(`SELECT DISTINCT a.user_out AS id FROM (SELECT l.user_out, l.user_in, l.value FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.type = $2 AND l.user_in IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL OFFSET 0) a
+      WHERE a.user_in = ANY($3::bigint[]) OR (a.user_in = ANY($4::bigint[]) AND coalesce(a.value, '') = '')`, [ids, INCLUDE, any, bare])) out.add(N(r.id));
     return out;
   }
   // the users a member switched off for their own AIs
@@ -164,9 +169,8 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
   // question first: [{ name, value }]. Never an email address or a phone number: a field of one of those two types
   async function valuesOf(u, { me = null, them, asked = '', cap = MOST.told, most = cap.values }) {
     if (them.open) return [];
-    const rows = await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.value, l.creator, f.handle, coalesce(nullif(f.name, ''), f.handle) AS name FROM mench.links l JOIN mench.users f ON f.id = l.user_in
-      WHERE l.user_out = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND coalesce(l.value, '') <> ''
-        AND NOT EXISTS (SELECT 1 FROM mench.links t WHERE t.user_out = l.user_in AND t.user_in = ANY($3::bigint[]) AND t.type = $2 AND t.post_in IS NULL AND t.post_out IS NULL) ORDER BY l.id LIMIT 500`, [u.id, INCLUDE, CONTACT]);
+    const rows = await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.value, l.creator, f.handle, coalesce(nullif(f.name, ''), f.handle) AS name FROM (SELECT * FROM mench.links WHERE user_out = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL AND coalesce(value, '') <> '' OFFSET 0) l JOIN mench.users f ON f.id = l.user_in
+      WHERE NOT EXISTS (SELECT 1 FROM mench.links t WHERE t.user_out = l.user_in AND t.user_in = ANY($3::bigint[]) AND t.type = $2 AND t.post_in IS NULL AND t.post_out IS NULL) ORDER BY l.id LIMIT 500`, [u.id, INCLUDE, CONTACT]);
     const may = rows.length ? await values(rows, them, me) : [], words = new Set(wordsOf(asked)), out = [], said = new Set();
     const score = r => wordsOf(r.name).filter(w => words.has(w)).length * 2 + wordsOf(String(r.value).slice(0, 2000)).filter(w => words.has(w)).length;
     for (const r of may.map((x, i) => ({ ...x, i, score: score(x) })).sort((a, b) => b.score - a.score || a.i - b.i)) {

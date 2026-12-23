@@ -388,23 +388,28 @@ async function publish(pool, q, { site, me, text, hashtag, edit, language, optio
 }
 
 /* ---------- suggestions while typing @ or # ---------- */
-async function suggest(q, sign, text, me, openSql, limits, skip = '') {      // skip: more SQL on the users offered (the server keeps the site's own texts out)
-  const s = String(text || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 40);
+// The eight best for what was typed. First the ones whose handle or hashtag begins with it, an exact one ahead of all: most of the time
+// they are eight, and the names and titles are not looked through. Then the ones whose name holds it, or whose title has a word that
+// begins with it. Each reading puts them in order first and asks of the best alone whether this reader is offered them, which takes longest.
+// (among: SQL that narrows the sources looked through; skip: SQL that leaves out of the best what is not offered, the site's own texts and photos)
+async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = '' } = {}) {
+  const s = String(text || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 40), MOST = 8, BEST = 2000;
   if (!s) return [];
-  const like = s.replace(/[_]/g, '\\_');
-  // an exact handle first, then handles that start with what was typed, the busiest authors ahead of the rest
-  if (sign === '@') return (await q(`SELECT u.handle, u.name, u.cover FROM mench.users u WHERE (lower(u.handle) LIKE $1 OR lower(u.name) LIKE $2)${skip}
-      ORDER BY (lower(u.handle) = $3) DESC, (lower(u.handle) LIKE $1) DESC, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) DESC, length(u.handle), u.handle LIMIT 8`, [like + '%', '%' + like + '%', s]))
-    .map(u => ({ sign: '@', name: u.handle, title: u.name || '', cover: u.cover || '' }));
-  // posts: the best sixty by name first, then only the ones this reader may see (checking every match would be slow)
-  const rows = await q(`SELECT p.hashtag, p.title FROM (
-      SELECT p.id, p.creator, p.hashtag, ${TITLE('p.body')} AS title, (lower(p.hashtag) = $3) AS exact, (lower(p.hashtag) LIKE $1) AS starts
-        FROM mench.posts p WHERE lower(p.hashtag) LIKE $1 OR ($6 AND lower(${TITLE('p.body')}) LIKE $2)
-       ORDER BY exact DESC, starts DESC, length(p.hashtag), p.hashtag LIMIT 60) p
-    WHERE (${openSql.replace('$L', '$4')} OR p.creator = $5)
-    ORDER BY p.exact DESC, p.starts DESC, length(p.hashtag), p.hashtag LIMIT 8`, [like + '%', '%' + like + '%', s, limits, me ? me.id : 0, s.length >= 2]);
-  const names = await lookup(q, rows.map(r => r.title));
-  return rows.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
+  const begins = s.replace(/_/g, '\\_') + '%', holds = '%' + begins;
+  if (sign === '@') {                                       // the busiest writers ahead of the rest
+    const find = (where, args) => q(`SELECT u.handle, u.name, u.cover FROM (SELECT u.id, u.creator, u.handle, u.name, u.cover, lower(u.handle) = $1 AS exact, length(u.handle) AS long, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) AS wrote
+        FROM mench.users u WHERE ${where}${among} ORDER BY exact DESC, wrote DESC, long, u.handle LIMIT ${BEST}) u WHERE true${skip} ORDER BY exact DESC, wrote DESC, long, handle LIMIT ${MOST}`, args);
+    const rows = await find(`lower(u.handle) LIKE $2`, [s, begins]);
+    if (rows.length < MOST) rows.push(...await find(`lower(coalesce(u.name, '')) LIKE $2 AND NOT lower(u.handle) LIKE $3`, [s, holds, begins]));
+    return rows.slice(0, MOST).map(u => ({ sign: '@', name: u.handle, title: u.name || '', cover: u.cover || '' }));
+  }
+  const find = (where, args) => q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT p.id, p.creator, p.hashtag, p.body, lower(p.hashtag) = $1 AS exact FROM mench.posts p WHERE ${where} ORDER BY exact DESC, length(p.hashtag), p.hashtag LIMIT ${BEST}) p
+      WHERE ${openSql.replace('$L', '$2')} OR p.creator = $3 ORDER BY p.exact DESC, length(p.hashtag), p.hashtag LIMIT ${MOST}`, [s, limits, me ? me.id : 0, ...args]);
+  const rows = await find(`lower(p.hashtag) LIKE $4`, [begins]);
+  if (rows.length < MOST && s.length >= 2) rows.push(...await find(`to_tsvector('simple', mench.words(p.hashtag) || ' ' || lower(p.hashtag) || ' ' || coalesce(${TITLE_INDEXED('p.body')}, '')) @@ to_tsquery('simple', $4)
+      AND lower(${TITLE('p.body')}) LIKE $5 AND NOT lower(p.hashtag) LIKE $6`, [s + ':*', holds, begins]));
+  const best = rows.slice(0, MOST), names = await lookup(q, best.map(r => r.title));
+  return best.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
 module.exports = { KIND, POST, VOID, INCLUDE, Say, Refuse, REF, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, clean, lookup, named, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

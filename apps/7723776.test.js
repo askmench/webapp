@@ -36,7 +36,9 @@ function ledger() {
     if (/FROM mench\.users WHERE handle = ANY|lower\(handle\) = ANY|born/i.test(sql) && /SELECT/.test(sql) && args[0] && Array.isArray(args[0]) && typeof args[0][0] === 'string') return args[0].map(h => born[String(h).toLowerCase()] ? { id: born[String(h).toLowerCase()], handle: String(h), born: String(h).toLowerCase() } : null).filter(Boolean);
     if (/SELECT l\.user_in, min\(l\.id\)/.test(sql)) return (posts[args[0]] ? posts[args[0]][3] : []).map((u, i) => ({ user_in: u, first: i }));
     if (/SELECT DISTINCT post_in, user_in FROM mench\.links WHERE post_in = ANY/.test(sql)) return args[0].flatMap(id => (posts[id] ? posts[id][3] : []).map(u => ({ post_in: id, user_in: u })));
-    if (/WITH RECURSIVE up/.test(sql)) return [...(args[0].includes(11) ? [{ id: 11, top: 200, d: 3, valued: true }] : []), ...(args[0].includes(10) ? [{ id: 10, top: 200, d: 2, valued: false }].filter(() => false) : [])];
+    // the version stands under its app's list of versions (202), that under the app (201), and that under @AIApps (200)
+    if (/^SELECT DISTINCT l\.user_out AS id/.test(sql)) return args[0].includes(200) ? [{ id: 201 }] : args[0].includes(201) ? [{ id: 202 }] : [];
+    if (/^SELECT DISTINCT a\.user_out AS id/.test(sql)) return args[0].includes(11) && args[2].includes(202) ? [{ id: 11 }] : [];
     if (/WHERE type = \$1 AND user_in = \$2 AND user_out IS NOT NULL/.test(sql)) return [...untold].map(u => ({ user_out: u }));
     if (/FROM mench\.users (u )?WHERE (u\.)?id = \$1/.test(sql)) { const u = users[args[0]]; return u ? [{ ...u, name: u.name }] : []; }
     if (/FROM mench\.links l JOIN mench\.users u ON u\.id = l\.user_in\s+WHERE l\.user_out = \$1/.test(sql)) return args[0] === 10 ? [{ handle: 'SuperhostManagement', name: 'Superhost Management', cover: '' }] : [];
