@@ -184,7 +184,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     const t = await types(), [r] = t.task ? await q(ROWS + ` AND l.num = $3 ORDER BY l.id DESC LIMIT 1`, [t.task, me.id, N(context)]) : [];
     if (!r) return null;
     const [a] = await q(`SELECT a.hashtag FROM mench.links l JOIN mench.posts a ON a.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL
-      AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value LIKE 'asked%') ORDER BY a.id DESC LIMIT 1`, [N(r.post_out), REPLY, me.id]);
+      AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value LIKE 'asked%') ORDER BY a.id + 0 DESC LIMIT 1`, [N(r.post_out), REPLY, me.id]);
     if (a) return a.hashtag;
     const [p] = await q(`SELECT hashtag FROM mench.posts WHERE id = $1 AND creator = $2`, [N(r.post_out), me.id]);
     return p ? p.hashtag : null;

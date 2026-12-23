@@ -78,7 +78,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
   // an agent's notebook: { on, id, hashtag, text, mine, link } (on: it keeps one; id 0: nothing written in it yet)
   async function notebookOf(me, agent) {
     const at = await ids(), off = { on: false, id: 0, hashtag: '', text: '', mine: false, link: 0 }; if (!at[BORN.notebooks]) return off;
-    const [l] = await q(`SELECT id, num FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND creator = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [at[BORN.notebooks], agent.id, me.id]);
+    const [l] = await q(`SELECT id, num FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND creator = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [at[BORN.notebooks], agent.id, me.id]);
     if (!l) return off;
     const [row] = N(l.num) ? await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE id = $1`, [N(l.num)]) : [], text = row ? await readAs(row, me) : null;
     return text === null ? { ...off, on: true, link: N(l.id) } : { on: true, id: N(row.id), hashtag: row.hashtag, text: wordsOf(text), mine: N(row.creator) === me.id, link: N(l.id) };

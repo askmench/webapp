@@ -361,7 +361,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, team 
   async function primaryOf(me) {
     const L = await pub.languages(q);
     if (!me || !L.ids.size) return null;
-    const [l] = await q(`SELECT user_in FROM mench.links WHERE user_out = $1 AND type = ANY($2::bigint[]) AND user_in = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [me.id, [4230, 41011], [...L.ids]]);
+    const [l] = await q(`SELECT user_in FROM mench.links WHERE user_out = $1 AND type = ANY($2::bigint[]) AND user_in = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [me.id, [4230, 41011], [...L.ids]]);
     const x = l ? L.byId.get(N(l.user_in)) : null;
     return x ? { handle: x.handle, name: x.name, code: x.code || 'en' } : null;
   }

@@ -753,6 +753,18 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
         WHERE k.user_in = ANY($3::bigint[]) AND k.post_in IS NOT NULL AND k.user_out IS NULL AND k.post_out IS NULL AND c.time >= now() - interval '30 days' GROUP BY 1`, [me.id, PAYS, ids, usd ? usd.id : 0])) out.set(N(r.feature), { times: N(r.times), cost: Math.round(N(r.cost) * 1e6) / 1e6, last: r.last });
     return out;
   }
+  const RULES = new Set([...Object.values(harness.BORN), ...Object.values(guardRules.BORN), CUT.again, CUT.loop]);      // what held an answer back that is no trouble: its member's own limit or rule, or a restart after which it is asked again
+  /* What came of the answers asked for in the last hours, by everybody (Test Cases, apps/3904955.journeys.js): `came`, how many seconds
+     after its note each arrived, and `missed`, each with what stopped it as the ledger has it (credit, busy, key, error ...). What a
+     member's own limit or rule held back is neither: it did what they asked of it. */
+  async function lately(hours = 24) {
+    const [from] = await q(`SELECT id FROM mench.chains WHERE time > now() - make_interval(hours => $1) ORDER BY time LIMIT 1`, [hours]); if (!from) return { came: [], missed: [] };
+    const came = await q(`SELECT DISTINCT ON (k.post_in) extract(epoch FROM a.time - n.time)::float8 AS after FROM mench.links k JOIN mench.links r ON r.post_in = k.post_in AND r.type = $3 AND r.post_out IS NOT NULL
+      JOIN mench.chains a ON a.id = k.post_in JOIN mench.chains n ON n.id = r.post_out WHERE k.id >= $1 AND k.value = ANY($2) AND k.user_out IS NULL AND k.post_out IS NULL AND r.post_out >= $1`, [from.id, PAYS, REPLY]);
+    const type = (await idsOf(q, [harness.BORN.failed]).catch(() => ({})))[harness.BORN.failed];
+    const missed = type ? await q(`SELECT l.value FROM mench.links l WHERE l.id >= $1 AND l.type = $2`, [from.id, type]) : [];
+    return { came: came.map(r => N(r.after)), missed: missed.map(r => ({ kind: String(r.value || '').split(' ').pop() })).filter(m => !RULES.has(m.kind)) };
+  }
   // Guardrails (guard.js; Shervin, 10 December): what a member set in their @AIGuardrails profile, and the masks of one
   // answer. Read before anything is sent for them. Where it cannot be read nothing is sent: a rule is not skipped.
   const guard = guardRules({ q, idsOf, PLACED, log });
@@ -1702,7 +1714,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     for (const [i, part] of parts.entries()) {
       const [a] = await q(`SELECT a.id, a.hashtag, a.body, a.creator, u.handle, u.name FROM mench.links l JOIN mench.posts a ON a.id = l.post_in JOIN mench.users u ON u.id = a.creator JOIN mench.chains c ON c.id = a.id
         WHERE l.post_out = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND c.time >= $5
-          AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($4)) ORDER BY a.id DESC LIMIT 1`, [part.id, REPLY, me.id, ASKS, new Date(began - 2000)]);
+          AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($4)) ORDER BY a.id + 0 DESC LIMIT 1`, [part.id, REPLY, me.id, ASKS, new Date(began - 2000)]);
       if (!a) continue;
       const names = await pub.lookup(q, [a.body, part.body], []), words = pub.named(String(a.body || ''), names).split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+(?:[ \t]|$)/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();      // its words, without the lines that reference
       done.push({ n: i + 1, part, id: N(a.id), hashtag: a.hashtag, by: a.handle, name: a.name || a.handle, words: words.slice(0, 3500), title: (pub.named(String(part.body || ''), names).split('\n').find(l => l.trim()) || '').slice(0, 140) });
@@ -1782,7 +1794,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
         // what it came to: the newest answer an AI wrote to the post that set the run off, for this member, since this step began
         const [a] = await q(`SELECT a.id, a.hashtag, a.body, u.handle FROM mench.links l JOIN mench.posts a ON a.id = l.post_in JOIN mench.users u ON u.id = a.creator JOIN mench.chains c ON c.id = a.id
           WHERE l.post_out = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND c.time >= $5
-            AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($4)) ORDER BY a.id DESC LIMIT 1`, [input.id, REPLY, me.id, ASKS, new Date(began - 2000)]);
+            AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($4)) ORDER BY a.id + 0 DESC LIMIT 1`, [input.id, REPLY, me.id, ASKS, new Date(began - 2000)]);
         if (!a) { why = harness.flowStopSays(i + 1); break; }
         const an = await pub.lookup(q, [a.body], []), text = pub.named(String(a.body || ''), an).split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+(?:[ \t]|$)/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
         done.push({ n: i + 1, step, id: N(a.id), hashtag: a.hashtag, by: a.handle, title, words: text.slice(0, 3500) });
@@ -2359,7 +2371,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // the price of one web search, in the currency of the list that names it (US dollars): the value of that link on the ledger
   async function searchPrice(f) {
     if (!f.searchPrice || !f.usd) return null;
-    const [l] = await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [f.usd.id, f.searchPrice.id, INCLUDE]);
+    const [l] = await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [f.usd.id, f.searchPrice.id, INCLUDE]);
     const v = l ? Number(String(l.value || '').replace(/[$,\s]/g, '')) : NaN;
     return Number.isFinite(v) && v >= 0 ? { search: v, currency: N(f.usd.id) } : null;
   }
@@ -2596,7 +2608,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // newest, should there be two), and that choice is placed under its AI app (server.js, leadChoices)
     const [lead] = at[B.lead] ? await q(`SELECT a.user_in AS app FROM mench.links l JOIN mench.links o ON o.user_in = $2 AND o.user_out = l.user_in AND o.type = ANY($3) AND o.post_in IS NULL AND o.post_out IS NULL
         JOIN mench.links a ON a.user_out = l.user_in AND a.user_in = ANY($4::bigint[]) AND a.type = ANY($3) AND a.post_in IS NULL AND a.post_out IS NULL
-      WHERE l.user_out = $1 AND l.type = ANY($3) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 1`, [me.id, at[B.lead], PLACED, (await apps()).filter(x => x.service).map(x => x.id)]) : [];
+      WHERE l.user_out = $1 AND l.type = ANY($3) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id + 0 DESC LIMIT 1`, [me.id, at[B.lead], PLACED, (await apps()).filter(x => x.service).map(x => x.id)]) : [];
     const rows = ids.length ? await q(`SELECT l.user_in, l.value FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = ANY($3) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id`, [me.id, ids, PLACED]) : [];
     return harness.settings(at, rows, note && ids.length ? await refsIn(note, ids) : [], { lead: lead ? N(lead.app) : null, byKey: !!me.viaKey });
   }
@@ -3118,7 +3130,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   async function threadOf(me, postId) {
     const at = await idsOf(q, Object.values(threads.BORN)); if (!me || !at[threads.BORN.of]) return null;
     const chain = await chainUp(postId), root = chain[chain.length - 1];
-    const [l] = await q(`SELECT id, num FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL ORDER BY id DESC LIMIT 1`, [at[threads.BORN.of], me.id, root]);
+    const [l] = await q(`SELECT id, num FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL ORDER BY id + 0 DESC LIMIT 1`, [at[threads.BORN.of], me.id, root]);
     let memory = null;
     if (l && N(l.num)) { const [row] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE id = $1`, [N(l.num)]), text = await readAs(row, me);
       if (text !== null) memory = { id: N(row.id), hashtag: row.hashtag, text: wordsKept(text), mine: N(row.creator) === me.id, link: N(l.id) }; }
@@ -4207,7 +4219,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     await answer(site, me, p, app, { key: h.key, model: run.model, conn: h.conn }, { m, keep, via: { batch: share, got: { text: got.text, used: got.used }, since: run.since, mark: run.mark || '', code: await namesBox(p.id).catch(() => false) } });      // a post that asked for the sandbox: its batched answer says it ran no code
     return 'answered';
   }
-  return { tagDraft, previewDraft, leaveOut: (site, me, post, list) => previewWrites.leaveOut(site, me, post, list), hub, agents, threadList, threadShown, threadSave, defaultOf: me => features.defaultOf(me), readAs, chainUp,
+  return { lately, tagDraft, previewDraft, leaveOut: (site, me, post, list) => previewWrites.leaveOut(site, me, post, list), hub, agents, threadList, threadShown, threadSave, defaultOf: me => features.defaultOf(me), readAs, chainUp,
     // What Mench would tell a model for these words, with no post behind them (apps/7694841.js): gathered as for an answer everyone
     // reads, or (alone) one only its member reads; what their guardrails never tell is left out, and `mask` is what they mask
     contextFor: async (site, me, text, alone) => { const g = await guardOf(me, []), never = g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null;

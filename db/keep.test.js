@@ -13,7 +13,9 @@ const assert = require('assert'), { keep, parts } = require('./keep');
     if (/FROM pg_index/.test(sql)) return { rows: want.indexes.filter(i => i.name !== 'links_by').map(i => ({ name: i.name, whole: i.name !== 'links_dated' })) };
     return { rows: [] }; } }, pool = { connect: async () => client };
   assert.deepStrictEqual(await keep(pool, l => said.push(l)), { functions: ['rebuild'], indexes: ['links_by', 'links_dated'] }, 'mench.words is never set again');
-  assert.deepStrictEqual(asked.filter(s => !/^SELECT/.test(s)).map(s => s.split(/ ON |\(/)[0]), ['CREATE OR REPLACE FUNCTION mench.rebuild', 'CREATE INDEX CONCURRENTLY IF NOT EXISTS links_by', 'DROP INDEX CONCURRENTLY IF EXISTS mench.links_dated', 'CREATE INDEX CONCURRENTLY IF NOT EXISTS links_dated']);
+  // whatever it makes takes the minutes it takes, and its connection goes back with the limit every question has (server.js)
+  assert.deepStrictEqual([asked[0], asked[asked.length - 1]], ['SET statement_timeout = 0', 'RESET statement_timeout']);
+  assert.deepStrictEqual(asked.filter(s => !/^(SELECT|SET|RESET)/.test(s)).map(s => s.split(/ ON |\(/)[0]), ['CREATE OR REPLACE FUNCTION mench.rebuild', 'CREATE INDEX CONCURRENTLY IF NOT EXISTS links_by', 'DROP INDEX CONCURRENTLY IF EXISTS mench.links_dated', 'CREATE INDEX CONCURRENTLY IF NOT EXISTS links_dated']);
   assert.strictEqual(said.length, 3);
   console.log('keep: 1 test passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });

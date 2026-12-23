@@ -269,6 +269,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query('SET LOCAL statement_timeout = 0');                             // a whole schema and its first chains take the minutes they take
       await client.query(under(schema, sfx));
       await client.query(`INSERT INTO mench.chains_${sfx} (${COLUMNS.join(', ')}) SELECT ${COLUMNS.join(', ')} FROM json_to_recordset($1::json)
         AS x(id bigint, time timestamptz, domain bigint, creator bigint, type bigint, user_in bigint, user_out bigint, post_in bigint, post_out bigint, num bigint, voids bigint, value text) ORDER BY id`, [JSON.stringify(rows)]);

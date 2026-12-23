@@ -18,6 +18,7 @@ function parts(text = fs.readFileSync(SCHEMA, 'utf8')) {
 async function keep(pool, log = () => {}) {
   const client = await pool.connect(), q = async (/** @type {string} */ sql) => (await client.query(sql)).rows, want = parts(), done = { functions: /** @type {string[]} */ ([]), indexes: /** @type {string[]} */ ([]) };
   try {
+    await q('SET statement_timeout = 0');                    // an index of millions of rows takes the minutes it takes
     if (!(await q('SELECT pg_try_advisory_lock(64168) AS mine'))[0].mine) return done;      // another server is at it: two that make one index stop each other
     const now = new Map((await q(`SELECT p.proname AS name, p.prosrc AS body FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'mench'`)).map((/** @type {any} */ r) => [r.name, r.body]));
     // (mench.words is made where it is missing and never set again: two indexes are made of it, and would no longer be right)
@@ -29,6 +30,6 @@ async function keep(pool, log = () => {}) {
       await q(i.sql); done.indexes.push(i.name); log('the index ' + i.name + ' was made');
     } catch (e) { log('the index ' + i.name + ' was not made: ' + String(e && /** @type {any} */ (e).message).slice(0, 200)); }
     return done;
-  } finally { await q('SELECT pg_advisory_unlock(64168)').catch(() => {}); client.release(); }
+  } finally { await q('SELECT pg_advisory_unlock(64168)').catch(() => {}); await q('RESET statement_timeout').catch(() => {}); client.release(); }
 }
 module.exports = { keep, parts };

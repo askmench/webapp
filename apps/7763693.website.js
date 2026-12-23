@@ -30,7 +30,7 @@ module.exports = ({ DEV, LEDGER, beat, pool, q, sign }) => {
   }
   async function websiteOf(uid) {
     const f = await born.idOf(q, 'VerifiedWebsite').catch(() => 0); if (!f) return '';
-    const [r] = await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND creator <> $2 AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [f, uid, pub.INCLUDE]);
+    const [r] = await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND creator <> $2 AND post_in IS NULL AND post_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [f, uid, pub.INCLUDE]);
     return r ? domainOf(r.value) : '';
   }
   const checked = new Map();

@@ -250,7 +250,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // As the ledger names it, with the address the ledger gives it; the site a request came in on stands in when the ledger has no such site.
   const siteSaid = async (id, known) => { const s = (await siteOf(id).catch(() => null)) || (known && N(known.id) === id ? known : null); return s ? { handle: s.handle || '', name: s.name || s.handle || '', cover: s.cover || '', host: s.host || '' } : { handle: '', name: 'another site', cover: '', host: '' }; };
   const openOf = async (run, conn, field) => {                // the latest value a connection holds under a field. Null when there is none
-    const [l] = await run(`SELECT id, value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND ${LIVE('mench.links')} AND value IS NOT NULL ORDER BY id DESC LIMIT 1`, [field, conn.id, INCLUDE]);
+    const [l] = await run(`SELECT id, value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND ${LIVE('mench.links')} AND value IS NOT NULL ORDER BY id + 0 DESC LIMIT 1`, [field, conn.id, INCLUDE]);
     return l ? { link: N(l.id), text: l.value } : null;
   };
 
@@ -632,7 +632,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const [p] = await q(`SELECT id, hashtag, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tagOf]);
     if (!p) return null;
     const options = await q(`SELECT o.id, o.body FROM mench.links n JOIN mench.posts o ON o.id = n.post_out WHERE n.post_in = $1 AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL ORDER BY ${ledgerOrder.LEADS('n')}`, [p.id, NEXT]);
-    const [pick] = await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = $3 AND post_out = ANY($4::bigint[]) ORDER BY id DESC LIMIT 1`, [CHOOSE, me.id, p.id, options.map(o => N(o.id))]);
+    const [pick] = await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = $3 AND post_out = ANY($4::bigint[]) ORDER BY id + 0 DESC LIMIT 1`, [CHOOSE, me.id, p.id, options.map(o => N(o.id))]);
     if (!pick) return null;
     const said = String((options.find(o => String(o.id) === String(pick.post_out)) || {}).body || '').split('\n')[0].trim().toLowerCase();
     const yes = said === CHOICES[0].toLowerCase() ? true : said === CHOICES[1].toLowerCase() ? false : String(options[0] && options[0].id) === String(pick.post_out);      // by its words, or by its place: Yes is the first
@@ -753,7 +753,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       : Sx('SayIsConnectedWhatItHoldsIsBeingBroughtInAndItS5ym6', "{} is connected. What it holds is being brought in, and it stays in step by itself", oneLine(account.name, 120)), conn.handle);
   }
   // How far back a connection reads from: the moment its member said, less that many days. 0 where none was said.
-  const backOf = async (at, conn) => { const [l] = at.pmshowfarback ? await q(`SELECT l.num, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [at.pmshowfarback, conn.id, INCLUDE]) : []; return l && N(l.num) > 0 ? new Date(l.time).getTime() - N(l.num) * 86400000 : 0; };
+  const backOf = async (at, conn) => { const [l] = at.pmshowfarback ? await q(`SELECT l.num, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id + 0 DESC LIMIT 1`, [at.pmshowfarback, conn.id, INCLUDE]) : []; return l && N(l.num) > 0 ? new Date(l.time).getTime() - N(l.num) * 86400000 : 0; };
 
   // One of the member's own connections, by its handle, with its PMS. Refused for anyone else.
   // Its member reaches it from any site. `own` is the site it belongs to: whatever is written for it is written there.
@@ -846,7 +846,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         OR EXISTS (SELECT 1 FROM mench.links s WHERE s.user_in = $4 AND s.user_out = l.user_in AND s.type = $3 AND ${LIVE('s')})) ORDER BY l.id`, [conn.id, places, INCLUDE, at.pmscredentials || 0]);
       for (const l of links) await add(run, own, me.id, VOID, { voids: N(l.id) });
       // and one of the member's follows of the PMS: the newest, one for each connection
-      const [f] = conn.pms ? await run(`SELECT l.id FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.creator = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [conn.pms.id, me.id, FOLLOW]) : [];
+      const [f] = conn.pms ? await run(`SELECT l.id FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.creator = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id + 0 DESC LIMIT 1`, [conn.pms.id, me.id, FOLLOW]) : [];
       if (f) await add(run, own, me.id, VOID, { voids: N(f.id) });
       return links.length;
     });

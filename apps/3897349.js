@@ -11,7 +11,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     if (!uid) return [];
     const m = mutedMemo.get(uid); if (m && Date.now() - m.at < 15000) return m.list;
     const f = await born.idOf(q, 'MutedWords').catch(() => 0);
-    const [r] = f ? await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [f, uid, [pub.INCLUDE, 41011]]) : [];
+    const [r] = f ? await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [f, uid, [pub.INCLUDE, 41011]]) : [];
     const v = r ? String(r.value || '') : '';
     const list = [...new Set(v.split(/[,\n]+/).map(w => w.trim().toLowerCase()).filter(w => w.replace(/^[@#]/, '').length >= 2))].slice(0, 200);
     if (mutedMemo.size > 2000) mutedMemo.clear();

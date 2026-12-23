@@ -891,7 +891,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   }
   async function pmsIdOf(connId, born, objId) {
     const at = await ids(), kindId = at.kind.get(born);
-    const [r] = kindId ? await q(`SELECT l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.creator = $3 AND l.type = $4 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [kindId, N(objId), N(connId), INCLUDE]) : [];
+    const [r] = kindId ? await q(`SELECT l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.creator = $3 AND l.type = $4 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id + 0 DESC LIMIT 1`, [kindId, N(objId), N(connId), INCLUDE]) : [];
     if (!r) return '';
     return String(r.value || '').split('\n')[0];
   }
@@ -1532,7 +1532,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
 
   /* ---------- what is kept on the connection: the import under way, and what each one brought ---------- */
   const keptOf = async (connId, field) => {
-    const [l] = await q(`SELECT l.id, l.creator, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [field, connId, INCLUDE]);
+    const [l] = await q(`SELECT l.id, l.creator, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id + 0 DESC LIMIT 1`, [field, connId, INCLUDE]);
     if (!l) return null;
     try { return { link: N(l.id), by: N(l.creator), time: l.time, data: JSON.parse(l.value) }; } catch (e) { return { link: N(l.id), by: N(l.creator), time: l.time, data: null }; }
   };

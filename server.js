@@ -24,7 +24,13 @@ if (process.env.DATABASE_URL) {
   // PostgreSQL compiles a question it takes for a costly one before it runs it (jit). The site's questions are long and their
   // answers short: gathering a member's notifications took 0.3 seconds and compiling the question 3.9 (22 December 2026).
   const options = '-c jit=off';
-  pool = new Pool({ connectionString: url, max: 8, ssl, options });
+  // No question runs without a limit (Shervin, 22 December 2026, 1:27 pm: "Give every question to the database a limit"). What
+  // is written, and what works by itself, has five minutes: the longest there was took ten seconds. And a change that was begun
+  // and is left open for two lets go of what it holds, the ledger's one writer first. What needs longer says so itself
+  // (making an index, db/keep.js; reading the whole ledger, apps/3445693.js; a fork, apps/5705313.js). server.test.js holds this.
+  const open = { idle_in_transaction_session_timeout: 120000 };
+  // (Nor does anybody wait for a connection for ever: on 22 December sixteen calls of a booking system had waited up to 33 minutes for one.)
+  pool = new Pool({ connectionString: url, max: 8, ssl, options, ...open, statement_timeout: 300000, connectionTimeoutMillis: 120000 });
   pool.on('error', e => console.error('database', e.message));
   // Everything this pool sends, itself or through a connection taken from it, carries the app the work in hand belongs to:
   // each mench.append leaves as mench.append_via(app, ...), so every chain says the app it was written through (applayer.js).
@@ -33,7 +39,7 @@ if (process.env.DATABASE_URL) {
   // Between 18 and 22 December 2026 one count of a member's notes ran for hours; eight of those held every connection there
   // was, and mench.com answered nobody for nearly eight hours in all. What is written, and what works by itself, never waits
   // for a page's question now, and no page waits longer than that for another's.
-  pagePool = new Pool({ connectionString: url, max: 6, ssl, options, statement_timeout: 30000, connectionTimeoutMillis: 30000 });
+  pagePool = new Pool({ connectionString: url, max: 6, ssl, options, ...open, statement_timeout: 30000, connectionTimeoutMillis: 30000 });
   pagePool.on('error', e => console.error('database', e.message));
   applayer.track(pagePool, () => kept.wrote());
   // and its counts through four more, each stopped after four seconds (counted, below)
@@ -48,11 +54,12 @@ if (process.env.DATABASE_URL) {
   // waits for the ledger's writer lock holding a connection. Through the pages' own eight they left none to read with:
   // on 16 December, while one loop's 42 answers were written, 24 of 125 addresses did not answer Test Cases within five
   // seconds. Two are written at a time (ai.js, writing), and each chain still says its app.
-  answerPool = new Pool({ connectionString: url, max: 3, ssl, options });
+  answerPool = new Pool({ connectionString: url, max: 3, ssl, options, ...open, statement_timeout: 300000 });
   answerPool.on('error', e => console.error('database', e.message));
   applayer.track(answerPool);
 }
-const ask = async (sql, args = []) => { const at = Date.now(); try { return (await (pagePool && reading.getStore() ? pagePool : pool).query(sql, args)).rows; } finally { if (Date.now() - at > 3000) slow(sql, Date.now() - at); } };      // the database itself
+const ask = async (sql, args = []) => { const at = Date.now(), via = pagePool && reading.getStore() ? pagePool : pool, line = via.idleCount || via.totalCount < via.options.max ? 0 : via.waitingCount + 1;
+  try { return (await via.query(sql, args)).rows; } finally { if (Date.now() - at > 3000) slow(sql, Date.now() - at, line); } };      // the database itself; line: its place among the questions that waited for a connection
 // A count on a page (Shervin, 22 December 2026, 2:05 pm: "A count that takes too long is stopped, and the page opens without
 // it"). Nothing on a page needs it to be read, and on a source with a great deal under it one can take minutes: each has four
 // seconds, after which the database stops it (countPool). Gives the rows, or null where it was stopped; that same count is
@@ -70,12 +77,12 @@ const countOf = async (sql, args) => { const rows = await counted(sql, args); re
 // A question that took more than three seconds is named in the log, so it is found there and not by whoever waits for it: the
 // question as the code asks it, never what it was asked about, and the same one once in ten minutes.
 const slowSaid = new Map();
-function slow(sql, ms) {
+function slow(sql, ms, waited = 0) {
   const line = String(sql).replace(/'[^']*'/g, "'…'").replace(/\d{4,}/g, '#').replace(/\s+/g, ' ').trim(), k = line.slice(0, 120);
   if (Date.now() - (slowSaid.get(k) || 0) < 600000) return;
   if (slowSaid.size > 500) slowSaid.clear();
   slowSaid.set(k, Date.now());
-  console.warn('[slow] ' + (ms / 1000).toFixed(1) + ' s: ' + line.slice(0, 260));
+  console.warn('[slow] ' + (ms / 1000).toFixed(1) + ' s' + (waited ? ', having waited for a connection as number ' + waited : '') + ': ' + line.slice(0, 260));
 }
 // What the server has read of the ledger's sources and the lists they stand in, kept (memory.js): read once, again every five
 // minutes behind whoever asks, and at once when a chain changes what it was made of. Whatever is asked while something is
@@ -491,7 +498,7 @@ async function genieCommission() {
   const [sh, rate, typical] = await Promise.all(['Shervin', 'GenieCommissionRate', 'TypicalPropertyManagerFee'].map(h => born.idOf(q, h).catch(() => 0)));
   if (!sh || !rate || !typical) return;
   // each rate: the newest link that places it with a value, and the site it is placed under (Talk To Genie, whatever it is called today)
-  const placed = async id => { const [r] = await q(`SELECT user_in, value FROM mench.links WHERE user_out = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL AND coalesce(value, '') <> '' ORDER BY id DESC LIMIT 1`, [id, pub.INCLUDE]); return r ? { site: Number(r.user_in), pct: genieBillingRates.percentOf(r.value) } : null; };
+  const placed = async id => { const [r] = await q(`SELECT user_in, value FROM mench.links WHERE user_out = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL AND coalesce(value, '') <> '' ORDER BY id + 0 DESC LIMIT 1`, [id, pub.INCLUDE]); return r ? { site: Number(r.user_in), pct: genieBillingRates.percentOf(r.value) } : null; };
   const rp = await placed(rate), tp = await placed(typical), r = rp && rp.pct, t = tp && tp.pct, site = rp && rp.site;
   if (!r || !t || !site) return;
   const me = { id: Number(sh), admin: ADMINS.has(Number(sh)) };
@@ -652,6 +659,20 @@ process.on('SIGTERM', () => {
       .finally(() => process.exit(0));
   }, 200);
 });
+// a member as a request of theirs would have them, or null where there is no such source
+async function memberAs(id) {
+  const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [id]);
+  return u ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) } : null;
+}
+/* What the server does by itself in a member's name: `work` is handed the site it is done on and the member as a request of theirs
+   would have them, and whatever it reads meanwhile it reads as them (readFor). Until 22 December 2026 nobody was reading while a
+   loop ran, so a note kept to a team read as closed to the loop of the very member who wrote it: every six hours the sync of
+   the cleanings found 49 tasks without a title, and said it had named them again. Gives what `work` gives, or null for no such member. */
+async function inNameOf(member, siteId, work) {
+  const me = await memberAs(member); if (!me) return null;
+  const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(siteId)), site = await siteFor({ headers: { host: (home && hostsOf(home)[0]) || 'mench.com' } });
+  return reader.run({ me }, () => work(site, me));
+}
 // @Batch (ai.js; Shervin, 10 December): a post that can wait is with its maker's batch service, and a hidden link at the
 // post says so. Once a minute every such link is looked at: the maker is asked, with its member's own key, whether the
 // batch has come back (no tokens), and when it has the answer is written. AI_BATCH_SECONDS: how often, for a test.
@@ -661,10 +682,7 @@ async function batchesDue() {
   batchState.busy = true; let n = 0;
   try {
     for (const run of await ai.batchRuns()) {
-      const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [run.member]); if (!u) continue;
-      const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
-      const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === run.site), site = await siteFor({ headers: { host: (home && hostsOf(home)[0]) || 'mench.com' } });
-      const did = await ai.batchLook(site, me, run).catch(e => { console.error('[ai] a batch of member ' + me.id + ' was not looked at: ' + quiet(e)); return ''; });
+      const did = await inNameOf(run.member, run.site, (site, me) => ai.batchLook(site, me, run)).catch(e => { console.error('[ai] a batch of member ' + run.member + ' was not looked at: ' + quiet(e)); return ''; });
       if (did) { beat.at = 0; n++; }
     }
   } finally { batchState.busy = false; }
@@ -681,20 +699,19 @@ async function answersDue() {
   againState.busy = true; let asked = 0, left = 0;
   try {
     for (const run of await ai.cutRuns()) {
-      const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [run.member]); if (!u) continue;
-      const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
-      const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === run.site), site = await siteFor({ headers: { host: (home && hostsOf(home)[0]) || 'mench.com' } });
-      // An answer a loop asked for is asked as that loop's run asked it: by Loops, told what its writer may read, and
-      // answering the loop (loopRun). A loop paused since, or a post that is no longer a loop, asks nothing.
-      let who = me, leave = '', as = work => work();
-      if (run.loop) {
-        const loop = (await loopLinks(me.id).catch(() => [])).find(l => l.post === run.post);
-        if (!loop) leave = 'its note is no longer a loop';
-        else if ((await loopPaused([loop.post]).catch(() => new Map())).has(loop.post)) leave = 'its loop is paused';
-        else { const brief = await loopBrief(me, loop).catch(e => { console.error('[loops] #' + loop.hashtag + ' was not briefed: ' + quiet(e)); return { told: '' }; });
-          who = { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag }; as = work => asApp('Loops', work); }
-      }
-      const did = await as(() => ai.askAgain(site, who, run, { leave })).catch(e => { console.error('[ai] the answers of member ' + me.id + ' that a restart cut off were not asked again: ' + quiet(e)); return null; });
+      const did = await inNameOf(run.member, run.site, async (site, me) => {
+        // An answer a loop asked for is asked as that loop's run asked it: by Loops, told what its writer may read, and
+        // answering the loop (loopRun). A loop paused since, or a post that is no longer a loop, asks nothing.
+        let who = me, leave = '', as = work => work();
+        if (run.loop) {
+          const loop = (await loopLinks(me.id).catch(() => [])).find(l => l.post === run.post);
+          if (!loop) leave = 'its note is no longer a loop';
+          else if ((await loopPaused([loop.post]).catch(() => new Map())).has(loop.post)) leave = 'its loop is paused';
+          else { const brief = await loopBrief(me, loop).catch(e => { console.error('[loops] #' + loop.hashtag + ' was not briefed: ' + quiet(e)); return { told: '' }; });
+            who = { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag }; as = work => asApp('Loops', work); }
+        }
+        return as(() => ai.askAgain(site, who, run, { leave }));
+      }).catch(e => { console.error('[ai] the answers of member ' + run.member + ' that a restart cut off were not asked again: ' + quiet(e)); return null; });
       if (did) { asked += did.asked; left += did.left; beat.at = 0; }
     }
   } finally { againState.busy = false; }
@@ -709,10 +726,7 @@ async function agentsDue() {
   agentState.busy = true; let n = 0;
   try {
     for (const run of await ai.agentRuns()) {
-      const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [run.member]); if (!u) continue;
-      const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
-      const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === run.site), site = await siteFor({ headers: { host: (home && hostsOf(home)[0]) || 'mench.com' } });
-      const did = await ai.agentLook(site, me, run).catch(e => { console.error('[a2a] a task an agent works at for member ' + me.id + ' was not looked at: ' + quiet(e)); return ''; });
+      const did = await inNameOf(run.member, run.site, (site, me) => ai.agentLook(site, me, run)).catch(e => { console.error('[a2a] a task an agent works at for member ' + run.member + ' was not looked at: ' + quiet(e)); return ''; });
       if (did) { beat.at = 0; n++; }
     }
   } finally { agentState.busy = false; }
@@ -1626,16 +1640,20 @@ function sesFor(via) {
   if (!sesHeld.has(key)) { if (sesHeld.size > 20) sesHeld.clear(); sesHeld.set(key, new SESv2Client({ region: via.region, credentials: via.credentials })); }
   return sesHeld.get(key);
 }
-async function sendEmail(to, subject, text, site, html) {
+// Whoever sends is found first and handed back, so that an email can also be sent when nothing can be read any more (Test Cases, watch below)
+async function sendEmail(to, subject, text, site, html) { return (await emailFor(site))(to, subject, text, html); }
+async function emailFor(site) {
   const { SendEmailCommand } = require('@aws-sdk/client-sesv2');
   const via = await awsOf(site ? site.id : HOME.id);
   if (!via) throw new Error('no Amazon Web Services connection serves this site: connect one in Connectors and set the site to use it');
   const from = mail.sender(site, pool ? await under(LEDGER.emailUs).catch(() => []) : [], HOME.id);
-  const out = await mail.send(async written => (await sesFor(via).send(new SendEmailCommand({ FromEmailAddress: written, Destination: { ToAddresses: [to] },
-    Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text }, ...(html ? { Html: { Data: html } } : {}) } } } }))).MessageId, from);
-  went('email', 'email goes out through the connection @' + via.conn.handle + ' (' + via.region + ')');
-  if (out.refused) console.error('[email] Amazon SES has not verified the address site ' + (site ? site.id : '') + ' keeps under @EmailUs: sent from the default instead');
-  return out.id;
+  return async (to, subject, text, html) => {
+    const out = await mail.send(async written => (await sesFor(via).send(new SendEmailCommand({ FromEmailAddress: written, Destination: { ToAddresses: [to] },
+      Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text }, ...(html ? { Html: { Data: html } } : {}) } } } }))).MessageId, from);
+    went('email', 'email goes out through the connection @' + via.conn.handle + ' (' + via.region + ')');
+    if (out.refused) console.error('[email] Amazon SES has not verified the address site ' + (site ? site.id : '') + ' keeps under @EmailUs: sent from the default instead');
+    return out.id;
+  };
 }
 // The number a site's texts go out from: what the site's follow of the connection says, else the account's first number that can text
 const textsFrom = new Map();
@@ -1864,9 +1882,10 @@ const { trending, ...feedApp } = require('./apps/3897349')({ CARD, HOME, LIMITS,
   under }); Object.assign(api, feedApp);      // Feed
 const { loginAsList, loginAs, backOf, loginAsBack } = require('./apps/27238')({ ADMINS, EMAIL, PHONE, holds, kept, ownContact,
   pool, q, quiet, sessionCookie, sign, social });      // Login As
-const { loginStart, loginVerify, signup } = require('./apps/4269')({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER,
+const signInWith = other => require('./apps/4269')({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER,
   PHONE, UNTIL_BACK, USER_CHAIN, beat, contactOf, findMember, freeHandle, ledgerAdmins, legend, memberBy, members, oneLine,
-  pool, q, quiet, sendEmail, sendText, sessionCookie, sign, social });      // Login / Register
+  pool, q, quiet, sendEmail, sendText, sessionCookie, sign, social, ...other });      // Login / Register. (other: what a trial of it is handed instead, apps/3904955.journeys.js)
+const { loginStart, loginVerify, signup } = signInWith({});
 const commandRules = require('./commands');      // AI commands: what a note references beside its AI to say how it is answered
 const { CHOICE } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the note it answers, until its writer says otherwise
 pub.editWith({ within: readers.within });                     // and who reads what is written inside a note: the choices of a question, and the note a new #hashtag starts
@@ -2032,7 +2051,7 @@ pub.guardWith(async user => { const id = await born.idOf(q, 'PMSConversationDone
 // Test Cases (apps/3904955.js; Shervin, 9 December): everything that has to hold for the site and its chain to work, checked each
 // time the app is opened. apps/3904955.js holds the cases; here is what each needs to know of this server. A case that asks for
 // a page asks this same server, as a visitor would, with a word of its own so that it is not counted against any address's limit.
-const STARTED = Date.now(), healthPass = new Set(), askedOutside = new Map();
+const STARTED = Date.now(), PORT = process.env.PORT || 3000, healthPass = new Set(), askedOutside = new Map();
 // What each page asks the server for once it is open, by the handle its app was born with. It is asked for as the
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
@@ -2041,16 +2060,16 @@ const PAGE_DATA = { context: '/api/context', chromeextension: '/api/ext/browsers
   whotofollow: null, login: null, logout: null, stats: '/api/stats', apps: '/api/apps', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/chains', sourceduplicates: null,
   messages: '/api/messages', tasks: '/api/tasks', notifications: '/api/notifications', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
-function healthGet(path, { host, method = 'GET', body, api, me = null } = {}) {
+function healthGet(path, { host, method = 'GET', body, api, me = null, port = PORT, take = '', cookie = '' } = {}) {
   return new Promise(resolve => {
     const t = Date.now(), word = crypto.randomBytes(18).toString('base64url'), data = body === undefined ? null : Buffer.from(JSON.stringify(body));
     healthPass.add(word); setTimeout(() => healthPass.delete(word), 15000).unref();
     // what a page reads is asked for as the administrator who is looking: by a ticket, as the API asks the site's own addresses for a key's member
     const pass = me && path.startsWith('/api/') ? crypto.randomBytes(24).toString('base64url') : '';
     if (pass) tickets.set(pass, { me, until: Date.now() + 20000 });
-    const headers = { ...(pass ? { 'x-mench-ticket': pass } : {}), host: host || 'mench.com', accept: api || /^\/(api\/|mcp|\.well-known\/|[a-z]+\.json)/.test(path) ? 'application/json' : 'text/html', 'x-mench-health': word, 'user-agent': 'Mench Test Cases' };
+    const headers = { ...(pass ? { 'x-mench-ticket': pass } : {}), host: host || 'mench.com', accept: api || /^\/(api\/|mcp|\.well-known\/|[a-z]+\.json)/.test(path) ? 'application/json' : 'text/html', 'x-mench-health': word, 'user-agent': 'Mench Test Cases', ...(take ? { 'accept-encoding': take } : {}), ...(cookie ? { cookie } : {}) };
     if (data) { headers['content-type'] = 'application/json'; headers['content-length'] = data.length; }
-    const r = http.request({ host: '127.0.0.1', port: process.env.PORT || 3000, method, path, headers }, res => {
+    const r = http.request({ host: '127.0.0.1', port, method, path, headers }, res => {
       const parts = []; let size = 0;
       res.on('data', d => { size += d.length; if (size <= 4194304) parts.push(d); });      // 4 MB: what Connectors and Listings read is past a quarter of that already, and one cut short read as no answer at all
       res.on('end', () => {
@@ -2078,20 +2097,26 @@ function testCasesSay(r) {
   const slow = all.filter(c => c.ms >= 1000).sort((a, b) => b.ms - a.ms).slice(0, 3).map(c => '@' + c.handle + ' ' + c.ms + ' ms');
   console.log('[testcases] ' + r.passed + ' of ' + r.total + ' pass, in ' + r.took + ' ms' + (twice.length ? '; passed at the second asking: ' + [...new Set(twice)].join(' | ') : '') + (bad.length ? '; failing: ' + [...new Set(bad)].join(' | ') : '') + (slow.length ? '; slowest: ' + slow.join(', ') : ''));
 }
+// The last two weeks, as the turns kept on the ledger tell them (a turn is kept when which cases fail has changed): [[when, how many failed, of how many]], oldest first
+async function testTurns(days = 15) {
+  const users = await jobUsers(), type = users.jobrun, job = users.jobtestcases; if (!type || !job) return [];
+  return (await q(`SELECT c.time, left(l.value, 40) AS said FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL AND c.time > now() - make_interval(days => $3) ORDER BY l.id`, [type.id, job.id, days]))
+    .map(r => { const m = /^(\d+)\D+(\d+)/.exec(r.said || ''); return m ? [new Date(r.time).getTime(), Number(m[2]) - Number(m[1]), Number(m[2])] : null; }).filter(Boolean);
+}
 async function testCases(me, fresh) {
   const app = Number(await born.idOf(q, 'TestCases').catch(() => 0)) || 0, admin = isAdmin(me);
   const gated = !app || (await q(`SELECT 1 FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = $1 AND x.type = $2 AND x.post_in IS NULL AND x.post_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' LIMIT 1`, [app, pub.INCLUDE])).length > 0;
   if (admin || (me && !me.viaKey && !gated)) {
     const r = await health.run({ fresh: fresh && admin, me });
     testCasesSay(r);
-    return { ...r, full: true };
+    return { ...r, full: true, told: watch.open(), turns: await testTurns().catch(() => []) };
   }
   const last = health.last();                              // nobody else starts a run: they are told what the last one found, in numbers
   return last ? { ...health.brief(last), locked: true } : { ok: true, locked: true, never: true };
 }
 // a service outside is asked at most once in five minutes, however often the app is opened
 const outside = async (what, ask) => { const had = askedOutside.get(what); if (had && Date.now() - had.at < 300000) return had.said; const said = await ask(); askedOutside.set(what, { at: Date.now(), said }); return said; };
-const health = require('./apps/3904955')({
+const healthOf = require('./apps/3904955'), health = healthOf({
   now: Date.now, started: STARTED, q, get state() { return state; }, keys: () => keys().catch(() => null), get: healthGet,
   // where the site key is read from: the setting, a keyring table a ledger still holds, or made for this run alone
   keyKept: async () => (await q(`SELECT to_regclass('mench.keyring') IS NOT NULL AS there`))[0].there ? 'table' : process.env.MENCH_SITE_KEY ? 'setting' : 'run', limits: LIMITS,
@@ -2115,6 +2140,10 @@ const health = require('./apps/3904955')({
     return { want: want.length, missing: want.filter(b => !at[b] || !under.has(at[b])).map(b => '/' + b) };
   },
   site: async () => ({ id: HOME.id, handle: HOME.handle, name: HOME.name, host: 'mench.com' }),
+  // the journeys (apps/3904955.journeys.js): the way in and the Tasks app made a second time for a trial, the change it is made in, and what is counted of the last day
+  pub, trial: work => healthOf.trial(pool, work), signIn: other => signInWith(other), desk: other => tasksWith({ ...other, pub: { ...pub, editWith: null }, wake: async () => ({}) }), contact: id => contactOf(Number(id), EMAIL),
+  app: async () => { const id = await born.idOf(q, 'TestCases'), [u] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [id]); return { id: Number(id), handle: u.handle }; },
+  answered: hours => ai.lately(hours), guests: async () => { const E = await pms.engine.ids(); return { at: Number(E.field.get('MessageAt')) || 0, list: Number(E.kind.get('Guests')) || 0 }; },
   // the three lists whose users are cases themselves
   apps: async () => {
     const want = Object.entries(APP_STATE).filter(([b, st]) => st[0] === 'live' && st[1] === 'self' && b !== 'logout').map(([b]) => b), at = await born.idsOf(q, want), ids = Object.values(at);
@@ -2296,11 +2325,12 @@ async function usageOf(me, asked) {
 }
 const calendar = require('./apps/44349')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpen: (...a) => tasks.mineOpen(...a) });      // every date that bears on a member
 const notify = require('./apps/3898351')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageUsers: (...a) => api.messageUsers(...a), members: () => members(), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // what others did that concerns a member
-const tasks = require('./apps/3897375')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, readers, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
+const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, readers, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
   idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE, NOTIFY, members,
   teamOrder: me => teamsApp.order(me),      // the teams at the top of a member's list, in the order they gave them in Teams
   superOf: me => (me && me.id && !me.viaKey ? holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false),      // a super admin: who holds the superpower of Ideation
-  ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // (ruleFrom: a local check alone; on Render it is never set)
+  ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0, ...other });      // (ruleFrom: a local check alone; on Render it is never set. other: what a trial of it is handed instead)
+const tasks = tasksWith({});
 Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedOf, lookup, named,
   privateFields, q, tasks, typesNow }));      // Sheet
 // Mass Edit Links (linkvalues.js; Shervin, 14 December 2026, 4:20 pm): on a user's page, the value of every line that gives
@@ -2476,10 +2506,27 @@ const skills = require('./apps/7704290')({ q, pool, pub, pms, teamsApp, portfoli
 const genie = require('./apps/7704294')({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, born, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });
 pms.engine.onInbound(e => genie.heard(e));
 const unassign = require('./apps/7703989')({ q, pool, pub, pms, teamsApp, portfolio, tasks, born, admins: ADMINS, holds: id => holds(id, 'SuperpowerOfIdeation').catch(() => false), log: m => console.log(m) });
-// What the connections brought in is kept in the server's memory, and every start empties it (portfolio.js, warm; Shervin,
-// 13 December 2026, 4:26 pm: "when I click on the listings app, it takes so long to load"). It is read again for the
-// administrators shortly after a start, so the first click on Listings, People or Reservations finds it there.
-if (pool) { const t = setTimeout(() => { for (const id of ADMINS) portfolio.warm({ id, admin: true }).catch(e => console.error('[portfolio] not read ahead for member ' + id + ': ' + quiet(e))); }, 25000); if (t.unref) t.unref(); }
+/* A deploy that nobody notices (Shervin, 22 December 2026, 1:27 pm: "Several chats push all day, and each push restarts the site. What is
+   lost or slow in those minutes, and can a deploy go unnoticed?"; there were 59 of them that day). Render sends every reader to a new
+   server the moment its port is open. The first to come waited 3.3 seconds for the page's code, compressed while they waited, a second
+   for a page, and longer for Listings, People and Reservations, whose bookings each start reads from the ledger again (13 December,
+   4:26 pm: "when I click on the listings app, it takes so long to load"). So a server asks itself for all of that first, through a door
+   of its own that nobody else can reach, and opens its port after (openDoors): until then the server before it answers everybody. */
+const WARM = 25000, DOORS_BY = 45000;                          // the longest this may take, and when the port opens whatever happened
+async function warmUp() {
+  const inner = http.createServer(answer); await new Promise((done, fail) => { inner.once('error', fail); inner.listen(0, '127.0.0.1', done); });
+  const port = inner.address().port, admins = [...ADMINS].map(id => ({ id, admin: true })), code = '?v=' + BUILD;
+  const work = [
+    ...admins.map(me => portfolio.warm(me, WARM).catch(e => console.error('[portfolio] not read ahead for member ' + me.id + ': ' + quiet(e)))),
+    (async () => {                                             // what every page asks for, one after the other: the page of each site, its code in both ways of compressing it, and what it reads first
+      for (const s of await loadSites().catch(() => [])) await healthGet('/', { host: hostsOf(s)[0] || 'mench.com', port });
+      for (const take of ['br', 'gzip']) for (const file of ['/app.js', '/styles.css', '/icons.js']) await healthGet(file + code, { port, take });
+      for (const { id } of admins) { const me = await memberAs(id); for (const path of ['/api/me', '/api/notifications/count', '/api/forest']) await healthGet(path, { me, port }); }
+    })()];
+  await Promise.race([Promise.all(work), new Promise(done => setTimeout(done, WARM))]).catch(e => console.error('[start] ' + quiet(e)));
+  inner.close(); if (inner.closeAllConnections) inner.closeAllConnections();
+  state.warm = Date.now(); console.log('[start] warm after ' + ((state.warm - STARTED) / 1000).toFixed(1) + ' s: whoever comes now waits for nothing the start left unread');
+}
 // bookings made at a PMS from the Reservations app: a new one, one like another, an owner's stay (apps/3900264.reserve.js; Shervin, 12 December 2026, 3:55 pm)
 const reserve = require('./apps/3900264.reserve')({ pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
 pms.onChange(id => portfolio.forget(id));      // a workspace switched, a connection shared or taken back: what each member reads is read again
@@ -2584,10 +2631,10 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // ledger never looks like a lost code.
 const state = { ledger: false, ready: false, trouble: '', tries: 0 };
 const { loopLinks, loopPaused, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
-  loopNow, loopPause, loopCheck, loopsStand } = require('./apps/3904406.run')({ ADMINS, ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME,
-  LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout, claims, contactOf, core, holds, hostsOf, isFresh, loadSites,
-  lookup, made, mayPost, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet,
-  quietNow, realPeople, sendEmail, siteFor, social, state, stopping, unassign });      // Loops: how one runs
+  loopNow, loopPause, loopCheck, loopsStand } = require('./apps/3904406.run')({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME,
+  LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout, claims, contactOf, core, holds, inNameOf, isFresh, lookup,
+  made, mayPost, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, quietNow,
+  realPeople, sendEmail, social, state, stopping, unassign });      // Loops: how one runs
 // Settings that became ledger values (Shervin, 12 December 2026: "we want to move them to ... on-chain information"):
 //   SITES        a site's tagline is the first line of its own description; its name, picture and background are its own
 //   EMAIL_FROM   the home site's own address is the value of the link that places it under @EmailUs, as for every site
@@ -2685,24 +2732,36 @@ function aiTurnsSay() {
   } catch (e) { return ''; }
 }
 // an administrator for work that reads as one and has no member behind it (the test cases checked by the clock)
-async function anAdministrator() {
-  const id = Math.min(...ADMINS); if (!Number.isFinite(id)) return null;
-  const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [id]);
-  return u ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: true } : null;
-}
+async function anAdministrator() { const id = Math.min(...ADMINS); return Number.isFinite(id) ? memberAs(id) : null; }
 // Test Cases by the clock (@JobTestCases, every fifteen minutes): a case that fails is known, and said in the log, without
-// anyone opening the page. A run a reader started in the last ten minutes will do. Kept on the ledger only when which cases
+// anyone opening the page. A run a reader started in the last four minutes will do. Kept on the ledger only when which cases
 // fail has changed since the last turn that was kept, so a site that is whole writes nothing.
 async function testCasesByClock() {
   if (!state.ready) return '';
   const me = await anAdministrator(); if (!me) return '';
-  const r = await health.run({ old: 600000, me }); testCasesSay(r);
+  const r = await health.run({ old: 240000, me }); testCasesSay(r); await watch.after(r);
   const failing = []; for (const g of r.groups || []) for (const c of g.cases || []) if (!c.ok) failing.push('@' + c.handle);
   const said = r.passed + ' of ' + r.total + ' pass' + (failing.length ? '. Failing: ' + [...new Set(failing)].sort().join(' ') : '');
   const users = await jobUsers(), job = users.jobtestcases, [was] = job ? await jobViews(job.id, 1) : [];
   const before = was && was.said.includes('Failing: ') ? was.said.split('Failing: ')[1].trim() : '', now = failing.length ? [...new Set(failing)].sort().join(' ') : '';
   return { said, keep: before !== now };
 }
+// Who is told when one fails for sure, and when all is well again (apps/3904955.watch.js). What was told is a hidden link at @TestCases:
+// its value says since when, of how many, and whether it was told that it grew, then the cases themselves
+const toldAt = async () => { const at = await born.idsOf(q, ['TestCases', 'TestCasesTold']); if (!at.testcases || !at.testcasestold) return null;
+  const [l] = await q(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [at.testcasestold, at.testcases, HOME.id]);
+  return { app: at.testcases, type: at.testcasestold, link: l ? Number(l.id) : 0, value: l ? String(l.value || '') : '' }; };
+const watch = require('./apps/3904955.watch')({ site: HOME.name, link: 'https://mench.com/testcases', log: line => console.log(line), soon: ms => { const t = setTimeout(() => { if (!stopping.at) jobs.turn('JobTestCases').catch(() => {}); }, ms); if (t.unref) t.unref(); },
+  read: async () => { const t = await toldAt(), m = t && /^(\S+) (\d+) ([01])/.exec(t.value); return m && Date.parse(m[1]) ? { since: Date.parse(m[1]), count: Number(m[2]), grew: m[3] === '1' } : null; },
+  keep: async open => { const t = await toldAt(); if (!t) return;
+    if (t.link) await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [HOME.id, t.app, LEDGER.voided, t.link]);
+    if (open) await q(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_user_out => $1, p_value => $4)`, [HOME.id, t.app, t.type, (new Date(open.since).toISOString() + ' ' + open.count + ' ' + (open.grew ? 1 : 0) + '\n' + [...watch.state.found.keys()].map(h => '@' + h).join(' ')).slice(0, 2000)]); },
+  // every administrator who keeps an email address and has not muted @TestCases, with the sender ready in memory
+  ready: async () => { const app = await born.idOf(q, 'TestCases'), muted = new Set((await q(`SELECT user_out FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [social.TYPE.mute, app, [...ADMINS]])).map(r => Number(r.user_out))), to = [];
+    for (const id of ADMINS) if (!muted.has(Number(id))) { const address = await contactOf(Number(id), EMAIL).catch(() => null); if (address) to.push(address); }
+    const email = DEV ? async (to$, subject, text) => console.log('[dev] an email to an administrator: ' + subject + '\n' + text) : to.length ? await emailFor(HOME) : null;
+    return { to: to.length, send: async (subject, text) => { for (const address of to) await email(address, subject, text); } }; } });
+setInterval(() => { if (!stopping.at) watch.silence().catch(e => console.error('[testcases] ' + quiet(e))); }, 60000).unref();
 // the last starts of a server, newest first: each a turn of @JobServerStart kept on the ledger → [{ at, code, server }]
 async function serverStarts(limit = 12) {
   const users = await jobUsers(), job = users.jobserverstart; if (!job) return [];
@@ -2811,6 +2870,7 @@ async function start() {
     // the start is whole: said once, and kept on the ledger as a turn of @JobServerStart, so that a server which starts again and again on the same code is known
     if (!state.whole) { state.whole = Date.now(); const m = vitals.memory();
       jobs.said('JobServerStart', 'started on code ' + BUILD.slice(0, 7) + ', server ' + SERVER + ', whole after ' + Math.round((state.whole - STARTED) / 1000) + ' s, using ' + Math.round(m.used / 1048576) + ' of ' + Math.round(m.most / 1048576) + ' MB', { ms: state.whole - STARTED }).catch(() => {}); }
+    if (!state.warm) await warmUp().catch(failed('start', 'what everybody asks for was not read ahead: '));
   } catch (e) {
     console.error('[start] ' + e.message);
     if (state.ready) { jobs.start();                         // a start that stumbled after sign-in opened still does its work by itself, and says so where the jobs are read
@@ -3365,7 +3425,7 @@ const serve = async (req, res) => {
     // load"): a new server spends two to four minutes on it after each deploy, and every page it answered meanwhile took
     // seconds, up to seventeen. With Render's health check on this address, the server before it answers until then.
     // Five minutes at the most, so a start that stumbles never keeps a deploy waiting, nor a server down.
-    if (url === '/healthz') { const up = !pool || !!state.whole || Date.now() - STARTED > 300000; res.writeHead(up ? 200 : 503, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end(up ? 'ok' : 'starting'); }
+    if (url === '/healthz') { const up = !pool || !!state.warm || Date.now() - STARTED > 300000; res.writeHead(up ? 200 : 503, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end(up ? 'ok' : 'starting'); }
     const asset = /\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(url);
     if (!asset) await fresh();                                                     // a page or an answer: first see whether the ledger has moved
     // what an open page asks every few seconds: the pulse, and the mark of what the server remembers of the ledger's names
@@ -3756,10 +3816,15 @@ const serve = async (req, res) => {
   } catch (e) {
     if (e instanceof pub.Say) return json(res, e.status || (e instanceof pub.Refuse ? 403 : 400), { ok: false, error: e.message });      // what is told in place of an answer
     if (e.status) return json(res, e.status, { ok: false, error: e.say });
-    if (e instanceof URIError || e.code === '22021') return json(res, 400, { error: Sx('SayThatAddressIsNotReadable', "That address is not readable") });       // a broken % in the address, or a byte the database cannot hold
+    if (e instanceof URIError || e.code === '22021' || e.code === 'ERR_INVALID_URL') return json(res, 400, { error: Sx('SayThatAddressIsNotReadable', "That address is not readable") });       // a broken % in the address, or a byte the database cannot hold
     if (e.code === '57014' || /^timeout exceeded when trying to connect/.test(e.message)) return json(res, 503, { error: Sx('SayThatTookTooLongToReadNarrowItDownAndTryAgain0kfa', "That took too long to read. Narrow it down and try again") });      // the database stopped a page's question after thirty seconds, or a read of the ledger itself after five
     console.error(String(req.url).split('?')[0], e.message);
     json(res, 500, req.method === 'POST' ? { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") } : { error: Sx('SaySomethingWentWrongOnTheServer', "Something went wrong on the server") });
   }
 };
-http.createServer((req, res) => reading.run(req.method === 'GET' || req.method === 'HEAD', () => req.method === 'GET' ? kept.page(() => serve(req, res)) : serve(req, res))).listen(process.env.PORT || 3000, () => { console.log('Mench is listening on port ' + (process.env.PORT || 3000) + (pool ? ', database connected' : ', no database')); start(); });
+const answer = (req, res) => reading.run(req.method === 'GET' || req.method === 'HEAD', () => req.method === 'GET' ? kept.page(() => serve(req, res)) : serve(req, res));
+// Its port is opened once, and last: when the start is done and what everybody asks for is in memory (warmUp), when a start could not be
+// done (it says so, and is tried again), or after three quarters of a minute whatever happened
+let doors = null;
+function openDoors() { if (!doors) doors = http.createServer(answer).listen(PORT, () => console.log('Mench is listening on port ' + PORT + (pool ? ', database connected' : ', no database'))); }
+if (pool) { setTimeout(openDoors, DOORS_BY); start().finally(openDoors); } else openDoors();

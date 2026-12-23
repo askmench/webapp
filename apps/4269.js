@@ -7,7 +7,7 @@ const Sx = require('../say');
 
 module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PHONE, UNTIL_BACK, USER_CHAIN, beat, contactOf,
   findMember, freeHandle, ledgerAdmins, legend, memberBy, members, oneLine, pool, q, quiet, sendEmail, sendText, sessionCookie,
-  sign, social }) => {
+  sign, social, log = line => console.log(line) }) => {
   // one member, as they sign in or join: their session is given what the chain says now
   async function checkAdmin(uid) {
     const yes = (await ledgerAdmins(uid)).includes(Number(uid));
@@ -15,8 +15,17 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     return yes;
   }
   const sha = text => crypto.createHash('sha256').update(text).digest('hex');
-  // Pending codes and recent sends are kept in memory: a restart only means asking for a new code.
+  // Pending codes and recent sends are kept in memory. A code asked of one server is taken by the next as well (Shervin, 22 December
+  // 2026, 1:27 pm: "can a deploy go unnoticed?"; until then a code asked for just before a deploy was called wrong just after it):
+  // whoever asks is handed a slip with it, signed with the site key over the address, the code and when it expires. It
+  // says nothing of the code, and is good with it and only with it.
   const codes = new Map(), sends = new Map();
+  const slip = async (key, code, until) => until + '.' + await sign('code:' + key + ':' + code + ':' + until);
+  async function slipHolds(text, key, code) {
+    const m = /^(\d{13})\.([A-Za-z0-9_-]{43})$/.exec(String(text || '')), now = Date.now(); if (!m || !key || Number(m[1]) < now || Number(m[1]) > now + 3600000) return 0;
+    const want = Buffer.from(await sign('code:' + key + ':' + code + ':' + m[1])), got = Buffer.from(m[2]);
+    return want.length === got.length && crypto.timingSafeEqual(want, got) ? Number(m[1]) : 0;
+  }
   function mayAsk(target, ip, now) {                      // per member: 5 an hour, 45 seconds apart. Per address: 30 an hour. Everyone: 300 an hour.
     if (sends.size > 5000) for (const [k, v] of sends) if (now - v[v.length - 1] > 3600000) sends.delete(k);
     const recent = key => (sends.get(key) || []).filter(t => now - t < 3600000);
@@ -34,7 +43,8 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     const typed = String(body.contact || '').trim().toLowerCase().slice(0, 254), who = await findMember(typed), now = Date.now();
     const fresh = who ? null : siteKey.email(typed) ? { field: EMAIL, text: siteKey.email(typed) } : siteKey.phone(typed) ? { field: PHONE, text: siteKey.phone(typed) } : null;
     if (!mayAsk(who ? 'member ' + who.id : fresh ? fresh.text : typed, ip, now)) return { ok: false, error: Sx('SayPleaseWaitALittleBeforeAskingForAnotherCode', "Please wait a little before asking for another code") };
-    if (!who && !fresh) return { ok: true };              // not an address at all
+    const nowhere = async () => ({ ok: true, ticket: await slip(crypto.randomUUID(), '', now + 600000) });      // nothing was sent, and the answer looks like every other
+    if (!who && !fresh) return nowhere();                 // not an address at all
     for (const [k, v] of codes) if (v.until < now) codes.delete(k);
     const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0'), valid = Math.round(((await legend()).codeSeconds || 600) / 60);
     const words = (await legend()).words, called = (words.logincode || {}).name || 'sign-in code';
@@ -42,23 +52,23 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     // through a text renamed with no place left for it, would lock everyone out: then it is said as it is written here.
     const withCode = (said, written) => Sx.carrying(said, written, code);
     const line = withCode(Sx('SayIsYourForItExpiresInMinutes8dop', "{} is your {} for {}. It expires in {} minutes.", code, called, site.name, valid), code + ' is your ' + called + ' for ' + site.name + '. It expires in ' + valid + ' minutes.');
-    let field, to;
+    const until = now + valid * 60000; let field, to;
     if (who) {
       const reach = async f => who.field === f ? who.text : contactOf(who.id, f);
       field = body.by === 'text' ? PHONE : EMAIL; to = await reach(field);
       if (!to) { field = field === PHONE ? EMAIL : PHONE; to = await reach(field); }
-      codes.set(who.text, { hash: sha(code), user: who.id, until: now + valid * 60000, tries: 0 });
+      codes.set(who.text, { hash: sha(code), user: who.id, until, tries: 0 });
       if (DEV) console.log('[dev] sign-in code for member ' + who.id + ' by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
     } else {
       field = fresh.field; to = fresh.text;
-      if (field === PHONE && !mayText(to, now)) { console.log('[sign-in] a text to a new number was held back: too many to its country or range this hour'); return { ok: true }; }
+      if (field === PHONE && !mayText(to, now)) { console.log('[sign-in] a text to a new number was held back: too many to its country or range this hour'); return nowhere(); }
       if (!mayInvite(ip, field === PHONE, now)) return { ok: false, error: Sx('SayPleaseWaitALittleBeforeAskingForAnotherCode', "Please wait a little before asking for another code") };
-      codes.set(to, { hash: sha(code), user: 0, field, until: now + valid * 60000, tries: 0 });
+      codes.set(to, { hash: sha(code), user: 0, field, until, tries: 0 });
       if (DEV) console.log('[dev] sign-up code by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
     }
     if (!DEV) (field === PHONE ? sendText(to, line, site) : sendEmail(to, withCode(Sx('SayIsYourFor13ed', "{} is your {} for {}", code, called, site.name), code + ' is your ' + called + ' for ' + site.name), line + '\n\n' + Sx('SayIfYouDidNotAskForItYouCanIgnoreThisMessage29ga', "If you did not ask for it, you can ignore this message."), site))
-      .then(() => console.log('[sign-in] a code went out by ' + (field === PHONE ? 'text' : 'email') + (who ? '' : ' to someone new')), e => console.error('[sign-in] the code was not sent by ' + (field === PHONE ? 'text' : 'email') + ': ' + quiet(e)));
-    return { ok: true };
+      .then(() => log('[sign-in] a code went out by ' + (field === PHONE ? 'text' : 'email') + (who ? '' : ' to someone new')), e => console.error('[sign-in] the code was not sent by ' + (field === PHONE ? 'text' : 'email') + ': ' + quiet(e)));
+    return { ok: true, ticket: await slip(who ? who.text : to, code, until) };
   }
   // Texts to numbers that are not members' yet, by where they go. Outside North America: 6 an hour to one country (the
   // first three digits), 3 an hour to one range (the first six). North America: 30 and 6. SMS_COUNTRIES, when set, lists
@@ -88,11 +98,20 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     return true;
   }
   async function loginVerify(body) {
-    const key = siteKey.email(body.contact) || siteKey.phone(body.contact) || '', c = codes.get(key), wrong = { ok: false, error: Sx('SayThatCodeIsNotRightOrItHasExpiredYouCanAskFor9o5i', "That code is not right, or it has expired. You can ask for a new one") };
-    if (!c || c.until < Date.now()) return wrong;
-    if (++c.tries > 5) { codes.delete(key); return wrong; }
-    if (sha(String(body.code || '').replace(/\D/g, '')) !== c.hash) return wrong;
-    codes.delete(key);
+    const email = siteKey.email(body.contact), key = email || siteKey.phone(body.contact) || '', digits = String(body.code || '').replace(/\D/g, ''), now = Date.now();
+    const wrong = { ok: false, error: Sx('SayThatCodeIsNotRightOrItHasExpiredYouCanAskFor9o5i', "That code is not right, or it has expired. You can ask for a new one") };
+    let c = codes.get(key);
+    if (!key) return wrong;
+    // Asked of the server before this one: its slip is looked at instead, with the same five tries. The tries are counted for
+    // the address, whatever slip comes with them, and one that is used up or was taken once stays so (a code is good once).
+    if (!c || c.until < now) {
+      if (codes.size > 5000) for (const [k, v] of codes) if (v.until < now) codes.delete(k);
+      if (codes.size > 20000 || !body.ticket) return wrong;
+      const who = await findMember(key); codes.set(key, c = { slip: true, user: who ? who.id : 0, field: email ? EMAIL : PHONE, until: now + 600000, tries: 0 });
+    }
+    if (++c.tries > 5) return wrong;
+    if (!(c.slip ? await slipHolds(body.ticket, key, digits) : sha(digits) === c.hash)) return wrong;
+    c.tries = 5;
     if (c.user) { await backAgain(Number(c.user)).catch(() => {}); await checkAdmin(c.user).catch(e => console.error('[admins] member ' + c.user + ' was not checked: ' + e.message)); return { ok: true, cookie: await sessionCookie(c.user) }; }
     // someone new has shown the address is theirs: they are handed a pass, good for half an hour, to finish the account with
     const until = Date.now() + 1800000, pass = c.field + '.' + Buffer.from(key).toString('base64url') + '.' + until;
@@ -173,7 +192,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
       }
       await client.query('COMMIT');
       beat.at = 0;
-      console.log('[sign-up] member ' + id + ' joined on site ' + site.id + ' by ' + (field === PHONE ? 'text' : 'email') + (invitedBy ? ', invited by @' + invitedBy : ''));
+      log('[sign-up] member ' + id + ' joined on site ' + site.id + ' by ' + (field === PHONE ? 'text' : 'email') + (invitedBy ? ', invited by @' + invitedBy : ''));
       await checkAdmin(id).catch(e => console.error('[admins] member ' + id + ' was not checked: ' + e.message));
       return { ok: true, handle, cookie: await sessionCookie(id) };
     } catch (e) {

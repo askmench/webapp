@@ -389,6 +389,8 @@ const ROWS = {
 };
 
 /* ---------- a run ---------- */
+const journeys = require('./3904955.journeys');               // what people come here to do, gone through from end to end
+Object.assign(RUN, journeys.RUN);
 const CHECK = new Map(Object.entries(RUN).map(([born, check]) => [born.toLowerCase(), check]));
 // again: how many cases that did not pass are asked a second time (more than that failing is no moment's hold-up, and none
 // is asked again). within: how long the second asking of all of them may take.
@@ -414,7 +416,7 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within
     // a few at a time: each case is a question to the database or to this same server, and the pages of readers come first
     let next = 0;
     const worker = async () => { for (;;) { const job = jobs[next++]; if (!job) return; const t = x.now();
-      try { const r = await within(job.run, each, false); job.one.ok = !!(r && r.ok); job.one.says = (r && r.says) || ''; }
+      try { const r = await within(job.run, each, false); job.one.ok = !!(r && r.ok); job.one.says = (r && r.says) || ''; if (r && r.figure) job.one.figure = r.figure; }
       catch (e) { job.one.ok = false; job.one.says = clip(Sx('SayTheCheckItselfFailed8atd', "The check itself failed: {}", (e && e.message)), 400); }
       job.one.ms = x.now() - t; } };
     await Promise.all(Array.from({ length: Math.max(1, atOnce) }, worker));
@@ -430,7 +432,7 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within
       for (const job of missed) {
         if (x.now() >= until) break;
         const t = x.now(), first = job.one.says;
-        try { const r = await within(job.run, each, false); if (r && r.ok) { job.one.ok = true; job.one.again = true; job.one.first = first; twice++; job.one.says = clip((r.says || '') + Sx('SayAskedTwiceTheFirstTime7ybn', ". Asked twice: the first time, {}", first), 600); } else if (r && r.says) job.one.says = r.says; }
+        try { const r = await within(job.run, each, false); if (r && r.figure) job.one.figure = r.figure; if (r && r.ok) { job.one.ok = true; job.one.again = true; job.one.first = first; twice++; job.one.says = clip((r.says || '') + Sx('SayAskedTwiceTheFirstTime7ybn', ". Asked twice: the first time, {}", first), 600); } else if (r && r.says) job.one.says = r.says; }
         catch (e) { /* it stands as it was found the first time */ }
         job.one.ms += x.now() - t;
       }
@@ -454,4 +456,4 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within
   const brief = r => ({ ok: true, at: r.at, total: r.total, passed: r.passed, failed: r.failed, healthy: r.healthy, groups: r.groups.map(g => ({ handle: g.handle, name: g.name, cover: g.cover, passed: g.passed, failed: g.failed })) });
   return { run, last, brief };
 };
-Object.assign(module.exports, { RUN, ROWS, shell, within });
+Object.assign(module.exports, { RUN, ROWS, shell, within, trial: journeys.trial });

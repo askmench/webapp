@@ -125,7 +125,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     if (!form || !(await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in = $3 AND post_out IS NULL LIMIT 1`, [p.id, MENTION, form])).length) return null;
     const out = { asks: true };
     if (!me) return out;
-    const [own] = await q(`SELECT l.id, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at FROM mench.links l WHERE l.post_in = $1 AND l.user_in = $2 AND ${SIGNED} ORDER BY l.id DESC LIMIT 1`, [p.id, me.id]);
+    const [own] = await q(`SELECT l.id, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at FROM mench.links l WHERE l.post_in = $1 AND l.user_in = $2 AND ${SIGNED} ORDER BY l.id + 0 DESC LIMIT 1`, [p.id, me.id]);
     if (own && isSigned(own.value)) { out.signed = own.at; const kept = drive() ? await drive().keptAt('agreements', [p.id], [me.id]).catch(() => new Map()) : new Map(); if (kept.size) out.complete = [...kept.values()][0]; }
     if (N(p.creator) === me.id || isAdmin(me) || await manages(me, p)) { out.manage = true; out.count = (await signaturesOf([p.id])).get(String(p.id)).length; }
     return out;
@@ -197,7 +197,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     // as it does there, and the tree after this post is the agreement. The walk reads a first post only from its own
     // start, so the member's signature at this post is read from the ledger itself.
     if (walk && walk.posts && walk.posts[walk.root] && !isSigned(((walk.done || {})[walk.root] || {}).value)) {
-      const [r] = await q(`SELECT l.value FROM mench.links l WHERE l.user_in = $1 AND l.post_in = $2 AND ${SIGNED} ORDER BY l.id DESC LIMIT 1`, [N(member), walk.posts[walk.root].id]);
+      const [r] = await q(`SELECT l.value FROM mench.links l WHERE l.user_in = $1 AND l.post_in = $2 AND ${SIGNED} ORDER BY l.id + 0 DESC LIMIT 1`, [N(member), walk.posts[walk.root].id]);
       if (r && isSigned(r.value)) { const u = answers.unpack(r.value); walk.done = { ...(walk.done || {}), [walk.root]: { ...((walk.done || {})[walk.root] || {}), value: r.value, values: u || undefined, skipped: false, elsewhere: true } }; }
     }
     return { walk, ...wayOf(walk) };

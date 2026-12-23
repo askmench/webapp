@@ -2,6 +2,20 @@
      opens. The groups and the cases are users on the ledger, each shown under its own name and picture: the cases of
      Pages, The API and Sites are the ledger's own apps, endpoints and sites. Who reads the cases is the ledger's to say
      (the app sits under a superpower); everyone else is told how many pass. */
+  // The last fourteen days, each a square: green where nothing failed, amber where something did, red where ten cases or more did. turns: [[when, how
+  // many failed]], one for each time that changed. What stood is taken to have stood until the next; a few minutes are a deploy, and count for nothing
+  function tcDays(turns) {
+    if (!turns || !turns.length) return '';
+    const now = Date.now(), out = [], day = new Date(); day.setHours(0, 0, 0, 0);
+    for (let k = 13; k >= 0; k--) {
+      const from = new Date(day); from.setDate(from.getDate() - k); const to = new Date(from); to.setDate(to.getDate() + 1); let some = 0, many = 0;
+      turns.forEach(([at, bad], i) => { const a = Math.max(at, +from), b = Math.min(i + 1 < turns.length ? turns[i + 1][0] : now, +to, now); if (bad && b > a) { some += b - a; if (bad >= 10) many += b - a; } });
+      const known = turns[0][0] < +to, name = from.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }), h = ms => ms < 5400000 ? Tx('SayMinutes2lp1', "{} minutes", Math.round(ms / 60000)) : Tx('SayHours4y4x', "{} hours", (ms / 3600000).toFixed(1));
+      const kind = !known ? 'none' : many >= 600000 ? 'many' : some >= 600000 ? 'some' : 'fine';
+      out.push('<li class="' + kind + '" title="' + esc(name + ': ' + (kind === 'none' ? Tx('SayNotLookedAtYet787o', "not looked at yet") : kind === 'fine' ? Tx('SayNothingFailed1slv', "nothing failed") : Tx('SaySomethingFailedFor3fap', "something failed for {}", h(some)) + (many >= 60000 ? ', ' + Tx('SayTenCasesOrMoreFor85f6', "ten cases or more for {}", h(many)) : ''))) + '"><i></i><small>' + from.getDate() + '</small></li>');
+    }
+    return '<div class="tcd"><small>' + Hx('SayTheLast14Days8wz6', "The last 14 days") + '</small><ol>' + out.join('') + '</ol></div>';
+  }
   views.testcases = async () => {
     document.title = W('TestCases') + ' | ' + SITE.name;
     const fresh = tcFresh; tcFresh = false;
@@ -9,17 +23,25 @@
     if (!r || !r.ok) return appHead('TestCases') + empty(Tx('SayTheTestCasesCouldNotBeRun', "The test cases could not be run"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     if (r.never) return appHead('TestCases') + '<div class="tcs"><p class="hint">' + icon('lock') + ' ' + Hx('SayNotCheckedSinceTheServerStartedTheCasesAreCh9fe9', "Not checked since the server started. The cases are checked when an administrator opens this page.") + '</p></div>';
     tcKept = r;
-    const whole = !r.failed, sum = '<div class="tcsum' + (whole ? ' ok' : ' bad') + '"><b>' + (whole ? '100' : esc(String(r.healthy))) + '%</b><div><span>' + (whole ? Hx('SayEveryOneOfTheTestCasesPasses8hbz', "Every one of the {} test cases passes.", n(r.total)) : r.failed === 1 ? Hx('Say1OfTestCasesDoesNotPass9tp4', "1 of {} test cases does not pass.", n(r.total)) : Hx('SayOfTestCasesDoNotPass03mo', "{} of {} test cases do not pass.", n(r.failed), n(r.total)))
-      + '</span><small>' + Hx('SayCheckedNothingWasWrittenAndNothingWasSent2ucf', "Checked {}. Nothing was written, and nothing was sent.", '' + pmsAgo(r.at) + (r.took ? ' ' + Hx('SayInSeconds1vc9', "in {} seconds", (esc((r.took / 1000).toFixed(1)))) : ''))
-      + (r.twice ? ' ' + (r.twice === 1 ? Hx('Say1CasePassedWhenItWasAskedASecondTimeByItself0n8w', "1 case passed when it was asked a second time, by itself: it says what it found the first time.") : Hx('SayCasesPassedWhenTheyWereAskedASecondTimeByThe2c38', "{} cases passed when they were asked a second time, by themselves: each says what it found the first time.", n(r.twice))) : '') + '</small></div></div>';
+    const whole = !r.failed, folk = (r.groups.find(g => (g.cases || []).some(c => c.figure)) || {}).cases || [];
+    // Ten seconds (Shervin, 22 December 2026, 1:27 pm: "Show me one page that says in ten seconds whether Mench is healthy"): one line that says it, what people do
+    // here with one figure each, and the last two weeks. Everything else is below, folded where it passes
+    const sum = '<section class="tcsum' + (whole ? '' : ' fails') + '"><div class="tcs1"><span class="tcs0">' + icon(whole ? 'circle-check' : 'circle-xmark') + '</span><div><b>' + (whole ? Hx('SayIsHealthy0b7b', "{} is healthy", esc(SITE.name)) : Hx('SayIsNotWell2n82', "{} is not well", esc(SITE.name))) + '</b>'
+      + '<span>' + (whole ? Hx('SayEveryOneOfTheTestCasesPasses8hbz', "Every one of the {} test cases passes.", n(r.total)) : r.failed === 1 ? Hx('Say1OfTestCasesDoesNotPass9tp4', "1 of {} test cases does not pass.", n(r.total)) : Hx('SayOfTestCasesDoNotPass03mo', "{} of {} test cases do not pass.", n(r.failed), n(r.total)))
+      + (r.told ? ' ' + Hx('SayAdministratorsWereToldByEmailItBegan6zf4', "Administrators were told by email. It began {}.", '' + pmsAgo(r.told.since)) : '') + '</span>'
+      + '<small>' + Hx('SayChecked2tod', "Checked {}.", '' + pmsAgo(r.at) + (r.took ? ' ' + Hx('SayInSeconds1vc9', "in {} seconds", (esc((r.took / 1000).toFixed(1)))) : ''))
+      + (r.twice ? ' ' + (r.twice === 1 ? Hx('Say1CasePassedWhenItWasAskedASecondTimeByItself0n8w', "1 case passed when it was asked a second time, by itself: it says what it found the first time.") : Hx('SayCasesPassedWhenTheyWereAskedASecondTimeByThe2c38', "{} cases passed when they were asked a second time, by themselves: each says what it found the first time.", n(r.twice))) : '') + '</small></div></div>'
+      + (folk.length ? '<ul class="tcf">' + folk.map(c => '<li class="' + (c.ok ? 'fine' : 'fails') + '" title="' + esc(c.says) + '">' + coverIcon(c.cover, '') + '<b>' + (esc(c.figure || '') || icon(c.ok ? 'check' : 'circle-xmark')) + '</b><small>' + esc(c.name) + '</small></li>').join('') + '</ul>' : '')
+      + tcDays(r.turns) + '</section>';
     if (r.locked) return appHead('TestCases') + '<div class="tcs">' + sum + '<div class="tcgs">' + r.groups.map(g => '<div class="tcg"><h2><span>' + coverIcon(g.cover, 'list-check') + '<a href="/@' + esc(g.handle) + '" data-glance="@' + esc(g.handle) + '">' + esc(g.name) + '</a></span><b class="' + (g.failed ? 'bad' : 'ok') + '">' + n(g.passed) + ' / ' + n(g.passed + g.failed) + '</b></h2></div>').join('') + '</div>'
       + '<p class="hint">' + icon('lock') + ' ' + Hx('SayTheCasesAndWhatEachOneFoundAreReadByAdminist8xuk', "The cases, and what each one found, are read by administrators.") + '</p></div>';
     const row = c => '<li class="tcc' + (c.ok ? '' : ' bad') + '"><span class="tck">' + icon(c.ok ? 'circle-check' : 'circle-xmark') + '</span><span class="tcn">' + coverIcon(c.cover, '') + '<a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '" title="' + esc(c.about || '') + '">' + esc(c.name) + '</a></span>'
       + '<span class="tcw">' + esc(c.says) + '</span></li>';
-    const group = g => '<section class="tcg"><h2><span>' + coverIcon(g.cover, 'list-check') + '<a href="/@' + esc(g.handle) + '" data-glance="@' + esc(g.handle) + '">' + esc(g.name) + '</a></span><b class="' + (g.failed ? 'bad' : 'ok') + '">' + n(g.passed) + ' / ' + n(g.cases.length) + '</b></h2>'
-      + (g.about ? '<p class="dim tca">' + esc(g.about) + '</p>' : '') + '<ul>' + [...g.cases.filter(c => !c.ok), ...g.cases.filter(c => c.ok)].map(row).join('') + '</ul></section>';
+    // a part that passes is one line, and opens on a press; one where something fails is open, with what fails first
+    const group = g => '<details class="tcg"' + (g.failed ? ' open' : '') + '><summary><span>' + coverIcon(g.cover, 'list-check') + '<a href="/@' + esc(g.handle) + '" data-glance="@' + esc(g.handle) + '">' + esc(g.name) + '</a></span><b class="' + (g.failed ? 'bad' : 'ok') + '">' + n(g.passed) + ' / ' + n(g.cases.length) + '</b></summary>'
+      + (g.about ? '<p class="dim tca">' + esc(g.about) + '</p>' : '') + '<ul>' + [...g.cases.filter(c => !c.ok), ...g.cases.filter(c => c.ok)].map(row).join('') + '</ul></details>';
     return appHead('TestCases') + '<div class="tcs">' + sum
       + '<p class="tcb"><button type="button" class="btn small" data-tcagain>' + pic('TestRunAgain', 'redo') + '<span>' + esc(W('TestRunAgain')) + '</span></button>'
       + (r.failed ? '<button type="button" class="btn small line" data-tccopy>' + pic('TestCopyFailures', 'copy') + '<span>' + esc(W('TestCopyFailures')) + '</span></button>' : '') + '</p>'
-      + r.groups.map(group).join('') + '</div>';
+      + [...r.groups.filter(g => g.failed), ...r.groups.filter(g => !g.failed)].map(group).join('') + '</div>';
   };

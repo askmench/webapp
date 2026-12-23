@@ -135,7 +135,7 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   }
   // the invoice this member was last sent for a part, in this tree: { link, id, number, status, total, currency, url, print } or null
   async function sentFor(me, tree, start) {
-    const [l] = await q(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = $3 AND post_out = $4 ORDER BY id DESC LIMIT 1`, [TYPE.invoice, me.id, start, tree.root]);
+    const [l] = await q(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = $3 AND post_out = $4 ORDER BY id + 0 DESC LIMIT 1`, [TYPE.invoice, me.id, start, tree.root]);
     if (!l) return null;
     const [id, number, status, amount, print, url] = String(l.value || '').split('\n');
     return id ? { link: N(l.id), id, number: number || '', status: status || '', total: (amount || '').split(' ')[1] || '', currency: (amount || '').split(' ')[0] || '', print: print || '', url: url || '' } : null;

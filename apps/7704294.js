@@ -189,7 +189,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function autoOf(p) {
     const U = await users();
     if (!U.auto || !p) return { on: false, sure: SURE.usual };
-    const [l] = await q(`SELECT value FROM mench.links WHERE type = $1 AND user_out = $2 AND creator = ANY($3::bigint[]) AND user_in = creator AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [U.auto, p.id, [...p.runners]]);
+    const [l] = await q(`SELECT value FROM mench.links WHERE type = $1 AND user_out = $2 AND creator = ANY($3::bigint[]) AND user_in = creator AND post_in IS NULL AND post_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [U.auto, p.id, [...p.runners]]);
     const v = l ? String(l.value || '') : '', sure = /^\d{2,3}$/.test(v) ? Math.max(SURE.least, Math.min(100, N(v))) : 0;
     return { on: !!sure, sure: sure || SURE.usual };
   }

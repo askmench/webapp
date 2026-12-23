@@ -79,7 +79,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
   async function recordAt(me, connId, posts) {
     const type = await typeOf(); if (!type || !posts.length) return null;
     const [r] = await q(`SELECT l.id, l.user_in AS conn, l.post_out AS post, l.creator AS member, l.num, l.value, c.domain, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id
-      WHERE l.type = $1 AND l.user_in = $2 AND l.post_out = ANY($3::bigint[]) AND l.creator = $4 AND l.num = ANY($5) AND l.post_in IS NULL AND l.user_out IS NULL ORDER BY l.id DESC LIMIT 1`, [type, connId, posts, me.id, [STATE.answered, STATE.asks]]);
+      WHERE l.type = $1 AND l.user_in = $2 AND l.post_out = ANY($3::bigint[]) AND l.creator = $4 AND l.num = ANY($5) AND l.post_in IS NULL AND l.user_out IS NULL ORDER BY l.id + 0 DESC LIMIT 1`, [type, connId, posts, me.id, [STATE.answered, STATE.asks]]);
     return r ? recordOf(r) : null;
   }
   // The words of a post for one agent, as they would be sent now.

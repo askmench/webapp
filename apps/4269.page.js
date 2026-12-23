@@ -68,7 +68,7 @@
     msg.textContent = ''; msg.className = 'err';
     try {
       if (verifying) {
-        const r = await post('/api/login/verify', { contact, code: f.code.value });
+        const r = await post('/api/login/verify', { contact, code: f.code.value, ticket: f.dataset.ticket });      // (the slip that came with the code, so that a deploy in between is not noticed)
         if (!r.ok) { msg.textContent = r.error; return; }
         if (r.fresh) { f.outerHTML = joinForm(contact, r.ticket, r.suggest); const first = $('jname'); if (first) { first.focus(); first.select(); } return; }      // not a member yet: the rest of the profile
         ME = (await get('/api/me')).user; arrived();
@@ -76,7 +76,7 @@
         const want = e.submitter ? e.submitter.value : 'auto', by = want === 'auto' ? (contact.includes('@') ? 'email' : /^[+\d][\d\s().-]{6,}$/.test(contact) ? 'text' : 'email') : want;
         const r = await post('/api/login/start', { contact, by });
         if (!r.ok) { msg.textContent = r.error; return; }
-        f.querySelector('[data-step1]').hidden = true; step2.hidden = false;
+        f.dataset.ticket = r.ticket || ''; f.querySelector('[data-step1]').hidden = true; step2.hidden = false;
         const sent = f.querySelector('[data-sent]'); if (sent) sent.innerHTML = Hx('SayACodeIsOnItsWayToItExpiresIn10Minutes8wqd', "A code is on its way to {}. It expires in 10 minutes.", '<b>' + esc(contact) + '</b>');
         f.code.value = ''; f.code.focus();
       }

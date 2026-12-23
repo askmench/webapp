@@ -34,12 +34,14 @@ function world(over = {}) {
       if (/max_connections/.test(sql)) return [{ used: 12, own: 9, most: 97, size: 3 * 1073741824 }];
       if (/pg_stat_activity/.test(sql)) return [];
       if (/SELECT p\.hashtag FROM mench\.posts/.test(sql)) return [{ hashtag: 'HelloWorld' }];
+      if (/FROM mench\.chains WHERE creator = \$1 LIMIT 1/.test(sql)) return [];      // nothing of a trial is left
       return [{}];
     },
     get: async (p, opts = {}) => {
       asked.get.push({ path: p, ...opts });
       if (p === '/api/stats') return json({ chains: 1007, last: { id: 507, time: new Date(T0 - 60000).toISOString() } });
       if (p === '/mcp') return json({ error: 'sign in' }, { status: 401 });
+      if (p === '/api/me') return json({ user: opts.cookie ? { id: 1, handle: 'Shervin' } : null });
       if (/^\/(api\.md|about\.md)$/.test(p)) return { status: 200, type: 'text/markdown; charset=utf-8', bytes: 900, ms: 5 };
       if (/^\/(llms\.txt|robots\.txt|healthz)$/.test(p)) return { status: 200, type: 'text/plain', bytes: 40, ms: 2 };
       if (p === '/api/v1/feed') return json({ posts: [{ hashtag: 'HelloWorld' }] });
@@ -72,6 +74,12 @@ function world(over = {}) {
     memory: () => ({ used: 310 * 1048576, heap: 140 * 1048576, most: 2048 * 1048576 }), lag: () => ({ mean: 4, max: 180, samples: 6 }),
     answers: () => ({ minutes: 15, total: 1200, bad: 0, last: [] }),
     starts: async () => [{ at: new Date(T0 - 3500000).toISOString(), code: 'abc1234', server: 'x7k2p' }, { at: new Date(T0 - 9000000).toISOString(), code: '9f8e7d6', server: 'q1w2e' }], code: () => 'abc1234',
+    // the journeys (apps/3904955.journeys.js), each part as the site answers when all is well
+    trial: async work => work({ pool: {}, q: async sql => (/FROM mench\.users/.test(sql) ? [{ id: 9, handle: 'TrialMember', name: 'Trial Member' }] : [{ hashtag: 'ATrial', refs: 1 }]) }), contact: async () => 'owner@example.com', app: async () => ({ id: 5, handle: 'TestCases' }),
+    signIn: ({ sendEmail }) => ({ loginStart: async (site, { contact }) => { sendEmail(contact, 'Your code', '123456 is your code'); return { ok: true, ticket: 'slip' }; }, signup: async () => ({ ok: true, handle: 'TrialMember', cookie: 'mench_session=9' }),
+      loginVerify: async ({ contact, code, ticket }) => (code !== '123456' || ticket !== 'slip' ? { ok: false, error: 'wrong' } : contact === 'owner@example.com' ? { ok: true, cookie: 'mench_session=1; Path=/' } : { ok: true, fresh: true, ticket: 'pass' }) }),
+    pub: { publish: async () => ({ id: 12, hashtag: 'ATrial' }) }, desk: () => ({ create: async () => ({ ok: true, hashtag: 'ATask' }), setState: async () => ({ ok: true, state: 'Finished' }) }),
+    answered: async () => ({ came: [4, 9, 31], missed: [{ kind: 'credit' }] }), guests: async () => ({ at: 0, list: 0 }),
     tree: async () => TREE,
     ...over
   };

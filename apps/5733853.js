@@ -39,7 +39,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     const num = id => { const r = rows.filter(x => N(x.user_out) === id).pop(); return r && r.num !== null ? N(r.num) : null; };
     // (the newest link that places it with a value: under Talk To Genie, as the registry wrote it; the site's user is not
     // looked for by name, since a site's handle is its own to change)
-    const [c] = K.GenieCommissionRate ? await q(`SELECT value FROM mench.links WHERE user_out = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL AND coalesce(value, '') <> '' ORDER BY id DESC LIMIT 1`, [K.GenieCommissionRate, INCLUDE]) : [];
+    const [c] = K.GenieCommissionRate ? await q(`SELECT value FROM mench.links WHERE user_out = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL AND coalesce(value, '') <> '' ORDER BY id + 0 DESC LIMIT 1`, [K.GenieCommissionRate, INCLUDE]) : [];
     const commission = c ? B.percentOf(c.value) : null;
     return { rates: { commission: commission === null ? B.RATES.commission : commission }, auto: num(K.GenieAutoCharge) === 1 };
   }

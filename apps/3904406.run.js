@@ -7,9 +7,9 @@ const born = require('../born'), claimsOf = require('../claims'), mail = require
   cron = require('./3904406.cron');
 const Sx = require('../say');
 
-module.exports = ({ ADMINS, ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout,
-  claims, contactOf, core, holds, hostsOf, isFresh, loadSites, lookup, made, mayPost, named, newModelsRun, ownWords, payroll,
-  pms, pool, portfolio, q, quiet, quietNow, realPeople, sendEmail, siteFor, social, state, stopping, unassign }) => {
+module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout,
+  claims, contactOf, core, holds, inNameOf, isFresh, lookup, made, mayPost, named, newModelsRun, ownWords, payroll,
+  pms, pool, portfolio, q, quiet, quietNow, realPeople, sendEmail, social, state, stopping, unassign }) => {
   const LOOP_MOST = 30, LOOP_WAIT = 3 * 3600 * 1000;
   const LOOP_HELP = 'is followed by when to run, as five cron fields in UTC: minute, hour, day of month, month, day of week. "@Loops 0 9 * * *" runs every day at 9:00, "@Loops */15 * * * *" every 15 minutes';
   const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
@@ -65,7 +65,9 @@ module.exports = ({ ADMINS, ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS
     const referenced = !!mailer && (await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [loop.post, mailer.id])).length > 0;
     const older = !referenced && !!mailer && loops.olderThan(loop.post, mailer.id), [was] = older ? await q(`SELECT body FROM mench.posts WHERE id = $1`, [loop.post]) : [];
     const email = loops.emails({ referenced, post: loop.post, mailer: mailer ? mailer.id : 0, words: older ? ownWords(was && was.body) : '' });
-    const ideation = await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), rows = ideation ? await ledgerWeek() : null, [l] = email ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [(await born.idsOf(q, ['Loops'])).loops || 0]) : [], n = v => v.toLocaleString('en-US');
+    // the ledger's numbers take the database five seconds to count, so they are counted for a loop that asks somebody, and for no other
+    const refs = await loopRefs(loop.post), asks = refs.length > 0 && ((await ai.modelsAmong(refs).catch(() => [])).length > 0 || (await ai.apps().catch(() => [])).some(a => refs.includes(Number(a.id))));
+    const rows = asks && await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) ? await ledgerWeek() : null, [l] = email ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [(await born.idsOf(q, ['Loops'])).loops || 0]) : [], n = v => v.toLocaleString('en-US');
     const told = core('AnswerALoopWithTrueNumbers', { numbers: rows ? rows.map(r => ({ name: r.name, now: n(r.now), before: n(r.before), growth: mail.pct(r.growth) })) : [], email, loops: l ? l.handle : 'Loops' });
     return { told, rows, email };
   }
@@ -131,16 +133,16 @@ module.exports = ({ ADMINS, ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS
     return out;
   }
   // One run of a loop, and its view. by: the member who runs it by hand; nobody when its time came, and the Loops app is then who started it.
-  async function loopRun(loop, minute, by, { done = null } = {}) {      // done(): called once the run has said how it ended, where that is after this returns ({ open: true })
-    const byHand = !!by;
-    const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [loop.creator]); if (!u) return null;
-    const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
-    const [dom] = await q(`SELECT domain FROM mench.chains WHERE id = $1`, [loop.version]), home = dom ? (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(dom.domain)) : null;
-    const site = await siteFor({ headers: { host: (home && hostsOf(home)[0]) || 'mench.com' } }), type = await born.idOf(q, 'LoopRun').catch(() => 0);
+  async function loopRun(loop, minute, by, o = {}) {
+    const [dom] = await q(`SELECT domain FROM mench.chains WHERE id = $1`, [loop.version]);
+    return inNameOf(loop.creator, dom ? dom.domain : 0, (site, me) => runAs(site, me, loop, minute, by, o));      // a run reads and does what its writer may, whoever started it
+  }
+  async function runAs(site, me, loop, minute, by, { done = null }) {      // done(): called once the run has said how it ended, where that is after this returns ({ open: true })
+    const byHand = !!by, type = await born.idOf(q, 'LoopRun').catch(() => 0);
     // the views so far that say how a run stands or ended (one that says a run was cut off and is made again does not): a
     // minute is run once, whatever restarts in it, and not once a view of a later minute stands: another server made this
     // run since it was found owed
-    const states = await runStates(), [was] = type ? await q(`SELECT l.num, l.creator FROM mench.links l WHERE l.post_out = $1 AND l.type = $2 AND ${NOT_CUT('$3', '$4')} ORDER BY l.id DESC LIMIT 1`, [loop.post, type, states.of.cut || 0, loops.CUT + '%']) : [];
+    const states = await runStates(), [was] = type ? await q(`SELECT l.num, l.creator FROM mench.links l WHERE l.post_out = $1 AND l.type = $2 AND ${NOT_CUT('$3', '$4')} ORDER BY l.id + 0 DESC LIMIT 1`, [loop.post, type, states.of.cut || 0, loops.CUT + '%']) : [];
     if (!byHand && was && Number(was.num) >= minute) return null;
     // the least minutes between two runs of one loop, where its writer set it (@AILoopEvery, in their AI Harness): the schedule is kept, and a run that comes sooner is passed over
     if (!byHand && was) { const every = (await ai.harnessOf(me).catch(() => ({}))).loopEvery; if (every && minute - Number(was.num) < every) return null; }
@@ -311,7 +313,7 @@ module.exports = ({ ADMINS, ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS
     const out = {}, type = await born.idOf(q, 'LoopRun').catch(() => 0), list = (await loopLinks(me.id)).slice(0, LOOP_MOST), paused = await loopPaused(list.map(l => l.post));
     for (const loop of list) {
       const conns = await connsOf(await loopRefs(loop.post)); if (!conns.length) continue;
-      const [last] = type ? await q(`SELECT l.value, l.user_out, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id DESC LIMIT 1`, [loop.post, type]) : [], next = loop.spec ? cron.next(loop.spec, new Date()) : null;
+      const [last] = type ? await q(`SELECT l.value, l.user_out, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id + 0 DESC LIMIT 1`, [loop.post, type]) : [], next = loop.spec ? cron.next(loop.spec, new Date()) : null;
       const read = last ? loopRead(last, await runStates()) : null;
       for (const c of conns) (out[c.handle] = out[c.handle] || []).push({ hashtag: loop.hashtag, cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', often: loop.spec ? cron.often(loop.spec) : null, next: next && !paused.has(loop.post) ? next.getTime() : null, paused: paused.has(loop.post) || undefined, last: last ? { at: last.time, said: read.said.slice(0, 300), state: read.state } : null });
     }

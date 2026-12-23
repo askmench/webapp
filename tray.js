@@ -23,57 +23,25 @@
 module.exports = {
   /** In whose name they are written: 'Shervin' once he has read them, '' for the site itself. */ by: '',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[] }[]} */ sources: [
-    // No word decides anything (Shervin, 22 December 2026, 1:27 pm). Where a booking stands, by the stage its status is placed under (bookings.js)
-    { handle: 'BookingStages', name: 'Where a booking stands', cover: 'far fa-signs-post', bio: 'What the status of a booking decides in Mench: whether its nights are taken, whether it is confirmed, and what a guest may be told. Place each status of your booking system under the stage it belongs to. One that stands under none holds its nights, and is not confirmed.', under: [['ReservationsMenus', 60]] },
-    { handle: 'BookingAsked', name: 'Asked', cover: 'far fa-circle-question', bio: 'Somebody asked about a stay and has not booked. No night is held.', under: [['BookingStages', 1]] },
-    { handle: 'BookingHeld', name: 'Held', cover: 'far fa-hourglass-half', bio: 'Its nights are held, and it is not confirmed yet. Its guest is told nothing private of the place, such as its address.', under: [['BookingStages', 2]] },
-    { handle: 'BookingSure', name: 'Confirmed', cover: 'far fa-circle-check', bio: 'It is confirmed, and its guest has not arrived.', under: [['BookingStages', 3]] },
-    { handle: 'BookingIn', name: 'Guest is there', cover: 'far fa-person-walking-luggage', bio: 'Its guest has arrived and has not left.', under: [['BookingStages', 4]] },
-    { handle: 'BookingOver', name: 'Over', cover: 'far fa-flag-checkered', bio: 'Its guest has left.', under: [['BookingStages', 5]] },
-    { handle: 'BookingOff', name: 'Not going ahead', cover: 'far fa-ban', bio: 'It does not go ahead. No night is held, no cleaning is made for it, and no number counts it.', under: [['BookingStages', 6]] },
-    // which channels come first in Channels, and which show a license (portfolio.js)
-    { handle: 'ChannelsFirst', name: 'Channels shown first', cover: 'far fa-table-columns', bio: 'The channels whose columns come first in Channels, in this order. The others follow, the ones with the most listings first.', under: [['ChannelsMenus', 60]] },
-    { handle: 'LicenseChannels', name: 'Channels that show a license', cover: 'far fa-id-card', bio: 'The channels Licenses looks at, in this order: each shows the license of a listing on its page there.', under: [['LicensesMenus', 60]] },
-    // what the number after a term of a task counts (apps/3897375.js)
-    { handle: 'NumberUnits', name: 'What a number counts', cover: 'far fa-ruler', bio: 'What the number after a term of a task counts: minutes, or money in a currency. Place a term under its unit, and tasks show its number that way.', under: [['TasksMenus', 60]] },
-    { handle: 'UnitMinutes', name: 'Minutes', cover: 'far fa-stopwatch', bio: 'A number of minutes, shown with the hours it makes.', under: [['NumberUnits', 1]] },
-    // how a run of a loop stands (apps/3904406.js), beside the ones the ledger holds: added or changed something, and not done
-    { handle: 'LoopViewsUnderWay', name: 'Under way', cover: 'far fa-circle-play', bio: 'A run of a loop that has begun and has not ended.', under: [['LoopViewKinds', 6]] },
-    { handle: 'LoopViewsCutOff', name: 'Cut off', cover: 'far fa-circle-stop', bio: 'A run of a loop that stopped with the server it ran on, at a new version of the site or a restart. It is made again, and that run has a view of its own.', under: [['LoopViewKinds', 7]] },
-    // how a cleaning is titled, said by a reference and no longer by a line that begins with "Task title:" (checkout.js)
-    { handle: 'CheckoutTaskTitle', name: 'Checkout Task Title', cover: 'far fa-heading', bio: 'How the loop that references @CheckoutCleaningSync titles the cleanings it makes. Reference it there on a line of its own, followed by the title: @CheckoutTaskTitle {guest_name} Checkout Clean {property_nickname}. A name in braces is filled in for each stay: guest_name, guest_first_name, property_nickname, property_title, checkout_date or confirmation_code. Without it, a cleaning is titled as in that example.', under: [['CheckoutCleaningSync', 1]] },
-    // what a member keeps for themselves, on every device (keeps.js): "Move what one browser keeps to the ledger"
-    { handle: 'RecentEmoji', name: 'Recent Emoji', cover: 'far fa-face-smile', bio: 'The emoji you put in your notes last, the newest first, so that they are at hand on every device.', under: [['PrivateValues']] },
-    { handle: 'PhoneForCalls', name: 'Phone for Calls', cover: 'far fa-phone-volume', bio: 'The phone that rings first when you call somebody from Messages: the one you called with last. It is told to nobody but you.', under: [['PrivateValues']] },
-    { handle: 'ArenaNamesHidden', name: 'Names Hidden in Model Arena', cover: 'far fa-eye-slash', bio: 'You read the answers in Model Arena without the names of who wrote them, until you pick the best.', under: [['PrivateValues']] }
+    // The journeys people depend on, as test cases (Shervin, 22 December 2026, 1:27 pm; apps/3904955.journeys.js), above the others
+    { handle: 'TestJourneys', name: 'What People Do Here', cover: 'far fa-person-walking', bio: 'What people come here to do, gone through from end to end. What is tried is taken back at once: nobody sees it, and nothing is sent.', under: [['TestCases', 1]] },
+    { handle: 'TestSignIn', name: 'A member can sign in', cover: 'far fa-right-to-bracket', bio: 'A code is asked for as an administrator, and handed to this case in place of an email. A wrong one has to be refused, the right one taken, also by a server that started after it was asked for, and the page has to know who came.', under: [['TestJourneys', 1]] },
+    { handle: 'TestJoin', name: 'Somebody new can join', cover: 'far fa-user-plus', bio: 'An address nobody has gets a code, and an account is made with it. The account is taken back at once.', under: [['TestJourneys', 2]] },
+    { handle: 'TestPublish', name: 'A note can be published', cover: 'far fa-pen', bio: 'Whoever just joined publishes a note that references a source, and both have to be on the ledger. The note is taken back at once.', under: [['TestJourneys', 3]] },
+    { handle: 'TestTaskDone', name: 'A task can be given and finished', cover: 'far fa-square-check', bio: 'A task is given to whoever just joined, who sets it to Finished. The task is taken back at once.', under: [['TestJourneys', 4]] },
+    { handle: 'TestAIAnswers', name: 'An AI that is asked answers', cover: 'far fa-robot', bio: 'Every answer asked for in the last day, by everybody: how many came, and how soon. Nothing is asked for this case, since an answer is paid for by the member who asks. It fails when most of them did not come.', under: [['TestJourneys', 5]] },
+    { handle: 'TestGuestMessages', name: "A guest's message arrives", cover: 'far fa-comment-dots', bio: 'Every message guests wrote in the last day: how long after it was written it was here. It fails when most of those of the last six hours took more than ten minutes.', under: [['TestJourneys', 6]] },
+    { handle: 'TestCasesTold', name: 'Told That Test Cases Fail', cover: 'far fa-envelope-circle-check', bio: 'Written when administrators were told by email that test cases fail, and taken back when they were told that all is well: so nobody is told twice. Its value says which cases. One of the hidden types.', under: [['HiddenTransaction']] }
   ],
   /** @type {any[][]} */ links: [
-    ['BookingAsked', 'PMSReservationInquiry', 1], ['BookingHeld', 'PMSReservationReserved', 1], ['BookingHeld', 'PMSReservationAwaitingPayment', 2], ['BookingHeld', 'PMSReservationAlteration', 3], ['BookingSure', 'PMSReservationConfirmed', 1],
-    ['BookingIn', 'PMSReservationCheckedIn', 1], ['BookingOver', 'PMSReservationCheckedOut', 1], ['BookingOver', 'PMSReservationCompleted', 2],
-    ['BookingOff', 'PMSReservationCanceled', 1], ['BookingOff', 'PMSReservationDeclined', 2], ['BookingOff', 'PMSReservationExpired', 3], ['BookingOff', 'PMSReservationClosed', 4],
-    ['ChannelsFirst', 19976, 1], ['ChannelsFirst', 30372, 2], ['ChannelsFirst', 30373, 3], ['LicenseChannels', 19976, 1], ['LicenseChannels', 30373, 2], ['LicenseChannels', 30372, 3],      // Airbnb, Booking.com and Vrbo
-    ['NumberUnits', 26661, 2], ['UnitMinutes', 'EstimatedMinutes', 1], [26092, 'FixedPayoutCAD'], [26091, 'FixedPayoutUSD'],      // Currency, and Canadian and US dollars under it
     // the order a member gave the teams at the top of their list is said on their own page and on the team's, to them and to administrators
     // (it stays under @HiddenTransaction; Shervin, 22 December 2026, 5:48 pm: "to see if ... those orders are recorded on-chain")
     ['Followers', 'TeamOrder'], ['Followings', 'TeamOrder']
   ],
   /** @type {{ handle: string, was: string, now: string }[]} */ changes: [
-    { handle: 'LoopViewKinds', was: "The filters of a loop's views in Loops: what each run of it came to.", now: "What each run of a loop came to: the filters of its views in Loops, and what a view says of its run." },
-    { handle: 'LoopRun', was: 'otherwise its value says what was added or changed, or why the run was not done.', now: 'otherwise it names how the run stands (one of @LoopViewKinds), and its value says what was added or changed, or why the run was not done.' }
+    { handle: 'JobTestCases', was: 'Nothing is written and nothing is sent by the check; when what passes changes, that is kept here.', now: 'When what passes changes, that is kept here. When a case fails, and fails again five minutes later, administrators get one email, and one more once nothing has failed for an hour.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
-  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [
-    // what the words of other services mean here (theirwords.js)
-    { key: 'KnowWhatOtherServicesMean', title: 'Know what other services mean by their own words, so a new word of theirs is answered here', when: 'When a booking system says how a listing stands on a channel, an AI maker refuses an answer or names a version, or somebody on WhatsApp asks to be written to no more.', refs: ['PMSImporter', 'AIModels'], words:
-`Each line says one thing that other services say in words of their own, and the words they say it in. Where one of them begins to say it otherwise, add its word to the line. In a phrase, a/b stands for either word, [a] for a word that may be missing, a* for every word that begins so, and three dots for a few words of any kind. Capitals, accents and the marks between words make no difference.
-
-a listing is live: active, live, listed, complete/completed, connected, published, enabled, approved, ok, synced, online, on, success
-a listing is off: inactive, unlist*, not listed, notlisted, disabled, deactiv*, disconnect*, error*, fail*, reject*, declin*, suspend*, paus*, delist*, archiv*, delet*, block*, closed, off, removed, expired, invalid*
-a listing was never there: disconnected
-write to me no more: stop, unsubscribe, cancel, end, quit, arrêt, alto, baja
-a small version: mini, nano, lite, flash, luna, terra, ember, hydrogen, haiku, small, tiny, micro, fast
-out of credit: credit*, billing, balance*, payment*, purchase*, prepaid, funds, insufficient quota, spend/spending limit*, usage limit*, top up*, topup*, exceeded your [current] quota, per day, perday
-asked too often: per minute/second, perminute, persecond, rate limit*, ratelimit*, too many requests, slow down, retry in` }
-  ],
+  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ notes: []
 };

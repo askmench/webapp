@@ -666,7 +666,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     return { any: conns.length > 0, only: list => { if (!conns.length || !list.every(o => [...o.keepers].some(k => keepers.has(N(k))))) throw new Refuse(Sx('SayOnlyWhoeverMadeTheConnectionAndWhoeverRunsAT11j1', "Only whoever made the connection, and whoever runs a team it is shared with, changes this")); } };
   }
   // What a member's connections brought in, read ahead of their first click: nothing is waited for, and nothing is said
-  async function warm(me) { const { st } = await begin(me); if (st) ensure(st, FIRST, 0).catch(() => {}); return !!st; }
+  async function warm(me, wait = 0) { const { st } = await begin(me); if (st) { const read = ensure(st, FIRST, wait).catch(() => false); if (wait) await read; } return !!st; }
   const kindOfListing = o => standing.builtOf((o.o.ListingType || [])[0]);
   const titleOf = o => o.f.Nickname || o.f.Title || '';
   const parentOf = (st, o) => o.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Listings' && x.id !== o.id) || null;
