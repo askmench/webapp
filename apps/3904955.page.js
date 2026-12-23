@@ -21,20 +21,20 @@
     const fresh = tcFresh; tcFresh = false;
     const r = await get('/api/testcases' + (fresh ? '?fresh=1' : '')).catch(() => null);
     if (!r || !r.ok) return appHead('TestCases') + empty(Tx('SayTheTestCasesCouldNotBeRun', "The test cases could not be run"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    if (r.never) return appHead('TestCases') + '<div class="tcs"><p class="hint">' + icon('lock') + ' ' + Hx('SayNotCheckedSinceTheServerStartedTheCasesAreCh9fe9', "Not checked since the server started. The cases are checked when an administrator opens this page.") + '</p></div>';
+    if (r.never) return appHead('TestCases') + '<div class="tcs"><p class="hint">' + icon('lock') + ' ' + Hx('SayNotCheckedSinceTheServerStartedTheCasesAreCh9fe9', "Not checked since the server started. The cases are checked when {an administrator} opens this page.") + '</p></div>';
     tcKept = r;
     const whole = !r.failed, folk = (r.groups.find(g => (g.cases || []).some(c => c.figure)) || {}).cases || [];
     // Ten seconds: one line that says it, what people do here with one figure each, and the last two weeks. Everything else is
     // below, folded where it passes
     const sum = '<section class="tcsum' + (whole ? '' : ' fails') + '"><div class="tcs1"><span class="tcs0">' + icon(whole ? 'circle-check' : 'circle-xmark') + '</span><div><b>' + (whole ? Hx('SayIsHealthy0b7b', "{} is healthy", esc(SITE.name)) : Hx('SayIsNotWell2n82', "{} is not well", esc(SITE.name))) + '</b>'
       + '<span>' + (whole ? Hx('SayEveryOneOfTheTestCasesPasses8hbz', "Every one of the {} test cases passes.", n(r.total)) : r.failed === 1 ? Hx('Say1OfTestCasesDoesNotPass9tp4', "1 of {} test cases does not pass.", n(r.total)) : Hx('SayOfTestCasesDoNotPass03mo', "{} of {} test cases do not pass.", n(r.failed), n(r.total)))
-      + (r.told ? ' ' + Hx('SayAdministratorsWereToldByEmailItBegan6zf4', "Administrators were told by email. It began {}.", '' + pmsAgo(r.told.since)) : '') + '</span>'
+      + (r.told ? ' ' + Hx('SayAdministratorsWereToldByEmailItBegan6zf4', "{Administrators} were told by email. It began {}.", '' + pmsAgo(r.told.since)) : '') + '</span>'
       + '<small>' + Hx('SayChecked2tod', "Checked {}.", '' + pmsAgo(r.at) + (r.took ? ' ' + Hx('SayInSeconds1vc9', "in {} seconds", (esc((r.took / 1000).toFixed(1)))) : ''))
       + (r.twice ? ' ' + (r.twice === 1 ? Hx('Say1CasePassedWhenItWasAskedASecondTimeByItself0n8w', "1 case passed when it was asked a second time, by itself: it says what it found the first time.") : Hx('SayCasesPassedWhenTheyWereAskedASecondTimeByThe2c38', "{} cases passed when they were asked a second time, by themselves: each says what it found the first time.", n(r.twice))) : '') + '</small></div></div>'
       + (folk.length ? '<ul class="tcf">' + folk.map(c => '<li class="' + (c.ok ? 'fine' : 'fails') + '" title="' + esc(c.says) + '">' + coverIcon(c.cover, '') + '<b>' + (esc(c.figure || '') || icon(c.ok ? 'check' : 'circle-xmark')) + '</b><small>' + esc(c.name) + '</small></li>').join('') + '</ul>' : '')
       + tcDays(r.turns) + '</section>';
     if (r.locked) return appHead('TestCases') + '<div class="tcs">' + sum + '<div class="tcgs">' + r.groups.map(g => '<div class="tcg"><h2><span>' + coverIcon(g.cover, 'list-check') + '<a href="/@' + esc(g.handle) + '" data-glance="@' + esc(g.handle) + '">' + esc(g.name) + '</a></span><b class="' + (g.failed ? 'bad' : 'ok') + '">' + n(g.passed) + ' / ' + n(g.passed + g.failed) + '</b></h2></div>').join('') + '</div>'
-      + '<p class="hint">' + icon('lock') + ' ' + Hx('SayTheCasesAndWhatEachOneFoundAreReadByAdminist8xuk', "The cases, and what each one found, are read by administrators.") + '</p></div>';
+      + '<p class="hint">' + icon('lock') + ' ' + Hx('SayTheCasesAndWhatEachOneFoundAreReadByAdminist8xuk', "The cases, and what each one found, are read by {administrators}.") + '</p></div>';
     const row = c => '<li class="tcc' + (c.ok ? '' : ' bad') + '"><span class="tck">' + icon(c.ok ? 'circle-check' : 'circle-xmark') + '</span><span class="tcn">' + coverIcon(c.cover, '') + '<a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '" title="' + esc(c.about || '') + '">' + esc(c.name) + '</a></span>'
       + '<span class="tcw">' + esc(c.says) + '</span></li>';
     // a part that passes is one line, and opens on a press; one where something fails is open, with what fails first

@@ -1,7 +1,7 @@
 // Tests for words.js and say.js, and for the texts of the page and of the server. Run: node words.test.js
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const words = require('./words');
+const words = require('./words'), terms = require('./terms');
 
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
@@ -172,7 +172,7 @@ test('no refusal of the server is written bare, and none is read before it is sa
 test('no text of the site, and nothing laid for the ledger, says user, post, project, workspace, team, task group or AI app', () => {
   const OLD = /(?<!`)\b(users?|posts?|posted|posting|projects?|workspaces?|(?:sub)?teams?|task groups?|AI apps?)\b/i, tray = require('./tray');
   const THEIRS = /user name|fa-user|\bIAM\b|s3:|system user|takes POST|Cleaning Task Group|Google Cloud|as "user"|^Team User$|your team's own|your team, vendors|^The guests, team, owners|^(?:Reading your team|Your team is still being read)|of the team's work on|(?:the|of the) team's \{\} parts|which team this key opens|every team you belong to\. Connecting|Enterprise team cannot|your projects' documents|^project documents$|people and projects I mention/i;
-  const says = [...sources.flatMap(({ file, src }) => words.calls(src).map(c => [file, c.text])), ...tray.sources.map(s => ['tray.js', s.name + '. ' + (s.bio || '')]), ...[...tray.skills, ...tray.notes].map(n => ['tray.js', n.title + '. ' + (n.when || '') + ' ' + n.words])];
+  const says = [...sources.flatMap(({ file, src }) => words.calls(src).map(c => [file, terms.plain(c.text)])), ...tray.sources.map(s => ['tray.js', s.name + '. ' + (s.bio || '')]), ...[...tray.skills, ...tray.notes].map(n => ['tray.js', n.title + '. ' + (n.when || '') + ' ' + n.words])];
   for (const [file, text] of says) assert.ok(!OLD.test(text) || THEIRS.test(text), file + ' says "' + (OLD.exec(text) || [])[0] + '": a user is a source (a member, where it is a person who signs in), a post a note, a project, a workspace or a team a space, an AI app an AI model. The text: ' + text.slice(0, 120));
 });
 

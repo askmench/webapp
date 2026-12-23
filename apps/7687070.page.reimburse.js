@@ -10,10 +10,10 @@
     const box = $('prrbform'); if (!box) return;
     ex.open = true; box.hidden = false;
     if (!ex.data || ex.space !== space || ex.data.loading) {
-      box.innerHTML = '<p class="dim pad">' + Hx('SayReadingYourListings35bt', "Reading your listings…") + '</p>';
+      box.innerHTML = '<p class="dim pad">' + Hx('SayReadingYourListings35bt', "Reading your {listings}…") + '</p>';
       const r = await get('/api/payroll?view=form&space=' + encodeURIComponent(space)).catch(() => null);
       if (!r || !r.ok) { box.innerHTML = '<p class="exsay bad pad">' + esc((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")) + '</p>'; return; }
-      if (r.none) { box.innerHTML = '<p class="dim pad">' + Hx('SayAReimbursementIsForASpaceYouBelongToWhoseCur9ym0', "A reimbursement is for a space you belong to whose currency is set. Ask whoever runs this one to set its currency in Spaces.") + '</p>'; return; }
+      if (r.none) { box.innerHTML = '<p class="dim pad">' + Hx('SayAReimbursementIsForASpaceYouBelongToWhoseCur9ym0', "A reimbursement is for {a space} you belong to whose currency is set. Ask whoever runs this one to set its currency in {Spaces}.") + '</p>'; return; }
       ex.data = r; ex.space = space;
       if (ex.listing && !r.listings.some(l => l.h === ex.listing.h)) ex.listing = null;
       if (r.loading) setTimeout(() => { if (ex.open && $('prrbform') && !ex.busy) exOpen(space); }, 4000);
@@ -27,7 +27,7 @@
     return '<form class="exform" id="exform" novalidate>'
       + '<label class="exf"><span>' + Hx('SayAmount', "Amount") + '</span><span class="examt"><b>' + esc(cur.code) + '</b><input class="field" id="examt" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="' + esc(Tx('SayAmountIn894i', "Amount in {}", cur.name)) + '"></span></label>'
       + '<div class="exf"><label for="exq">' + Hx('SayProperty', "Property") + '</label>'
-        + '<div class="excombo"' + (ex.listing ? ' hidden' : '') + '>' + icon('search') + '<input class="field" id="exq" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="exlist" autocomplete="off" placeholder="' + esc(r.loading ? Tx('SayYourListingsAreBeingRead4hhx', "Your listings are being read…") : Tx('SayTypeItsNicknameOrAddress', "Type its nickname or address")) + '">'
+        + '<div class="excombo"' + (ex.listing ? ' hidden' : '') + '>' + icon('search') + '<input class="field" id="exq" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="exlist" autocomplete="off" placeholder="' + esc(r.loading ? Tx('SayYourListingsAreBeingRead4hhx', "Your {listings} are being read…") : Tx('SayTypeItsNicknameOrAddress', "Type its nickname or address")) + '">'
         + '<ul id="exlist" class="exlist" role="listbox" hidden></ul></div>'
         + '<p class="exchosen" id="exchosen"' + (ex.listing ? '' : ' hidden') + '>' + (ex.listing ? exChosen(ex.listing) : '') + '</p></div>'
       + '<label class="exf"><span>' + Hx('SayTitle', "Title") + '</span><input class="field" id="extitle" maxlength="120" autocomplete="off" placeholder="' + esc(Tx('SayWhatItWasForSuchAsCleaningSupplies3mpl', "What it was for, such as cleaning supplies")) + '"></label>'
@@ -52,7 +52,7 @@
     box.hidden = !q.value.trim(); q.setAttribute('aria-expanded', String(!box.hidden));
     ex.hot = found.length ? Math.min(Math.max(ex.hot, 0), found.length - 1) : -1;
     box.innerHTML = found.length ? found.map((l, i) => '<li role="option" id="exo' + i + '" data-exl="' + esc(l.h) + '"' + (i === ex.hot ? ' aria-selected="true" class="hot"' : '') + '><b>' + esc(l.t) + '</b><small>' + esc([l.address, l.parent].filter(Boolean).join(' · ')) + '</small></li>').join('')
-      : '<li class="exnone dim">' + Hx('SayNoListingGenieIsOnForFits6347', "No listing Genie is on for fits") + '</li>';
+      : '<li class="exnone dim">' + Hx('SayNoListingGenieIsOnForFits6347', "No {listing} Genie is on for fits") + '</li>';
     if (ex.hot >= 0) q.setAttribute('aria-activedescendant', 'exo' + ex.hot); else q.removeAttribute('aria-activedescendant');
   }
   function exPick(h) {

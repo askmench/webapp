@@ -15,12 +15,12 @@
     : why === 'scan' ? Tx('SayNoWordsCouldBeReadFromThatPDFAScanHoldsPictu6lj1', "No words could be read from that PDF. A scan holds pictures of its pages and no words, and this reads words only")
     : why === 'none' ? Tx('SayNoPageWasFoundInThatPDF86jv', "No page was found in that PDF")
     : why === 'olddoc' ? Tx('SayThatIsAnOlderWordFileDocSaveItAsDocxOrAsAPDF7y1a', "That is an older Word file (.doc). Save it as .docx or as a PDF, and add that")
-    : why === 'office' ? Tx('SayASpreadsheetOrAPresentationIsNotReadYetSaveI37x2', "A spreadsheet or a presentation is not read yet. Save it as a PDF, and add that")
+    : why === 'office' ? Tx('SayASpreadsheetOrAPresentationIsNotReadYetSaveI37x2', "A spreadsheet or {a presentation} is not read yet. Save it as a PDF, and add that")
     : why === 'empty' ? Tx('SayThatFileHoldsNoWords', "That file holds no words")
     : Tx('SayThatIsNotAKindOfFileThisReadsAPDFAWordFileDo4u72', "That is not a kind of file this reads: a PDF, a Word file (.docx), a text file or a page of HTML");
   // who may read it: only its member, everyone, or a space of theirs
   const ksWho = (p, d) => fl('kswho', W('WhoCanReadIt'), '<select class="field" id="kswho" name="who">' + menuOpts('WhoCanReadIt', p.who || '1') + (d.spaces.length ? '<optgroup label="' + esc(W('Workspaces')) + '">' + d.spaces.map(t => '<option value="' + esc(t.handle) + '"' + (p.who === t.handle ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</optgroup>' : '') + '</select>',
-    Hx('SayYourAIsAreToldItOnlyWhereEverybodyWhoWillRea34zc', "Your AIs are told it only where everybody who will read the answer may read it too. A space's members are told it as well, in notes that name the space."));
+    Hx('SayYourAIsAreToldItOnlyWhereEverybodyWhoWillRea34zc', "Your AIs are told it only where everybody who will read the answer may read it too. {A space}'s {members} are told it as well, in {notes} that name the {space}."));
   // a repository, before anything of it is kept: which of its folders, and who may read it
   function ksRepo(p, d) {
     const said = f => (f.under === '' ? Tx('SayEveryDocument', "Every document") : f.under === './' ? Tx('SayThoseAtItsTop', "Those at its top") : f.under) + ' (' + n(f.n) + '), ' + Tx('SayAboutTokens8r9c', "about {} tokens", n(Math.ceil(f.size / 4)));
@@ -65,10 +65,10 @@
         + (ks.said ? '<p class="err" role="alert">' + esc(ks.said) + '</p>' : '') + busy
         + '<p class="hint">' + Hx('SayAPDFAWordFileDocxATextFileOrAWebPageAFileIsR45j2', "A PDF, a Word file (.docx), a text file or a web page. A file is read here, in your browser: only its words are sent. You see what was read before anything is kept. No AI is asked, so adding one costs nothing.") + '</p></div>')
       + '<h2 class="sec"><span>' + Hx('SayYourDocuments', "Your documents") + '</span></h2>'
-      + (d.docs.length ? d.docs.map(ksRow).join('') : empty(Tx('SayYouKeepNoDocumentAsKnowledgeYet', "You keep no document as knowledge yet"), Tx('SayAddAFileOrAWebPageAboveYourAIsAreThenToldThe7g2y', "Add a file or a web page above. Your AIs are then told the parts that bear on the note they answer.")))
+      + (d.docs.length ? d.docs.map(ksRow).join('') : empty(Tx('SayYouKeepNoDocumentAsKnowledgeYet', "You keep no document as knowledge yet"), Tx('SayAddAFileOrAWebPageAboveYourAIsAreThenToldThe7g2y', "Add a file or a web page above. Your AIs are then told the parts that bear on the {note} they answer.")))
       + (over ? '<p class="hint">' + Hx('SayYourAIsReadYourNewestDocumentsAndPartsOfThem8d3g', "Your AIs read your {} newest documents, and {} parts of them at the most. {} switches one off.", n(d.most.read.docs), n(d.most.read.parts), '<a class="u" href="' + urlOf('contexthub') + '">' + esc(W('ContextHub')) + '</a>') + '</p>'
         : d.docs.length ? '<p class="hint">' + Hx('SayShowsWhenEachWasLastToldAndWhatItCostAndSwit15m7', "{} shows when each was last told and what it cost, and switches one off.", '<a class="u" href="' + urlOf('contexthub') + '">' + esc(W('ContextHub')) + '</a>') + '</p>' : '')
-      + '<p class="hint">' + (d.repositories.length ? '' : Hx('SayConnectGitHubInAndARepositoryCanBeKeptHereIn3dsj', "Connect GitHub in {} and a repository can be kept here, in step by itself.", '<a class="u" href="' + urlOf('connectors') + '">' + esc(W('PMSImporter')) + '</a>') + ' ') + Hx('SayAScanASpreadsheetAndAPresentationAreNotRead540e', "A scan, a spreadsheet and a presentation are not read.") + '</p></div>';
+      + '<p class="hint">' + (d.repositories.length ? '' : Hx('SayConnectGitHubInAndARepositoryCanBeKeptHereIn3dsj', "Connect GitHub in {} and a repository can be kept here, in step by itself.", '<a class="u" href="' + urlOf('connectors') + '">' + esc(W('PMSImporter')) + '</a>') + ' ') + Hx('SayAScanASpreadsheetAndAPresentationAreNotRead540e', "A scan, a spreadsheet and {a presentation} are not read.") + '</p></div>';
   }
   views.knowledgesources = async () => {
     if (!ME) return signInFirst();

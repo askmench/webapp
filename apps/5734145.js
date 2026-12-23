@@ -134,8 +134,8 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
   async function one(me, handle) {
     signIn(me);
     const p = await spaces.now(), t = find(p, handle), how = await spaces.of(me);
-    if (!t) throw new Say(Sx('SayThatIsNotASpace', "That is not a space"));
-    if (!how.opens.has(t.id) && !how.runs.has(t.id)) throw new Say(Sx('SayYouDoNotBelongToThatSpace', "You do not belong to that space"));
+    if (!t) throw new Say(Sx('SayThatIsNotASpace', "That is not {a space}"));
+    if (!how.opens.has(t.id) && !how.runs.has(t.id)) throw new Say(Sx('SayYouDoNotBelongToThatSpace', "You do not belong to that {space}"));
     const [w] = await mine(me, t.id), all = spaces.everyone(p, t.id), over = spaces.over(p, t.id), who = await named([...all.keys(), ...(w.runs ? over.keys() : []), ...t.others, ...t.asking]), lists = await choices();
     const at = id => shown(p.byId.get(id)), places = id => spaces.placed(p, t.id, id).length || undefined;
     const under = t.kids.map(id => p.byId.get(id)).map(k => ({ ...shown(k), members: spaces.everyone(p, k.id).size, closed: k.closed || undefined }));
@@ -180,18 +180,18 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
       const x = s.byId.get(t.id), from = x.up ? s.byId.get(x.up) : null, own = tops.findIndex(o => o.id === x.id);
       if (to !== undefined) {
         // whoever runs the space it leaves (at the top, the space itself), and the space it joins
-        if (from ? !runs(from) : !runs(x)) only(from ? Sx('SayIsUnderOnlyWhoRunsTakesItOut2ql0', "{} is under {}. Only who runs {} takes it out", x.name, from.name, from.name) : Sx('SayOnlyAnAdministratorOfDoesThat0lpt', "Only an administrator of {} does that", x.name));
-        if (to && !runs(to)) only(Sx('SayOnlyWhoRunsPutsASpaceUnderIt54jn', "Only who runs {} puts a space under it", to.name));
-        if (to && (to.id === x.id || spaces.above(s, to.id).includes(x.id))) throw new Say(Sx('SayASpaceDoesNotGoUnderItselfOrASpaceUnderIt', "A space does not go under itself or a space under it"));
-        if (to && spaces.level(s, to.id) + spaces.height(s, x.id) > spaces.DEEPEST) throw new Say(Sx('SaySpacesGoLevelsDeepAtMost3eta', "Spaces go {} levels deep at most", spaces.DEEPEST));
+        if (from ? !runs(from) : !runs(x)) only(from ? Sx('SayIsUnderOnlyWhoRunsTakesItOut2ql0', "{} is under {}. Only who runs {} takes it out", x.name, from.name, from.name) : Sx('SayOnlyAnAdministratorOfDoesThat0lpt', "Only {an administrator} of {} does that", x.name));
+        if (to && !runs(to)) only(Sx('SayOnlyWhoRunsPutsASpaceUnderIt54jn', "Only who runs {} puts {a space} under it", to.name));
+        if (to && (to.id === x.id || spaces.above(s, to.id).includes(x.id))) throw new Say(Sx('SayASpaceDoesNotGoUnderItselfOrASpaceUnderIt', "{A space} does not go under itself or {a space} under it"));
+        if (to && spaces.level(s, to.id) + spaces.height(s, x.id) > spaces.DEEPEST) throw new Say(Sx('SaySpacesGoLevelsDeepAtMost3eta', "{Spaces} go {} levels deep at most", spaces.DEEPEST));
         if (before === undefined && x.up === (to ? to.id : 0)) continue;      // there already
         if (from) from.kids = from.kids.filter(k => k !== x.id);
         x.up = to ? to.id : 0; if (own >= 0 && to) tops.splice(own, 1); if (own < 0 && !to && x.people.has(how.id)) tops.push({ id: x.id, num: 0, link: 0, ...mine.get(x.id) });
-      } else if (own < 0 && (!from || !runs(from))) only(Sx('SayOnlyAnAdministratorOfDoesThat0lpt', "Only an administrator of {} does that", (from || x).name));
+      } else if (own < 0 && (!from || !runs(from))) only(Sx('SayOnlyAnAdministratorOfDoesThat0lpt', "Only {an administrator} of {} does that", (from || x).name));
       const up = to === undefined && own >= 0 ? null : x.up ? s.byId.get(x.up) : null;
       if (!up && (before === undefined || !tops.some(o => o.id === x.id))) continue;
       const list = (up ? up.kids.map(k => s.byId.get(k)) : tops).filter(o => o.id !== x.id), i = before ? list.findIndex(o => o.id === before.id) : list.length, slot = o => up ? o.hung : o;
-      if (i < 0) throw new Say(Sx('SayThatSpaceStandsSomewhereElse', "That space stands somewhere else"));
+      if (i < 0) throw new Say(Sx('SayThatSpaceStandsSomewhereElse', "That {space} stands somewhere else"));
       const me = up ? x : tops.find(o => o.id === x.id), put = seat(list.map(o => slot(o).num), i); list.forEach((o, k) => { slot(o).num = put.nums[k]; }); slot(me).num = put.num; list.splice(i, 0, me);
       if (up) up.kids = list.map(o => o.id); else tops.splice(0, tops.length, ...list);
     }
@@ -199,7 +199,7 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
       gone: [...mine.values()].filter(x => x.link && s.byId.has(x.id) && spaces.above(s, x.id).some(a => how.opens.has(a))).map(x => x.link) };
   }
   async function place(run, site, me, at, { hang, own, gone = [] }) {
-    if ((hang.length && !at.subteam) || (own.length && !at.teamorder)) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
+    if ((hang.length && !at.subteam) || (own.length && !at.teamorder)) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
     const had = new Map(); for (const l of hang.length ? await run(`SELECT id, user_out FROM mench.links WHERE type = $1 AND user_out = ANY($2::bigint[]) AND user_in IS NOT NULL AND ${BARE('mench.links')} ORDER BY id`, [at.subteam, hang.map(x => x.id)]) : []) had.set(N(l.user_out), [...(had.get(N(l.user_out)) || []), N(l.id)]);
     let n = 0;
     for (const x of hang) { const old = had.get(x.id) || [];
@@ -212,12 +212,12 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
   async function act(site, me, body = {}) {
     signIn(me);
     const at = await ids(), what = String(body.do || '');
-    if (!at.workspaces) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
+    if (!at.workspaces) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
     if (!made(me.id, 1200)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const p = await spaces.now(), how = await spaces.of(me), runs = t => how.runs.has(t.id), done = (line, out = {}) => { changed(); log('[spaces] member ' + me.id + ' ' + line); return { ok: true, ...out }; };
-    const space = h => { const t = find(p, h); if (!t) throw new Say(Sx('SayThatIsNotASpace', "That is not a space")); return t; };
-    const mustRun = t => { if (!runs(t)) only(Sx('SayOnlyAnAdministratorOfDoesThat0lpt', "Only an administrator of {} does that", t.name)); return t; };
-    const above = body.under && (what === 'new' || what === 'adopt') ? mustRun(space(body.under)) : null; if (above && spaces.level(p, above.id) >= spaces.DEEPEST) throw new Say(Sx('SaySpacesGoLevelsDeepAtMost3eta', "Spaces go {} levels deep at most", spaces.DEEPEST));
+    const space = h => { const t = find(p, h); if (!t) throw new Say(Sx('SayThatIsNotASpace', "That is not {a space}")); return t; };
+    const mustRun = t => { if (!runs(t)) only(Sx('SayOnlyAnAdministratorOfDoesThat0lpt', "Only {an administrator} of {} does that", t.name)); return t; };
+    const above = body.under && (what === 'new' || what === 'adopt') ? mustRun(space(body.under)) : null; if (above && spaces.level(p, above.id) >= spaces.DEEPEST) throw new Say(Sx('SaySpacesGoLevelsDeepAtMost3eta', "{Spaces} go {} levels deep at most", spaces.DEEPEST));
     // a space that has just been made or found, in its place: the last under the space it goes under, or the first of this member's own
     const settle = async (run, id, mine) => { const t = { id, name: '', up: 0, hung: null, kids: [], people: new Map([[me.id, 'admin']]) }, s = { byId: new Map(p.byId).set(id, t) }, tops = above ? [] : top(p, how, mine), first = tops[0];
       if (!above && (!first || (!first.num && !((p.byId.get(first.id).place || {}).num)))) return 0;      // (the newest stands first by itself, until something there is numbered)
@@ -226,8 +226,8 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     // A space made on the spot: all it needs is a name. Whoever makes it is its first administrator
     if (what === 'new') {
       const name = oneLine(body.name, MOST), want = bare(body.handle);
-      if (name.length < 2) throw new Say(Sx('SayGiveTheSpaceAName', "Give the space a name"));
-      if (want && (!/^[A-Za-z0-9]{1,55}$/.test(want) || !/[A-Za-z]/.test(want))) throw new Say(Sx('SayAHandleIsLettersAndDigitsWithAtLeastOneLette2u8b', "A handle is letters and digits, with at least one letter"));
+      if (name.length < 2) throw new Say(Sx('SayGiveTheSpaceAName', "Give the {space} a name"));
+      if (want && (!/^[A-Za-z0-9]{1,55}$/.test(want) || !/[A-Za-z]/.test(want))) throw new Say(Sx('SayAHandleIsLettersAndDigitsWithAtLeastOneLette2u8b', "{A handle} is letters and digits, with at least one letter"));
       const mine = await sorted(me), out = await write(async run => {
         if (want && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1) LIMIT 1`, [want])).length) throw new Say(Sx('SayIsTaken0p99', "@{} is taken", want));
         const handle = want || await freeHandle(run, name), id = await add(run, site, me, USER, { value: '@' + handle + '\n' + (await coverOf(run, body.cover)) + '\n' + name + (body.bio ? '\n' + String(body.bio).replace(/\r/g, '').trim().slice(0, 2000) : '') });
@@ -240,13 +240,13 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     // is placed under it is in it from then on, which is asked once more when there are some
     if (what === 'adopt') {
       const h = bare(body.user), [u] = h ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, creator FROM mench.users WHERE lower(handle) = lower($1)`, [h]) : [];
-      if (!u) throw new Say(Sx('SayNoSourceHasTheHandle8m8h', "No source has the handle @{}", h.slice(0, 55)));
+      if (!u) throw new Say(Sx('SayNoSourceHasTheHandle8m8h', "No {source} has the {handle} @{}", h.slice(0, 55)));
       const id = N(u.id), had = p.byId.get(id), listed = !!had && (await q(`SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = ${IN} AND ${BARE('l')} LIMIT 1`, [at.workspaces, id])).length > 0;
-      if (id === me.id || await isMember(id)) throw new Say(Sx('SayAMemberIsNotMadeASpaceMakeASpaceAndAddThemTo0l5l', "A member is not made a space. Make a space and add them to it"));
-      if (!how.boss && N(u.creator) !== me.id) only(Sx('SayOnlyWhoeverMadeOrAnAdministratorMakesItASpac4p34', "Only whoever made @{}, or an administrator, makes it a space", u.handle));
-      if (listed) throw new Say(Sx('SayIsASpaceAlready03hz', "{} is a space already", u.name));
+      if (id === me.id || await isMember(id)) throw new Say(Sx('SayAMemberIsNotMadeASpaceMakeASpaceAndAddThemTo0l5l', "{A member} is not made {a space}. Make {a space} and add them to it"));
+      if (!how.boss && N(u.creator) !== me.id) only(Sx('SayOnlyWhoeverMadeOrAnAdministratorMakesItASpac4p34', "Only whoever made @{}, or {an administrator}, makes it {a space}", u.handle));
+      if (listed) throw new Say(Sx('SayIsASpaceAlready03hz', "{} is {a space} already", u.name));
       if (!had) { const [holds] = await q(`SELECT count(DISTINCT m.user_out) AS n FROM mench.links m WHERE m.user_in = $1 AND m.type = ${IN} AND m.user_out IS NOT NULL AND m.user_out <> $1 AND ${BARE('m')}`, [id]);
-        if (N(holds.n) && body.confirmed !== true) return { ok: false, ask: Sx('SayAlreadyHoldsSourcesAsASpaceTheOnesItsMakerOr9zzw', "{} already holds {} sources. As a space, the ones its maker or an administrator placed there are its members.", u.name, N(holds.n)) }; }
+        if (N(holds.n) && body.confirmed !== true) return { ok: false, ask: Sx('SayAlreadyHoldsSourcesAsASpaceTheOnesItsMakerOr9zzw', "{} already holds {} {sources}. As {a space}, the ones its maker or {an administrator} placed there are its {members}.", u.name, N(holds.n)) }; }
       const mine = await sorted(me);
       await write(async run => { await add(run, site, me, IN, { user_in: at.workspaces, user_out: id }); if (!had && N(u.creator) !== me.id) await add(run, site, me, IN, { user_in: id, user_out: me.id, value: 'admin' }); if (!had) await settle(run, id, mine); });
       return done('made source ' + id + ' a space' + (above ? ' under ' + above.id : ''), { space: u.handle, handle: u.handle, name: u.name, id });
@@ -259,9 +259,9 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
       const plan = arrange(p, { ...how, id: me.id }, await sorted(me), steps); if (!plan.hang.length && !plan.own.length) return { ok: true, already: true };
       // at the top, a space is run by its own administrators and nobody above: there has to be one, and whoever gives it up is asked
       const up = plan.hang.filter(x => x.moved), free = up.filter(x => !x.up).map(x => p.byId.get(x.id)), lone = free.find(t => !t.site && ![...t.people.values()].includes('admin'));
-      if (lone) throw new Say(Sx('SayGiveAnAdministratorFirstNobodyWouldRunItAtTh3low', "Give {} an administrator first: nobody would run it at the top", lone.name));
+      if (lone) throw new Say(Sx('SayGiveAnAdministratorFirstNobodyWouldRunItAtTh3low', "Give {} {an administrator} first: nobody would run it at the top", lone.name));
       const gone = free.filter(t => !t.people.has(me.id) || (t.people.get(me.id) !== 'admin' && !how.boss));
-      if (gone.length && body.confirmed !== true) return { ok: false, ask: Sx('SayAtTheTopIsRunByItsOwnAdministratorsAlone9ulq', "At the top, {} is run by its own administrators alone.", gone.map(t => t.name).join(', ')) + (gone.some(t => !t.people.has(me.id)) ? ' ' + Sx('SayYouNoLongerOpenIt5tf0', "You no longer open it.") : '') };
+      if (gone.length && body.confirmed !== true) return { ok: false, ask: Sx('SayAtTheTopIsRunByItsOwnAdministratorsAlone9ulq', "At the top, {} is run by its own {administrators} alone.", gone.map(t => t.name).join(', ')) + (gone.some(t => !t.people.has(me.id)) ? ' ' + Sx('SayYouNoLongerOpenIt5tf0', "You no longer open it.") : '') };
       const open = async () => { const out = new Map(); for (const x of up) out.set(x.id, await spaces.readers([x.id], { only: true })); return out; }, was = await open();
       const chains = await write(run => place(run, site, me, at, plan)), is = await open(), more = new Set(), fewer = new Set();
       for (const x of up) { for (const w of is.get(x.id).keys()) if (!was.get(x.id).has(w)) more.add(w); for (const w of was.get(x.id).keys()) if (!is.get(x.id).has(w)) fewer.add(w); }
@@ -275,10 +275,10 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
       return done('asked to join space ' + t.id, { asked: t.handle });
     }
     if (what === 'close' || what === 'open') {
-      if (!at.closedteams) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
-      if (t.people.get(me.id) !== 'admin' && !how.boss) only(Sx('SayOnlyAnAdministratorPlacedInItselfClosesOrOpe23un', "Only an administrator placed in {} itself closes or opens it", t.name));
+      if (!at.closedteams) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+      if (t.people.get(me.id) !== 'admin' && !how.boss) only(Sx('SayOnlyAnAdministratorPlacedInItselfClosesOrOpe23un', "Only {an administrator} placed in {} itself closes or opens it", t.name));
       if (t.closed === (what === 'close')) return { ok: true, already: true };
-      if (what === 'close' && ![...t.people.values()].includes('admin')) throw new Say(Sx('SayGiveAnAdministratorOfItsOwnFirst1g29', "Give {} an administrator of its own first", t.name));
+      if (what === 'close' && ![...t.people.values()].includes('admin')) throw new Say(Sx('SayGiveAnAdministratorOfItsOwnFirst1g29', "Give {} {an administrator} of its own first", t.name));
       await write(async run => { if (what === 'close') return add(run, site, me, IN, { user_in: at.closedteams, user_out: t.id });
         for (const l of await run(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = ${IN} AND ${BARE('mench.links')}`, [at.closedteams, t.id])) await take(run, site, me, l.id); });
       return done((what === 'close' ? 'closed' : 'opened') + ' space ' + t.id);
@@ -302,7 +302,7 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     // go up to the very place it stood at
     if (what === 'delete') {
       mustRun(t); if (body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
-      if (t.site || (await connections(me)).some(c => (c.spaces || []).map(N).includes(t.id))) throw new Say(Sx('SayIsAlsoASiteOrHasConnectionsPutItAwayInstead6t4j', "{} is also a site, or has connections: put it away instead", t.name));
+      if (t.site || (await connections(me)).some(c => (c.spaces || []).map(N).includes(t.id))) throw new Say(Sx('SayIsAlsoASiteOrHasConnectionsPutItAwayInstead6t4j', "{} is also a site, or has {connections}: put it away instead", t.name));
       const to = t.up ? p.byId.get(t.up) : null, plan = to && t.kids.length ? arrange(p, { ...how, id: me.id, runs: new Set(p.byId.keys()) }, new Map(), t.kids.map(k => ({ t: p.byId.get(k), to, before: t }))) : { hang: [], own: [] };
       const chains = await write(async run => { let n = await place(run, site, me, at, { ...plan, own: [] });
         for (const l of await run(`SELECT id FROM mench.links WHERE (user_in = $1 OR user_out = $1) AND ${BARE('mench.links')} ORDER BY id`, [t.id])) { await take(run, site, me, l.id); n++; }
@@ -315,7 +315,7 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
       if ('currency' in body) want.push([at.projectcurrency, pick(body.currency, lists.currencies)]);
       if ('language' in body) want.push([at.projectlanguage, pick(body.language, lists.languages)]);
       if (!want.length) throw new Say(Sx('SayNothingToChange', "Nothing to change"));
-      if (want.some(([type]) => !type)) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
+      if (want.some(([type]) => !type)) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
       await write(async run => { for (const [type, to] of want) { const had = await run(`SELECT id, user_out FROM mench.links WHERE type = $1 AND user_in = $2 AND ${BARE('mench.links')} ORDER BY id`, [type, t.id]);
         if (had.length === 1 && N(had[0].user_out) === to) continue; for (const l of had) await take(run, site, me, l.id); if (to) await add(run, site, me, type, { user_in: t.id, user_out: to }); } });
       return done('set the currency or the language of space ' + t.id);
@@ -329,22 +329,22 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
        always stays */
     if (['add', 'role', 'letin', 'decline', 'remove', 'leave'].includes(what)) {
       const h = what === 'leave' ? me.handle : bare(body.member), [u] = h ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE lower(handle) = lower($1)`, [h]) : [];
-      if (!u) throw new Say(Sx('SayNoMemberHasThatHandle', "No member has that handle"));
+      if (!u) throw new Say(Sx('SayNoMemberHasThatHandle', "No {member} has that {handle}"));
       const id = N(u.id), self = id === me.id, has = t.people.get(id), out = what === 'remove' || what === 'leave', role = body.role === 'admin' ? 'admin' : 'member';
       if (!(self && out)) mustRun(t);
-      if ((what === 'letin' || what === 'decline') && !t.asking.includes(id)) throw new Say(Sx('SayThatMemberHasNotAskedToJoin', "That member has not asked to join"));
-      if ((what === 'role' || out) && !has && !t.others.includes(id)) throw new Say(Sx('SayThatMemberIsNotInThisSpace', "That member is not in this space"));
+      if ((what === 'letin' || what === 'decline') && !t.asking.includes(id)) throw new Say(Sx('SayThatMemberHasNotAskedToJoin', "That {member} has not asked to join"));
+      if ((what === 'role' || out) && !has && !t.others.includes(id)) throw new Say(Sx('SayThatMemberIsNotInThisSpace', "That {member} is not in this {space}"));
       if ((what === 'decline' || out) && body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
-      if (what === 'add' && !(await isMember(id))) throw new Say(Sx('SayOnlyAMemberOfMenchCanBeAddedToASpace3e94', "Only a member of Mench can be added to a space"));
+      if (what === 'add' && !(await isMember(id))) throw new Say(Sx('SayOnlyAMemberOfMenchCanBeAddedToASpace3e94', "Only {a member} of Mench can be added to {a space}"));
       const places = what === 'add' || what === 'letin' ? spaces.placed(p, t.id, id) : [], go = places.filter(x => !x.shut);
       if (go.length && !['out', 'keep'].includes(body.below)) { const pays = await paying(places.map(x => x.id)).catch(() => new Set());
         return { ok: false, name: u.name, places: places.map(x => ({ ...shown(p.byId.get(x.id)), role: x.role, ...(x.shut ? { shut: true } : {}), ...(pays.has(x.id) ? { pays: true } : {}) })),
-          ask: go.length === 1 ? Sx('SayIsPlacedIn1SpaceUnderAndOpensItFromTooSayWhe93u6', "{} is placed in 1 space under {}, {}, and opens it from {} too. Say whether that place goes.", u.name, t.name, p.byId.get(go[0].id).name, t.name) : Sx('SayIsPlacedInSpacesUnderAndOpensThemAllFromTooS6mhi', "{} is placed in {} spaces under {}, and opens them all from {} too. Say whether those places go.", u.name, go.length, t.name, t.name) }; }
+          ask: go.length === 1 ? Sx('SayIsPlacedIn1SpaceUnderAndOpensItFromTooSayWhe93u6', "{} is placed in 1 {space} under {}, {}, and opens it from {} too. Say whether that place goes.", u.name, t.name, p.byId.get(go[0].id).name, t.name) : Sx('SayIsPlacedInSpacesUnderAndOpensThemAllFromTooS6mhi', "{} is placed in {} {spaces} under {}, and opens them all from {} too. Say whether those places go.", u.name, go.length, t.name, t.name) }; }
       const out$ = body.below === 'out' ? go.map(x => p.byId.get(x.id)) : [];
       if (what === 'add' && has && has === role && !out$.length) return { ok: true, already: true };
       // a space keeps somebody who runs it: another administrator of its own, or whoever runs a space above it
       const last = has === 'admin' && ![...t.people].some(([x, r]) => x !== id && r === 'admin'), over = !!t.up && !t.closed && [...spaces.runners(p, t.up)].some(x => !admins.has(x));
-      if (last && (out || (what === 'role' && role === 'member')) && !over) throw new Say(Sx('SayMakeSomebodyElseAnAdministratorFirstSomebody06ik', "Make somebody else an administrator first: somebody has to run {}", t.name));
+      if (last && (out || (what === 'role' && role === 'member')) && !over) throw new Say(Sx('SayMakeSomebodyElseAnAdministratorFirstSomebody06ik', "Make somebody else {an administrator} first: somebody has to run {}", t.name));
       // what a space says of them, said anew: a role, or nothing; whoever made a space and leaves it is said to be out of it, or it would be theirs again
       const say = async (run, x, value, which = () => true) => { value = value || (which === ASKED || id !== x.creator ? null : 'out');
         const old = (await run(`SELECT id, value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = ${IN} AND ${BARE('mench.links')} ORDER BY id`, [x.id, id])).filter(l => (!x.site || ['member', 'admin', 'join', 'out'].includes(l.value)) && which(l)).map(l => N(l.id));      // (a site's own links to who signed up are not Spaces' to take)
@@ -361,7 +361,7 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
       const left = out ? [...spaces.above(p, t.id), ...spaces.under(p, t.id, true)].map(x => p.byId.get(x)).filter(x => x.people.has(id)).map(shown) : undefined;
       return done({ add: 'added', role: 'changed the role of', letin: 'let in', decline: 'declined', remove: 'took out', leave: 'took out' }[what] + ' member ' + id + (value$(what, role)) + ': space ' + t.id + (out$.length ? ', and out of ' + out$.length + ' under it' : ''), { name: u.name, still: left && left.length ? left : undefined, out: out$.length || undefined });
     }
-    throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this app does"));
+    throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
   }
   const ASKED = l => l.value === 'join';
   const value$ = (what, role) => what === 'add' || what === 'role' ? ' as ' + role : '';

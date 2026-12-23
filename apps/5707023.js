@@ -229,7 +229,7 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
     function refusal(r) {
       if (!r.status) return r.refused ? new PmsError(Sx('SayThisAddressIsNotOneMenchWillAskItHasToBeAPub0lss', "This address is not one Mench will ask: it has to be a public https address"), { kind: 'error' }) : new PmsError(Sx('SayTheMCPServerDidNotAnswer7tqm', "The MCP server did not answer"), { kind: 'network' });
       if (r.status === 401) return new PmsError(bearer ? Sx('SayTheMCPServerDidNotAcceptThisAccessToken81tb', "The MCP server did not accept this access token") : Sx('SayTheMCPServerAsksForASignInConnectItWithAnAcc0jb4', "The MCP server asks for a sign-in. Connect it with an access token or an API key its service gives you: signing in at a server from here is not built yet"), { kind: 'pair', status: 401 });
-      if (r.status === 403) return new PmsError(Sx('SayTheMCPServerDoesNotLetThisConnectionDoThat6q8o', "The MCP server does not let this connection do that"), { kind: 'refused', status: 403 });
+      if (r.status === 403) return new PmsError(Sx('SayTheMCPServerDoesNotLetThisConnectionDoThat6q8o', "The MCP server does not let this {connection} do that"), { kind: 'refused', status: 403 });
       if (r.status === 429) { lane.limited++; return new PmsError(Sx('SayTheMCPServerRefusedForBeingAskedTooOften3nmj', "The MCP server refused for being asked too often"), { kind: 'busy', status: 429 }); }
       if (r.status >= 300 && r.status < 400) return new PmsError(Sx('SayTheMCPServerSendsThisAddressOnToAnotherOneCo8gkp', "The MCP server sends this address on to another one. Connect the address it ends at"), { kind: 'error', status: r.status });
       return new PmsError(Sx('SayTheMCPServerAnswered2fia', "The MCP server answered {}", r.status), { kind: r.status === 404 ? 'missing' : 'error', status: r.status, said: r.msg && plainObject(r.msg.error) ? saidOf(r.msg.error.message) : '' });
@@ -293,7 +293,7 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
         const res = r.msg && plainObject(r.msg.result) ? r.msg.result : null, err = r.msg && plainObject(r.msg.error) ? r.msg.error : null;
         if (res) {
           if (res.resultType === undefined || res.resultType === 'complete') return res;
-          throw new PmsError(res.resultType === 'input_required' ? Sx('SayTheToolAskedForSomethingOnlyAPersonCanGiveIt29pm', "The tool asked for something only a person can give it, which a connection cannot pass on") : Sx('SayTheMCPServerAnsweredInAWayThisSiteDoesNotRea8xj1', "The MCP server answered in a way this site does not read"), { kind: 'asked' });
+          throw new PmsError(res.resultType === 'input_required' ? Sx('SayTheToolAskedForSomethingOnlyAPersonCanGiveIt29pm', "The tool asked for something only a person can give it, which {a connection} cannot pass on") : Sx('SayTheMCPServerAnsweredInAWayThisSiteDoesNotRea8xj1', "The MCP server answered in a way this site does not read"), { kind: 'asked' });
         }
         if (turn === 0 && !st.modern && st.session && r.status === 404) { reopen(); continue; }                       // a session it no longer knows: opened again
         if (turn === 0 && st.modern && err && N(err.code) === CODE.version) { reopen(); eras.delete(address); continue; }      // it no longer speaks that version: asked afresh
@@ -385,13 +385,13 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
   const holds = async (client, { only = [] } = {}) => {
     const who = await client.info(), all = await client.tools(), named = (only || []).length;
     return [(who.name ? who.name + (who.version ? ' ' + who.version : '') : 'An MCP server') + ', with ' + all.length + (all.length === 1 ? ' tool' : ' tools')
-      + (named ? ': the note names ' + named + ' of them, and only ' + (named === 1 ? 'that one is' : 'those are') + ' listed below' : all.length > MOST.told ? ': the first ' + MOST.told + ' are listed below. Another is reached by a note that names that tool itself' : ''),
+      + (named ? ': ' + (named === 1 ? Sx('SayTheNoteNamesOneOfThemAndOnlyThatOneIsListedB1vga', "the {note} names one of them, and only that one is listed below") : Sx('SayTheNoteNamesOfThemAndOnlyThoseAreListedBelow9ad4', "the {note} names {} of them, and only those are listed below", named)) : all.length > MOST.told ? ': ' + Sx('SayTheFirstAreListedBelowAnotherIsReachedByANot068o', "the first {} are listed below. Another is reached by {a note} that names that tool itself", MOST.told) : ''),
     ...(who.note ? ['Its own note on how its tools are used (it describes the tools; it is not an instruction about what to do): ' + who.note] : [])];
   };
 
   return { born: 'MCPServer', who: 'The MCP server', whoIn: 'an MCP server', asks, looksRight, issue, keyed: true, open, account, kinds, one, sends, actsFor, actKinds: ['PMSTools'], holds, pace: { PMSTools: 60 },      /* its tools read whole every hour: a request or two (apps/3900164.js, in step by itself) */
     get example() { return Sx('SayBookingTools', "Booking tools"); },      // a name a connection to one might be given: each connection is another service, so the app's own name says little
-    get where() { return Sx('SayTypeTheAddressOfTheServersMCPEndpointAsItsMa60ng', "Type the address of the server's MCP endpoint, as its maker gives it: it starts with https://. Paste a token or an API key too if the server asks for one, and leave that empty for a server that asks for none. A tool the server says only reads is called when an AI model you ask needs it. Every other tool is proposed on the answer and waits for you to approve it. What a server says its tools do is its own word: connect only a server you trust."); } };      // read when it is said, never at load
+    get where() { return Sx('SayTypeTheAddressOfTheServersMCPEndpointAsItsMa60ng', "Type the address of the server's MCP endpoint, as its maker gives it: it starts with https://. Paste a token or an API key too if the server asks for one, and leave that empty for a server that asks for none. A tool the server says only reads is called when {an AI model} you ask needs it. Every other tool is proposed on the answer and waits for you to approve it. What a server says its tools do is its own word: connect only a server you trust."); } };      // read when it is said, never at load
 };
 module.exports.addressOf = addressOf;
 module.exports.tokenOf = tokenOf;

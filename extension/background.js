@@ -85,7 +85,7 @@ async function menus() {
   await ready();
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'snap', title: Tx('SaySnapThisPageToMench0dzk', "Snap this page to Mench"), contexts: ['page', 'selection', 'link', 'image'] });
-    chrome.contextMenus.create({ id: 'keep', title: Tx('SaySaveToMyContextOnMench4hei', "Save to my context on Mench"), contexts: ['page', 'selection'] });
+    chrome.contextMenus.create({ id: 'keep', title: Tx('SaySaveToMyContextOnMench4hei', "Save to my {context} on Mench"), contexts: ['page', 'selection'] });
   });
 }
 chrome.runtime.onInstalled.addListener(() => { menus(); });
@@ -103,7 +103,7 @@ async function connect(tabId) {
 async function paired(msg, sender) {
   const base = await server(), { pair } = await chrome.storage.session.get('pair');
   if (!sender.origin || sender.origin !== base) return { ok: false, error: Tx('SayThisPageIsNotTheMenchThisBrowserConnectsTo513d', "This page is not the Mench this browser connects to.") };
-  if (!pair || pair.word !== msg.nonce || Date.now() - pair.at > PAIR_FOR) return { ok: false, error: Tx('SayThisRequestToConnectHasRunOutOpenMenchForChr097g', "This request to connect has run out. Open Mench for Chrome and press Connect again.") };
+  if (!pair || pair.word !== msg.nonce || Date.now() - pair.at > PAIR_FOR) return { ok: false, error: Tx('SayThisRequestToConnectHasRunOutOpenMenchForChr097g', "This request to connect has run out. Open {Mench for Chrome} and press Connect again.") };
   if (!/^menchx_[A-Za-z0-9_-]{43}$/.test(String(msg.token || ''))) return { ok: false, error: Tx('SayThatIsNotAKeyMenchMakes3fwt', "That is not a key Mench makes.") };
   await chrome.storage.session.remove('pair');
   await chrome.storage.local.set({ token: msg.token, member: msg.member || null });
@@ -161,8 +161,8 @@ async function answer(msg, sender) {
 // ---- a password, handed to the page it is for ----
 async function reveal(id, address) {
   const c = await credentials(), row = c.rows.find(r => r.id === String(id));
-  if (!row) throw new Refused(Tx('SayThatCredentialIsNotInYourVault6x4i', "That credential is not in your vault."), 404);
-  if (address !== undefined && !fit(row, address)) throw new Refused(Tx('SayThatCredentialIsForAnotherSite8obc', "That credential is for another site."), 403);
+  if (!row) throw new Refused(Tx('SayThatCredentialIsNotInYourVault6x4i', "That {credential} is not in your vault."), 404);
+  if (address !== undefined && !fit(row, address)) throw new Refused(Tx('SayThatCredentialIsForAnotherSite8obc', "That {credential} is for another site."), 403);
   const r = await api('/api/ext/vault', { method: 'POST', body: { reveal: row.id } });
   return { username: row.username || '', password: r.password || '' };
 }

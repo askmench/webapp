@@ -107,7 +107,7 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
     const at = await idsOf(q, Object.values(BORN)), of = h => N(at[h.toLowerCase()]) || 0, v = { app: of(BORN.app), imports: of(BORN.imports), files: of(BORN.files) };
     return v;
   });
-  const ready = async () => { const k = await known(); if (!k.imports) throw new Say(Sx('SayMyDataIsNotSetUpOnThisLedgerYet514j', "My Data is not set up on this ledger yet")); return k; };
+  const ready = async () => { const k = await known(); if (!k.imports) throw new Say(Sx('SayMyDataIsNotSetUpOnThisLedgerYet514j', "{My Data} is not set up on this {ledger} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
 
   // The services, as this ledger has them: each with its AI app, and whether this member has connected it. Connected first.
@@ -195,19 +195,19 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
   async function begin(site, me, body) {
     mayUse(me);
     const k = await ready(), p = await provider(me, body && body.provider);
-    if (!p) throw new Say(Sx('SayThatIsNotAServiceMyDataKnows51fn', "That is not a service My Data knows"));
+    if (!p) throw new Say(Sx('SayThatIsNotAServiceMyDataKnows51fn', "That is not a service {My Data} knows"));
     const print = /^\d{1,15}:[0-9a-f]{64}$/.test(String((body && body.print) || '')) ? String(body.print) : 'pasted', K = await keys();
     const value = p.key + ' ' + sitekey.blind(K, 'mydata', me.id + ':' + p.key + ':' + print);
     const find = run => run(`SELECT u.id, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.value = $3 AND u.creator = $4 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY u.id LIMIT 1`, [k.imports, INCLUDE, value, me.id]);
     const [had] = await find(q);
     if (had) return { ok: true, import: { id: String(had.id), handle: had.handle }, again: true };
-    if ((await importsOf(me)).length >= MOST.imports) throw new Say(Sx('SayAMemberKeepsImportsAtTheMostTakeOneBackFirst1rmv', "A member keeps {} imports at the most. Take one back first", MOST.imports));
+    if ((await importsOf(me)).length >= MOST.imports) throw new Say(Sx('SayAMemberKeepsImportsAtTheMostTakeOneBackFirst1rmv', "{A member} keeps {} imports at the most. Take one back first", MOST.imports));
     const name = p.app ? Sx('SayImport4hhd', "{} import", p.app.name) : Sx('SayImportFromAnotherService', "Import from another service");
     const made = await write(async run => {
       const [again] = await find(run); if (again) return { id: N(again.id), handle: again.handle, again: true };
       let handle = '';
       do { handle = 'Import' + crypto.randomBytes(5).toString('hex').toUpperCase(); } while ((await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [handle])).length);
-      const about = Sx('SayAnImportFromAnotherAIServiceMadeWithMyDataTh5x9i', "An import from another AI service, made with My Data. The notes it wrote are limited to the member who brought it in.");
+      const about = Sx('SayAnImportFromAnotherAIServiceMadeWithMyDataTh5x9i', "An import from another AI service, made with {My Data}. The {notes} it wrote are limited to the {member} who brought it in.");
       const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [N(site.id), me.id, USER, '@' + handle + '\nfar fa-file-import\n' + name.replace(/\s+/g, ' ') + '\n' + about]);
       await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [N(site.id), me.id, INCLUDE, k.imports, id, value]);
       return { id: N(id), handle };
@@ -235,7 +235,7 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
   // Which of these conversations are on the ledger already, and how far: { id: how many of its messages }. One not there is left out.
   async function have(site, me, body) {
     mayUse(me);
-    const p = await provider(me, body && body.provider); if (!p) throw new Say(Sx('SayThatIsNotAServiceMyDataKnows51fn', "That is not a service My Data knows"));
+    const p = await provider(me, body && body.provider); if (!p) throw new Say(Sx('SayThatIsNotAServiceMyDataKnows51fn', "That is not a service {My Data} knows"));
     const kind = KINDS[body.kind] ? body.kind : 'chat', ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, MOST.ids).map(x => String(x).slice(0, 300)), K = await keys(), mine = await mineIds(me);
     const by = new Map(ids.map(id => [blindOf(K, me, p.key, kind, id), id])), out = {};
     if (by.size && mine.length) for (const r of await q(`SELECT split_part(l.value, ':', 2) AS blind, (SELECT count(*) FROM mench.links n WHERE n.post_in = l.post_in AND n.type = $4 AND n.user_in IS NULL AND n.user_out IS NULL)::int AS n
@@ -251,12 +251,12 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
   // was interrupted goes on, and how a conversation that has grown is topped up.
   async function one(site, me, c, it) {
     const kind = KINDS[it.kind] ? it.kind : 'chat', id = String(it.id || '').slice(0, 300), list = (Array.isArray(it.messages) ? it.messages : []).slice(0, MOST.turns);
-    if (!id) throw new Say(Sx('SayAConversationWithNoNameOfItsOwnCannotBeBroug0773', "A conversation with no name of its own cannot be brought in"));
-    if (kind === 'chat' && !c.app) throw new Say(Sx('SayConversationsAreBroughtInForAServiceThatHasA1q47', "Conversations are brought in for a service that has an AI model here"));
+    if (!id) throw new Say(Sx('SayAConversationWithNoNameOfItsOwnCannotBeBroug0773', "{A conversation} with no name of its own cannot be brought in"));
+    if (kind === 'chat' && !c.app) throw new Say(Sx('SayConversationsAreBroughtInForAServiceThatHasA1q47', "{Conversations} are brought in for a service that has {an AI model} here"));
     const msgs = list.map(m => ({ r: m && m.r === 'a' && kind === 'chat' ? 'a' : 'u', t: whole(m && m.t).trim() })).filter(m => m.t);
-    if (msgs.some(m => m.t.length > MOST.piece)) throw new Say(Sx('SayAMessageIsLongerThanANoteHolds', "A message is longer than a note holds"));
+    if (msgs.some(m => m.t.length > MOST.piece)) throw new Say(Sx('SayAMessageIsLongerThanANoteHolds', "{A message} is longer than {a note} holds"));
     const blind = blindOf(c.K, me, c.imp.provider, kind, id), began = N(it.at) > 0 && N(it.at) < 4e12 ? Math.floor(N(it.at) / 1000) : 0, listKind = kind === 'memory' || kind === 'instructions';
-    if (listKind && !c.kinds[kind]) throw new Say(Sx('SayTheAIHarnessIsNotSetUpOnThisLedgerYet2382', "The AI harness is not set up on this ledger yet"));
+    if (listKind && !c.kinds[kind]) throw new Say(Sx('SayTheAIHarnessIsNotSetUpOnThisLedgerYet2382', "The AI harness is not set up on this {ledger} yet"));
     return write(async run => {
       const mine = await mineIds(me, run), root = await rootOf(run, me, mine, kind, blind), leads = root ? root.leads : [];
       const mark = root ? root.mark : KINDS[kind] + ':' + blind + (kind === 'chat' && began ? ':' + began : '');      // (a mark once written is kept as it is: the post goes on, and its link with it)
@@ -265,9 +265,9 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
         const had = new Set(leads.length ? (await run(`SELECT body FROM mench.posts WHERE id = ANY($1::bigint[])`, [leads])).map(r => wordsOf(r.body).split('\n')[0].toLowerCase()) : []);
         todo = msgs.filter(m => { const first = outer(messageText(me.id, m.t).split('\n')[0]).toLowerCase(); if (had.has(first)) return false; had.add(first); return true; });
       } else if (N(it.from) !== leads.length) return { id, have: leads.length, wrote: 0, moved: true };
-      if (leads.length + todo.length > MOST.turns) throw new Say(Sx('SayANoteLeadsToNotesAtTheMost0vd2', "A note leads to {} notes at the most", MOST.turns));
+      if (leads.length + todo.length > MOST.turns) throw new Say(Sx('SayANoteLeadsToNotesAtTheMost0vd2', "{A note} leads to {} {notes} at the most", MOST.turns));
       const first = root || !todo.length ? 0 : 1;            // a conversation that is not here yet is a post too: the one that leads to its messages
-      if (todo.length + first > c.left) throw new Say(Sx('SayThatIsAllYouCanBringInTodayNotesADayTheRestC4nwh', "That is all you can bring in today: {} notes a day. The rest can be brought in tomorrow, from where it stopped", c.cap));
+      if (todo.length + first > c.left) throw new Say(Sx('SayThatIsAllYouCanBringInTodayNotesADayTheRestC4nwh', "That is all you can bring in today: {} {notes} a day. The rest can be brought in tomorrow, from where it stopped", c.cap));
       let chains = 0; const made = [];
       for (const m of todo) {
         const text = messageText(me.id, m.t, { refs: listKind ? [c.kinds[kind].id] : [], named: m.r === 'a' && c.app ? c.app.name : Sx('SayCode', "Code") });
@@ -280,7 +280,7 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
       const all = [...leads, ...made], said = saidOf(c, kind, it, all.length);
       const extra = kind === 'doc' && it.knowledge && c.kinds.knowledge ? [c.kinds.knowledge.id] : [];
       const title = oneLine(it.title) || (kind === 'memory' ? Sx('SayWhatRemembered91hs', "What {} remembered", c.name) : kind === 'instructions' ? Sx('SayWhatYouToldToDo7bgd', "What you told {} to do", c.name)
-        : /^\d{4}-\d{2}-\d{2}$/.test(String(it.day || '')) ? Sx('SayOn2yf6', "{} on {}", c.name, it.day) : Sx('SayAConversationWith7tdm', "A conversation with {}", c.name));
+        : /^\d{4}-\d{2}-\d{2}$/.test(String(it.day || '')) ? Sx('SayOn2yf6', "{} on {}", c.name, it.day) : Sx('SayAConversationWith7tdm', "{A conversation} with {}", c.name));
       const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, edit: root ? root.post : undefined, language: 'en',
         text: rootText({ me: me.id, imp: root ? root.imp : c.imp.id, mark, title, extra, leads: all, said }) });
       if (!res.limited) throw new Error('A note brought in with My Data was not limited to its member');
@@ -290,9 +290,9 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
   // the line a conversation says of itself, in words: where it came from, when it began, how long it is
   function saidOf(c, kind, it, n) {
     const day = N(it.at) > 0 ? new Date(N(it.at)).toISOString().slice(0, 10) : '', model = oneLine(it.model, 60), more = oneLine(it.summary, 1500);
-    const lead = kind === 'chat' ? (day ? Sx('SayBroughtInFromWithMyDataItBeganOn8653', "Brought in from {} with My Data. It began on {}.", c.name, day) : Sx('SayBroughtInFromWithMyData92ys', "Brought in from {} with My Data.", c.name))
-      : kind === 'doc' ? Sx('SayADocumentBroughtInFromWithMyData5e49', "A document brought in from {} with My Data.", c.name) : Sx('SayBroughtInFromWithMyData92ys', "Brought in from {} with My Data.", c.name);
-    return [lead + ' ' + (kind === 'chat' ? Sx('SayMessages3r64', "{} messages.", n) : kind === 'doc' ? Sx('SayParts1jhz', "{} parts.", n) : Sx('SayLines2pkh', "{} lines.", n)) + (model ? ' ' + Sx('SayModel4fm9', "Model: {}.", model) : ''), ...(more ? [more] : [])].join('\n\n');
+    const lead = kind === 'chat' ? (day ? Sx('SayBroughtInFromWithMyDataItBeganOn8653', "Brought in from {} with {My Data}. It began on {}.", c.name, day) : Sx('SayBroughtInFromWithMyData92ys', "Brought in from {} with {My Data}.", c.name))
+      : kind === 'doc' ? Sx('SayADocumentBroughtInFromWithMyData5e49', "A document brought in from {} with {My Data}.", c.name) : Sx('SayBroughtInFromWithMyData92ys', "Brought in from {} with {My Data}.", c.name);
+    return [lead + ' ' + (kind === 'chat' ? Sx('SayMessages3r64', "{} {messages}.", n) : kind === 'doc' ? Sx('SayParts1jhz', "{} parts.", n) : Sx('SayLines2pkh', "{} lines.", n)) + (model ? ' ' + Sx('SayModel4fm9', "{Model}: {}.", model) : ''), ...(more ? [more] : [])].join('\n\n');
   }
   // What a request brings: a few pieces, each written in a change of its own. One that the ledger refuses says why and
   // the rest are still written. { ok, items: [{ id, post, have, wrote, posts, error }], left }: wrote is how many of the
@@ -443,7 +443,7 @@ module.exports = ({ pool, q, pub, keys, ai, reads = async rows => ({ bodies: new
     const [p] = list.length && /^[A-Za-z0-9]{1,55}$/.test(name) ? await q(`SELECT p.id, p.hashtag, p.body, i.user_in AS imp, i.value FROM mench.posts p
         JOIN mench.links i ON i.post_in = p.id AND i.user_in = ANY($2::bigint[]) AND i.creator = $3 AND i.user_out IS NULL AND i.post_out IS NULL AND left(i.value, 2) IN ('c:', 'd:')
       WHERE lower(p.hashtag) = lower($1) AND p.creator = $3 AND p.body IS NOT NULL ORDER BY i.id LIMIT 1`, [name, list.map(x => x.id), me.id]) : [];
-    if (!p) throw new Say(Sx('SayThatIsNotAConversationYouBroughtIn', "That is not a conversation you brought in"));
+    if (!p) throw new Say(Sx('SayThatIsNotAConversationYouBroughtIn', "That is not {a conversation} you brought in"));
     const m = markRead(p.value) || { kind: 'c', at: 0 }, imp = list.find(x => x.id === N(p.imp)), prov = imp ? await provider(me, imp.provider) : null;
     const apps = await ai.apps().catch(() => []), isAi = new Set(apps.map(a => N(a.id))), names = new Map(apps.map(a => [N(a.id), a.name]));
     const rows = await open(await q(`SELECT b.id, b.hashtag, b.body, b.creator FROM mench.links l JOIN mench.posts b ON b.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND b.body IS NOT NULL

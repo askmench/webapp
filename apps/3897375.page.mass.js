@@ -67,7 +67,7 @@
       el.setAttribute('aria-label', W('workspace'));
       el.innerHTML = '<p class="tpoph">' + esc(W('workspace')) + '</p><div class="tmws ddmenu">' + mine.map(w => row(w.handle, wsIcon(w) + '<span>' + esc(w.name) + '</span>', only === w.handle.toLowerCase(), wsDeep(w, mine))).join('')
         + row('', '<span class="wsi ic">' + x + '</span><span>' + Hx('SayNone', "None") + '</span>', only === '') + '</div>'
-        + (mine.length ? '' : '<p class="hint">' + Hx('SayYouHaveNoYetMakeOneWithTheButtonOnTheLeft30bo', "You have no {} yet. Make one with the button on the left.", (esc(W('workspace').toLowerCase()))) + '</p>');
+        + (mine.length ? '' : '<p class="hint">' + Hx('SayYouHaveNoSpaceYetMakeOneWithTheButtonOnTheLe58uj', "You have no {space} yet. Make one with the button on the left.") + '</p>');
       return;
     }
     if (m.panel === 'people') {
@@ -80,13 +80,13 @@
       const self = ME && !m.found && !full(low(ME.handle)) ? [{ handle: ME.handle, name: ME.name || ME.handle, cover: ME.cover || '' }] : [];
       const offered = [...self, ...(m.found || [...near.values()]).filter(u => !full(low(u.handle)) && !self.some(s => low(s.handle) === low(u.handle)))].slice(0, m.found ? 8 : 200);
       if (!el.querySelector('[data-tmq]')) { el.setAttribute('aria-label', Tx('SayGivenTo', "Given to"));
-        el.innerHTML = '<input class="field" type="search" data-tmq placeholder="' + Hx('SaySearchEveryoneOn1urg', "Search everyone on {}", esc(SITE.name)) + '" aria-label="' + Hx('SaySearchForAMemberToPutOnTheSelectedTasks', "Search for a member to put on the selected tasks") + '" autocomplete="off"><div data-tmbody></div>'; }
+        el.innerHTML = '<input class="field" type="search" data-tmq placeholder="' + Hx('SaySearchEveryoneOn1urg', "Search everyone on {}", esc(SITE.name)) + '" aria-label="' + Hx('SaySearchForAMemberToPutOnTheSelectedTasks', "Search for {a member} to put on the selected {tasks}") + '" autocomplete="off"><div data-tmbody></div>'; }
       const typed = el.querySelector('[data-tmq]').value.trim();
       el.querySelector('[data-tmbody]').innerHTML = (on.size ? '<p class="tpoph">' + Hx('SayGivenTo', "Given to") + '</p><ul class="tpl">' + [...on.values()].sort((a, b) => b.n - a.n).map(({ u, n: k }) => '<li><span class="tpw">' + tpPerson(u) + '</span>'
           + (list.length > 1 ? '<small class="dim">' + Hx('SayOf0d97', "{} of {}", k, list.length) + '</small>' : '')
-          + '<button type="button" class="ins" data-tmrm="' + esc(u.handle) + '" aria-label="' + Hx('SayTakeOffTheSelectedTasks32wq', "Take @{} off the selected tasks", esc(u.handle)) + '" title="' + Hx('SayTakeOffTheSelectedTasks', "Take off the selected tasks") + '">' + x + '</button></li>').join('') + '</ul>'
+          + '<button type="button" class="ins" data-tmrm="' + esc(u.handle) + '" aria-label="' + Hx('SayTakeOffTheSelectedTasks32wq', "Take @{} off the selected {tasks}", esc(u.handle)) + '" title="' + Hx('SayTakeOffTheSelectedTasks', "Take off the selected {tasks}") + '">' + x + '</button></li>').join('') + '</ul>'
           + '<div class="tcalb"><button type="button" class="btn line small" data-tmdo="nobody">' + Hx('SayTakeEveryoneOff', "Take everyone off") + '</button></div>' : '')
-        + (offered.length ? '<p class="tpoph">' + Hx('SayAdd', "Add") + '</p><ul class="tpl">' + offered.map(u => '<li><button type="button" class="tpw" data-tmadd="' + esc(u.handle) + '" aria-label="' + Hx('SayPutOnTheSelectedTasks9tjp', "Put @{} on the selected tasks", esc(u.handle)) + '">' + tpPerson(u) + plus + '</button></li>').join('') + '</ul>'
+        + (offered.length ? '<p class="tpoph">' + Hx('SayAdd', "Add") + '</p><ul class="tpl">' + offered.map(u => '<li><button type="button" class="tpw" data-tmadd="' + esc(u.handle) + '" aria-label="' + Hx('SayPutOnTheSelectedTasks9tjp', "Put @{} on the selected {tasks}", esc(u.handle)) + '">' + tpPerson(u) + plus + '</button></li>').join('') + '</ul>'
           : m.found && typed ? '<p class="hint">' + Hx('SayNobodyNewByThatName7zn1', "Nobody new by that name.") + '</p>' : '');
     }
   }
@@ -110,34 +110,34 @@
     const bad = [...not.values()].reduce((a, b) => a + b, 0), why = [...not.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0])[0];
     await taskAfter();
     massSync();
-    toast(!bad ? (ok === 1 ? Tx('Say1TaskChanged3gyn', "1 task changed") : Tx('SayTasksChanged19k5', "{} tasks changed", n(ok))) : !ok ? (bad === 1 ? Tx('SayNotChanged6wvn', "Not changed: {}", why) : Tx('SayNoneOfTheChanged1wht', "None of the {} changed: {}", n(bad), why)) : Tx('SayChangedNot68cg', "{} changed, {} not: {}", n(ok), n(bad), why));
+    toast(!bad ? (ok === 1 ? Tx('Say1TaskChanged3gyn', "1 {task} changed") : Tx('SayTasksChanged19k5', "{} {tasks} changed", n(ok))) : !ok ? (bad === 1 ? Tx('SayNotChanged6wvn', "Not changed: {}", why) : Tx('SayNoneOfTheChanged1wht', "None of the {} changed: {}", n(bad), why)) : Tx('SayChangedNot68cg', "{} changed, {} not: {}", n(ok), n(bad), why));
   }
   const massHas = (t, h) => t.people.some(u => u.handle.toLowerCase() === String(h).toLowerCase());
   async function massDo(what, arg) {
     const list = massTasks(), m = tk.mass, k = list.length;
     if (what === 'state') { const called = arg === 'Cancelled' ? list.filter(t => t.state !== arg).length : 0;      // called off: asked once more, as whatever takes something back is
-      if (called > 1 && !(await sure(Tx('SaySetTasksTo1zu4', "Set {} tasks to {}?", n(called), W('Cancelled')), W('Cancelled')))) return;
+      if (called > 1 && !(await sure(Tx('SaySetTasksTo1zu4', "Set {} {tasks} to {}?", n(called), W('Cancelled')), W('Cancelled')))) return;
       m.panel = ''; return massRun(t => t.state === arg ? null : { task: t.hashtag, state: arg }, '/api/tasks/state'); }
     if (what === 'due') { const el = document.querySelector('#tmass [data-tmpanel]'), d = el && el.querySelector('[data-tmdate]').value, h = el && el.querySelector('[data-tmtime]').value;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) return toast(Tx('SayChooseADayFirst', "Choose a day first"));
       const value = d + (/^\d{2}:\d{2}/.test(h || '') ? ' ' + h.slice(0, 5) : ''); m.panel = '';
       return massRun(t => t.due === value ? null : { task: t.hashtag, due: value }); }
     if (what === 'duenone') { const had = list.filter(t => t.due).length;
-      if (!(await sure(had === 1 ? Tx('SayRemoveTheDueDateOf1Task8500', "Remove the due date of 1 task?") : Tx('SayRemoveTheDueDateOfTasks2296', "Remove the due date of {} tasks?", n(had)), Tx('SayRemove', "Remove")))) return;
+      if (!(await sure(had === 1 ? Tx('SayRemoveTheDueDateOf1Task8500', "Remove the due date of 1 {task}?") : Tx('SayRemoveTheDueDateOfTasks2296', "Remove the due date of {} {tasks}?", n(had)), Tx('SayRemove', "Remove")))) return;
       m.panel = ''; return massRun(t => !t.due ? null : { task: t.hashtag, due: '' }); }
     if (what === 'add') { m.found = null; return massRun(t => massHas(t, arg) ? null : { task: t.hashtag, people: [...t.people.map(u => u.handle), arg] }); }
     if (what === 'rm') { const had = list.filter(t => massHas(t, arg)).length;
-      if (had > 1 && !(await sure(Tx('SayTakeOffTasks6dll', "Take @{} off {} tasks?", arg, n(had)), Tx('SayTakeOff', "Take off")))) return;
+      if (had > 1 && !(await sure(Tx('SayTakeOffTasks6dll', "Take @{} off {} {tasks}?", arg, n(had)), Tx('SayTakeOff', "Take off")))) return;
       return massRun(t => !massHas(t, arg) ? null : { task: t.hashtag, people: t.people.map(u => u.handle).filter(x => x.toLowerCase() !== arg.toLowerCase()) }); }
     if (what === 'nobody') { const had = list.filter(t => t.people.length).length;
-      if (!(await sure(had === 1 ? Tx('SayTakeEveryoneOff1Task73wc', "Take everyone off 1 task?") : Tx('SayTakeEveryoneOffTasks5urs', "Take everyone off {} tasks?", n(had)), Tx('SayTakeOff', "Take off"), Tx('SayATaskGivenToNobodyWaitsUnderUnassignedForSom6jht', "A task given to nobody waits under Unassigned for someone of its space to take it.")))) return;
+      if (!(await sure(had === 1 ? Tx('SayTakeEveryoneOff1Task73wc', "Take everyone off 1 {task}?") : Tx('SayTakeEveryoneOffTasks5urs', "Take everyone off {} {tasks}?", n(had)), Tx('SayTakeOff', "Take off"), Tx('SayATaskGivenToNobodyWaitsUnderUnassignedForSom6jht', "{A task} given to nobody waits under {Unassigned} for someone of its {space} to take it.")))) return;
       return massRun(t => !t.people.length ? null : { task: t.hashtag, people: [] }); }
     if (what === 'space') { const to = String(arg || ''), same = t => (t.space ? t.space.handle : '').toLowerCase() === to.toLowerCase();
       if (!to) { const had = list.filter(t => t.space).length; if (!had) return toast(Tx('SayTheyAreThatWayAlready', "They are that way already"));
-        if (!(await sure(had === 1 ? Tx('SayTake1TaskOutOfIts8jbk', "Take 1 task out of its {}?", W('workspace').toLowerCase()) : Tx('SayTakeTasksOutOfTheir02o0', "Take {} tasks out of their {}?", n(had), W('workspace').toLowerCase()), Tx('SayTakeOut', "Take out")))) return; }
+        if (!(await sure(had === 1 ? Tx('SayTake1TaskOutOfItsSpace6pv9', "Take 1 {task} out of its {space}?") : Tx('SayTakeTasksOutOfTheirSpace2y37', "Take {} {tasks} out of their {space}?", n(had)), Tx('SayTakeOut', "Take out")))) return; }
       m.panel = ''; return massRun(t => same(t) ? null : { task: t.hashtag, space: to }); }
     if (what === 'archive' || what === 'unarchive') { const on = what === 'archive';
-      if (on && !(await sure(k === 1 ? Tx('SayArchive1Task4ijs', "Archive 1 task?") : Tx('SayArchiveTasks4dtz', "Archive {} tasks?", n(k)), Tx('SayArchive', "Archive"), Tx('SayTheyLeaveTheseListsForWhereTheyCanBeBroughtB1hwq', "They leave these lists for {}, where they can be brought back.", W('ArchivedTasks') || Tx('SayArchived', "Archived"))))) return;
+      if (on && !(await sure(k === 1 ? Tx('SayArchive1Task4ijs', "Archive 1 {task}?") : Tx('SayArchiveTasks4dtz', "Archive {} {tasks}?", n(k)), Tx('SayArchive', "Archive"), Tx('SayTheyLeaveTheseListsForWhereTheyCanBeBroughtB1hwq', "They leave these lists for {}, where they can be brought back.", W('ArchivedTasks') || Tx('SayArchived', "Archived"))))) return;
       m.panel = ''; return massRun(t => !!t.archived === on ? null : { task: t.hashtag, on }, '/api/tasks/archive'); }
   }
   document.addEventListener('click', e => {

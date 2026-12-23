@@ -9,7 +9,8 @@ export async function ready() {
   return now;
 }
 const safe = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const filled = (text, values, as) => { const parts = String(text).split('{}'); return parts.map((part, i) => as(part) + (i < parts.length - 1 ? String(values[i] ?? '') : '')).join(''); };
+// (a word in braces, {source}, is what Mench calls that thing: where it is called something else today, Mench sends the text whole)
+const filled = (text, values, as) => { const parts = String(text).replace(/\{([A-Za-z@][^{}]*)\}/g, '$1').split('{}'); return parts.map((part, i) => as(part) + (i < parts.length - 1 ? String(values[i] ?? '') : '')).join(''); };
 export const Tx = (handle, text, ...values) => filled(now[handle] || text, values, s => s);                       // a place that takes plain text
 export const Hx = (handle, text, ...values) => filled(now[handle] || text, values, safe);                         // inside HTML: the words made safe, a value as it is given
 export const Mx = (handle, text, ...values) => filled(now[handle] || text, values, s => safe(s).replace(/&lt;(\/?)(b|i|code)&gt;/g, '<$1$2>'));      // the same, a <b> in the words kept

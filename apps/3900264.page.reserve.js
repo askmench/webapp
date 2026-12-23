@@ -5,14 +5,14 @@
   const pfnKinds = () => menuPairs('NewReservationKinds');
   const pfnStates = () => Object.fromEntries(menuChoices('NewReservationStates').map(e => [e.key, e.name]));
   async function pfnOpen(opts = {}) {
-    const title = opts.from ? Tx('SayDuplicateReservation', "Duplicate reservation") : Tx('SayNewReservation', "New reservation");
-    dialog(title, icon('calendar'), '<p class="hint">' + Hx('SayReadingYourListings35bt', "Reading your listings…") + '</p>' + dlgEnd());
+    const title = opts.from ? Tx('SayDuplicateReservation', "Duplicate {reservation}") : Tx('SayNewReservation', "New {reservation}");
+    dialog(title, icon('calendar'), '<p class="hint">' + Hx('SayReadingYourListings35bt', "Reading your {listings}…") + '</p>' + dlgEnd());
     dlgApp('Reservations');
     const r = await ask('/api/reservations/new?' + new URLSearchParams({ ...(opts.from ? { from: opts.from } : {}), ...(opts.listing ? { listing: opts.listing } : {}) }).toString());
     const say = text => dialog(title, icon('calendar'), '<p class="hint">' + text + '</p>' + dlgEnd());
     if (!r || !r.ok) return say(Hx('SayThatCouldNotBeReadJustNowTryAgain8lfy', "That could not be read just now. Try again."));
-    if (r.loading) return say(Hx('SayYourListingsAreStillBeingReadTryAgainInAMome1byj', "Your listings are still being read. Try again in a moment."));
-    if (r.none || !r.can) return say(esc(r.why || Tx('SayNoConnectionOfYoursCanMakeABookingYet9fot', "No connection of yours can make a booking yet.")) + ' <a class="u" href="' + urlOf('connectors') + '">' + esc(W('PMSImporter')) + '</a>');
+    if (r.loading) return say(Hx('SayYourListingsAreStillBeingReadTryAgainInAMome1byj', "Your {listings} are still being read. Try again in a moment."));
+    if (r.none || !r.can) return say(esc(r.why || Tx('SayNoConnectionOfYoursCanMakeABookingYet9fot', "No {connection} of yours can make a booking yet.")) + ' <a class="u" href="' + urlOf('connectors') + '">' + esc(W('PMSImporter')) + '</a>');
     const src = r.from || null, first = (src && r.listings.find(x => x.h === src.listing)) || r.listings.find(x => x.h === r.start) || r.listings[0];
     pfn.form = r; pfn.seen = null; pfn.found = [];
     pfn.d = { kind: 'guest', listing: first.h, in: '', out: '', adults: src && src.guests ? String(Math.max(1, src.guests)) : '2', children: '0', infants: '0', pets: '0', gmode: src && src.guestOf ? 'same' : 'new', guest: '', guestName: '', gq: '',
@@ -27,35 +27,35 @@
     const radio = (v, label) => '<label><input type="radio" name="gmode" value="' + v + '"' + (d.gmode === v ? ' checked' : '') + '><span>' + label + '</span></label>';
     if (stay && d.gmode === 'new' && !d.first && !d.last && !d.email) d.gmode = 'none';
     if (!stay && d.gmode === 'none') d.gmode = src && src.guestOf ? 'same' : 'new';
-    const guest = '<fieldset class="pmsback pfng"><legend>' + (stay ? Hx('SayWhoStays', "Who stays") : Hx('SayGuest', "Guest")) + '</legend>'
+    const guest = '<fieldset class="pmsback pfng"><legend>' + (stay ? Hx('SayWhoStays', "Who stays") : Hx('SayGuest', "{Guest}")) + '</legend>'
       + menuPairs('NewReservationGuest', {}, { same: [src && src.guestOf ? esc(src.guestOf.name) : ''] }).filter(([k]) => k === 'none' ? stay && d.kind !== 'owner' : k === 'owner' ? stay && d.kind === 'owner' : k === 'same' ? !!(src && src.guestOf) : true).map(([k, name]) => radio(k === 'owner' ? 'none' : k, name)).join('')
-      + (d.gmode === 'find' ? '<div class="pfnfind"><input class="field" type="search" name="gq" value="' + esc(d.gq) + '" placeholder="' + Hx('SayNameEmailOrPhone7e9c', "Name, email or phone") + '" aria-label="' + Hx('SayFindAGuest', "Find a guest") + '" autocomplete="off"><div class="pfnfound" id="pfnfound">' + pfnFound() + '</div></div>' : '')
+      + (d.gmode === 'find' ? '<div class="pfnfind"><input class="field" type="search" name="gq" value="' + esc(d.gq) + '" placeholder="' + Hx('SayNameEmailOrPhone7e9c', "Name, email or phone") + '" aria-label="' + Hx('SayFindAGuest', "Find {a guest}") + '" autocomplete="off"><div class="pfnfound" id="pfnfound">' + pfnFound() + '</div></div>' : '')
       + (d.gmode === 'new' ? '<div class="pfnrow">' + textf('first', Hx('SayFirstName', "First name"), 'text') + textf('last', Hx('SayLastName', "Last name"), 'text') + '</div><div class="pfnrow">' + textf('email', Hx('SayEmail', "Email"), 'email') + textf('phone', Hx('SayPhoneWithItsCountryCode01q2', "Phone, with its country code"), 'tel', ' placeholder="+1 604 555 0100"') + '</div>' : '')
       + '</fieldset>';
-    const body = (src ? '<p class="hint">' + icon('copy') + ' ' + Hx('SayLikeOfItsListingGuestAndPriceAreFilledInChoo7qju', "Like {} of {}: its listing, guest and price are filled in. Choose the nights.", esc(src.code || ''), esc(src.guest || '')) + '</p>' : '')
+    const body = (src ? '<p class="hint">' + icon('copy') + ' ' + Hx('SayLikeOfItsListingGuestAndPriceAreFilledInChoo7qju', "Like {} of {}: its {listing}, {guest} and price are filled in. Choose the nights.", esc(src.code || ''), esc(src.guest || '')) + '</p>' : '')
       + '<div class="pfchips pfnkind" role="group" aria-label="' + esc(W('NewReservationKinds')) + '">' + pfnKinds().map(k => '<button type="button" class="pfchip" data-pfnkind="' + k[0] + '" aria-pressed="' + (d.kind === k[0]) + '">' + k[1] + '</button>').join('') + '</div>'
-      + fl('pfnl', Tx('SayListing', "Listing"), '<select class="field" id="pfnl" name="listing">' + r.listings.map(x => opt(x.h, x.t + (x.parent ? ' · ' + x.parent : '') + (x.genie ? '' : ' (' + Tx('SayGenieOff', "Genie off") + ')'), x.h === l.h)).join('') + '</select>',
+      + fl('pfnl', Tx('SayListing', "{Listing}"), '<select class="field" id="pfnl" name="listing">' + r.listings.map(x => opt(x.h, x.t + (x.parent ? ' · ' + x.parent : '') + (x.genie ? '' : ' (' + Tx('SayGenieOff', "Genie off") + ')'), x.h === l.h)).join('') + '</select>',
         Hx('SayMadeAtThrough6spb', "Made at {} through {}.", esc(conn.app || ''), esc(conn.name)) + (l.max ? ' ' + Hx('SaySleeps5eqb', "Sleeps {}.", esc(l.max)) : ''))
       + '<div class="pfnrow">' + textf('in', Hx('SayArrival', "Arrival"), 'date', ' required') + textf('out', Hx('SayDeparture', "Departure"), 'date', ' required') + '</div>'
       + '<div class="pfnrow four">' + menuPairs('NewReservationGuests').map(([k, name]) => numf(k, name, k === 'adults' ? 1 : 0)).join('') + '</div>'
       + (stay ? (l.owners.length ? fl('pfnw', Tx('SayOwner', "Owner"), '<select class="field" id="pfnw" name="owner">' + (l.owners.length > 1 ? opt('', Tx('SayChooseTheOwner', "Choose the owner"), !d.owner) : '') + l.owners.map(o => opt(o.h, o.name, d.owner === o.h || l.owners.length === 1)).join('') + '</select>', Hx('SayConfirmedAtOnceWithNoPrice0wce', "Confirmed at once, with no price."))
-          : '<p class="hint pfnwarn">' + icon('clock') + ' ' + Hx('SayNamesNoOwnerForThisListingSoAnOwnersStayCann0amt', "{} names no owner for this listing, so an owner's stay cannot be made on it.", esc(conn.app || '')) + '</p>') : '')
+          : '<p class="hint pfnwarn">' + icon('clock') + ' ' + Hx('SayNamesNoOwnerForThisListingSoAnOwnersStayCann0amt', "{} names no owner for this {listing}, so an owner's stay cannot be made on it.", esc(conn.app || '')) + '</p>') : '')
       + guest
-      + (stay ? fl('pfnt', Tx('SayNote', "Note"), '<textarea class="field" id="pfnt" name="note" rows="2" maxlength="2000">' + esc(d.note) + '</textarea>', Hx('SayOptionalKeptOnTheReservation9rr8', "Optional. Kept on the reservation."))
+      + (stay ? fl('pfnt', Tx('SayNote', "{Note}"), '<textarea class="field" id="pfnt" name="note" rows="2" maxlength="2000">' + esc(d.note) + '</textarea>', Hx('SayOptionalKeptOnTheReservation9rr8', "Optional. Kept on the {reservation}."))
         : fl('pfns', Tx('SayState', "State"), '<select class="field" id="pfns" name="status">' + Object.entries(pfnStates()).filter(([k]) => r.statuses.includes(k)).map(([k, t]) => opt(k, t, d.status === k)).join('') + '</select>')
           + '<div class="pfnrow">' + textf('fare', Hx('SayAccommodationFare', "Accommodation fare") + (l.cur ? ' (' + esc(l.cur) + ')' : ''), 'text', ' inputmode="decimal"') + textf('cleaning', Hx('SayCleaningFee', "Cleaning fee") + (l.cur ? ' (' + esc(l.cur) + ')' : ''), 'text', ' inputmode="decimal"') + '</div>'
           + (src && src.fare !== null && src.fare !== undefined ? '<p class="hint">' + Hx('SayTheOriginalWasNightsWithAFareOfClearTheFareT4b1x', "The original was {} nights, with a fare of {}. Clear the fare to have these nights priced anew.", esc(src.nights || ''), esc((src.cur ? src.cur + ' ' : '') + src.fare)) + '</p>' : '')
           + '<p class="hint">' + Hx('SayForTheWholeStayLeftEmptyPricesItItself9bcb', "For the whole stay. Left empty, {} prices it itself.", esc(conn.app || '')) + '</p>'
-          + '<label class="ck"><input type="checkbox" name="cal"' + (d.cal ? ' checked' : '') + '><span>' + Hx('SayMakeItEvenIfTheCalendarShowsTheseNightsAsTak3jkr', "Make it even if the calendar shows these nights as taken") + '</span></label>'
-          + '<label class="ck"><input type="checkbox" name="terms"' + (d.terms ? ' checked' : '') + '><span>' + Hx('SayPassOverTheListingsTermsMinimumNightsAdvance5qgn', "Pass over the listing's terms: minimum nights, advance notice") + '</span></label>')
-      + dlgEnd(Tx('SayReview', "Review"));
-    const dlg = dialog(src ? Tx('SayDuplicateReservation', "Duplicate reservation") : Tx('SayNewReservation', "New reservation"), icon('calendar'), body, { pfnform: '1' });
+          + '<label class="ck"><input type="checkbox" name="cal"' + (d.cal ? ' checked' : '') + '><span>' + Hx('SayMakeItEvenIfTheCalendarShowsTheseNightsAsTak3jkr', "Make it even if the {calendar} shows these nights as taken") + '</span></label>'
+          + '<label class="ck"><input type="checkbox" name="terms"' + (d.terms ? ' checked' : '') + '><span>' + Hx('SayPassOverTheListingsTermsMinimumNightsAdvance5qgn', "Pass over the {listing}'s terms: minimum nights, advance notice") + '</span></label>')
+      + dlgEnd(Tx('SayReview', "{Review}"));
+    const dlg = dialog(src ? Tx('SayDuplicateReservation', "Duplicate {reservation}") : Tx('SayNewReservation', "New {reservation}"), icon('calendar'), body, { pfnform: '1' });
     dlgApp('Reservations');
     if (err) sayIn(dlg.querySelector('form'), err);
   }
   const pfnFound = () => { const d = pfn.d; return (d.guest ? '<span class="fpill on"><b>' + esc(d.guestName) + '</b></span>' : '')
     + pfn.found.filter(x => x.h !== d.guest).slice(0, 8).map(x => '<button type="button" class="pfchip" data-pfnguest="' + esc(x.h) + '" data-name="' + esc(x.name) + '">' + esc(x.name) + (x.sub ? ' <small>' + esc(x.sub) + '</small>' : '') + '</button>').join('')
-    || (d.gq ? '<small class="dim">' + Hx('SayNoGuestByThatName35hk', "No guest by that name.") + '</small>' : ''); };
+    || (d.gq ? '<small class="dim">' + Hx('SayNoGuestByThatName35hk', "No {guest} by that name.") + '</small>' : ''); };
   // what is typed so far, kept while the window is drawn again
   function pfnRead(f) {
     const d = pfn.d, v = n => f.elements[n];
@@ -74,16 +74,16 @@
       nights: '<b>' + esc(pfDay(p.in, true)) + ' → ' + esc(pfDay(p.out, true)) + '</b> · ' + p.nights + ' ' + (p.nights === 1 ? Hx('SayNight3xk3', "night") : Hx('SayNights22n6', "nights")),
       who: who,
       owner: p.owner ? esc(p.owner.name) : '',
-      guest: p.guest ? esc(p.guest.name) + ' · ' + (p.guest.existing ? Hx('SayAlreadyAGuestThere2aam', "already a guest there") : Hx('SayANewGuestIsMadeThere737l', "a new guest is made there")) : p.kind === 'owner' ? Hx('SayTheOwner', "The owner") : '',
+      guest: p.guest ? esc(p.guest.name) + ' · ' + (p.guest.existing ? Hx('SayAlreadyAGuestThere2aam', "already {a guest} there") : Hx('SayANewGuestIsMadeThere737l', "a new {guest} is made there")) : p.kind === 'owner' ? Hx('SayTheOwner', "The owner") : '',
       state: esc(pfnStates()[p.status] || p.status || ''),
       price: p.kind === 'guest' ? p.fare === null && p.cleaning === null ? Hx('SayPricedByItself4j1c', "Priced by {} itself", esc(p.connection.app)) : [p.fare !== null ? Hx('SayFare5l2p', "fare {}", money(p.fare)) : '', p.cleaning !== null ? Hx('SayCleaning6h70', "cleaning {}", money(p.cleaning)) : ''].filter(Boolean).join(', ') : '',
-      skip: [p.skip && p.skip.calendar ? Hx('SayTheCalendar8tn1', "the calendar") : '', p.skip && p.skip.terms ? Hx('SayTheListingsTerms34w3', "the listing's terms") : ''].filter(Boolean).join(', '),
+      skip: [p.skip && p.skip.calendar ? Hx('SayTheCalendar8tn1', "the {calendar}") : '', p.skip && p.skip.terms ? Hx('SayTheListingsTerms34w3', "the {listing}'s terms") : ''].filter(Boolean).join(', '),
       note: p.note ? esc(p.note) : '',
       through: esc(p.connection.name) + ' · ' + esc(p.connection.app) };
     const body = '<table class="pfnsee">' + menuPairs('NewReservationReview', line).map(l => row(l[1], l[2])).join('') + '</table>'
       + (p.clashes.length ? '<div class="pfnclash"><b>' + Hx('SayAlreadyOnTheseNights', "Already on these nights") + '</b>' + p.clashes.map(c => '<span>' + esc([c.guest || c.code, pfDay(c.in, true) + ' → ' + pfDay(c.out, true), c.status, c.listing].filter(Boolean).join(' · ')) + '</span>').join('') + '</div>' : '')
       + p.warnings.map(w => '<p class="hint pfnwarn">' + icon('clock') + ' ' + esc(w) + '</p>').join('')
-      + '<p class="hint">' + Hx('SayThisMakesARealReservationAtItsCalendarIsTake2wyh', "This makes a real reservation at {}: its calendar is taken up on every channel, and whatever {} does by itself for a new reservation happens, messages to the guest included.", esc(p.connection.app), esc(p.connection.app)) + '</p>'
+      + '<p class="hint">' + Hx('SayThisMakesARealReservationAtItsCalendarIsTake2wyh', "This makes a real {reservation} at {}: its {calendar} is taken up on every {channel}, and whatever {} does by itself for a new {reservation} happens, {messages} to the {guest} included.", esc(p.connection.app), esc(p.connection.app)) + '</p>'
       + '<p class="err" role="alert" hidden></p><div class="dlgbtns"><button type="button" class="btn line" data-pfnback>' + esc(W('Back')) + '</button><button type="submit" class="btn">' + Hx('SayMakeItAt9v0l', "Make it at {}", esc(p.connection.app)) + '</button></div>';
     dialog(Tx('SayReviewBeforeItIsMade', "Review before it is made"), icon('calendar'), body, { pfnmake: '1' });
     dlgApp('Reservations');
@@ -118,7 +118,7 @@
     if (!making) pfnRead(f);
     const d = pfn.d;
     if (!making && (!d.in || !d.out)) return sayIn(f, Tx('SayChooseTheDayOfArrivalAndTheDayOfDeparture', "Choose the day of arrival and the day of departure"));
-    if (!making && d.gmode === 'find' && !d.guest) return sayIn(f, Tx('SayFindTheGuestAndChooseThemOrEnterANewGuest9zur', "Find the guest and choose them, or enter a new guest"));
+    if (!making && d.gmode === 'find' && !d.guest) return sayIn(f, Tx('SayFindTheGuestAndChooseThemOrEnterANewGuest9zur', "Find the {guest} and choose them, or enter a new {guest}"));
     const was = go.textContent; go.disabled = true; go.textContent = making ? Tx('SayMakingIt9j0l', "Making it…") : Tx('SayChecking33iq', "Checking…"); sayIn(f, '');
     let r = null; try { r = await post('/api/reservations/new', pfnBody(d, making)); } catch (err) { r = null; }
     if (!r || !r.ok) { go.disabled = false; go.textContent = was; return sayIn(f, (r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }

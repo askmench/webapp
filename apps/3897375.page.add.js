@@ -18,12 +18,12 @@
     // the space is asked for until the task names one: then the question has been answered, and it goes
     const html = (named ? '' : here ? '<span class="taddin" title="' + esc(W('workspace')) + '">' + wsIcon(here) + '<span>' + esc(here.name) + '</span></span>'
         : list.length ? '<select class="field taddws" data-taddws aria-label="' + esc(W('workspace')) + '"><option value="">' + esc(W('workspace')) + '</option>' + list.map(w => '<option value="' + esc(w.handle) + '">' + '\u00a0\u00a0'.repeat(wsDeep(w, list)) + esc(w.name) + '</option>').join('') + '</select>' : '')
-      + (text.trim() || tk.add.priv || folk.length ? '<span class="taddppl" role="group" aria-label="' + Hx('SayWhoTheTaskIsGivenTo', "Who the task is given to") + '">'
+      + (text.trim() || tk.add.priv || folk.length ? '<span class="taddppl" role="group" aria-label="' + Hx('SayWhoTheTaskIsGivenTo', "Who the {task} is given to") + '">'
         + '<button type="button" class="tchip tme" data-taddme aria-pressed="' + meOn + '" title="' + (meOn ? Hx('SayGivenToYouPressToLeaveItForWhoeverTakesIt8j3b', "Given to you. Press to leave it for whoever takes it") : Hx('SayGivenToNobodyYetPressToGiveItToYourself26ps', "Given to nobody yet. Press to give it to yourself")) + '">' + avatar(ME, 'xs') + '<span>' + Hx('SayMe', "Me") + '</span></button>'
-        + folk.map(u => '<button type="button" class="tchip" data-taddwho="' + esc(u.handle) + '" title="' + Hx('SayGiveTheTaskTo9jby', "Give the task to @{}", esc(u.handle)) + '">' + avatar(u, 'xs') + '<span>' + esc((u.name || u.handle).split(' ')[0]) + '</span></button>').join('') + '</span>' : '')
+        + folk.map(u => '<button type="button" class="tchip" data-taddwho="' + esc(u.handle) + '" title="' + Hx('SayGiveTheTaskTo9jby', "Give the {task} to @{}", esc(u.handle)) + '">' + avatar(u, 'xs') + '<span>' + esc((u.name || u.handle).split(' ')[0]) + '</span></button>').join('') + '</span>' : '')
       // when it is due, whether it is private, and the button that adds it come with the first words: an empty box asks for nothing
       + (text.trim() || tk.add.priv ? '<span class="taddend"><button type="button" class="tcell f-due tadddue' + (due ? '' : ' none') + '" data-tfield="due" data-task="" aria-haspopup="dialog" aria-label="' + esc(W('DueDate')) + '" title="' + esc(W('DueDate')) + '">' + pic('DueDate', 'calendar') + '<span>' + esc(due ? dueLabel(due) : W('DueDate')) + '</span></button>'
-        + privBtn('data-tpriv', tk.add.priv) + '<button class="btn small" title="' + Hx('SayAddTheTaskCtrlOrAndEnter8dpb', "Add the task (Ctrl or ⌘ and Enter)") + '">' + Hx('SayAdd', "Add") + '</button></span>' : '');
+        + privBtn('data-tpriv', tk.add.priv) + '<button class="btn small" title="' + Hx('SayAddTheTaskCtrlOrAndEnter8dpb', "Add the {task} (Ctrl or ⌘ and Enter)") + '">' + Hx('SayAdd', "Add") + '</button></span>' : '');
     if (force || html !== tk.add.row) {
       row.innerHTML = html; tk.add.row = html;
       if (tk.pop && !tk.pop.tag) { const b = row.querySelector('[data-tfield]'); if (b) { tk.pop.btn = b; b.setAttribute('aria-expanded', 'true'); } }
@@ -70,14 +70,14 @@
     const q = t.q.toLowerCase(), ws = addWs(ta.value) || wsHere(), mine = ++tsg.seq, hit = (name, title) => !q || name.toLowerCase().startsWith(q) || String(title || '').toLowerCase().includes(q);
     const near = t.sign === '@'
       ? (ws ? ws.members || [] : []).filter(u => u.handle !== ME.handle && hit(u.handle, u.name)).map(u => ({ sign: '@', name: u.handle, title: u.name, cover: u.cover, note: ws.name }))
-      : (tk.data ? tk.data.tasks : []).filter(x => !taskClosed(x) && hit(x.hashtag, x.title)).slice(0, 6).map(x => ({ sign: '#', name: x.hashtag, title: x.title, task: true, note: Tx('SayATaskOfYours4bbj', "a task of yours") }));
-    if (!t.q) return taskSugShow(near.slice(0, 8), near.length ? '' : t.sign === '@' ? Tx('SayTypeANameToFindAnyoneOn0m8i', "Type a name to find anyone on {}.", esc(SITE.name)) : Tx('SayTypeToFindANoteOrATaskItBecomesAStepOfThisOn34n4', "Type to find a note or a task: it becomes a step of this one. A hashtag nobody has yet starts a new task."));
+      : (tk.data ? tk.data.tasks : []).filter(x => !taskClosed(x) && hit(x.hashtag, x.title)).slice(0, 6).map(x => ({ sign: '#', name: x.hashtag, title: x.title, task: true, note: Tx('SayATaskOfYours4bbj', "{a task} of yours") }));
+    if (!t.q) return taskSugShow(near.slice(0, 8), near.length ? '' : t.sign === '@' ? Tx('SayTypeANameToFindAnyoneOn0m8i', "Type a name to find anyone on {}.", esc(SITE.name)) : Tx('SayTypeToFindANoteOrATaskItBecomesAStepOfThisOn34n4', "Type to find {a note} or {a task}: it becomes a step of this one. {A hashtag} nobody has yet starts a new {task}."));
     let items = []; try { items = await get('/api/suggest?sign=' + encodeURIComponent(t.sign) + '&q=' + encodeURIComponent(t.q)) || []; } catch (e) { /* what is close by, this time */ }
     const now = $('tadd') && trigger($('tadd'));
     if (mine !== tsg.seq || !now || now.q !== t.q || now.sign !== t.sign) return;      // a newer keystroke has taken over
     const seen = new Set(near.map(i => i.name.toLowerCase())), all = [...near, ...items.filter(i => !seen.has(i.name.toLowerCase()))].slice(0, 8);
     const free = t.sign === '#' && /^[A-Za-z0-9]+$/.test(t.q) && /[A-Za-z]/.test(t.q) && !all.some(i => i.name.toLowerCase() === q);
-    taskSugShow(all, free ? Hx('SayIsFreeAddingTheTaskStartsItAsAStepATaskOfIts2b41', "{} is free. Adding the task starts it as a step: a task of its own.", '<b>#' + esc(t.q) + '</b>') : all.length ? '' : t.sign === '@' ? Tx('SayNobodyByThatNameItWillStayAsPlainText2z89', "Nobody by that name. It will stay as plain text.") : Tx('SayNoNoteByThatName7u72', "No note by that name."));
+    taskSugShow(all, free ? Hx('SayIsFreeAddingTheTaskStartsItAsAStepATaskOfIts2b41', "{} is free. Adding the {task} starts it as a step: {a task} of its own.", '<b>#' + esc(t.q) + '</b>') : all.length ? '' : t.sign === '@' ? Tx('SayNobodyByThatNameItWillStayAsPlainText2z89', "Nobody by that name. It will stay as plain text.") : Tx('SayNoNoteByThatName7u72', "No {note} by that name."));
   }
   const taskSugSoon = ta => { clearTimeout(tsg.timer); tsg.timer = setTimeout(() => taskSug(ta), 110); };
   function taskSugPick(k) {
@@ -128,7 +128,7 @@
       box.querySelectorAll('button').forEach(b => { b.disabled = true; });
       const r = await post('/api/step', { root: tag, post: tag, picks }).catch(() => null);
       if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatChoiceWasNotKeptTryAgain4vza', "That choice was not kept. Try again")); box.querySelectorAll('button').forEach(b => { b.disabled = false; }); return; }
-      toast(r.decided ? (r.decided.decision === 'approved' ? Tx('SayApprovedTheConnectorForIsToBeBuilt9voq', "Approved: the connector for {} is to be built", r.decided.app) : Tx('SayDeclinedTheRequestForIsClosed8lvn', "Declined: the request for {} is closed", r.decided.app)) : Tx('SayYourChoiceIsKept', "Your choice is kept"));
+      toast(r.decided ? (r.decided.decision === 'approved' ? Tx('SayApprovedTheConnectorForIsToBeBuilt9voq', "Approved: the {connector} for {} is to be built", r.decided.app) : Tx('SayDeclinedTheRequestForIsClosed8lvn', "Declined: the request for {} is closed", r.decided.app)) : Tx('SayYourChoiceIsKept', "Your choice is kept"));
       return taskOpen(tag);
     }
     const st = e.target.closest('[data-tstate]'), item = e.target.closest('.tsmenu [data-tset]');
@@ -166,7 +166,7 @@
     const trm = e.target.closest('[data-ttimerm]');
     if (trm) {
       e.preventDefault();
-      if (!(await sure(Tx('SayRemoveThisEntry4ggw', "Remove this entry?"), Tx('SayRemove', "Remove"), Tx('SayItsTimeIsTakenOffTheTaskTheLedgerKeepsTheRec9m0o', "Its time is taken off the task. The ledger keeps the record that it was there.")))) return;
+      if (!(await sure(Tx('SayRemoveThisEntry4ggw', "Remove this entry?"), Tx('SayRemove', "Remove"), Tx('SayItsTimeIsTakenOffTheTaskTheLedgerKeepsTheRec9m0o', "Its time is taken off the {task}. The {ledger} keeps the record that it was there.")))) return;
       const r = await post('/api/tasks/time', { remove: trm.dataset.ttimerm, confirm: true }).catch(() => null);
       if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
       return taskAfter();
@@ -183,7 +183,7 @@
       // given to its writer: the server writes it under its words (=@, never as the admin of their own note)
       const r = await post('/api/tasks', { text, mine: taskAddMine(text) && !givesMe(text) || undefined, space: here ? here.handle : '', private: tk.add.priv }).catch(() => null);
       delete f.dataset.busy;
-      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourTaskIsStillHereT2646', "That did not reach the server. Your task is still here: try again"); return; }
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourTaskIsStillHereT2646', "That did not reach the server. Your {task} is still here: try again"); return; }
       const title = (text.split('\n').find(l => l.trim()) || '').trim();
       tk.add = { text: '', priv: false, row: '', me: null }; tk.focusAdd = true; await render();
       toast(Tx('SayAdded', "Added"), taskHref(r.hashtag), title.length > 40 ? title.slice(0, 40) + '…' : title);

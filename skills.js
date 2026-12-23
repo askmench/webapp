@@ -99,10 +99,10 @@ function wrong(spec, words) {
   const known = new Set([...spec.needs, ...spec.may, ...Object.keys(spec.lists).map(n => n.split('.').pop()), ...[...Object.values(spec.lists), ...Object.values(spec.lines)].flat().map(v => v.replace(/\?$/, ''))]);
   for (const n of c.names) if (!known.has(n)) return Sx('SayIsNothingMenchFillsInHere6mut', "{} is nothing Mench fills in here", '{{' + n + '}}');
   const lists = new Map(Object.entries(spec.lists).map(([n, of]) => [n.split('.').pop(), of]));      // a list inside another is declared as actions.takes
-  for (const n of c.lists) if (!lists.has(n)) return Sx('SayIsNoListOfThisSkill4ytw', "{} is no list of this skill", '{{each ' + n + '}}');
+  for (const n of c.lists) if (!lists.has(n)) return Sx('SayIsNoListOfThisSkill4ytw', "{} is no list of this {skill}", '{{each ' + n + '}}');
   for (const n of spec.needs) if (!c.names.has(n)) return Sx('SayItHasToKeep6lys', "it has to keep {}", '{{' + n + '}}');
   for (const [n, of] of lists) if (!c.lists.has(n)) return Sx('SayItHasToKeep6lys', "it has to keep {}", '{{each ' + n + '}}'); else for (const v of of) if (!v.endsWith('?') && !c.names.has(v)) return Sx('SayItHasToKeep6lys', "it has to keep {}", '{{' + v + '}}');
-  for (const h of spec.holds) if (!t.includes(h)) return Sx('SayItHasToKeepWhichTheReplyIsReadBy114g', "it has to keep {}, which the reply is read by", h);
+  for (const h of spec.holds) if (!t.includes(h)) return Sx('SayItHasToKeepWhichTheReplyIsReadBy114g', "it has to keep {}, which the {reply} is read by", h);
   if (spec.both && !/^-{3,}[ \t]*$/m.test(t)) return Sx('SayItHasToKeepTheLineOfThreeDashesBetweenWhatIs9tc1', "it has to keep the line of three dashes between what is told and what is shown");
   const said = Object.keys(spec.lines).length ? sayings(t) : null;
   if (said) for (const [n, of] of Object.entries(spec.lines)) { const l = said.get(n); if (!l) return Sx('SayItHasToKeepTheLineThatBeginsWith42kd', "it has to keep the line that begins with \"{}:\"", n); for (const v of of) if (!v.endsWith('?') && !compile(l.words).names.has(v)) return Sx('SayTheLineHasToKeep06g6', "the line \"{}\" has to keep {}", n, '{{' + v + '}}'); }
@@ -229,7 +229,7 @@ const needed = id => [...ids].some(([k, i]) => i === N(id) && declared.has(k));
 function refusal(id, parsed) {
   const key = [...ids].find(([, i]) => i === N(id)); if (!key || !declared.has(key[0])) return '';
   const wires = new Set(parsed.lines.filter(l => l.structural).map(l => l.raw)), why = wrong(declared.get(key[0]), clean(saysOf(parsed.lines.map(l => l.raw), l => wires.has(l))));
-  return why ? Sx('SayTheSiteWorksByThisSkillSoThisChangeWasNotTak63cr', "The site works by this skill, so this change was not taken: {}", why) : '';
+  return why ? Sx('SayTheSiteWorksByThisSkillSoThisChangeWasNotTak63cr', "The site works by this {skill}, so this change was not taken: {}", why) : '';
 }
 const health = () => ({ at: state.at, of: declared.size, held: held.size, missing: [...declared].filter(([k]) => !held.has(k)).map(([, s]) => s.key), troubles: [...state.troubles].map(([k, why]) => ({ skill: declared.get(k).key, why })) });
 
@@ -276,7 +276,9 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
  *  wrote, or somebody changed since, stands. @param {{ pool: any, q: Mench.Query, pub: any, site: { id: number }, changes: { note: string, was: string, now: string }[], log?: (line: string) => void }} at */
 async function sayAnew({ pool, q, pub, site, changes, log = () => {} }) {
   let said = 0;
-  for (const c of changes) {
+  for (const { note, ...says } of changes) {
+    // (a note keeps a source it names by its number, so that is how one is looked for, and written)
+    const at = await born.idsOf(q, [...(says.was + says.now).matchAll(/@([A-Za-z0-9]+)/g)].map(m => m[1])), byNumber = t => t.replace(/@([A-Za-z0-9]+)/g, (all, h) => at[h.toLowerCase()] ? '@' + at[h.toLowerCase()] : all), c = { note, was: byNumber(says.was), now: byNumber(says.now) };
     const id = (await born.notesOf(q, [c.note])).get(c.note.toLowerCase()), [p] = id ? await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]) : [];
     if (!p || N(p.creator) !== N(site.id) || !String(p.body).includes(c.was) || (c.now.includes(c.was) && String(p.body).includes(c.now))) continue;      // (what is added to a sentence keeps it: said once, and not at every start)
     await pub.publish(pool, q, { site, me: { id: site.id, admin: true }, text: String(p.body).split(c.was).join(c.now), edit: N(p.id), language: 'en', trusted: true }).then(() => { said++; }, e => log('#' + c.note + ' was not said anew: ' + String(e && e.message).slice(0, 160)));

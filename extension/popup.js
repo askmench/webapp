@@ -26,14 +26,14 @@ const row = (r, fillable) => '<li class="row" data-id="' + esc(r.id) + '"><span 
   + (r.password ? '<button class="iconbtn" data-pass title="' + Hx('SayCopyPassword', "Copy password") + '" aria-label="' + Hx('SayCopyPassword', "Copy password") + '">' + icon('key') + '</button>' : '') + '</span></li>';
 
 // A newer version on offer: one line at the top that leads to the app's page, where it is downloaded
-const updateLine = () => state.update ? '<a class="update" href="#" id="update"><span>' + Hx('SayMenchForChromeIsReadyYouHave7u6q', "Mench for Chrome {} is ready. You have {}.", esc(state.update), esc(state.version)) + '</span><b>' + Hx('SayGetIt', "Get it") + '</b></a>' : '';
+const updateLine = () => state.update ? '<a class="update" href="#" id="update"><span>' + Hx('SayMenchForChromeIsReadyYouHave7u6q', "{Mench for Chrome} {} is ready. You have {}.", esc(state.update), esc(state.version)) + '</span><b>' + Hx('SayGetIt', "Get it") + '</b></a>' : '';
 function wireUpdate() { const u = $('update'); if (u) u.onclick = e => { e.preventDefault(); chrome.tabs.create({ url: state.server + '/chromeextension' }); window.close(); }; }
 
 function drawSignedOut() {
   $('who').innerHTML = '';
   const host = (() => { try { return new URL(state.server).host; } catch (e) { return state.server; } })();
-  main.innerHTML = updateLine() + '<div class="hero"><img class="logo" src="icons/icon.svg" alt=""><h1>' + Hx('SayMenchForChrome1sht', "Mench for Chrome") + '</h1>'
-    + '<p>' + Hx('SayYourMenchCredentialsWhereYouSignInSavedAndUp2tl3', "Your Mench credentials where you sign in, saved and updated when you say so. Snap any page to see what Mench holds that it speaks of.") + '</p>'
+  main.innerHTML = updateLine() + '<div class="hero"><img class="logo" src="icons/icon.svg" alt=""><h1>' + Hx('SayMenchForChrome1sht', "{Mench for Chrome}") + '</h1>'
+    + '<p>' + Hx('SayYourMenchCredentialsWhereYouSignInSavedAndUp2tl3', "Your Mench {credentials} where you sign in, saved and updated when you say so. Snap any page to see what Mench holds that it speaks of.") + '</p>'
     + '<button class="btn wide" id="connect">' + Hx('SayConnectToMench7nc1', "Connect to Mench") + '</button>'
     + '<div class="srv"><span>' + Hx('SayServer0rja', "Server: {}", esc(host)) + '</span>·<button id="srvopen">' + Hx('SayChange', "Change") + '</button></div></div>'
     + '<form class="srvform" id="srvform"><input class="field" id="srv" placeholder="https://mench.com" value="' + esc(state.server) + '" spellcheck="false"><button class="btn small">' + Hx('SayUseThisServer', "Use this server") + '</button></form>';
@@ -51,12 +51,12 @@ function draw() {
   const rows = state.rows, mine = here ? rows.map(r => ({ ...r, f: fit(r, here) })).filter(r => r.f).sort((a, b) => b.f - a.f) : [];
   const w = words.trim().toLowerCase().split(/\s+/).filter(Boolean), found = w.length ? rows.filter(r => w.every(x => (r.title + ' ' + r.url + ' ' + r.username).toLowerCase().includes(x))) : rows;
   let html = updateLine();
-  html += here ? '<div class="snapcard">' + (/^https:\/\//.test(tab.favIconUrl || '') ? '<img class="fav" src="' + esc(tab.favIconUrl) + '" alt="">' : '<span class="av letter" style="width:20px;height:20px">' + esc(at.host.slice(0, 1).toUpperCase()) + '</span>') + '<span class="w"><b>' + esc(tab.title || at.host) + '</b><small class="dim">' + esc(at.host) + '</small></span><button class="btn small line" id="keep" title="' + Hx('SaySaveThisPageOrWhatIsSelectedOnItToMyContextO9b0f', "Save this page, or what is selected on it, to my context on Mench") + '">' + Hx('SaySave', "Save") + '</button><button class="btn small" id="snap">' + icon('camera') + Hx('SaySnap', "Snap") + '</button></div>'
+  html += here ? '<div class="snapcard">' + (/^https:\/\//.test(tab.favIconUrl || '') ? '<img class="fav" src="' + esc(tab.favIconUrl) + '" alt="">' : '<span class="av letter" style="width:20px;height:20px">' + esc(at.host.slice(0, 1).toUpperCase()) + '</span>') + '<span class="w"><b>' + esc(tab.title || at.host) + '</b><small class="dim">' + esc(at.host) + '</small></span><button class="btn small line" id="keep" title="' + Hx('SaySaveThisPageOrWhatIsSelectedOnItToMyContextO9b0f', "Save this page, or what is selected on it, to my {context} on Mench") + '">' + Hx('SaySave', "Save") + '</button><button class="btn small" id="snap">' + icon('camera') + Hx('SaySnap', "Snap") + '</button></div>'
     : '<p class="note">' + Hx('SayOpenAWebPageToSnapItToMench7eeh', "Open a web page to snap it to Mench.") + '</p>';
   if (!state.open) html += '<p class="note">' + esc(state.why || Tx('SayYourVaultDidNotOpen8jl6', "Your vault did not open.")) + '</p>';
   else {
     html += '<div class="find">' + icon('search') + '<input class="field" id="q" type="search" placeholder="' + (rows.length === 1 ? Hx('SaySearchYour1Password2bxt', "Search your 1 password") : Hx('SaySearchYourPasswords6nmu', "Search your {} passwords", rows.length)) + '" value="' + esc(words) + '" autocomplete="off"></div>';
-    if (!w.length && here) html += '<h2 class="sec"><span>' + esc(at.host) + '</span></h2>' + (mine.length ? '<ul class="list">' + mine.map(r => row(r, true)).join('') + '</ul>' : '<p class="more">' + Hx('SayNothingSavedForThisSiteYetSignInAndMenchForC11eg', "Nothing saved for this site yet. Sign in and Mench for Chrome asks to save it.") + '</p>');
+    if (!w.length && here) html += '<h2 class="sec"><span>' + esc(at.host) + '</span></h2>' + (mine.length ? '<ul class="list">' + mine.map(r => row(r, true)).join('') + '</ul>' : '<p class="more">' + Hx('SayNothingSavedForThisSiteYetSignInAndMenchForC11eg', "Nothing saved for this site yet. Sign in and {Mench for Chrome} asks to save it.") + '</p>');
     html += '<h2 class="sec"><span>' + (w.length ? Hx('SayFound1vw0', "{} found", found.length) : Hx('SayAllPasswords', "All passwords")) + '</span><button class="iconbtn" id="add" title="' + Hx('SayAddAPassword', "Add a password") + '" aria-label="' + Hx('SayAddAPassword', "Add a password") + '">' + icon('plus') + '</button></h2>';
     if (adding) html += '<form class="addform" id="addform"><label>' + Hx('SaySite', "Site") + '<input class="field" name="url" value="' + esc(at ? 'https://' + at.host : '') + '" placeholder="https://example.com" required></label>'
       + '<label>' + Hx('SayUserName', "User name") + '<input class="field" name="username" autocomplete="off" spellcheck="false"></label>'
@@ -93,7 +93,7 @@ function draw() {
 async function load(fresh = false) {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   state = await ask({ type: 'state', fresh });
-  if (!state || state.ok === false) { main.innerHTML = '<p class="pad err">' + esc((state && state.error) || Tx('SayMenchForChromeCouldNotStart3npi', "Mench for Chrome could not start.")) + '</p>'; return; }
+  if (!state || state.ok === false) { main.innerHTML = '<p class="pad err">' + esc((state && state.error) || Tx('SayMenchForChromeCouldNotStart3npi', "{Mench for Chrome} could not start.")) + '</p>'; return; }
   draw();
 }
 $('home').onclick = e => { e.preventDefault(); chrome.tabs.create({ url: state ? state.server : 'https://mench.com' }); window.close(); };

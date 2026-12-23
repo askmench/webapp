@@ -23,7 +23,7 @@
     return '<div class="pfchips" role="group" aria-label="' + Hx('SayKindOfPerson', "Kind of person") + '">' + chip('', Hx('SayEveryone', "Everyone"), all) + inOrder('People', s.kinds, k => k.kind).map(k => chip(k.kind, pic(k.kind, PF_KIND[k.kind] || 'user') + esc(pfKindName(k.kind)), k.n)).join('') + '</div>'
       + '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
       + pfPill('data-pfpsel="genie"', esc(menuSay('PeopleFilters', 'genie')), menuPairs('PeopleGenieStatus', { on: s.gn.on, off: s.gn.off }), s.genie)
-      + (s.sources.length > 1 || s.source ? pfPill('data-pfpsel="source"', esc(menuSay('PeopleFilters', 'source')), [['', Hx('SayEveryConnection', "Every connection")], ...s.sources.map(c => [c.handle, esc(c.name), c.n])], s.source) : '')
+      + (s.sources.length > 1 || s.source ? pfPill('data-pfpsel="source"', esc(menuSay('PeopleFilters', 'source')), [['', Hx('SayEveryConnection', "Every {connection}")], ...s.sources.map(c => [c.handle, esc(c.name), c.n])], s.source) : '')
       + (s.genie || s.source ? '<button type="button" class="pfchip clear" data-pfpclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
   }
   const pfFace = (name, pic) => pic ? '<img class="pfface" src="' + esc(pic) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="pfface" aria-hidden="true">' + esc((String(name || '?').trim()[0] || '?').toUpperCase()) + '</span>';
@@ -33,14 +33,14 @@
     const says = PFP_GENIE();
     const bulk = s.can && (s.bulk.on || s.bulk.off) ? '<span class="pfpbulk">' + '<button type="button" class="btn small" data-pfpbulk="on"' + (s.bulk.on ? '' : ' disabled') + '>' + pic('GenieUserActivated', 'user-check') + '<span>' + Hx('SayTurnGenieOnFor48ly', "Turn Genie on for {}", n(s.bulk.on)) + '</span></button>'
       + '<button type="button" class="btn small line" data-pfpbulk="off"' + (s.bulk.off ? '' : ' disabled') + '><span>' + Hx('SayTurnGenieOffFor60v7', "Turn Genie off for {}", n(s.bulk.off)) + '</span></button></span>' : '';
-    const ties = x => [x.n ? Tx('SayBookings1nhn', "{} bookings", n(x.n)) : '', x.ls ? (x.ls === 1 ? Tx('Say1Listing25u1', "1 listing") : Tx('SayListings8f6b', "{} listings", n(x.ls))) : ''].filter(Boolean).join(' · ');
+    const ties = x => [x.n ? Tx('SayBookings1nhn', "{} bookings", n(x.n)) : '', x.ls ? (x.ls === 1 ? Tx('Say1Listing25u1', "1 {listing}") : Tx('SayListings8f6b', "{} {listings}", n(x.ls))) : ''].filter(Boolean).join(' · ');
     const row = x => { const t = ties(x);
       return '<li class="pfpl' + (x.g === 'on' || x.g === 'auto' ? ' on' : '') + '"><button type="button" class="pfp" data-pfperson="' + esc(x.h) + '">' + pfFace(x.name, x.pic)
         + '<span class="pfm"><b>' + esc(x.name || Tx('SayNoName', "No name")) + '</b><small>' + esc(x.sub || x.where || '') + '</small>'
         + (t || x.tags.length ? '<small class="pfties">' + esc(t) + x.tags.map(g => '<span class="pftag">' + esc(g) + '</span>').join('') + '</small>' : '') + '</span>'
         + '<span class="pfkind">' + pic(x.k, PF_KIND[x.k] || 'user') + esc(pfKindName(x.k)) + '</span>' + (x.n ? '<span class="pfnum" title="' + Hx('SayBookings', "Bookings") + '">' + icon('calendar') + n(x.n) + '</span>' : '') + '</button>'
         + (x.g === 'on' || x.g === 'off' ? (s.can ? '<button type="button" class="pfsw" role="switch" aria-checked="' + (x.g === 'on') + '" data-pfpgenie="' + esc(x.h) + '" title="' + esc(says[x.g]) + '" aria-label="' + esc(Tx('SayGenieFor2pwj', "Genie for {}", x.name || x.h) + ': ' + says[x.g]) + '"><i></i><span>' + Hx('SayGenie', "Genie") + '</span></button>' : '<span class="pfgen">' + esc(says[x.g]) + '</span>')
-          : x.g === 'auto' ? '<span class="pfgen on" title="' + esc(says.auto) + '">' + icon('check') + Hx('SayGuest', "Guest") + '</span>' : '<span class="pfgen"></span>') + '</li>'; };
+          : x.g === 'auto' ? '<span class="pfgen on" title="' + esc(says.auto) + '">' + icon('check') + Hx('SayGuest', "{Guest}") + '</span>' : '<span class="pfgen"></span>') + '</li>'; };
     return '<div class="pfbulk"><span>' + Hx('SayPeople4zq0', "{} people", '<b>' + n(s.total) + '</b>') + '</span>' + bulk + '</div><ul class="pfps">' + s.rows.map(row).join('') + '</ul>'
       + (s.more ? '<p class="pfmore"><button type="button" class="btn small line" data-pfpmore>' + Hx('SayShowMore', "Show more") + '</button></p>' : '');
   }
@@ -74,14 +74,14 @@
     dialog(p.name || Tx('SayNoName', "No name"), '', pfX() + '<div class="pfwho">' + pfFace(p.name, p.pic) + '<div><span class="pfkind">' + pic(p.k, PF_KIND[p.k] || 'user') + esc(pfKindName(p.k)) + '</span><small class="dim">' + esc(p.src.join(', ')) + '</small></div></div>'
       + '<p class="pfbtns">' + pfEditBtn(p.h) + '</p>'
       // the parts are the ledger's (@PersonSections, menus.js), in the order of its followers; what the person's profile holds stands after the listings
-      + menuCells('PersonSections', { genie: p.g ? sec(esc(menuSay('PersonSections', 'genie')), p.g === 'auto' ? '<p class="hint">' + Hx('SayOnAsAGuestEveryGuestOfAGenieListingIsEnrolle715o', "On, as a guest: every guest of a Genie listing is enrolled.") + '</p>'
+      + menuCells('PersonSections', { genie: p.g ? sec(esc(menuSay('PersonSections', 'genie')), p.g === 'auto' ? '<p class="hint">' + Hx('SayOnAsAGuestEveryGuestOfAGenieListingIsEnrolle715o', "On, as {a guest}: every {guest} of a Genie {listing} is enrolled.") + '</p>'
         : '<p class="pfgline"><button type="button" class="pfsw" role="switch" aria-checked="' + (p.g === 'on') + '" data-pfpgenie="' + esc(p.h) + '" data-in="1"><i></i><span>' + (p.g === 'on' ? Hx('SayOnGenie2rd9', "On Genie") : Hx('SayNotOnGenie31xk', "Not on Genie")) + '</span></button>'
           + (p.g === 'on' && p.gby ? '<small class="dim">' + Hx('SayTurnedOnBy7tcx', "Turned on by @{}", esc(p.gby.handle)) + (p.gat ? ' · ' + esc(ago(p.gat)) : '') + '</small>' : '') + '</p>') : '',
         listings: (r.listings && r.listings.length ? sec(esc(menuSay('PersonSections', 'listings')), '<ul class="pftk">' + r.listings.map(x => '<li><a href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a><small class="dim">' + esc([x.how === 'owns' ? Tx('SayOwnsIt', "Owns it") : Tx('SayStayedThere', "Stayed there"), x.where].filter(Boolean).join(' · ')) + '</small></li>').join('') + '</ul>'
         + (r.tags && r.tags.length ? '<p class="pftags">' + r.tags.map(g => '<span class="pftag">' + esc(g) + '</span>').join('') + '</p>' : '')) : '') + pfFields(r.fields),
         bookings: p.k === 'Guests' || r.stays.length || !r.staysReady ? sec(esc(menuSay('PersonSections', 'bookings')), !r.staysReady ? '<p class="hint">' + Hx('SayTheBookingsAreStillBeingOpenedOpenThisPerson1jsr', "The bookings are still being opened. Open this person again in a moment.") + '</p>' : r.stays.length ? '<ul class="pfrs mini">' + r.stays.map(b => pfResRow(b, true)).join('') + '</ul>' : '<p class="hint">' + Hx('SayNoBookings2tr9', "No bookings.") + '</p>') : '',
         tasks: tasks.length || p.k === 'TeamUsers' || p.k === 'Vendors' ? sec(esc(menuSay('PersonSections', 'tasks')), tasks.length ? '<ul class="pftk">' + tasks.map(t => '<li><a href="' + esc(urlOf('tasks') + '?task=' + encodeURIComponent(t.hashtag)) + '">' + esc(t.title || '#' + t.hashtag) + '</a><small class="dim">' + esc([W(t.state), t.due ? pfDay(t.due.slice(0, 10)) : '', t.space].filter(Boolean).join(' · ')) + '</small></li>').join('') + '</ul>'
-        : '<p class="hint">' + Hx('SayNoTaskNamesThemTasksAPMSKeepsShowHereOnceIts8xzl', "No task names them. Tasks a PMS keeps show here once its tasks are brought in.") + '</p>') : '',
+        : '<p class="hint">' + Hx('SayNoTaskNamesThemTasksAPMSKeepsShowHereOnceIts8xzl', "No {task} names them. {Tasks} a PMS keeps show here once its {tasks} are brought in.") + '</p>') : '',
         owns: r.owns.length && !(r.listings && r.listings.length) ? sec(esc(menuSay('PersonSections', 'owns')), '<ul class="pftk">' + r.owns.map(x => '<li><a href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a><small class="dim">' + esc(x.where) + '</small></li>').join('') + '</ul>') : '' }));
     dlgApp('People');      // its app's window, wherever it was opened from (a search result, another window)
   }

@@ -19,7 +19,7 @@ module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quie
   const signsIn = async id => { const c = await ownContact(id); return !!c && (c.emails.length + c.phones.length > 0); };
   async function loginAsMay(me) {
     if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the site first"));
-    if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayLoginAsIsForMembersWhoHoldTheSuperpowerOfIde427v', "Login As is for members who hold the superpower of Ideation"));
+    if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayLoginAsIsForMembersWhoHoldTheSuperpowerOfIde427v', "{Login As} is for {members} who hold the {superpower} of Ideation"));
   }
   const ideationIds = async () => { const power = await born.idOf(q, 'SuperpowerOfIdeation'); return new Set(power ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [power, [pub.INCLUDE, social.TYPE.follow]])).map(r => Number(r.user_out)) : []); };
   // The members one may sign in as, whose handle or name holds the search (at most 40), and how many there are in all
@@ -36,12 +36,12 @@ module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quie
     await loginAsMay(me);
     const ref = String(body.user ?? '').trim().replace(/^@/, '');
     const [u] = !ref ? [] : await q(/^\d{1,18}$/.test(ref) ? `SELECT id, handle FROM mench.users WHERE id = $1` : `SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1) ORDER BY id LIMIT 1`, [ref]);
-    if (!u) throw new pub.Say(Sx('SayThereIsNoSuchMember', "There is no such member"));
+    if (!u) throw new pub.Say(Sx('SayThereIsNoSuchMember', "There is no such {member}"));
     const id = Number(u.id);
     if (id === me.id) throw new pub.Say(Sx('SayThatIsYouAlready', "That is you already"));
-    if (ADMINS.has(id) || await holds(id, 'SuperpowerOfIdeation').catch(() => true)) throw new pub.Say(Sx('SayNotAsAnotherMemberWhoHoldsTheSuperpowerOfIde8oqr', "Not as another member who holds the superpower of Ideation"));
-    if (!(await signsIn(id))) throw new pub.Say(Sx('SayIsNotAMemberWhoSignsInSoNobodyCanSignInAsThe7qll', "@{} is not a member who signs in, so nobody can sign in as them", u.handle));
-    if (body.confirmed !== true) throw new pub.Say(Sx('SaySigningInAsAnotherMemberIsConfirmedFirst', "Signing in as another member is confirmed first"));
+    if (ADMINS.has(id) || await holds(id, 'SuperpowerOfIdeation').catch(() => true)) throw new pub.Say(Sx('SayNotAsAnotherMemberWhoHoldsTheSuperpowerOfIde8oqr', "Not as another {member} who holds the {superpower} of Ideation"));
+    if (!(await signsIn(id))) throw new pub.Say(Sx('SayIsNotAMemberWhoSignsInSoNobodyCanSignInAsThe7qll', "@{} is not {a member} who signs in, so nobody can sign in as them", u.handle));
+    if (body.confirmed !== true) throw new pub.Say(Sx('SaySigningInAsAnotherMemberIsConfirmedFirst', "Signing in as another {member} is confirmed first"));
     console.log('[loginas] member ' + me.id + ' (@' + me.handle + ') signed in as member ' + id + ' (@' + u.handle + ') on ' + site.host);
     await loginAsRecord(site, me.id, id, 'in');
     return { ok: true, handle: u.handle, cookie: await sessionCookie(id), back: await backCookie(me.id, id) };
@@ -76,8 +76,8 @@ module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quie
   }
   async function loginAsBack(site, req, me) {
     const back = await backOf(req, me);
-    if (!back) throw new pub.Refuse(Sx('SayYouDidNotSignInAsThisMemberWithLoginAsOrItWa25ip', "You did not sign in as this member with Login As, or it was more than {} hours ago: sign out, and in as yourself", BACK_HOURS));
-    if (!(await holds(back.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayNoLongerHoldsTheSuperpowerOfIdeationSignOutA0qbh', "@{} no longer holds the superpower of Ideation: sign out, and in as yourself", back.handle));
+    if (!back) throw new pub.Refuse(Sx('SayYouDidNotSignInAsThisMemberWithLoginAsOrItWa25ip', "You did not sign in as this {member} with {Login As}, or it was more than {} hours ago: sign out, and in as yourself", BACK_HOURS));
+    if (!(await holds(back.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayNoLongerHoldsTheSuperpowerOfIdeationSignOutA0qbh', "@{} no longer holds the {superpower} of Ideation: sign out, and in as yourself", back.handle));
     console.log('[loginas] member ' + back.id + ' (@' + back.handle + ') came back from member ' + me.id + ' (@' + me.handle + ') on ' + site.host);
     await loginAsRecord(site, back.id, me.id, 'back');
     return { ok: true, handle: back.handle, cookie: await sessionCookie(back.id) };

@@ -67,9 +67,9 @@ module.exports = ({ q, pub, opensOn, find, notes, sources, fit, led = async () =
   /** one as it is asked for in words, "#about @Documents": the note or the source, then the app that opens it @param {string} text @param {any} me @returns {Promise<Pin & { said: string, by: any }>} */
   async function read(text, me) {
     const m = /^([@#])([A-Za-z0-9_]{1,80})\s+@([A-Za-z0-9_]{1,80})$/.exec(String(text || '').trim());
-    if (!m) throw new pub.Say(Sx('SayNameASourceAsHandleOrANoteAsHashtagThenTheAp1jmd', "Name a source as @handle or a note as #hashtag, then the app that opens it as @handle"));
+    if (!m) throw new pub.Say(Sx('SayNameASourceAsHandleOrANoteAsHashtagThenTheAp1jmd', "Name {a source} as @{handle} or {a note} as #{hashtag}, then the {app} that opens it as @{handle}"));
     const kind = m[1] === '#' ? 'post' : 'user', t = await find(kind, m[2], me), a = [...(await opensOn()).values()].find(x => x.handle.toLowerCase() === m[3].toLowerCase());
-    if (!t) throw new pub.Say(kind === 'post' ? Sx('SayIsNotANoteYouCanOpen9wah', "#{} is not a note you can open", m[2]) : Sx('SayIsNotASource4rye', "@{} is not a source", m[2]));
+    if (!t) throw new pub.Say(kind === 'post' ? Sx('SayIsNotANoteYouCanOpen9wah', "#{} is not {a note} you can open", m[2]) : Sx('SayIsNotASource4rye', "@{} is not {a source}", m[2]));
     if (!a || !a.on[kind] || !open(a, me)) throw new pub.Say(Sx('SayDoesNotOpen3nho', "{} does not open {}", a ? a.name : '@' + m[3], m[1] + m[2]));
     return { kind, of: N(t.id), app: a.id, said: m[1] + m[2], by: a };
   }

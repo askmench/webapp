@@ -133,7 +133,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   async function spaceFor(me, handle) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     const p = await spacesApp.one(me, handle);
-    if (!p.runs) throw new Say(Sx('SayOnlyWhoRunsThisSpaceSeesItsPayroll', "Only who runs this space sees its payroll"));
+    if (!p.runs) throw new Say(Sx('SayOnlyWhoRunsThisSpaceSeesItsPayroll', "Only who runs this {space} sees its {payroll}"));
     return p;
   }
   // every space a member runs, read together, each as `one` gives it
@@ -385,14 +385,14 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   //   item      { space, period, person, kind: 'expense' | 'adjustment', amount, note }
   async function act(site, me, body = {}) {
     const k = await ids();
-    if (!ready(k)) throw new Say(Sx('SayPayrollIsBeingPreparedTryAgainInAMinute5aza', "Payroll is being prepared. Try again in a minute"));
+    if (!ready(k)) throw new Say(Sx('SayPayrollIsBeingPreparedTryAgainInAMinute5aza', "{Payroll} is being prepared. Try again in a minute"));
     const p = await spaceFor(me, body.space), pid = p.space.id, what = String(body.do || '');
     const link = async (run, type, to, value) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6) AS id`, [site.id, me.id, type, pid, to, value ?? null]))[0].id);
     const voidAll = async (run, type, to) => { for (const l of await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [type, pid, to])) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]); };
     const write = work => together(pool, work);
     if (what === 'settings') {
       const f = FREQS.find(x => x[0] === body.freq);
-      if (!f) throw new Say(Sx('SayChooseHowOftenThePayrollIsMade', "Choose how often the payroll is made"));
+      if (!f) throw new Say(Sx('SayChooseHowOftenThePayrollIsMade', "Choose how often the {payroll} is made"));
       const pay = payDaysOf(f[0], body.pay).join(','), anchor = isDay(body.anchor) ? body.anchor : '', notes = String(body.notes || '').replace(/\r/g, '').trim().slice(0, 2000);
       const had = await settingsOf(k, p);
       await write(async run => {
@@ -407,14 +407,14 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     }
     if (what === 'person' || what === 'staff') {
       const h = String(body.person || '').replace(/^@/, '').trim(), [u] = h ? await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [h]) : [];
-      if (!u) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this space"));
+      if (!u) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this {space}"));
       const uid = N(u.id);
       if (what === 'staff') {
         const staff = await portfolio.teamUsers(me, 30000);
         const t = (staff || []).find(x => x.id === uid);
-        if (!t) throw new Say(Sx('SayThatIsNotAStaffMemberYourConnectionsBroughtI4132', "That is not a staff member your connections brought in"));
+        if (!t) throw new Say(Sx('SayThatIsNotAStaffMemberYourConnectionsBroughtI4132', "That is not a staff {member} your {connections} brought in"));
         const on = body.on === true || body.on === 'true';
-        if (on && !t.genie) throw new Say(Sx('SayTurnGenieOnForThemInPeopleFirst0sb9', "Turn Genie on for them in People first"));
+        if (on && !t.genie) throw new Say(Sx('SayTurnGenieOnForThemInPeopleFirst0sb9', "Turn Genie on for them in {People} first"));
         if (!on && body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
         const byConn = t.spaces.includes(pid);
         await write(async run => { await voidAll(run, k.ProjectTeamUser, uid); if (on !== byConn) await link(run, k.ProjectTeamUser, uid, on ? 'in' : 'out'); });
@@ -422,7 +422,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
         return { ok: true };
       }
       const { people } = await peopleOf(me, k, p);
-      if (!people.some(x => x.id === uid)) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this space"));
+      if (!people.some(x => x.id === uid)) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this {space}"));
       const one = v => { if (v === undefined) return undefined; const s = String(v ?? '').trim(); if (!s) return ''; const n = amountOf(s); if (n === null || n < 0 || n > 100000) throw new Say(Sx('SayAnAmountIsANumberSuchAs250usi', "An amount is a number, such as 25")); return String(n); };
       const rate = one(body.rate), rent = one(body.rent);
       await write(async run => {
@@ -432,15 +432,15 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     }
     if (what === 'period') {
       const set = await settingsOf(k, p);
-      if (!set.freq) throw new Say(Sx('SaySetHowOftenThePayrollIsMadeFirst', "Set how often the payroll is made first"));
+      if (!set.freq) throw new Say(Sx('SaySetHowOftenThePayrollIsMadeFirst', "Set how often the {payroll} is made first"));
       if (!isDay(body.start)) throw new Say(Sx('SayChooseADayOfThePeriod', "Choose a day of the period"));
       return addPeriod(site, me, k, p, set, periodOf(set, body.start), '');
     }
     if (what === 'item') {
       const periods = await periodsOf(k, p), per = periods.find(x => x.hashtag.toLowerCase() === String(body.period || '').replace(/^#/, '').toLowerCase());
-      if (!per) throw new Say(Sx('SayAddThisPayrollFirst', "Add this payroll first"));
+      if (!per) throw new Say(Sx('SayAddThisPayrollFirst', "Add this {payroll} first"));
       const { people } = await peopleOf(me, k, p), h = String(body.person || '').replace(/^@/, '').toLowerCase(), who = people.find(x => x.handle.toLowerCase() === h);
-      if (!who) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this space"));
+      if (!who) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this {space}"));
       const kind = body.kind === 'adjustment' ? 'adjustment' : 'expense', amount = amountOf(body.amount);      // 'expense': a reimbursement
       if (amount === null || amount === 0 || Math.abs(amount) > 100000 || (kind === 'expense' && amount < 0)) throw new Say(Sx('SayAnAmountIsANumberSuchAs250usi', "An amount is a number, such as 25"));
       const note = String(body.note || '').replace(/\s+/g, ' ').trim().slice(0, 120) || (kind === 'expense' ? 'Reimbursement' : 'Adjustment');
@@ -451,7 +451,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
       log('[payroll] member ' + me.id + ' added ' + (kind === 'expense' ? 'a reimbursement' : 'an adjustment') + ' to payroll #' + per.hashtag);
       return { ok: true, hashtag: done.hashtag };
     }
-    throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this app does"));
+    throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
   }
 
   // A period's post, written as whoever adds it: once (a period already added is said to be so)
@@ -471,15 +471,15 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   // or every one), the period today falls in is added once it has begun. What it adds answers the loop.
   async function loopRun(site, me, loop, refs = []) {
     const k = await ids();
-    if (!ready(k)) return { found: [], trouble: ['payroll is not ready on this ledger yet'] };
+    if (!ready(k)) return { found: [], trouble: [Sx('SayPayrollIsNotReadyOnThisLedgerYet8bch', "{payroll} is not ready on this {ledger} yet")] };
     const mine = await runsAll(me), named = await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [refs.map(N)]);
     const some = mine.filter(p => named.some(n => n.handle.toLowerCase() === p.space.handle.toLowerCase())), found = [], trouble = [];
     for (const p of some.length ? some : mine) {
       try {
         const set = await settingsOf(k, p); if (!set.freq) continue;
         const r = await addPeriod(site, me, k, p, set, periodOf(set, todayIn(now())), loop.hashtag);
-        if (!r.already) found.push('added the payroll of @' + p.space.handle + ' for ' + r.period.start + ' to ' + r.period.end + ' as #' + r.hashtag);
-      } catch (e) { trouble.push('the payroll of @' + p.space.handle + ' was not added: ' + String(e && e.message || e).slice(0, 160)); }
+        if (!r.already) found.push(Sx('SayAddedThePayrollOfForToAs17av', "added the {payroll} of @{} for {} to {} as #{}", p.space.handle, r.period.start, r.period.end, r.hashtag));
+      } catch (e) { trouble.push(Sx('SayThePayrollOfWasNotAdded47pd', "the {payroll} of @{} was not added: {}", p.space.handle, String(e && e.message || e).slice(0, 160))); }
     }
     return { found, trouble };
   }

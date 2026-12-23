@@ -9,16 +9,16 @@
      makes it a memory or a document; somebody else's opens as a new post of the reader's own, to read first. Either way
      nothing is written until they press Publish. A pin is written at the press, and taken off in a second step. */
   const ax = { tag: '', entry: null, data: null, busy: false, said: '' };
-  const axTitle = () => (ax.entry && ax.entry.name) || W('AddToContext') || Tx('SayAddToMyContext41o9', "Add to My Context");
+  const axTitle = () => (ax.entry && ax.entry.name) || W('AddToContext') || Tx('SayAddToMyContext41o9', "Add to My {Context}");
   function axDraw() {
     const r = ax.data, tagLink = '<a class="u" href="/' + esc(ax.tag) + '">#' + esc(ax.tag) + '</a>';
     const kind = k => '<li class="axr"><span class="axk">' + coverIcon(k.cover, 'book-open') + '<b>' + esc(k.name) + '</b></span>'
-      + '<span class="axs dim">' + (k.is ? Hx('SayThisNoteIsOneAlready5xqm', "This note is one already.") : r.post.mine ? Hx('SayItOpensToChangeWithOneLineAddedPressPublishT55g5', "It opens to change with one line added. Press Publish to keep it.")
-        : k.key === 'memory' ? Hx('SayANewNoteOfYourOwnOpensWithItsWordsReadItChan3cmw', "A new note of your own opens with its words{}. Read it, change it, and press Publish.", (r.post.long ? Hx('SayCutToTheCharactersOneMemoryIsTold51jt', ", cut to the {} characters one memory is told", n(r.most.copy)) : ''))
-        : Hx('SayANewNoteOfYourOwnOpensThatLeadsToItSoYourAIs0osw', "A new note of your own opens that leads to it, so your AIs read it as a part of your document. No word of it is copied.")) + '</span>'
+      + '<span class="axs dim">' + (k.is ? Hx('SayThisNoteIsOneAlready5xqm', "This {note} is one already.") : r.post.mine ? Hx('SayItOpensToChangeWithOneLineAddedPressPublishT55g5', "It opens to change with one line added. Press Publish to keep it.")
+        : k.key === 'memory' ? Hx('SayANewNoteOfYourOwnOpensWithItsWordsReadItChan3cmw', "A new {note} of your own opens with its words{}. Read it, change it, and press Publish.", (r.post.long ? Hx('SayCutToTheCharactersOneMemoryIsTold51jt', ", cut to the {} characters one memory is told", n(r.most.copy)) : ''))
+        : Hx('SayANewNoteOfYourOwnOpensThatLeadsToItSoYourAIs0osw', "A new {note} of your own opens that leads to it, so your AIs read it as a part of your document. No word of it is copied.")) + '</span>'
       + (k.is ? '<span class="axdone">' + icon('check') + '</span>' : '<button type="button" class="btn small" data-axkind="' + esc(k.key) + '"' + (ax.busy ? ' disabled' : '') + '>' + Hx('SayKeep', "Keep") + '</button>') + '</li>';
     const p = r.pin, pin = !p ? '' : '<li class="axr"><span class="axk">' + coverIcon(p.cover, 'paperclip') + '<b>' + esc(p.name || Tx('SayPin', "Pin")) + '</b></span>'
-      + '<span class="axs dim">' + (p.pinned ? Hx('SayPinnedToTheConversationThatStartsAt', "Pinned to the conversation that starts at") + ' ' : Hx('SayPinItToTheConversationThatStartsAt', "Pin it to the conversation that starts at") + ' ') + '<a class="u" href="/' + esc(p.root) + '">#' + esc(p.root) + '</a>' + Hx('SayOfPinned6rtz', ": {} of {} pinned.", n(p.pins), n(p.most)) + (p.on ? ' ' + Hx('SayEachAnswerInItIsToldWhatIsPinned3j45', "Each answer in it is told what is pinned.") : ' ' + Hx('SayPinsAreToldOnceThreadMemoryIsTurnedOnIn61j0', "Pins are told once Thread Memory is turned on in {}.", (esc(W('AIUsage'))))) + '</span>'
+      + '<span class="axs dim">' + (p.pinned ? Hx('SayPinnedToTheConversationThatStartsAt', "Pinned to the {conversation} that starts at") + ' ' : Hx('SayPinItToTheConversationThatStartsAt', "Pin it to the {conversation} that starts at") + ' ') + '<a class="u" href="/' + esc(p.root) + '">#' + esc(p.root) + '</a>' + Hx('SayOfPinned6rtz', ": {} of {} pinned.", n(p.pins), n(p.most)) + (p.on ? ' ' + Hx('SayEachAnswerInItIsToldWhatIsPinned3j45', "Each answer in it is told what is pinned.") : ' ' + Hx('SayPinsAreToldOnceThreadMemoryIsTurnedOnIn61j0', "Pins are told once {Thread Memory} is turned on in {}.", (esc(W('AIUsage'))))) + '</span>'
       + '<button type="button" class="btn small' + (p.pinned ? ' line' : '') + '" data-axpin="' + (p.pinned ? 'off' : 'on') + '"' + (ax.busy || (!p.pinned && p.pins >= p.most) ? ' disabled' : '') + '>' + (p.pinned ? Hx('SayUnpin', "Unpin") : Hx('SayPin', "Pin")) + '</button></li>';
     const body = '<p class="say dim">' + tagLink + ' ' + esc(r.post.title) + (r.post.limited && !r.post.mine ? ' <span class="axlim">' + icon('lock') + ' ' + Hx('SayNotEveryoneCanReadItSoWhatYouKeepOfItIsLimit6r6z', "Not everyone can read it, so what you keep of it is limited to you.") + '</span>' : '') + '</p>'
       + '<ul class="axl">' + r.kinds.map(kind).join('') + pin + '</ul><p class="err" data-msg role="alert">' + esc(ax.said) + '</p>' + dlgEnd('');
@@ -51,14 +51,14 @@
       if (r && r.ok) { ax.data.pin.pins += (r.pinned ? 1 : -1) * (r.chains ? 1 : 0); ax.data.pin.pinned = r.pinned; } else ax.said = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again");
       axDraw(); };
     if (on) return go();
-    if (await sure(Tx('SayTakeThisNoteOffTheConversationItIsPinnedTo2nwp', "Take this note off the conversation it is pinned to?"), Tx('SayUnpin', "Unpin"))) return go();      // taking back is asked once more
+    if (await sure(Tx('SayTakeThisNoteOffTheConversationItIsPinnedTo2nwp', "Take this {note} off the {conversation} it is pinned to?"), Tx('SayUnpin', "Unpin"))) return go();      // taking back is asked once more
   });
   /* Sources on an answer. From the dropdown of an answer an AI wrote for the reader: every note that answer was told beside the
      one it answers, each by its kind and name, with how much of it was told and what that cost: context, the notes about a
      source the question names, the notes it leads to, and the conversation above it. A note of theirs has the Hub's own
      switch: off, it is told to no answer again. Only the member who asked is shown any of it. */
   const asx = { tag: '', entry: null, data: null, busy: new Set(), said: '' };
-  const asxTitle = () => (asx.entry && asx.entry.name) || W('AISources') || Tx('SaySources', "Sources");
+  const asxTitle = () => (asx.entry && asx.entry.name) || W('AISources') || Tx('SaySources', "{Sources}");
   function asxDraw() {
     const r = asx.data, tagLink = '<a class="u" href="/' + esc(asx.tag) + '">#' + esc(asx.tag) + '</a>', hub = r.hub ? '<a class="u" href="/' + esc(String(r.hub.handle).toLowerCase()) + '">' + esc(r.hub.name) + '</a>' : '';
     const why = x => x.kind || menuEntry('AnswerToldWhy', x.as) || { name: '', cover: '' };
@@ -66,12 +66,12 @@
       + '<a class="asxt" href="/' + esc(x.post) + '">' + esc(x.title) + '</a>'
       + '<span class="asxn dim">' + Hx('SayTokens9dz0', "~{} tokens", cxTokens(x.tokens)) + (x.cost !== null && x.cost !== undefined ? ' · ' + cxCost(x.cost) : '') + '</span>'
       + (x.mine ? '<button type="button" class="lmesw" role="switch" aria-checked="' + x.on + '" data-asxsw="' + esc(x.post) + '"' + (asx.busy.has(x.post) ? ' disabled' : '') + ' aria-label="' + Hx('SayTellMyAIs3kk9', "Tell my AIs: {}", esc(x.title)) + '"><i></i></button>'
-        : x.as || !x.from ? '<span></span>' : '<span class="asxfix dim" title="' + Hx('SayWhatThisSiteOrASpaceSetsIsToldToEveryAnswerH0gfo', "What this site or a space sets is told to every answer here: it is not yours to switch off") + '">' + esc(x.space ? x.space.name : Tx('SaySetByThisSite', "Set by this site")) + '</span>') + '</li>';
+        : x.as || !x.from ? '<span></span>' : '<span class="asxfix dim" title="' + Hx('SayWhatThisSiteOrASpaceSetsIsToldToEveryAnswerH0gfo', "What this site or {a space} sets is told to every answer here: it is not yours to switch off") + '">' + esc(x.space ? x.space.name : Tx('SaySetByThisSite', "Set by this site")) + '</span>') + '</li>';
     const many = r.sources.length + r.more, toks = r.sources.reduce((t, x) => t + x.tokens, 0);
-    const body = '<p class="say dim">' + (many ? Hx('SayWasToldNotesBesideTheOneItAnswersAboutTokens23y4', "{} was told {} notes beside the one it answers, about {} tokens. Switch one of yours off and no answer is told it again.", tagLink, n(many), cxTokens(toks)) : Hx('SayWasToldNothingBesideTheNoteItAnswers3hf0', "{} was told nothing beside the note it answers.", tagLink)) + '</p>'
+    const body = '<p class="say dim">' + (many ? Hx('SayWasToldNotesBesideTheOneItAnswersAboutTokens23y4', "{} was told {} {notes} beside the one it answers, about {} tokens. Switch one of yours off and no answer is told it again.", tagLink, n(many), cxTokens(toks)) : Hx('SayWasToldNothingBesideTheNoteItAnswers3hf0', "{} was told nothing beside the {note} it answers.", tagLink)) + '</p>'
       + (r.sources.length ? '<ul class="asxl">' + r.sources.map(row).join('') + '</ul>' : '')
-      + (r.more ? '<p class="dim small">' + Hx('SayMoreThatAreNotAmongWhatYourAIsAreToldTodayRe5t54', "{} more that are not among what your AIs are told today: removed since, no longer yours to read, or the memory of a conversation.", n(r.more)) + '</p>' : '')
-      + (r.line ? '<p class="say dim">' + Hx('SayItWasAlsoToldOfYourConnectionsInALineForEach0saz', "{}: it was also told {} of your connections, in a line for each: the service, and what your permissions allow an AI there. You switch that in AI Settings.", '<b>' + esc(r.line.name) + '</b>', (esc(n(r.line.n)))) + '</p>' : '')
+      + (r.more ? '<p class="dim small">' + Hx('SayMoreThatAreNotAmongWhatYourAIsAreToldTodayRe5t54', "{} more that are not among what your AIs are told today: removed since, no longer yours to read, or the memory of {a conversation}.", n(r.more)) + '</p>' : '')
+      + (r.line ? '<p class="say dim">' + Hx('SayItWasAlsoToldOfYourConnectionsInALineForEach0saz', "{}: it was also told {} of your {connections}, in a line for each: the service, and what your permissions allow an AI there. You switch that in {AI Settings}.", '<b>' + esc(r.line.name) + '</b>', (esc(n(r.line.n)))) + '</p>' : '')
       + '<p class="err" data-msg role="alert">' + esc(asx.said) + '</p>'
       + (hub ? '<p class="dim small">' + Hx('SayEverythingYourAIsAreToldIsIn67xo', "Everything your AIs are told is in {}.", hub) + '</p>' : '') + dlgEnd('');
     const d = dialog(asxTitle(), coverIcon(asx.entry && asx.entry.cover, 'list-ul'), body, {});
@@ -110,8 +110,8 @@
   const cxCanShare = (r, d) => r.from !== 'own' ? [] : (d.spaces || []).filter(p => p.runs && !(r.shared || []).some(x => x.handle === p.handle));
   function cxShare(row) {
     const d = cx.data, can = cxCanShare(row, d); if (!can.length) return;
-    const q = Tx('SayShareWithASpace9zi2', "Share \"{}\" with a space", row.title), dl = document.createElement('dialog'); dl.className = 'sheet cxshd'; dl.setAttribute('aria-label', q);
-    dl.innerHTML = '<p class="q">' + esc(q) + '</p><p class="dim">' + Hx('SayEveryMembersAIIsThenToldItForANoteOfTheirsTh6dv2', "Every member's AI is then told it for a note of theirs that names the space. It opens to change with the space on a line of its own: press Publish to share it. Who may read the note stays as it is, so one limited to you is still told to you alone.") + '</p>'
+    const q = Tx('SayShareWithASpace9zi2', "Share \"{}\" with {a space}", row.title), dl = document.createElement('dialog'); dl.className = 'sheet cxshd'; dl.setAttribute('aria-label', q);
+    dl.innerHTML = '<p class="q">' + esc(q) + '</p><p class="dim">' + Hx('SayEveryMembersAIIsThenToldItForANoteOfTheirsTh6dv2', "Every {member}'s AI is then told it for {a note} of theirs that names the {space}. It opens to change with the {space} on a line of its own: press Publish to share it. Who may read the {note} stays as it is, so one limited to you is still told to you alone.") + '</p>'
       + '<div class="cxshl">' + can.map(p => '<button type="button" class="btn line" data-cxto="' + esc(p.handle) + '">' + coverIcon(p.cover, 'folder-open') + '<span>' + esc(p.name) + '</span></button>').join('') + '</div>'
       + '<div class="row"><button type="button" class="btn line" data-no>' + Hx('SayCancel', "Cancel") + '</button></div>';
     dl.addEventListener('close', () => dl.remove());
@@ -121,7 +121,7 @@
   /* Expiry and review dates. A date on a row of the member's own: it expires then (told to no answer from that day on),
      or it is due a look (the Hub asks, and it is told as before). The day ends where the member is. */
   const cxDay = at => new Date(at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-  const cxUntilSays = u => (u.kind === 'expires' ? (u.past ? Tx('SayLapsed', "Lapsed") + ' ' : Tx('SayExpires', "Expires") + ' ') : (u.past ? Tx('SayDueALookSince', "Due a look since") + ' ' : Tx('SayReview', "Review") + ' ')) + esc(cxDay(u.at));
+  const cxUntilSays = u => (u.kind === 'expires' ? (u.past ? Tx('SayLapsed', "Lapsed") + ' ' : Tx('SayExpires', "Expires") + ' ') : (u.past ? Tx('SayDueALookSince', "Due a look since") + ' ' : Tx('SayReview', "{Review}") + ' ')) + esc(cxDay(u.at));
   const cxDayEnd = ymd => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '')); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59, 999) : null; };
   const cxYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   function cxUntilWin(row) {
@@ -167,13 +167,13 @@
         : '<span class="cxfix" title="' + Hx('SaySetForEveryAnswerHereNotYoursToSwitchOff2rwh', "Set for every answer here: not yours to switch off") + '">' + icon('lock') + '</span>')
       + '<span class="cxk" data-glance="@' + esc(k.handle) + '" title="' + esc(k.name) + '">' + coverIcon(k.cover, 'book-open') + '</span>'
       + '<span class="cxt"><a class="u" href="/' + encodeURIComponent(r.post) + '">' + esc(r.title) + '</a><small class="dim">' + esc(k.name) + (r.space ? ' · ' + esc(r.space.name) : '') + (r.from !== 'own' && r.by ? ' · @' + esc(r.by) : '')
-        + (r.agents || []).map(a => ' · <span title="' + Hx('SayItNamesYourAgentItIsToldWhenThatAgentAnswers89zy', "It names your agent {}: it is told when that agent answers, and to no other answer", esc(a.name)) + '">' + icon('user-gear') + Hx('SayFor6fw3', "For {}", esc(a.name)) + '</span>').join('')
-        + (r.shared || []).map(p => ' · <span title="' + (p.runs ? Hx('SayItNamesWhichYouRunItIsToldToEveryMembersAIFo9jlf', "It names {}, which you run: it is told to every member's AI for a note that names the space", esc(p.name)) : Hx('SayItNamesButOnlyThoseWhoRunASpaceSetItsContext54o3', "It names {}, but only those who run a space set its context: for its other members this has no force", esc(p.name))) + '">' + icon('share-nodes') + (p.runs ? Hx('SaySharedWith0fms', "Shared with {}", esc(p.name)) : Hx('SayNames3dtl', "Names {}", esc(p.name))) + '</span>').join('')
+        + (r.agents || []).map(a => ' · <span title="' + Hx('SayItNamesYourAgentItIsToldWhenThatAgentAnswers89zy', "It names your {agent} {}: it is told when that {agent} answers, and to no other answer", esc(a.name)) + '">' + icon('user-gear') + Hx('SayFor6fw3', "For {}", esc(a.name)) + '</span>').join('')
+        + (r.shared || []).map(p => ' · <span title="' + (p.runs ? Hx('SayItNamesWhichYouRunItIsToldToEveryMembersAIFo9jlf', "It names {}, which you run: it is told to every {member}'s AI for {a note} that names the {space}", esc(p.name)) : Hx('SayItNamesButOnlyThoseWhoRunASpaceSetItsContext54o3', "It names {}, but only those who run {a space} set its {context}: for its other {members} this has no force", esc(p.name))) + '">' + icon('share-nodes') + (p.runs ? Hx('SaySharedWith0fms', "Shared with {}", esc(p.name)) : Hx('SayNames3dtl', "Names {}", esc(p.name))) + '</span>').join('')
         + ' · <span title="' + Hx('SayCharactersAboutTokens28w2', "{} characters, about {} tokens", n(r.chars), n(r.tokens)) + '">' + Hx('SayTokens9dz0', "~{} tokens", cxTokens(r.tokens)) + '</span>'
         + ' · <span class="cxrd" title="' + esc(reads[2]) + '">' + reads[0] + esc(reads[1]) + '</span>'
         + r.flags.map(f => { const [name, why] = cxFlag(f, r, d); return ' <span class="cxf" title="' + esc(why) + '">' + esc(name) + '</span>'; }).join('')
         + (r.mine ? ' <button type="button" class="cxsh cxun" data-cxuntil="' + esc(r.post) + '">' + icon('calendar') + (r.until ? cxUntilSays(r.until) : Hx('SaySetADate', "Set a date")) + '</button>' : '')
-        + (cxCanShare(r, d).length ? ' <button type="button" class="cxsh" data-cxshare="' + esc(r.post) + '">' + icon('share-nodes') + Hx('SayShareWithASpace', "Share with a space") + '</button>' : '') + '</small></span>'
+        + (cxCanShare(r, d).length ? ' <button type="button" class="cxsh" data-cxshare="' + esc(r.post) + '">' + icon('share-nodes') + Hx('SayShareWithASpace', "Share with {a space}") + '</button>' : '') + '</small></span>'
       + '<span class="cxc cxtd">' + told + '</span>'
       + '<span class="cxc cxla dim"' + (r.last ? ' title="' + esc(new Date(r.last).toLocaleString()) + '"' : '') + '>' + (r.last ? esc(ago(r.last)) : '–') + '</span></li>';
   }
@@ -184,7 +184,7 @@
     const T = d.thread; if (!T || !T.feature) return '';
     const row = c => { const m = c.memory;
       return '<li class="cxr cxtr" data-cxchat="' + esc(c.root) + '"><span></span><span class="cxk">' + coverIcon(T.feature.cover, 'timeline') + '</span>'
-        + '<span class="cxt"><a class="u" href="/' + encodeURIComponent(c.root) + '">' + esc(c.title) + '</a><small class="dim">' + Hx('SayNotes6vfv', "{} notes", n(c.posts))
+        + '<span class="cxt"><a class="u" href="/' + encodeURIComponent(c.root) + '">' + esc(c.title) + '</a><small class="dim">' + Hx('SayNotes6vfv', "{} {notes}", n(c.posts))
           + (m ? ' · ' + Hx('SayTokens9dz0', "~{} tokens", cxTokens(m.tokens)) + ' · ' + (m.mine ? Hx('SayWrittenByYou8g6n', "written by you") : m.by ? Hx('SayWrittenBy7alu', "written by {}", esc(m.by.name)) : '') : ' · ' + Hx('SayNoSummaryYet8l3m', "no summary yet"))
           + (c.pins.length ? ' · ' + icon('thumbtack') + Hx('SayPinned7ztp', "{} pinned", n(c.pins.length)) : '')
           + ' <button type="button" class="cxsh" data-cxthread="' + esc(c.root) + '">' + icon('pen') + Hx('SayOpen', "Open") + '</button></small></span>'
@@ -192,9 +192,9 @@
         + '<span class="cxc cxla dim">' + (m && m.at ? esc(ago(m.at)) : '–') + '</span></li>'; };
     return '<section class="cxth" id="threadmemory"><h2 class="sec cxlh"><span data-glance="@' + esc(T.feature.handle) + '">' + coverIcon(T.feature.cover, 'timeline') + ' ' + esc(T.feature.name) + '</span><b>' + n(T.chats.length) + '</b></h2>'
       + (T.feature.about ? '<p class="hint">' + esc(T.feature.about) + '</p>' : '')
-      + (T.on ? '' : '<p class="hint cxoff">' + icon('toggle-off') + ' ' + Hx('SayItIsOffSoNoSummaryIsWrittenAndNoneIsToldTurn8vpl', "It is off, so no summary is written and none is told. Turn it on under AI Features in {}: each summary is one question to the model you choose there, paid with your own key.", '<a href="' + urlOf('usage') + '#aifeatures">' + esc(W(APP_VIEWS.usage)) + '</a>') + '</p>')
+      + (T.on ? '' : '<p class="hint cxoff">' + icon('toggle-off') + ' ' + Hx('SayItIsOffSoNoSummaryIsWrittenAndNoneIsToldTurn8vpl', "It is off, so no summary is written and none is told. Turn it on under {AI Features} in {}: each summary is one question to the {model} you choose there, paid with your own key.", '<a href="' + urlOf('usage') + '#aifeatures">' + esc(W(APP_VIEWS.usage)) + '</a>') + '</p>')
       + (T.chats.length ? '<ul class="cxl">' + T.chats.map(row).join('') + '</ul>' : '')
-      + '<form class="cxtf" data-cxtfind novalidate><input class="field" name="post" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="81" placeholder="' + Hx('SayHashtagOfAnyNoteInAConversation20vb', "#Hashtag of any note in a conversation") + '" aria-label="' + Hx('SayTheHashtagOfAnyNoteInAConversation', "The hashtag of any note in a conversation") + '"><button class="btn line small">' + Hx('SayOpenItsMemory', "Open its memory") + '</button></form></section>';
+      + '<form class="cxtf" data-cxtfind novalidate><input class="field" name="post" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="81" placeholder="' + Hx('SayHashtagOfAnyNoteInAConversation20vb', "#{Hashtag} of any {note} in {a conversation}") + '" aria-label="' + Hx('SayTheHashtagOfAnyNoteInAConversation', "The {hashtag} of any {note} in {a conversation}") + '"><button class="btn line small">' + Hx('SayOpenItsMemory', "Open its memory") + '</button></form></section>';
   }
   function cxThreadWin(c) {
     let d = $('cxtdlg'); if (!d) { d = document.createElement('dialog'); d.id = 'cxtdlg'; d.className = 'dlg wr cxtdlg'; document.body.appendChild(d); d.addEventListener('close', () => { d.innerHTML = ''; });
@@ -202,12 +202,12 @@
     const m = c.memory, name = (cx.data && cx.data.thread && cx.data.thread.feature ? cx.data.thread.feature.name : W('ThreadMemory'));
     d.setAttribute('aria-label', name + ': ' + c.title);
     d.innerHTML = '<form class="sortform" data-cxtsave="' + esc(c.root) + '" novalidate><div class="dhead"><b>' + esc(name) + '</b><button type="button" class="tdots" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
-      + '<p class="say"><a class="u" href="/' + encodeURIComponent(c.root) + '" data-close>' + esc(c.title) + '</a> <span class="dim">' + Hx('SayNotes6vfv', "{} notes", n(c.posts)) + '</span></p>'
-      + fl('cxtsum', Tx('SayWhatIsKeptOfThisConversation', "What is kept of this conversation"), '<textarea class="field" id="cxtsum" name="text" rows="9" maxlength="3000">' + esc(m ? m.text : '') + '</textarea>',
+      + '<p class="say"><a class="u" href="/' + encodeURIComponent(c.root) + '" data-close>' + esc(c.title) + '</a> <span class="dim">' + Hx('SayNotes6vfv', "{} {notes}", n(c.posts)) + '</span></p>'
+      + fl('cxtsum', Tx('SayWhatIsKeptOfThisConversation', "What is kept of this {conversation}"), '<textarea class="field" id="cxtsum" name="text" rows="9" maxlength="3000">' + esc(m ? m.text : '') + '</textarea>',
         m ? (m.mine ? Hx('SayYourOwnWordsTheyStandUntilTheNextSummaryIsDu9sh2', "Your own words. They stand until the next summary is due, which starts from them.") : Hx('SayWrittenByChangeItAndYourWordsStandUntilTheNe1dz4', "Written by {}{}. Change it and your words stand until the next summary is due, which starts from them. Empty it and nothing is kept.", esc(m.by ? m.by.name : ''), m.at ? ', ' + esc(ago(m.at)) : ''))
-          : Hx('SayNothingIsKeptYetASummaryIsWrittenOnceTheConv4doa', "Nothing is kept yet. A summary is written once the conversation is too long to be told whole, or write your own here."))
-      + fl('cxtpins', Tx('SayNotesPinnedToIt', "Notes pinned to it"), '<textarea class="field" id="cxtpins" name="pins" rows="3" spellcheck="false" autocapitalize="off" placeholder="' + Hx('SayHashtag4vwl', "#Hashtag") + '">' + esc(c.pins.map(x => '#' + x.post).join('\n')) + '</textarea>',
-        Hx('SayOneHashtagALineSixAtMostAPinnedNoteIsToldWho7y3g', "One #hashtag a line, six at most. A pinned note is told whole to every answer your AI writes in this conversation."))
+          : Hx('SayNothingIsKeptYetASummaryIsWrittenOnceTheConv4doa', "Nothing is kept yet. A summary is written once the {conversation} is too long to be told whole, or write your own here."))
+      + fl('cxtpins', Tx('SayNotesPinnedToIt', "{Notes} pinned to it"), '<textarea class="field" id="cxtpins" name="pins" rows="3" spellcheck="false" autocapitalize="off" placeholder="' + Hx('SayHashtag4vwl', "#{Hashtag}") + '">' + esc(c.pins.map(x => '#' + x.post).join('\n')) + '</textarea>',
+        Hx('SayOneHashtagALineSixAtMostAPinnedNoteIsToldWho7y3g', "One #{hashtag} a line, six at most. A pinned {note} is told whole to every answer your AI writes in this {conversation}."))
       + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + Hx('SayCancel', "Cancel") + '</button><button class="btn">' + Hx('SaySave', "Save") + '</button></div></form>';
     if (!d.open) d.showModal();
   }
@@ -230,11 +230,11 @@
       + '<div class="cxtiles">' + (big => menuChoices('ContextSums').map(e => tile(big[e.key][0], menuFill(e.name, big[e.key][1]), menuFill(e.about || '', big[e.key][2]))).join(''))({ on: [n(T.on) + '<small> / ' + n(T.items) + '</small>', [], []], tokens: ['~' + cxTokens(T.tokens), [], [d.charsAToken]],
         told: [n(T.told) + '×', [d.days], [n(T.toldTokens)]], cost: [T.cost === null ? '–' : cxCost(T.cost), [], []] })
         + '</div>'
-      + '<p class="hint">' + (d.since ? Hx('SayCountedSinceASizeInTokensIsItsCharactersDivi9qo7', "Counted since {}. A size in tokens is its characters divided by {}; what a model counts differs a little.", esc(new Date(d.since).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })), d.charsAToken)
+      + '<p class="hint">' + (d.since ? Hx('SayCountedSinceASizeInTokensIsItsCharactersDivi9qo7', "Counted since {}. A size in tokens is its characters divided by {}; what {a model} counts differs a little.", esc(new Date(d.since).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })), d.charsAToken)
         : Hx('SayNothingHasBeenToldSinceCountingBeganTheNextA7oqk', "Nothing has been told since counting began: the next answer one of your AIs writes is counted here. A size in tokens is its characters divided by {}.", d.charsAToken)) + '</p></section>'
       + '<div class="chips cxchips" role="group" aria-label="' + Hx('SayShow', "Show") + '">' + chips.filter(c => c[0] === 'all' || c[2] > 0 || c[0] === cx.show).map(([key, name, count]) => '<button type="button" class="pfchip" data-cxshow="' + esc(key) + '" aria-pressed="' + (cx.show === key) + '">' + esc(name) + ' <b>' + n(count) + '</b></button>').join('') + '</div>'
       + (d.rows.length ? (layers || empty(Tx('SayNothingToShowHere', "Nothing to show here"), Tx('SayChooseAnotherFilterAbove00gs', "Choose another filter above.")))
-        : empty(Tx('SayYourAIsAreToldNothingBeyondEachNoteYet1f1c', "Your AIs are told nothing beyond each note yet"), Tx('SayWriteANoteThatMentionsOneOfTheseAndItIsListe8re2', "Write a note that mentions one of these and it is listed here: {}", d.kinds.map(k => '@' + k.handle).join(', '))))
+        : empty(Tx('SayYourAIsAreToldNothingBeyondEachNoteYet1f1c', "Your AIs are told nothing beyond each {note} yet"), Tx('SayWriteANoteThatMentionsOneOfTheseAndItIsListe8re2', "Write {a note} that mentions one of these and it is listed here: {}", d.kinds.map(k => '@' + k.handle).join(', '))))
       + cxThreads(d)
       + '</div>';
   }

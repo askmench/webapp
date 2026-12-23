@@ -86,7 +86,7 @@ const cleanName = v => { let s = String(v ?? '').replace(/[\u0000-\u001f\u007f<>
 function register(box, body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Refuse('invalid_client_metadata', Sx('SaySendTheRegistrationAsAJSONObject5zss', "Send the registration as a JSON object"));
   const uris = Array.isArray(body.redirect_uris) ? body.redirect_uris : null;
-  if (!uris || !uris.length || uris.length > 12) throw new Refuse('invalid_redirect_uri', Sx('SayRedirectUrisListsTheAddressesAMemberIsSentBa789k', "redirect_uris lists the addresses a member is sent back to: one at least, twelve at most"));
+  if (!uris || !uris.length || uris.length > 12) throw new Refuse('invalid_redirect_uri', Sx('SayRedirectUrisListsTheAddressesAMemberIsSentBa789k', "redirect_uris lists the addresses {a member} is sent back to: one at least, twelve at most"));
   const backs = uris.map(parseBack);
   if (backs.some(b => !b)) throw new Refuse('invalid_redirect_uri', Sx('SayEachRedirectAddressIsAnHttpsAddressOrAnHttpA8ikc', "Each redirect address is an https address, or an http address on the device itself (localhost or 127.0.0.1), with no fragment"));
   const grants = Array.isArray(body.grant_types) ? body.grant_types.map(String) : ['authorization_code'];
@@ -207,7 +207,7 @@ function answer(box, word, where, member, may) {
   const a = asked(box, word, where);
   if (!a) throw new Refuse('invalid_request', Sx('SayThisRequestToConnectHasRunOutStartAgainFromT0i0s', "This request to connect has run out. Start again from the app that sent you here"));
   const r = a.raw;
-  if (!may) return backWith(r.r, where, { error: 'access_denied', error_description: Sx('SayTheMemberDidNotAllowIt', "The member did not allow it"), state: r.s });
+  if (!may) return backWith(r.r, where, { error: 'access_denied', error_description: Sx('SayTheMemberDidNotAllowIt', "The {member} did not allow it"), state: r.s });
   if (!(Number(member) > 0)) throw new Refuse('invalid_request', Sx('SaySignInFirst', "Sign in first"));
   const scope = may === 'write' && a.scopes.includes('write') ? 'read write' : 'read';      // to write is to read as well; an app that did not ask to write is not given it
   const code = box.seal('code', { m: Number(member), c: r.c, n: r.n, r: r.r, k: r.k, a: where, p: scope, x: now() + CODE_SECONDS, j: crypto.randomBytes(9).toString('base64url') });

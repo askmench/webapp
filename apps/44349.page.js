@@ -26,7 +26,7 @@
     const from = view === 'month' ? weekOf(ymd(first)) : view === 'week' ? weekOf(focus) : focus;
     const count = view === 'month' ? 42 : view === 'week' ? 7 : 1, to = shift(from, count - 1);
     const r = await get('/api/calendar?from=' + from + '&to=' + to + '&show=' + show + '&today=' + today + '&mark=1' + (only ? '&only=' + only : ''));
-    if (!r || !r.items) return appHead('calendar') + empty(Tx('SayTheCalendarCouldNotBeRead', "The calendar could not be read"), (r && r.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
+    if (!r || !r.items) return appHead('calendar') + empty(Tx('SayTheCalendarCouldNotBeRead', "The {calendar} could not be read"), (r && r.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     // the member's own settings: read again only when they change the days asked for (the day weeks start on, or the view it opens on)
     if (r.settings && JSON.stringify(r.settings) !== JSON.stringify(set)) { const again = r.settings.weekStart !== set.weekStart || (!sp.get('v') && r.settings.opens !== view); cal.set = set = r.settings; if (again) return views.calendar(); }
     // what the choice leaves aside: gray, or left out
@@ -59,7 +59,7 @@
         cells.push('<div class="cday' + (out ? ' out' : '') + (key === today ? ' today' : '') + (key === pick ? ' on' : '') + (gone ? ' gone' : '') + ((i % cols) === cols - 1 ? ' last' : '') + '" role="gridcell">'
           + '<a class="cnum" data-keep href="' + esc(at({ v: 'month', d: key })) + '" aria-label="' + esc(d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })) + (v.dates.length ? ', ' + v.dates.length + ' dated' : '') + '">' + d.getDate() + '</a>'
           + v.dates.slice(0, 3).map(x => chip(x)).join('') + (v.dates.length > 3 ? '<a class="cmore" data-keep href="' + esc(at({ v: 'day', d: key })) + '">' + Hx('SayMore4ihj', "{} more", v.dates.length - 3) + '</a>' : '')
-          + (v.posted.length ? '<span class="cposted' + dim({ over: true }) + '" title="' + Hx('SayNotesWritten1t5l', "{} notes written", v.posted.length) + '">' + Hx('SayWritten2opw', "{} written", v.posted.length) + '</span>' : '') + '</div>');
+          + (v.posted.length ? '<span class="cposted' + dim({ over: true }) + '" title="' + Hx('SayNotesWritten1t5l', "{} {notes} written", v.posted.length) + '">' + Hx('SayWritten2opw', "{} written", v.posted.length) + '</span>' : '') + '</div>');
       });
       const heads = (wk ? '<div class="chead cwn" role="columnheader">' + Hx('SayWk', "Wk") + '</div>' : '') + days.slice(0, cols).map(d => '<div class="chead" role="columnheader">' + esc(d.toLocaleDateString(undefined, { weekday: 'short' })) + '</div>').join('');
       const sel = byDay.get(pick) || { dates: [], posted: [] };
@@ -98,7 +98,7 @@
     const nav = '<span class="cnav"><a class="btn line small" data-keep href="' + esc(at({ d: step(-1) })) + '" aria-label="' + Hx('SayEarlier', "Earlier") + '">' + icon('chevron-left') + '</a><a class="btn line small" data-keep href="' + esc(at({ d: today })) + '">' + Hx('SayToday', "Today") + '</a><a class="btn line small" data-keep href="' + esc(at({ d: step(1) })) + '" aria-label="' + Hx('SayLater', "Later") + '">' + icon('chevron-right') + '</a>'
       + '<button type="button" class="btn line small" data-calset aria-expanded="' + !!cal.open + '" aria-label="' + esc(W('CalendarSettings')) + '" title="' + esc(W('CalendarSettings')) + '">' + icon('gear') + '</button></span>';
     if (r.multi !== undefined) cal.multi = !!r.multi;
-    const onlyBar = only ? '<p class="conly">' + pic('TaskCalendar', 'calendar') + '<span>' + Hx('SayOnlyYourOwnOpenTasks', "Only your own open tasks") + '</span><a data-keep href="' + esc(urlOf('calendar') + (location.search ? '?' + (a => { a.delete('only'); return a; })(new URLSearchParams(location.search)) : '')) + '">' + Hx('SayShowEverything', "Show everything") + '</a><a href="' + esc(urlOf('tasks')) + '">' + esc(W('tasks')) + '</a></p>' : '';
+    const onlyBar = only ? '<p class="conly">' + pic('TaskCalendar', 'calendar') + '<span>' + Hx('SayOnlyYourOwnOpenTasks', "Only your own open {tasks}") + '</span><a data-keep href="' + esc(urlOf('calendar') + (location.search ? '?' + (a => { a.delete('only'); return a; })(new URLSearchParams(location.search)) : '')) + '">' + Hx('SayShowEverything', "Show everything") + '</a><a href="' + esc(urlOf('tasks')) + '">' + esc(W('tasks')) + '</a></p>' : '';
     return appHead('calendar', nav) + (cal.multi ? calKinds('MyCalendar') : '') + onlyBar + shows + (cal.open ? calSettings() : '') + '<div class="cbar"><h2 class="ctitle">' + esc(title) + '</h2>' + views_ + '</div>' + body;
   };
   // the member's calendar settings: each setting under @CalendarSettings, its choices under it, in their followers' order

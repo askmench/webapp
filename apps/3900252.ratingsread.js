@@ -32,10 +32,10 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
   // body.most: only the latest so many of the ratings not read yet (a first try before the rest)
   async function start(site, me, body = {}) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
-    if (me.viaKey) throw new Say(Sx('SayRatingsAreReadForAMemberSignedInOnTheSiteNot59fi', "Ratings are read for a member signed in on the site, not through a key"));
+    if (me.viaKey) throw new Say(Sx('SayRatingsAreReadForAMemberSignedInOnTheSiteNot59fi', "Ratings are read for {a member} signed in on the site, not through a key"));
     const had = runs.get(me.id);
     if (had && had.state === 'running') return brief(had);
-    if (!(await ai.mine(me)).length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsWhatR01fj', "Connect an AI model with your own key first: it is what reads your ratings"));
+    if (!(await ai.mine(me)).length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsWhatR01fj', "Connect {an AI model} with your own key first: it is what reads your ratings"));
     const run = { state: 'running', started: new Date().toISOString(), finished: null, of: 0, done: 0, asked: 0, tasks: 0, reasons: 0, left: 0, why: '', model: '', stop: false };
     runs.set(me.id, run);
     work(site, me, run, Math.min(5000, Math.max(1, Math.floor(N(body.most)) || 5000))).catch(e => { run.state = 'failed'; run.why = e instanceof Say ? e.message : Sx('SayTheReadingStoppedOnAnErrorWhatItWroteStays54cp', "The reading stopped on an error. What it wrote stays"); log('[ratings] the reading for member ' + me.id + ' stopped: ' + String(e && e.message).slice(0, 200)); })
@@ -47,9 +47,9 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
 
   async function work(site, me, run, most) {
     const got = await portfolio.ratingsToRead(me, most);
-    if (!got) throw new Say(Sx('SayYourListingsAndReservationsAreStillBeingRead3w7r', "Your listings and reservations are still being read. Try again in a minute"));
+    if (!got) throw new Say(Sx('SayYourListingsAndReservationsAreStillBeingRead3w7r', "Your {listings} and {reservations} are still being read. Try again in a minute"));
     const { items, K } = got, writer = N(await born.idOf(q, 'Channels'));
-    if (!K.reason || !K.marker || !writer || !K.patterns.length) throw new Say(Sx('SayRatingsCannotBeReadOnThisLedgerYet', "Ratings cannot be read on this ledger yet"));
+    if (!K.reason || !K.marker || !writer || !K.patterns.length) throw new Say(Sx('SayRatingsCannotBeReadOnThisLedgerYet', "Ratings cannot be read on this {ledger} yet"));
     run.of = items.length;
     log('[ratings] reading for member ' + me.id + ': ' + items.length + ' of ' + got.total + ' ratings are not read yet, ' + items.filter(RT.needsAI).length + ' of them with words');
     const pats = K.patterns.map(p => ({ key: p.key, name: p.name, about: p.about }));
@@ -76,7 +76,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
       const note = async () => {
         if (!by || !lines.length) return;
         const [u] = await q(`SELECT handle, name FROM mench.users WHERE id = $1`, [writer]), [asker] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [me.id]);
-        const text = ['Read ' + read + (read === 1 ? ' guest rating' : ' guest ratings') + ' for ' + (u ? u.name || u.handle : 'Ratings'), 'What lies behind each was mapped to a pattern, and what to do about it was suggested as tasks.', '', ...(u ? ['@' + u.handle] : []), ...RT.addLines(lines), ...(asker ? [';@' + asker.handle] : [])].join('\n');
+        const text = [(of => read === 1 ? Sx('SayRead1RatingOfAGuestFor6d7r', "Read 1 rating of {a guest} for {}", of) : Sx('SayReadRatingsOfGuestsFor698t', "Read {} ratings of {guests} for {}", read, of))(u ? u.name || u.handle : Sx('SayReviews', "{Reviews}")), Sx('SayWhatLiesBehindEachWasMappedToAPatternAndWhat2dxv', "What lies behind each was mapped to a pattern, and what to do about it was suggested as {tasks}."), '', ...(u ? ['@' + u.handle] : []), ...RT.addLines(lines), ...(asker ? [';@' + asker.handle] : [])].join('\n');
         lines = []; read = 0;
         try { if (pub.isLimited(await pub.parse(q, text))) await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text, trusted: true }); }
         catch (e) { log('[ratings] what a reading for member ' + me.id + ' took was not written: ' + String(e && e.message).slice(0, 160)); }
@@ -125,16 +125,16 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     const { task: t, K } = got, isTask = t.state !== 'suggested' && t.state !== 'dismissed';
     const undo = async () => { for (const l of await q(`SELECT id FROM mench.links WHERE type = $1 AND post_out = $2`, [K.dismissed, t.post])) await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]); };
     if (what === 'make') {
-      if (!K.todo) throw new Say(Sx('SayTasksAreNotSetUpOnThisLedgerYet', "Tasks are not set up on this ledger yet"));
+      if (!K.todo) throw new Say(Sx('SayTasksAreNotSetUpOnThisLedgerYet', "{Tasks} are not set up on this {ledger} yet"));
       if (!isTask) {
-        const [p] = await q(`SELECT body FROM mench.posts WHERE id = $1`, [t.post]); if (!p) throw new Say(Sx('SayThatNoteNoLongerExists', "That note no longer exists"));
+        const [p] = await q(`SELECT body FROM mench.posts WHERE id = $1`, [t.post]); if (!p) throw new Say(Sx('SayThatNoteNoLongerExists', "That {note} no longer exists"));
         await undo();
         // it becomes a task as any post does, by referencing @todo, and is given to whoever made it one (_@), theirs to hand on
         await pub.publish(pool, q, { site, me: { id: me.id, admin: false }, text: String(p.body).replace(/\s+$/, '') + '\n@' + K.todo + '\n_@' + me.id, edit: t.post, trusted: true });
         log('[ratings] member ' + me.id + ' made a suggested task a task');
       }
     } else if (what === 'dismiss') {
-      if (isTask) throw new Say(Sx('SayItIsATaskNowSetItToCancelledInTasks6ceh', "It is a task now: set it to Cancelled in Tasks"));
+      if (isTask) throw new Say(Sx('SayItIsATaskNowSetItToCancelledInTasks6ceh', "It is {a task} now: set it to {Cancelled} in {Tasks}"));
       if (t.state !== 'dismissed') await q(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_out => $4)`, [site.id, me.id, K.dismissed, t.post]);
     } else if (what === 'restore') await undo();
     else throw new Say(Sx('SaySayWhatToDoWithItMakeDismissOrRestore6p0o', "Say what to do with it: make, dismiss or restore"));

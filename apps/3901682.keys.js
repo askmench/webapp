@@ -55,10 +55,10 @@ module.exports = ({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys, 
     if (!name) throw new pub.Say(Sx('SayGiveTheKeyANameSoYouCanTellYourKeysApart1ipt', "Give the key a name, so you can tell your keys apart"));
     if (!['read', 'write', 'admin'].includes(scope) || (scope === 'admin' && (!me.admin || via))) throw new pub.Say(Sx('SayAKeyMayReadOrReadAndWrite3xd6', "A key may read, or read and write"));
     const field = await keyField();
-    if (!field) throw new pub.Say(Sx('SayKeysAreNotSetUpOnThisLedgerYet', "Keys are not set up on this ledger yet"));
+    if (!field) throw new pub.Say(Sx('SayKeysAreNotSetUpOnThisLedgerYet', "Keys are not set up on this {ledger} yet"));
     const held = (await keyList(me)).keys.filter(x => (x.via === 'agent') === !!via).length;
-    if (via && held >= agentsOf.MOST) throw new pub.Say(Sx('SayYouHaveConnectionsTheMostAMemberHoldsEndOneF727m', "You have {} connections, the most a member holds. End one first", agentsOf.MOST));
-    if (!via && held >= KEY_MAX) throw new pub.Say(Sx('SayYouHaveKeysTheMostAMemberHoldsRevokeOneFirst75e2', "You have {} keys, the most a member holds. Revoke one first", KEY_MAX));
+    if (via && held >= agentsOf.MOST) throw new pub.Say(Sx('SayYouHaveConnectionsTheMostAMemberHoldsEndOneF727m', "You have {} {connections}, the most {a member} holds. End one first", agentsOf.MOST));
+    if (!via && held >= KEY_MAX) throw new pub.Say(Sx('SayYouHaveKeysTheMostAMemberHoldsRevokeOneFirst75e2', "You have {} keys, the most {a member} holds. Revoke one first", KEY_MAX));
     const k = await keys(), token = 'mench_' + crypto.randomBytes(32).toString('base64url'), d = keyDigest(token);
     const [{ id }] = await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`,
       [site.id, me.id, pub.INCLUDE, field, me.id, siteKey.blind(k, field, d), JSON.stringify({ d, n: name, s: scope, t: token.slice(-4), ...(via ? { a: via.aud, r: via.back } : {}) })]);
@@ -135,7 +135,7 @@ module.exports = ({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys, 
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS', 'access-control-max-age': '86400' };
     const send = (code, body, more) => { const buf = Buffer.from(JSON.stringify(body, null, 2) + '\n'); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-powered-by': PLATFORM, 'content-length': buf.length, ...cors, ...(more || {}) }); res.end(buf); };
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
-    if (!pool || !state.ledger) { req.resume(); return send(503, { error: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The ledger is not ready yet. Try again in a moment") }); }
+    if (!pool || !state.ledger) { req.resume(); return send(503, { error: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The {ledger} is not ready yet. Try again in a moment") }); }
     const from = callerOf(req), where = whereOf(req), sent = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.authorization || '');
     let me = null;
     if (req.headers.authorization && !sent) { req.resume(); return send(401, { error: Sx('SaySendTheKeyAsAuthorizationBearer8avz', "Send the key as \"Authorization: Bearer <key>\"") }); }
@@ -144,7 +144,7 @@ module.exports = ({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys, 
       if (wait) { req.resume(); return send(429, { error: Sx('SayTooManyKeysThatAreNotKnownHereTryAgainInSeco64k3', "Too many keys that are not known here. Try again in {} seconds", wait) }, { 'retry-after': String(wait) }); }
       const k = await keyOwner(sent[1]), [usr] = k ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [k.member]) : [];
       if (!usr) { req.resume(); apiMay('unknown ' + from, 20); return send(401, { error: Sx('SayThatKeyIsNotKnownHereItMayHaveBeenRevokedKey3a2e', "That key is not known here. It may have been revoked. Keys are made at {}", '' + where + (await pathOf('API'))) }); }
-      if (k.aud) { req.resume(); return send(401, { error: Sx('SayThatKeyIsAConnectionAnAgentSignedInForItOpen4hil', "That key is a connection an agent signed in for: it opens {} and nothing else. Keys for this API are made at {}", k.aud, '' + where + (await pathOf('API'))) }); }
+      if (k.aud) { req.resume(); return send(401, { error: Sx('SayThatKeyIsAConnectionAnAgentSignedInForItOpen4hil', "That key is {a connection} {an agent} signed in for: it opens {} and nothing else. Keys for this API are made at {}", k.aud, '' + where + (await pathOf('API'))) }); }
       me = keyMember(usr, k);
     }
     const wait = !me && healthPassed(req) ? 0 : me ? apiMay('key ' + me.keyLink, API_LIMIT.key) : apiMay('open ' + from, API_LIMIT.open);      // a question this server asks itself for Test Cases is nobody's
@@ -154,7 +154,7 @@ module.exports = ({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys, 
     if (found.allow) { req.resume(); return send(405, { error: Sx('SayThisAddressTakesNot0ev0', "This address takes {}, not {}", found.allow.join(' or '), req.method) }, { allow: found.allow.join(', ') }); }
     const e = found.endpoint, page = await pathOf('API');
     if (e.needs !== 'none' && !me) { req.resume(); return send(401, { error: Sx('SayThisNeedsAKeySendItAsAuthorizationBearerKeys6f9o', "This needs a key: send it as \"Authorization: Bearer <key>\". Keys are made at {}", '' + where + page) }, { 'www-authenticate': 'Bearer' }); }
-    if ((e.needs === 'write' && me.scope === 'read') || (e.needs === 'admin' && !me.admin)) { req.resume(); return send(403, { error: e.needs === 'admin' ? Sx('SayThisIsForAdministratorsOfWithAKeyMadeAsAdmin9s6h', "This is for administrators of {}, with a key made as Administrator", site.name) : Sx('SayThisKeyMayReadAndNothingElseMakeOneThatMayWr21zu', "This key may read and nothing else. Make one that may write at {}", '' + where + page) }); }
+    if ((e.needs === 'write' && me.scope === 'read') || (e.needs === 'admin' && !me.admin)) { req.resume(); return send(403, { error: e.needs === 'admin' ? Sx('SayThisIsForAdministratorsOfWithAKeyMadeAsAdmin9s6h', "This is for {administrators} of {}, with a key made as {Administrator}", site.name) : Sx('SayThisKeyMayReadAndNothingElseMakeOneThatMayWr21zu', "This key may read and nothing else. Make one that may write at {}", '' + where + page) }); }
     let body = {};
     if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT') {
       try { body = await readJson(req); } catch (err) { return send(err.status || 400, { error: err.status === 413 ? Sx('SayThatIsTooLongToSend', "That is too long to send") : Sx('SayTheBodyWasNotJSON4khj', "The body was not JSON") }); }

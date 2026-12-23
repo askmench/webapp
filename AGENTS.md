@@ -30,7 +30,8 @@ read live with its own name, picture and description. A list is the users placed
 **The site says source, note, space and AI model.** The code, the tables and the addresses of the API still say user, post
 and AI app: names of the code, which nobody but a developer reads. A space that was born under an older word is found by the
 handle it was born with (`Workspaces`, `SubTeam`, `OnlyThisTeam`), which never changes. A text, a name or a description never does
-(`#CallThingsByOneName`; `words.test.js` fails where one would).
+(`#CallThingsByOneName`; `words.test.js` fails where one would). None of those words is typed in the code: each is what one source is called
+today ("Saying what Mench calls a thing").
 
 **A handle can change; an id never does.** The code finds a user by its id, or by the handle it was born with
 (`born.js`), never by the handle it wears today.
@@ -76,6 +77,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `phrases.js` phrases as a note on the ledger says them, made into a pattern: what `naming.js` and `theirwords.js` read by.
 - `theirwords.js` what the words of other services mean here (a listing is live, out of credit, write to me no more): a skill on the ledger (`#KnowWhatOtherServicesMean`).
 - `manage.js` changing the ledger by hand: editing and removing users and posts, and the links between users.
+- `related.js` what changes with a name: the sources named after the one being renamed, and the descriptions, links and notes that say it, shown in
+  the new words in the window that renames it and written with it.
 - `tray.js` what the code needs and the ledger does not hold yet: sources, links, texts, skills and notes to be written once, and words of a description a change makes untrue. Usually empty. See "Adding a source the code needs".
 - `registry.js` writes what is in the tray, once, where the ledger never held it.
 - `memory.js` what the server has read of the ledger's sources and lists, kept: read once, again every five minutes behind whoever asks, and at once when a chain changes what it was made of. See "Reading the ledger from memory".
@@ -117,6 +120,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 - `words.js` what the site says in its own words, as users on the ledger: which texts, in which lists.
 - `say.js` the server's side of it: `Sx()`.
+- `terms.js` the words the texts take from sources: `{space}`, `{a space}` and `{Spaces}` are all said by the one source that names it, so that
+  renaming that source changes every text. See "Saying what Mench calls a thing".
 
 **Menus and looks**
 
@@ -201,6 +206,24 @@ What is put into the page as HTML is escaped first: `esc()` around whatever some
 
 A text is read when it is needed, never once when a file is loaded: a text kept in a table from the start would not
 follow the ledger when its user is renamed.
+
+### Saying what Mench calls a thing
+
+The words Mench speaks in (note, source, space, AI model, connector and the rest) are sources, listed under `@Terminology`. A text says one in
+braces, as the code calls it, and it is said as that source is called today. So renaming one source changes it everywhere.
+
+- `"Nobody else is in this {space}"`, `"Share it with {a space}"`, `"{Spaces} you belong to"`: one or several, small or capital. The article stands
+  inside, because a new word may need the other one (a note, an idea). `TERMS` in `terms.js` says which source is behind a word.
+- `{model}` is the last word of a longer name (AI Models). `{AI Settings}` is what one app, page or button is called, letter for letter.
+  `{@Skill}` is the handle a source goes by today.
+- `node tools/words.js --write` puts the braces in a new text of the page and `--fix` in one of the server; `node tools/words.js` fails where a term
+  stands bare. It leaves the words that mean something else as often as not (a link to a page, to reply) to whoever writes the text.
+- Never put a sentence together from a name (`W('X').toLowerCase()`): write the sentence, with the term in it.
+- What the server writes itself is a text too: the description of a source it makes, the title of a note, the lines of an email, what a loop did.
+
+**A source whose name comes from another follows it with the link `@NamedAfter`**: New Note follows Note. Whoever renames Note is shown New Note
+and every other in the new words, with the descriptions and notes that say it, and changes them together (`related.js`). A new source whose name
+holds such a word says so where it is laid in `tray.js`: `named: 'Post'`, the handle the one behind it was born with.
 
 ### Telling a model something
 

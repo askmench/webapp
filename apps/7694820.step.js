@@ -156,7 +156,7 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
     if (claims && !(await claims.take(key).catch(() => false))) return null;
     try {
       const list = mine || await things({ id: root.creator }), t = list.find(x => root.refs.includes(x.id));
-      if (!t) { tell({ at: now(), why: Sx('SayItsConnectionIsGoneOrMayNoLongerReadItItIsKe21wz', "Its connection is gone, or may no longer read it: it is kept as it stands"), next: now() + 3600000, fails: 0 }); return null; }
+      if (!t) { tell({ at: now(), why: Sx('SayItsConnectionIsGoneOrMayNoLongerReadItItIsKe21wz', "Its {connection} is gone, or may no longer read it: it is kept as it stands"), next: now() + 3600000, fails: 0 }); return null; }
       if (!(root.name + '/').startsWith(t.full + '/')) { const under = root.name.split('/').slice(2).join('/'); root = { ...root, name: t.full + (under ? '/' + under : ''), mark: NONE }; }      // the repository goes by another name now: its note says that one
       const did = await step(site, k, root, t);
       tell({ at: now(), why: '', head: did.head, next: now() + 55000, fails: 0 }); if (!did.same) log('a repository was read: ' + did.read + ' documents written, ' + did.gone + ' taken off, ' + did.n + ' in all');
@@ -171,7 +171,7 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
     const k = await known(); if (!k.app || !k.knowledge || !pms()) return ''; let read = 0, gone = 0;
     for (const r of await roots(k)) { if ((stand.get(r.id) || {}).next > now()) continue; const did = await look(site, k, r); if (did && !did.same) { read += did.read; gone += did.gone; } }
     gone += await sweep(site, k);
-    return read || gone ? [read ? (read === 1 ? '1 document read again' : read + ' documents read again') : '', gone ? (gone === 1 ? '1 taken off' : gone + ' taken off') : ''].filter(Boolean).join(', ') : '';
+    return read || gone ? [read ? (read === 1 ? Sx('Say1DocumentReadAgain9vol', "1 document read again") : Sx('SayDocumentsReadAgain58oa', "{} documents read again", read)) : '', gone ? Sx('SayTakenOff7aas', "{} taken off", gone) : ''].filter(Boolean).join(', ') : '';
   }
   // Documents nothing leads to any more are taken off, some at a time so nobody waits long to write: the note they stood under was removed
   async function sweep(site, k) {
@@ -182,7 +182,7 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
   }
   // What a repository holds, before anything is written: { name, open, folders: [{ under, n, size }] }
   async function holds(me, handle) {
-    const t = (await things(me)).find(x => x.handle.toLowerCase() === String(handle || '').replace(/^@/, '').toLowerCase()); if (!t) throw new Say(Sx('SayThatIsNotARepositoryOfAConnectionOfYours', "That is not a repository of a connection of yours"));
+    const t = (await things(me)).find(x => x.handle.toLowerCase() === String(handle || '').replace(/^@/, '').toLowerCase()); if (!t) throw new Say(Sx('SayThatIsNotARepositoryOfAConnectionOfYours', "That is not a repository of {a connection} of yours"));
     const client = await pms().clientFor(t.conn.id), got = await t.D.list(client, t, await t.D.at(client, t)); if (!got.files.length) throw new Say(Sx('SayHoldsNoDocumentsThisReads1ymw', "{} holds no documents this reads", t.full));
     return { t, name: t.full, open: t.open, service: t.conn.service, folders: foldersOf(got.files), cut: got.cut, files: got.files };
   }

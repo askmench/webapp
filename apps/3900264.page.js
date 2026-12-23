@@ -60,11 +60,11 @@
     const mine = k => !(cal && PFR_DATES.includes(k)), shown = Object.keys(names).filter(k => f[k] !== undefined && mine(k) && !(quick && PFR_DATES.includes(k)));
     const chip = k => '<span class="fpill on fset"><button type="button" data-pfredit="' + k + '" title="' + Hx('SayChangeThisFilter', "Change this filter") + '"><span>' + names[k] + '</span><b>' + esc(pfrSays(k, f[k])) + '</b></button>'
       + '<button type="button" class="fdrop" data-pfrdrop="' + k + '" aria-label="' + Hx('SayRemoveTheFilter2awl', "Remove the filter {}", names[k]) + '" title="' + Hx('SayRemoveTheFilter2awl', "Remove the filter {}", names[k]) + '">' + icon('times') + '</button></span>';
-    return '<div class="pfrow"><div class="tfind pffind"' + (multi ? ' hidden' : '') + '>' + icon('search') + '<input type="search" name="q" class="field" value="' + esc(s.q) + '" placeholder="' + Hx('SayGuestCodeOrListing3rsi', "Guest, code or listing") + '" aria-label="' + Hx('SaySearchTheBookings', "Search the bookings") + '"></div>'
+    return '<div class="pfrow"><div class="tfind pffind"' + (multi ? ' hidden' : '') + '>' + icon('search') + '<input type="search" name="q" class="field" value="' + esc(s.q) + '" placeholder="' + Hx('SayGuestCodeOrListing3rsi', "{Guest}, code or {listing}") + '" aria-label="' + Hx('SaySearchTheBookings', "Search the bookings") + '"></div>'
       + '<div class="pfchips" role="group" aria-label="' + esc(W('ReservationsViews')) + '">'
       // Multi Calendar is a view of Reservations: the same calendar, drawn here
       + menuChoices('ReservationsViews').filter(e => e.key !== 'multi' || (r && r.activated)).map(e => '<button type="button" class="pfchip" data-pfrview="' + e.key + '" aria-pressed="' + (s.view === e.key) + '">' + coverIcon(e.cover, 'list-ul') + esc(e.name) + '</button>').join('') + '</div>'
-      + '<button type="button" class="btn small" data-pfnew>' + icon('plus') + '<span>' + Hx('SayNewReservation', "New reservation") + '</span></button></div>'
+      + '<button type="button" class="btn small" data-pfnew>' + icon('plus') + '<span>' + Hx('SayNewReservation', "New {reservation}") + '</span></button></div>'
       // One line: a plus first, which opens the filters there are to add; then the filters that are set, each added here as it is
       // chosen; then the quick dates; and what clears them. No line of its own for adding.
       + (multi ? '' : '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
@@ -93,10 +93,10 @@
     } else if (kind === 'pick') {
       const booked = (r.statuses || []).filter(x => x.booked).reduce((a, x) => a + x.n, 0);
       const opts = k === 'status' ? [...menuPairs('ReservationsStatuses', { booked, all: r.of }), ...(r.statuses || []).map(x => [x.name, esc(x.name), x.n])]
-        : k === 'channel' ? [['', Hx('SayEveryChannel', "Every channel")], ...(r.channels || []).map(x => [x.name, esc(x.name), x.n])]
-        : [['', Hx('SayEveryListing', "Every listing")], ...(r.places || []).map(x => [x.h, esc(x.t)])];
+        : k === 'channel' ? [['', Hx('SayEveryChannel', "Every {channel}")], ...(r.channels || []).map(x => [x.name, esc(x.name), x.n])]
+        : [['', Hx('SayEveryListing', "Every {listing}")], ...(r.places || []).map(x => [x.h, esc(x.t)])];
       const now = k === 'status' ? (v || 'booked') : k === 'channel' ? (v || '') : (v ? v.h : '');
-      body = (k === 'listing' ? '<div class="tfind ffind">' + icon('search') + '<input type="search" class="field" data-ffind placeholder="' + Hx('SaySearchTheListings', "Search the listings") + '" aria-label="' + Hx('SaySearchTheListings', "Search the listings") + '" autocomplete="off"></div>' : '')
+      body = (k === 'listing' ? '<div class="tfind ffind">' + icon('search') + '<input type="search" class="field" data-ffind placeholder="' + Hx('SaySearchTheListings', "Search the {listings}") + '" aria-label="' + Hx('SaySearchTheListings', "Search the {listings}") + '" autocomplete="off"></div>' : '')
         + '<ul class="flist">' + opts.map(o => '<li><button type="button" data-fpick="' + esc(o[0]) + '" aria-pressed="' + (String(o[0]).toLowerCase() === String(now).toLowerCase()) + '"><span>' + o[1] + '</span>' + (o[2] !== undefined ? '<i>' + n(o[2]) + '</i>' : '') + '</button></li>').join('') + '</ul>';
     } else {
       const mode = (v && v.mode) || (kind === 'price' ? 'min' : 'min'), per = (v && v.per) || 'total';
@@ -137,17 +137,17 @@
   }
   function pfResSums(r) {
     const parts = Object.entries(r.sums || {}).map(([cur, x]) => Hx('SayBookingsNightsPayout1xj6', "{}: {} bookings, {} nights, {} (payout {})", esc(cur || '–'), n(x.n), n(x.nights), esc(pfMoney(x.total, cur)), esc(pfMoney(x.payout, cur))));
-    return '<p class="pfrsum">' + Hx('SayBookings1nhn', "{} bookings", '<b>' + n(r.total) + '</b>') + (parts.length > 1 ? '<span class="pfcur">' + parts.join('</span><span class="pfcur">') + '</span>' : parts.length ? ' · ' + parts[0] : '') + ' <span class="dim">· ' + Hx('SayGenieOnListings11d4', "Genie on {} listings", n(r.activated)) + '</span></p>';
+    return '<p class="pfrsum">' + Hx('SayBookings1nhn', "{} bookings", '<b>' + n(r.total) + '</b>') + (parts.length > 1 ? '<span class="pfcur">' + parts.join('</span><span class="pfcur">') + '</span>' : parts.length ? ' · ' + parts[0] : '') + ' <span class="dim">· ' + Hx('SayGenieOnListings11d4', "Genie on {} {listings}", n(r.activated)) + '</span></p>';
   }
   function pfResRow(b, mini) {
-    return '<li><button type="button" class="pfr" data-pfbook="' + esc(b.h) + '"><span class="pfrd"><b>' + esc(pfDay(b.in)) + ' → ' + esc(pfDay(b.out)) + '</b><small>' + (b.nights !== null ? Hx('SayNights2p49', "{} nights", n(b.nights)) : '') + (b.guests ? ' · ' + Hx('SayGuests4wwl', "{} guests", n(b.guests)) : '') + '</small></span>'
+    return '<li><button type="button" class="pfr" data-pfbook="' + esc(b.h) + '"><span class="pfrd"><b>' + esc(pfDay(b.in)) + ' → ' + esc(pfDay(b.out)) + '</b><small>' + (b.nights !== null ? Hx('SayNights2p49', "{} nights", n(b.nights)) : '') + (b.guests ? ' · ' + Hx('SayGuests4wwl', "{} {guests}", n(b.guests)) : '') + '</small></span>'
       + '<span class="pfm"><b>' + esc(b.guest || b.code || '') + '</b><small>' + esc(b.listing ? b.listing.t + (b.listing.parent ? ' · ' + b.listing.parent : '') : '') + '</small></span>'
       + (mini ? '' : '<span class="pfrc">' + (b.ch ? '<span class="pfch">' + esc(b.ch) + '</span>' : '') + '<small>' + esc(b.code) + '</small></span>')
       + '<span class="pfst' + (b.off ? ' off' : '') + '">' + esc(b.status) + '</span>'
       + '<span class="pfrt"><b>' + esc(pfMoney(b.total, b.cur)) + '</b>' + (b.night !== null ? '<small>' + Hx('SayANight0z88', "{} a night", esc(pfMoney(b.night, b.cur))) + '</small>' : '') + '</span></button></li>';
   }
   function pfResOut(r) {
-    if (!r.activated) return '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "Genie is on for no listing yet") + '</b>' + Hx('SayTurnItOnInAndTheirBookingsShowHere30hj', "Turn it on in {} and their bookings show here.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';
+    if (!r.activated) return '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "Genie is on for no {listing} yet") + '</b>' + Hx('SayTurnItOnInAndTheirBookingsShowHere30hj', "Turn it on in {} and their bookings show here.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';
     if (r.view === 'calendar') return pfResSums(r) + pfCal(r);
     const s = pf.r, opt = (v, label) => '<option value="' + v + '"' + (s.sort === v ? ' selected' : '') + '>' + label + '</option>';
     // the orders are the ledger's (@ReservationsOrder, menus.js): each choice under its own name, in the order of the menu's followers
@@ -188,7 +188,7 @@
   }
   const pfResRedraw = () => { const f = $('pfrf'); if (f && pf.r.last) f.innerHTML = pfResForm(pf.r.last);
     // the calendar has its own days and no filters: it is read by Multi Calendar's own code, into the place the list had
-    if (pf.r.view === 'multi') { const out = $('pfrout'); if (out) { out.innerHTML = mcBox('<div class="empty pfload" role="status">' + Hx('SayOpeningTheCalendar', "Opening the calendar") + '</div>'); mcLoad(); } return; }
+    if (pf.r.view === 'multi') { const out = $('pfrout'); if (out) { out.innerHTML = mcBox('<div class="empty pfload" role="status">' + Hx('SayOpeningTheCalendar', "Opening the {calendar}") + '</div>'); mcLoad(); } return; }
     pfResLoad(false); };
   // A listing's window: its key details, its units or its multi-unit, and the way on to its user, where everything is
   const pfEditBtn = h => { const e = entryOf('user', 'editUser'); return '<button type="button" class="btn small line" data-pfedit="' + esc(h) + '">' + coverIcon(e.cover, 'pen') + '<span>' + (e.name ? esc(e.name) : Hx('SayEdit', "Edit")) + '</span></button>'; };
@@ -224,9 +224,9 @@
     const b = r.booking;
     dialog((b.guest || b.code) + (b.code && b.guest ? ' · ' + b.code : ''), '', pfX() + '<p class="pfrsum"><b>' + esc(pfDay(b.in, true)) + ' → ' + esc(pfDay(b.out, true)) + '</b>' + (b.listing ? ' · <a href="/@' + esc(b.listing.h) + '" data-pfone="' + esc(b.listing.h) + '">' + esc(b.listing.t) + '</a>' : '') + (b.status ? ' · ' + esc(b.status) : '') + (b.ch ? ' · ' + esc(b.ch) : '') + '</p>'
       // its guest's chat, its property and its guest, at hand
-      + '<p class="pfbtns">' + ((r.chats || [])[0] ? '<a class="btn small" href="' + esc(chatHref('in:' + r.chats[0].tag)) + '">' + pic('Messages', 'comments') + '<span>' + Hx('SayOpenTheGuestsChat0tm3', "Open the guest's chat") + '</span></a>' : '<span class="btn small line" aria-disabled="true">' + pic('Messages', 'comments') + '<span>' + Hx('SayNoChatBroughtInForItYet', "No chat brought in for it yet") + '</span></span>')
+      + '<p class="pfbtns">' + ((r.chats || [])[0] ? '<a class="btn small" href="' + esc(chatHref('in:' + r.chats[0].tag)) + '">' + pic('Messages', 'comments') + '<span>' + Hx('SayOpenTheGuestsChat0tm3', "Open the {guest}'s chat") + '</span></a>' : '<span class="btn small line" aria-disabled="true">' + pic('Messages', 'comments') + '<span>' + Hx('SayNoChatBroughtInForItYet', "No chat brought in for it yet") + '</span></span>')
       + (b.listing ? '<button type="button" class="btn small line" data-pfone="' + esc(b.listing.h) + '">' + pic('Listings', 'house') + '<span>' + Hx('SayOpenTheProperty', "Open the property") + '</span></button>' : '')
-      + (b.gh ? '<button type="button" class="btn small line" data-pfperson="' + esc(b.gh) + '">' + icon('user') + '<span>' + Hx('SayOpenTheGuest', "Open the guest") + '</span></button>' : '') + pfEditBtn(b.h)
+      + (b.gh ? '<button type="button" class="btn small line" data-pfperson="' + esc(b.gh) + '">' + icon('user') + '<span>' + Hx('SayOpenTheGuest', "Open the {guest}") + '</span></button>' : '') + pfEditBtn(b.h)
       + '<button type="button" class="btn small line" data-pfnew data-from="' + esc(b.h) + '">' + icon('copy') + '<span>' + Hx('SayDuplicate', "Duplicate") + '</span></button></p>' + pfFields(r.fields));
     dlgApp('Reservations');      // its app's window, wherever it was opened from (a search result, another window)
   }

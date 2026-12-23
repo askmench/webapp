@@ -124,10 +124,10 @@ module.exports = ({ q, pub, uniq, merging, Refuse, log = () => {} }) => {
   // A press of Merge: body { confirmed: true, groups: [{ keep, merge: [ids], apart: [ids] }] }. Each user is merged in a
   // transaction of its own, as Merge does it; one that may not be merged is named with why, and the rest goes on.
   async function submit(site, me, body) {
-    if (!may(me)) throw new Refuse(Sx('SayOnlyAnAdministratorCanDoThat', "Only an administrator can do that"));
+    if (!may(me)) throw new Refuse(Sx('SayOnlyAnAdministratorCanDoThat', "Only {an administrator} can do that"));
     if (!body || body.confirmed !== true) throw new Say(Sx('SayConfirmTheMergeFirst', "Confirm the merge first"));
     const p = plan((await uniq.overlaps()).groups, body.groups);
-    if (!p.groups.length) throw new Say(p.missing ? Sx('SayThoseSourcesAreNoLongerInTheGroupsTheyWereSh4vcn', "Those sources are no longer in the groups they were shown in. The page was read again") : Sx('SayNothingWasChanged', "Nothing was changed"));
+    if (!p.groups.length) throw new Say(p.missing ? Sx('SayThoseSourcesAreNoLongerInTheGroupsTheyWereSh4vcn', "Those {sources} are no longer in the groups they were shown in. The page was read again") : Sx('SayNothingWasChanged', "Nothing was changed"));
     const out = { ok: true, merged: 0, apart: 0, groups: 0, refused: [], missing: p.missing };
     for (const g of p.groups) {
       let did = 0;

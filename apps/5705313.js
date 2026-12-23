@@ -252,10 +252,10 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     const sfx = String(postfix || '').trim().toLowerCase();
     if (!POSTFIX.test(sfx)) return say(Sx('SayThePostfixIs2To16LettersAndDigitsStartingWit5cw8', "The postfix is 2 to 16 letters and digits, starting with a letter: genie, for one"));
     const h = String(handle || '').trim().replace(/^@/, '');
-    if (!/^[A-Za-z0-9]{1,55}$/.test(h) || !/[A-Za-z]/.test(h)) return say(Sx('SayTheFirstAdministratorsUsernameIsLettersAndDi1n4r', "The first administrator's username is letters and digits only, with at least one letter, 55 at most"));
+    if (!/^[A-Za-z0-9]{1,55}$/.test(h) || !/[A-Za-z]/.test(h)) return say(Sx('SayTheFirstAdministratorsUsernameIsLettersAndDi1n4r', "The first {administrator}'s username is letters and digits only, with at least one letter, 55 at most"));
     const e = email(mail), t = phone(tel);
-    if (!e) return say(Sx('SayEnterTheFirstAdministratorsEmailAddress9o9b', "Enter the first administrator's email address"));
-    if (!t) return say(Sx('SayEnterTheFirstAdministratorsPhoneNumberWithIt7em1', "Enter the first administrator's phone number, with its country code"));
+    if (!e) return say(Sx('SayEnterTheFirstAdministratorsEmailAddress9o9b', "Enter the first {administrator}'s email address"));
+    if (!t) return say(Sx('SayEnterTheFirstAdministratorsPhoneNumberWithIt7em1', "Enter the first {administrator}'s phone number, with its country code"));
     const all = await sites(), host = String(domain || '').trim().toLowerCase();
     const site = all.find(x => String(x.hosts || '').split(/[\s,]+/).includes(host));
     if (!site) return say(Sx('SayChooseTheDomainTheForkLaunchesOnFromTheDomai7u0z', "Choose the domain the fork launches on, from the domains this Mench serves"));
@@ -274,7 +274,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       await client.query(`INSERT INTO mench.chains_${sfx} (${COLUMNS.join(', ')}) SELECT ${COLUMNS.join(', ')} FROM json_to_recordset($1::json)
         AS x(id bigint, time timestamptz, domain bigint, creator bigint, type bigint, user_in bigint, user_out bigint, post_in bigint, post_out bigint, num bigint, voids bigint, value text) ORDER BY id`, [JSON.stringify(rows)]);
       for (const line of under(CACHES.join('\n'), sfx).split(/;\n/)) if (line.trim()) await client.query(line);
-      if ((await client.query(`SELECT 1 FROM mench.users_${sfx} WHERE lower(handle) = lower($1)`, [h])).rows.length) throw Object.assign(new Error('@' + h + ' is the handle of a source every Mench starts with: choose another username'), { said: true });
+      if ((await client.query(`SELECT 1 FROM mench.users_${sfx} WHERE lower(handle) = lower($1)`, [h])).rows.length) throw Object.assign(new Error(Sx('SayIsTheHandleOfASourceEveryMenchStartsWithChoo4a5m', "@{} is the {handle} of {a source} every Mench starts with: choose another username", h)), { said: true });
       // the first member, written through the fork's own append on the site it launches on, as a sign-up writes one
       const add = async (creator, c) => N((await client.query(`SELECT mench.append_${sfx}($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6) AS id`, [N(site.id), creator, c.type || N(INCLUDE), c.user_in ?? null, c.user_out ?? null, c.value ?? null])).rows[0].id);
       const power = (await client.query(`SELECT id FROM mench.users_${sfx} WHERE lower(handle) = 'superpowerofideation' OR id = ANY($1::bigint[]) ORDER BY (lower(handle) = 'superpowerofideation') DESC LIMIT 1`, [[N(await born.idOf(q, 'SuperpowerOfIdeation').catch(() => 0))].filter(Boolean)])).rows[0];

@@ -28,7 +28,7 @@ const N = Number, INCLUDE = 4230, VOID = 44395, USER = 12274, MOST = 40;
 const KIND = 'PersonalLeftMenus';                          // the source every member's own menu is placed under
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 // The name a member's menu is given: "<member> <domain> Left Menu"
-const titleOf = (site, me) => (String(me.name || me.handle || '').replace(/\s+/g, ' ').trim() + ' ' + String(site.host || site.name || '').trim() + ' Left Menu').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+const titleOf = (site, me) => Sx('SayLeftMenu5ue3', "{} {} {Left Menu}", String(me.name || me.handle || '').replace(/\s+/g, ' ').trim(), String(site.host || site.name || '').trim()).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
 
 // A widget's place under a member's menu says whether they turned it on or off there (widgets.js): the value of that link.
 // What a member has not chosen is as their site has it (`widgets(site)`: the site's Default Left Menu, leftmenu.js), else as everyone has it.
@@ -87,7 +87,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
   async function read(site, me) {
     if (!me || me.viaKey) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
     const { kind, user } = await held(site, me);
-    if (!kind) throw new pub.Say(Sx('SayYourOwnMenuIsNotSetUpOnThisLedgerYet', "Your own menu is not set up on this ledger yet"));
+    if (!kind) throw new pub.Say(Sx('SayYourOwnMenuIsNotSetUpOnThisLedgerYet', "Your own menu is not set up on this {ledger} yet"));
     const picked = await chosen(site, me), at = await placed(site, me);
     return { ok: true, own: await own(site, me), sorted: picked.size > 0 || undefined, user: user ? { handle: user.handle, name: user.name } : null, title: user ? user.name : titleOf(site, me), site: site.host || site.name || '', most: MOST,
       apps: (await offer(site, me)).map(shown).sort((a, b) => a.name.localeCompare(b.name)),
@@ -111,11 +111,11 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
       if (/\s/.test(x)) theirs.push({ text: x, num: i + 1 }); else if (!post && byHandle.has(h)) place.set(h, i + 1); else pinned.push({ kind: post ? 'post' : 'user', name, num: i + 1 }); });
     const asked = body.reset ? [] : whole ? [...place.keys()] : (Array.isArray(body.apps) ? body.apps : []).map(h => String(h || '').replace(/^@/, '').toLowerCase()).filter(Boolean);
     if (!body.reset) {
-      if (!asked.length && !whole) throw new pub.Say(Sx('SayAddAtLeastOneAppToYourMenuOrRestoreTheDefaul8h4d', "Add at least one app to your menu, or restore the default menu"));
-      if (asked.length > MOST) throw new pub.Say(Sx('SayAMenuHoldsAppsAtTheMost4lkq', "A menu holds {} apps at the most", MOST));
-      if (new Set(asked).size !== asked.length) throw new pub.Say(Sx('SayAnAppIsInTheListTwice', "An app is in the list twice"));
+      if (!asked.length && !whole) throw new pub.Say(Sx('SayAddAtLeastOneAppToYourMenuOrRestoreTheDefaul8h4d', "Add at least one {app} to your menu, or restore the default menu"));
+      if (asked.length > MOST) throw new pub.Say(Sx('SayAMenuHoldsAppsAtTheMost4lkq', "A menu holds {} {apps} at the most", MOST));
+      if (new Set(asked).size !== asked.length) throw new pub.Say(Sx('SayAnAppIsInTheListTwice', "{An app} is in the list twice"));
       const none = asked.find(h => !byHandle.has(h));
-      if (none) throw new pub.Say(Sx('SayIsNotAnAppYouCanPutInYourMenu1zpk', "@{} is not an app you can put in your menu", none));
+      if (none) throw new pub.Say(Sx('SayIsNotAnAppYouCanPutInYourMenu1zpk', "@{} is not {an app} you can put in your menu", none));
     }
     const want = asked.map(h => byHandle.get(h)), numOf = (a, i) => whole ? place.get(String(a.handle).toLowerCase()) : i + 1;
     // the widgets turned on or off: each by its handle, among the ones the ledger lists
@@ -131,7 +131,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
       const add = async (type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`,
       [N(site.id), N(me.id), type, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
       const at = await holder(run, site, me);
-      if (!at.kind) throw new pub.Say(Sx('SayYourOwnMenuIsNotSetUpOnThisLedgerYet', "Your own menu is not set up on this ledger yet"));
+      if (!at.kind) throw new pub.Say(Sx('SayYourOwnMenuIsNotSetUpOnThisLedgerYet', "Your own menu is not set up on this {ledger} yet"));
       user = at.user;
       const states = user ? (await entries(run, user.id)).filter(isState) : [];
       // a widget is written under the menu once the member's choice (on or off, or its place) differs from what everyone
@@ -141,7 +141,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
         return { ...w, to, num, had, changed: had ? (String(had.value) === 'on') !== to || N(had.num) !== num : to !== w.on || num !== std }; }).filter(w => w.changed);
       if (!user && (want.length || moves.length || apps.length)) {
         const name = titleOf(site, me), handle = await freeHandle(run, name);
-        const id = await add(USER, { value: '@' + handle + '\nfar fa-bars\n' + name + '\nThe left menu of @' + me.handle + ' on ' + (site.host || site.name) + ': the apps placed under it, in the order of their numbers. Made and changed from the cog at the foot of the open menu.' });
+        const id = await add(USER, { value: '@' + handle + '\nfar fa-bars\n' + name + '\n' + Sx('SayTheLeftMenuOfOnTheAppsPlacedUnderItInTheOrde7s2z', "The {left menu} of @{} on {}: the {apps} placed under it, in the order of their numbers. Made and changed from the cog at the foot of the open menu.", me.handle, site.host || site.name) });
         await add(INCLUDE, { user_in: at.kind, user_out: id });
         await add(INCLUDE, { user_in: N(site.id), user_out: id });
         user = { id, handle, name }; made = true; chains += 3;

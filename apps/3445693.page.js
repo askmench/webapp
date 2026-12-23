@@ -40,8 +40,8 @@
   // A field of a chain as the ledger has it: its name, and its icon. A field the ledger does not list is not shown.
   const lgField = key => lg.fields.find(f => f.key === key), lgName = key => (lgField(key) || {}).name || key;
   const lgTime = us => new Date(Number(String(us).slice(0, -3) || 0));
-  const lgUser = id => { const u = lg.users[id]; return u ? '<a class="at" href="/@' + esc(u[0]) + '">@' + esc(u[0]) + '</a>' : '<span class="gone" title="' + Hx('SayThisSourceIsNoLongerOnTheLedger', "This source is no longer on the ledger") + '">@' + esc(lg.gone['@' + id] || id) + '</span>'; };
-  const lgPost = id => { const h = lg.posts[id]; return h ? '<a class="tag" href="/' + esc(h) + '">#' + esc(h) + '</a>' : '<span class="gone" title="' + Hx('SayThisNoteWasRemoved', "This note was removed") + '">#' + esc(lg.gone['#' + id] || id) + '</span>'; };
+  const lgUser = id => { const u = lg.users[id]; return u ? '<a class="at" href="/@' + esc(u[0]) + '">@' + esc(u[0]) + '</a>' : '<span class="gone" title="' + Hx('SayThisSourceIsNoLongerOnTheLedger', "This {source} is no longer on the {ledger}") + '">@' + esc(lg.gone['@' + id] || id) + '</span>'; };
+  const lgPost = id => { const h = lg.posts[id]; return h ? '<a class="tag" href="/' + esc(h) + '">#' + esc(h) + '</a>' : '<span class="gone" title="' + Hx('SayThisNoteWasRemoved', "This {note} was removed") + '">#' + esc(lg.gone['#' + id] || id) + '</span>'; };
   const lgChain = id => '<a class="cid" href="' + urlOf('ledger') + '/' + esc(id) + '">' + esc(id) + '</a>';
   // A user chain holds a handle, a picture, a name and a bio, one to a line.
   const lgProfile = r => { const l = String(r.value || '').split('\n'), u = lg.users[r.ui] || [];
@@ -70,8 +70,8 @@
     const site = (lg.users[r.site] || [])[1] || (lg.users[r.site] || [])[0] || '';
     const app = r.app && lgField('app') ? '<span title="' + esc(lgName('app')) + '">' + esc((lg.users[r.app] || [])[1] || (lg.users[r.app] || [])[0] || String(r.app)) + '</span>' : '';      // the app it was written through, where it names one
     const facts = [lgUser(r.by), esc(site), app, '<span title="' + esc(lgName('id')) + '">' + r.id + '</span>'].filter(Boolean).join(' · ');
-    const flags = (r.voidedBy !== null ? '<em class="out" title="' + Hx('SayChainReplacedOrRemovedIt45p6', "Chain {} replaced or removed it", esc(r.voidedBy)) + '">' + Hx('SayVoided0cqr', "voided") + '</em>' : '')
-      + (r.voids !== null && r.is !== 'void' ? '<em title="' + Hx('SayItTookThePlaceOfChain5yrj', "It took the place of chain {}", esc(r.voids)) + '">' + Hx('SayReplaces69gj', "replaces {}", esc(r.voids)) + '</em>' : '');
+    const flags = (r.voidedBy !== null ? '<em class="out" title="' + Hx('SayChainReplacedOrRemovedIt45p6', "{Chain} {} replaced or removed it", esc(r.voidedBy)) + '">' + Hx('SayVoided0cqr', "voided") + '</em>' : '')
+      + (r.voids !== null && r.is !== 'void' ? '<em title="' + Hx('SayItTookThePlaceOfChain5yrj', "It took the place of {chain} {}", esc(r.voids)) + '">' + Hx('SayReplaces69gj', "replaces {}", esc(r.voids)) + '</em>' : '');
     return '<details class="chain' + (alone ? ' one' : '') + '" data-chain="' + r.id + '"' + (opened ? ' open' : '') + '><summary>' + badge + '<div><div class="who"><b>' + title + '</b><span title="' + esc(when.toLocaleString()) + '">' + ago(when) + '</span></div>'
       + '<div class="ctx">' + via({ name: t.name || String(r.type), mark: r.is === 'link' ? t.mark : '' }) + '<span class="dim">' + facts + '</span>' + flags + '</div>'
       + (r.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : r.empty ? '<div class="val dim">' + Hx('SayItsContentWasTakenDown', "Its content was taken down") + '</div>' : sub ? '<div class="val">' + esc(sub) + '</div>' : '')
@@ -81,20 +81,20 @@
   // Every field of one chain, each under the name the ledger gives it, in the ledger's order. Drawn when the chain is opened.
   function chainBody(r, alone) {
     const t = lg.types[r.type] || { name: '' }, when = lgTime(r.us), utc = when.toISOString().replace(/\.\d+Z$/, '.' + String(r.us).padStart(6, '0').slice(-6) + 'Z');
-    const stored = (sign, x) => ' <code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the ledger stores it") + '">' + sign + esc(x) + '</code>';
+    const stored = (sign, x) => ' <code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the {ledger} stores it") + '">' + sign + esc(x) + '</code>';
     const user = x => lgUser(x) + ((lg.users[x] || [])[1] ? ' <span class="dim">' + esc(lg.users[x][1]) + '</span>' : '') + stored('@', x), post = x => lgPost(x) + stored('#', x);
     const show = {
       id: () => '<b>' + r.id + '</b>' + (alone ? '' : ' <a class="btn line small" href="' + urlOf('ledger') + '/' + r.id + '">' + Hx('SayOpenOnItsOwn', "Open on its own") + '</a>'),
       voids: () => [r.voids === null ? '' : Hx('SayVoids0du4', "Voids {}", lgChain(r.voids)) + ' <span class="dim">' + (r.is === 'void' ? Hx('SayWhichItRemoves2eia', "which it removes") : Hx('SayWhichItReplaces4a8o', "which it replaces")) + '</span>', r.voidedBy === null ? '' : Hx('SayVoidedBy1a00', "Voided by {}", lgChain(r.voidedBy))].filter(Boolean).join('<br>'),
-      time: () => esc(when.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })) + ' <code class="dim" title="' + Hx('SayTheTimeOnTheChainInUTCToTheMicrosecond9dtr', "The time on the chain, in UTC, to the microsecond") + '">' + esc(utc) + '</code>',
+      time: () => esc(when.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })) + ' <code class="dim" title="' + Hx('SayTheTimeOnTheChainInUTCToTheMicrosecond9dtr', "The time on the {chain}, in UTC, to the microsecond") + '">' + esc(utc) + '</code>',
       type: () => via({ name: t.name || '', mark: t.mark }) + stored('@', r.type) + (DIR[t.kind] ? ' <span class="dim">' + DIR[t.kind] + '</span>' : ''),
       site: () => user(r.site), by: () => user(r.by),
-      app: () => r.app ? user(r.app) : '<span class="dim">' + Hx('SayNoneItWasWrittenBeforeChainsNamedTheirAppOrB0w4p', "None: it was written before chains named their app, or by the server itself") + '</span> <code class="dim">0</code>',
+      app: () => r.app ? user(r.app) : '<span class="dim">' + Hx('SayNoneItWasWrittenBeforeChainsNamedTheirAppOrB0w4p', "None: it was written before {chains} named their {app}, or by the server itself") + '</span> <code class="dim">0</code>',
       ui: () => r.ui === null ? '' : user(r.ui), uo: () => r.uo === null ? '' : user(r.uo), pi: () => r.pi === null ? '' : post(r.pi), po: () => r.po === null ? '' : post(r.po),
       num: () => r.num === null ? '' : '<code>' + esc(r.num) + '</code>',
-      value: () => r.hidden ? '<span class="dim">' + icon('lock') + ' ' + Hx('SayAPrivateValueItIsKeptOnTheLedgerAndIsNotShow5c1o', "A private value. It is kept on the ledger and is not shown here.") + '</span>'
+      value: () => r.hidden ? '<span class="dim">' + icon('lock') + ' ' + Hx('SayAPrivateValueItIsKeptOnTheLedgerAndIsNotShow5c1o', "A private value. It is kept on the {ledger} and is not shown here.") + '</span>'
         : r.value === undefined ? (r.empty ? '<span class="dim">' + Hx('SayItsContentWasTakenDown', "Its content was taken down") + '</span>' : '')
-        : '<pre>' + esc(r.value) + '</pre>' + (r.cut ? '<a class="at" href="' + urlOf('ledger') + '/' + r.id + '">' + Hx('SayTheValueGoesOnOpenTheChainOnItsOwnToReadAllO5mzf', "The value goes on. Open the chain on its own to read all of it.") + '</a>' : '') + '<span class="sub">' + n(r.size) + (r.size === 1 ? ' ' + Hx('SayByte3kza', "byte") : ' ' + Hx('SayBytes0viy', "bytes")) + '</span>',
+        : '<pre>' + esc(r.value) + '</pre>' + (r.cut ? '<a class="at" href="' + urlOf('ledger') + '/' + r.id + '">' + Hx('SayTheValueGoesOnOpenTheChainOnItsOwnToReadAllO5mzf', "The value goes on. Open the {chain} on its own to read all of it.") + '</a>' : '') + '<span class="sub">' + n(r.size) + (r.size === 1 ? ' ' + Hx('SayByte3kza', "byte") : ' ' + Hx('SayBytes0viy', "bytes")) + '</span>',
     };
     // the same chain, looked for from each of its fields: one press narrows the list to the chains that share it (what is left out stays left out)
     const stay = !alone && lgParams().not ? { not: lgParams().not } : {};
@@ -123,11 +123,11 @@
 
   // The numbers at the top, each under the name the ledger gives what it counts, and the line under them.
   const since = t => { const a = ago(t); return a === 'now' ? Tx('SayJustNow7at0', "just now") : a ? Tx('SayAgo072k', "{} ago", a) : ''; };          // nothing is said of a time this clock has not reached
-  const lgLast = l => !l.last ? Tx('SayNoChainHasBeenWrittenYet4c3y', "No chain has been written yet.") : Hx('SayTheLatestIsChain8qkl', "The latest is chain {}.", '<code>' + esc(l.last.id) + '</code>' + (since(l.last.time) ? Hx('SayWritten4v6e', ", written {}", esc(since(l.last.time))) : ''));
+  const lgLast = l => !l.last ? Tx('SayNoChainHasBeenWrittenYet4c3y', "No {chain} has been written yet.") : Hx('SayTheLatestIsChain8qkl', "The latest is {chain} {}.", '<code>' + esc(l.last.id) + '</code>' + (since(l.last.time) ? Hx('SayWritten4v6e', ", written {}", esc(since(l.last.time))) : ''));
   function lgSummary(l) {
     const tile = (key, handle) => '<a href="/@' + esc(H(handle)) + '"' + ((word(handle) || {}).about ? ' title="' + esc(word(handle).about) + '"' : '') + '><b data-n="' + key + '">' + n(l[key]) + '</b>' + esc(W(handle)) + '</a>';
     return '<div class="lsum"><div class="tiles">' + tile('chains', 'ideachains') + tile('users', 'users') + tile('posts', 'posts') + tile('links', 'links') + '</div>'
-      + '<p class="hint"><span class="pulse"></span>' + Hx('SayOneChainOfRecordsEachWrittenAfterTheOneBefor97rs', "One chain of records, each written after the one before it and never changed once written.") + ' <span data-last>' + lgLast(l) + '</span>'
+      + '<p class="hint"><span class="pulse"></span>' + Hx('SayOneChainOfRecordsEachWrittenAfterTheOneBefor97rs', "One {chain} of records, each written after the one before it and never changed once written.") + ' <span data-last>' + lgLast(l) + '</span>'
       + '</p></div>';
   }
   // The bar over the list. First what a chain is: users, posts and the kinds of link, as chips. Then, behind one button, a
@@ -160,7 +160,7 @@
         // one more type to leave out each time one is chosen here; what is left out shows below, and comes back one at a time
         [f.name + ', ' + W('ExcludesAny'), pick('out', opt('', Tx('SayNone', "None")) + lg.lists.map(l => opt(l.id, l.name)).join('') + lg.nodes.map(x => opt(x.id, x.name)).join('') + lg.kinds.map(k => '<optgroup label="' + esc(k.name) + '">' + k.types.map(t => opt(t.id, (t.mark ? t.mark + '  ' : '') + t.name)).join('') + '</optgroup>').join(''))]],
       site: f => [[f.name, pick('site', opt('', Tx('SayAny', "Any")) + lg.sites.map(s => opt(s.handle, s.name, siteNow)).join('') + (siteNow && !siteOf(siteNow) ? opt(siteNow, siteNow, siteNow) : ''))]],
-      app: f => [[f.name, text('app', Tx('SayHandleOfAnAppOr0ForNone2yo2', "@handle of an app, or 0 for none"), 'lgusers')]],
+      app: f => [[f.name, text('app', Tx('SayHandleOfAnAppOr0ForNone2yo2', "@{handle} of {an app}, or 0 for none"), 'lgusers')]],
       by: f => [[f.name, text('by', '@handle', 'lgusers')]], ui: f => [[f.name, text('up', '@handle', 'lgusers')]], uo: f => [[f.name, text('down', '@handle', 'lgusers')]],
       pi: f => [[f.name, text('left', '#hashtag', 'lgposts')]], po: f => [[f.name, text('right', '#hashtag', 'lgposts')]],
       value: f => [[f.name, text('q', Tx('SayWordsInItThreeLettersOrMore12x0', "words in it, three letters or more"))]] };
@@ -181,9 +181,9 @@
     if (mine !== lg.seq || !out || !r || r.total === undefined) return;
     out.textContent = n(r.total) + ' ' + W('ideachains');
   }
-  const lgEmpty = (p, r) => r.missing && r.missing.length ? empty(Tx('SayNothingByThatName', "Nothing by that name"), r.missing.map(x => x[0] === '@' ? Tx('SayNobodyIsCalled', "Nobody is called") + ' ' + x : Tx('SayNoNoteIsCalled', "No note is called") + ' ' + x).join('. ') + '.')
-    : empty(Tx('SayNothingHere', "Nothing here"), Object.keys(p).length ? Tx('SayNoChainOnTheLedgerMatchesThisTakeAFilterOffT3png', "No chain on the ledger matches this. Take a filter off to see more.") : Tx('SayTheLedgerHoldsNoChainYet17je', "The ledger holds no chain yet."));
-  const lgClosed = () => '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsForAdministrators4zop', "{} is for administrators", (esc(W('history')))) + '</b>' + Hx('SayItShowsTheLedgerChainByChain95oe', "It shows the ledger chain by chain.") + (ME ? '' : '<br><br><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div>';
+  const lgEmpty = (p, r) => r.missing && r.missing.length ? empty(Tx('SayNothingByThatName', "Nothing by that name"), r.missing.map(x => x[0] === '@' ? Tx('SayNobodyIsCalled', "Nobody is called") + ' ' + x : Tx('SayNoNoteIsCalled', "No {note} is called") + ' ' + x).join('. ') + '.')
+    : empty(Tx('SayNothingHere', "Nothing here"), Object.keys(p).length ? Tx('SayNoChainOnTheLedgerMatchesThisTakeAFilterOffT3png', "No {chain} on the {ledger} matches this. Take a filter off to see more.") : Tx('SayTheLedgerHoldsNoChainYet17je', "The {ledger} holds no {chain} yet."));
+  const lgClosed = () => '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsForAdministrators4zop', "{} is for {administrators}", (esc(W('history')))) + '</b>' + Hx('SayItShowsTheLedgerChainByChain95oe', "It shows the {ledger} {chain} by {chain}.") + (ME ? '' : '<br><br><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div>';
   async function ledgerPage() {
     const p = lgParams(), [l, r] = await Promise.all([get('/ledger.json'), get(lgQuery(p))]);      // the server says whether this reader gets the list
     const side = '<span class="btns"><a class="btn line small" href="' + urlOf('stats') + '">' + esc(W('stats')) + '</a><a class="btn line small" href="' + urlOf('apps') + '">' + esc(W('apps')) + '</a></span>';
@@ -203,7 +203,7 @@
     };
     const timed = (r.order === 'late' || r.order === 'early') && (p.from || p.to) && !['late', 'early'].includes(p.order || '');
     return appHead('history', side) + lgSummary(l) + lgFilters(p, r)
-      + '<div class="sample lgnote"><span>' + icon('lock') + ' ' + Hx('SayOnlyAdministratorsSeeThisListEmailsPhoneNumb8pg0', "Only administrators see this list. Emails, phone numbers and other private values are never shown in it.") + (timed ? ' ' + Hx('SayWithDatesSetTheListFollowsTheTimeEachChainCa2c9c', "With dates set, the list follows the time each chain carries.") : '') + '</span><b id="lgtotal"></b></div>'
+      + '<div class="sample lgnote"><span>' + icon('lock') + ' ' + Hx('SayOnlyAdministratorsSeeThisListEmailsPhoneNumb8pg0', "Only {administrators} see this list. Emails, phone numbers and other private values are never shown in it.") + (timed ? ' ' + Hx('SayWithDatesSetTheListFollowsTheTimeEachChainCa2c9c', "With dates set, the list follows the time each {chain} carries.") : '') + '</span><b id="lgtotal"></b></div>'
       + '<div id="chains">' + (r.rows.length ? r.rows.map(x => chainRow(x)).join('') : lgEmpty(p, r)) + '</div>'
       + (r.more ? moreAt(lgQuery(p, { before: r.more }), 'chains') : '');
   }
@@ -215,11 +215,11 @@
     lgKeep(r, true);
     const c = r.rows[0], title = lgName('id') + ' ' + id;
     document.title = title + ' | ' + SITE.name;
-    if (!c) return top(title) + empty(Tx('SayDoesNotExist4ivq', "{} does not exist", title), Tx('SayTheLedgerHoldsNoChainWithThisNumber4l3v', "The ledger holds no chain with this number."));
+    if (!c) return top(title) + empty(Tx('SayDoesNotExist4ivq', "{} does not exist", title), Tx('SayTheLedgerHoldsNoChainWithThisNumber4l3v', "The {ledger} holds no {chain} with this number."));
     ready = () => { const d = document.querySelector('details.chain'); if (d) chainOpened(d); };
     const step = (to, label) => to === null || to === undefined ? '' : '<a class="btn line small" href="' + urlOf('ledger') + '/' + to + '">' + label + '</a>';
     return top(title, '<span class="btns">' + step(c.before, Tx('SayBefore', "Before")) + step(c.next, Tx('SayAfter', "After")) + '</span>') + chainRow(c, true, true)
-      + '<div class="note"><a class="btn line small" href="' + esc(lgHref({ at: id })) + '">' + pic('history') + esc(W('history')) + '</a><span class="dim">' + Hx('SayTheListStartingAtThisChain0yuq', "The list, starting at this chain.") + '</span></div>';
+      + '<div class="note"><a class="btn line small" href="' + esc(lgHref({ at: id })) + '">' + pic('history') + esc(W('history')) + '</a><span class="dim">' + Hx('SayTheListStartingAtThisChain0yuq', "The list, starting at this {chain}.") + '</span></div>';
   }
   // Staying current: when the ledger has moved, the numbers are read again and whatever was written since is asked for.
   // Read newest first and near the top, the new chains simply arrive; otherwise the reader is told and decides.
@@ -246,7 +246,7 @@
       lgCount(p);
     } else if (!document.querySelector('[data-fresh]')) {
       const b = document.createElement('button');
-      b.className = 'fresh'; b.type = 'button'; b.setAttribute('data-fresh', ''); b.textContent = Tx('SayNewChainsWereWrittenShowTheLatest6f1d', "New chains were written. Show the latest");
+      b.className = 'fresh'; b.type = 'button'; b.setAttribute('data-fresh', ''); b.textContent = Tx('SayNewChainsWereWrittenShowTheLatest6f1d', "New {chains} were written. Show the latest");
       $('main').prepend(b);
     }
   }

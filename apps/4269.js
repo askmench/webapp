@@ -133,16 +133,16 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     const set = await legend(), name = oneLine(body.name, set.nameMax || 233), bio = String(body.bio ?? '').replace(/\r/g, '').trim().slice(0, 2000);
     if (name.length < (set.nameMin || 2)) return say(Sx('SayEnterYourName', "Enter your name"));
     const asked = String(body.handle || '').trim().replace(/^@/, '');
-    if (asked && (!/^[A-Za-z0-9]{1,55}$/.test(asked) || !/[A-Za-z]/.test(asked))) return say(Sx('SayAHandleIsLettersAndDigitsOnlyWithAtLeastOneL2crp', "A handle is letters and digits only, with at least one letter, 55 at most"));
+    if (asked && (!/^[A-Za-z0-9]{1,55}$/.test(asked) || !/[A-Za-z]/.test(asked))) return say(Sx('SayAHandleIsLettersAndDigitsOnlyWithAtLeastOneL2crp', "{A handle} is letters and digits only, with at least one letter, 55 at most"));
     if (!mayJoin(ip)) return say(Sx('SayTooManyNewAccountsFromHereJustNowTryAgainALi4wxw', "Too many new accounts from here just now. Try again a little later"));
     const { id, handle, invitedBy, no } = await together(pool, async run => {      // nothing is written between the checks below and what they allow
       const add = async (creator, type, c) => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`,
         [site.id, creator, type, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null]))[0].id);
       // one account to an email, one to a phone number: said by what it is, with what to do
       if (await memberBy(run, field, text)) throw new pub.Say(field === PHONE ? Sx('SayThatPhoneNumberIsAlreadyRegisteredSignInWith84ur', "That phone number is already registered. Sign in with it instead") : Sx('SayThatEmailAddressIsAlreadyRegisteredSignInWit7upz', "That email address is already registered. Sign in with it instead"));
-      if (asked && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [asked])).length) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another handle", asked));
+      if (asked && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [asked])).length) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", asked));
       const handle = asked || await freeHandle(run, name);
-      if (born.kept(handle)) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another handle", handle));
+      if (born.kept(handle)) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", handle));
       const [pick] = await run(`SELECT u.cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND u.cover ~ '^fa' ORDER BY random() LIMIT 1`, [ANIMALS, pub.INCLUDE]);
       const id = await add(GUEST, USER_CHAIN, { value: '@' + handle + '\n' + (pick ? pick.cover : 'far fa-at') + '\n' + name + (bio ? '\n' + bio : '') });
       await add(id, pub.INCLUDE, { user_in: field, user_out: id, value: text });
@@ -171,7 +171,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
       return { id, handle, invitedBy };
     }).catch(e => {
       if (e instanceof pub.Say) return { no: e.message };
-      if (e.code === '23505') return { no: Sx('SayThatHandleWasJustTakenChooseAnother0yju', "That handle was just taken. Choose another") };
+      if (e.code === '23505') return { no: Sx('SayThatHandleWasJustTakenChooseAnother0yju', "That {handle} was just taken. Choose another") };
       throw e;
     });
     if (no) return say(no);

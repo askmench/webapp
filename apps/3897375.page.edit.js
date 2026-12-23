@@ -21,7 +21,7 @@
       if (what === 'take' || what === 'leave') return taskGive(tag, what);
       if (['space', 'people', 'due', 'start'].includes(what)) {            // a field with nothing in it is not shown on the row: it shows while it is being set
         const cell = document.querySelector('.trow[data-task="' + CSS.escape(tag) + '"] [data-tfield="' + what + '"]');
-        if (!cell) return toast(Tx('SayOnlyThePeopleThisTaskIsGivenToAndItsCreatorC2c6t', "Only the people this task is given to, and its creator, change it"));
+        if (!cell) return toast(Tx('SayOnlyThePeopleThisTaskIsGivenToAndItsCreatorC2c6t', "Only the people this {task} is given to, and its creator, change it"));
         cell.parentElement.classList.add('show'); return taskPop(cell);
       }
       if (what === 'duplicate') { const r = await post('/api/tasks/duplicate', { task: tag }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); toast(Tx('SayDuplicated', "Duplicated"), taskHref(r.hashtag), '#' + r.hashtag); return taskAfter(); }
@@ -120,7 +120,7 @@
       p.el.innerHTML = '<p class="tpoph">' + esc(W('workspace')) + '</p>' + list.map(w => row(w, w.handle.toLowerCase() === cur)).join('')
         + (cur && !list.some(w => w.handle.toLowerCase() === cur) ? row(t.space, true, true) : '')
         + '<button type="button" role="menuitemradio" aria-checked="' + !cur + '" data-tpws=""' + (cur ? '' : ' data-tfocus') + '><span class="wsi ic">' + x + '</span><span>' + Hx('SayNone', "None") + '</span>' + (cur ? '' : tick) + '</button>'
-        + (list.length ? '' : '<p class="hint">' + Hx('SayYouHaveNoYetMakeOneWithTheButtonOnTheLeft30bo', "You have no {} yet. Make one with the button on the left.", (esc(W('workspace').toLowerCase()))) + '</p>');
+        + (list.length ? '' : '<p class="hint">' + Hx('SayYouHaveNoSpaceYetMakeOneWithTheButtonOnTheLe58uj', "You have no {space} yet. Make one with the button on the left.") + '</p>');
       return;
     }
     if (p.what === 'people') {
@@ -128,16 +128,16 @@
       // search for anyone else
       const inGroup = !!(t.giveGroup && t.space);
       if (!p.drawn) { p.drawn = true; p.el.innerHTML = (inGroup ? '<p class="hint">' + Hx('SayAsASuperAdminYouChooseAmongThePeopleOf39uu', "As a super admin, you choose among the people of {}.", esc(t.space.name)) + '</p>'
-        : '<input class="field" type="search" data-tpq data-tfocus placeholder="' + Hx('SaySearchEveryoneOn1urg', "Search everyone on {}", esc(SITE.name)) + '" aria-label="' + Hx('SaySearchForAMemberToPutOnThisTask', "Search for a member to put on this task") + '" autocomplete="off">') + '<div data-tpbody></div>'; }
+        : '<input class="field" type="search" data-tpq data-tfocus placeholder="' + Hx('SaySearchEveryoneOn1urg', "Search everyone on {}", esc(SITE.name)) + '" aria-label="' + Hx('SaySearchForAMemberToPutOnThisTask', "Search for {a member} to put on this {task}") + '" autocomplete="off">') + '<div data-tpbody></div>'; }
       const q1 = p.el.querySelector('[data-tpq]'), has = new Set(t.people.map(u => u.handle.toLowerCase())), typed = q1 ? q1.value.trim() : '';
       const near = t.space ? (t.groupPeople || (wsBy(t.space.handle) || {}).members || []) : [];
       // offered: the reader first, when it is not theirs yet, then the people of its space, or whoever was searched for
       const self = ME && !has.has(ME.handle.toLowerCase()) && !p.found && (!inGroup || near.some(u => u.handle.toLowerCase() === ME.handle.toLowerCase())) ? [{ handle: ME.handle, name: ME.name || ME.handle, cover: ME.cover || '' }] : [];
       const offered = [...self, ...(p.found || near).filter(u => !has.has(u.handle.toLowerCase()) && !self.some(s => s.handle.toLowerCase() === u.handle.toLowerCase()))].slice(0, p.found ? 8 : 200);
       p.el.querySelector('[data-tpbody]').innerHTML = (t.people.length ? '<p class="tpoph">' + Hx('SayGivenTo', "Given to") + '</p><ul class="tpl">' + t.people.map(u => '<li><span class="tpw">' + tpPerson(u) + '</span>'
-          + '<button type="button" class="ins" data-tprm="' + esc(u.handle) + '" aria-label="' + Hx('SayTakeOffThisTask4lzv', "Take @{} off this task", esc(u.handle)) + '" title="' + Hx('SayTakeOffThisTask', "Take off this task") + '">' + x + '</button></li>').join('') + '</ul>'
+          + '<button type="button" class="ins" data-tprm="' + esc(u.handle) + '" aria-label="' + Hx('SayTakeOffThisTask4lzv', "Take @{} off this {task}", esc(u.handle)) + '" title="' + Hx('SayTakeOffThisTask', "Take off this {task}") + '">' + x + '</button></li>').join('') + '</ul>'
           : '')
-        + (offered.length ? '<p class="tpoph">' + (p.found || !t.space ? Hx('SayAdd', "Add") : Hx('SayIn6ubu', "In {}", esc(t.space.name))) + '</p><ul class="tpl">' + offered.map(u => '<li><button type="button" class="tpw" data-tpadd="' + esc(u.handle) + '" aria-label="' + Hx('SayPutOnThisTask6r9k', "Put @{} on this task", esc(u.handle)) + '">' + tpPerson(u) + plus + '</button></li>').join('') + '</ul>'
+        + (offered.length ? '<p class="tpoph">' + (p.found || !t.space ? Hx('SayAdd', "Add") : Hx('SayIn6ubu', "In {}", esc(t.space.name))) + '</p><ul class="tpl">' + offered.map(u => '<li><button type="button" class="tpw" data-tpadd="' + esc(u.handle) + '" aria-label="' + Hx('SayPutOnThisTask6r9k', "Put @{} on this {task}", esc(u.handle)) + '">' + tpPerson(u) + plus + '</button></li>').join('') + '</ul>'
           : p.found && typed ? '<p class="hint">' + Hx('SayNobodyNewByThatName7zn1', "Nobody new by that name.") + '</p>' : '');
       return;
     }

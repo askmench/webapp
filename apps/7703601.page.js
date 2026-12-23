@@ -14,8 +14,8 @@
     spo.data = r; spo.space = r.space;
     if (spo.listing) spo.listing = r.listings.find(l => l.h === spo.listing.h) || null;
     if (r.loading || (spo.listing && r.checkouts === false)) setTimeout(() => { if (route()[0] === 'supplyorders' && !spo.busy) render(); }, 4000);
-    if (!r.spaces.length) return appHead('SupplyOrders') + empty(Tx('SayNoSpaceToOrderSuppliesForYet', "No space to order supplies for yet"),
-      Tx('SayAnOrderIsForASpaceYouBelongToWhoseConnection81cr', "An order is for a space you belong to whose connections bring its listings in. Ask whoever runs this space to add you to it in Spaces.")) + spoList(r, r.mine, Tx('SayYourOrders', "Your orders"));
+    if (!r.spaces.length) return appHead('SupplyOrders') + empty(Tx('SayNoSpaceToOrderSuppliesForYet', "No {space} to order supplies for yet"),
+      Tx('SayAnOrderIsForASpaceYouBelongToWhoseConnection81cr', "An order is for {a space} you belong to whose {connections} bring its {listings} in. Ask whoever runs this {space} to add you to it in {Spaces}.")) + spoList(r, r.mine, Tx('SayYourOrders', "Your orders"));
     return appHead('SupplyOrders') + '<div class="pf ex spo">' + spoForm(r) + spoList(r, r.mine, Tx('SayYourOrders', "Your orders"))
       + (r.all ? spoList(r, r.all, Tx('SayEveryOrderIn55ba', "Every order in {}", (r.spaces.find(p => p.handle === r.space) || {}).name || '')) : '') + '</div>';
   };
@@ -26,9 +26,9 @@
     const steps = r.form, out = [];
     for (const s of steps) {
       if (s.kind === 'intro') out.push('<div class="spointro">' + (s.title && low(s.title) !== low(W('SupplyOrders')) ? '<h2>' + esc(s.title) + '</h2>' : '') + (s.text ? '<p>' + spoText(s.text) + '</p>' : '') + '</div>'
-        + (r.spaces.length > 1 ? '<label class="spof"><span>' + Hx('SaySpace', "Space") + '</span><select class="field" data-spospace>' + r.spaces.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.space ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>' : ''));
+        + (r.spaces.length > 1 ? '<label class="spof"><span>' + Hx('SaySpace', "{Space}") + '</span><select class="field" data-spospace>' + r.spaces.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.space ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>' : ''));
       else if (s.kind === 'property') out.push('<div class="spof"><label for="spoq">' + esc(s.title) + '</label>' + (s.text ? '<small>' + esc(s.text) + '</small>' : '')
-        + '<div class="excombo spocombo"' + (spo.listing ? ' hidden' : '') + '>' + icon('search') + '<input class="field" id="spoq" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="spolist" autocomplete="off" placeholder="' + esc(r.loading ? Tx('SayYourListingsAreBeingRead4hhx', "Your listings are being read…") : Tx('SayTypeItsNicknameOrAddress', "Type its nickname or address")) + '">'
+        + '<div class="excombo spocombo"' + (spo.listing ? ' hidden' : '') + '>' + icon('search') + '<input class="field" id="spoq" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="spolist" autocomplete="off" placeholder="' + esc(r.loading ? Tx('SayYourListingsAreBeingRead4hhx', "Your {listings} are being read…") : Tx('SayTypeItsNicknameOrAddress', "Type its nickname or address")) + '">'
         + '<ul id="spolist" class="exlist" role="listbox" hidden></ul></div>'
         + '<p class="exchosen" id="spochosen"' + (spo.listing ? '' : ' hidden') + '>' + (spo.listing ? spoChosen(spo.listing) : '') + '</p></div>');
       else if (s.kind === 'choice') out.push('<fieldset class="spof spowhen"><legend>' + esc(s.title) + '</legend>' + (s.text ? '<small>' + esc(s.text) + '</small>' : '')
@@ -55,7 +55,7 @@
   function spoOptions(s, r) {
     return s.options.map(o => {
       const day = o.checkout ? (spo.listing ? spo.listing.next : '') : r.today;
-      const sub = o.checkout ? (!spo.listing ? Tx('SayChooseThePropertyFirst', "Choose the property first") : r.checkouts === false || spo.listing.next === undefined ? Tx('SayReadingItsReservations2da7', "Reading its reservations…") : day ? spoDay(day) : Tx('SayNoUpcomingCheckoutIsBooked', "No upcoming checkout is booked")) : spoDay(day);
+      const sub = o.checkout ? (!spo.listing ? Tx('SayChooseThePropertyFirst', "Choose the property first") : r.checkouts === false || spo.listing.next === undefined ? Tx('SayReadingItsReservations2da7', "Reading its {reservations}…") : day ? spoDay(day) : Tx('SayNoUpcomingCheckoutIsBooked', "No upcoming checkout is booked")) : spoDay(day);
       const off = o.checkout && !day;
       return '<label class="spoopt' + (spo.delivery === o.hashtag && !off ? ' on' : '') + (off ? ' off' : '') + '"><input type="radio" name="spowhen" value="' + esc(o.hashtag) + '"' + (spo.delivery === o.hashtag && !off ? ' checked' : '') + (off ? ' disabled' : '') + '>'
         + '<span><b>' + esc(o.title) + '</b><small>' + esc(sub) + '</small>' + (o.text ? '<small>' + esc(o.text) + '</small>' : '') + '</span></label>';
@@ -73,7 +73,7 @@
     box.hidden = !q.value.trim(); q.setAttribute('aria-expanded', String(!box.hidden));
     spo.hot = found.length ? Math.min(Math.max(spo.hot, 0), found.length - 1) : -1;
     box.innerHTML = found.length ? found.map((l, i) => '<li role="option" id="spoo' + i + '" data-spol="' + esc(l.h) + '"' + (i === spo.hot ? ' aria-selected="true" class="hot"' : '') + '><b>' + esc(l.t) + '</b><small>' + esc([l.address, l.parent].filter(Boolean).join(' · ')) + '</small></li>').join('')
-      : '<li class="exnone dim">' + Hx('SayNoListingGenieIsOnForFits6347', "No listing Genie is on for fits") + '</li>';
+      : '<li class="exnone dim">' + Hx('SayNoListingGenieIsOnForFits6347', "No {listing} Genie is on for fits") + '</li>';
     if (spo.hot >= 0) q.setAttribute('aria-activedescendant', 'spoo' + spo.hot); else q.removeAttribute('aria-activedescendant');
   }
   function spoRedrawWhen() {

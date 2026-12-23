@@ -147,7 +147,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
     async function listings(fresh = false) {
       if (kept && !fresh) return kept;
       const r = await call('GET', '/v1/listings');
-      if (!r || !Array.isArray(r.listings)) throw new PmsError(Sx('SayPriceLabsDidNotListItsListings5k5i', "PriceLabs did not list its listings"), { kind: 'error', path: '/v1/listings' });
+      if (!r || !Array.isArray(r.listings)) throw new PmsError(Sx('SayPriceLabsDidNotListItsListings5k5i', "PriceLabs did not list its {listings}"), { kind: 'error', path: '/v1/listings' });
       kept = r.listings.filter(l => l && typeof l === 'object');
       return kept;
     }
@@ -188,7 +188,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
     // the listing as PriceLabs holds it right now, in the one shape, or null when it no longer has it
     read: async (client, id) => { const at = whereOf(id); if (!at) return null; const raw = await client.one(at); return raw ? listing(raw) : null; },
     // `what`: { base, min, max, push_enabled }, only the ones that change
-    write: async (client, id, what) => { const at = whereOf(id); if (!at) throw new PmsError(Sx('SayThisListingCannotBeFoundAtPriceLabs7wta', "This listing cannot be found at PriceLabs"), { kind: 'missing' }); return client.change(at, what); },
+    write: async (client, id, what) => { const at = whereOf(id); if (!at) throw new PmsError(Sx('SayThisListingCannotBeFoundAtPriceLabs7wta', "This {listing} cannot be found at PriceLabs"), { kind: 'missing' }); return client.change(at, what); },
     // the three prices have to stand in order: PriceLabs prices between the lowest and the highest
     wrong: f => f.MinPrice !== undefined && f.MaxPrice !== undefined && f.MinPrice > f.MaxPrice ? Sx('SayTheMinimumPriceIsAboveTheMaximumPrice', "The minimum price is above the maximum price")
       : f.MinPrice !== undefined && f.BasePrice !== undefined && f.BasePrice < f.MinPrice ? Sx('SayTheBasePriceIsBelowTheMinimumPrice', "The base price is below the minimum price")
@@ -196,7 +196,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
   };
 
   return { born: 'PriceLabs', who: 'PriceLabs', asks, looksRight, issue, keyed: true, adopts: true, open, account, kinds, settings, performance, pace: { Listings: 60 },      /* read whole every hour: two requests (apps/3900164.js, in step by itself) */
-    get where() { return Sx('SayInPriceLabsAccountSettingsThenAPIDetailsSwit9611', "In PriceLabs: Account Settings, then API Details. Switch the API on there and copy the key. Import the PMS first: PriceLabs is read onto the listings the PMS brought in, and makes none of its own."); } };      // read when it is shown, so it follows the ledger
+    get where() { return Sx('SayInPriceLabsAccountSettingsThenAPIDetailsSwit9611', "In PriceLabs: Account Settings, then API Details. Switch the API on there and copy the key. Import the PMS first: PriceLabs is read onto the {listings} the PMS brought in, and makes none of its own."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.listing = listing;
 module.exports.whereOf = whereOf;

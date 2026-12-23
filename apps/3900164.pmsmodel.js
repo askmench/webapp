@@ -42,13 +42,13 @@ const FIELDS = {
 // The choices, whose answers are sources: [key, the handle its source was born with, one or many, the word a new option's handle begins with,
 // what a new option says of itself]. An option an account brings that the ledger does not hold yet is written as it is met
 const CHOICES = [
-  ['ListingType', 'PMSListingType', 'one', 'ListingType', () => Sx('SayAWayAListingIsBuilt486n', "A way a listing is built.")],
-  ['PropertyType', 'PMSPropertyType', 'one', 'PropertyType', () => Sx('SayAKindOfPropertyAListingCanBe6nld', "A kind of property a listing can be.")],
-  ['RoomType', 'PMSRoomType', 'one', 'RoomType', () => Sx('SayHowMuchOfAPropertyAGuestGets1yhr', "How much of a property a guest gets.")],
+  ['ListingType', 'PMSListingType', 'one', 'ListingType', () => Sx('SayAWayAListingIsBuilt486n', "A way {a listing} is built.")],
+  ['PropertyType', 'PMSPropertyType', 'one', 'PropertyType', () => Sx('SayAKindOfPropertyAListingCanBe6nld', "A kind of property {a listing} can be.")],
+  ['RoomType', 'PMSRoomType', 'one', 'RoomType', () => Sx('SayHowMuchOfAPropertyAGuestGets1yhr', "How much of a property {a guest} gets.")],
   ['ReservationStatus', 'PMSReservationStatus', 'one', 'Reservation', () => Sx('SayAStateABookingCanBeIn3vl8', "A state a booking can be in.")],
-  ['UpdateSchedule', 'PMSUpdateSchedule', 'one', 'PMSUpdate', () => Sx('SayHowOftenAPMSConnectionIsUpdatedByItself3ptr', "How often a PMS connection is updated by itself.")],
-  ['ListingTags', 'ListingTags', 'many', 'Tag', () => Sx('SayATagAnOperatorGroupsListingsByInTheirPMS8o2v', "A tag an operator groups listings by in their PMS.")],
-  ['Amenities', 'Amenities', 'many', 'Amenity', () => Sx('SaySomethingAListingOffersItsGuests0446', "Something a listing offers its guests.")],
+  ['UpdateSchedule', 'PMSUpdateSchedule', 'one', 'PMSUpdate', () => Sx('SayHowOftenAPMSConnectionIsUpdatedByItself3ptr', "How often a PMS {connection} is updated by itself.")],
+  ['ListingTags', 'ListingTags', 'many', 'Tag', () => Sx('SayATagAnOperatorGroupsListingsByInTheirPMS8o2v', "A tag an operator groups {listings} by in their PMS.")],
+  ['Amenities', 'Amenities', 'many', 'Amenity', () => Sx('SaySomethingAListingOffersItsGuests0446', "Something {a listing} offers its {guests}.")],
   ['Channels', 'Channels', 'many', 'Channel', () => Sx('SayAWayBookingsReachAPMS9a8k', "A way bookings reach a PMS.")]];
 
 const PERSON = ['FullName', 'FirstName', 'LastName', 'Nickname', 'Email', 'OtherEmails', 'Phone', 'OtherPhones', 'Company', 'JobTitle', 'Address', 'City', 'State', 'PostalCode', 'Country', 'Language', 'Timezone',
@@ -102,43 +102,43 @@ const KINDS = {
   PMSAccount: { as: 'self', profiles: ['PMSAccountProfile'], title: ['AccountName'] },
   // the fields an operator added in their PMS, two kinds of them: on a listing, and on a booking. `of`: the kind whose
   // records hold their values
-  ListingCustomFields: { as: 'field', of: 'Listings', prefix: 'CustomField', about: () => Sx('SayAFieldAnOperatorAddedToListingsInTheirPMS47e3', "A field an operator added to listings in their PMS.") },
+  ListingCustomFields: { as: 'field', of: 'Listings', prefix: 'CustomField', about: () => Sx('SayAFieldAnOperatorAddedToListingsInTheirPMS47e3', "A field an operator added to {listings} in their PMS.") },
   ReservationCustomFields: { as: 'field', of: 'Reservations', prefix: 'ReservationField', about: () => Sx('SayAFieldAnOperatorAddedToBookingsInTheirPMS7zva', "A field an operator added to bookings in their PMS.") },
   ListingTags: { as: 'option', choice: 'ListingTags' },
   Amenities: { as: 'option', choice: 'Amenities' },
   Channels: { as: 'option', choice: 'Channels' },
   HomeOwners: { as: 'object', one: () => Sx('SayHomeOwner1giq', "Home Owner"), people: true, group: 'people', profiles: ['PMSPersonProfile', 'PMSOwnerProfile'], title: ['FullName', 'BusinessName', 'Email'], sub: ['Email', 'Phone'],
-    about: () => Sx('SayAnOwnerOfAPropertyAPMSManagesWhoTheyAreIsSho4ymu', "An owner of a property a PMS manages. Who they are is shown to the members of the connection that brought them in, and to nobody else.") },
+    about: () => Sx('SayAnOwnerOfAPropertyAPMSManagesWhoTheyAreIsSho4ymu', "An owner of a property a PMS manages. Who they are is shown to the {members} of the {connection} that brought them in, and to nobody else.") },
   TeamUsers: { as: 'object', one: () => Sx('SayTeamUser5ict', "Team User"), people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['FullName', 'Email'], sub: ['JobTitle', 'Email'],
-    about: () => Sx('SayAPersonWhoWorksInAPMSAccountWhoTheyAreIsShow5p65', "A person who works in a PMS account. Who they are is shown to the members of the connection that brought them in, and to nobody else.") },
+    about: () => Sx('SayAPersonWhoWorksInAPMSAccountWhoTheyAreIsShow5p65', "A person who works in a PMS account. Who they are is shown to the {members} of the {connection} that brought them in, and to nobody else.") },
   PhoneBook: { as: 'object', one: () => Sx('SayContact', "Contact"), people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['FullName', 'Company', 'Email'], sub: ['Company', 'Phone'],
-    about: () => Sx('SayAContactAPMSAccountKeepsWhoTheyAreIsShownToT5jon', "A contact a PMS account keeps. Who they are is shown to the members of the connection that brought them in, and to nobody else.") },
+    about: () => Sx('SayAContactAPMSAccountKeepsWhoTheyAreIsShownToT5jon', "A contact a PMS account keeps. Who they are is shown to the {members} of the {connection} that brought them in, and to nobody else.") },
   Vendors: { as: 'object', one: () => Sx('SayVendor', "Vendor"), people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['Company', 'FullName', 'Email'], sub: ['FullName', 'Phone'],
-    about: () => Sx('SayAnOutsideServiceProviderOfAPMSAccountWhoThey1386', "An outside service provider of a PMS account. Who they are is shown to the members of the connection that brought them in, and to nobody else.") },
-  Listings: { as: 'object', one: () => Sx('SayListing', "Listing"), group: 'properties', profiles: ['PMSListingProfile'], title: ['Nickname', 'Title'], sub: ['City', 'Title'], custom: true,
+    about: () => Sx('SayAnOutsideServiceProviderOfAPMSAccountWhoThey1386', "An outside service provider of a PMS account. Who they are is shown to the {members} of the {connection} that brought them in, and to nobody else.") },
+  Listings: { as: 'object', one: () => Sx('SayListing', "{Listing}"), group: 'properties', profiles: ['PMSListingProfile'], title: ['Nickname', 'Title'], sub: ['City', 'Title'], custom: true,
     rel: { HomeOwners: {}, Listings: {} },
-    about: () => Sx('SayAPropertyAPMSHoldsWhatItIsCalledWhereItIsAnd5dpe', "A property a PMS holds. What it is called, where it is and everything else about it are shown to the members of the connection that brought it in.") },
+    about: () => Sx('SayAPropertyAPMSHoldsWhatItIsCalledWhereItIsAnd5dpe', "A property a PMS holds. What it is called, where it is and everything else about it are shown to the {members} of the {connection} that brought it in.") },
   // A part of another kind's records: its own None, Read, or Read and write, read by itself, and written as fields of the
   // records of `of` that its connection brought in. The kind `of` never writes these fields, nor takes them back.
-  PMSLicenses: { as: 'part', of: 'Listings', one: () => Sx('SayLicense', "License"), keys: ['LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration'],
-    about: () => Sx('SayTheLicenseAListingCarriesInThePMSItsOwnLicen55uy', "The license a listing carries in the PMS: its own license number, what Booking.com was given, and where its registration stands with Airbnb.") },
+  PMSLicenses: { as: 'part', of: 'Listings', one: () => Sx('SayLicense', "{License}"), keys: ['LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration'],
+    about: () => Sx('SayTheLicenseAListingCarriesInThePMSItsOwnLicen55uy', "The {license} {a listing} carries in the PMS: its own {license} number, what Booking.com was given, and where its registration stands with Airbnb.") },
   Complexes: { as: 'object', one: () => Sx('SayComplex', "Complex"), profiles: ['PMSComplexProfile'], title: ['Title', 'Nickname'], sub: ['Nickname'], rel: { Listings: { over: true } },
-    about: () => Sx('SayABuildingOrAGroupOfListingsInAPMSItsNameIsSh0q5s', "A building or a group of listings in a PMS. Its name is shown to the members of the connection that brought it in.") },
-  Guests: { as: 'object', one: () => Sx('SayGuest', "Guest"), people: true, group: 'people', profiles: ['PMSPersonProfile', 'PMSGuestProfile'], title: ['FullName', 'Email', 'Phone'], sub: ['Email', 'Phone'],
-    about: () => Sx('SayAGuestInAPMSWhoTheyAreIsShownToTheMembersOfT3spl', "A guest in a PMS. Who they are is shown to the members of the connection that brought them in, and to nobody else.") },
-  Reservations: { as: 'object', one: () => Sx('SayReservation', "Reservation"), group: 'reservations', profiles: ['PMSReservationProfile'], title: ['ConfirmationCode', 'GuestName'], sub: ['GuestName', 'CheckInDate', 'CheckOutDate'], custom: true,
+    about: () => Sx('SayABuildingOrAGroupOfListingsInAPMSItsNameIsSh0q5s', "A building or a group of {listings} in a PMS. Its name is shown to the {members} of the {connection} that brought it in.") },
+  Guests: { as: 'object', one: () => Sx('SayGuest', "{Guest}"), people: true, group: 'people', profiles: ['PMSPersonProfile', 'PMSGuestProfile'], title: ['FullName', 'Email', 'Phone'], sub: ['Email', 'Phone'],
+    about: () => Sx('SayAGuestInAPMSWhoTheyAreIsShownToTheMembersOfT3spl', "{A guest} in a PMS. Who they are is shown to the {members} of the {connection} that brought them in, and to nobody else.") },
+  Reservations: { as: 'object', one: () => Sx('SayReservation', "{Reservation}"), group: 'reservations', profiles: ['PMSReservationProfile'], title: ['ConfirmationCode', 'GuestName'], sub: ['GuestName', 'CheckInDate', 'CheckOutDate'], custom: true,
     rel: { Listings: {}, Guests: {} },
-    about: () => Sx('SayABookingInAPMSItsGuestItsDatesAndItsMoneyAre1dyh', "A booking in a PMS. Its guest, its dates and its money are shown to the members of the connection that brought it in.") },
+    about: () => Sx('SayABookingInAPMSItsGuestItsDatesAndItsMoneyAre1dyh', "A booking in a PMS. Its {guest}, its dates and its money are shown to the {members} of the {connection} that brought it in.") },
   // a task kept in a PMS is a task here: a post that references @todo, in a space of its connection's own, with the state the
   // PMS gives it and when it is due. The task engine (apps/3897375.js) reads it as any other
-  PMSTasks: { as: 'post', one: () => Sx('SayPMSTask25px', "PMS Task"), group: 'posts', task: true, profiles: ['PMSTaskProfile'], rel: { Listings: {}, Reservations: {}, TeamUsers: {} } },
+  PMSTasks: { as: 'post', one: () => Sx('SayPMSTask25px', "PMS {Task}"), group: 'posts', task: true, profiles: ['PMSTaskProfile'], rel: { Listings: {}, Reservations: {}, TeamUsers: {} } },
   // a post: limited to the connection, open to the members of the connection's company and the member
   // the import is made for. `rel`: the objects it names. `fields`: the values it carries, each on a line of its own.
   // `thread`: each message is a post of its own, written in the name of whoever sent it, and each answers the one before it. The
   // first message starts the thread and stands for the whole: it names what the thread is about, and it is what a person tags
   // @PMSConversationDone. A review is a thread too: the guest's words, then the host's answer. (`known`: the field its first post
   // says the app's own id of it in)
-  Conversations: { as: 'post', one: () => Sx('SayConversation', "Conversation"), group: 'posts', thread: true, known: 'ConversationID', profiles: ['PMSConversationProfile'], rel: { Guests: {}, Reservations: {}, Listings: {} } },
+  Conversations: { as: 'post', one: () => Sx('SayConversation', "{Conversation}"), group: 'posts', thread: true, known: 'ConversationID', profiles: ['PMSConversationProfile'], rel: { Guests: {}, Reservations: {}, Listings: {} } },
   GuestReviews: { as: 'post', one: () => Sx('SayGuestReview5m1k', "Guest Review"), group: 'posts', thread: true, profiles: ['PMSReviewProfile'], rel: { Reservations: {}, Listings: {}, Guests: {} } },
   // an email thread of a connected mailbox: each email a post of its own, in the name of whoever sent it, found on the ledger
   // by their address; what the mailbox sent is the connection's own, and names whom it was sent to
@@ -149,29 +149,29 @@ const KINDS = {
   // a contact of the connection; and, for what was sent from Mench, the member or the AI model that sent it. A thread names
   // the number it runs through
   PhoneNumbers: { as: 'object', one: () => Sx('SayPhoneNumber4hia', "Phone Number"), profiles: ['PMSPhoneNumberProfile'], title: ['Nickname', 'VerifiedName', 'Phone'], sub: ['Phone', 'NumberType'],
-    about: () => Sx('SayAPhoneNumberOfAMessagingAccountTheNumberItse62o2', "A phone number of a messaging account. The number itself and where what it receives goes are shown to the members of the connection that brought it in.") },
+    about: () => Sx('SayAPhoneNumberOfAMessagingAccountTheNumberItse62o2', "A phone number of a messaging account. The number itself and where what it receives goes are shown to the {members} of the {connection} that brought it in.") },
   // DevOps apps and coding apps. A service and a repository are objects like any other: what each is called and where it stands
   // are private values on it. Nothing of what a repository holds is written on the ledger: its code is read from its service when
   // an AI app is asked about it, through the connection (acts.js)
   PMSServices: { as: 'object', one: () => Sx('SayService', "Service"), profiles: ['PMSServiceProfile'], title: ['Title'], sub: ['ServiceType', 'Region'],
-    about: () => Sx('SayAServiceOfAHostingAccountWhatItIsCalledAndWh5y0d', "A service of a hosting account. What it is called and where it runs are shown to the members of the connection that brought it in.") },
+    about: () => Sx('SayAServiceOfAHostingAccountWhatItIsCalledAndWh5y0d', "A service of a hosting account. What it is called and where it runs are shown to the {members} of the {connection} that brought it in.") },
   PMSRepositories: { as: 'object', one: () => Sx('SayRepository', "Repository"), profiles: ['PMSRepositoryProfile'], title: ['Title'], sub: ['Visibility', 'CodeLanguage'],
-    about: () => Sx('SayARepositoryOfACodeAccountWhatItIsCalledAndWh6455', "A repository of a code account. What it is called and what it holds are shown to the members of the connection that brought it in.") },
+    about: () => Sx('SayARepositoryOfACodeAccountWhatItIsCalledAndWh6455', "A repository of a code account. What it is called and what it holds are shown to the {members} of the {connection} that brought it in.") },
   // AI tool apps. A tool of an MCP server is an object like any other: what it is called and what it does are private values
   // on it. What a tool answers is never written on the ledger: it is read from the server when an AI app is asked, through
   // the connection (acts.js, apps/5707023.js)
   PMSTools: { as: 'object', one: () => Sx('SayTool', "Tool"), profiles: ['PMSToolProfile'], title: ['Title'], sub: ['ToolDoes', 'ToolName'],
-    about: () => Sx('SayAToolOfAConnectedMCPServerWhatItIsCalledAndW112v', "A tool of a connected MCP server. What it is called and what it does are shown to the members of the connection that brought it in.") },
+    about: () => Sx('SayAToolOfAConnectedMCPServerWhatItIsCalledAndW112v', "A tool of a connected MCP server. What it is called and what it does are shown to the {members} of the {connection} that brought it in.") },
   // A skill of an A2A agent is an object too: what its card says of it. What the agent answers is never an object: it is
   // a post, published under the post that asked (apps/5707369.a2aout.js)
   PMSAgentSkills: { as: 'object', one: () => Sx('SayAgentSkill1wwl', "Agent Skill"), profiles: ['PMSAgentSkillProfile'], title: ['Title'], sub: ['Tags'],
-    about: () => Sx('SayASkillOfAConnectedA2AAgentWhatItIsCalledAndW27ot', "A skill of a connected A2A agent. What it is called and what it is for are shown to the members of the connection that brought it in.") },
+    about: () => Sx('SayASkillOfAConnectedA2AAgentWhatItIsCalledAndW27ot', "{A skill} of a connected A2A {agent}. What it is called and what it is for are shown to the {members} of the {connection} that brought it in.") },
   PMSTexts: { as: 'post', one: () => Sx('SayTextThread2l46', "Text Thread"), group: 'posts', thread: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
   // (`arrives`: its service keeps no list of them to ask for. A chat is written as it arrives, so none is ever counted as gone from the service)
   PMSWhatsApp: { as: 'post', one: () => Sx('SayWhatsAppChat7x4a', "WhatsApp Chat"), group: 'posts', thread: true, arrives: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
   // a saved reply is a skill: it references the ledger's own skill user, so Genie knows it for one and it names the listings it
   // is kept for, where the PMS says which
-  SavedReplies: { as: 'post', one: () => Sx('SaySavedReply8td4', "Saved Reply"), group: 'posts', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: { Listings: {} }, most: 400 }
+  SavedReplies: { as: 'post', one: () => Sx('SaySavedReply8td4', "Saved {Reply}"), group: 'posts', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: { Listings: {} }, most: 400 }
 };
 // the order kinds are written in: what others point at comes first
 const ORDER = ['PMSAccount', 'ListingCustomFields', 'ReservationCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'PMSLicenses', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',

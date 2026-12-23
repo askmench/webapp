@@ -107,6 +107,7 @@ const registry = require('./registry'), tray = require('./tray');      // what t
 const sources = require('./sources');                      // what the ledger says of a source and of what stands under it
 const born = require('./born'); born.keep.lacks = true;                              // a user the code knows by name is found by the handle it was born with: every handle can change
 const wording = require('./words');                           // the texts the site writes in its own words, each a user on the ledger
+const terms = require('./terms');                             // ...and the terms they say by their sources: {space} is what @Spaces is called
 const Sx = require('./say');                                  // ...and the server's own among them: what it answers, as the ledger has it today
 const apiv1 = require('./apps/3901682');                           // the API: one table of endpoints, read by the gateway, the API app's page, /api.md and /openapi.json
 const oauth = require('./oauth');                           // signing an AI agent in to this site: OAuth 2.1, as the Model Context Protocol asks for it
@@ -345,8 +346,8 @@ const ORDER_MOST = 55;
 async function orderOf(me, handle) {
   if (!me) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
   const [u] = await q(`SELECT id, handle, name, creator FROM mench.users WHERE lower(handle) = lower($1)`, [String(handle || '').replace(/^@/, '')]);
-  if (!u) throw new pub.Say(Sx('SayNoSourceIsCalled8p7x', "No source is called @{}", handle));
-  if (!(me.admin || me.id === Number(u.id) || Number(u.creator) === me.id)) throw new pub.Say(Sx('SayOnlyWhoeverMadeItOrAnAdministratorPutsItsLis7org', "Only @{}, whoever made it, or an administrator puts its list in order", u.handle));
+  if (!u) throw new pub.Say(Sx('SayNoSourceIsCalled8p7x', "No {source} is called @{}", handle));
+  if (!(me.admin || me.id === Number(u.id) || Number(u.creator) === me.id)) throw new pub.Say(Sx('SayOnlyWhoeverMadeItOrAnAdministratorPutsItsLis7org', "Only @{}, whoever made it, or {an administrator} puts its list in order", u.handle));
   const types = await followTypes(true);
   const rows = await q(`SELECT l.id, l.type, l.num, l.user_out, l.value, o.handle, o.name, coalesce(o.cover, '') AS cover,
       (SELECT c.time FROM mench.chains c WHERE c.id = (SELECT min(f.id) FROM mench.chains f WHERE f.type = l.type AND f.user_in = l.user_in AND f.user_out = l.user_out AND f.post_in IS NULL AND f.post_out IS NULL)) AS since
@@ -420,16 +421,16 @@ async function pinsOf(me) {
 // again with its new number over the old link; one that is no longer wanted is voided. Inside the menu's own write.
 async function pinsPlace(run, site, me, wanted) {
   const type = await pinType();
-  if (!type) { if (wanted.length) throw new pub.Say(Sx('SayPinsAreNotSetUpOnThisLedgerYet', "Pins are not set up on this ledger yet")); return 0; }
+  if (!type) { if (wanted.length) throw new pub.Say(Sx('SayPinsAreNotSetUpOnThisLedgerYet', "Pins are not set up on this {ledger} yet")); return 0; }
   if (wanted.length > PINS_MOST) throw new pub.Say(Sx('SayAMenuHoldsPinsAtTheMost4v9u', "A menu holds {} pins at the most", PINS_MOST));
   const now = await run(`SELECT l.id, l.num, l.user_in, l.post_in FROM mench.links l WHERE l.type = $1 AND ((l.user_out = $2 AND l.post_in IS NULL) OR (l.user_in = $2 AND l.post_in IS NOT NULL AND l.user_out IS NULL)) AND l.post_out IS NULL`, [type, me.id]);
   const kept = new Set(); let chains = 0;
   for (const w of wanted) {
     const post = w.kind === 'post';
-    if (!/^[A-Za-z0-9_]{1,80}$/.test(w.name)) throw new pub.Say(Sx('SayNameASourceAsHandleOrANoteAsHashtag3w59', "Name a source as @handle or a note as #hashtag"));
+    if (!/^[A-Za-z0-9_]{1,80}$/.test(w.name)) throw new pub.Say(Sx('SayNameASourceAsHandleOrANoteAsHashtag3w59', "Name {a source} as @{handle} or {a note} as #{hashtag}"));
     const [t] = post ? await run(`SELECT p.id FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR ${OPEN.replace('$L', '$3')} OR ${GRANTED('p', '$2')})`, [w.name, me.id, LIMITS])
       : await run(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [w.name]);
-    if (!t) throw new pub.Say(post ? Sx('SayIsNotANoteYouCanOpen9wah', "#{} is not a note you can open", w.name) : Sx('SayIsNotASource4rye', "@{} is not a source", w.name));
+    if (!t) throw new pub.Say(post ? Sx('SayIsNotANoteYouCanOpen9wah', "#{} is not {a note} you can open", w.name) : Sx('SayIsNotASource4rye', "@{} is not {a source}", w.name));
     const had = now.find(l => !kept.has(l.id) && (post ? String(l.post_in) === String(t.id) : l.post_in === null && String(l.user_in) === String(t.id)));
     if (had) { kept.add(had.id); if (had.num !== null && Number(had.num) === w.num) continue; }
     await run(post ? `SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_in => $4, p_num => $5, p_voids => $6)` : `SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $2, p_num => $5, p_voids => $6)`, [site.id, me.id, type, t.id, w.num, had ? had.id : null]); chains++;
@@ -438,13 +439,13 @@ async function pinsPlace(run, site, me, wanted) {
   return chains;
 }
 async function pinSet(site, me, body = {}) {
-  const type = await pinType(); if (!type) throw new pub.Say(Sx('SayPinsAreNotSetUpOnThisLedgerYet', "Pins are not set up on this ledger yet"));
+  const type = await pinType(); if (!type) throw new pub.Say(Sx('SayPinsAreNotSetUpOnThisLedgerYet', "Pins are not set up on this {ledger} yet"));
   const what = String(body.add || body.remove || '').trim(), add = !!body.add, post = what.startsWith('#'), name = what.replace(/^[@#]/, '');
-  if (!/^[A-Za-z0-9_]{1,80}$/.test(name)) throw new pub.Say(Sx('SayNameASourceAsHandleOrANoteAsHashtag3w59', "Name a source as @handle or a note as #hashtag"));
+  if (!/^[A-Za-z0-9_]{1,80}$/.test(name)) throw new pub.Say(Sx('SayNameASourceAsHandleOrANoteAsHashtag3w59', "Name {a source} as @{handle} or {a note} as #{hashtag}"));
   const chains = await together(pool, async run => {
     const [t] = post ? await run(`SELECT p.id, p.hashtag AS name FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR ${OPEN.replace('$L', '$3')} OR ${GRANTED('p', '$2')})`, [name, me.id, LIMITS])
       : await run(`SELECT id, handle AS name FROM mench.users WHERE lower(handle) = lower($1)`, [name]);
-    if (!t) throw new pub.Say(post ? Sx('SayIsNotANoteYouCanOpen9wah', "#{} is not a note you can open", name) : Sx('SayIsNotASource4rye', "@{} is not a source", name));
+    if (!t) throw new pub.Say(post ? Sx('SayIsNotANoteYouCanOpen9wah', "#{} is not {a note} you can open", name) : Sx('SayIsNotASource4rye', "@{} is not {a source}", name));
     const where = post ? `l.user_in = $2 AND l.post_in = $3 AND l.user_out IS NULL` : `l.user_out = $2 AND l.user_in = $3 AND l.post_in IS NULL`;
     const had = await run(`SELECT l.id FROM mench.links l WHERE l.type = $1 AND ${where} AND l.post_out IS NULL`, [type, me.id, t.id]);
     let chains = 0;
@@ -694,7 +695,7 @@ async function agentsDue() {
       if (did) { beat.at = 0; n++; }
     }
   } finally { agentState.busy = false; }
-  return n ? (n === 1 ? '1 task of an agent ended and was answered' : n + ' tasks of agents ended and were answered') : '';
+  return n ? (n === 1 ? Sx('Say1TaskOfAnAgentEndedAndWasAnswered5zwl', "1 {task} of {an agent} ended and was answered") : Sx('SayTasksOfAgentsEndedAndWereAnswered1dbd', "{} {tasks} of {agents} ended and were answered", n)) : '';
 }
 // New accounts: for its first three days an account posts, messages and names people less in an hour than it may
 // later, so a new account cannot be used to flood the site. Administrators are not held to it.
@@ -784,7 +785,7 @@ async function pathOf(key) {
 // in. They are written once, at the start, from the calls found in the sources. The page is then told only what has
 // changed: the texts whose user says something else today. The server's own texts (say.js) are told the same, whenever
 // the ledger moves.
-const SAYS = { want: null, ids: new Map(), under: [] };
+const SAYS = { want: null, keys: [], said: null, ids: new Map(), under: [] };
 // The users of the site's own texts are kept out of what people search and choose from: a search for "task" is for the
 // task app and for people, not for forty sentences that mention a task. They are found when what is typed asks for them
 // by their own handles (@Say…, @Words…), and they stay open at their addresses, under @Words, and behind Alt and a click.
@@ -806,7 +807,12 @@ async function seedWords() {
   const ids = await born.idsOf(q, all.map(w => w.handle)), root = ids[want.root.handle.toLowerCase()] || 0;
   SAYS.ids = new Map(root ? want.words.map(w => [w.handle, ids[w.handle.toLowerCase()] || 0]).filter(([, id]) => id > root) : []);
   SAYS.under = root ? [want.root, ...want.lists].map(w => ids[w.handle.toLowerCase()] || 0).filter(id => id >= root) : [];
-  SAYS.want = want; kept.forget('the texts renamed');
+  SAYS.want = want; SAYS.said = null; SAYS.keys = [...new Set(want.words.flatMap(w => terms.keysIn(w.text)))]; kept.forget('the texts renamed');
+  // a text the ledger holds as it was before a word of it was said by its source is written there with the word in braces
+  { const had = new Map((await q(`SELECT id, name, bio FROM mench.users WHERE id = ANY($1)`, [[...SAYS.ids.values()]])).map(r => [Number(r.id), r]));
+    const anew = want.words.filter(w => SAYS.ids.has(w.handle) && had.has(SAYS.ids.get(w.handle)) && wording.bare(w, had.get(SAYS.ids.get(w.handle)))).map(w => ({ id: SAYS.ids.get(w.handle), name: w.name, bio: w.bio }));
+    const n = anew.length ? await registry.say(pool, { domain: HOME.id, creator: HOME.id, texts: anew }).catch(e => { console.error('[words] the terms of ' + anew.length + ' texts were not written on the ledger: ' + e.message); return 0; }) : 0;
+    if (n) { console.log('[words] ' + n + ' texts say a term by its source on the ledger now'); beat.at = 0; } }
   // a text the site says no more leaves the ledger, and so does a list left with none; but only when every text it does say was
   // found. Said again one day, it is written again (`again`, above)
   if (SAYS.ids.size && SAYS.ids.size === want.words.length) await pub.types(q).then(t => registry.leave(pool, { domain: HOME.id, creator: HOME.id, named: '^(Say|Words)[A-Z0-9]', root, keep: [...SAYS.under, ...SAYS.ids.values()],
@@ -821,6 +827,17 @@ const saidNow = () => made('the texts renamed', async () => {
   const byId = new Map((await q(`SELECT id, name, bio FROM mench.users WHERE id = ANY($1)`, [[...SAYS.ids.values()]])).map(r => [Number(r.id), r])), out = {};
   for (const w of SAYS.want.words) { const u = byId.get(SAYS.ids.get(w.handle)), now = u && wording.saidNow(w, u); if (now) out[w.handle] = now; }
   Sx.told(out);
+  return out;
+});
+
+// What the terms of the texts are called today (terms.js), where that is not how the texts are written: { space: 'project',
+// 'a space': 'a project' }. Every page is sent it with the texts, and say.js is told, so that renaming one source changes every text
+// that says it, with nothing else written. A text renamed on the ledger may say terms of its own.
+const meantNow = () => made('the terms', async () => {
+  const keys = [...new Set([...(SAYS.keys || []), ...Object.values(await saidNow()).flatMap(terms.keysIn)])], ids = await born.idsOf(q, [...new Set(keys.map(terms.bornOf).filter(Boolean))]);
+  const byId = new Map((await q(`SELECT id, handle, name FROM mench.users WHERE id = ANY($1)`, [[...new Set(Object.values(ids))].sort((a, b) => a - b)])).map(r => [Number(r.id), r])), of = h => byId.get(Number(ids[String(h).toLowerCase()])) || {}, out = {};
+  for (const key of keys) { const now = terms.say(key, h => of(h).name, h => of(h).handle); if (now !== key) out[key] = now; }
+  Sx.meant(out);
   return out;
 });
 
@@ -865,7 +882,7 @@ async function legendRead() {
   const keyById = new Map(keys.filter(k => idOfWord(k)).map(k => [idOfWord(k), k.toLowerCase()]));      // a user by the name this code has for it
   const set = await under(LEDGER.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
   let trees = null;
-  const data = { words, said: await saidNow().catch(e => { console.error('[words] ' + e.message); return {}; }), statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34),
+  const data = { words, said: await saidNow().catch(e => { console.error('[words] ' + e.message); return {}; }), terms: await meantNow().catch(e => { console.error('[words] ' + e.message); return {}; }), statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34),
     codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2),
     menus: await manage.menus(),
     // the left menu, as the ledger lists it under @LeftMenu (leftmenu.js). `key`: what this code calls the entry, where it has a name for it; `page`: it is a page of its own that a menu can lead to
@@ -1144,7 +1161,7 @@ const appSeen = async (site, me, born, on) => {
   } catch (e) { console.error('[apps] a view of @' + born + ' was not written: ' + quiet(e)); }
 };
 const APPS_HOME = 6287, WAIT = { steps: () => Sx('SayWaitsForRecordingAReadersStepsAndAnswers0bhv', "Waits for recording a reader's steps and answers"), send: () => Sx('SayWaitsForScheduledSendingByEmailAndText', "Waits for scheduled sending by email and text"), pay: () => Sx('SayWaitsForPayPal9gmg', "Waits for PayPal"),
-  power: () => Sx('SayWaitsForSuperpowersSinceItOpensOrChangesPriv2lay', "Waits for superpowers, since it opens or changes private values"), ai: () => Sx('SayWaitsForAKeyFromTheAIProvider8s11', "Waits for a key from the AI provider"), new: () => Sx('SayRegisteredOnTheOldLedgerWithoutAPageOfItsOwn', "Registered on the old ledger without a page of its own") };
+  power: () => Sx('SayWaitsForSuperpowersSinceItOpensOrChangesPriv2lay', "Waits for {superpowers}, since it opens or changes private values"), ai: () => Sx('SayWaitsForAKeyFromTheAIProvider8s11', "Waits for a key from the AI provider"), new: () => Sx('SayRegisteredOnTheOldLedgerWithoutAPageOfItsOwn', "Registered on the old {ledger} without a page of its own") };
 
 // What a row about a user shows under the name, as a post shows its counts: how many follow it, how many it follows, and
 // how many posts it wrote. Everyone is told the Follow type; an administrator, who sees the whole of those two lists on a
@@ -1281,7 +1298,7 @@ const api = {
   async names(site, args, me) {
     const mine = me ? me.id : 0, admin = !!me && isAdmin(me), TOP = 30;
     const raw = String(args.q || '').trim().replace(/^[@#]\s*/, '').slice(0, 80), name = raw.replace(/[^A-Za-z0-9]/g, '').slice(0, 55), kind = ['users', 'posts'].includes(args.kind) ? args.kind : 'all';
-    const why = !raw ? '' : raw.length > 55 ? Sx('SayANameIs55CharactersAtMost38h2', "A name is 55 characters at most.") : name !== raw ? Sx('SayANameIsLettersAndDigitsOnlyNoSpacesAndNoPunc9emi', "A name is letters and digits only: no spaces and no punctuation.") : !/[A-Za-z]/.test(name) ? Sx('SayANameNeedsAtLeastOneLetter4cni', "A name needs at least one letter.") : '';
+    const why = !raw ? '' : raw.length > 55 ? Sx('SayANameIs55CharactersAtMost38h2', "A name is 55 characters at most.") : name !== raw ? Sx('SayANameIsLettersAndDigitsOnlyNoSpacesAndNoPunc9emi', "A name is letters and digits only: no {spaces} and no punctuation.") : !/[A-Za-z]/.test(name) ? Sx('SayANameNeedsAtLeastOneLetter4cni', "A name needs at least one letter.") : '';
     const out = { q: raw, name, kind, valid: !!raw && !why, why, users: null, posts: null };
     if (!name) { const [t] = await q(`SELECT (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM mench.posts) AS posts`); out.totals = { users: Number(t.users), posts: Number(t.posts) }; return out; }
     const low = name.toLowerCase(), order = col => `ORDER BY (lower(${col}) = $1) DESC, (lower(${col}) LIKE $1 || '%') DESC, length(${col}), lower(${col}) LIMIT ${TOP}`;
@@ -1386,12 +1403,12 @@ const api = {
   // A reaction in a chat: one emoji from a member on a message they can read. The same emoji again takes it back;
   // another replaces it. Its value is the emoji, then the random part a hidden link carries.
   async react(site, me, body) {
-    const type = social.TYPE.reaction; if (!type) throw new pub.Say(Sx('SayReactionsAreNotSetUpOnThisLedgerYet', "Reactions are not set up on this ledger yet"));
+    const type = social.TYPE.reaction; if (!type) throw new pub.Say(Sx('SayReactionsAreNotSetUpOnThisLedgerYet', "Reactions are not set up on this {ledger} yet"));
     const emoji = String(body.emoji || '').trim();
     if (emoji && (emoji.length > 16 || !/\p{Extended_Pictographic}/u.test(emoji) || /[\u2063\s<>&"']/.test(emoji))) throw new pub.Say(Sx('SayAReactionIsOneEmoji', "A reaction is one emoji"));
     const p = await together(pool, async run => {
       const [p] = await run(`SELECT p.id, p.creator, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
-      if (!p || (!p.open && !p.granted && Number(p.creator) !== me.id)) throw new pub.Say(Sx('SayThatMessageIsNotOpenToYou', "That message is not open to you"));
+      if (!p || (!p.open && !p.granted && Number(p.creator) !== me.id)) throw new pub.Say(Sx('SayThatMessageIsNotOpenToYou', "That {message} is not open to you"));
       const had = await run(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL`, [type, me.id, p.id]);
       const same = emoji && had.some(h => String(h.value || '').split('\u2063')[0] === emoji);
       for (const h of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, h.id]);
@@ -1795,7 +1812,10 @@ const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contac
       widgets: leftmenu.siteWidgets(await widgetsApp.list(), (await leftmenu.siteDefault(run, Number(u.id))).widgets) }),
     save: async (run, site, me, u, options, want, { order = null, widgets = [], widgetsOn = [] } = {}) => leftmenu.setChecklist(run, { domain: site.id, by: me.id, siteId: Number(u.id), siteName: u.name || u.handle, options, want, order, widgets, widgetsOn,
       follow: social.TYPE.follow, block: social.TYPE.block, voids: pub.VOID, freeHandle }) } });      // dynamic profiles: the fields the ledger asks of a user (a member's contact and the old service secrets are shown, never changed)
-const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => spacesApp.runsSpace(me, u), asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
+// What takes its name from a source, and what says it: whoever renames it is shown them, and changes them with it
+const related = require('./related')({ q, pool, pub, home: HOME.id, realPeople, hidden: async l => { await privateFields(); return hiddenValue(l); }, log: m => console.log('[related] ' + m),
+  saying: birth => { if (!SAYS.said) { SAYS.said = new Map(); for (const w of (SAYS.want || { words: [] }).words) for (const h of new Set(terms.keysIn(w.text).map(k => terms.bornOf(k).toLowerCase()))) SAYS.said.set(h, (SAYS.said.get(h) || 0) + 1); } return SAYS.said.get(birth) || 0; } });
+const manage = require('./manage')({ related, idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => spacesApp.runsSpace(me, u), asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_SEEN, noise });      // like, save, follow, subscribe, mute, block, report
 Object.assign(api, require('./apps/3445693')({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hiddenValue, isAdmin,
@@ -1827,17 +1847,17 @@ const connectorTell = {
   async requested(site, r) {
     const origin = hostOf(site);
     const lines = [Sx('SayAskedToConnectOnAsFor2oww', "@{} asked to connect {} on {}, as @{}, for @{}.", r.by.handle, r.app.name, site.name, r.connection, r.space),
-      Sx('SayItIsTheFirstRequestForItsConnectorIsNotBuilt083l', "It is the first request for {}: its connector is not built yet, and nothing is read from it.", r.app.name), '',
+      Sx('SayItIsTheFirstRequestForItsConnectorIsNotBuilt083l', "It is the first request for {}: its {connector} is not built yet, and nothing is read from it.", r.app.name), '',
       ...(r.app.about ? [Sx('SayWhatIs5ie6', "What {} is: {}", r.app.name, r.app.about), ''] : []),
       ...(r.need ? [Sx('SayWhatTheyNeed9vbd', "What they need: {}", r.need)] : []),
-      r.gave.length ? Sx('SayWhatTheyEnteredEachIsKeptAsAPrivateValueOnTh13c5', "What they entered: {}. Each is kept as a private value on the connection and is not in this email.", r.gave.join(', ')) : Sx('SayTheyEnteredNothingToConnectWithYet6hlz', "They entered nothing to connect with yet."),
+      r.gave.length ? Sx('SayWhatTheyEnteredEachIsKeptAsAPrivateValueOnTh13c5', "What they entered: {}. Each is kept as a private value on the {connection} and is not in this email.", r.gave.join(', ')) : Sx('SayTheyEnteredNothingToConnectWithYet6hlz', "They entered nothing to connect with yet."),
       ...(r.left.length ? [Sx('SayLeftEmpty3g4w', "Left empty: {}.", r.left.join(', '))] : []), '',
-      Sx('SayTheDecisionIsATaskGivenToYouWithTwoChoices385x', "The decision is a task given to you, with two choices:"),
-      '  ' + Sx('SayYesApproveItsConnectorIsBuiltAndThisConnecti0736', "Yes, approve: its connector is built, and this connection and the next ones start working."),
+      Sx('SayTheDecisionIsATaskGivenToYouWithTwoChoices385x', "The decision is {a task} given to you, with two choices:"),
+      '  ' + Sx('SayYesApproveItsConnectorIsBuiltAndThisConnecti0736', "Yes, approve: its {connector} is built, and this {connection} and the next ones start working."),
       '  ' + Sx('SayNoDeclineTheRequestIsClosedAndIsTold4cof', "No, decline: the request is closed, and @{} is told.", r.by.handle), '',
-      Sx('SayOpenTheTaskAndChoose5o4q', "Open the task and choose: {}", origin + '/' + r.task),
-      Sx('SayEveryTaskGivenToYou89sg', "Every task given to you: {}", origin + (await pathOf('tasks').catch(() => '/tasks')))];
-    const subject = Sx('SayApproveTheConnectorForAskedForItOn5l0p', "Approve the connector for {}? @{} asked for it on {}", r.app.name, r.by.handle, site.name);
+      Sx('SayOpenTheTaskAndChoose5o4q', "Open the {task} and choose: {}", origin + '/' + r.task),
+      Sx('SayEveryTaskGivenToYou89sg', "Every {task} given to you: {}", origin + (await pathOf('tasks').catch(() => '/tasks')))];
+    const subject = Sx('SayApproveTheConnectorForAskedForItOn5l0p', "Approve the {connector} for {}? @{} asked for it on {}", r.app.name, r.by.handle, site.name);
     let sent = 0;
     for (const a of r.admins) {
       const address = await contactOf(Number(a.id), EMAIL).catch(() => null);
@@ -1856,9 +1876,9 @@ const connectorTell = {
       const address = await contactOf(Number(a.id), EMAIL).catch(() => null);
       if (!address || await quietNow(Number(a.id)).catch(() => false)) continue;
       const subject = yes ? Sx('SayYourRequestWasApproved1rk7', "{}: your request was approved", d.app.name) : Sx('SayYourRequestWasDeclined8vfp', "{}: your request was declined", d.app.name), lines = [yes
-        ? Sx('SayApprovedYourRequestToConnectOnItsConnectorIs1qu4', "@{} approved your request to connect {} on {}. Its connector is being built: your connection @{} starts working once it is, with nothing more to do.", d.by.handle, d.app.name, site.name, a.connection)
-        : Sx('SayDeclinedYourRequestToConnectOnYourConnection29rt', "@{} declined your request to connect {} on {}. Your connection @{} stays as it is and reads nothing. You can ask again from Connectors.", d.by.handle, d.app.name, site.name, a.connection),
-        '', Sx('SayYourConnections3sgj', "Your connections: {}", origin + (await pathOf('PMSImporter').catch(() => '/connectors')))];
+        ? Sx('SayApprovedYourRequestToConnectOnItsConnectorIs1qu4', "@{} approved your request to connect {} on {}. Its {connector} is being built: your {connection} @{} starts working once it is, with nothing more to do.", d.by.handle, d.app.name, site.name, a.connection)
+        : Sx('SayDeclinedYourRequestToConnectOnYourConnection29rt', "@{} declined your request to connect {} on {}. Your {connection} @{} stays as it is and reads nothing. You can ask again from {Connectors}.", d.by.handle, d.app.name, site.name, a.connection),
+        '', Sx('SayYourConnections3sgj', "Your {connections}: {}", origin + (await pathOf('PMSImporter').catch(() => '/connectors')))];
       if (DEV) { console.log('[dev] connector decision email for member ' + a.id + ': ' + subject + '\n' + lines.join('\n')); continue; }
       try { await sendEmail(address, subject, lines.join('\n'), site); } catch (e) { console.error('[pms] member ' + a.id + ' was not emailed the decision on @' + d.app.handle + ': ' + quiet(e)); }
     }
@@ -1923,7 +1943,7 @@ async function paypalRefused(site, text) {
   if (await paypalOn(site)) return '';
   const names = (await q(`SELECT handle FROM mench.users WHERE id = ANY($1::bigint[])`, [PAYPAL_FORMS])).map(r => r.handle);
   if (!names.some(h => new RegExp('(^|[^A-Za-z0-9_@])@' + h + '(?![A-Za-z0-9_])', 'i').test(String(text || '')))) return '';
-  return Sx('SayThePayPalFormsNeedAPayPalConnectionOfThisDom2lu1', "The PayPal forms need a PayPal connection of this domain's own. Connect PayPal and assign it to {} on the Spaces page first", site.host || site.name || '');
+  return Sx('SayThePayPalFormsNeedAPayPalConnectionOfThisDom2lu1', "The PayPal {forms} need a PayPal {connection} of this domain's own. Connect PayPal and assign it to {} on the {Spaces} page first", site.host || site.name || '');
 }
 const invoices = require('./apps/43758')({ q, pool, admins: ADMINS, connFor: paypalFor, clientFor: id => pms.clientFor(id), emailOf: id => contactOf(Number(id), EMAIL), log: m => console.log(m) });
 pms.onHome(async (me, conn, on) => {
@@ -2058,7 +2078,8 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   // (an icon is the cover of the source born @Icon and its name; the magnifying glass alone was born @IconMagnifier, as page/icons.js has it)
   icons: async () => { const born = name => name === 'search' ? 'IconMagnifier' : 'Icon' + name.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(''), code = pageparts.code();
     const w = (await legend()).words, want = [...new Set([...code.matchAll(/\bicon\('([a-z][a-z0-9-]*)'/g)].map(m => born(m[1].replace(/-on$/, ''))))]; return { want: want.length, missing: want.filter(h => !w[h.toLowerCase()]) }; },
-  names: async () => { const w = (await legend()).words, want = Object.keys(WORDS); return { want: want.length, missing: want.filter(k => !w[k.toLowerCase()]) }; },
+  names: async () => { const w = (await legend()).words, want = Object.keys(WORDS), said = [...new Set(SAYS.keys.map(terms.bornOf).filter(Boolean))], held = await born.idsOf(q, said);
+    return { want: want.length, missing: want.filter(k => !w[k.toLowerCase()]), terms: said.length, bare: said.filter(h => !held[h.toLowerCase()]) }; },      // terms: the sources the texts say their words by (terms.js)
   types: async () => { const want = [...new Set(Object.values(T).filter(v => Number.isInteger(v) && v > 0))], had = new Set((await q(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [want])).map(r => Number(r.id))); return { want: want.length, missing: Object.entries(T).filter(([, v]) => Number.isInteger(v) && v > 0 && !had.has(v)).map(([k, v]) => k + ' (' + v + ')'),
     loose: (await q(`SELECT t.type, u.handle FROM mench.types_carried() t LEFT JOIN mench.users u ON u.id = t.type WHERE NOT t.ok`)).map(r => (r.handle ? '@' + r.handle : 'type ' + r.type)) }; },
   menu: () => leftmenu.list(q),
@@ -2097,7 +2118,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
     const via = pool ? await uses.of('twilio', HOME.id).catch(() => null) : null;
     if (via && via.conn) {                                     // the connection the home site uses: its account, its leave to send, and the number texts go out from
       try {
-        if ((await pms.permOf(via.conn.id, 'PMSTexts')) !== 'write') return { set: true, via: via.conn.handle, error: Sx('SayItsTextsCallsAreNotSetToReadAndWriteSoNothin7g9b', "its Texts & Calls are not set to Read and write, so nothing is sent through it") };
+        if ((await pms.permOf(via.conn.id, 'PMSTexts')) !== 'write') return { set: true, via: via.conn.handle, error: Sx('SayItsTextsCallsAreNotSetToReadAndWriteSoNothin7g9b', "its Texts & Calls are not set to {Read and write}, so nothing is sent through it") };
         const client = await pms.clientFor(via.conn.id), from = await numberOf(via, client), me = await client.me();
         if (!from) return { set: true, via: via.conn.handle, error: Sx('SayItsAccountHasNoNumberThatCanText04r2', "its account has no number that can text") };
         return { set: true, via: via.conn.handle, from, status: String((me && me.status) || '') };
@@ -2339,7 +2360,7 @@ const pinEntry = p => ({ pin: p.kind, born: '', handle: p.kind === 'user' ? p.ha
    menu: the cog is not drawn for them, the window that edits a menu, its pins and its widgets refuse them, and a menu,
    pins or widget choices they saved before stay on the ledger and are not applied while this holds. */
 async function customizes(me) { return !!me && !me.viaKey && await holds(me.id, 'SuperpowerOfIdeation').catch(() => false); }
-const customizeNot = async () => Sx('SayForNowOnlyMembersWhoHoldCustomizeTheLeftMenu6pkc', "For now, only members who hold {} customize the left menu", ((await q(`SELECT name FROM mench.users u WHERE ${born.IS('u', "'superpowerofideation'")} LIMIT 1`).catch(() => []))[0] || {}).name || 'Ideation');
+const customizeNot = async () => Sx('SayForNowOnlyMembersWhoHoldCustomizeTheLeftMenu6pkc', "For now, only {members} who hold {} customize the {left menu}", ((await q(`SELECT name FROM mench.users u WHERE ${born.IS('u', "'superpowerofideation'")} LIMIT 1`).catch(() => []))[0] || {}).name || 'Ideation');
 async function menuWhole(site, me) {
   if (!(await customizes(me))) return { own: null, pins: [] };
   const own = await mymenu.own(site, me).catch(e => { console.error('[menu] ' + e.message); return null; });
@@ -2405,9 +2426,9 @@ const { IMPORTED, importedNames, searchReady, ...searchApp } = require('./apps/7
 // The cleaning fields of every listing Genie is on for, to whoever may run the checkout cleaning sync
 async function checkoutSetup(me) {
   if (!me || me.viaKey) return { signin: true };
-  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) return { ok: false, error: Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for members who hold the superpower of Ideation") };
+  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) return { ok: false, error: Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of Ideation") };
   const got = await portfolio.cleaningSetup(me);
-  if (!got) return { ok: false, error: Sx('SayYourReservationsAreStillBeingReadTryAgainInA5ht4', "Your reservations are still being read. Try again in a minute") };
+  if (!got) return { ok: false, error: Sx('SayYourReservationsAreStillBeingReadTryAgainInA5ht4', "Your {reservations} are still being read. Try again in a minute") };
   const l = got.listings;
   return { ok: true, genie: l.length, withTemplate: l.filter(x => x.template).length, listings: l };
 }
@@ -2415,7 +2436,7 @@ async function checkoutSetup(me) {
 // has, with the value it holds for this listing or none
 async function listingCustom(site, me, handle) {
   if (!me || me.viaKey) return { signin: true };
-  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) return { ok: false, error: Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for members who hold the superpower of Ideation") };
+  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) return { ok: false, error: Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of Ideation") };
   const [l] = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(handle || '').replace(/^@/, '').slice(0, 80)]);
   if (!l) return { ok: false, error: Sx('SayNotFound', "Not found") };
   const keepers = (await portfolio.keepersOf(me)).map(Number);
@@ -2519,7 +2540,7 @@ async function fileUser(site, me, kept) {
     if (!group) throw new Error('the ledger has no source ' + FILE_KIND[kept.kind]);
     let handle = '', len = 12;
     do { handle = group.handle + kept.sha.slice(0, len); len += 4; } while (len <= 64 && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [handle])).length);
-    const about = kept.sealed ? kept.type + ', kept encrypted: it opens only for those who may read a note that shows it'
+    const about = kept.sealed ? Sx('SayKeptEncryptedItOpensOnlyForThoseWhoMayReadAN5rki', "{}, kept encrypted: it opens only for those who may read {a note} that shows it", kept.type)
       : kept.type + (kept.wide ? ', ' + kept.wide + ' \u00d7 ' + kept.high : '') + ', ' + sizeSaid(kept.bytes) + '\nSHA-256 ' + kept.sha;
     const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, 12274, '@' + handle + '\n' + kept.url + '\n' + group.name + ' ' + kept.sha.slice(0, 8) + '\n' + about]);
     await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, pub.INCLUDE, FILE_KIND[kept.kind], id]);
@@ -2767,7 +2788,7 @@ async function backgroundOf(me) {
 }
 // A job run once now, or paused, or set going again, by an administrator. body: { job: its handle, pause: true | false }
 async function backgroundDo(site, me, body, what) {
-  if (!isAdmin(me)) throw new pub.Say(Sx('SayBackgroundJobsAreManagedByAdministrators', "Background jobs are managed by administrators"));
+  if (!isAdmin(me)) throw new pub.Say(Sx('SayBackgroundJobsAreManagedByAdministrators', "Background jobs are managed by {administrators}"));
   const users = await jobUsers(), want = String(body.job || '').replace(/^@/, '').toLowerCase(), key = jobs.keys().find(k => users[k.toLowerCase()] && users[k.toLowerCase()].handle.toLowerCase() === want) || jobs.keys().find(k => k.toLowerCase() === want);
   const j = key ? (await jobs.list()).find(x => x.key === key) : null, u = key ? users[key.toLowerCase()] : null;
   if (!j || !u) throw new pub.Say(Sx('SayThatJobWasNotFound', "That job was not found"));
@@ -2961,7 +2982,7 @@ async function signIn(req, res, u, site) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, { error: 'invalid_request', error_description: Sx('SayThisAddressIsReadWithGET5u79', "This address is read with GET") }, { allow: 'GET' });
     return send(200, at.startsWith(oauth.PATHS.resource) ? oauth.resourceMeta(where, site.name) : oauth.serverMeta(where), { 'cache-control': 'public, max-age=300' });
   }
-  if (!pool || !state.ledger) { req.resume(); return send(503, { error: 'temporarily_unavailable', error_description: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The ledger is not ready yet. Try again in a moment") }); }
+  if (!pool || !state.ledger) { req.resume(); return send(503, { error: 'temporarily_unavailable', error_description: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The {ledger} is not ready yet. Try again in a moment") }); }
   const b = await box();
   if (at === oauth.PATHS.authorize) {                                              // a member's browser, sent here by the agent they are connecting
     req.resume();
@@ -2988,7 +3009,7 @@ async function signIn(req, res, u, site) {
       try { got = oauth.redeem(b, form, where); }
       catch (e) { if (e.undo) { const [l] = await q(`SELECT user_out FROM mench.links WHERE id = $1`, [e.undo]); if (l) await keyDrop(site, { id: Number(l.user_out) }, e.undo).catch(() => {}); console.log('[agents] a code was sent twice: the connection made from it is ended (link ' + e.undo + ')'); } throw e; }
       const [usr] = await q(`SELECT id, handle FROM mench.users WHERE id = $1`, [got.member]);
-      if (!usr) throw new oauth.Refuse('invalid_grant', Sx('SayTheMemberWhoAllowedThisIsNoLongerHere', "The member who allowed this is no longer here"));
+      if (!usr) throw new oauth.Refuse('invalid_grant', Sx('SayTheMemberWhoAllowedThisIsNoLongerHere', "The {member} who allowed this is no longer here"));
       let made;
       try { made = await keyMake(site, { id: Number(usr.id), admin: false }, { name: got.name, may: got.may }, { aud: got.resource, back: got.back }); }
       catch (e) { if (e instanceof pub.Say) throw new oauth.Refuse('access_denied', e.message); throw e; }
@@ -3015,7 +3036,7 @@ async function agentCard(req, res, u, site) {
   if (req.method === 'OPTIONS') { res.writeHead(204, OPEN_TO_ALL); return res.end(); }
   const send = (code, body, more) => { const buf = Buffer.from(body); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'x-powered-by': PLATFORM, ...OPEN_TO_ALL, ...(more || {}), ...(code === 304 ? {} : { 'content-length': buf.length }) }); res.end(req.method === 'HEAD' || code === 304 ? undefined : buf); };
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, JSON.stringify({ error: Sx('SayThisAddressIsReadWithGET5u79', "This address is read with GET") }), { allow: 'GET, HEAD' });
-  if (!pool || !state.ledger) return send(503, JSON.stringify({ error: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The ledger is not ready yet. Try again in a moment") }), { 'cache-control': 'no-store' });
+  if (!pool || !state.ledger) return send(503, JSON.stringify({ error: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The {ledger} is not ready yet. Try again in a moment") }), { 'cache-control': 'no-store' });
   const body = JSON.stringify(a2aOf.card({ name: site.name, where: whereOf(req), page: await pathOf('API'), version: require('./package.json').version, apps: await ai.apps().catch(() => []) }), null, 2);
   const tag = '"' + crypto.createHash('sha256').update(body).digest('base64url').slice(0, 27) + '"', caching = { 'cache-control': 'public, max-age=300', etag: tag };
   if (String(req.headers['if-none-match'] || '').split(',').map(x => x.trim()).includes(tag)) return send(304, '', caching);
@@ -3033,15 +3054,15 @@ async function agentDoor(req, res, u, site) {
     if (req.method === 'GET' && /text\/html/.test(req.headers.accept || '')) { res.writeHead(302, { location: await pathOf('API'), 'cache-control': 'no-store' }); return res.end(); }      // a person who opens the address is shown the page that says what it is for
     return send(405, rpc(a2aOf.CODE.request, Sx('SayThisAddressTakesPOSTOneJSONRPCMessageInEachR80cp', "This address takes POST: one JSON-RPC message in each request. Its card is at {}", where + a2aOf.CARD)), { allow: 'POST' });
   }
-  if (!pool || !state.ledger) { req.resume(); return send(503, rpc(a2aOf.CODE.internal, Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The ledger is not ready yet. Try again in a moment"))); }
+  if (!pool || !state.ledger) { req.resume(); return send(503, rpc(a2aOf.CODE.internal, Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The {ledger} is not ready yet. Try again in a moment"))); }
   const sent = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.authorization || ''), page = await pathOf('API');
   const wall = say => { req.resume(); return send(401, rpc(a2aOf.CODE.request, say), { 'www-authenticate': 'Bearer realm="' + where + a2aOf.PATH + '"' }); };
-  if (!sent) return wall(Sx('SaySendAnAPIKeyOfAMemberWithEachRequestAuthoriz727p', "Send an API key of a member with each request: Authorization: Bearer <key>. A member makes one at {}", where + page));
+  if (!sent) return wall(Sx('SaySendAnAPIKeyOfAMemberWithEachRequestAuthoriz727p', "Send an API key of {a member} with each request: Authorization: Bearer <key>. {A member} makes one at {}", where + page));
   const k = await keyOwner(sent[1]), [usr] = k && !k.aud ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [k.member]) : [];      // a key a member made by hand: one an agent was given for /mcp opens that address alone
   if (!usr) { const slow = apiMay('unknown ' + from, 120); if (slow) { req.resume(); return send(429, rpc(a2aOf.CODE.request, Sx('SayTooManyKeysThatAreNotKnownHereTryAgainInSeco64k3', "Too many keys that are not known here. Try again in {} seconds", slow)), { 'retry-after': String(slow) }); }
-    return wall(Sx('SayThatKeyIsNotKnownHereAMemberMakesOneAt0s8r', "That key is not known here. A member makes one at {}", where + page)); }
+    return wall(Sx('SayThatKeyIsNotKnownHereAMemberMakesOneAt0s8r', "That key is not known here. {A member} makes one at {}", where + page)); }
   const me = keyMember(usr, k), wait = apiMay('key ' + me.keyLink, API_LIMIT.key);
-  if (wait) { req.resume(); return send(429, rpc(a2aOf.CODE.request, Sx('SayThatIsRequestsInAMinuteTheMostAConnectionMak5e0m', "That is {} requests in a minute, the most a connection makes. Try again in {} seconds", API_LIMIT.key, wait)), { 'retry-after': String(wait) }); }
+  if (wait) { req.resume(); return send(429, rpc(a2aOf.CODE.request, Sx('SayThatIsRequestsInAMinuteTheMostAConnectionMak5e0m', "That is {} requests in a minute, the most {a connection} makes. Try again in {} seconds", API_LIMIT.key, wait)), { 'retry-after': String(wait) }); }
   let msg;
   // a body that cannot be read is an error of the protocol, answered as its reference server answers it: HTTP 200 with the error in it
   try { msg = await readJson(req); } catch (e) { return send(200, e.status === 413 ? rpc(a2aOf.CODE.request, Sx('SayThatIsTooLongToSend', "That is too long to send")) : rpc(a2aOf.CODE.parse, Sx('SayTheBodyWasNotJSON4khj', "The body was not JSON"))); }
@@ -3069,16 +3090,16 @@ async function connector(req, res, u, site) {
   }
   const origin = req.headers.origin;
   if (origin !== undefined && !/^(null|https?:\/\/[A-Za-z0-9.\-:\[\]]{1,255})$/.test(String(origin))) { req.resume(); return send(403, { jsonrpc: '2.0', error: { code: mcp.CODE.request, message: Sx('SayThatOriginIsNotOneThisAddressAnswers', "That origin is not one this address answers") } }); }
-  if (!pool || !state.ledger) { req.resume(); return send(503, { error: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The ledger is not ready yet. Try again in a moment") }); }
+  if (!pool || !state.ledger) { req.resume(); return send(503, { error: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The {ledger} is not ready yet. Try again in a moment") }); }
   const sent = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.authorization || ''), page = await pathOf('PMSImporter');      // where agents are connected (Connectors, AI Models)
   const wall = (error, say) => { req.resume(); return send(401, { error: say }, { 'www-authenticate': oauth.challenge(where, error, error ? say : '') }); };
-  if (!sent) return wall('', Sx('SaySignInToUseMenchHereAnAgentIsConnectedAt6kyg', "Sign in to use Mench here. An agent is connected at {}", '' + where + page));
+  if (!sent) return wall('', Sx('SaySignInToUseMenchHereAnAgentIsConnectedAt6kyg', "Sign in to use Mench here. {An agent} is connected at {}", '' + where + page));
   // agents reach this address from servers many members share, so a key that is known is never held up by the unknown ones the same address sent
   const k = await keyOwner(sent[1]), [usr] = k && (!k.aud || k.aud === oauth.resourceOf(where)) ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [k.member]) : [];
   if (!usr) { const slow = apiMay('unknown ' + from, 120); if (slow) { req.resume(); return send(429, { error: Sx('SayTooManyKeysThatAreNotKnownHereTryAgainInSeco64k3', "Too many keys that are not known here. Try again in {} seconds", slow) }, { 'retry-after': String(slow) }); }
-    return wall('invalid_token', Sx('SayThatKeyIsNotKnownHereTheConnectionMayHaveBee5et3', "That key is not known here. The connection may have been ended: connect again")); }
+    return wall('invalid_token', Sx('SayThatKeyIsNotKnownHereTheConnectionMayHaveBee5et3', "That key is not known here. The {connection} may have been ended: connect again")); }
   const me = keyMember(usr, k), wait = apiMay('key ' + me.keyLink, API_LIMIT.key);
-  if (wait) { req.resume(); return send(429, { error: Sx('SayThatIsRequestsInAMinuteTheMostAConnectionMak5e0m', "That is {} requests in a minute, the most a connection makes. Try again in {} seconds", API_LIMIT.key, wait) }, { 'retry-after': String(wait) }); }
+  if (wait) { req.resume(); return send(429, { error: Sx('SayThatIsRequestsInAMinuteTheMostAConnectionMak5e0m', "That is {} requests in a minute, the most {a connection} makes. Try again in {} seconds", API_LIMIT.key, wait) }, { 'retry-after': String(wait) }); }
   let msg;
   try { msg = await readJson(req); } catch (e) { return send(e.status === 413 ? 413 : 400, { jsonrpc: '2.0', error: { code: mcp.CODE.parse, message: e.status === 413 ? Sx('SayThatIsTooLongToSend', "That is too long to send") : Sx('SayTheBodyWasNotJSON4khj', "The body was not JSON") } }); }
   try {
@@ -3115,7 +3136,7 @@ const browserExt = require('./apps/7722704')({ q, pool, pub, born, siteKey, read
    answer. What it has to tell the member in its place it throws: pub.Say is answered as 400 or as the status it carries,
    pub.Refuse as 403 (the end of serve). */
 const tell = (status, words) => Object.assign(new pub.Say(words), { status });
-const tooMany = () => tell(429, Sx('SayThatIsALotOfNotesInOneHourTryAgainALittleLat7wz9', "That is a lot of notes in one hour. Try again a little later"));
+const tooMany = () => tell(429, Sx('SayThatIsALotOfNotesInOneHourTryAgainALittleLat7wz9', "That is a lot of {notes} in one hour. Try again a little later"));
 const DOORS = new Map(Object.entries({
   anyone: {
     logout: (site, me, body, x) => { x.res.setHeader('set-cookie', ['mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0', BACK_GONE]); return { ok: true }; },
@@ -3276,7 +3297,7 @@ const READS = new Map(Object.entries({
     'calendar/count': async (site, me, arg) => ({ upcoming: me ? (await calendar.counts(site, me, arg('today'), arg('only'))).upcoming : 0 }),      // the events still to come on the member's day (only=tasks: the number beside Calendar at the foot of Tasks' list)
     // AI models
     allmodels: (site, me) => models.index(me), 'ai/shares': (site, me, arg) => toldAnyhow(ai.shares(me, arg('app'))), 'ai/models': (site, me, arg) => toldAnyhow(ai.models(me, arg('app'))), 'ai/usage': (site, me, arg) => usageOf(me, some(arg, 'range', 'from', 'to', 'tz')),
-    skill: async (site, me, arg) => { const x = await ai.brief.skillMd(me, arg('post')); return x ? { ok: true, ...x } : { ok: false, error: Sx('SayThereIsNoSuchSkillOrItIsNotOpenToYou7o1j', "There is no such skill, or it is not open to you") }; },
+    skill: async (site, me, arg) => { const x = await ai.brief.skillMd(me, arg('post')); return x ? { ok: true, ...x } : { ok: false, error: Sx('SayThereIsNoSuchSkillOrItIsNotOpenToYou7o1j', "There is no such {skill}, or it is not open to you") }; },
     context: (site, me, arg, rest) => told(contextApp.page(site, onSite(me), { user: rest[0] || arg('user') || '', before: arg('before') })),
     agents: async (site, me, arg, rest, req) => ({ ...(await agents.list(onSite(me), whereOf(req))), signin: !onSite(me) || undefined }), connect: async (site, me, arg, rest, req) => onSite(me) ? connectAsk(req, site, me, arg('r') || '') : { ok: false, signin: true },
     keys: async (site, me) => { if (!onSite(me)) return { ok: true, keys: [], most: KEY_MAX, signin: true }; const r = await keyList(me); return { ...r, keys: r.keys.filter(k => !k.via) }; },      // the keys made by hand; an agent's connections are on All AI Agents
@@ -3317,7 +3338,7 @@ const READS = new Map(Object.entries({
     saved: (site, me, arg) => api.saved(me, arg('before')), mymenu: async (site, me) => await customizes(me) ? told(mymenu.read(site, me)) : { error: await customizeNot() },      // what the window of the member's own menu opens with
     // what an editor opens with, and what a removal or a merge would do
     'manage/removal': (site, me, arg) => arg('user') || arg('post') ? manage.removalOf(me, arg('user') ? 'user' : 'post', arg('user') || arg('post')) : undefined, 'manage/merge': (site, me, arg) => arg('from') ? merging.preview(site, me, arg('from'), arg('into')) : undefined,
-    manage: (site, me, arg, rest) => rest[0] === 'user' && rest[1] ? manage.userEditor(me, rest[1], arg('link'), site) : rest[0] === 'linkvalues' && rest[1] ? linkValues.list(site, me, decodeURIComponent(rest[1]), arg('before')) : undefined,
+    manage: (site, me, arg, rest) => rest[0] === 'user' && rest[1] ? rest[2] === 'related' ? manage.relatedTo(me, rest[1], { name: arg('name'), handle: arg('handle') }) : manage.userEditor(me, rest[1], arg('link'), site) : rest[0] === 'linkvalues' && rest[1] ? linkValues.list(site, me, decodeURIComponent(rest[1]), arg('before')) : undefined,
     // a messaging connection's numbers, what a thread can be answered with, the numbers a new text can leave from, and the phone their calls ring on
     'msg/lines': (site, me, arg) => messaging.lines(site, me, arg('connection')), 'msg/thread': (site, me, arg) => messaging.about(site, me, arg('thread')), 'msg/froms': (site, me) => messaging.froms(site, me), 'msg/phone': (site, me) => keeps.phone(me),
     // what the connections brought in (portfolio.js)
@@ -3372,8 +3393,8 @@ async function writeNote(site, me, body) {
   const edit = editOf(body), no = await paypalRefused(site, body.text); if (no) throw new pub.Say(no);
   if (!mayPost(me.id)) throw tooMany();
   if (await isFresh(me)) {                                   // a new account: fewer posts an hour, and fewer people named in each, written or edited
-    if (namesIn(String(body.text || '')).size > 5) throw new pub.Say(Sx('SayANewAccountNamesFiveSourcesInANoteAtMostForI14fn', "A new account names five sources in a note at most, for its first {} days", FRESH_DAYS));
-    if (!edit && !mayFresh(me.id, 'post', 8)) throw tell(429, Sx('SayANewAccountWrites8NotesAnHourAtMostForItsFir3eyz', "A new account writes 8 notes an hour at most, for its first {} days. Try again a little later", FRESH_DAYS));
+    if (namesIn(String(body.text || '')).size > 5) throw new pub.Say(Sx('SayANewAccountNamesFiveSourcesInANoteAtMostForI14fn', "A new account names five {sources} in {a note} at most, for its first {} days", FRESH_DAYS));
+    if (!edit && !mayFresh(me.id, 'post', 8)) throw tell(429, Sx('SayANewAccountWrites8NotesAnHourAtMostForItsFir3eyz', "A new account writes 8 {notes} an hour at most, for its first {} days. Try again a little later", FRESH_DAYS));
   }
   await social.guard(me, body.text, edit);                   // nobody replies to, or references, a note that is not open to them, or one of somebody who blocked them
   await loopCheck(me, body.text, !!edit);                    // a loop says when it runs
@@ -3397,8 +3418,8 @@ async function writeNote(site, me, body) {
 }
 // a direct message to one or more members: a post limited to them and its writer
 async function sendMessage(site, me, body) {
-  if (!mayMessage(me.id)) throw tell(429, Sx('SayThatIsALotOfMessagesInOneHourTryAgainALittle403v', "That is a lot of messages in one hour. Try again a little later"));
-  if (await isFresh(me) && !mayFresh(me.id, 'message', 12)) throw tell(429, Sx('SayANewAccountSends12MessagesAnHourAtMostForIts8yy1', "A new account sends 12 messages an hour at most, for its first {} days. Try again a little later", FRESH_DAYS));
+  if (!mayMessage(me.id)) throw tell(429, Sx('SayThatIsALotOfMessagesInOneHourTryAgainALittle403v', "That is a lot of {messages} in one hour. Try again a little later"));
+  if (await isFresh(me) && !mayFresh(me.id, 'message', 12)) throw tell(429, Sx('SayANewAccountSends12MessagesAnHourAtMostForIts8yy1', "A new account sends 12 {messages} an hour at most, for its first {} days. Try again a little later", FRESH_DAYS));
   const done = await api.sendMessage(site, me, body); beat.at = 0;
   done.asks = await ai.wake(site, me, done).catch(e => { console.error('[ai] ' + quiet(e)); return done.asks; });      // a message to an AI app is answered as a post referencing it is
   return { ok: true, ...done };
@@ -3437,11 +3458,11 @@ async function stepOn(site, me, body) {
 // a pack copied (brief.js): each post it bundles written again as this member's own, joined to its original with a Post Copy link, then the pack itself leading to the copies
 async function copyPack(site, me, body) {
   const t = (await pub.types(q)).byId.get(32247), mark = t && t.sign === '#' ? t.prefix + t.sign : '';
-  if (!mark) throw new pub.Say(Sx('SayThisLedgerHasNoLinkForACopyOfANoteSoAPackCan0lbx', "This ledger has no link for a copy of a note, so a pack cannot be copied here"));
+  if (!mark) throw new pub.Say(Sx('SayThisLedgerHasNoLinkForACopyOfANoteSoAPackCan0lbx', "This {ledger} has no {link} for a copy of {a note}, so a pack cannot be copied here"));
   const plan = await ai.brief.packCopy(me, body.post, mark);
   if (!plan) throw tell(404, Sx('SayThatPackDoesNotExistOrIsNotOpenToYou6yn7', "That pack does not exist, or is not open to you"));
   if (plan.of.mine) throw new pub.Say(Sx('SayThatPackIsYoursAlready', "That pack is yours already"));
-  if (!plan.of.items.length) throw new pub.Say(Sx('SayThatPackLeadsToNoInstructionsSkillsMemoriesO4ebm', "That pack leads to no instructions, skills, memories or documents you can read"));
+  if (!plan.of.items.length) throw new pub.Say(Sx('SayThatPackLeadsToNoInstructionsSkillsMemoriesO4ebm', "That pack leads to no instructions, {skills}, memories or documents you can read"));
   if (!mayPost(me.id)) throw tooMany();
   const tags = new Map();
   for (const x of plan.posts) { await social.guard(me, x.text, x.of); tags.set(x.of, (await pub.publish(pool, q, { site, me, text: x.text })).hashtag); }
@@ -3482,7 +3503,7 @@ async function managing(site, me, body, { rest: [what, id, verb] }) {
 // a member answers an agent that asks to be let in (oauth.js): it is sent back with what they said
 async function agentAnswered(site, me, body, { req }) {
   const may = body.may === 'write' ? 'write' : body.may === 'read' ? 'read' : '';
-  if (may && (await keyList(me)).keys.filter(k => k.via === 'agent').length >= agentsOf.MOST) throw new pub.Say(Sx('SayYouHaveConnectionsTheMostAMemberHoldsEndOneF727m', "You have {} connections, the most a member holds. End one first", agentsOf.MOST));
+  if (may && (await keyList(me)).keys.filter(k => k.via === 'agent').length >= agentsOf.MOST) throw new pub.Say(Sx('SayYouHaveConnectionsTheMostAMemberHoldsEndOneF727m', "You have {} {connections}, the most {a member} holds. End one first", agentsOf.MOST));
   try {
     const to = oauth.answer(await box(), String(body.r || ''), whereOf(req), me.id, may);
     console.log('[connect] member ' + me.id + (may ? ' allowed an agent to ' + may : ' turned an agent down'));
@@ -3491,20 +3512,20 @@ async function agentAnswered(site, me, body, { req }) {
 }
 // the checkouts of the Genie listings and their cleaning tasks brought in step (apps/7691979.checkout.js): `dry` says what it would do; `loop` a loop of the member's own that asked for it
 async function checkoutSync(site, me, body) {
-  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for members who hold the superpower of Ideation"));
+  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of Ideation"));
   const tag = String(body.loop || '').replace(/^#/, '');
-  if (tag && !(await q(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) AND creator = $2`, [tag, me.id])).length) throw new pub.Refuse(Sx('SayOnlyALoopOfYourOwn', "Only a loop of your own"));
+  if (tag && !(await q(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) AND creator = $2`, [tag, me.id])).length) throw new pub.Refuse(Sx('SayOnlyALoopOfYourOwn', "Only {a loop} of your own"));
   return checkout.sync(site, me, { dry: body.dry === true, loop: tag, days: body.days });
 }
 // the sources of All Models read again now
 async function modelsAgain(site, me) {
-  if (!me.admin) throw new pub.Refuse(Sx('SayOnlyAnAdministratorHasTheSourcesReadAgain', "Only an administrator has the sources read again"));
+  if (!me.admin) throw new pub.Refuse(Sx('SayOnlyAnAdministratorHasTheSourcesReadAgain', "Only {an administrator} has the {sources} read again"));
   if (Date.now() - (models.readAt || 0) < 600000) throw new pub.Say(Sx('SayTheyWereReadLessThanTenMinutesAgoTryAgainALi37kl', "They were read less than ten minutes ago. Try again a little later"));
   models.readAt = Date.now(); const done = await models.collect(site, me); return { ok: !done.error, ...done };
 }
 // a fork inside this database, for a domain that is not a site here yet
 async function makeFork(site, me, body) {
-  if (!isAdmin(me)) throw new pub.Refuse(Sx('SayAForkInsideThisDatabaseIsMadeByAnAdministrat1h0e', "A fork inside this database is made by an administrator"));
+  if (!isAdmin(me)) throw new pub.Refuse(Sx('SayAForkInsideThisDatabaseIsMadeByAnAdministrat1h0e', "A fork inside this database is made by {an administrator}"));
   const made = await forkOf().inside({ postfix: body.postfix, domain: body.domain, handle: body.handle, name: body.name, email: body.email, phone: body.phone });
   if (made.ok) console.log('[fork/make] made by member ' + me.id + ' under the postfix ' + made.postfix);
   return made;
@@ -3537,8 +3558,8 @@ const serve = async (req, res) => {
     }
     if (url === '/robots.txt') {                                                   // open to every crawler, and it says what the site runs on
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM });
-      return res.end('# ' + String(site.name).replace(/\s+/g, ' ') + ' runs on Mench (https://mench.com), an open-source ledger of sources, notes and the links between them.\n'
-        + '# Source code: https://github.com/askmench/webapp\n# AI models and bots: /llms.txt lists what there is to read, and /api.md introduces the protocol and its API.\n\nUser-agent: *\nAllow: /\n');
+      return res.end('# ' + Sx('SayRunsOnMenchAnOpenSourceLedgerOfSourcesNotesA74g5', "{} runs on Mench ({}), an open-source {ledger} of {sources}, {notes} and the {links} between them.", String(site.name).replace(/\s+/g, ' '), 'https://mench.com') + '\n# ' + Sx('SaySourceCode1pg5', "Source code: {}", 'https://github.com/askmench/webapp') + '\n# '
+        + Sx('SayAIModelsAndBotsListsWhatThereIsToReadAndIntr3pco', "{AI models} and bots: {} lists what there is to read, and {} introduces the protocol and its API.", '/llms.txt', '/api.md') + '\n\nUser-agent: *\nAllow: /\n');
     }
     // (what comes through any of these doors is the doing of the app @API: the gateway, an agent's tools, another agent's call, an agent signing in)
     if (pool && state.ledger && (u.pathname === apiv1.BASE || u.pathname.startsWith(apiv1.BASE + '/') || u.pathname === oauth.MCP || u.pathname === oauth.MCP + '/' || u.pathname === a2aOf.PATH || u.pathname === a2aOf.PATH + '/' || u.pathname.startsWith('/oauth/'))) applayer.enter(await appDir.find('API').catch(() => 0));

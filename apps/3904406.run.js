@@ -11,7 +11,6 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
   claims, contactOf, core, holds, inNameOf, isFresh, lookup, made, mayPost, named, newModelsRun, ownWords, payroll,
   pms, pool, portfolio, q, quiet, quietNow, realPeople, sendEmail, social, state, stopping, unassign }) => {
   const LOOP_MOST = 30, LOOP_WAIT = 3 * 3600 * 1000;
-  const LOOP_HELP = 'is followed by when to run, as five cron fields in UTC: minute, hour, day of month, month, day of week. "@Loops 0 9 * * *" runs every day at 9:00, "@Loops */15 * * * *" every 15 minutes';
   const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
   async function loopLinks(only) {
     const id = await born.idOf(q, 'Loops').catch(() => 0); if (!id) return [];
@@ -46,7 +45,7 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
       (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM mench.users u JOIN mench.chains c ON c.id = u.id WHERE c.time <= now() - interval '7 days') AS users0,
       (SELECT count(*) FROM mench.posts) AS posts, (SELECT count(*) FROM mench.posts p JOIN mench.chains c ON c.id = p.id WHERE c.time <= now() - interval '7 days') AS posts0,
       (SELECT count(*) FROM mench.links) AS links, (SELECT count(*) FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE c.time <= now() - interval '7 days') AS links0`);
-    return [[Sx('SayChains', "Chains"), 'chains'], [Sx('SaySources', "Sources"), 'users'], [Sx('SayNotes', "Notes"), 'posts'], [Sx('SayLinks', "Links"), 'links']].map(([name, k]) => { const now = Number(r[k]), before = Number(r[k + '0']);
+    return [[Sx('SayChains', "{Chains}"), 'chains'], [Sx('SaySources', "{Sources}"), 'users'], [Sx('SayNotes', "{Notes}"), 'posts'], [Sx('SayLinks', "{Links}"), 'links']].map(([name, k]) => { const now = Number(r[k]), before = Number(r[k + '0']);
       return { name, now, before, growth: before > 0 ? Math.round((now - before) / before * 1000) / 10 : null }; });
   }
   async function loopBrief(me, loop) {
@@ -89,7 +88,7 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
   // the writer. One email a member a run, two hundred members at the most.
   async function loopEmail(site, me, loop, tip, brief) {
     const who = await loopAudience(me, loop.post);
-    if (who.refused) return { undone: ['no email was sent: its writer has no authority over ' + who.refused.map(h => '@' + h).join(', ') + ' (only who runs a space, whoever made a list, or an administrator, emails its members)'] };
+    if (who.refused) return { undone: [Sx('SayNoEmailWasSentItsWriterHasNoAuthorityOverOnl34ed', "no email was sent: its writer has no authority over {} (only who runs {a space}, whoever made a list, or {an administrator}, emails its {members})", who.refused.map(h => '@' + h).join(', '))] };
     // an answer is written a moment after its agent was asked, and a model may take a while: it is waited for, three minutes at the most
     let answers = [];
     for (const until = Date.now() + (brief.wait || 180000); ;) {
@@ -99,10 +98,10 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
       await new Promise(done => setTimeout(done, 2000));
     }
     const said = answers.map(a => ownWords(a.body)).filter(Boolean);
-    if (!said.length) return { undone: ['no email was sent: the agent wrote no answer'] };
+    if (!said.length) return { undone: [Sx('SayNoEmailWasSentTheAIModelWroteNoAnswer9h4s', "no email was sent: the {AI model} wrote no answer")] };
     const lines = said[0].split('\n'), title = lines[0].replace(/^(subject|title)\s*:\s*/i, '').trim(), words = [lines.slice(1).join('\n').trim(), ...said.slice(1)].filter(Boolean).join('\n\n');
     const origin = 'https://' + site.host, quietTo = new Set((await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [me.id, [social.TYPE.mute, social.TYPE.block]])).map(r => Number(r.user_out)));
-    const why = Sx('SayYouGetThisEmailBecauseItWasSentByTheLoopOfOn3z0h', "You get this email because it was sent by the loop #{} of @{} on {}. To stop emails from @{}, mute them on their profile: {}/@{}", loop.hashtag, me.handle, '' + site.name + (who.names.length ? Sx('SayWhichIsLimitedToAndYouAreAmongItsMembers2mdl', ", which is limited to {}, and you are among its members", (who.names.map(h => '@' + h).join(', '))) : Sx('SayWhichYouWrote4o8u', ", which you wrote")), me.handle, origin, encodeURIComponent(me.handle));
+    const why = Sx('SayYouGetThisEmailBecauseItWasSentByTheLoopOfOn3z0h', "You get this email because it was sent by the {loop} #{} of @{} on {}. To stop emails from @{}, mute them on their profile: {}/@{}", loop.hashtag, me.handle, '' + site.name + (who.names.length ? Sx('SayWhichIsLimitedToAndYouAreAmongItsMembers2mdl', ", which is limited to {}, and you are among its {members}", (who.names.map(h => '@' + h).join(', '))) : Sx('SayWhichYouWrote4o8u', ", which you wrote")), me.handle, origin, encodeURIComponent(me.handle));
     const n = mail.report({ site: site.name, title, words, rows: brief.rows, link: origin + '/' + answers[0].hashtag, why });
     let sent = 0, skipped = 0, failed = 0;
     for (const id of who.ids.slice(0, LOOP_EMAIL_MOST)) {
@@ -113,11 +112,11 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     }
     if (DEV) loopEmail.last = n;
     console.log('[loops] #' + loop.hashtag + ' of member ' + me.id + ' emailed ' + sent + ' of ' + who.ids.length + ' members' + (skipped ? ', ' + skipped + ' without an address or with notifications off' : '') + (failed ? ', ' + failed + ' failed' : ''));
-    const out = { did: sent ? ['emailed ' + sent + (sent === 1 ? ' member' : ' members') + (who.names.length ? ' of ' + who.names.map(h => '@' + h).join(', ') : '') + ': ' + n.subject.slice(0, 80)] : [], undone: [] };
-    if (!sent) out.undone.push('no email was sent: none of its ' + who.ids.length + ' members keeps an address with notifications on');
+    const out = { did: sent ? [(of => sent === 1 ? Sx('SayEmailed1Member5st5', "emailed 1 {member}{}: {}", of, n.subject.slice(0, 80)) : Sx('SayEmailedMembers7nss', "emailed {} {members}{}: {}", sent, of, n.subject.slice(0, 80)))(who.names.length ? Sx('SayOf8utm', " of {}", who.names.map(h => '@' + h).join(', ')) : '')] : [], undone: [] };
+    if (!sent) out.undone.push(Sx('SayNoEmailWasSentNoneOfItsMembersKeepsAnAddress9mt9', "no email was sent: none of its {} {members} keeps an address with {notifications} on", who.ids.length));
     if (failed) out.undone.push(failed + (failed === 1 ? ' email' : ' emails') + ' could not be sent');
     if (who.other) out.undone.push('its limit is of a kind an email does not follow yet, so only its writer was written to');
-    if (who.ids.length > LOOP_EMAIL_MOST) out.undone.push((who.ids.length - LOOP_EMAIL_MOST) + ' members beyond the first ' + LOOP_EMAIL_MOST + ' were not written to');
+    if (who.ids.length > LOOP_EMAIL_MOST) out.undone.push(Sx('SayMembersBeyondTheFirstWereNotWrittenTo85qu', "{} {members} beyond the first {} were not written to", who.ids.length - LOOP_EMAIL_MOST, LOOP_EMAIL_MOST));
     return out;
   }
   // One run of a loop, and its view. by: the member who runs it by hand; nobody when its time came, and the Loops app is then who started it.
@@ -145,7 +144,7 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     let marker = 0;
     // a new account's loops wait, as its own posts are held back for its first days
     if (!byHand && await isFresh(me)) {
-      run.why = Sx('SayANewAccountsLoopsStartAfterItsFirstDays98nu', "a new account's loops start after its first {} days", FRESH_DAYS);
+      run.why = Sx('SayANewAccountsLoopsStartAfterItsFirstDays98nu', "a new account's {loops} start after its first {} days", FRESH_DAYS);
       if (was && Number(was.creator) === starter) return null;      // it is not run at all while it waits, and that is said once, not every time its time comes: the one view Loops wrote of it says so
     } else try {
       if (!byHand) marker = await write(loops.STARTED);
@@ -156,8 +155,8 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
       // a loop that references @CheckoutCleaningSync: Mench creates, retimes and cancels its writer's checkout cleaning tasks
       // itself (7691979.checkout.js), before any agent it names is asked, and tells that agent what it did
       try { const cs = Number(await born.idOf(q, 'CheckoutCleaningSync').catch(() => 0));
-        if (cs && (await loopRefs(loop.post)).includes(cs)) { if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for members who hold the superpower of Ideation")); const rep = await checkout.sync(site, me, { loop: loop.hashtag }); run.more = [...(run.more || []), { found: [checkout.said(rep)], trouble: rep.notes.slice(0, 3) }]; brief.told = [brief.told, checkout.toldOf(rep)].filter(Boolean).join('\n\n'); } }
-      catch (e) { console.error('[checkout] #' + loop.hashtag + ' did not sync the checkout cleanings: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['the checkout cleaning tasks were not synced: ' + (e instanceof pub.Say ? e.message : 'it did not work this time')] }]; }
+        if (cs && (await loopRefs(loop.post)).includes(cs)) { if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for {members} who hold the {superpower} of Ideation")); const rep = await checkout.sync(site, me, { loop: loop.hashtag }); run.more = [...(run.more || []), { found: [checkout.said(rep)], trouble: rep.notes.slice(0, 3) }]; brief.told = [brief.told, checkout.toldOf(rep)].filter(Boolean).join('\n\n'); } }
+      catch (e) { console.error('[checkout] #' + loop.hashtag + ' did not sync the checkout cleanings: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [Sx('SayTheCheckoutCleaningTasksWereNotSynced19ho', "the checkout cleaning {tasks} were not synced: {}", e instanceof pub.Say ? e.message : Sx('SayItDidNotWorkThisTime8w9g', "it did not work this time"))] }]; }
       // (loopOnce: this run told its agent what it did itself, the checkout cleaning sync above. That cannot be told a second
       // time, so an answer of this run that a restart cuts off is not asked again: ai.js, cutShort)
       run.asked = await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag, loopOnce: brief.told !== briefed }, { id: loop.post, hashtag: loop.hashtag });      // loopTag: whatever its agents write answers the loop (ai.js, loopBack) run.stopped = !!run.asked.stopped;
@@ -167,7 +166,7 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
         // The email has gone out: the run says so at once, in place of its first view. A run cut off from here on is past
         // the point where making it again would write to everyone twice, so it is closed and not made again (apps/3904406.loopclock.js).
         if (marker && run.did.length) marker = (await write(loops.soFar(run), marker)) || marker; }
-      else if (brief.email) run.undone = ['no email was sent: no agent answered'];
+      else if (brief.email) run.undone = [Sx('SayNoEmailWasSentNoAIModelAnswered27qt', "no email was sent: no {AI model} answered")];
     } catch (e) { run.why = Sx('SayItCouldNotBeRun0nh6', "it could not be run"); console.error('[loops] #' + loop.hashtag + ' was not run: ' + quiet(e)); }
     // a loop that names connections of its writer (Connectors) updates each. An update takes time: each says how it ended, and the view is settled when the last one has
     const ended = new Map(); let settle = () => {};
@@ -176,15 +175,15 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     // a loop that references @NewModels asks each AI app its writer connected which models their key can use, and adds the new
     // ones
     if (!run.why) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.post)).includes(nm)) run.scouted = await newModelsRun(site, me, loop); }
-      catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); run.scouted = { said: 'new models were not looked for: it did not work this time', added: [], found: [], trouble: ['new models were not looked for: it did not work this time'] }; }
+      catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); run.scouted = { said: '', added: [], found: [], trouble: [Sx('SayNewModelsWereNotLookedForItDidNotWorkThisTim9uxw', "new {models} were not looked for: it did not work this time")] }; }
     // a loop that references @PayrollNextPeriod adds the payroll period that has begun, for each space its writer runs
     // (apps/7687070.js)
     if (!run.why) try { const pn = Number(await born.idOf(q, 'PayrollNextPeriod').catch(() => 0)), refs = pn ? await loopRefs(loop.post) : []; if (pn && refs.includes(pn)) run.more = [...(run.more || []), await payroll.loopRun(site, me, loop, refs)]; }
-      catch (e) { console.error('[payroll] #' + loop.hashtag + ' did not add a payroll period: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['no payroll period was added: it did not work this time'] }]; }
+      catch (e) { console.error('[payroll] #' + loop.hashtag + ' did not add a payroll period: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [Sx('SayNoPayrollPeriodWasAddedItDidNotWorkThisTime6jlv', "no {payroll} period was added: it did not work this time")] }]; }
     // a loop that references @Unassigned keeps that list of the reservations parked on a multi-unit, read again from their PMS,
     // with a task for each (apps/7703989.js)
     if (!run.why) try { const un = Number(await born.idOf(q, 'Unassigned').catch(() => 0)); if (un && (await loopRefs(loop.post)).includes(un)) run.more = [...(run.more || []), await unassign.loopRun(site, me, loop)]; }
-      catch (e) { console.error('[unassign] #' + loop.hashtag + ' did not check the unassigned reservations: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['the unassigned reservations were not checked: it did not work this time'] }]; }
+      catch (e) { console.error('[unassign] #' + loop.hashtag + ' did not check the unassigned reservations: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [Sx('SayTheUnassignedReservationsWereNotCheckedItDid6py7', "the unassigned {reservations} were not checked: it did not work this time")] }]; }
     // a loop that references @LiveRatings opens the live page of each listing on each channel and records its rating
     if (!run.why) try { const lr = Number(await born.idOf(q, 'LiveRatings').catch(() => 0)); if (lr && (await loopRefs(loop.post)).includes(lr)) run.more = [...(run.more || []), await liveRatingsRun(site, me)]; }
       catch (e) { console.error('[channels] #' + loop.hashtag + ' did not read the live pages: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['the live pages were not read: it did not work this time'] }]; }
@@ -207,7 +206,7 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
   // in Channels, which says so by itself; the run counts them.
   async function liveRatingsRun(site, me) {
     const got = await portfolio.liveTargets(me);
-    if (!got) return { found: [], trouble: ['the live pages were not read: the listings are still being read'] };
+    if (!got) return { found: [], trouble: [Sx('SayTheLivePagesWereNotReadTheListingsAreStillBe3o4x', "the live pages were not read: the {listings} are still being read")] };
     const by = new Map(); for (const t of got.targets) { const h = livepages.hostOf(t.url); if (!by.has(h)) by.set(h, []); by.get(h).push(t); }
     const out = [];
     await Promise.all([...by.values()].map(async list => { for (const [i, t] of list.entries()) { if (i) await new Promise(r => setTimeout(r, 2000)); out.push({ t, r: await livepages.read(t.url, { find: t.find || [] }) }); } }));
@@ -218,13 +217,13 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     const found = [], trouble = [];
     if (read.length) found.push('read ' + read.length + ' of ' + many(out.length, 'live page', 'live pages') + (wrote.changed ? ': ' + many(wrote.changed, 'rating', 'ratings') + ' new or changed' : ': no rating changed') + (wrote.back ? ', ' + many(wrote.back, 'page', 'pages') + ' back' : ''));
     if (lost.length) found.push(many(lost.length, 'page is', 'pages are') + ' gone or closed' + (wrote.gone ? ' (' + wrote.gone + ' newly)' : ''));
-    if (got.nopage) found.push(many(got.nopage, 'listing has', 'listings have') + ' no page address on a channel');
+    if (got.nopage) found.push(got.nopage === 1 ? Sx('Say1ListingHasNoPageAddressOnAChannel7ov2', "1 {listing} has no page address on {a channel}") : Sx('SayListingsHaveNoPageAddressOnAChannel7hm2', "{} {listings} have no page address on {a channel}", got.nopage));
     // a listing whose live rating fell below the line for a reset gets its task, by itself
     const resets = await portfolio.resetTasks(site, me).catch(e => { console.error('[channels] the reset tasks were not made: ' + quiet(e)); return { made: 0 }; });
-    if (resets.made) found.push(many(resets.made, 'reset task', 'reset tasks') + ' made');
-    if (wrote.shown || wrote.missing) found.push('license numbers shown on ' + many(wrote.shown, 'live page', 'live pages') + (wrote.missing ? ', not on ' + wrote.missing : ''));      // Licenses
+    if (resets.made) found.push(resets.made === 1 ? Sx('Say1ResetTaskMade758f', "1 reset {task} made") : Sx('SayResetTasksMade3v03', "{} reset {tasks} made", resets.made));
+    if (wrote.shown || wrote.missing) found.push((wrote.shown === 1 ? Sx('SayLicenseNumbersShownOn1LivePage64la', "{license} numbers shown on 1 live page") : Sx('SayLicenseNumbersShownOnLivePages6k6s', "{license} numbers shown on {} live pages", wrote.shown)) + (wrote.missing ? Sx('SayNotOn9geo', ", not on {}", wrote.missing) : ''));      // Licenses
     for (const [k, n] of refused) trouble.push(k.replace(/ \(/, ': ' + many(n, 'page', 'pages') + ' not read (') );
-    if (!out.length && !got.nopage) found.push('no listing has a page address on any channel');
+    if (!out.length && !got.nopage) found.push(Sx('SayNoListingHasAPageAddressOnAnyChannel6afz', "no {listing} has a page address on any {channel}"));
     console.log('[channels] live pages for member ' + me.id + ': ' + out.length + ' opened, ' + read.length + ' read, ' + lost.length + ' gone, ' + [...refused].map(([k, n]) => k + ' ' + n).join(', ') + (got.nopage ? ', ' + got.nopage + ' with no page address' : ''));
     return { found, trouble };
   }
@@ -254,7 +253,7 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     const at = await born.idOf(q, 'AIOrchestrator'), bots = at ? (await ai.apps()).filter(a => a.service && a.born) : []; if (!bots.length) return;
     const [like] = await sources.under(q, at), camel = b => String(b).replace(/[^A-Za-z0-9]/g, '').replace(/^./, c => c.toUpperCase());
     const made = await registry.write(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[ai] ' + line), sources: bots.map((a, i) => ({ handle: camel(a.born) + 'GoesFirst', name: Sx('SayGoesFirst9sq7', "{} Goes First", a.name), cover: like ? like.cover : a.cover,
-      bio: Sx('SayChooseItUnderAIOrchestratorInYourProfileAndG6myd', "Choose it under AI Orchestrator in your profile and {} goes first when a note asks several AI models to rank the same things, where it is one of those asked: it lists the things, each a source on Mench, and sums the rankings up.", a.name), under: [['AIOrchestrator', i + 1], [Number(a.id)]] })) });
+      bio: Sx('SayChooseItUnderAIOrchestratorInYourProfileAndG6myd', "Choose it under AI Orchestrator in your profile and {} goes first when {a note} asks several {AI models} to rank the same things, where it is one of those asked: it lists the things, each {a source} on Mench, and sums the rankings up.", a.name), under: [['AIOrchestrator', i + 1], [Number(a.id)]] })) });
     if (made.users) { beat.at = 0; console.log('[ai] ' + made.users + ' choices of who goes first written'); }
   }
   // Loops run once, a run that was missed is made up, and a run that was cut off is known and run again. Which loops are owed a
@@ -363,24 +362,24 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
   }
   // its writer turns a loop's notebook on or off, or rewrites what an app wrote down on its last run: { hashtag, on } | { hashtag, app, text }
   async function loopNotebook(site, me, body) {
-    const loop = await loopMine(me, body.hashtag); if (!loop || loop.creator !== me.id) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That loop was not found among yours"));
+    const loop = await loopMine(me, body.hashtag); if (!loop || loop.creator !== me.id) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That {loop} was not found among yours"));
     return ai.notebooks.loopAct(site, me, { id: loop.post, hashtag: loop.hashtag }, body, (await ai.apps()).filter(a => a.service));
   }
   const loopMine = async (me, hashtag) => (await loopLinks(me.admin ? null : me.id)).find(l => l.hashtag.toLowerCase() === String(hashtag || '').replace(/^#/, '').toLowerCase());
   // more of one loop's views: all of them, or only those that found or changed something, met trouble, or found nothing
   async function loopViewsOf(me, hashtag, only, before) {
-    const loop = await loopMine(me, hashtag); if (!loop) return { error: Sx('SayThatLoopWasNotFoundAmongYours', "That loop was not found among yours") };
+    const loop = await loopMine(me, hashtag); if (!loop) return { error: Sx('SayThatLoopWasNotFoundAmongYours', "That {loop} was not found among yours") };
     const kind = ['found', 'trouble', 'none', 'said'].includes(String(only)) ? String(only) : '', from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0;
     return { ok: true, hashtag: loop.hashtag, only: kind, ...(await loopViews(loop.post, { only: kind, before: from })), count: await loopCount(loop.post) };
   }
   async function loopNow(me, body) {
     const loop = await loopMine(me, body.hashtag);
-    if (!loop) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That loop was not found among yours"));
+    if (!loop) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That {loop} was not found among yours"));
     if (!mayPost(me.id)) throw new pub.Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
     // a run by hand holds the loop's claim as any run does: one loop is run by one server at a time, and a run that goes on
     // (a connection being updated) is known to be alive for as long as its claim is held
     const key = loopKey(loop.post);
-    if (!(await claims.take(key).catch(() => false))) throw new pub.Say(Sx('SayThatLoopIsRunningNowTryAgainOnceItHasEnded4qzx', "That loop is running now. Try again once it has ended"));
+    if (!(await claims.take(key).catch(() => false))) throw new pub.Say(Sx('SayThatLoopIsRunningNowTryAgainOnceItHasEnded4qzx', "That {loop} is running now. Try again once it has ended"));
     let keep = false, r = null;
     try { r = await loopRun(loop, Math.floor(Date.now() / 60000), me, { done: () => { claims.free(key).catch(() => {}); } }); keep = !!(r && r.open); }
     finally { if (!keep) await claims.free(key).catch(() => {}); }
@@ -391,8 +390,8 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
   // without a run. Running it by hand still works. body: { hashtag, pause: true | false }
   async function loopPause(site, me, body) {
     const loop = await loopMine(me, body.hashtag);
-    if (!loop) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That loop was not found among yours"));
-    const type = await born.idOf(q, 'LoopPaused').catch(() => 0); if (!type) throw new pub.Say(Sx('SayALoopCannotBePausedHereYet', "A loop cannot be paused here yet"));
+    if (!loop) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That {loop} was not found among yours"));
+    const type = await born.idOf(q, 'LoopPaused').catch(() => 0); if (!type) throw new pub.Say(Sx('SayALoopCannotBePausedHereYet', "{A loop} cannot be paused here yet"));
     const now = (await loopPaused([loop.post])).get(loop.post), want = body.pause !== false;
     if (want && !now) await q(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_out => $4)`, [site.id, me.id, type, loop.post]);
     if (!want && now) await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, now.link]);
@@ -405,8 +404,8 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     const [u] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [id]); if (!u) return;
     const line = String(text || '').split('\n').map(l => new RegExp('^\\s*@' + u.handle + '(?![A-Za-z0-9])\\s*(.*)$', 'i').exec(l)).find(Boolean);
     if (!line) return;
-    if (!loopSpec(line[1])) throw new pub.Say('@' + u.handle + ' ' + LOOP_HELP);
-    if (!editing && (await loopLinks(me.id)).length >= LOOP_MOST) throw new pub.Say(Sx('SayYouHaveLoopsRemoveOneFirst74tb', "You have {} loops. Remove one first", LOOP_MOST));
+    if (!loopSpec(line[1])) throw new pub.Say(Sx('SayIsFollowedByWhenToRunAsFiveCronFieldsInUTCMi385y', "@{} is followed by when to run, as five cron fields in UTC: minute, hour, day of month, month, day of week. \"@{} 0 9 * * *\" runs every day at 9:00, \"@{} */15 * * * *\" every 15 minutes", u.handle, u.handle, u.handle));
+    if (!editing && (await loopLinks(me.id)).length >= LOOP_MOST) throw new pub.Say(Sx('SayYouHaveLoopsRemoveOneFirst74tb', "You have {} {loops}. Remove one first", LOOP_MOST));
   }
   // how the loops stand, for Background View and Test Cases: how many there are, are paused, are under way now, and which were
   // cut off and are still waiting to be taken up (under way for two minutes and more with nobody holding their claim)

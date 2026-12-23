@@ -181,9 +181,9 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, 
     if (!f) throw new Say(Sx('SaySupplyOrdersIsNotReadyOnThisSiteYet19jc', "Supply Orders is not ready on this site yet"));
     const mine = await spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase();
     const p = mine.find(x => x.handle.toLowerCase() === want);
-    if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose a space of yours"));
+    if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
     const list = await portfolio.genieChoices(me, p.conns, { next: true });
-    if (list === null) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
+    if (list === null) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const lh = String(body.listing || '').replace(/^@/, '').toLowerCase(), l = (list.rows || []).find(x => x.h.toLowerCase() === lh);
     if (!l) throw new Say(Sx('SayChooseAPropertyFromTheList', "Choose a property from the list"));
     const choice = f.steps.find(s => s.kind === 'choice'), o = choice && choice.options.find(x => x.hashtag.toLowerCase() === String(body.delivery || '').replace(/^#/, '').toLowerCase());
@@ -191,7 +191,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, 
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' }).format(new Date());
     let when = today;
     if (o.checkout) {
-      if (!list.checkouts) throw new Say(Sx('SayTheReservationsAreStillBeingReadTryAgainInAM14nv', "The reservations are still being read. Try again in a moment"));
+      if (!list.checkouts) throw new Say(Sx('SayTheReservationsAreStillBeingReadTryAgainInAM14nv', "The {reservations} are still being read. Try again in a moment"));
       if (!l.next) throw new Say(Sx('SayNoUpcomingCheckoutIsBookedForThisPropertyCho46h1', "No upcoming checkout is booked for this property: choose another delivery"));
       when = l.next;
     }
@@ -207,7 +207,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, 
     const customStep = f.steps.find(s => s.kind === 'text');
     const custom = String(body.custom || '').replace(/\r\n?/g, '\n').split('\n').map(inert).filter(Boolean);
     if (custom.join('\n').length > MOST.custom) throw new Say(Sx('SayTheCustomOrderIsTooLongCharactersAtMost5le7', "The custom order is too long: {} characters at most", MOST.custom));
-    if (custom.length && !customStep) throw new Say(Sx('SayThisFormTakesNoCustomOrder', "This form takes no custom order"));
+    if (custom.length && !customStep) throw new Say(Sx('SayThisFormTakesNoCustomOrder', "This {form} takes no custom order"));
     if (!items.length && !custom.length) throw new Say(Sx('SayEnterHowManyOfAtLeastOneItemOrWriteACustomOr62n9', "Enter how many of at least one item, or write a custom order"));
     const text = [inert(Sx('SaySupplyOrderFor9brh', "Supply order for {}", l.t)), ...custom, '', '@' + l.h, '#' + o.hashtag + ' ' + when,
       ...items.map(([s, v]) => '#' + s.hashtag + ' ' + v), ...(custom.length ? ['#' + customStep.hashtag] : []), ...[spaces.held().marks.kept].filter(Boolean), ';@' + p.handle].join('\n');

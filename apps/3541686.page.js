@@ -37,7 +37,7 @@
     if (!right || !side || getComputedStyle(side).display === 'none') return window.scrollTo(0, document.documentElement.scrollHeight);
     const over = right.getBoundingClientRect().bottom - window.innerHeight; if (over > 1) window.scrollBy(0, over); };
   const threadOf = key => /^ai:/i.test(key) ? aiThreadPage(key.slice(3)) : /^in:/i.test(key) ? inThreadPage(key.slice(3)) : chatPage(key);
-  const msgNone = () => '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your conversations") + '</b><span class="dim">' + icon('lock') + ' ' + Hx('SayAMessageIsANoteLimitedWithToThePeopleInItsCh43aw', "A message is a note limited with {} to the people in its chat: only they can read it. A conversation with an AI holds everything you asked it and everything it answered you.", '<code>;@</code>') + '</span></div>';
+  const msgNone = () => '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your {conversations}") + '</b><span class="dim">' + icon('lock') + ' ' + Hx('SayAMessageIsANoteLimitedWithToThePeopleInItsCh43aw', "{A message} is {a note} limited with {} to the people in its chat: only they can read it. {A conversation} with an AI holds everything you asked it and everything it answered you.", '<code>;@</code>') + '</span></div>';
   // The left column: every conversation, the latest first. A chat is a set of members; a conversation with an AI app is
   // everything the member asked it and everything it answered them, private or public.
   // What a connection brought in sits in the same list: a conversation with a guest, an email thread, a review. Each is a
@@ -45,7 +45,7 @@
   const inRow = (t, at, src) => { const href = chatHref('in:' + t.tag), last = t.last || {}, pick = chatState.pick, on = chatState.picked.has(t.tag);
     // what it is marked with: unread in bold with a dot, a flag for a priority, a star, when a snooze ends, who it is assigned to
     const marks = (t.priority ? '<i class="inm pri" title="' + esc(W('MessagesPriority')) + '">' + icon('flag') + '</i>' : '') + (t.starred ? '<i class="inm star" title="' + esc(W('MessagesStar')) + '">' + icon('star') + '</i>' : '')
-      + (t.gone ? '<i class="inm" title="' + Hx('SayDeletedInItsApp', "Deleted in its app") + '">' + icon('trash') + '</i>' : '') + (t.snoozed ? '<i class="inm" title="' + esc(Tx('SaySnoozedUntil3mhs', "Snoozed until {}", whenSaid(t.snoozed))) + '">' + icon('clock') + '<small>' + esc(whenSaid(t.snoozed)) + '</small></i>' : '')
+      + (t.gone ? '<i class="inm" title="' + Hx('SayDeletedInItsApp', "Deleted in its {app}") + '">' + icon('trash') + '</i>' : '') + (t.snoozed ? '<i class="inm" title="' + esc(Tx('SaySnoozedUntil3mhs', "Snoozed until {}", whenSaid(t.snoozed))) + '">' + icon('clock') + '<small>' + esc(whenSaid(t.snoozed)) + '</small></i>' : '')
       + (t.assigned && t.assigned.name ? '<i class="inm who" title="' + esc(Tx('SayAssignedTo0ikz', "Assigned to {}", t.assigned.name)) + '">' + icon('user') + '<small>' + esc(t.assigned.name.split(' ')[0]) + '</small></i>' : '');
     return '<li class="inrow' + (pick ? ' picking' : '') + (on ? ' picked' : '') + (t.read === false ? ' unread' : '') + '" data-intag="' + esc(t.tag) + '">' + (pick ? '<label class="inpick"><input type="checkbox" data-inpick="' + esc(t.tag) + '"' + (on ? ' checked' : '') + ' aria-label="' + Hx('SayPick4m0c', "Pick {}", esc(t.title)) + '"></label>' : '')
       + '<a href="' + esc(href) + '"' + (at === href ? ' aria-current="page"' : '') + '><span class="chatav insrc" title="' + esc(src ? src.name : '') + '">' + coverIcon(src ? src.cover : '', t.kind === 'GuestReviews' ? 'heart' : 'comment') + '</span><span class="chatmid"><b>' + esc(t.title) + '</b><small>'
@@ -101,7 +101,7 @@
     const html = rows.map(x => {
       let head = '';
       if (chatState.group && x.t && x.t.group !== was) { was = x.t.group; const g = msgSide.groups.find(y => y.key === was) || { key: was, count: 0 };
-        head = '<li class="ingroup" data-ing="' + esc(was) + '">' + (chatState.pick ? '<label class="inpick"><input type="checkbox" data-ingpick="' + esc(was) + '" aria-label="' + Hx('SayPickEveryConversationIn5oht', "Pick every conversation in {}", esc(inGroupName(chatState.group, g))) + '"></label>' : '') + '<span>' + esc(inGroupName(chatState.group, g)) + '</span><b>' + n(g.count) + '</b></li>'; }
+        head = '<li class="ingroup" data-ing="' + esc(was) + '">' + (chatState.pick ? '<label class="inpick"><input type="checkbox" data-ingpick="' + esc(was) + '" aria-label="' + Hx('SayPickEveryConversationIn5oht', "Pick every {conversation} in {}", esc(inGroupName(chatState.group, g))) + '"></label>' : '') + '<span>' + esc(inGroupName(chatState.group, g)) + '</span><b>' + n(g.count) + '</b></li>'; }
       return head + (x.t ? inRow(x.t, at, srcOf.get(x.t.source))
         : x.a ? line(chatHref('ai:' + x.a.app.handle), avatar(x.a.app), false, esc(x.a.app.name), x.a.last, false, true)
         : (() => { const c = x.c, who = c.with.length ? c.with : [{ handle: ME.handle, name: ME.name }]; return line(chatHref(c.key), who.slice(0, 2).map(u => avatar(u)).join(''), who.length > 1, people(who), c.last, who.length > 1); })());
@@ -109,22 +109,22 @@
     return { html, count: rows.length, src, inbox, showAsks, asks };
   }
   // the end of the list: read on as it comes into sight, or said to be the end
-  const sideEnd = (src, showAsks) => msgSide.more && src !== 'dm' && !showAsks ? '<p class="chatolder" data-inmore="' + esc(msgSide.more) + '"><span class="pagespin" aria-hidden="true"></span><button type="button" class="btn line small">' + Hx('SayOlderConversations', "Older conversations") + '</button></p>' : '';
+  const sideEnd = (src, showAsks) => msgSide.more && src !== 'dm' && !showAsks ? '<p class="chatolder" data-inmore="' + esc(msgSide.more) + '"><span class="pagespin" aria-hidden="true"></span><button type="button" class="btn line small">' + Hx('SayOlderConversations', "Older {conversations}") + '</button></p>' : '';
   // the list itself: its rows and its end, or what to do when it is empty
   function sideList(at) {
     const s = sideRows(at);
     return s.count ? '<ul class="chats">' + s.html + '</ul>' + sideEnd(s.src, s.showAsks)
-      : s.src === 'dm' || !s.inbox ? empty(Tx('SayNoMessagesYet', "No messages yet"), Tx('SayPressNewMessageNameOnePersonOrSeveralAndWrit374e', "Press New message, name one person or several, and write. Only the people you name will read it."))
-      : inFilters() ? empty(Tx('SayNoConversationMatches', "No conversation matches"), Tx('SayChangeOrClearTheFiltersAbove0njo', "Change or clear the filters above."))
-      : msgSide.box && !msgSide.box.waiting && !(msgSide.box.pending || 0) && !(msgSide.box.done || 0) ? '<div class="empty"><b>' + Hx('SayNoConversationAboutAPropertyGenieIsOnFor48fj', "No conversation about a property Genie is on for") + '</b>' + Hx('SayOnlyTheConversationsAboutPropertiesGenieIsOn5pd4', "Only the conversations about properties Genie is on for are listed here. Turn Genie on for a property in {}.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>'
-      : chatState.status === 'done' ? empty(Tx('SayNothingDoneYet', "Nothing done yet"), Tx('SayAConversationYouMarkAsDoneIsKeptHere5fzq', "A conversation you mark as done is kept here."))
-      : empty(Tx('SayNothingIsPending', "Nothing is pending"), Tx('SayEveryConversationHereHasBeenMarkedAsDoneANew4f2f', "Every conversation here has been marked as done. A new message brings its conversation back."));
+      : s.src === 'dm' || !s.inbox ? empty(Tx('SayNoMessagesYet', "No {messages} yet"), Tx('SayPressNewMessageNameOnePersonOrSeveralAndWrit374e', "Press New {message}, name one person or several, and write. Only the people you name will read it."))
+      : inFilters() ? empty(Tx('SayNoConversationMatches', "No {conversation} matches"), Tx('SayChangeOrClearTheFiltersAbove0njo', "Change or clear the filters above."))
+      : msgSide.box && !msgSide.box.waiting && !(msgSide.box.pending || 0) && !(msgSide.box.done || 0) ? '<div class="empty"><b>' + Hx('SayNoConversationAboutAPropertyGenieIsOnFor48fj', "No {conversation} about a property Genie is on for") + '</b>' + Hx('SayOnlyTheConversationsAboutPropertiesGenieIsOn5pd4', "Only the {conversations} about properties Genie is on for are listed here. Turn Genie on for a property in {}.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>'
+      : chatState.status === 'done' ? empty(Tx('SayNothingDoneYet', "Nothing done yet"), Tx('SayAConversationYouMarkAsDoneIsKeptHere5fzq', "{A conversation} you mark as done is kept here."))
+      : empty(Tx('SayNothingIsPending', "Nothing is pending"), Tx('SayEveryConversationHereHasBeenMarkedAsDoneANew4f2f', "Every {conversation} here has been marked as done. A new {message} brings its {conversation} back."));
   }
   // Above the list: which source, which status, the filters and the grouping, and picking many at once
   function sideTools() {
     const box = msgSide.box, sources = (box && box.sources) || [], inbox = sources.length > 0, src = !inbox ? 'dm' : chatState.source === 'dm' || sources.some(x => x.handle === chatState.source) ? chatState.source : '';
     const asks = msgSide.own.filter(x => x.c && x.c.request), showAsks = chatState.requests && asks.length > 0 && (src === 'dm' || src === '');
-    const asksBar = !asks.length || (src !== 'dm' && src !== '') ? '' : '<button type="button" class="chatasks" data-chatasks aria-pressed="' + !!showAsks + '">' + pic('MessageRequests', 'comment') + '<span>' + (showAsks ? Hx('SayBackToYourMessages', "Back to your messages") : esc(W('MessageRequests') || Tx('SayRequests', "Requests"))) + '</span>' + (showAsks ? '' : '<b>' + asks.length + '</b>') + '</button>';
+    const asksBar = !asks.length || (src !== 'dm' && src !== '') ? '' : '<button type="button" class="chatasks" data-chatasks aria-pressed="' + !!showAsks + '">' + pic('MessageRequests', 'comment') + '<span>' + (showAsks ? Hx('SayBackToYourMessages', "Back to your {messages}") : esc(W('MessageRequests') || Tx('SayRequests', "Requests"))) + '</span>' + (showAsks ? '' : '<b>' + asks.length + '</b>') + '</button>';
     if (!inbox) return asksBar;
     const old = sources.filter(x => x.old > 0 && (src === '' || src === x.handle));
     const opt = (v, now, label) => '<option value="' + esc(v) + '"' + (v === now ? ' selected' : '') + '>' + label + '</option>';
@@ -144,26 +144,26 @@
       + '<label><span>' + esc(W('MessagesByKind')) + '</span><select class="field" data-inkind>' + opt('', chatState.kind, esc(menuSay('MessagesEvery', 'kind'))) + kinds.map(k => opt(k.kind, chatState.kind, esc(k.name) + ' (' + n(k.count) + ')')).join('') + '</select></label>'
       + ((box.assignees || []).length ? '<label><span>' + esc(W('MessagesAssignTo')) + '</span><select class="field" data-inassignee>' + opt('', chatState.assignee, esc(menuSay('MessagesEvery', 'assignee'))) + box.assignees.map(a => opt(a.handle, chatState.assignee, esc(a.name) + ' (' + n(a.count) + ')')).join('') + '</select></label>' : '')
       + (f ? '<button type="button" class="btn line small" data-inclear>' + Hx('SayClearTheFilters', "Clear the filters") + '</button>' : '') + '</div>';
-    const said = f || chatState.group ? '<p class="hint inmatch">' + (box.matching === 1 ? Hx('Say1Conversation755y', "1 conversation") : Hx('SayConversations5hwy', "{} conversations", n(box.matching || 0))) + '</p>' : '';
+    const said = f || chatState.group ? '<p class="hint inmatch">' + (box.matching === 1 ? Hx('Say1Conversation755y', "1 {conversation}") : Hx('SayConversations5hwy', "{} {conversations}", n(box.matching || 0))) + '</p>' : '';
     const picked = chatState.picked.size, pickBar = !chatState.pick || src === 'dm' ? '' : '<div class="inpickbar" role="toolbar" aria-label="' + esc(W('MessagesPicked')) + '"><b>' + (picked === 1 ? Hx('Say1Picked4kns', "1 picked") : Hx('SayPicked1c8t', "{} picked", n(picked))) + '</b>'
       + (box.matching > picked ? '<button type="button" class="btn line small" data-inpickall>' + Hx('SayPickAll55ma', "Pick all {}", n(box.matching)) + '</button>' : '')
       + (picked ? menuChoices('MessagesPicked').filter(e => (e.key !== 'done' || chatState.status !== 'done') && (e.key !== 'pending' || chatState.status !== 'pending')).map(e => e.key === 'snooze'
           ? '<label class="inmanysnooze">' + coverIcon(e.cover, 'clock') + '<select class="field" data-inmanysnooze aria-label="' + esc(e.name) + '"><option value="">' + esc(e.name) + '</option>' + inOrder('MessagesSnooze', IN_SNOOZE, x => x[0]).filter(x => x[1]).map(([h, hours]) => '<option value="' + hours + '">' + esc(W(h)) + '</option>').join('') + '</select></label>'
           : '<button type="button" class="btn small' + (e.key === 'done' ? '' : ' line') + '" ' + (e.key === 'done' ? 'data-inmark="1"' : e.key === 'pending' ? 'data-inmark="0"' : 'data-inmany="' + e.key + '"') + '>' + coverIcon(e.cover, 'check') + '<span>' + esc(e.name) + '</span></button>').join('')
         + '<button type="button" class="btn line small" data-inunpick>' + Hx('SayClear', "Clear") + '</button>' : '') + '</div>';
-    return '<div class="inbar"><select class="field" data-insrc aria-label="' + Hx('SayShowTheConversationsOf', "Show the conversations of") + '">' + opt('', src, esc(menuSay('MessagesEvery', 'source')))
+    return '<div class="inbar"><select class="field" data-insrc aria-label="' + Hx('SayShowTheConversationsOf', "Show the {conversations} of") + '">' + opt('', src, esc(menuSay('MessagesEvery', 'source')))
       // only the sources that brought in a conversation of this status, each with how many; the one chosen stays
       + sources.map(x => [x, chatState.status === 'done' || chatState.status === 'snoozed' ? x.done || 0 : chatState.status === 'all' ? (x.pending || 0) + (x.done || 0) : x.pending || 0]).filter(([x, k]) => k > 0 || x.handle === src)
-        .map(([x, k]) => opt(x.handle, src, esc(x.name) + ' (' + n(k) + ')')).join('') + opt('dm', src, Hx('SayDirectMessages', "Direct messages")) + '</select>' + status + '</div>'
-      + (box.waiting ? '<p class="hint inwait">' + icon('clock-rotate-left') + ' ' + Hx('SayReadingWhichPropertiesGenieIsOnForTheirConve8m1k', "Reading which properties Genie is on for: their conversations show here once it is read.") + '</p>' : '')
+        .map(([x, k]) => opt(x.handle, src, esc(x.name) + ' (' + n(k) + ')')).join('') + opt('dm', src, Hx('SayDirectMessages', "Direct {messages}")) + '</select>' + status + '</div>'
+      + (box.waiting ? '<p class="hint inwait">' + icon('clock-rotate-left') + ' ' + Hx('SayReadingWhichPropertiesGenieIsOnForTheirConve8m1k', "Reading which properties Genie is on for: their {conversations} show here once it is read.") + '</p>' : '')
       + tools + panel + said + pickBar + asksBar
-      + (old.length && chatState.status !== 'done' ? '<p class="hint inold">' + icon('clock-rotate-left') + ' ' + Hx('SayAreStillOneNoteEachAsTheyWereFirstBroughtInP52gt', "{} are still one note each, as they were first brought in. Press Update on the connection in {} and each becomes a thread here.", (old.map(x => Hx('SayOf0d97', "{} of {}", '<b>' + n(x.old) + '</b>', esc(x.name))).join(', ')), '<a class="u" href="' + urlOf('pms') + '">' + (esc(W('PMSImporter'))) + '</a>') + '</p>' : '');
+      + (old.length && chatState.status !== 'done' ? '<p class="hint inold">' + icon('clock-rotate-left') + ' ' + Hx('SayAreStillOneNoteEachAsTheyWereFirstBroughtInP52gt', "{} are still one {note} each, as they were first brought in. Press Update on the {connection} in {} and each becomes a thread here.", (old.map(x => Hx('SayOf0d97', "{} of {}", '<b>' + n(x.old) + '</b>', esc(x.name))).join(', ')), '<a class="u" href="' + urlOf('pms') + '">' + (esc(W('PMSImporter'))) + '</a>') + '</p>' : '');
   }
   // the whole left column's content: the form to start a chat, the tools, and the list
   function chatList(list, at, box) {
-    const start = '<form class="chatnew" data-chatto hidden><label for="chatto">' + Hx('SayTo', "To") + '</label><input id="chatto" name="to" list="chattolist" autocomplete="off" placeholder="' + Hx('SayHandleAnotherForAGroup9rpu', "@handle, @another for a group") + '" aria-describedby="chattosay"><datalist id="chattolist"></datalist>'
+    const start = '<form class="chatnew" data-chatto hidden><label for="chatto">' + Hx('SayTo', "To") + '</label><input id="chatto" name="to" list="chattolist" autocomplete="off" placeholder="' + Hx('SayHandleAnotherForAGroup9rpu', "@{handle}, @another for a group") + '" aria-describedby="chattosay"><datalist id="chattolist"></datalist>'
       + '<button class="btn small">' + Hx('SayOpenTheChat', "Open the chat") + '</button><p class="dim" id="chattosay" aria-live="polite"></p></form>';
-    if (!list || !list.chats) return start + empty(Tx('SayYourMessagesCouldNotBeRead', "Your messages could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
+    if (!list || !list.chats) return start + empty(Tx('SayYourMessagesCouldNotBeRead', "Your {messages} could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     sideTake(list, box);
     return start + '<div class="intop">' + sideTools() + '</div><div class="inlist">' + sideList(at) + '</div>';
   }
@@ -212,7 +212,7 @@
     const [list, box, main] = await Promise.all([get('/api/messages'), get(inboxUrl()).catch(() => null), key ? threadOf(key) : Promise.resolve('')]);
     msgSide.at = at; msgSide.main = main || msgNone();
     ready = (was => () => { if (was) was(); msgSide.shown = msgSide.main; sideWatch(); })(ready);
-    return appHead('Messages', (box && (box.sources || []).some(x => x.lines === 'twilio') ? '<button type="button" class="btn small line" data-innewtext>' + pic('PMSNewThread', 'comment') + '<span>' + esc(W('PMSNewThread')) + '</span></button>' : '') + '<button type="button" class="btn small" data-chatnew>' + Hx('SayNewMessage', "New message") + '</button>')
-      + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your conversations") + '">' + fold2Btn('messages') + chatList(list, at, box) + '</nav><section class="mmain">'
+    return appHead('Messages', (box && (box.sources || []).some(x => x.lines === 'twilio') ? '<button type="button" class="btn small line" data-innewtext>' + pic('PMSNewThread', 'comment') + '<span>' + esc(W('PMSNewThread')) + '</span></button>' : '') + '<button type="button" class="btn small" data-chatnew>' + Hx('SayNewMessage', "New {message}") + '</button>')
+      + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your {conversations}") + '">' + fold2Btn('messages') + chatList(list, at, box) + '</nav><section class="mmain">'
       + msgSide.main + '</section></div>';
   };

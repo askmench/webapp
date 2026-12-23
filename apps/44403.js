@@ -43,10 +43,10 @@ module.exports = ({ q, pool, idsOf, isAdmin, VOID, Say, Refuse }) => {
     else if (/^(\+@[A-Za-z0-9_]{1,80}|@[A-Za-z0-9_]{1,80}( @[A-Za-z0-9_]{1,80}){0,19}( !)?)$/.test(to)) {
       const p = await spaces.now(), opens = (await spaces.of(me)).opens;
       for (const h of to.match(/[A-Za-z0-9_]+/g)) {
-        const u = spaces.find(p, h); if (!u || !(isAdmin(me) || opens.has(u.id))) throw new Say(Sx('SayIsNotOneOfYourSpaces17nj', "@{} is not one of your spaces", h));
+        const u = spaces.find(p, h); if (!u || !(isAdmin(me) || opens.has(u.id))) throw new Say(Sx('SayIsNotOneOfYourSpaces17nj', "@{} is not one of your {spaces}", h));
         if (!want.some(x => x[1] === N(u.id))) want.push([to[0] === '+' ? k.forSpace : k.kept, N(u.id)]); }
       if (to.endsWith('!') && k.only) want.push([k.kept, k.only]);
-    } else if (to && to !== 'public') throw new Say(Sx('SayChooseEveryoneYourselfOrOneOfYourSpaces4ppu', "Choose everyone, yourself or one of your spaces"));
+    } else if (to && to !== 'public') throw new Say(Sx('SayChooseEveryoneYourselfOrOneOfYourSpaces4ppu', "Choose everyone, yourself or one of your {spaces}"));
     return together(pool, async run => {
       const add = (kind, c) => run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_voids => $6) AS id`, [N(site.id), N(me.id), kind, c.from ?? null, c.to ?? null, c.voids ?? null]);
       const had = await run(`SELECT l.id, l.type, l.user_out ${HAD} ORDER BY l.id`, [me.id, [k.kept, k.forSpace]]);

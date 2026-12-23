@@ -139,7 +139,7 @@ module.exports = ({ q }) => {
         data.size.push({ ...base, scale }); data.by.set(id, { kind, ...base, scale });
       } else {
         const named = families(r.google), css = cssFamily(r.css) || (named.length ? named.map(f => '"' + f.name + '"').join(', ') : '');
-        if (!css) { data.left.push({ ...base, kind, why: r.css || r.google ? Sx('SayItsFamilyIsNotAListOfNames0l4b', "its family is not a list of names") : Sx('SayNoFamilyUnderCSSFontFamilyOrGoogleFontFamily3oex', "no family under @CSSFontFamily or @GoogleFontFamily") }); continue; }
+        if (!css) { data.left.push({ ...base, kind, why: r.css || r.google ? Sx('SayItsFamilyIsNotAListOfNames0l4b', "its family is not a list of names") : Sx('SayNoFamilyUnderCSSFontFamilyOrGoogleFontFamily3oex', "no family under {@CSSFontFamily} or {@GoogleFontFamily}") }); continue; }
         const font = { ...base, css, href: googleHref(r.google) };
         data[kind].push(font); data.by.set(id, { kind, ...font });
       }

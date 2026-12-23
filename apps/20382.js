@@ -69,7 +69,7 @@ function wordsOf(m) {
   if (t === 'text') return String((m.text && m.text.body) ?? '').replace(/\r/g, '').trim() || Sx('SayNoWords4xjg', "(no words)");
   if (t === 'image') return Sx('SayAPicture7cbw', "(a picture)") + cap(m.image);
   if (t === 'video') return Sx('SayAVideo657f', "(a video)") + cap(m.video);
-  if (t === 'audio') return m.audio && m.audio.voice ? Sx('SayAVoiceMessage0sqd', "(a voice message)") : Sx('SayASoundFile6eyt', "(a sound file)");
+  if (t === 'audio') return m.audio && m.audio.voice ? Sx('SayAVoiceMessage0sqd', "(a voice {message})") : Sx('SayASoundFile6eyt', "(a sound file)");
   if (t === 'document') return (m.document && text(m.document.filename) ? Sx('SayAFile5qfe', "(a file: {})", text(m.document.filename).slice(0, 120)) : Sx('SayAFile1dpt', "(a file)")) + cap(m.document);
   if (t === 'sticker') return Sx('SayASticker0cu8', "(a sticker)");
   if (t === 'location') return m.location && (text(m.location.name) || text(m.location.address)) ? Sx('SayAPlace6gc2', "(a place: {})", [text(m.location.name), text(m.location.address)].filter(Boolean).join(', ').slice(0, 200)) : Sx('SayAPlace6ugp', "(a place)");
@@ -78,7 +78,7 @@ function wordsOf(m) {
   if (t === 'interactive') { const i = m.interactive || {}, r = i.button_reply || i.list_reply || null; return (r && text(r.title)) || Sx('SayAChoiceWasMade0zh2', "(a choice was made)"); }
   if (t === 'reaction') return m.reaction && text(m.reaction.emoji) ? Sx('SayReacted81ek', "(reacted {})", text(m.reaction.emoji).slice(0, 8)) : Sx('SayTookAReactionBack2ort', "(took a reaction back)");
   if (t === 'order') return Sx('SayAnOrder5rd1', "(an order)");
-  return Sx('SayAMessageOfAKindThatIsNotReadHereYet45cn', "(a message of a kind that is not read here yet)");
+  return Sx('SayAMessageOfAKindThatIsNotReadHereYet45cn', "({a message} of a kind that is not read here yet)");
 }
 // What Meta called with, taken apart: for each number it names, the chats that got something new, and what became of
 // what was sent. Nothing here is trusted before the call's signature is (signed, below).
@@ -205,7 +205,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, version = VERSIO
     async function send({ from, to, wa, body }) {
       const r = await call('POST', '/' + idOf(from) + '/messages', { body: { messaging_product: 'whatsapp', recipient_type: 'individual', ...(phoneOf(to) ? { to: phoneOf(to) } : { recipient: userOf(wa) }), type: 'text', text: { preview_url: false, body: String(body) } } });
       const id = r && Array.isArray(r.messages) && r.messages[0] && r.messages[0].id ? String(r.messages[0].id) : '';
-      if (!id) throw new PmsError(Sx('SayWhatsAppDidNotSayItTookTheMessage8j1u', "WhatsApp did not say it took the message"), { kind: 'error' });
+      if (!id) throw new PmsError(Sx('SayWhatsAppDidNotSayItTookTheMessage8j1u', "WhatsApp did not say it took the {message}"), { kind: 'error' });
       return { id };
     }
     // Where what a number receives goes now: its own address when it has one, else the account's, else the app's.
@@ -235,7 +235,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, version = VERSIO
   // what read and write means here: a number may be switched over to Mench and back; a chat may be answered, by a person or by the number's assistant
   const sends = { PhoneNumbers: true, PMSWhatsApp: true };
   return { born: 'WhatsApp', who: 'WhatsApp', asks, looksRight, issue, keyed: true, lines: 'whatsapp', sends, open, account, kinds,
-    get where() { return Sx('SayFromMetaTheWhatsAppBusinessAccountIDWhatsApp2j5t', "From Meta: the WhatsApp Business Account ID (WhatsApp Manager), a permanent access token of a system user allowed whatsapp_business_messaging and whatsapp_business_management, and the app secret of the Meta app that token belongs to. That app must be subscribed to the account, with the messages field switched on under its WhatsApp webhooks. Connecting changes nothing at Meta. WhatsApp gives no history: a chat is written once its number is answered on Mench, so give Phone Numbers read and write, then switch the number over. Give WhatsApp Chats read and write to answer from Messages or by its AI assistant."); } };      // read when it is shown, so it follows the ledger
+    get where() { return Sx('SayFromMetaTheWhatsAppBusinessAccountIDWhatsApp2j5t', "From Meta: the WhatsApp Business Account ID (WhatsApp Manager), a permanent access token of a system user allowed whatsapp_business_messaging and whatsapp_business_management, and the app secret of the Meta app that token belongs to. That app must be subscribed to the account, with the {messages} field switched on under its WhatsApp webhooks. Connecting changes nothing at Meta. WhatsApp gives no history: a chat is written once its number is answered on Mench, so give {Phone Numbers} read and write, then switch the number over. Give WhatsApp Chats read and write to answer from {Messages} or by its AI assistant."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.number = number;
 module.exports.taken = taken;

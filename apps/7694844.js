@@ -62,7 +62,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
     return v;
   });
   const outside = outsideOf({ q, sign, type: async () => (await known()).link });
-  const ready = async () => { const k = await known(); if (!k.app || !k.type) throw new Say(Sx('SayShareResultsIsNotSetUpOnThisLedgerYet0pdn', "Share Results is not set up on this ledger yet")); return k; };
+  const ready = async () => { const k = await known(); if (!k.app || !k.type) throw new Say(Sx('SayShareResultsIsNotSetUpOnThisLedgerYet0pdn', "{Share Results} is not set up on this {ledger} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   // the limits each of these posts carries: Map post -> [the users it is limited to]
   async function limitsOf(ids, run = q) { const out = new Map(); if (!ids.length) return out;
@@ -80,9 +80,9 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
   // What the member points at, post by post: { root, title, parts: [{ id, name, words }], files: Map(id → a file its words mark), closed, limited, answers }
   async function gather(me, typed, scope) {
     const tag = String(typed || '').trim().replace(/^#/, '');
-    if (!/^[A-Za-z0-9]{1,60}$/.test(tag)) throw new Say(Sx('SayPointItAtANoteByItsHashtag25m4', "Point it at a note by its #hashtag"));
+    if (!/^[A-Za-z0-9]{1,60}$/.test(tag)) throw new Say(Sx('SayPointItAtANoteByItsHashtag25m4', "Point it at {a note} by its #{hashtag}"));
     const [p] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]);
-    if (!p) throw new Say(Sx('SayThereIsNoNote1spr', "There is no note #{}", tag));
+    if (!p) throw new Say(Sx('SayThereIsNoNote1spr', "There is no {note} #{}", tag));
     const chain = scope === 'chat' ? await ai.chainUp(N(p.id)) : [N(p.id)], root = chain[chain.length - 1], order = [root], seen = new Set(order);
     if (scope !== 'post') for (let i = 0; i < order.length && order.length < MOST.posts; i++) {
       const kids = await q(`SELECT x FROM (SELECT l.post_in AS x, l.id FROM mench.links l WHERE l.post_out = $1 AND l.type = ANY($2::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL
@@ -98,7 +98,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
       const shown = shownWith(words.slice(0, MOST.each * 2), at.get(id)), long = shown.length > MOST.each ? shown.slice(0, MOST.each).replace(/\ue000\d*$/, '') : shown; if (!long) continue;
       for (const f of (at.get(id) || new Map()).values()) shows.set(f.id, f);
       parts.push({ id, name: r.name, words: long }); if (l.length) limited = true; if (forMe.has(id)) answers.push(id); }
-    if (!parts.length) throw new Say(Sx('SayNothingInThatNoteIsYoursToShare', "Nothing in that note is yours to share"));
+    if (!parts.length) throw new Say(Sx('SayNothingInThatNoteIsYoursToShare', "Nothing in that {note} is yours to share"));
     return { root, tag: (by.get(root) || {}).hashtag || tag, title, parts, files: shows, closed, limited, answers };
   }
   // A note's title: its first line, or the first in words where that one only shows a photo
@@ -109,16 +109,16 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
     if (kind === 'me' || kind === 'link') return { kind, limits: [me.id], names: [] };      // (by a link alone: on the site its member's own)
     if (kind === 'everyone') return { kind, limits: [], names: [] };
     if (kind === 'space') { const mine = await spaces(me), p = mine.find(x => String(x.handle).toLowerCase() === String(to.space || '').replace(/^@/, '').toLowerCase());
-      if (!p) throw new Say(Sx('SayChooseOneOfYourSpaces', "Choose one of your spaces")); return { kind, limits: [N(p.id)], names: [p.name] }; }
+      if (!p) throw new Say(Sx('SayChooseOneOfYourSpaces', "Choose one of your {spaces}")); return { kind, limits: [N(p.id)], names: [p.name] }; }
     const typed = [...new Set((Array.isArray(to.people) ? to.people : String(to.people || '').split(/[\s,;]+/)).map(h => String(h).trim().replace(/^@/, '').toLowerCase()).filter(Boolean))];
-    if (!typed.length) throw new Say(Sx('SayNameThePeopleToShareItWithByTheirHandles7lzu', "Name the people to share it with, by their @handles"));
+    if (!typed.length) throw new Say(Sx('SayNameThePeopleToShareItWithByTheirHandles7lzu', "Name the people to share it with, by their @{handles}"));
     if (typed.length > MOST.people) throw new Say(Sx('SayPeopleAtTheMost1cj0', "{} people at the most", MOST.people));
     const found = await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE lower(handle) = ANY($1::text[])`, [typed]), missing = typed.filter(h => !found.some(u => u.handle.toLowerCase() === h));
     if (missing.length) throw new Say(Sx('SayThereIsNo6ulg', "There is no @{}", missing[0]));
     const others = found.filter(u => N(u.id) !== me.id); if (!others.length) throw new Say(Sx('SayNameSomebodyOtherThanYourselfOrChooseOnlyYou5edp', "Name somebody other than yourself, or choose only you"));
     return { kind, limits: others.map(u => N(u.id)), names: others.map(u => u.name) };
   }
-  const audienceSaid = a => a.kind === 'me' ? Sx('SayOnlyYou87xm', "only you") : a.kind === 'link' ? Sx('SayWhoeverHasItsLink5wz7', "whoever has its link") : a.kind === 'everyone' ? Sx('SayEveryone2erj', "everyone") : a.kind === 'space' ? Sx('SayTheMembersOf4ssg', "the members of {}", a.names[0]) : a.names.join(', ');
+  const audienceSaid = a => a.kind === 'me' ? Sx('SayOnlyYou87xm', "only you") : a.kind === 'link' ? Sx('SayWhoeverHasItsLink5wz7', "whoever has its link") : a.kind === 'everyone' ? Sx('SayEveryone2erj', "everyone") : a.kind === 'space' ? Sx('SayTheMembersOf4ssg', "the {members} of {}", a.names[0]) : a.names.join(', ');
   // The context behind the answers: the posts they were told that are open to everyone, and how many were not
   async function contextOf(me, k, answers) {
     if (!k.told || !answers.length) return { open: [], closed: 0 };
@@ -130,9 +130,9 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
     const k = await ready(), scope = SCOPES.includes(body.scope) ? body.scope : 'post', src = await gather(me, body.from, scope), aud = await audienceOf(me, body.to || {});
     const fit = fitting(src.parts); let pictures = 0; fit.kept = fit.kept.map(p => ({ ...p, words: p.words.split('\n').filter(l => !MARK.test(l) || ++pictures <= MOST.files).join('\n') })).filter(p => p.words.trim());
     const shows = fit.kept.flatMap(p => p.words.split('\n')).map(l => MARK.exec(l)).filter(Boolean).map(m => src.files.get(N(m[1]))).filter(Boolean), ctx = body.context ? await contextOf(me, k, src.answers.filter(id => fit.kept.some(p => p.id === id))) : { open: [], closed: 0 };
-    const said = [fit.kept.length === 1 ? Sx('SaySharedWithShareResultsACopyOfOneNote0h13', "Shared with Share Results: a copy of one note.") : Sx('SaySharedWithShareResultsACopyOfNotes97uk', "Shared with Share Results: a copy of {} notes.", fit.kept.length),
-      src.closed ? Sx('SayMoreWereWrittenForAFewBySomebodyElseAndAreNo6ve2', "{} more were written for a few by somebody else, and are not in it.", src.closed) : '', fit.over ? Sx('SayMoreDidNotFitOneNote5zox', "{} more did not fit one note.", fit.over) : '',
-      body.context ? Sx('SayItLeadsToTheOpenContextNotesTheAnswersWereTo7x88', "It leads to the {} open context notes the answers were told.", ctx.open.length) + (ctx.closed ? ' ' + Sx('SayContextNotesAreNotOpenToEveryoneAndAreNotInI2c8m', "{} context notes are not open to everyone, and are not in it.", ctx.closed) : '') : ''].filter(Boolean).join(' ');
+    const said = [fit.kept.length === 1 ? Sx('SaySharedWithShareResultsACopyOfOneNote0h13', "Shared with {Share Results}: a copy of one {note}.") : Sx('SaySharedWithShareResultsACopyOfNotes97uk', "Shared with {Share Results}: a copy of {} {notes}.", fit.kept.length),
+      src.closed ? Sx('SayMoreWereWrittenForAFewBySomebodyElseAndAreNo6ve2', "{} more were written for a few by somebody else, and are not in it.", src.closed) : '', fit.over ? Sx('SayMoreDidNotFitOneNote5zox', "{} more did not fit one {note}.", fit.over) : '',
+      body.context ? Sx('SayItLeadsToTheOpenContextNotesTheAnswersWereTo7x88', "It leads to the {} open {context} {notes} the answers were told.", ctx.open.length) + (ctx.closed ? ' ' + Sx('SayContextNotesAreNotOpenToEveryoneAndAreNotInI2c8m', "{} {context} {notes} are not open to everyone, and are not in it.", ctx.closed) : '') : ''].filter(Boolean).join(' ');
     const text = copyText({ title: src.title, limits: aud.limits, app: k.app, leads: ctx.open, parts: fit.kept, said });
     return { k, scope, src, aud, fit, shows, unshown: pictures - shows.length, ctx, text, wider: src.limited && aud.kind !== 'me' };
   }
@@ -145,7 +145,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
   }
   async function share(site, me, body) {
     mayUse(me);
-    const p = await plan(me, body), byLink = p.aud.kind === 'link'; if (byLink && !p.k.link) throw new Say(Sx('SayShareResultsIsNotSetUpOnThisLedgerYet0pdn', "Share Results is not set up on this ledger yet"));
+    const p = await plan(me, body), byLink = p.aud.kind === 'link'; if (byLink && !p.k.link) throw new Say(Sx('SayShareResultsIsNotSetUpOnThisLedgerYet0pdn', "{Share Results} is not set up on this {ledger} yet"));
     if (p.wider && body.confirmed !== true) return { ok: false, ask: Sx('SaySomeOfThisCanBeReadOnlyByYouOrByAFewTodayThe8g1i', "Some of this can be read only by you or by a few today. The copy will be readable by {}. Share it?", audienceSaid(p.aud)) };
     const done = await write(async run => {
       const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: p.text });
@@ -159,7 +159,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
   // A copy's link made, or taken back: its address then opens nothing. Asked once more either way
   async function link(site, me, body) {
     mayUse(me);
-    const k = await ready(), d = await copyOf(me, k, body.post), had = (await outside.standing(me, [d.id])).get(d.id); if (!k.link) throw new Say(Sx('SayShareResultsIsNotSetUpOnThisLedgerYet0pdn', "Share Results is not set up on this ledger yet"));
+    const k = await ready(), d = await copyOf(me, k, body.post), had = (await outside.standing(me, [d.id])).get(d.id); if (!k.link) throw new Say(Sx('SayShareResultsIsNotSetUpOnThisLedgerYet0pdn', "{Share Results} is not set up on this {ledger} yet"));
     if (!!body.on === !!had) return { ok: true, link: had ? had.token : '' };
     if (body.confirmed !== true) return { ok: false, ask: body.on ? Sx('SayMakeALinkToWhoeverHasItReadsTheCopyWithNoAcc08jg', "Make a link to {}? Whoever has it reads the copy, with no account, until you take it back.", d.title) : Sx('SayTakeTheLinkToBackWhoeverHasItReadsNothingFro8uxs', "Take the link to {} back? Whoever has it reads nothing from then on. The copy itself stays.", d.title) };
     const id = await write(async run => body.on ? linkTo(run, site, me, k, d.id) : (await run(`SELECT mench.append($1, $2, 44395, p_voids => $3)`, [site.id, me.id, had.id]), 0));

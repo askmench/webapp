@@ -284,7 +284,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (typed.length > 20) throw new Say(Sx('SayAChoiceHasTwentyAnswersAtMost', "A choice has twenty answers at most"));
     const pre = await parse(run, text), stays = isLimited(pre) && editRules.within ? await editRules.within(pre.refs, me, Number(as) || me.id, run) : [];
     const [choice] = await run(`SELECT handle FROM mench.users WHERE id = $1`, [multi ? 7231 : 6684]);
-    if (!choice) throw new Say(Sx('SayChoicesAreNotSetUpOnThisLedgerYet', "Choices are not set up on this ledger yet"));
+    if (!choice) throw new Say(Sx('SayChoicesAreNotSetUpOnThisLedgerYet', "Choices are not set up on this {ledger} yet"));
     const lines = [], seen = new Set();
     // each new answer's hashtag starts with the question's first words, so answers do not take the hashtags of plain words
     const lead = String(pre.title || '').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(w => w.length > 2).slice(0, 3).join(' ');
@@ -292,7 +292,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       const named = /^#([A-Za-z0-9]{1,55})$/.exec(t);
       if (named) {                                            // a post that exists, by its hashtag: referenced, never written again
         const [p] = await run(`SELECT p.hashtag FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL`, [named[1]]);
-        if (!p) throw new Say(Sx('SayIsNotANoteTypeWordsForANewAnswerOrTheHashtag6jm2', "#{} is not a note. Type words for a new answer, or the hashtag of a note that exists", named[1]));
+        if (!p) throw new Say(Sx('SayIsNotANoteTypeWordsForANewAnswerOrTheHashtag6jm2', "#{} is not {a note}. Type words for a new answer, or the {hashtag} of {a note} that exists", named[1]));
         if (seen.has(p.hashtag.toLowerCase())) throw new Say(Sx('SayTwoOfTheOptionsSayTheSameThing', "Two of the options say the same thing"));
         seen.add(p.hashtag.toLowerCase()); lines.push('#' + p.hashtag); continue;
       }
@@ -318,26 +318,26 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
   if (said.added) { text = said.text; parsed = await parse(run, text); }
   if (parsed.refs.length > 500) throw new Say(Sx('SayThatHasTooManyReferences500AtMost2we8', "That has too many references: 500 at most"));
   let tag = String(hashtag || '').trim().replace(/^#/, '');
-  if (tag && (!/^[A-Za-z0-9]{1,55}$/.test(tag) || !/[A-Za-z]/.test(tag))) throw new Say(Sx('SayAHashtagIsLettersAndDigitsOnlyWithAtLeastOne62po', "A hashtag is letters and digits only, with at least one letter, 55 at most"));
+  if (tag && (!/^[A-Za-z0-9]{1,55}$/.test(tag) || !/[A-Za-z]/.test(tag))) throw new Say(Sx('SayAHashtagIsLettersAndDigitsOnlyWithAtLeastOne62po', "{A hashtag} is letters and digits only, with at least one letter, 55 at most"));
 
   {
     let current = null;
     if (edit) {
       [current] = await run(`SELECT id, version, hashtag, creator FROM mench.posts WHERE id = $1`, [edit]);
-      if (!current) throw new Say(Sx('SayThatNoteNoLongerExists', "That note no longer exists"));
-      if (Number(current.creator) !== me.id && !me.admin && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrAnAdministratorCanChangeANote', "Only its author or an administrator can change a note"));
+      if (!current) throw new Say(Sx('SayThatNoteNoLongerExists', "That {note} no longer exists"));
+      if (Number(current.creator) !== me.id && !me.admin && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrAnAdministratorCanChangeANote', "Only its author or {an administrator} can change {a note}"));
     }
     const limited = isLimited(parsed), author = current ? Number(current.creator) : Number(as) || me.id;
     if (!tag) tag = current ? current.hashtag : limited ? randomTag() : await freeTag(run, intentTag(text, parsed.title).base);      // named from its title, as the first press of Publish names it
     const holder = (await run(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]))[0];
-    if (holder && (!current || Number(holder.id) !== Number(current.id))) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another hashtag", tag));
-    if ((!current || String(current.hashtag).toLowerCase() !== tag.toLowerCase()) && await appNamed(run, tag)) throw new Say(Sx('SayIsTheAddressOfAnAppChooseAnotherHashtag4fqb', "#{} is the address of an app. Choose another hashtag", tag));
+    if (holder && (!current || Number(holder.id) !== Number(current.id))) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another {hashtag}", tag));
+    if ((!current || String(current.hashtag).toLowerCase() !== tag.toLowerCase()) && await appNamed(run, tag)) throw new Say(Sx('SayIsTheAddressOfAnAppChooseAnotherHashtag4fqb', "#{} is the address of {an app}. Choose another {hashtag}", tag));
 
     const made = new Map(), stays = limited && editRules.within && parsed.refs.some(r => r.creates) ? await editRules.within(parsed.refs, me, author, run) : [];      // a #hashtag nobody has yet becomes a new post of its own, read by whoever reads the one it is written in
     for (const r of parsed.refs) {
       if (!r.creates) continue;
       const key = r.name.toLowerCase(), words = r.name.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
-      if (key === tag.toLowerCase()) throw new Say(Sx('SayANoteCannotReferenceItself', "A note cannot reference itself"));
+      if (key === tag.toLowerCase()) throw new Say(Sx('SayANoteCannotReferenceItself', "{A note} cannot reference itself"));
       if (!made.has(key)) made.set(key, { id: stays.length ? (await writeOne(run, { site, me, text: [words, ...stays].join('\n'), hashtag: r.name, language: DEFAULT_LANGUAGE })).id : await add({ type: POST, value: '#' + r.name + '\n' + words }), hashtag: r.name });
       r.node = made.get(key);
     }
@@ -357,7 +357,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     const added = { users: [], posts: [] };
     for (const r of parsed.refs) {
       const want = { ...wantOf(r, post), num: ++n };
-      if (want.post_out === post) throw new Say(Sx('SayANoteCannotReferenceItself', "A note cannot reference itself"));
+      if (want.post_out === post) throw new Say(Sx('SayANoteCannotReferenceItself', "{A note} cannot reference itself"));
       const same = before.find(l => !kept.has(l.id) && keyOf(l) === keyOf(want));
       const write = async w => add(w);
       if (same) { kept.add(same.id); if (same.num !== n) { await write({ ...want, voids: same.id }); written++; } }
@@ -370,14 +370,14 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     }
     for (const l of before) if (!kept.has(l.id)) { await add({ type: VOID, voids: l.id }); written++; }
     const holderOf = await run(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) AND id <> $2 LIMIT 1`, [tag, post]);
-    if (holderOf.length) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another hashtag", tag));
+    if (holderOf.length) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another {hashtag}", tag));
     return { id: post, hashtag: tag, chains: written, limited: limited || undefined, created: [...made.values()].map(m => m.hashtag), language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined, added: current ? added : undefined };
   }
 }
 // A post, written in one transaction.
 async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi, trusted, form }) {
   const out = await together(pool, run => writeOne(run, { site, me, text: clean(String(text || '')), hashtag, edit, language, options, multi, trusted: trusted === true, form: form === true }))
-    .catch(e => { throw e.code === '23505' ? taken(Sx('SayThatHashtagIsTakenChooseAnother7yzm', "That hashtag is taken. Choose another")) : e; });
+    .catch(e => { throw e.code === '23505' ? taken(Sx('SayThatHashtagIsTakenChooseAnother7yzm', "That {hashtag} is taken. Choose another")) : e; });
   if (edit && editRules.changed) editRules.changed(Number(edit));
   return out;
 }

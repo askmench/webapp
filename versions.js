@@ -90,18 +90,18 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
   async function noteOf(me, tag) {
     const t = String(tag || '').replace(/^#/, '').trim();
     const [p] = /^[A-Za-z0-9]{1,80}$/.test(t) ? await q(`SELECT id, hashtag, body, creator, version FROM mench.posts WHERE lower(hashtag) = lower($1) AND body IS NOT NULL`, [t]) : [];
-    if (!p) throw new Say(Sx('SayThereIsNoNote1spr', "There is no note #{}", t.slice(0, 80)));
+    if (!p) throw new Say(Sx('SayThereIsNoNote1spr', "There is no {note} #{}", t.slice(0, 80)));
     const words = await readAs(p, me);
-    if (words === null || words === undefined) throw new Say(Sx('SayThatNoteIsNotYoursToRead', "That note is not yours to read"));
+    if (words === null || words === undefined) throw new Say(Sx('SayThatNoteIsNotYoursToRead', "That {note} is not yours to read"));
     return { row: p, text: String(words), ...laid(words), mine: await owns(p, me) };
   }
-  const unlessChanged = (n, version) => { if (!n.mine) throw new Say(Sx('SayOnlyWhoeverMayChangeSavesANewVersionOfIt8fiz', "Only whoever may change #{} saves a new version of it", n.row.hashtag)); if (N(version) !== N(n.row.version)) throw new Say(Sx('SayWasChangedSinceYouOpenedItOpenItAgainToSeeIt32a7', "#{} was changed since you opened it. Open it again to see its newest version", n.row.hashtag)); };
+  const unlessChanged = (n, version) => { if (!n.mine) throw new Say(Sx('SayOnlyWhoeverMayChangeSavesANewVersionOfIt8fiz', "Only whoever may change #{} saves a new {version} of it", n.row.hashtag)); if (N(version) !== N(n.row.version)) throw new Say(Sx('SayWasChangedSinceYouOpenedItOpenItAgainToSeeIt32a7', "#{} was changed since you opened it. Open it again to see its newest {version}", n.row.hashtag)); };
   /** A new version of a note: these words between the lines that wire it, which stand as they stand. `from`: the notes its words came from.
    *  Nothing is written where the words are the ones it has. */
   async function save(site, me, { post, version, text, from = [] }) {
     const n = await noteOf(me, post); unlessChanged(n, version);
     const words = tidy(text).replace(/[ \t]+$/gm, '').trim();
-    if (words.length < 2) throw new Say(Sx('SayTheNewVersionHasNoWords', "The new version has no words"));
+    if (words.length < 2) throw new Say(Sx('SayTheNewVersionHasNoWords', "The new {version} has no words"));
     if (words === n.words.trim()) return { ok: true, hashtag: n.row.hashtag, same: true, chains: 0 };
     return put(site, me, n, join(n.head, words, n.tail), from);
   }
@@ -123,7 +123,7 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
 
   /** Every version of a note, the newest first, for whoever may change it: [{ id, n, at, by, app, text, from: [{ hashtag, by }] }] */
   async function list(me, tag) {
-    const n = await noteOf(me, tag); if (!n.mine) throw new Say(Sx('SayOnlyWhoeverMayChangeANoteReadsItsEarlierVers9okm', "Only whoever may change a note reads its earlier versions"));
+    const n = await noteOf(me, tag); if (!n.mine) throw new Say(Sx('SayOnlyWhoeverMayChangeANoteReadsItsEarlierVers9okm', "Only whoever may change {a note} reads its earlier {versions}"));
     const rows = await q(`SELECT c.id, c.time, c.value, c.creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(nullif(a.name, ''), a.handle) AS app, count(*) OVER () AS all_of
         FROM mench.chains c LEFT JOIN mench.users u ON u.id = c.creator LEFT JOIN mench.users a ON a.id = c.app
        WHERE c.post_in = $1 AND c.type = ${POST} AND c.user_in IS NULL AND c.user_out IS NULL AND c.post_out IS NULL AND c.value IS NOT NULL ORDER BY c.id DESC LIMIT ${MOST.list}`, [n.row.id]);
@@ -138,7 +138,7 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
   async function back(site, me, { post, to, version }) {
     const n = await noteOf(me, post); unlessChanged(n, version);
     const [r] = /^\d{1,18}$/.test(String(to || '')) ? await q(`SELECT id, value FROM mench.chains WHERE id = $1 AND post_in = $2 AND type = ${POST} AND user_in IS NULL AND user_out IS NULL AND post_out IS NULL AND value IS NOT NULL`, [to, n.row.id]) : [];
-    if (!r || N(r.id) === N(n.row.version)) throw new Say(Sx('SayThatIsNotAnEarlierVersionOf6adp', "That is not an earlier version of #{}", n.row.hashtag));
+    if (!r || N(r.id) === N(n.row.version)) throw new Say(Sx('SayThatIsNotAnEarlierVersionOf6adp', "That is not an earlier {version} of #{}", n.row.hashtag));
     const body = String(r.value).split('\n').slice(1).join('\n'), was = await openly(String(pub.named(body, await pub.lookup(q, [body], []))));
     return was === (await openly(n.text)) ? { ok: true, hashtag: n.row.hashtag, same: true, chains: 0 } : put(site, me, n, was, []);
   }

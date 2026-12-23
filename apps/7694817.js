@@ -86,7 +86,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], quiet, freeHandle,
     const at = await idsOf(q, Object.values(BORN)), v = Object.fromEntries(Object.entries(BORN).map(([k, b]) => [k, N(at[b.toLowerCase()]) || 0]));
     return v;
   });
-  const ready = async () => { const k = await known(); if (!k.app || !k.type) throw new Say(Sx('SayDistillIsNotSetUpOnThisLedgerYet', "Distill is not set up on this ledger yet")); return k; };
+  const ready = async () => { const k = await known(); if (!k.app || !k.type) throw new Say(Sx('SayDistillIsNotSetUpOnThisLedgerYet', "Distill is not set up on this {ledger} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   const pressed = often(MOST.hour);                                 // the distillations a member asked for this hour
   const limitedAmong = async ids => new Set(ids.length ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND type = ANY($2::bigint[])`, [ids, LIMITS])).map(r => N(r.post_in)) : []);
@@ -94,12 +94,12 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], quiet, freeHandle,
   // What is to be read: { from, title, text, chars, cut, posts, limited, post, url }. Only what its member may read is in it.
   async function sourceOf(me, typed, { fetch = true } = {}) {
     const at = pointed(typed);
-    if (at.from === 't') { const text = whole(at.text).trim(); if (text.length < 40) throw new Say(Sx('SayPointItAtANoteByItsHashtagAWebAddressOrPaste6qto', "Point it at a note by its #hashtag, a web address, or paste the words to read: 40 characters at least"));
+    if (at.from === 't') { const text = whole(at.text).trim(); if (text.length < 40) throw new Say(Sx('SayPointItAtANoteByItsHashtagAWebAddressOrPaste6qto', "Point it at {a note} by its #{hashtag}, a web address, or paste the words to read: 40 characters at least"));
       return { from: 't', title: oneLine(text.split('\n')[0], MOST.title), text: text.slice(0, MOST.paste), chars: Math.min(text.length, MOST.paste), cut: Math.max(0, text.length - MOST.paste), posts: 0, limited: false }; }
     if (at.from === 'w') { if (!fetch) return { from: 'w', url: at.url }; const got = await knowledge.fetched(me, at.url), text = got.parts.join('\n\n');
       return { from: 'w', url: got.url, title: oneLine(got.title, MOST.title), text: text.slice(0, MOST.read), chars: Math.min(text.length, MOST.read), cut: Math.max(0, text.length - MOST.read) + (got.over ? 1 : 0), posts: 0, limited: false }; }
     const [p] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [at.tag]);
-    if (!p) throw new Say(Sx('SayThereIsNoNote1spr', "There is no note #{}", at.tag));
+    if (!p) throw new Say(Sx('SayThereIsNoNote1spr', "There is no {note} #{}", at.tag));
     // the conversation or the document the post is in: from its first post down, by what answers a post and what a post leads to
     const chain = await ai.chainUp(N(p.id)), root = chain[chain.length - 1], order = [root], seen = new Set(order);
     for (let i = 0; i < order.length && order.length < MOST.posts; i++) {
@@ -117,12 +117,12 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], quiet, freeHandle,
       const piece = '#' + r.hashtag + ' by @' + r.handle + ':\n' + String(words).slice(0, MOST.each);
       if (size + piece.length > MOST.read) { cut++; continue; }
       parts.push(piece); size += piece.length + 2; read++; if (lim.has(id)) limited = true; }
-    if (!read) throw new Say(Sx('SayThatNoteIsNotYoursToRead', "That note is not yours to read"));
+    if (!read) throw new Say(Sx('SayThatNoteIsNotYoursToRead', "That {note} is not yours to read"));
     return { from: 'p', post: root, title, text: parts.join('\n\n'), chars: size, cut, posts: read, limited, notes: order };
   }
   // The conversation a distillation read, as it stands: the notes in it, and whether anything in it is kept to a few (a reply can be, under a note that is open)
   const wasRead = async (me, post) => { const [p] = post ? await q(`SELECT hashtag FROM mench.posts WHERE id = $1`, [post]) : []; return p ? sourceOf(me, '#' + p.hashtag).then(s => ({ limited: s.limited, notes: s.notes }), () => ({ limited: true, notes: [] })) : { limited: false, notes: [] }; };
-  const modelOf = async (me, to) => { const d = await ai.resolveModel(me, to); if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect an AI model with your own key first: it is made with it")); return d; };
+  const modelOf = async (me, to) => { const d = await ai.resolveModel(me, to); if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect {an AI model} with your own key first: it is made with it")); return d; };
   const shownSource = src => ({ kind: src.from === 'p' ? 'post' : src.from === 'w' ? 'web' : 'text', title: src.title, url: src.url || '', chars: src.chars, tokens: Math.ceil(src.chars / 4), cut: src.cut, posts: src.posts, limited: src.limited });
 
   // What would be read, and by whom: nothing is asked of a model, and nothing is written
@@ -190,7 +190,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, LIMITS = [], quiet, freeHandle,
     const read = await wasRead(me, source), alone = body.alone !== false || read.limited;      // what only some may read is never opened by keeping a piece of it
     // a name is one of the sources it was found as, or a new one with the line its member wrote: never with words of the model they did not send back themselves
     const found = names.length ? await whoAndWhat.found(me, names.map(x => x.name), read.notes) : new Map(), chosen = names.map(x => { const t = ticked.get(x.n), use = String(t.use || '').replace(/^@/, '').toLowerCase(), hit = use ? (found.get(x.name) || []).find(f => f.handle.toLowerCase() === use) : null;
-      if (use && !hit) throw new Say(Sx('SayIsNotASourceOfThatNameChooseAgain8eld', "@{} is not a source of that name. Choose again", use)); return { n: x.n, kind: x.kind, name: x.name, use: hit ? hit.id : 0, says: String(t.says || '') }; });
+      if (use && !hit) throw new Say(Sx('SayIsNotASourceOfThatNameChooseAgain8eld', "@{} is not {a source} of that name. Choose again", use)); return { n: x.n, kind: x.kind, name: x.name, use: hit ? hit.id : 0, says: String(t.says || '') }; });
     const kindOf = { fact: k.memory, decision: k.memory, task: k.todo, question: 0 };
     const made = await write(async run => { const out = [], at = d.about.length ? await whoAndWhat.settle(run, site, me, k.type, d.id, chosen) : { at: new Map(), made: 0, linked: 0 };
       for (const n of picks) { const piece = d.pieces.find(x => x.n === n);

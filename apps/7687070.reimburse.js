@@ -94,13 +94,13 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, present, codeOf, 
     if (!k.expense) throw new Say(Sx('SayReimbursementsAreNotReadyOnThisSiteYet', "Reimbursements are not ready on this site yet"));
     const spaces = await spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase();
     const p = spaces.find(x => x.handle.toLowerCase() === want);
-    if (!p) throw new Say(Sx('SayChooseASpaceOfYoursWhoseCurrencyIsSet', "Choose a space of yours whose currency is set"));
+    if (!p) throw new Say(Sx('SayChooseASpaceOfYoursWhoseCurrencyIsSet', "Choose {a space} of yours whose currency is set"));
     const amount = amountOf(body.amount);
     if (amount === null || amount <= 0 || amount > MOST) throw new Say(Sx('SayAnAmountIsANumberAbove0SuchAs24503dib', "An amount is a number above 0, such as 24.50"));
     const title = inert(body.title).slice(0, 120);
     if (!title) throw new Say(Sx('SayGiveTheReimbursementATitle', "Give the reimbursement a title"));
     const list = await portfolio.genieChoices(me, p.conns);
-    if (list === null) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
+    if (list === null) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const lh = String(body.listing || '').replace(/^@/, '').toLowerCase(), l = (list.rows || []).find(x => x.h.toLowerCase() === lh);
     if (!l) throw new Say(Sx('SayChooseAPropertyFromTheList', "Choose a property from the list"));
     // the receipt: a photo the member sent from this site, a user of theirs placed under @Image. Only their own: a sealed

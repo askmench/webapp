@@ -53,7 +53,7 @@ const START = 600000;                                        // how long a serve
 // the background jobs as they stand, read once in a run
 const jobsOf = (x, m) => (m.jobs = m.jobs || Promise.resolve().then(() => (x.jobs ? x.jobs() : [])));
 // A case is given a few seconds: one that does not come back is a failure of its own, said as one.
-const within = (work, ms, list) => new Promise((done, stop) => { const t = setTimeout(() => stop(new Error(list ? Sx('SayTheLedgersListDidNotComeBackWithinSeconds69r4', "The ledger's list did not come back within {} seconds", Math.round(ms / 1000)) : Sx('SayItDidNotComeBackWithinSeconds5lzl', "It did not come back within {} seconds", Math.round(ms / 1000)))), ms); Promise.resolve().then(work).then(v => { clearTimeout(t); done(v); }, e => { clearTimeout(t); stop(e); }); });
+const within = (work, ms, list) => new Promise((done, stop) => { const t = setTimeout(() => stop(new Error(list ? Sx('SayTheLedgersListDidNotComeBackWithinSeconds69r4', "The {ledger}'s list did not come back within {} seconds", Math.round(ms / 1000)) : Sx('SayItDidNotComeBackWithinSeconds5lzl', "It did not come back within {} seconds", Math.round(ms / 1000)))), ms); Promise.resolve().then(work).then(v => { clearTimeout(t); done(v); }, e => { clearTimeout(t); stop(e); }); });
 
 
 /* ---------- the cases, each as it is checked ---------- */
@@ -61,28 +61,28 @@ const within = (work, ms, list) => new Promise((done, stop) => { const t = setTi
 const RUN = {
   async TestChainKept(x) {
     const [g] = await x.q(`SELECT t.tgenabled AS on FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mench' AND c.relname = 'chains' AND t.tgname = 'chains_guard'`);
-    return !g ? fail(Sx('SayTheGuardThatKeepsAWrittenChainFromBeingChang8x55', "The guard that keeps a written chain from being changed or deleted is not on the ledger")) : g.on === 'D' ? fail(Sx('SayTheGuardThatKeepsAWrittenChainFromBeingChang4kf0', "The guard that keeps a written chain from being changed or deleted is switched off"))
-      : pass(Sx('SayTheGuardIsOnAChainOnceWrittenIsNeverChangedO6zqr', "The guard is on: a chain, once written, is never changed or deleted"));
+    return !g ? fail(Sx('SayTheGuardThatKeepsAWrittenChainFromBeingChang8x55', "The guard that keeps a written {chain} from being changed or deleted is not on the {ledger}")) : g.on === 'D' ? fail(Sx('SayTheGuardThatKeepsAWrittenChainFromBeingChang4kf0', "The guard that keeps a written {chain} from being changed or deleted is switched off"))
+      : pass(Sx('SayTheGuardIsOnAChainOnceWrittenIsNeverChangedO6zqr', "The guard is on: {a chain}, once written, is never changed or deleted"));
   },
   async TestChainRead(x) {
     const [r] = await x.q(`SELECT (SELECT count(*) FROM (SELECT id FROM mench.links ORDER BY id DESC LIMIT 3000) l WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = l.id)) AS links,
       (SELECT count(*) FROM (SELECT version FROM mench.users ORDER BY version DESC LIMIT 1000) u WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.version)) AS users,
       (SELECT count(*) FROM (SELECT version FROM mench.posts ORDER BY version DESC LIMIT 1000) p WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = p.version)) AS posts`);
     const lost = [N(r.links) && many(N(r.links), 'link', 'links'), N(r.users) && many(N(r.users), 'user', 'users'), N(r.posts) && many(N(r.posts), 'post', 'posts')].filter(Boolean);
-    return lost.length ? fail(Sx('SayAmongTheNewestThePagesReadGoBackToNoChainWha0dik', "Among the newest the pages read, {} go back to no chain: what the pages show and what the ledger holds have come apart", lost.join(', '))) : pass(Sx('SayTheNewest3000Links1000SourcesAnd1000NotesEac0mr6', "The newest 3,000 links, 1,000 sources and 1,000 notes each go back to their chain"));
+    return lost.length ? fail(Sx('SayAmongTheNewestThePagesReadGoBackToNoChainWha0dik', "Among the newest the pages read, {} go back to no {chain}: what the pages show and what the {ledger} holds have come apart", lost.join(', '))) : pass(Sx('SayTheNewest3000Links1000SourcesAnd1000NotesEac0mr6', "The newest 3,000 {links}, 1,000 {sources} and 1,000 {notes} each go back to their {chain}"));
   },
   async TestChainWriter(x) {
     const [f] = await x.q(`SELECT (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'mench' AND p.proname = ANY($1)) AS there,
       (SELECT coalesce(max(extract(epoch FROM now() - a.xact_start)), 0) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid WHERE l.locktype = 'advisory' AND l.objid = 64167 AND l.granted) AS held`, [['append', 'takedown', 'chains_guard']]);
-    if (N(f.there) < 3) return fail(Sx('SayTheLedgersOwnFunctionsAreNotAllInTheDatabase7h07', "The ledger's own functions are not all in the database: {} of append, takedown and chains_guard were found", f.there));
-    return N(f.held) > 60 ? fail(Sx('SayAWriterHasHeldTheLedgersOneTurnForSecondsNot4thc', "A writer has held the ledger's one turn for {} seconds. Nothing else can be written until it lets go", (Math.round(N(f.held))))) : pass(N(f.held) > 0 ? Sx('SayTheFunctionIsThereAndTheWriterAtWorkHasHeldI5aal', "The function is there, and the writer at work has held its turn for {} seconds", N(f.held).toFixed(1)) : Sx('SayTheFunctionIsThereAndNoWriterHoldsItsTurn4wi2', "The function is there, and no writer holds its turn"));
+    if (N(f.there) < 3) return fail(Sx('SayTheLedgersOwnFunctionsAreNotAllInTheDatabase7h07', "The {ledger}'s own functions are not all in the database: {} of append, takedown and chains_guard were found", f.there));
+    return N(f.held) > 60 ? fail(Sx('SayAWriterHasHeldTheLedgersOneTurnForSecondsNot4thc', "A writer has held the {ledger}'s one turn for {} seconds. Nothing else can be written until it lets go", (Math.round(N(f.held))))) : pass(N(f.held) > 0 ? Sx('SayTheFunctionIsThereAndTheWriterAtWorkHasHeldI5aal', "The function is there, and the writer at work has held its turn for {} seconds", N(f.held).toFixed(1)) : Sx('SayTheFunctionIsThereAndNoWriterHoldsItsTurn4wi2', "The function is there, and no writer holds its turn"));
   },
   async TestChainNewest(x) {
     const [a] = await x.q(`SELECT id, time FROM mench.chains ORDER BY id DESC LIMIT 1`), got = await x.get('/api/stats'), last = got.data && got.data.last;
-    if (got.status !== 200 || !last) return fail(Sx('SayTheLedgerInNumbersWasNotAnswered95tb', "The ledger in numbers was not answered: {}", (got.status || got.error)));
+    if (got.status !== 200 || !last) return fail(Sx('SayTheLedgerInNumbersWasNotAnswered95tb', "The {ledger} in numbers was not answered: {}", (got.status || got.error)));
     // a chain written in the last few seconds may not be in the numbers yet: they are read again at most once a second
-    return N(last.id) >= N(a.id) || x.now() - new Date(a.time).getTime() < 5000 ? pass(Sx('SayChainsTheNewestWritten56ol', "{} chains, the newest written {}", got.data.chains, (ago(last.time, x.now()))))
-      : fail(Sx('SayEveryoneIsToldTheNewestChainIsAndTheLedgerHo9ozu', "Everyone is told the newest chain is {}, and the ledger holds {}, written {}: the pages are not being told when the ledger moves", last.id, a.id, (ago(a.time, x.now()))));
+    return N(last.id) >= N(a.id) || x.now() - new Date(a.time).getTime() < 5000 ? pass(Sx('SayChainsTheNewestWritten56ol', "{} {chains}, the newest written {}", got.data.chains, (ago(last.time, x.now()))))
+      : fail(Sx('SayEveryoneIsToldTheNewestChainIsAndTheLedgerHo9ozu', "Everyone is told the newest {chain} is {}, and the {ledger} holds {}, written {}: the pages are not being told when the {ledger} moves", last.id, a.id, (ago(a.time, x.now()))));
   },
 
   async TestDatabaseAnswers(x) {
@@ -126,8 +126,8 @@ const RUN = {
 
   async TestNothingSealed(x) {
     const n = await x.sealedLeft();
-    return n ? fail(n === 1 ? Sx('Say1MemberKeyIsStillKeptSomethingWrittenBefore15k9c', "1 member key is still kept: something written before 10 December is still encrypted. The server opens it at its next start, or names in its log what does not open") : Sx('SayMemberKeysAreStillKeptSomethingWrittenBefore9xft', "{} member keys are still kept: something written before 10 December is still encrypted. The server opens it at its next start, or names in its log what does not open", n))
-      : pass(Sx('SayNothingOnTheLedgerIsEncryptedAndNoKeyThatCou0grv', "Nothing on the ledger is encrypted, and no key that could encrypt it is kept"));
+    return n ? fail(n === 1 ? Sx('Say1MemberKeyIsStillKeptSomethingWrittenBefore15k9c', "1 {member} key is still kept: something written before 10 December is still encrypted. The server opens it at its next start, or names in its log what does not open") : Sx('SayMemberKeysAreStillKeptSomethingWrittenBefore9xft', "{} {member} keys are still kept: something written before 10 December is still encrypted. The server opens it at its next start, or names in its log what does not open", n))
+      : pass(Sx('SayNothingOnTheLedgerIsEncryptedAndNoKeyThatCou0grv', "Nothing on the {ledger} is encrypted, and no key that could encrypt it is kept"));
   },
   async TestSiteKeyReady(x) {
     const k = await x.keys();
@@ -138,47 +138,50 @@ const RUN = {
   },
   async TestPrivateListed(x) {
     const p = await x.privates();
-    return !p.id ? fail(Sx('SayPrivateValuesIsNotOnTheLedgerYetNothingBeyon67tt', "@PrivateValues is not on the ledger yet: nothing beyond the contacts and the old service secrets is kept from lists"))
-      : pass(Sx('SayPrivateValuesListsFieldsAndLinkTypesEmailsPh13sw', "@PrivateValues lists {} fields and link types; emails, phone numbers and the old service secrets are kept the same way", p.fields));
+    return !p.id ? fail(Sx('SayPrivateValuesIsNotOnTheLedgerYetNothingBeyon67tt', "{@PrivateValues} is not on the {ledger} yet: nothing beyond the contacts and the old service secrets is kept from lists"))
+      : pass(Sx('SayPrivateValuesListsFieldsAndLinkTypesEmailsPh13sw', "{@PrivateValues} lists {} fields and {link} types; emails, phone numbers and the old service secrets are kept the same way", p.fields));
   },
 
   async TestWordsHeld(x) {
     const w = x.words();
-    return !w.want ? fail(Sx('SayTheTextsOfThePageHaveNotBeenReadYet', "The texts of the page have not been read yet")) : w.held < w.want ? fail(Sx('SayOfTheTextsThePageWritesAreNotSourcesOnTheLed6iir', "{} of the {} texts the page writes are not sources on the ledger: they are shown as the code has them, and cannot be changed on the ledger", (w.want - w.held), w.want)) : pass(Sx('SayOfTextsInLists8vvl', "{} of {} texts, in {} lists", w.held, w.want, w.lists));
+    return !w.want ? fail(Sx('SayTheTextsOfThePageHaveNotBeenReadYet', "The texts of the page have not been read yet")) : w.held < w.want ? fail(Sx('SayOfTheTextsThePageWritesAreNotSourcesOnTheLed6iir', "{} of the {} texts the page writes are not {sources} on the {ledger}: they are shown as the code has them, and cannot be changed on the {ledger}", (w.want - w.held), w.want)) : pass(Sx('SayOfTextsInLists8vvl', "{} of {} texts, in {} lists", w.held, w.want, w.lists));
   },
   async TestIconsHeld(x) {
     const i = await x.icons();
-    return i.missing.length ? fail((i.missing.length === 1 ? Sx('Say1IconHasNoSourceOnTheLedger8h5a', "1 icon has no source on the ledger: {}", list(i.missing.map(h => '@' + h))) : Sx('SayIconsHaveNoSourceOnTheLedger6532', "{} icons have no source on the ledger: {}", i.missing.length, list(i.missing.map(h => '@' + h))))) : pass(Sx('SayIconsEachASource0sc9', "{} icons, each a source", i.want));
+    return i.missing.length ? fail((i.missing.length === 1 ? Sx('Say1IconHasNoSourceOnTheLedger8h5a', "1 icon has no {source} on the {ledger}: {}", list(i.missing.map(h => '@' + h))) : Sx('SayIconsHaveNoSourceOnTheLedger6532', "{} icons have no {source} on the {ledger}: {}", i.missing.length, list(i.missing.map(h => '@' + h))))) : pass(Sx('SayIconsEachASource0sc9', "{} icons, each {a source}", i.want));
   },
   async TestNamesHeld(x) {
     const n = await x.names();
-    return n.missing.length ? fail((n.missing.length === 1 ? Sx('Say1NameThePagesBorrowHasNoSourceOnTheLedgerSoT9k7f', "1 name the pages borrow has no source on the ledger, so the page shows the handle instead: {}", list(n.missing.map(h => '@' + h))) : Sx('SayNamesThePagesBorrowHaveNoSourceOnTheLedgerSo1lb2', "{} names the pages borrow have no source on the ledger, so the page shows the handle instead: {}", n.missing.length, list(n.missing.map(h => '@' + h))))) : pass(Sx('SayNamesEachASource8jow', "{} names, each a source", n.want));
+    return n.missing.length ? fail((n.missing.length === 1 ? Sx('Say1NameThePagesBorrowHasNoSourceOnTheLedgerSoT9k7f', "1 name the pages borrow has no {source} on the {ledger}, so the page shows the {handle} instead: {}", list(n.missing.map(h => '@' + h))) : Sx('SayNamesThePagesBorrowHaveNoSourceOnTheLedgerSo1lb2', "{} names the pages borrow have no {source} on the {ledger}, so the page shows the {handle} instead: {}", n.missing.length, list(n.missing.map(h => '@' + h)))))
+      // what the texts call a thing by its source (terms.js): one that has none is said as the code has it, and nobody can rename it
+      : n.bare.length ? fail(Sx('SaySaidByTheTextsAndNoSourceOnTheLedgerSoRenami92zq', "Said by the texts and no {source} on the {ledger}, so renaming changes nothing: {}", list(n.bare.map(h => '@' + h))))
+      : pass(Sx('SayNamesAndTermsEachASource25yg', "{} names and {} terms, each {a source}", n.want, n.terms));
   },
   async TestTypesHeld(x) {
     const t = await x.types();
-    return t.loose.length ? fail(Sx('SayLinksStandOfATypeUnderNoneOfTheFourKindsOfLi26h9', "Links stand of a type under none of the four kinds of link: {}", list(t.loose))) : t.missing.length ? fail((t.missing.length === 1 ? Sx('Say1TypeHasNoSourceOnTheLedger7c47', "1 type has no source on the ledger: {}", list(t.missing)) : Sx('SayTypesHaveNoSourceOnTheLedger1ldd', "{} types have no source on the ledger: {}", t.missing.length, list(t.missing)))) : pass(Sx('SayTypesEachASourceAndEveryLinkThatStandsIsOfAT8oq0', "{} types, each a source, and every link that stands is of a type under one of the four kinds", t.want));
+    return t.loose.length ? fail(Sx('SayLinksStandOfATypeUnderNoneOfTheFourKindsOfLi26h9', "{Links} stand of a type under none of the four kinds of {link}: {}", list(t.loose))) : t.missing.length ? fail((t.missing.length === 1 ? Sx('Say1TypeHasNoSourceOnTheLedger7c47', "1 type has no {source} on the {ledger}: {}", list(t.missing)) : Sx('SayTypesHaveNoSourceOnTheLedger1ldd', "{} types have no {source} on the {ledger}: {}", t.missing.length, list(t.missing)))) : pass(Sx('SayTypesEachASourceAndEveryLinkThatStandsIsOfAT8oq0', "{} types, each {a source}, and every {link} that stands is of a type under one of the four kinds", t.want));
   },
   async TestMenuHeld(x) {
     const menu = await x.menu(), has = k => menu.filter(e => e.says && e.says[k]).length, plain = menu.filter(e => !e.says.profile && !e.says.button && !e.says.fold && !e.says.foot && !e.says.follow).length;
-    const lacks = [!plain && 'an entry for everyone', !has('profile') && 'the member\'s own profile', !menu.some(e => e.says.button && !e.says.visitor && !e.says.admin) && 'the button for a member', !menu.some(e => e.says.button && e.says.visitor) && 'the button for a visitor'].filter(Boolean);
-    return !menu.length ? fail(Sx('SayTheLedgerHoldsNoLeftMenuThePageFallsBackOnTh5cuf', "The ledger holds no @LeftMenu: the page falls back on the few entries the code keeps")) : lacks.length ? fail(Sx('SayTheLeftMenuLacks2z7m', "The left menu lacks {}", lacks.join(', '))) : pass(Sx('SayEntriesUnderLeftMenu5ne4', "{} entries under @LeftMenu", menu.length));
+    const lacks = [!plain && Sx('SayAnEntryForEveryone6ydm', "an entry for everyone"), !has('profile') && Sx('SayTheMembersOwnProfile3yyd', "the {member}'s own profile"), !menu.some(e => e.says.button && !e.says.visitor && !e.says.admin) && Sx('SayTheButtonForAMember2b4m', "the button for {a member}"), !menu.some(e => e.says.button && e.says.visitor) && Sx('SayTheButtonForAVisitor2qju', "the button for a visitor")].filter(Boolean);
+    return !menu.length ? fail(Sx('SayTheLedgerHoldsNoLeftMenuThePageFallsBackOnTh5cuf', "The {ledger} holds no {@LeftMenu}: the page falls back on the few entries the code keeps")) : lacks.length ? fail(Sx('SayTheLeftMenuLacks2z7m', "The {left menu} lacks {}", lacks.join(', '))) : pass(Sx('SayEntriesUnderLeftMenu5ne4', "{} entries under {@LeftMenu}", menu.length));
   },
   async TestModelHeld(x, m) {
     const i = await (m.importer = m.importer || x.importer());
-    return i.ready ? pass(Sx('SayEveryKindProfileFieldAndChoiceIsOnTheLedger8hvt', "Every kind, profile, field and choice is on the ledger")) : fail((i.lacks.length === 1 ? Sx('SayTheLedgerLacks1SourceOfTheModel0lr9', "The ledger lacks 1 source of the model: {}", list(i.lacks)) : Sx('SayTheLedgerLacksSourcesOfTheModel086q', "The ledger lacks {} sources of the model: {}", i.lacks.length, list(i.lacks))));
+    return i.ready ? pass(Sx('SayEveryKindProfileFieldAndChoiceIsOnTheLedger8hvt', "Every kind, profile, field and choice is on the {ledger}")) : fail((i.lacks.length === 1 ? Sx('SayTheLedgerLacks1SourceOfTheModel0lr9', "The {ledger} lacks 1 {source} of the model: {}", list(i.lacks)) : Sx('SayTheLedgerLacksSourcesOfTheModel086q', "The {ledger} lacks {} {sources} of the model: {}", i.lacks.length, list(i.lacks))));
   },
   async TestAppsHeld(x) {
     const a = await x.pagesHeld();
-    return a.missing.length ? fail((a.missing.length === 1 ? Sx('Say1PageHasNoAppOnTheLedgerSoNoAddress7h6p', "1 page has no app on the ledger, so no address: {}", list(a.missing)) : Sx('SayPagesHaveNoAppOnTheLedgerSoNoAddress1s69', "{} pages have no app on the ledger, so no address: {}", a.missing.length, list(a.missing)))) : pass(Sx('SayPagesEachAnAppUnderApps0dlx', "{} pages, each an app under @apps", a.want));
+    return a.missing.length ? fail((a.missing.length === 1 ? Sx('Say1PageHasNoAppOnTheLedgerSoNoAddress7h6p', "1 page has no {app} on the {ledger}, so no address: {}", list(a.missing)) : Sx('SayPagesHaveNoAppOnTheLedgerSoNoAddress1s69', "{} pages have no {app} on the {ledger}, so no address: {}", a.missing.length, list(a.missing)))) : pass(Sx('SayPagesEachAnAppUnderApps0dlx', "{} pages, each {an app} under {@apps}", a.want));
   },
 
   async TestSkillsHeld(x) {
     const s = x.skills(), said = [...s.missing.map(k => '#' + k), ...s.troubles.map(t => '#' + t.skill + ' (' + t.why + ')')];
-    return said.length ? fail(Sx('SayTheSiteIsWithoutTheseSkillsOrReadsThemAsThey2n4g', "The site is without these skills, or reads them as they were before their last change: {}", list(said))) : pass(Sx('SaySkillsEachANoteReadAgain1kvr', "{} skills, each a note, read again {}", s.of, ago(s.at, x.now())));
+    return said.length ? fail(Sx('SayTheSiteIsWithoutTheseSkillsOrReadsThemAsThey2n4g', "The site is without these {skills}, or reads them as they were before their last change: {}", list(said))) : pass(Sx('SaySkillsEachANoteReadAgain1kvr', "{} {skills}, each {a note}, read again {}", s.of, ago(s.at, x.now())));
   },
   async TestSourcesHeld(x) {
     const gone = x.lacking();
-    return gone.length ? fail(Sx('SayTheCodeLookedForTheseAndTheLedgerHoldsNoSour5ol7', "The code looked for these and the ledger holds no source born so: {}", list(gone.map(h => '@' + h)))) : pass(Sx('SayEveryOneItLookedForIsThere', "Every one it looked for is there"));
+    return gone.length ? fail(Sx('SayTheCodeLookedForTheseAndTheLedgerHoldsNoSour5ol7', "The code looked for these and the {ledger} holds no {source} born so: {}", list(gone.map(h => '@' + h)))) : pass(Sx('SayEveryOneItLookedForIsThere', "Every one it looked for is there"));
   },
 
   async TestPageProfile(x) {
@@ -187,7 +190,7 @@ const RUN = {
   },
   async TestPagePost(x) {
     const [p] = await x.q(`SELECT p.hashtag FROM mench.posts p WHERE p.body IS NOT NULL AND p.hashtag ~ '^[A-Za-z0-9_]+$' AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.type = ANY($1::bigint[])) ORDER BY p.id DESC LIMIT 1`, [x.limits || []]);
-    if (!p) return pass(Sx('SayTheLedgerHoldsNoNoteEveryoneMayRead', "The ledger holds no note everyone may read"));
+    if (!p) return pass(Sx('SayTheLedgerHoldsNoNoteEveryoneMayRead', "The {ledger} holds no {note} everyone may read"));
     return shell(await x.get('/' + encodeURIComponent(p.hashtag)), '/' + p.hashtag);
   },
   async TestPageData(x) {
@@ -208,13 +211,13 @@ const RUN = {
     // an agent that has not signed anyone in is told where to: that refusal is the answer looked for
     const mcp = await x.get('/mcp', { method: 'POST', body: { jsonrpc: '2.0', id: 1, method: 'tools/list' } });
     if (![200, 401].includes(mcp.status)) bad.push(Sx('SayAnswered2639', "{} answered {}", '/mcp', (mcp.status || mcp.error)));
-    return bad.length ? fail(bad.join('; ')) : pass(mcp.status === 401 ? Sx('SayMcpAsksAnAgentToSignAMemberInAndBothDocument01g3', "/mcp asks an agent to sign a member in, and both documents of {} are served", (site.host || Sx('SayThisSite8caw', "this site"))) : Sx('SayMcpAnswersAndBothDocumentsOfAreServed9m2h', "/mcp answers, and both documents of {} are served", (site.host || Sx('SayThisSite8caw', "this site"))));
+    return bad.length ? fail(bad.join('; ')) : pass(mcp.status === 401 ? Sx('SayMcpAsksAnAgentToSignAMemberInAndBothDocument01g3', "/mcp asks {an agent} to sign {a member} in, and both documents of {} are served", (site.host || Sx('SayThisSite8caw', "this site"))) : Sx('SayMcpAnswersAndBothDocumentsOfAreServed9m2h', "/mcp answers, and both documents of {} are served", (site.host || Sx('SayThisSite8caw', "this site"))));
   },
 
   async TestEmailGoes(x) {
     const e = await x.email();
-    if (!e.set) return fail(Sx('SayNoAmazonWebServicesConnectionServesThisSiteS0gd9', "No Amazon Web Services connection serves this site, so no sign-in code and no message can be emailed: connect one in Connectors and set the site to use it"));
-    const by = Sx('SayThroughTheConnection3h4e', ", through the connection @{}", e.via);
+    if (!e.set) return fail(Sx('SayNoAmazonWebServicesConnectionServesThisSiteS0gd9', "No Amazon Web Services {connection} serves this site, so no sign-in code and no {message} can be emailed: connect one in {Connectors} and set the site to use it"));
+    const by = Sx('SayThroughTheConnection3h4e', ", through the {connection} @{}", e.via);
     if (e.error) return fail(Sx('SayAmazonSESDidNotAnswer8q9c', "Amazon SES did not answer: {}", e.error));
     if (e.unasked) return pass(Sx('SayTheKeyIsSetItMaySendAndIsNotAllowedToSayHowT3gcd', "The key is set. It may send, and is not allowed to say how the account stands (ses:GetAccount)") + by);
     if (!e.sending) return fail(Sx('SayAmazonSESHasStoppedThisAccountFromSending8x6d', "Amazon SES has stopped this account from sending"));
@@ -222,10 +225,10 @@ const RUN = {
   },
   async TestTextsGo(x) {
     const t = await x.texts();
-    if (!t.set) return fail(Sx('SayNoTwilioConnectionServesThisSiteSoNoSignInCo8d15', "No Twilio connection serves this site, so no sign-in code can be sent as a text: connect one in Connectors and set the site to use it"));
-    if (t.error) return fail(t.via ? Sx('SayTheConnectionCannotSendAText1aj0', "The connection @{} cannot send a text: {}", t.via, t.error) : Sx('SayTwilioDidNotAnswer7uww', "Twilio did not answer: {}", t.error));
+    if (!t.set) return fail(Sx('SayNoTwilioConnectionServesThisSiteSoNoSignInCo8d15', "No Twilio {connection} serves this site, so no sign-in code can be sent as a text: connect one in {Connectors} and set the site to use it"));
+    if (t.error) return fail(t.via ? Sx('SayTheConnectionCannotSendAText1aj0', "The {connection} @{} cannot send a text: {}", t.via, t.error) : Sx('SayTwilioDidNotAnswer7uww', "Twilio did not answer: {}", t.error));
     return t.status && t.status !== 'active' ? fail(Sx('SayTwilioSaysTheAccountIs9j9x', "Twilio says the account is {}", t.status))
-      : pass(Sx('SayTwiliosAccountIsActive6crk', "Twilio's account is active") + Sx('SayThroughTheConnectionAndTextsGoOutFrom21ss', ", through the connection @{}, and texts go out from {}", t.via, t.from));
+      : pass(Sx('SayTwiliosAccountIsActive6crk', "Twilio's account is active") + Sx('SayThroughTheConnectionAndTextsGoOutFrom21ss', ", through the {connection} @{}, and texts go out from {}", t.via, t.from));
   },
   async TestFilesKept(x) {
     const f = x.files();
@@ -244,19 +247,19 @@ const RUN = {
   async TestLoopsLooked(x, m) {
     const at = x.loops(), now = x.now(), whole = x.whole ? x.whole() : x.started, job = (await jobsOf(x, m)).find(j => j.key === 'JobLoops');
     // paused from Background View: no loop runs by the clock, which is what this case is there to say
-    if (job && job.state === 'paused') return fail(Sx('SayLoopsArePausedInBackgroundViewNoLoopRunsByTh73wb', "Loops are paused in Background View{}: no loop runs by the clock until they are set going again", job.by ? ', by @' + job.by : ''));
+    if (job && job.state === 'paused') return fail(Sx('SayLoopsArePausedInBackgroundViewNoLoopRunsByTh73wb', "{Loops} are paused in {Background View}{}: no {loop} runs by the clock until they are set going again", job.by ? ', by @' + job.by : ''));
     if (!at) {
       // loops are looked at from the end of a server's start. A run whose minute came meanwhile is made up then
-      if (!whole) return now - x.started < START ? pass(Sx('SayTheServerIsStillStartingItBeganLoopsAreLooke2bqq', "The server is still starting (it began {}): loops are looked at once it has, and a run whose minute came meanwhile is made up then", ago(x.started, now)))
-        : fail(Sx('SayTheServerHasNotFinishedStartingItBeganNoLoop2muf', "The server has not finished starting (it began {}): no loop is looked at until it has", ago(x.started, now)));
-      return now - whole < 90000 ? pass(Sx('SayTheServerHasJustStartedTheFirstLookComesWith1m8g', "The server has just started: the first look comes within the minute")) : fail(Sx('SayLoopsHaveNotBeenLookedAtSinceTheServerStarte1e0k', "Loops have not been looked at since the server started, {}", (ago(x.started, now))));
+      if (!whole) return now - x.started < START ? pass(Sx('SayTheServerIsStillStartingItBeganLoopsAreLooke2bqq', "The server is still starting (it began {}): {loops} are looked at once it has, and a run whose minute came meanwhile is made up then", ago(x.started, now)))
+        : fail(Sx('SayTheServerHasNotFinishedStartingItBeganNoLoop2muf', "The server has not finished starting (it began {}): no {loop} is looked at until it has", ago(x.started, now)));
+      return now - whole < 90000 ? pass(Sx('SayTheServerHasJustStartedTheFirstLookComesWith1m8g', "The server has just started: the first look comes within the minute")) : fail(Sx('SayLoopsHaveNotBeenLookedAtSinceTheServerStarte1e0k', "{Loops} have not been looked at since the server started, {}", (ago(x.started, now))));
     }
-    return now - at > 90000 ? fail(Sx('SayLoopsWereLastLookedAtALoopWhoseMinuteCameSin9k8y', "Loops were last looked at {}: a loop whose minute came since has not run", (ago(at, now)))) : pass(Sx('SayLastLookedAt6lve', "Last looked at {}", (ago(at, now))));
+    return now - at > 90000 ? fail(Sx('SayLoopsWereLastLookedAtALoopWhoseMinuteCameSin9k8y', "{Loops} were last looked at {}: {a loop} whose minute came since has not run", (ago(at, now)))) : pass(Sx('SayLastLookedAt6lve', "Last looked at {}", (ago(at, now))));
   },
   async TestUpdatesLooked(x, m) {
     const c = await (m.importer = m.importer || x.importer()), at = c.looked, every = c.every || 300000;
-    if (!at) return x.now() - x.started < every * 2 ? pass(Sx('SayNotDueYetTheServerLooksEveryMinutes61fa', "Not due yet: the server looks every {} minutes", (Math.round(every / 60000)))) : fail(Sx('SayConnectionsHaveNotBeenLookedAtSinceTheServer11hp', "Connections have not been looked at since the server started, {}", (ago(x.started, x.now()))));
-    return x.now() - at > every * 2 + 60000 ? fail(Sx('SayConnectionsWereLastLookedAtAndAreLookedAtEve0ozf', "Connections were last looked at {}, and are looked at every {} minutes", (ago(at, x.now())), (Math.round(every / 60000)))) : pass(Sx('SayLastLookedAt6lve', "Last looked at {}", (ago(at, x.now()))));
+    if (!at) return x.now() - x.started < every * 2 ? pass(Sx('SayNotDueYetTheServerLooksEveryMinutes61fa', "Not due yet: the server looks every {} minutes", (Math.round(every / 60000)))) : fail(Sx('SayConnectionsHaveNotBeenLookedAtSinceTheServer11hp', "{Connections} have not been looked at since the server started, {}", (ago(x.started, x.now()))));
+    return x.now() - at > every * 2 + 60000 ? fail(Sx('SayConnectionsWereLastLookedAtAndAreLookedAtEve0ozf', "{Connections} were last looked at {}, and are looked at every {} minutes", (ago(at, x.now())), (Math.round(every / 60000)))) : pass(Sx('SayLastLookedAt6lve', "Last looked at {}", (ago(at, x.now()))));
   },
   async TestImportsWhole(x, m) {
     const i = await (m.importer = m.importer || x.importer()), now = x.now();
@@ -265,7 +268,7 @@ const RUN = {
     const starting = x.resumed ? !x.resumed() && now - x.started < START : false;
     const waits = starting ? i.troubled.filter(c => c.cut) : [], bad = i.troubled.filter(c => !waits.includes(c));
     if (bad.length) return fail(bad.map(c => '@' + c.handle + ': ' + c.why).join('; '));
-    return pass(Sx('SayConnectionsImportsUnderWayNoneStoppedOnAnErr40m6', "Connections: {}. Imports under way: {}. None stopped on an error", i.connections, i.running || 0)
+    return pass(Sx('SayConnectionsImportsUnderWayNoneStoppedOnAnErr40m6', "{Connections}: {}. Imports under way: {}. None stopped on an error", i.connections, i.running || 0)
       + (waits.length ? Sx('SayCutShortByTheRestartAndTakenUpAgainAsTheServ0py3', ". Cut short by the restart, and taken up again as the server finishes starting: {}", list(waits.map(c => '@' + c.handle))) : ''));
   },
   async TestJobsRun(x, m) {
@@ -277,7 +280,7 @@ const RUN = {
     if (waiting.length && (whole || now - x.started >= START)) return fail(Sx('SayWereNeverSetGoingThoughTheServerStarted8qh2', "{} were never set going, though the server started {}", list(waiting.map(j => '@' + j.handle)), ago(x.started, now)));
     if (!jobs.length) return fail(Sx('SayTheServerNamesNoBackgroundJob', "The server names no background job"));
     return pass(Sx('SayJobsEachHadItsTurnWhenItWasDue6i3a', "{} jobs, each had its turn when it was due", jobs.length - paused.length - waiting.length)
-      + (paused.length ? Sx('SayPausedInBackgroundView3e72', ". Paused in Background View: {}", list(paused.map(j => '@' + j.handle))) : '')
+      + (paused.length ? Sx('SayPausedInBackgroundView3e72', ". Paused in {Background View}: {}", list(paused.map(j => '@' + j.handle))) : '')
       + (waiting.length ? Sx('SayWaitForTheServerToFinishStarting9shq', ". {} wait for the server to finish starting", waiting.length) : ''));
   },
   async TestLoopsWhole(x) {
@@ -289,7 +292,7 @@ const RUN = {
     // as its start ends. Until then, and for two minutes after, one that waits is said and is no failure.
     const now = x.now(), whole = x.whole ? x.whole() : x.started, starting = whole ? now - whole < 120000 : now - x.started < START, which = list(s.waiting.map(h => '#' + h));
     if (s.waiting.length && !starting) return fail(s.waiting.length === 1 ? Sx('Say1RunWasCutOffAndHasNotBeenRunAgain06d7', "1 run was cut off and has not been run again: {}", which) : Sx('SayRunsWereCutOffAndHaveNotBeenRunAgain82jz', "{} runs were cut off and have not been run again: {}", s.waiting.length, which));
-    return pass(Sx('SayLoopsPausedRunningNowSinceThisServerStartedR6lld', "{} loops, {} paused, {} running now. Since this server started: {} run again after being cut off, {} made up after a restart", s.loops, s.paused, s.open, s.cut, s.madeUp)
+    return pass(Sx('SayLoopsPausedRunningNowSinceThisServerStartedR6lld', "{} {loops}, {} paused, {} running now. Since this server started: {} run again after being cut off, {} made up after a restart", s.loops, s.paused, s.open, s.cut, s.madeUp)
       + (s.waiting.length ? Sx('SayCutOffByTheRestartAndRunAgainAsTheServerFini2tsc', ". Cut off by the restart, and run again as the server finishes starting: {}", which) : ''));
   },
 
@@ -321,7 +324,7 @@ const RUN = {
     const twice = [...names].filter(([, n]) => n > 1);
     if (twice.length) return fail(Sx('SayAServerStoppedByItselfAndWasStartedAgainInTh31us', "A server stopped by itself and was started again, in the last hour: {}. Its log says why", twice.map(([name, n]) => name + ' ' + n + ' times').join(', ')));
     if (same.length >= 6) return fail(Sx('SayThisCodeWasStartedTimesInTheLastHourASetting5xoe', "This code ({}) was started {} times in the last hour. A setting changed on Render, or a restart asked for there, starts it once each; otherwise the server is stopping by itself, and its log says why", code, same.length));
-    if (!starts.length) return pass(Sx('SayNoStartIsKeptOnTheLedgerYetThisOneIsOnceItEn34qc', "No start is kept on the ledger yet: this one is, once it ends"));
+    if (!starts.length) return pass(Sx('SayNoStartIsKeptOnTheLedgerYetThisOneIsOnceItEn34qc', "No start is kept on the {ledger} yet: this one is, once it ends"));
     return pass(Sx('SayLastStartedOnCodeStartsInTheLastHourOfThemOn08ht', "Last started {}, on code {}. Starts in the last hour: {}, {} of them on the code running now", ago(starts[0].at, now), starts[0].code || '?', hour.length, same.length));
   }
 };
@@ -359,7 +362,7 @@ const ROWS = {
     return (await x.endpoints()).map(e => ({ user: e, run: async () => {
       let path = e.path.replace('{handle}', encodeURIComponent(site.handle)).replace('{id}', '1');
       if (e.needs !== 'none') path = path.replace('{hashtag}', 'x').replace('{list}', 'x');      // refused before the address is looked at
-      if (path.includes('{hashtag}')) { const tag = await tagOf(); if (!tag) return pass(Sx('SayNothingToAskForTheFeedListsNoNote822j', "Nothing to ask for: the feed lists no note")); path = path.replace('{hashtag}', encodeURIComponent(tag)); }
+      if (path.includes('{hashtag}')) { const tag = await tagOf(); if (!tag) return pass(Sx('SayNothingToAskForTheFeedListsNoNote822j', "Nothing to ask for: the feed lists no {note}")); path = path.replace('{hashtag}', encodeURIComponent(tag)); }
       if (path.includes('{list}')) {
         const of = path.slice(0, path.indexOf('/{list}')), up = await x.get(of, { api: true }), lists = (up.data && up.data.lists) || [];
         if (up.status !== 200) return fail(Sx('SayGETWhoseListsThisReadsAnswered6r5x', "GET {}, whose lists this reads, answered {}", of, (up.status || up.error)));
@@ -377,7 +380,7 @@ const ROWS = {
   // every site: its home page answers under its own address, and says its own name
   async sites(x) {
     return (await x.sites()).map(s => ({ user: s, run: async () => {
-      if (!s.host) return fail(Sx('SayTheLedgerGivesNoAddressToAnswerAt2qwx', "The ledger gives @{} no address to answer at", s.handle));
+      if (!s.host) return fail(Sx('SayTheLedgerGivesNoAddressToAnswerAt2qwx', "The {ledger} gives @{} no address to answer at", s.handle));
       const got = await x.get('/', { host: s.host }), ok = shell(got, 'https://' + s.host + '/');
       if (!ok.ok || got.status !== 200) return ok;
       const named = String(got.text || '').toLowerCase().includes(String(s.name || s.handle).toLowerCase().replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
@@ -406,7 +409,7 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within
       if (rows) {
         let list$ = [];
         try { list$ = await within(() => ROWS[rows](x, m), each, true); }
-        catch (e) { group.cases.push({ handle: g.handle, name: g.name, cover: g.cover, about: g.about, ok: false, says: clip(Sx('SayItsCasesCouldNotBeReadFromTheLedger1npo', "Its cases could not be read from the ledger: {}", (e && e.message))), ms: 0 }); }
+        catch (e) { group.cases.push({ handle: g.handle, name: g.name, cover: g.cover, about: g.about, ok: false, says: clip(Sx('SayItsCasesCouldNotBeReadFromTheLedger1npo', "Its cases could not be read from the {ledger}: {}", (e && e.message))), ms: 0 }); }
         for (const r of list$) { const one = { handle: r.user.handle, name: r.user.name, cover: r.user.cover, about: r.user.about || '', ok: false, says: '', ms: 0, listed: true }; group.cases.push(one); jobs.push({ one, what: r.user.name, run: r.run }); }
       }
       groups.push(group);

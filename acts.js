@@ -298,7 +298,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
       if (adapter && typeof adapter.actsFor === 'function') { try { all = await adapter.actsFor(await pms.clientFor(r.conn.id), { key: String(j.act || '') }); } catch (e) { if (e instanceof PmsError) throw new Say(e.message); throw e; } }
       const act = all.find(a => a.key === j.act && a.changes);
       if (!act) throw new Say(Sx('SayThisCanNoLongerBeDoneFromHere', "This can no longer be done from here"));
-      if ((await pms.permOf(r.conn.id, act.kind)) !== 'write') throw new Say(Sx('SayThisConnectionReadsAndDoesNotChangeAnythingI3mbj', "This connection reads and does not change anything. In Connectors, give it Read and write for this, then approve again"));
+      if ((await pms.permOf(r.conn.id, act.kind)) !== 'write') throw new Say(Sx('SayThisConnectionReadsAndDoesNotChangeAnythingI3mbj', "This {connection} reads and does not change anything. In {Connectors}, give it {Read and write} for this, then approve again"));
       let state = STATE.done, said = '';
       try { const did = await act.run(await pms.clientFor(r.conn.id), j.with); said = [did && did.said, did && did.address].filter(Boolean).join(' '); }
       catch (e) {

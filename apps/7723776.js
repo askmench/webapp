@@ -7,6 +7,7 @@
 //   a source   its card: its name, its description, and what it stands under
 //              its values: each link that places it under a field with a value ("Check-in: 4 pm")
 //              what stands under it: how many, and their names
+//              what it is named after, and what is named after it (@NamedAfter: New Note comes from Note), so that a name is read with its kin
 //              the facts written of it: posts that name it and @AIMemory
 //              the posts that reference it, those that share words with what is asked first
 //   a note     its words, the photos and videos it shows, the notes it leads to, and the sources all of them name
@@ -42,7 +43,7 @@ const { inert, oneLine, whole } = require('./7663199');        // a text made sa
 
 const N = Number, INCLUDE = 4230, ANY = 27984, VOID = 44395, POST_DROPDOWN = 11047, WJ = '\u2060';
 const CONTACT = [32097, 42181];                                // the two types of data that are a way to reach somebody (an email address, a phone number): profiles.js, TYPE
-const BORN = { app: 'Context', optimize: 'OptimizeContext', untold: 'ContextUntold', record: 'OffTheRecord' };
+const BORN = { app: 'Context', optimize: 'OptimizeContext', untold: 'ContextUntold', record: 'OffTheRecord', named: 'NamedAfter' };
 const KINDS = require('../brief').BORN;                         // the four kinds of context, by the handles they were born with
 const MOST = {
   page: 30, below: 24, co: 12, counted: 10000, scan: 400, text: 600, mine: 200,
@@ -86,12 +87,12 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
   const { Say } = pub;
   const known = () => made('the sources of Context', async () => {
     const at = await idsOf(q, [...Object.values(BORN), ...Object.values(KINDS), ...MACHINERY.map(m => m[0])]), v = {
-      app: N(at[BORN.app.toLowerCase()]) || 0, optimize: N(at[BORN.optimize.toLowerCase()]) || 0, untold: N(at[BORN.untold.toLowerCase()]) || 0, record: N(at[BORN.record.toLowerCase()]) || 0,
+      app: N(at[BORN.app.toLowerCase()]) || 0, optimize: N(at[BORN.optimize.toLowerCase()]) || 0, untold: N(at[BORN.untold.toLowerCase()]) || 0, record: N(at[BORN.record.toLowerCase()]) || 0, named: N(at[BORN.named.toLowerCase()]) || 0,
       kinds: Object.entries(KINDS).map(([k, h]) => [k, N(at[h.toLowerCase()]) || 0]).filter(x => x[1]),
       machinery: MACHINERY.map(([h, d]) => [N(at[h.toLowerCase()]) || 0, d]).filter(x => x[0]).concat([[POST_DROPDOWN, 1]]), aiApps: N(at.aiapps) || 0 };
     return v;
   });
-  const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayContextIsNotSetUpOnThisLedgerYet', "Context is not set up on this ledger yet")); return k; };
+  const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayContextIsNotSetUpOnThisLedgerYet', "{Context} is not set up on this {ledger} yet")); return k; };
   const onSite = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the site first")); };
   const pressed = often(MOST.hour);                                 // the posts a member had rewritten this hour
   const OPEN = col => `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = ${col} AND x.type = ANY($LIMITS::bigint[]))`;
@@ -191,6 +192,14 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
     const few = rows.map((r, i) => [met(r), i, r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, cap.below).map(x => x[2]); if (known) await titles(few, me).catch(() => {});
     return { n: N(rows[0].n), names: few.filter(r => r.title || !imported(r.handle)).map(r => '@' + r.handle + ((r.title || r.name) && r.name !== r.handle ? ' (' + inert(oneLine(r.title || r.name, 60)) + ')' : '')) };
   }
+  // The names that belong together: what its own name comes from, and what takes its name from it: { from, names }, each a list of names to say
+  async function kinOf(u, cap) {
+    const k = await known(); if (!k.named) return null;
+    const rows = await q(`SELECT u.handle, u.name, l.user_out = $1 AS up FROM mench.links l JOIN mench.users u ON u.id = CASE WHEN l.user_out = $1 THEN l.user_in ELSE l.user_out END
+      WHERE $1 IN (l.user_in, l.user_out) AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND ${MAY_SEE('u', 0)} ORDER BY ${ledgerOrder.UNDER('l')} LIMIT 1000`, [u.id, k.named]);
+    const say = r => '@' + r.handle + (r.name && r.name !== r.handle ? ' (' + inert(oneLine(r.name, 60)) + ')' : ''), down = rows.filter(r => !r.up);
+    return rows.length ? { from: rows.filter(r => r.up).map(say), n: down.length, names: down.slice(0, cap.below).map(say) } : null;
+  }
   // where a fact says it is from: the first line that is a web address and nothing else, or a post and nothing else
   const sourceOf = text => { for (const l of String(text || '').split('\n').map(x => x.trim())) { if (/^https:\/\/[^\s<>"']{4,300}$/.test(l)) return { url: l }; const m = /^#([A-Za-z0-9]{2,60})$/.exec(l); if (m) return { post: m[1] }; } return null; };
   /* The posts that reference a source and that everybody of `them` may read, newest first, each { id, hashtag, body, creator, by, text,
@@ -229,6 +238,7 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
     for (const v of vals) { const line = v.name + ': ' + v.value; if (line.length + 1 > held || (skip && skip(line))) continue; held -= line.length + 1; say(line); }
     if (asker) return { text: lines.join('\n'), list };
     const below = await belowOf(u, { me, them, asked: about, known, cap }); if (below && below.names.length) say(Sx('SayUnderItInAll6603', "Under it, {} in all: {}", below.n, below.names.join(', ') + (below.n > below.names.length ? ' …' : '')));
+    const kin = brought ? null : await kinOf(u, cap); if (kin && kin.from.length) say(Sx('SayItsNameComesFrom1rhy', "Its name comes from {}", kin.from.join(', '))); if (kin && kin.n) say(Sx('SayNamedAfterItInAll5iw6', "Named after it, {} in all: {}", kin.n, kin.names.join(', ') + (kin.n > kin.names.length ? ' …' : '')));
     const posts = (await postsAbout(u, { me, them, not: [...seen], most: cap.scan })).filter(r => !skip || !skip(r.text)), tell = (r, words, most, by) => {
       const t = cut(inert(String(words).replace(/\s*\n\s*/g, ' ')), most); if (!t.trim() || said.has(t)) return true;      // the same words under another hashtag: told once
       if (!say('#' + r.hashtag + (by ? ' ' + skill.line('SayWhatAnAICannotSee', 'fact', { by: r.by }) : '') + ': ' + t)) return false;
@@ -310,7 +320,7 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
   async function asText(typed, where) {
     const u = await find(typed), got = u ? await ofSource(u, { them: EVERYONE, all: true }) : null; if (!got || !got.text) return null;
     const [card, ...rest] = got.text.replace(/\u2060/g, '').split('\n');
-    return { handle: u.handle, text: ['# ' + oneLine(u.name || u.handle, 120), card, rest.map(l => '- ' + l).join('\n'), Sx('SayEachSourceNamedHereHasATextOfItsOwnAtHandleM95a8', "Each source named here has a text of its own at {}/@Handle.md, and each note at {}/Hashtag.md.", where, where)].filter(Boolean).join('\n\n') + '\n' };
+    return { handle: u.handle, text: ['# ' + oneLine(u.name || u.handle, 120), card, rest.map(l => '- ' + l).join('\n'), Sx('SayEachSourceNamedHereHasATextOfItsOwnAtHandleM95a8', "Each {source} named here has a text of its own at {}/@Handle.md, and each {note} at {}/Hashtag.md.", where, where)].filter(Boolean).join('\n\n') + '\n' };
   }
   // The posts of the four kinds that name a user, as this reader may read them, newest first
   async function kindPosts(u, me) {
@@ -417,8 +427,8 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
   // Their AIs told a user's context, or not
   async function tell(site, me, body) {
     onSite(me);
-    const k = await ready(); if (!k.untold) throw new Say(Sx('SayContextIsNotSetUpOnThisLedgerYet', "Context is not set up on this ledger yet"));
-    const u = await find(body.user, me); if (!u) throw new Say(Sx('SayThereIsNoSuchSource', "There is no such source"));
+    const k = await ready(); if (!k.untold) throw new Say(Sx('SayContextIsNotSetUpOnThisLedgerYet', "{Context} is not set up on this {ledger} yet"));
+    const u = await find(body.user, me); if (!u) throw new Say(Sx('SayThereIsNoSuchSource', "There is no such {source}"));
     const on = !!body.on;
     const chains = await together(pool, async run => {
       const had = await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [k.untold, me.id, u.id]);
@@ -434,23 +444,23 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
   async function ownPost(me, tag) {
     const t = String(tag || '').replace(/^#/, '').trim();
     const [p] = /^[A-Za-z0-9]{1,80}$/.test(t) ? await q(`SELECT id, hashtag, body, creator, version FROM mench.posts WHERE lower(hashtag) = lower($1) AND body IS NOT NULL`, [t]) : [];
-    if (!p) throw new Say(Sx('SayThereIsNoNote1spr', "There is no note #{}", t.slice(0, 80)));
-    if (N(p.creator) !== N(me.id)) throw new Say(Sx('SayOnlyTheNotesYouWroteAreRewrittenHere', "Only the notes you wrote are rewritten here"));
+    if (!p) throw new Say(Sx('SayThereIsNoNote1spr', "There is no {note} #{}", t.slice(0, 80)));
+    if (N(p.creator) !== N(me.id)) throw new Say(Sx('SayOnlyTheNotesYouWroteAreRewrittenHere', "Only the {notes} you wrote are rewritten here"));
     const words = await ai.readAs(p, me);
-    if (words === null || words === undefined) throw new Say(Sx('SayThatNoteIsNotYoursToRead', "That note is not yours to read"));
+    if (words === null || words === undefined) throw new Say(Sx('SayThatNoteIsNotYoursToRead', "That {note} is not yours to read"));
     return { row: p, text: String(words), ...split(String(words)) };
   }
   // A new version of one post: one question to the member's model, with their key. What came back is kept as a post by that
   // model, limited to the member; it is handed to them to read beside what the post says now. Nothing of the post changes.
   async function make(site, me, body) {
     onSite(me);
-    const k = await ready(); if (!k.optimize) throw new Say(Sx('SayContextIsNotSetUpOnThisLedgerYet', "Context is not set up on this ledger yet"));
+    const k = await ready(); if (!k.optimize) throw new Say(Sx('SayContextIsNotSetUpOnThisLedgerYet', "{Context} is not set up on this {ledger} yet"));
     const src = await ownPost(me, body.post);
-    if (src.prose.length < 2) throw new Say(Sx('SayThatNoteHasNoWordsToRewriteOnlyItsReferences5pso', "That note has no words to rewrite: only its references"));
+    if (src.prose.length < 2) throw new Say(Sx('SayThatNoteHasNoWordsToRewriteOnlyItsReferences5pso', "That {note} has no words to rewrite: only its references"));
     const d = await ai.resolveModel(me, body.to);
-    if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect an AI model with your own key first: it is made with it"));
+    if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect {an AI model} with your own key first: it is made with it"));
     const opt = body.option ? (await optionsOf(k)).find(o => o.id === N(body.option)) : null, tell = opt ? skill.about(opt.id) : '', say = oneLine(body.say, MOST.say);
-    if (body.option && !opt) throw new Say(Sx('SayThatIsNotSomethingOptimizeContextCanBeAskedO1tmh', "That is not something Optimize Context can be asked. Open Context again"));
+    if (body.option && !opt) throw new Say(Sx('SayThatIsNotSomethingOptimizeContextCanBeAskedO1tmh', "That is not something {Optimize Context} can be asked. Open {Context} again"));
     if (!tell && say.length < 3) throw new Say(Sx('SayChooseWhatToDoOrSayItInYourOwnWords8u32', "Choose what to do, or say it in your own words"));
     const about = (await find(body.user, me)) || null, had = refsOf(src.prose), prose = src.prose.slice(0, MOST.read);
     const [au] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [k.optimize]);
@@ -468,11 +478,11 @@ module.exports = ({ pool, q, pub, ai, under, LIMITS, readers, values = async () 
   async function save(site, me, body) {
     onSite(me);
     const src = await ownPost(me, body.post);
-    if (N(body.version) && N(body.version) !== N(src.row.version)) throw new Say(Sx('SayThatNoteWasChangedSinceWriteItsNewVersionAga2l95', "That note was changed since: write its new version again"));
+    if (N(body.version) && N(body.version) !== N(src.row.version)) throw new Say(Sx('SayThatNoteWasChangedSinceWriteItsNewVersionAga2l95', "That {note} was changed since: write its new {version} again"));
     const words = String(body.text ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').trim();
-    if (words.length < 2) throw new Say(Sx('SayTheNewVersionHasNoWords', "The new version has no words"));
-    if (words.length > MOST.out + 2000) throw new Say(Sx('SayTheNewVersionIsTooLong', "The new version is too long"));
-    if (words.split('\n').some(l => LEDGER_LINE.test(l))) throw new Say(Sx('SayALineOfTheNewVersionBeginsWithAReferenceTheL6gvn', "A line of the new version begins with a reference. The lines that begin with one are the note's own and are kept as they are: start that line with a word"));
+    if (words.length < 2) throw new Say(Sx('SayTheNewVersionHasNoWords', "The new {version} has no words"));
+    if (words.length > MOST.out + 2000) throw new Say(Sx('SayTheNewVersionIsTooLong', "The new {version} is too long"));
+    if (words.split('\n').some(l => LEDGER_LINE.test(l))) throw new Say(Sx('SayALineOfTheNewVersionBeginsWithAReferenceTheL6gvn', "A line of the new {version} begins with a reference. The lines that begin with one are the {note}'s own and are kept as they are: start that line with a word"));
     if (words === src.prose) return { ok: true, post: src.row.hashtag, chains: 0, same: true };
     const text = words + (src.ledger.length ? '\n' + src.ledger.join('\n') : '');
     const r = await pub.publish(pool, q, { site, me, text, edit: N(src.row.id) });

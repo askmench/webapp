@@ -4,13 +4,13 @@
      the bar at the top of every page while it lasts. */
   async function loginAsAsk(handle) {
     if (!handle) return;
-    if (!(await sure(Tx('SayLogInAs3bcj', "Log in as @{}?", handle), W('LoginAs') || Tx('SayLoginAs0wl1', "Login As"), Tx('SayYouWillBeSignedOutOfYourOwnAccountAndSignedI1p6b', "You will be signed out of your own account and signed in as @{}. Everything you do from then on is done as them. To come back, press Back to me in the bar at the top of the page.", handle)))) return;
+    if (!(await sure(Tx('SayLogInAs3bcj', "Log in as @{}?", handle), W('LoginAs') || Tx('SayLoginAs0wl1', "{Login As}"), Tx('SayYouWillBeSignedOutOfYourOwnAccountAndSignedI1p6b', "You will be signed out of your own account and signed in as @{}. Everything you do from then on is done as them. To come back, press Back to me in the bar at the top of the page.", handle)))) return;
     const r = await post('/api/loginas', { user: handle, confirmed: true }).catch(() => null);
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     location.href = '/';                                     // the whole page again, as them
   }
   const laRow = u => '<li class="larow"><a class="lawho" href="/@' + esc(u.handle) + '">' + coverIcon(u.cover, 'user') + '<span><b>' + esc(u.name || '@' + u.handle) + '</b><small class="dim">@' + esc(u.handle) + '</small></span></a>'
-    + '<button type="button" class="btn small line" data-loginas="' + esc(u.handle) + '">' + pic('LoginAs', 'user-secret') + '<span>' + esc(W('LoginAs') || Tx('SayLoginAs0wl1', "Login As")) + '</span></button></li>';
+    + '<button type="button" class="btn small line" data-loginas="' + esc(u.handle) + '">' + pic('LoginAs', 'user-secret') + '<span>' + esc(W('LoginAs') || Tx('SayLoginAs0wl1', "{Login As}")) + '</span></button></li>';
   const laList = r => r.rows.length ? '<ul class="lalist">' + r.rows.map(laRow).join('') + '</ul>' + (r.found > r.rows.length ? '<p class="dim small">' + Hx('SayMoreFitSearchToNarrowThemDown9lz2', "{} more fit. Search to narrow them down.", n(r.found - r.rows.length)) + '</p>' : '')
     : '<div class="empty"><b>' + Hx('SayNobodyFitsThatSearch', "Nobody fits that search") + '</b></div>';
   let laTurn = 0, laWait = 0;
@@ -18,9 +18,9 @@
     document.title = W('LoginAs') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     const r = await get('/api/loginas');
-    if (!r || !r.ok) return appHead('LoginAs') + empty(Tx('SayLoginAsIsNotOpenToYou1z3w', "Login As is not open to you"), (r && r.error) || '');
-    return appHead('LoginAs', '<b class="hnum">' + n(r.total) + '</b>') + '<div class="la"><p class="sample">' + Hx('SaySignOutOfYourOwnAccountAndInAsAnotherMemberT9swv', "Sign out of your own account and in as another member, to try the site as they see it and act on their behalf. You are asked first. To come back, sign out and sign in as yourself. Members who hold the superpower of Ideation are not listed.") + '</p>'
-      + '<div class="tfind">' + icon('search') + '<input type="search" class="field" id="laq" placeholder="' + Hx('SaySearchMembersByNameOrHandle', "Search members by name or handle") + '" aria-label="' + Hx('SaySearchMembersByNameOrHandle', "Search members by name or handle") + '" autocomplete="off"></div>'
+    if (!r || !r.ok) return appHead('LoginAs') + empty(Tx('SayLoginAsIsNotOpenToYou1z3w', "{Login As} is not open to you"), (r && r.error) || '');
+    return appHead('LoginAs', '<b class="hnum">' + n(r.total) + '</b>') + '<div class="la"><p class="sample">' + Hx('SaySignOutOfYourOwnAccountAndInAsAnotherMemberT9swv', "Sign out of your own account and in as another {member}, to try the site as they see it and act on their behalf. You are asked first. To come back, sign out and sign in as yourself. {Members} who hold the {superpower} of Ideation are not listed.") + '</p>'
+      + '<div class="tfind">' + icon('search') + '<input type="search" class="field" id="laq" placeholder="' + Hx('SaySearchMembersByNameOrHandle', "Search {members} by name or {handle}") + '" aria-label="' + Hx('SaySearchMembersByNameOrHandle', "Search {members} by name or {handle}") + '" autocomplete="off"></div>'
       + '<div id="laout">' + laList(r) + '</div></div>';
   };
   document.addEventListener('input', e => {
@@ -37,7 +37,7 @@
     let bar = document.getElementById('asbar');
     const by = ME && ME.loginAs;
     if (!by) { if (bar) bar.remove(); return; }
-    const html = '<span class="asbar-who">' + pic('LoginAs', 'user-secret') + '<span>' + Hx('SayYouAreSignedInAsThroughLoginAs5mmn', "You are signed in as @{}, through Login As", esc(ME.handle)) + '</span></span>'
+    const html = '<span class="asbar-who">' + pic('LoginAs', 'user-secret') + '<span>' + Hx('SayYouAreSignedInAsThroughLoginAs5mmn', "You are signed in as @{}, through {Login As}", esc(ME.handle)) + '</span></span>'
       + '<button type="button" class="asbar-back" data-asback>' + Hx('SayBackToMe8cq8', "Back to me (@{})", esc(by.handle)) + '</button>';
     if (!bar) { bar = document.createElement('div'); bar.id = 'asbar'; bar.className = 'asbar'; bar.setAttribute('role', 'status'); main.prepend(bar); }
     if (bar.innerHTML !== html) bar.innerHTML = html;

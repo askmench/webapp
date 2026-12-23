@@ -13,8 +13,8 @@
   // every link group a user or a post has with anything in it, by the ledger's own names, each leading to that list
   const glGroups = (groups, hrefOf) => !groups || !groups.length ? '' : '<div class="glgroups">' + groups.map(g => '<a href="' + hrefOf(g.key) + '"><b>' + n(g.count) + '</b> ' + esc(g.name) + '</a>').join('') + '</div>';
   function glHtml(r) {
-    if (!r) return '<p class="dim">' + Hx('SayThisIsNoLongerOnTheLedger4zcr', "This is no longer on the ledger.") + '</p>';
-    if (r.closed) return '<p class="dim">' + icon('lock') + ' ' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some members only.", esc(r.post)) + '</p>';
+    if (!r) return '<p class="dim">' + Hx('SayThisIsNoLongerOnTheLedger4zcr', "This is no longer on the {ledger}.") + '</p>';
+    if (r.closed) return '<p class="dim">' + icon('lock') + ' ' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some {members} only.", esc(r.post)) + '</p>';
     if (r.user) return '<a class="glhead" href="/@' + esc(r.user) + '">' + avatar({ cover: r.cover, name: r.name, handle: r.user }) + '<span><b>' + esc(r.name) + '</b><small>@' + esc(r.user) + '</small></span></a>'
       + (r.bio ? '<p class="glbio">' + rich(r.bio, []).html + '</p>' : '') + glGroups(r.groups, k => '/@' + esc(r.user) + '?tab=' + encodeURIComponent(k));
     const body = rich(r.text, r.known, undefined, undefined, undefined, undefined, r.post), pic = (r.files || [])[0];

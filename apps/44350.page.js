@@ -15,7 +15,7 @@
   document.addEventListener('touchend', e => { if (pres.x === null) return; const dx = e.changedTouches[0].clientX - pres.x; pres.x = null; if (Math.abs(dx) > 60) presShow(pres.i + (dx < 0 ? 1 : -1)); }, { passive: true });
   const presView = async tag => {
     const t = tag ? await get('/api/tree/' + encodeURIComponent(tag)) : null;
-    if (!t) return head(W('presentation'), true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", (tag || '')), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The hashtag may have been renamed or removed."));
+    if (!t) return head(W('presentation'), true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", (tag || '')), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The {hashtag} may have been renamed or removed."));
     if (t.posts[0] && t.posts[0].closed) return head(W('presentation'), true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsLimited6huj', "#{} is limited", esc(t.root)) + '</b>' + Hx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people.") + '</div>';
     document.title = ((t.posts[0] || {}).title || '#' + t.root) + ' | ' + SITE.name;
     const slides = t.posts.filter(p => !p.closed);

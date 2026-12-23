@@ -97,7 +97,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const u = await findUser(handle);
     if (!u) return null;
-    if (!(await mayUser(me, u))) throw new Refuse(Sx('SayOnlyAnAdministratorOfChangesTheValuesOfItsLi6ft6', "Only an administrator of @{} changes the values of its links", u.handle));
+    if (!(await mayUser(me, u))) throw new Refuse(Sx('SayOnlyAnAdministratorOfChangesTheValuesOfItsLi6ft6', "Only {an administrator} of @{} changes the values of its {links}", u.handle));
     const { typed, at } = await typing();
     const cut = /^\d{1,18}$/.test(String(before || '')) ? ` AND p.id < ${N(before)}` : '';
     const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator, ${TITLE_PLAIN('p.body')} AS title FROM mench.posts p
@@ -127,7 +127,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const u = await findUser(handle);
     if (!u) throw new Say(Sx('SayNoLongerExists75oh', "@{} no longer exists", String(handle || '').replace(/^@/, '')));
-    if (!(await mayUser(me, u))) throw new Refuse(Sx('SayOnlyAnAdministratorOfChangesTheValuesOfItsLi6ft6', "Only an administrator of @{} changes the values of its links", u.handle));
+    if (!(await mayUser(me, u))) throw new Refuse(Sx('SayOnlyAnAdministratorOfChangesTheValuesOfItsLi6ft6', "Only {an administrator} of @{} changes the values of its {links}", u.handle));
     const { typed } = await typing();
     const byPost = new Map();
     for (const c of Array.isArray(body && body.changes) ? body.changes : []) {
@@ -135,7 +135,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
       if (!/^[A-Za-z0-9]{1,55}$/.test(tag) || !Number.isInteger(k) || k < 0 || k > 999) continue;
       const value = clean(c.value);
       // a value is words: one that names a user or a post would add a link, which is the Post Editor's to do
-      if (Mench.tokenize(' ' + value)[0].segs.some(s => s.ref && typed(s.sign, s.prefix))) throw new Say(Sx('SayAValueHereCannotNameASourceOrANoteChangeThat5u07', "A value here cannot name a source or a note: \"{}\". Change that line in the Note Editor", value.slice(0, 80)));
+      if (Mench.tokenize(' ' + value)[0].segs.some(s => s.ref && typed(s.sign, s.prefix))) throw new Say(Sx('SayAValueHereCannotNameASourceOrANoteChangeThat5u07', "A value here cannot name {a source} or {a note}: \"{}\". Change that line in the {Note Editor}", value.slice(0, 80)));
       const key = tag.toLowerCase();
       if (!byPost.has(key)) byPost.set(key, { tag, edits: new Map() });
       byPost.get(key).edits.set(k, { k, was: String(c.was ?? ''), value });
@@ -144,7 +144,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     if (byPost.size > SAVE_MOST) throw new Say(Sx('SayThatIsMoreThanAtOnceDoItInParts3e9s', "That is more than {} at once. Do it in parts", SAVE_MOST));
     const out = { ok: true, done: 0, values: 0, same: 0, chains: 0, skipped: [] };
     const skip = (tag, why) => out.skipped.push({ post: tag, why });
-    const differ = Sx('SayItsTextAndItsLinksDifferOpenItInTheNoteEdito85e1', "Its text and its links differ. Open it in the Note Editor");
+    const differ = Sx('SayItsTextAndItsLinksDifferOpenItInTheNoteEdito85e1', "Its text and its {links} differ. Open it in the {Note Editor}");
     const mine = x => x.sign === '@' && String(x.name).toLowerCase() === u.handle.toLowerCase();
     for (const { tag, edits } of byPost.values()) {
       try {
@@ -152,7 +152,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
         if (!s) { skip(tag, Sx('SayNotYoursToChange', "Not yours to change")); continue; }
         const r = rewrite(s.text, u.handle, typed, [...edits.values()]);
         if (r.stale) { skip(tag, Sx('SayItChangedSinceThisWindowOpenedOpenItAgain6bo0', "It changed since this window opened. Open it again")); continue; }
-        if (r.names) { skip(tag, Sx('SayItsLineNamesMoreThanChangeItInTheNoteEditor3uet', "Its line names more than @{}. Change it in the Note Editor", u.handle)); continue; }
+        if (r.names) { skip(tag, Sx('SayItsLineNamesMoreThanChangeItInTheNoteEditor3uet', "Its line names more than @{}. Change it in the {Note Editor}", u.handle)); continue; }
         if (!r.changed) { out.same++; continue; }
         // the edit may change these values and nothing else: as many of its links taken away as written again, all of them this user's
         const pv = await pub.preview(q, r.text, me, String(s.id)), fresh = pv.refs.filter(x => x.state === 'new');

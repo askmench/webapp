@@ -68,7 +68,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
   }
   function filterTrend(m, hiddenFrom) {
     const posts = m.posts.filter(x => !hiddenFrom.has(x.by)), score = new Map();
-    for (const x of posts) score.set(x.id, { n: x.n, say: x.n >= 12 ? Sx('SayMovingOnThisSiteToday', "Moving on this site today") : Sx('SayGainingRepliesAndLikesToday', "Gaining replies and likes today") });
+    for (const x of posts) score.set(x.id, { n: x.n, say: x.n >= 12 ? Sx('SayMovingOnThisSiteToday', "Moving on this site today") : Sx('SayGainingRepliesAndLikesToday', "Gaining {replies} and likes today") });
     return { ids: posts.map(x => x.id), score, tags: m.tags };
   }
   // Which hashtag a member follows each of these posts references: the first, by the order the member followed them
@@ -94,7 +94,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
         : w === 'tag' && via.has(c.id) ? Sx('SayReferencesWhichYouFollow9tyk', "References #{}, which you follow", via.get(c.id))
         : w === 'proof' && reposted.has(c.id) ? (l.length > 1 ? Sx('SayRepostedWithMoreYouFollowLikingIt1bsj', "@{} reposted, with {} more you follow liking it", reposted.get(c.id), (l.length - 1)) : Sx('SayReposted3o4y', "@{} reposted", reposted.get(c.id)))
         : w === 'proof' && l.length ? (l.length > 1 ? Sx('SayLikedByAndMoreYouFollow3dbb', "Liked by @{} and {} more you follow", (l[0]), (l.length - 1)) : Sx('SayLikedBy1q1v', "Liked by @{}", (l[0])))
-        : w === 'liked' ? Sx('SayYouLikedNotesBy7i3i', "You liked notes by {}", h)
+        : w === 'liked' ? Sx('SayYouLikedNotesBy7i3i', "You liked {notes} by {}", h)
         : w === 'near' ? Sx('SayFollowedByPeopleYouFollow', "Followed by people you follow")
         : w === 'fresh' ? Sx('SayNewFewHaveSeenItYet33lf', "New: few have seen it yet")
         : w === 'new' ? Sx('SayNewOn4i2v', "New on {}", site.name)

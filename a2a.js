@@ -79,7 +79,7 @@ function wordsOf(message) {
   }
   const text = words.join('\n').replace(/\r\n?/g, '\n').trim();
   if (!text) throw new Fail(CODE.params, Sx('SayTheMessageSaysNothing', "The message says nothing"));
-  if (text.length > MOST.text) throw new Fail(CODE.params, Sx('SayAMessageIsCharactersAtMost94g8', "A message is {} characters at most", MOST.text));
+  if (text.length > MOST.text) throw new Fail(CODE.params, Sx('SayAMessageIsCharactersAtMost94g8', "{A message} is {} characters at most", MOST.text));
   return text;
 }
 // What a send asks for beside its message: whether to wait, how much history, and what it can read back.
@@ -88,7 +88,7 @@ function configOf(c) {
   if (!plainObject(c)) throw new Fail(CODE.params, Sx('SayConfigurationIsAnObject5b1q', "configuration is an object"));
   if (c.returnImmediately !== undefined && typeof c.returnImmediately !== 'boolean') throw new Fail(CODE.params, Sx('SayReturnImmediatelyIsTrueOrFalse900l', "returnImmediately is true or false"));
   if (c.acceptedOutputModes !== undefined && (!Array.isArray(c.acceptedOutputModes) || (c.acceptedOutputModes.length && !c.acceptedOutputModes.some(m => /^\s*(text\/plain\b|text\/\*|\*\/\*)/i.test(String(m)))))) throw new Fail(CODE.contentType, Sx('SayThisAgentAnswersInPlainTextWhichTheSenderDoe8qq7', "This agent answers in plain text, which the sender does not accept"), { mediaType: 'text/plain' });
-  if (c.taskPushNotificationConfig !== undefined && c.taskPushNotificationConfig !== null) throw new Fail(CODE.noPush, Sx('SayThisAgentSendsNoPushNotificationsAskForTheTa33es', "This agent sends no push notifications: ask for the task with GetTask"));
+  if (c.taskPushNotificationConfig !== undefined && c.taskPushNotificationConfig !== null) throw new Fail(CODE.noPush, Sx('SayThisAgentSendsNoPushNotificationsAskForTheTa33es', "This agent sends no push {notifications}: ask for the task with GetTask"));
   return { now: c.returnImmediately === true, history: historyOf(c.historyLength) };
 }
 const historyOf = h => { if (h === undefined || h === null) return undefined; if (!Number.isInteger(h) || h < 0) throw new Fail(CODE.params, Sx('SayHistoryLengthIsAWholeNumber0OrMore8djc', "historyLength is a whole number, 0 or more")); return h; };
@@ -119,16 +119,16 @@ function card({ name, where, page, version, apps = [] }) {
   // one that is for loops alone (@EmailAnswer) does nothing for a message, and is no skill
   const auto = apps.find(a => a.auto), askOf = a => a.beside && auto ? auto.handle + ' @' + a.handle : a.handle;
   return {
-    name: String(name), description: Sx('SayIsASocialNetworkKeptAsAnOpenLedgerOfSourcesA801r', "{} is a social network kept as an open ledger of sources and notes. As an agent, it publishes each message it is sent as a note written by the member whose API key came with it, and the AI models that note names answer it with that member's own AI keys. Name one with @ and its handle, as each skill says. A message that names none is answered by @Auto, the one model that member's own rules choose. The answers are the task's artifacts.", String(name)),
+    name: String(name), description: Sx('SayIsASocialNetworkKeptAsAnOpenLedgerOfSourcesA801r', "{} is a social network kept as an open {ledger} of {sources} and {notes}. As an agent, it publishes each message it is sent as {a note} written by the {member} whose API key came with it, and the {AI models} that {note} names answer it with that {member}'s own AI keys. Name one with @ and its {handle}, as each skill says. A message that names none is answered by {@Auto}, the one {model} that {member}'s own rules choose. The answers are the task's artifacts.", String(name)),
     supportedInterfaces: [{ url: where + PATH, protocolBinding: 'JSONRPC', protocolVersion: VERSION }],
     provider: { organization: String(name), url: where },
     version: String(version || '1.0.0'), documentationUrl: where + page,
     capabilities: { streaming: false, pushNotifications: false, extendedAgentCard: false },
-    securitySchemes: { memberKey: { httpAuthSecurityScheme: { scheme: 'Bearer', description: Sx('SayAnAPIKeyOfAMemberMadeByThatMemberAtAKeyThatM7e2c', "An API key of a member, made by that member at {}. A key that may write sends messages; any key reads the tasks it made.", where + page) } } },
+    securitySchemes: { memberKey: { httpAuthSecurityScheme: { scheme: 'Bearer', description: Sx('SayAnAPIKeyOfAMemberMadeByThatMemberAtAKeyThatM7e2c', "An API key of {a member}, made by that {member} at {}. A key that may write sends messages; any key reads the tasks it made.", where + page) } } },
     securityRequirements: [{ schemes: { memberKey: { list: [] } } }],
     defaultInputModes: ['text/plain'], defaultOutputModes: ['text/plain'],
     skills: apps.filter(a => !a.emails).map(a => ({ id: a.handle, name: a.name || a.handle, description: (String(a.about || '').replace(/\s+/g, ' ').trim() || (a.name || a.handle)).slice(0, 700), tags: tagsOf(a),
-      examples: [Sx('SayWhatShouldAHostCheckBeforeAGuestArrives4j6o', "@{} What should a host check before a guest arrives?", askOf(a))] }))
+      examples: [Sx('SayWhatShouldAHostCheckBeforeAGuestArrives4j6o', "@{} What should a host check before {a guest} arrives?", askOf(a))] }))
   };
 }
 
@@ -156,8 +156,8 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     const last = Math.max(rec.at, ...answers.map(a => new Date(a.time).getTime()), ...failures.map(f => new Date(f.time).getTime()));
     const state = stateOf({ asked: rec.asked.length, answers: answers.length, failures: failures.length, flow, ran, every: rec.flags.includes('e'), batch: rec.flags.includes('b'), removed: !post, age: now() - rec.at, quiet: now() - last });
     const by = [...new Set(answers.map(a => a.name || a.handle))].slice(0, 6).join(', ');
-    const says = state === STATE.canceled ? Sx('SayTheNoteThisTaskWasIsNoLongerThere4yq2', "The note this task was is no longer there.")
-      : state === STATE.rejected ? (rec.flags.includes('s') ? Sx('SayTheMessageWasPublishedAndSentToNoAIARuleItsM7d1w', "The message was published, and sent to no AI: a rule its member set held it back.") : Sx('SayTheMessageWasPublishedAndNobodyCouldBeAskedI4r0k', "The message was published, and nobody could be asked: its member has no AI model connected with a key that could answer it."))
+    const says = state === STATE.canceled ? Sx('SayTheNoteThisTaskWasIsNoLongerThere4yq2', "The {note} this task was is no longer there.")
+      : state === STATE.rejected ? (rec.flags.includes('s') ? Sx('SayTheMessageWasPublishedAndSentToNoAIARuleItsM7d1w', "The message was published, and sent to no AI: a rule its {member} set held it back.") : Sx('SayTheMessageWasPublishedAndNobodyCouldBeAskedI4r0k', "The message was published, and nobody could be asked: its {member} has no {AI model} connected with a key that could answer it."))
       : state === STATE.failed ? (failures.length ? Sx('SayNobodyAnsweredDidNot1wpf', "Nobody answered: {} did not.", failures.length === 1 ? Sx('SayTheOneThatWasAsked6yrf', "the one that was asked") : Sx('SayTheThatWereAsked4kjj', "the {} that were asked", failures.length)) : Sx('SayNoAnswerCame0ags', "No answer came."))
       : state === STATE.completed ? (answers.length === 1 ? Sx('SayAnsweredBy1ex2', "Answered by {}.", by) : Sx('SayAnswersBy70sr', "{} answers, by {}.", answers.length, by))
       : answers.length ? Sx('SaySoFarByMoreAreOnTheirWay6xdm', "{} so far, by {}. More are on their way.", answers.length === 1 ? Sx('Say1Answer4hl9', "1 answer") : Sx('SayAnswers0bff', "{} answers", answers.length), by) : Sx('SayAskedOfNoAnswerYet7l32', "Asked of {}. No answer yet.", rec.asked.map(h => '@' + h).join(', '));
@@ -197,7 +197,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     if (me.scope === 'read') throw Object.assign(new Fail(CODE.request, Sx('SayThisKeyMayReadAndNothingElseAMessageIsSentWi1cwu', "This key may read and nothing else: a message is sent with a key that may write")), { status: 403 });
     if (!plainObject(params)) throw new Fail(CODE.params, Sx('SayAMessageIsNeededMessageIdRoleParts0e4m', "A message is needed: { messageId, role, parts }"));
     const text = wordsOf(params.message), conf = configOf(params.configuration), m = params.message, t = await types();
-    if (!t.task) throw new Fail(CODE.internal, Sx('SayThisLedgerIsNotReadyForTasksYet', "This ledger is not ready for tasks yet"));
+    if (!t.task) throw new Fail(CODE.internal, Sx('SayThisLedgerIsNotReadyForTasksYet', "This {ledger} is not ready for tasks yet"));
     for (const k of ['taskId', 'contextId']) if (m[k] !== undefined && (typeof m[k] !== 'string' || !m[k].trim() || m[k].length > MOST.id)) throw new Fail(CODE.params, Sx('SayIsText8u2t', "{} is text", k));
     // the same message from the same member is the same task: it is not posted a second time
     const had = await recordSent(me, m.messageId);
@@ -206,7 +206,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
       const on = await recordBy(me, m.taskId);
       if (!on) throw new Fail(CODE.taskNotFound, Sx('SayTaskNotFound', "Task not found"), { taskId: m.taskId.slice(0, 80) });
       if (m.contextId !== undefined && String(on.context) !== m.contextId) throw new Fail(CODE.params, Sx('SayThatTaskBelongsToAnotherContextThanTheOneNam9z4z', "That task belongs to another context than the one named"));
-      throw new Fail(CODE.unsupported, Sx('SayATaskHereTakesOneMessageSendTheNextOneWithou3e6h', "A task here takes one message. Send the next one without a taskId and with its contextId: it starts a new task in the same conversation"), { taskId: m.taskId.slice(0, 80) });
+      throw new Fail(CODE.unsupported, Sx('SayATaskHereTakesOneMessageSendTheNextOneWithou3e6h', "A task here takes one message. Send the next one without a taskId and with its contextId: it starts a new task in the same {conversation}"), { taskId: m.taskId.slice(0, 80) });
     }
     let reply = '';
     if (m.contextId !== undefined) { reply = /^\d{1,18}$/.test(m.contextId) ? await tipOf(me, m.contextId) : null; if (!reply) throw new Fail(CODE.params, Sx('SayThatContextIsNotOneThisKeyBeganLeaveContextI4zgx', "That context is not one this key began: leave contextId out to begin a new one")); }
@@ -242,7 +242,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     if (!plainObject(params) || typeof params.id !== 'string' || !params.id.trim()) throw new Fail(CODE.params, Sx('SayCancelTaskTakesTheIdOfATask5hvm', "CancelTask takes the id of a task"));
     const rec = await recordBy(ctx.me, params.id);
     if (!rec) throw new Fail(CODE.taskNotFound, Sx('SayTaskNotFound', "Task not found"), { taskId: params.id.slice(0, 80) });
-    throw new Fail(CODE.notCancelable, Sx('SayATaskHereIsANoteThatWasPublishedAndAskedItCa2zoz', "A task here is a note that was published and asked: it cannot be cancelled. Its member removes the note on the site"), { taskId: params.id.slice(0, 80) });
+    throw new Fail(CODE.notCancelable, Sx('SayATaskHereIsANoteThatWasPublishedAndAskedItCa2zoz', "A task here is {a note} that was published and asked: it cannot be cancelled. Its {member} removes the {note} on the site"), { taskId: params.id.slice(0, 80) });
   }
   async function list(params, ctx) {
     const p = plainObject(params) ? params : {}, t = await types(), me = ctx.me;
@@ -285,7 +285,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     try {
       const m = msg.method, params = msg.params;
       if (STREAMS.has(m)) throw new Fail(CODE.unsupported, Sx('SayThisAgentDoesNotStreamSendWithSendMessageAnd5gs1', "This agent does not stream: send with SendMessage and ask for the task with GetTask"));
-      if (PUSHES.has(m)) throw new Fail(CODE.noPush, Sx('SayThisAgentSendsNoPushNotificationsAskForTheTa33es', "This agent sends no push notifications: ask for the task with GetTask"));
+      if (PUSHES.has(m)) throw new Fail(CODE.noPush, Sx('SayThisAgentSendsNoPushNotificationsAskForTheTa33es', "This agent sends no push {notifications}: ask for the task with GetTask"));
       if (m === 'GetExtendedAgentCard') throw new Fail(CODE.unsupported, Sx('SayThisAgentHasOneCardThePublicOne2oou', "This agent has one card, the public one"));
       const result = m === 'SendMessage' ? await send(params, ctx) : m === 'GetTask' ? await get(params, ctx) : m === 'ListTasks' ? await list(params, ctx) : m === 'CancelTask' ? await cancel(params, ctx) : null;
       if (result === null) return bad(200, id, new Fail(CODE.method, Sx('SayMethodNotFound30p0', "Method not found: {}", m.slice(0, 60))));

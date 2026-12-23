@@ -46,7 +46,7 @@
   }
   views.doc = async arg => {
     const tag = String(arg || '').split(/[?#]/)[0], d = await get('/api/document/' + encodeURIComponent(tag));
-    if (!d) return head(W('doc'), true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", tag), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The hashtag may have been renamed or removed."));
+    if (!d) return head(W('doc'), true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", tag), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The {hashtag} may have been renamed or removed."));
     const top = d.posts[0], tree = d.posts.length > 1;
     if (top.closed) return head(W('doc'), true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsLimited6huj', "#{} is limited", esc(d.root)) + '</b>' + Hx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people.") + '</div>';
     if (docAt.root !== d.root) Object.assign(docAt, { root: d.root, open: new Set(), shut: new Set(), all: new Set(), now: '' });

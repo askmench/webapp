@@ -302,7 +302,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 40, sleep 
   // how often a kind is read whole, in minutes: the texts and calls once a day, since the look every minute is what keeps them current
   const pace = { PMSTexts: 1440 };
   return { born: 'twilio', who: 'Twilio', asks, looksRight, issue, keyed: true, back: [1, 7, 30], lines: 'twilio', sends, pace, open, account, kinds, one, poll,
-    get where() { return Sx('SayInTheTwilioConsoleOnTheAccountsDashboardUnde3jqc', "In the Twilio Console, on the account's dashboard under Account Info: copy the Account SID and the Auth Token. Connecting changes nothing at Twilio. Give Texts & Calls read and write to answer from Messages, and Phone Numbers read and write to switch a number over to Mench, which you then do number by number."); } };      // read when it is shown, so it follows the ledger
+    get where() { return Sx('SayInTheTwilioConsoleOnTheAccountsDashboardUnde3jqc', "In the Twilio Console, on the account's dashboard under Account Info: copy the Account SID and the Auth Token. Connecting changes nothing at Twilio. Give Texts & Calls read and write to answer from {Messages}, and {Phone Numbers} read and write to switch a number over to Mench, which you then do number by number."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.number = number;
 module.exports.gather = gather;

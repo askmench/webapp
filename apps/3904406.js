@@ -25,6 +25,7 @@
 //
 // This file is the words and the states, with nothing of the server in it: server.js runs the loops.
 'use strict';
+const Sx = require('../say');                                  // what the server says in its own words: each text a source on the ledger
 
 // how a run stands, each by the handle its source was born with; and, for a ledger that does not hold one of them, and for the turns of a job, the words that said so
 const STATES = { found: 'LoopViewsFound', trouble: 'LoopViewsTrouble', open: 'LoopViewsUnderWay', cut: 'LoopViewsCutOff' };
@@ -40,7 +41,7 @@ const cutOff = () => ({ state: 'cut', value: 'the server stopped while it was ru
 const leftCut = n => ({ state: 'trouble', value: 'left after being cut off ' + n + ' times: the server stopped each time it ran. It runs again at its next time' });
 const isCut = v => read(v.value, v.state).cut === true;
 const isStarted = v => { const r = read(v.value, v.state); return r.state === 'open' && (!r.said || r.said === 'started'); };      // still at its first view: nothing it does was seen to be done
-const N = v => Number(v) || 0, many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
+const N = v => Number(v) || 0;
 
 // What one run came to. run: { asked: [handles of the AI apps that were asked],
 //   synced: [{ handle, started, said, sent, told: { state, made, changed, posts, chains, failed, bad: [kinds], error }, lost }],
@@ -51,7 +52,7 @@ function outcome(run) {
   if (asked.length) found.push('asked ' + asked.map(h => '@' + h).join(' '));
   if (run.why) trouble.push(String(run.why));
   for (const s of synced) {
-    const sent = N(s.sent) ? many(N(s.sent), 'change', 'changes') + ' sent' : '';
+    const sent = !N(s.sent) ? '' : N(s.sent) === 1 ? Sx('Say1ChangeSent4qmb', "1 change sent") : Sx('SayChangesSent4j5h', "{} changes sent", N(s.sent));
     if (!s.started) { if (sent) found.push('@' + s.handle + ': ' + sent); trouble.push(s.said || '@' + s.handle + ' was not updated'); continue; }
     if (!s.told) {
       if (sent) found.push('@' + s.handle + ': ' + sent);
@@ -61,8 +62,8 @@ function outcome(run) {
     const t = s.told, bad = (t.bad || []).slice(0, 6);
     // what it wrote: records that are new or changed, messages brought in, changes sent out. What the source no longer lists ("gone") is
     // counted on every run and written by none, so it is no change; chains written with none of these counted are said as chains
-    const bits = [N(t.made) ? N(t.made) + ' new' : '', N(t.changed) ? N(t.changed) + ' changed' : '', N(t.posts) ? many(N(t.posts), 'message', 'messages') : '', sent].filter(Boolean);
-    if (!bits.length && N(t.chains)) bits.push(many(N(t.chains), 'chain', 'chains') + ' written');
+    const bits = [N(t.made) ? N(t.made) + ' new' : '', N(t.changed) ? N(t.changed) + ' changed' : '', !N(t.posts) ? '' : N(t.posts) === 1 ? Sx('Say1Message5257', "1 {message}") : Sx('SayMessages9zej', "{} {messages}", N(t.posts)), sent].filter(Boolean);
+    if (!bits.length && N(t.chains)) bits.push(N(t.chains) === 1 ? Sx('Say1ChainWritten6r5y', "1 {chain} written") : Sx('SayChainsWritten810d', "{} {chains} written", N(t.chains)));
     if (bits.length) found.push('@' + s.handle + ': ' + bits.join(', '));
     if (t.state !== 'done' || N(t.failed) || bad.length) trouble.push('@' + s.handle + ' ' + (t.state === 'done' ? 'was updated in part' : t.state === 'stopped' ? 'was stopped' : 'failed')
       + (N(t.failed) ? ', ' + N(t.failed) + ' not written' : '') + (bad.length ? ', not finished: ' + bad.join(', ') : '') + (t.error ? ' (' + String(t.error).slice(0, 160) + ')' : ''));
@@ -71,8 +72,8 @@ function outcome(run) {
   for (const m of run.more || []) { found.push(...(m.found || [])); trouble.push(...(m.trouble || [])); }      // what a run did beyond its answers and connections (live ratings: server.js liveRatingsRun)
   // what the run itself sent or changed beyond its answers (an email to the post's audience), and what it could not: each is said, so a view that did something is told from one that did nothing
   found.push(...(run.did || [])); trouble.push(...(run.undone || []));
-  if (!asked.length && !synced.length && !scouted && !(run.more || []).length && !run.why && !(run.did || []).length) trouble.push(run.stopped ? 'nobody was asked: one of its writer\'s own rules keeps this note from every AI'
-    : 'nobody was asked: no AI model this note references is connected with its writer\'s key, and it names no connection of its writer');
+  if (!asked.length && !synced.length && !scouted && !(run.more || []).length && !run.why && !(run.did || []).length) trouble.push(run.stopped ? Sx('SayNobodyWasAskedOneOfItsWritersOwnRulesKeepsTh7uhr', "nobody was asked: one of its writer's own rules keeps this {note} from every AI")
+    : Sx('SayNobodyWasAskedNoAIModelThisNoteReferencesIsC7td1', "nobody was asked: no {AI model} this {note} references is connected with its writer's key, and it names no {connection} of its writer"));
   const cut = s => s.length > 1500 ? s.slice(0, 1499) + '…' : s;
   if (open.length) return { state: 'open', found, trouble, value: cut([...found, 'updating ' + open.join(' ')].join('; ')) };
   if (!found.length && !trouble.length) return { state: 'none', found, trouble, value: null };

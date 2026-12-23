@@ -6,7 +6,7 @@
   const driveBar = p => { const list = p.drive || []; if (!list.length) return '';
     const on = list.filter(a => a.on), off = list.filter(a => !a.on);
     return '<div class="drvbar" aria-label="' + esc(W('Drive')) + '">' + on.map(a => '<a class="drvchip on" href="' + driveHref(a, p.hashtag) + '">' + coverIcon(a.cover, 'file') + '<span>' + esc(a.name) + '</span></a>').join('')
-      + off.map(a => '<a class="drvchip" href="' + driveHref(a, p.hashtag) + '" title="' + Hx('SayOpenThisNoteAs7zen', "Open this note as {}", esc(a.name)) + '">' + icon('plus') + '<span>' + esc(a.name) + '</span></a>').join('') + '</div>'; };
+      + off.map(a => '<a class="drvchip" href="' + driveHref(a, p.hashtag) + '" title="' + Hx('SayOpenThisNoteAs7zen', "Open this {note} as {}", esc(a.name)) + '">' + icon('plus') + '<span>' + esc(a.name) + '</span></a>').join('') + '</div>'; };
   const drv = { tab: '', tabs: [] };
   // how an agreement stands for the reader: every one of theirs is in the folder, signed or not
   const drvState = x => x.kind !== 'agreements' || !x.state ? '' : ' · ' + (x.state === 'whole' ? Hx('SaySignedAndComplete', "Signed and complete") : x.state === 'signed' ? Hx('SayYouSignedItTheRestIsStillToGoThrough9cau', "You signed it; the rest is still to go through")
@@ -19,7 +19,7 @@
     ? '<li class="file"><a class="drvmain" href="' + urlOf('mydata') + '"><span class="drvth">' + icon('box-archive') + '</span><span class="drvn"><b>' + esc(x.name) + '</b><small class="dim">' + Hx('SayKeptSealedItOpensOnlyForYou5flo', "Kept sealed: it opens only for you") + ' · ' + mdBytes(x.bytes) + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time>' + (x.url ? '<a class="btn small line" href="' + esc(x.url) + '" target="_blank" rel="noopener" download>' + Hx('SayDownload', "Download") + '</a>' : '') + '</li>'
     : x.kind === 'file'
     ? '<li class="file"><a class="drvmain" href="/@' + esc(x.handle) + '">' + (x.file === 'photo' && x.url ? '<img class="drvth" src="' + esc(x.url) + '" alt="" loading="lazy">' : '<span class="drvth">' + icon(x.file === 'video' ? 'play' : x.file === 'audio' ? 'volume' : 'image') + '</span>') + '<span class="drvn"><b>' + esc(x.name) + '</b><small class="dim">' + esc(x.about || '') + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time>' + (x.url ? '<a class="btn small line" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + Hx('SayOpenFile', "Open file") + '</a>' : '') + '</li>'
-    : '<li class="cut"><a class="drvmain" href="' + driveHref(x.app, x.hashtag) + '"><span class="drvth">' + coverIcon(x.app.cover, 'file') + '</span><span class="drvn"><b>' + esc(x.title) + '</b><small class="dim">' + esc(x.app.name) + ' · #' + esc(x.hashtag) + drvState(x) + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time>' + (x.cut === null || x.kind === 'agreements' ? '' : '<button type="button" class="btn small line" data-drvx="' + esc(x.cut || x.id) + '" aria-label="' + Hx('SayTakeOutOfYourDrive4w4v', "Take {} out of your Drive", esc(x.title)) + '">' + icon('times') + '</button>') + '</li>';
+    : '<li class="cut"><a class="drvmain" href="' + driveHref(x.app, x.hashtag) + '"><span class="drvth">' + coverIcon(x.app.cover, 'file') + '</span><span class="drvn"><b>' + esc(x.title) + '</b><small class="dim">' + esc(x.app.name) + ' · #' + esc(x.hashtag) + drvState(x) + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time>' + (x.cut === null || x.kind === 'agreements' ? '' : '<button type="button" class="btn small line" data-drvx="' + esc(x.cut || x.id) + '" aria-label="' + Hx('SayTakeOutOfYourDrive4w4v', "Take {} out of your {Drive}", esc(x.title)) + '">' + icon('times') + '</button>') + '</li>';
   const driveView = async () => {
     if (!ME) return signInFirst();
     document.title = W('Drive') + ' | ' + SITE.name;
@@ -41,22 +41,22 @@
     const kind = t => '<a class="drvtab' + (t.key === r.tab ? ' on" aria-current="page' : '') + '" href="' + urlOf('drive') + '?tab=' + encodeURIComponent(t.key) + '">' + coverIcon(t.cover, 'file') + '<span>' + esc(nameOf(t)) + '</span><b>' + n(t.n) + '</b></a>';
     if (here) setTimeout(() => { const on = document.querySelector('.drvkinds .drvtab.on'), row = on && on.parentNode;      // the open one in view, on a phone too
       if (row) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2; }, 0);
-    const add = '<button type="button" class="drvadd" data-drvadd aria-haspopup="menu" aria-expanded="false" aria-label="' + Hx('SayAddToDrive1tr6', "Add to Drive") + '" title="' + Hx('SayAddToDrive1tr6', "Add to Drive") + '">' + icon('plus') + '</button>';
+    const add = '<button type="button" class="drvadd" data-drvadd aria-haspopup="menu" aria-expanded="false" aria-label="' + Hx('SayAddToDrive1tr6', "Add to {Drive}") + '" title="' + Hx('SayAddToDrive1tr6', "Add to {Drive}") + '">' + icon('plus') + '</button>';
     return appHead('Drive', '<b class="hnum">' + n(r.total) + '</b>' + add)
       + (here ? '<nav class="drvpath" aria-label="' + esc(W('Drive')) + '"><a href="' + urlOf('drive') + '">' + icon('arrow-left') + '<span>' + esc(W('Drive')) + '</span></a><span class="dim">/</span><b>' + esc(nameOf(here)) + '</b><span class="dim">' + n(here.n) + '</span></nav>'
           + '<nav class="drvtabs drvkinds" aria-label="' + Hx('SayFolders', "Folders") + '">' + r.tabs.map(kind).join('') + '</nav>'
         : '<nav class="drvfolds" aria-label="' + Hx('SayFolders', "Folders") + '">' + r.tabs.map(folder).join('') + '</nav>')
       // one line: a post's hashtag, then the kind of file to open it as, chosen from a menu, or files to upload
-      + '<form class="drvnew" id="drvnew" autocomplete="off"><label for="drvtag">' + Hx('SayOpenANoteAs', "Open a note as") + '</label><input class="field" id="drvtag" placeholder="' + Hx('SayHashtag003z', "#hashtag") + '" aria-label="' + Hx('SayTheHashtagOfANote', "The hashtag of a note") + '" maxlength="60">'
+      + '<form class="drvnew" id="drvnew" autocomplete="off"><label for="drvtag">' + Hx('SayOpenANoteAs', "Open {a note} as") + '</label><input class="field" id="drvtag" placeholder="' + Hx('SayHashtag003z', "#{hashtag}") + '" aria-label="' + Hx('SayTheHashtagOfANote', "The {hashtag} of {a note}") + '" maxlength="60">'
       + '<select class="field" id="drvas" data-drvas aria-label="' + Hx('SayTheKindOfFileToOpenItAs', "The kind of file to open it as") + '"><option value="" selected disabled>' + Hx('SayChooseAType', "Choose a type") + '</option>' + apps.map(t => '<option value="' + esc(t.handle) + '">' + esc(t.name) + '</option>').join('') + '</select>'
       + '<span class="drvup"><input type="file" id="drvfile" accept="image/*,video/*,audio/*" multiple hidden><button type="button" class="btn small" data-drvup>' + icon('upload') + ' ' + Hx('SayUploadFiles', "Upload files") + '</button></span></form><p class="dim drvsay" id="drvsay" role="status"></p>'
       + (here || !r.rows.length ? '' : '<h2 class="sec"><span>' + Hx('SayNewest', "Newest") + '</span></h2>')
       + (r.tab === 'credentials' ? (vault && vault.rows ? vaultBody(vault) : empty(Tx('SayTheVaultIsClosed', "The vault is closed"), (vault && vault.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."))) : r.rows.length ? '<ul class="drvlist" id="drvlist">' + r.rows.map(drvRow).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-drvmore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
-        : empty(Tx('SayNothingHereYet', "Nothing here yet"), r.tab === 'files' ? Tx('SayAPhotoAVideoOrAVoiceNoteYouSendShowsHereAndT093z', "A photo, a video or a voice note you send shows here, and the file of what you bring in from another AI service with My Data.") : r.tab === 'forms' ? Tx('SayANoteThatReferencesStartIsAFormWriteOneOrOpe438p', "A note that references @Start is a form. Write one, or open one, and it is kept here.") : r.tab === 'users' ? Tx('SayASourceYouMakeShowsHere2s6k', "A source you make shows here.") : r.tab === 'posts' ? Tx('SayANoteYouWriteShowsHere2q2m', "A note you write shows here.") : Tx('SayOpenANoteAsASheetADocumentOrAPresentationAnd8ple', "Open a note as a sheet, a document or a presentation and it is kept here. So is every file you send.")));
+        : empty(Tx('SayNothingHereYet', "Nothing here yet"), r.tab === 'files' ? Tx('SayAPhotoAVideoOrAVoiceNoteYouSendShowsHereAndT093z', "A photo, a video or a voice note you send shows here, and the file of what you bring in from another AI service with {My Data}.") : r.tab === 'forms' ? Tx('SayANoteThatReferencesStartIsAFormWriteOneOrOpe438p', "{A note} that references {@Start} is {a form}. Write one, or open one, and it is kept here.") : r.tab === 'users' ? Tx('SayASourceYouMakeShowsHere2s6k', "{A source} you make shows here.") : r.tab === 'posts' ? Tx('SayANoteYouWriteShowsHere2q2m', "{A note} you write shows here.") : Tx('SayOpenANoteAsASheetADocumentOrAPresentationAnd8ple', "Open {a note} as {a sheet}, {a document} or {a presentation} and it is kept here. So is every file you send.")));
   };
   // a post opened as a kind of file: its hashtag typed, then the kind chosen (or chosen first, then Enter in the hashtag)
   const drvOpen = () => { const tag = ($('drvtag').value || '').trim().replace(/^#/, ''), as = $('drvas'), by = as && as.value, say = $('drvsay');
-    if (!/^[A-Za-z0-9]{1,55}$/.test(tag)) { if (say) say.textContent = Tx('SayTypeTheHashtagOfANoteFirst6w7t', "Type the hashtag of a note first."); $('drvtag').focus(); return; }
+    if (!/^[A-Za-z0-9]{1,55}$/.test(tag)) { if (say) say.textContent = Tx('SayTypeTheHashtagOfANoteFirst6w7t', "Type the {hashtag} of {a note} first."); $('drvtag').focus(); return; }
     if (!by) { if (say) say.textContent = Tx('SayChooseWhatToOpenItAs299d', "Choose what to open it as."); as.focus(); return; }
     go('/' + by.toLowerCase() + '/' + tag); };
   document.addEventListener('submit', e => { if (e.target.id !== 'drvnew') return; e.preventDefault(); drvOpen(); });
@@ -92,7 +92,7 @@
     if (drvMenu && drvMenu.btn === b) return drvClose();
     drvClose();
     const menu = document.createElement('div');
-    menu.className = 'ddmenu drvmenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', Tx('SayAddToDrive1tr6', "Add to Drive"));
+    menu.className = 'ddmenu drvmenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', Tx('SayAddToDrive1tr6', "Add to {Drive}"));
     menu.innerHTML = drv.tabs.map(t => '<button type="button" role="menuitem" data-drvmk="' + esc(t.key) + '">' + coverIcon(t.cover, 'file') + '<span>' + esc(t.name || t.key) + '</span></button>').join('');
     document.body.appendChild(menu);
     const r = b.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
@@ -114,7 +114,7 @@
   document.addEventListener('change', e => { if (e.target.id === 'drvas') drvOpen(); });
   document.addEventListener('click', async e => {
     const x = e.target.closest('[data-drvx]');
-    if (x) { if (!(await sure(Tx('SayTakeThisOutOfYourDrive1dtv', "Take this out of your Drive?"), Tx('SayTakeItOut', "Take it out"), Tx('SayTheNoteIsNotChangedOpenItThisWayAgainAndItIs55jj', "The note is not changed. Open it this way again and it is kept again.")))) return;
+    if (x) { if (!(await sure(Tx('SayTakeThisOutOfYourDrive1dtv', "Take this out of your {Drive}?"), Tx('SayTakeItOut', "Take it out"), Tx('SayTheNoteIsNotChangedOpenItThisWayAgainAndItIs55jj', "The {note} is not changed. Open it this way again and it is kept again.")))) return;
       const r = await post('/api/drive/remove', { id: x.dataset.drvx }).catch(() => null); if (r && r.ok) render(); return; }
     const m = e.target.closest('[data-drvmore]');
     if (m) { m.disabled = true; const r = await get('/api/drive?n=40&before=' + encodeURIComponent(m.dataset.drvmore) + (drv.tab ? '&tab=' + encodeURIComponent(drv.tab) : '')).catch(() => null);

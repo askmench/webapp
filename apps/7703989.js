@@ -36,10 +36,10 @@ const MOST = 300;                                     // bookings read again fro
 const inert = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
 // what became of a booking taken off the list, and what its task becomes: [the task's state, the comment]
 function closing(x) {
-  if (x.state === 'assigned') return ['Finished', Sx('SayAssignedItIsOnNowTheHourlyCheckTookItOffUnas1cti', "Assigned: it is on {} now. The hourly check took it off Unassigned.", x.unit ? inert(x.unit.t) : Sx('SayAUnit6ley', "a unit"))];
-  if (x.state === 'cancelled') return ['Cancelled', Sx('SayTheReservationIsNowSoThereIsNothingToAssign144c', "The reservation is {} now, so there is nothing to assign.", x.status || Sx('SayCancelled6u8f', "cancelled"))];
+  if (x.state === 'assigned') return ['Finished', Sx('SayAssignedItIsOnNowTheHourlyCheckTookItOffUnas1cti', "Assigned: it is on {} now. The hourly check took it off {Unassigned}.", x.unit ? inert(x.unit.t) : Sx('SayAUnit6ley', "a unit"))];
+  if (x.state === 'cancelled') return ['Cancelled', Sx('SayTheReservationIsNowSoThereIsNothingToAssign144c', "The {reservation} is {} now, so there is nothing to assign.", x.status || Sx('SayCancelled6u8f', "cancelled"))];
   if (x.state === 'ended') return ['Cancelled', Sx('SayItsStayEndedOnWhileItWasStillOnTheMultiUnit6lfn', "Its stay ended on {} while it was still on the multi-unit.", x.out || '')];
-  return ['Cancelled', Sx('SayTheReservationIsNoLongerBroughtInFromItsPMS4h7f', "The reservation is no longer brought in from its PMS.")];
+  return ['Cancelled', Sx('SayTheReservationIsNoLongerBroughtInFromItsPMS4h7f', "The {reservation} is no longer brought in from its PMS.")];
 }
 
 module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins = new Set(), holds = async () => true, log = () => {} }) => {
@@ -84,16 +84,16 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
   // The check: the list made to say what Guesty holds now, and the tasks kept with it. As `me`, for `me`'s bookings.
   async function check(site, me, { loop = '' } = {}) {
     const k = await ids(), report = { parked: 0, placed: [], taken: [], tasks: [], closed: [], reread: null, notes: [] };
-    if (!k.list) return { ...report, trouble: [Sx('SayUnassignedIsNotOnTheLedgerYet82sa', "@Unassigned is not on the ledger yet")] };
-    if (!(await holds(me.id))) return { ...report, trouble: [Sx('SayTheUnassignCheckIsForMembersWhoHoldTheSuperp8gd1', "The Unassign check is for members who hold the superpower of Ideation")] };
+    if (!k.list) return { ...report, trouble: [Sx('SayUnassignedIsNotOnTheLedgerYet82sa', "{@Unassigned} is not on the {ledger} yet")] };
+    if (!(await holds(me.id))) return { ...report, trouble: [Sx('SayTheUnassignCheckIsForMembersWhoHoldTheSuperp8gd1', "The Unassign check is for {members} who hold the {superpower} of Ideation")] };
     const on = await listed(k);
     const first = await portfolio.parked(me, { wait: 90000, also: [...on.keys()] });
-    if (!first) return { ...report, trouble: [Sx('SayTheReservationsWereStillBeingReadTheNextRunL49z2', "the reservations were still being read: the next run looks again")] };
+    if (!first) return { ...report, trouble: [Sx('SayTheReservationsWereStillBeingReadTheNextRunL49z2', "the {reservations} were still being read: the next run looks again")] };
     // 2. read again from Guesty now: those parked and those on the list, the soonest first
     const ask = [...new Map([...first.rows, ...[...first.also.values()].filter(x => x.state !== 'gone')].map(x => [x.id, x])).values()]
       .sort((a, b) => (a.in || '').localeCompare(b.in || '')).slice(0, MOST);
     try { report.reread = await pms.reread(me, 'Reservations', ask.map(x => ({ id: x.id, code: x.code }))); }
-    catch (e) { report.notes.push(Sx('SayTheReservationsWereNotReadAgainFromTheirPMST388h', "the reservations were not read again from their PMS ({}): the ledger's copy was used", String(e && e.message || e).slice(0, 100))); }
+    catch (e) { report.notes.push(Sx('SayTheReservationsWereNotReadAgainFromTheirPMST388h', "the {reservations} were not read again from their PMS ({}): the {ledger}'s copy was used", String(e && e.message || e).slice(0, 100))); }
     const now = report.reread && report.reread.read ? await portfolio.parked(me, { wait: 30000, also: [...on.keys()] }) : first;
     const at = now || first, gone = new Set((report.reread && report.reread.gone) || []);
     const parked = at.rows.filter(x => !gone.has(x.id));
@@ -127,10 +127,10 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
     for (const x of parked) {
       const tag = had.get(x.id), state = await stateOf(tag);
       if (tag && state && !['Finished', 'Cancelled'].includes(state)) continue;      // asked for already, and not done
-      const who = whoFor(byConn, x), guest = inert(x.guest) || x.code || Sx('SayAGuest', "A guest"), multi = inert(x.multi ? x.multi.t : '');
+      const who = whoFor(byConn, x), guest = inert(x.guest) || x.code || Sx('SayAGuest', "{A guest}"), multi = inert(x.multi ? x.multi.t : '');
       const page = pages.get(x.id);
       const text = [Sx('SayAssignToAUnitOf9w8x', "Assign {} to a unit of {}", guest, multi),
-        Sx('SayIsBookedAtToButTheBookingIsHeldOnTheMultiUni275v', "{} ({}) is booked at {}, {} to {}, but the booking is held on the multi-unit itself rather than on one of its {} units. Give it a unit in {}: the hourly check then finishes this task.",
+        Sx('SayIsBookedAtToButTheBookingIsHeldOnTheMultiUni275v', "{} ({}) is booked at {}, {} to {}, but the booking is held on the multi-unit itself rather than on one of its {} units. Give it a unit in {}: the hourly check then finishes this {task}.",
           guest, x.code || Sx('SayNoCode582z', "no code"), multi, x.in || '?', x.out || '?', x.multi ? x.multi.units : '', page ? page.pms : 'its PMS'),
         ...(page ? [page.url] : []), '',
         '@' + x.h, ...(x.multi ? ['@' + x.multi.h] : []), '@' + listH, '@' + dueH + ' ' + (x.in && x.in > today ? x.in : today),
@@ -138,7 +138,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
       try {
         const made = await tasks.create(site, me, { text, private: true, importing: true });
         report.tasks.push({ hashtag: made.hashtag, booking: x.h, to: who.admins.map(a => a.handle), spaces: who.spaces.map(p => p.handle) });
-      } catch (e) { report.notes.push(Sx('SayNoTaskWasMadeFor66hw', "no task was made for {}: {}", x.code || x.h, String(e && e.message || e).slice(0, 100))); }
+      } catch (e) { report.notes.push(Sx('SayNoTaskWasMadeFor66hw', "no {task} was made for {}: {}", x.code || x.h, String(e && e.message || e).slice(0, 100))); }
     }
     log('[unassign] member ' + me.id + ' checked: ' + parked.length + ' parked, ' + report.placed.length + ' placed, ' + report.taken.length + ' taken off, ' + report.tasks.length + ' tasks made, ' + report.closed.length + ' closed'
       + (report.reread ? ', ' + report.reread.read + ' read again from the PMS (' + report.reread.changed + ' changed, ' + report.reread.gone.length + ' gone)' : ''));

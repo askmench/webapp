@@ -125,10 +125,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
     return together(pool, async run => {
       const posts = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = ANY($1)`, [[...new Set([tag(body.root), tag(body.post)])], LIMITS]);
       const root = posts.find(p => p.hashtag.toLowerCase() === tag(body.root)), post = posts.find(p => p.hashtag.toLowerCase() === tag(body.post));
-      if (!root || !post) throw new Say(Sx('SayThatNoteNoLongerExists', "That note no longer exists"));
-      for (const p of [root, post]) if (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin) throw new Refuse(Sx('SayThatNoteIsNotOpenToYou', "That note is not open to you"));
+      if (!root || !post) throw new Say(Sx('SayThatNoteNoLongerExists', "That {note} no longer exists"));
+      for (const p of [root, post]) if (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin) throw new Refuse(Sx('SayThatNoteIsNotOpenToYou', "That {note} is not open to you"));
       const isRoot = String(root.id) === String(post.id);
-      if (!isRoot && !(await run(`WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.post_out FROM t JOIN mench.links l ON l.post_in = t.id AND l.type = $2 AND l.post_out IS NOT NULL) SELECT 1 FROM t WHERE t.id = $3 LIMIT 1`, [root.id, TYPE.next, post.id])).length) throw new Say(Sx('SayThatNoteIsNotPartOfThisTree', "That note is not part of this tree"));
+      if (!isRoot && !(await run(`WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.post_out FROM t JOIN mench.links l ON l.post_in = t.id AND l.type = $2 AND l.post_out IS NOT NULL) SELECT 1 FROM t WHERE t.id = $3 LIMIT 1`, [root.id, TYPE.next, post.id])).length) throw new Say(Sx('SayThatNoteIsNotPartOfThisTree', "That {note} is not part of this tree"));
       const m = (await marksOf(run, [String(post.id)], await sign())).get(String(post.id)) || { input: null, required: false, pay: false };
       if (m.pay) throw new Say(Sx('SayThisStepTakesAPaymentAndPaymentsAreNotConnec4qvl', "This step takes a payment, and payments are not connected yet"));
       const kids = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $3 AND l.post_in = $1 AND l.user_in IS NULL AND l.user_out IS NULL`, [post.id, LIMITS, TYPE.next]);
@@ -152,12 +152,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       }
       if (asksFile) {
         const h = String(body.file || '').replace(/^@/, '');
-        if (h) { [file] = await run(`SELECT u.id FROM mench.users u WHERE lower(u.handle) = lower($1) AND ${IS_FILE('u')}`, [h]); if (!file) throw new Say(Sx('SayThatFileIsNotOnTheLedgerSendItAgain104a', "That file is not on the ledger. Send it again")); }
+        if (h) { [file] = await run(`SELECT u.id FROM mench.users u WHERE lower(u.handle) = lower($1) AND ${IS_FILE('u')}`, [h]); if (!file) throw new Say(Sx('SayThatFileIsNotOnTheLedgerSendItAgain104a', "That file is not on the {ledger}. Send it again")); }
         else if (!many && m.required) throw new Say(Sx('SayThisStepAsksForAPhotoOrAVideo', "This step asks for a photo or a video"));
         else if (many) missing.push(Sx('SayAPhotoOrAVideo5d0s', "a photo or a video"));
       }
       if (asksSign) {                                       // a signature: the full name, the drawing where there is one, and the terms agreed to (apps/7660434.js)
-        if (me.viaKey || me.viaLoop) throw new Refuse(Sx('SayASignatureIsGivenByTheMemberSignedInOnTheSit3rle', "A signature is given by the member, signed in on the site"));
+        if (me.viaKey || me.viaLoop) throw new Refuse(Sx('SayASignatureIsGivenByTheMemberSignedInOnTheSit3rle', "A signature is given by the {member}, signed in on the site"));
         const c = signature(body);
         if (c.bad) throw new Say(c.bad);
         parts.sign = c.v;

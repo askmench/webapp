@@ -409,7 +409,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function summarize(site, me, body = {}) {
     person(me);
     const f = await found(me, String(body.thread || '').replace(/^#/, ''));
-    if (!f) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That conversation is not one you read here"));
+    if (!f) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here"));
     const k = await markIds();
     if (!aside || !k.ConversationAside || !k.ConversationSummary) throw new Say(Sx('SayThisIsBeingPreparedTryAgainInAMinute0fki', "This is being prepared. Try again in a minute"));
     const words = await wordsOf(f, 200);
@@ -426,7 +426,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function translationOf(me, body = {}) {
     if (!me) return null;
     const f = await found(me, String(body.thread || '').replace(/^#/, ''));
-    if (!f) return { ok: false, error: Sx('SayThatConversationIsNotOneYouReadHere', "That conversation is not one you read here") };
+    if (!f) return { ok: false, error: Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here") };
     const L = await pub.languages(q), want = String(body.to || '').replace(/^@/, '').toLowerCase(), to = [...L.byId.values()].find(x => x.handle.toLowerCase() === want || x.code === want);
     if (!to) return { ok: false, error: Sx('SayChooseALanguage', "Choose a language") };
     return { ok: true, to: { handle: to.handle, name: to.name, code: to.code || '' }, messages: Object.fromEntries(await translated(f, to.code || to.handle)) };
@@ -447,7 +447,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function translate(site, me, body = {}) {
     person(me);
     const f = await found(me, String(body.thread || '').replace(/^#/, ''));
-    if (!f) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That conversation is not one you read here"));
+    if (!f) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here"));
     const k = await markIds();
     if (!aside || !k.ConversationAside || !k.translation) throw new Say(Sx('SayThisIsBeingPreparedTryAgainInAMinute0fki', "This is being prepared. Try again in a minute"));
     const L = await pub.languages(q), want = String(body.to || '').replace(/^@/, '').toLowerCase(), to = [...L.byId.values()].find(x => x.handle.toLowerCase() === want || x.code === want);
@@ -480,30 +480,30 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function act(site, me, body = {}) {
     person(me);
     const what = String(body.do || '');
-    if (!DOES.has(what)) throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this app does"));
+    if (!DOES.has(what)) throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
     const k = await markIds();
     if (!k.ready) throw new Say(Sx('SayThisIsBeingPreparedTryAgainInAMinute0fki', "This is being prepared. Try again in a minute"));
     const tags = [...new Set((Array.isArray(body.threads) ? body.threads : [body.thread]).map(t => String(t || '').replace(/^#/, '')).filter(t => /^[A-Za-z0-9]{1,55}$/.test(t)))].slice(0, 100);
-    if (!tags.length) throw new Say(Sx('SayChooseAConversation', "Choose a conversation"));
+    if (!tags.length) throw new Say(Sx('SayChooseAConversation', "Choose {a conversation}"));
     let until = 0;
     if (what === 'snooze') {
       const at = body.until ? Date.parse(body.until) : NaN, hours = N(body.hours);
       until = Number.isFinite(at) ? at : hours > 0 ? now() + hours * 3600000 : 0;
       if (!until || until < now() + 60000) throw new Say(Sx('SayChooseWhenItComesBackATimeStillToCome8n52', "Choose when it comes back: a time still to come"));
-      if (until > now() + 90 * 86400000) throw new Say(Sx('SayAConversationIsSnoozedFor90DaysAtMost20yf', "A conversation is snoozed for 90 days at most"));
+      if (until > now() + 90 * 86400000) throw new Say(Sx('SayAConversationIsSnoozedFor90DaysAtMost20yf', "{A conversation} is snoozed for 90 days at most"));
     }
     forget(me);
     const ix = await index(me), out = { ok: true, changed: 0 };
     for (const tag of tags) {
       const f = await found(me, tag);
-      if (!f) { if (tags.length === 1) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That conversation is not one you read here")); continue; }
+      if (!f) { if (tags.length === 1) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here")); continue; }
       const r = f.row;
       let to = null;
       if (what === 'assign') {
         const tm = await staffOf(me, f.source, 15000);
         if (!tm) throw new Say(Sx('SayYourTeamIsStillBeingReadTryAgainInAMoment3qb0', "Your team is still being read. Try again in a moment"));
         to = tm.find(t => String(t.handle).toLowerCase() === String(body.to || '').replace(/^@/, '').toLowerCase());
-        if (!to) throw new Say(Sx('SayChooseAStaffMemberGenieIsOnForOfThisConversa5k86', "Choose a staff member Genie is on for, of this conversation's connection"));
+        if (!to) throw new Say(Sx('SayChooseAStaffMemberGenieIsOnForOfThisConversa5k86', "Choose a staff {member} Genie is on for, of this {conversation}'s {connection}"));
         if (r.assigned === N(to.id)) continue;
       }
       // what does not change is not written again
@@ -526,14 +526,14 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   // written by that person. Refused through an API key: an agent holds a key, a person signs in.
   async function mark(site, me, body) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
-    if (me.viaKey) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteSaysAConversatio9lys', "Only a person signed in on the site says a conversation is done: it cannot be done through an API key"));
+    if (me.viaKey) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteSaysAConversatio9lys', "Only a person signed in on the site says {a conversation} is done: it cannot be done through an API key"));
     const tags = [...new Set((Array.isArray(body.threads) ? body.threads : [body.thread]).map(t => String(t || '').replace(/^#/, '')).filter(t => /^[A-Za-z0-9]{1,55}$/.test(t)))].slice(0, 100), on = body.done !== false;
-    if (!tags.length) throw new Say(Sx('SayChooseAConversation', "Choose a conversation"));
+    if (!tags.length) throw new Say(Sx('SayChooseAConversation', "Choose {a conversation}"));
     forget(me);
     const out = { ok: true, done: on, changed: 0, chains: 0 };
     for (const tag of tags) {
       const f = await found(me, tag);
-      if (!f) { if (tags.length === 1) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That conversation is not one you read here")); continue; }
+      if (!f) { if (tags.length === 1) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here")); continue; }
       const n = await together(pool, async run => {
         const n = await engine.retag(run, site.id, me.id, f.row.post, on);
         // done or pending again, said by a person, ends a snooze

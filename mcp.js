@@ -89,7 +89,7 @@ async function handle(msg, headers, ctx) {
     const e = typeof params.name === 'string' ? byTool.get(params.name) : null;
     if (!e) return { error: [CODE.params, Sx('SayUnknownTool3vo4', "Unknown tool: {}", (String(params.name).slice(0, 80)))] };
     const text = (out, bad) => ({ content: [{ type: 'text', text: typeof out === 'string' ? out : JSON.stringify(out) }], ...(typeof out === 'string' ? {} : { structuredContent: out }), isError: !!bad });
-    if (!allowed(e, ctx.me)) return { result: { ...text(e.needs === 'admin' ? Sx('SayThisIsForAdministratorsWithAKeyMadeAsAdminis4cih', "This is for administrators, with a key made as Administrator.") : Sx('SayThisConnectionMayReadAndNothingElseToLetItWr0tln', "This connection may read and nothing else. To let it write, end it at {} and connect again, choosing to read and write.", info.where + info.agents), true),
+    if (!allowed(e, ctx.me)) return { result: { ...text(e.needs === 'admin' ? Sx('SayThisIsForAdministratorsWithAKeyMadeAsAdminis4cih', "This is for {administrators}, with a key made as {Administrator}.") : Sx('SayThisConnectionMayReadAndNothingElseToLetItWr0tln', "This {connection} may read and nothing else. To let it write, end it at {} and connect again, choosing to read and write.", info.where + info.agents), true),
       _meta: { 'mcp/www_authenticate': ['Bearer resource_metadata="' + info.where + '/.well-known/oauth-protected-resource/mcp", error="insufficient_scope", error_description="This connection may read and nothing else"'] } } };
     try { return { result: text(await ctx.run(e, argsFor(e, params.arguments))) }; }
     catch (err) {

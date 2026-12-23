@@ -11,12 +11,16 @@
 //     Tx('SaySavedItemsq0f3', "Saved {} items", n)                a place that takes plain text; {} is where a value goes
 //     Sx('SayEnterAName', "Enter a name")                         what the server answers (say.js)
 //
+// What Mench calls a thing is no word of the text but a source of its own, so a text says it in braces, and the name that
+// source has today stands there (terms.js): "Nobody else is in this {space}". Rename @Spaces, and every text that says it follows.
+//
 // The first argument is the handle the text's user is born with, made from the text by handleOf() below, so the same
 // text is the same user wherever it is written. Nobody writes these calls by hand: write the text plainly and run
-// `node tools/words.js --write`, which wraps every text it finds. This file is the part that needs no parser: it finds
-// the calls, says which users they ask for, and checks that each handle matches its text. The server reads it at its
-// start (registry.js writes the users that are missing) and whenever the ledger moves (the names that were changed).
+// `node tools/words.js --write`, which wraps every text it finds and puts the braces. This file is the part that needs no
+// parser: it finds the calls, says which users they ask for, and checks that each handle matches its text. The server reads it
+// at its start (registry.js writes the users that are missing) and whenever the ledger moves (the names that were changed).
 'use strict';
+const terms = require('./terms');
 
 const NAME_MAX = 233;                                        // a name on the ledger is this long at most; a longer text keeps its whole self in the description
 const oneLine = t => String(t).replace(/[ \t\r\n\f]+/g, ' ').trim();
@@ -26,9 +30,10 @@ const mark = text => { let h = 0x811c9dc5; for (const b of Buffer.from(text, 'ut
 
 // The handle a text's user is born with: "Say" and the text's words run together. A text in plain sentence case
 // ("Open the chat") is that alone; any other (punctuation, capitals inside, a value, a long one) also carries its mark,
-// so no two texts share a handle and a text's handle never depends on what else the page says.
+// so no two texts share a handle and a text's handle never depends on what else the page says. It is made from the text as it
+// reads, its braces left out, so that it stays the same when a word of it becomes a term.
 function handleOf(text) {
-  const name = oneLine(text), words = name.replace(/<\/?[a-z]+>/g, ' ').replace(/[’']/g, '').match(/[A-Za-z0-9]+/g) || [];
+  const name = oneLine(terms.plain(text)), words = name.replace(/<\/?[a-z]+>/g, ' ').replace(/[’']/g, '').match(/[A-Za-z0-9]+/g) || [];
   const camel = words.map(w => w[0].toUpperCase() + w.slice(1)).join('');
   const simple = /^[A-Z][a-z]*( [a-z]+)*$/.test(name) && camel.length <= 44;
   return 'Say' + camel.slice(0, 44) + (simple ? '' : mark(name));
@@ -71,7 +76,7 @@ function parts(src, from = '') {
 // list its texts in the order they are written. `sources` is [{ file, src }]; a text written in several parts is listed
 // under the first. Each entry is in the shape registry.write() takes.
 const ROOT = { handle: 'Words', name: 'Words', cover: 'far fa-quote-left', under: [['Interface']],
-  bio: 'Every text the site writes in its own words: labels, headings, sentences and messages. Each is a source, listed under the part of the site it is written in. Rename one here and the site says the new words; {} in a name is where a value goes.' };
+  bio: 'Every text the site writes in its own words: labels, headings, sentences and messages. Each is a source, listed under the part of the site it is written in. Rename one here and the site says the new words; {} in a name is where a value goes. A word in braces is said by the source it stands for (Terminology), so renaming that source changes every text that says it.' };
 const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 // The sources the site writes its own texts in: the page first, part by part in the order the parts are joined
 // (pageparts.js), then every source of the server: server.js, the shared ones by name, then each app's own (apps/, named
@@ -97,11 +102,13 @@ const SERVER_ABOUT = { '7722704': 'Mench for Chrome', publish: 'writing a post',
   '3898351': 'notifications', '44349': 'the calendar', '3904955': 'test cases', '3904406.cron': 'loops', fonts: 'fonts and sizes', ranges: 'ranges of time', mail: 'email', leftmenu: 'the left menu' };
 const serverPart = file => { const about = SERVER_ABOUT[String(file).replace(/^.*\//, '').replace(/\.js$/, '')]; return 'what the server answers' + (about ? ' about ' + about : ''); };
 function want(sources) {
-  const lists = new Map(), words = new Map();
+  const lists = new Map(), words = new Map(), split = [];
   for (const { file, src, server: said, head } of sources) {
     const partOf = parts(src, head), server = said === undefined ? !/(^|\/)web\//.test(file) : said;      // (a source handed in with no word on it is the page's when it lies in web/)
     for (const c of calls(src)) {
-      if (!c.handle || c.handle !== handleOf(c.text) || words.has(c.handle.toLowerCase())) continue;
+      if (!c.handle || c.handle !== handleOf(c.text)) continue;
+      const had = words.get(c.handle.toLowerCase());
+      if (had) { if (oneLine(had.text) !== oneLine(c.text)) split.push([had.text, c.text, file]); continue; }      // one text, and its terms not said the same way in two places
       const part = server ? serverPart(file) : partOf(c.at), key = part.toLowerCase();
       if (!lists.has(key)) { const camel = (part.replace(/[’']/g, '').match(/[A-Za-z0-9]+/g) || []).map(capital).join('').slice(0, 44);
         lists.set(key, { handle: 'Words' + camel, name: ('Words: ' + capital(part)).slice(0, NAME_MAX), cover: 'far fa-quote-left', under: [['Words', lists.size + 1]], bio: 'The texts of this part of the site, in the order it writes them.', n: 0 }); }
@@ -109,15 +116,18 @@ function want(sources) {
       words.set(c.handle.toLowerCase(), { handle: c.handle, name: long ? name.slice(0, NAME_MAX - 1) + '…' : name, cover: 'far fa-quote-left', under: [[list.handle, ++list.n]], bio: long ? name : '', text: c.text });
     }
   }
-  return { root: ROOT, lists: [...lists.values()].map(({ n, ...l }) => l), words: [...words.values()] };
+  return { root: ROOT, lists: [...lists.values()].map(({ n, ...l }) => l), words: [...words.values()], split };
 }
 
 // What a text's user says today, when that is no longer what the source says: null while it is unchanged. `user` is its
 // row on the ledger ({ name, bio }); a long text lives in the description, its name being only its beginning.
+const kept = (born, user) => oneLine((born.length > NAME_MAX && user.bio) || user.name || '');
 function saidNow(word, user) {
-  const born = oneLine(word.text), long = born.length > NAME_MAX;
-  const now = long ? oneLine(user.bio || '') : oneLine(user.name || '');
-  return now && now !== born ? now : null;
+  const born = oneLine(word.text), now = kept(born, user);
+  return now && terms.plain(now) !== terms.plain(born) ? now : null;
 }
+// ...and whether the ledger holds the same words with their terms said another way: with no braces, as before a term had a source, or with
+// others than the code has now. Such a text is written there anew (server.js), so that what a reader of the ledger sees is what the site goes by.
+const bare = (word, user) => { const born = oneLine(word.text), now = kept(born, user); return now !== born && terms.plain(now) === terms.plain(born); };
 
-module.exports = { EXTENSION, NAME_MAX, oneLine, handleOf, calls, wrong, fix, parts, lastHead, sources, serverPart, want, saidNow, ROOT };
+module.exports = { EXTENSION, NAME_MAX, oneLine, handleOf, calls, wrong, fix, parts, lastHead, sources, serverPart, want, saidNow, bare, ROOT };

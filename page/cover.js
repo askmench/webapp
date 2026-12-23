@@ -7,7 +7,7 @@
   const coverField = (id, u, pictures) => fl(id, W('usercover'), '<span class="coverin"><span class="cvp" id="' + id + '_p">' + avatar(u) + '</span><input class="field" id="' + id + '" name="cover" data-cover value="' + esc(u.coverRef || u.cover || '') + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + Hx('SayAnEmojiAnIconAPhoto9zwx', "An emoji, an icon, a photo") + '"></span>')
     + '<div class="cvset" data-for="' + id + '"><div class="cvtools">' + menuChoices('CoverKinds').filter(e => e.key !== 'upload' || (ME && SITE.uploads)).map(e => '<button type="button" class="btn line small" data-cv="' + e.key + '"' + (e.key === 'emoji' ? ' aria-expanded="false"' : '') + '>' + (e.key === 'upload' ? coverIcon(e.cover, 'image') + ' ' : '') + esc(e.name) + '</button>').join('')
     + (ME && SITE.uploads ? '<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden data-cvfile>' : '') + '</div>'
-    + '<p class="cvsay" role="status" aria-live="polite">' + (pictures ? Hx('SayOrTypeOneAnEmojiIconClassesAndTheHandleOfAPh8buu', "Or type one: an emoji, icon classes, @ and the handle of a photo, or the https address of an image.") : Hx('SayOrTypeOneAnEmojiIconClassesOrAndTheHandleOfA1bhg', "Or type one: an emoji, icon classes, or @ and the handle of a photo.")) + '</p><div class="cvemo" hidden></div></div>';
+    + '<p class="cvsay" role="status" aria-live="polite">' + (pictures ? Hx('SayOrTypeOneAnEmojiIconClassesAndTheHandleOfAPh8buu', "Or type one: an emoji, icon classes, @ and the {handle} of a photo, or the https address of an image.") : Hx('SayOrTypeOneAnEmojiIconClassesOrAndTheHandleOfA1bhg', "Or type one: an emoji, icon classes, or @ and the {handle} of a photo.")) + '</p><div class="cvemo" hidden></div></div>';
   async function coverShow(input) {                          // draw what the line stands for, beside it
     const box = $(input.id + '_p'); if (!box) return;
     const v = input.value.trim(), name = ((input.form && input.form.elements.name) || {}).value || '?', low = v.toLowerCase();
@@ -51,7 +51,7 @@
     const r = await sendFile(blob, part => say(Tx('SaySending6948', "Sending: {}%", (Math.round(part * 100)))));
     if (!r.ok) return say(r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
     cvUrls.set(('@' + r.handle).toLowerCase(), r.url);
-    coverSet(input, '@' + r.handle, Hx('SayAndTheCoverReferencesIt1hoy', "{}, and the cover references it.", (r.created ? Hx('SayThePhotoIsNowTheSource0is4', "The photo is now the source {}", '<b>@' + esc(r.handle) + '</b>') : Hx('SayTheLedgerHadThisPhotoAlreadyAs6k9f', "The ledger had this photo already, as {}", '<b>@' + esc(r.handle) + '</b>'))));
+    coverSet(input, '@' + r.handle, Hx('SayAndTheCoverReferencesIt1hoy', "{}, and the cover references it.", (r.created ? Hx('SayThePhotoIsNowTheSource0is4', "The photo is now the {source} {}", '<b>@' + esc(r.handle) + '</b>') : Hx('SayTheLedgerHadThisPhotoAlreadyAs6k9f', "The {ledger} had this photo already, as {}", '<b>@' + esc(r.handle) + '</b>'))));
   });
   document.addEventListener('input', e => {
     if (e.target.matches('[data-cvq]')) return cvEmoList(e.target.closest('.cvemo'), e.target.value);
@@ -142,7 +142,7 @@
       if (kind === 'newspace') {
         const r = await post('/api/spaces', { do: 'new', name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio') });
         if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
-        $('dlg').close(); toast(Tx('SayNew7rbo', "New {}", (W('workspace').toLowerCase())), '/@' + r.handle, '@' + r.handle); return go(urlOf('tasks') + '?ws=' + encodeURIComponent(r.handle));
+        $('dlg').close(); toast(Tx('SayNewSpace', "New {space}"), '/@' + r.handle, '@' + r.handle); return go(urlOf('tasks') + '?ws=' + encodeURIComponent(r.handle));
       }
       if (kind === 'newuser') {
         const r = await post('/api/manage/user', { name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio'), under: form.dataset.of ? { of: form.dataset.of, side: form.dataset.side } : null,
@@ -151,7 +151,7 @@
         $('dlg').close();
         if (form.dataset.copyof) {                         // a copy: what came with it, and the copy opened
           const nc = r.notCopied || {}, left = (nc.views || 0) + (nc.contact || 0) + (nc.private || 0) + (nc.gone || 0);
-          toast(Tx('SayCopiedAsWithLinks0xyy', "Copied @{} as @{}, with {} links", form.dataset.copyof, r.handle, n(r.copied || 0)) + (left ? ' ' + Tx('SayNotCopiedViewsContactDetailsPrivateValues651c', "({} not copied: views, contact details, private values)", n(left)) : ''));
+          toast(Tx('SayCopiedAsWithLinks0xyy', "Copied @{} as @{}, with {} {links}", form.dataset.copyof, r.handle, n(r.copied || 0)) + (left ? ' ' + Tx('SayNotCopiedViewsContactDetailsPrivateValues651c', "({} not copied: views, contact details, private values)", n(left)) : ''));
           return go('/@' + r.handle);
         }
         render(); toast(W('NewSource'), '/@' + r.handle, '@' + r.handle); return;
@@ -168,6 +168,7 @@
         : { confirm: d.get('confirm') || (kind === 'removeUser' || kind === 'removePost' ? 'asked' : '') };      // the window that asked is the confirmation; a large removal also has the name typed
       const changed = kind === 'user' ? dpRead(form) : null;
       if (changed) body.profile = changed;
+      if (kind === 'user') { const also = await relPicked(form); if (!also) { btn.disabled = false; return sayIn(form, Tx('SayLookThroughWhatChangesWithItThenSaveAgain5kg4', "Look through what changes with it, then save again")); } if (also.length) body.also = also; }      // what takes its name from this one, or says it (page/related.js)
       let r = await post(kind === 'user' ? '/api/manage/user/' + form.dataset.id : kind === 'unlink' ? '/api/manage/link/' + form.dataset.id + '/remove'
         : '/api/manage/' + (kind === 'removeUser' ? 'user/' : 'post/') + form.dataset.id + '/remove', body);
       if (!r.ok && r.ask && changed) {                           // answers were given up: named, and asked once more before they are taken off the ledger
@@ -178,7 +179,7 @@
       $('dlg').close();
       const [name, arg] = route();
       if (kind === 'user') {
-        toast(r.chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed"));
+        toast(!r.chains ? Tx('SayNothingWasChanged', "Nothing was changed") : !r.also ? W('Updated') : (r.also.names + r.also.texts === 1 ? Tx('SayRenamedAnd1MoreWithIt7lvm', "Renamed, and 1 more with it") : Tx('SayRenamedAndMoreWithIt6yta', "Renamed, and {} more with it", n(r.also.names + r.also.texts))) + (r.also.left.length ? '. ' + Tx('SayNotChanged6wvn', "Not changed: {}", r.also.left.join(', ')) : ''));
         if (ME && ME.id === r.id) { const me = await ask('/api/me'); if (me) ME = me.user || null; chrome(name); }
         if (name === 'user' && String(arg).toLowerCase() === String(form.dataset.was).toLowerCase() && r.handle !== form.dataset.was) history.replaceState(null, '', '/@' + r.handle + location.search);
         return render();

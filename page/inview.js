@@ -43,7 +43,7 @@
     if (!got || Date.now() - got.at > 60000) { const r = await ask('/api/loops/of?app=' + encodeURIComponent(app)); got = { at: Date.now(), loops: (r && r.loops) || [] }; loopsOn.set(app, got); }
     const main = $('main'); if (mine !== turn || !got.loops.length || !main || main.querySelector('.loopbar')) return;
     const bar = document.createElement('div'); bar.className = 'loopbar'; bar.setAttribute('role', 'note');
-    bar.innerHTML = pic('Loops', 'clock-rotate-left') + '<span>' + (got.loops.length === 1 ? Hx('SayALoopWorksOnThisApp8o57', "A loop works on this app:") : Hx('SayLoopsWorkOnThisApp3mz4', "{} loops work on this app:", n(got.loops.length))) + ' '
+    bar.innerHTML = pic('Loops', 'clock-rotate-left') + '<span>' + (got.loops.length === 1 ? Hx('SayALoopWorksOnThisApp8o57', "{A loop} works on this {app}:") : Hx('SayLoopsWorkOnThisApp3mz4', "{} {loops} work on this {app}:", n(got.loops.length))) + ' '
       + got.loops.map(l => '<a href="' + urlOf('loops') + '?loop=' + encodeURIComponent(l.hashtag) + '">' + esc(l.title || '#' + l.hashtag) + '</a> <small>' + esc([l.says, l.paused ? Tx('SayPaused', "Paused") : l.next ? Tx('SayIn2tg4', "in {}", loopUntil(l.next)) : ''].filter(Boolean).join(' · ')) + '</small>').join(', ') + '</span>';
     const head = main.querySelector('.head'); if (head) head.after(bar); else main.prepend(bar);
   }

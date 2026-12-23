@@ -27,7 +27,7 @@ const Sx = require('../say');                                  // what the serve
 const { PmsError } = require('./43017');
 const guardRules = require('../guard'), harness = require('../harness');
 
-const ASKED = 'asked, through a connection of their own';   // what the line that names the asker says, on an agent's answer
+const asked = () => Sx('SayAskedThroughAConnectionOfTheirOwn8xnd', "asked, through {a connection} of their own");      // what the line that names the asker says, on an agent's answer
 const STATE = { waiting: 1, answered: 2, asks: 5 };
 const BORN = { asked: 'a2aasked', app: 'a2aagent' };
 // how many agents one post asks, how long a task may be waited for, how long a title is, and how soon a new task is looked at again
@@ -115,10 +115,10 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
     }
     const m = await marks(), keep = await keepOf(p.id, m);
     for (const a of agents) {
-      if (a.perm !== 'write') { hold(a, Sx('SayItMayOnlyBeReadGiveItsSkillsReadAndWriteInCo7zxa', "it may only be read. Give its skills Read and write in Connectors to ask it")); continue; }
-      if (keep === null) { hold(a, Sx('SayThisNoteCarriesALimitAnAnswerCouldNotKeep42t2', "this note carries a limit an answer could not keep")); continue; }
+      if (a.perm !== 'write') { hold(a, Sx('SayItMayOnlyBeReadGiveItsSkillsReadAndWriteInCo7zxa', "it may only be read. Give its {skills} Read and write in {Connectors} to ask it")); continue; }
+      if (keep === null) { hold(a, Sx('SayThisNoteCarriesALimitAnAnswerCouldNotKeep42t2', "this {note} carries a limit an answer could not keep")); continue; }
       const words = outgoing(said, a.conn.handle);
-      if (!words) { hold(a, Sx('SayTheNoteSaysNothingBesideItsName04ap', "the note says nothing beside its name")); continue; }
+      if (!words) { hold(a, Sx('SayTheNoteSaysNothingBesideItsName04ap', "the {note} says nothing beside its name")); continue; }
       if (!mayAsk(me)) { hold(a, Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl1z02', "that is a lot of questions in one hour. Try again a little later")); continue; }
       // a reply to an answer of this agent's goes on where that answer left off
       const prior = await recordAt(me, a.conn.id, above.filter(r => N(r.creator) === N(a.conn.id)).map(r => N(r.id)));
@@ -183,8 +183,8 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
         // an agent's words are words: nothing in them references a user or a post
         const none = { marks: new Set(), settings: new Set(), posts: new Set(), answered: 0, reply: '' };
         const head = (await protocol(title, none, { left: 0 })).replace(/\n/g, ' '), text = await protocol(body, none, { left: 0 });
-        const more = held ? '' : got.state === 'input' ? Sx('SayTheAgentAsksForMoreBeforeItGoesOnReplyToThis1dr1', "The agent asks for more before it goes on. Reply to this note to answer it.") : got.state === 'failed' || got.state === 'rejected' || got.state === 'canceled' ? Sx('SayTheAgentSaysItDidNotFinishThis7bc3', "The agent says it did not finish this.") : '';
-        const limited = keep.length > 0, asker = (limited ? m.mark(GRANT) : m.mark(MENTION)) + me.handle + ' ' + ASKED;
+        const more = held ? '' : got.state === 'input' ? Sx('SayTheAgentAsksForMoreBeforeItGoesOnReplyToThis1dr1', "The {agent} asks for more before it goes on. Reply to this {note} to answer it.") : got.state === 'failed' || got.state === 'rejected' || got.state === 'canceled' ? Sx('SayTheAgentSaysItDidNotFinishThis7bc3', "The {agent} says it did not finish this.") : '';
+        const limited = keep.length > 0, asker = (limited ? m.mark(GRANT) : m.mark(MENTION)) + me.handle + ' ' + asked();
         const full = [head, text, more, stands.hashtag ? m.mark(REPLY) + stands.hashtag : '', asker, keep.join('\n')].filter(x => x && x.trim()).join('\n');
         const base = pub.intentTag(head + '\n' + text, head).base;
         for (let turn = 0; !done; turn++) {
@@ -231,7 +231,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
 };
 module.exports.BORN = BORN;
 module.exports.STATE = STATE;
-module.exports.ASKED = ASKED;
+module.exports.asked = asked;
 module.exports.outgoing = outgoing;
 module.exports.shapeOf = shapeOf;
 module.exports.MOST = MOST;

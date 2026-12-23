@@ -49,9 +49,9 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
   const usable = w => !!(w && w.mine && w.perm === 'write');
   const waysOf = async (me, l, memo) => (await Promise.all(l.keepers.map(k => wayOf(me, k, memo)))).filter(Boolean);
   // why none of a listing's connections can be used, in the member's words
-  const whyNot = ways => !ways.length ? Sx('SayTheAppThisListingCameFromCannotMakeABookingF5o7y', "The app this listing came from cannot make a booking from Mench yet")
-    : ways.some(w => w.mine) ? Sx('SayReadsReservationsAndDoesNotMakeThemInConnect1x6s', "{} reads reservations and does not make them. In Connectors, give it Read and write for Reservations", ways.find(w => w.mine).name)
-    : Sx('SayOnlyTheMemberWhoMadeMakesABookingThroughIt0pt2', "Only the member who made {} makes a booking through it", ways[0].name);
+  const whyNot = ways => !ways.length ? Sx('SayTheAppThisListingCameFromCannotMakeABookingF5o7y', "The app this {listing} came from cannot make a booking from Mench yet")
+    : ways.some(w => w.mine) ? Sx('SayReadsReservationsAndDoesNotMakeThemInConnect1x6s', "{} reads {reservations} and does not make them. In {Connectors}, give it {Read and write} for {Reservations}", ways.find(w => w.mine).name)
+    : Sx('SayOnlyTheMemberWhoMadeMakesABookingThroughIt0pt2', "Only the {member} who made {} makes a booking through it", ways[0].name);
 
   // What the window offers. query: { from: a booking to make another like, listing: one to start on }
   async function form(me, query = {}) {
@@ -79,9 +79,9 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
   // A booking as it would be made, read from what the member typed: refused in words where something is missing or wrong.
   async function read(me, body) {
     const P = await portfolio.forBooking(me, 60000);
-    if (P.none || P.loading) throw new Say(P.loading ? Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment") : Sx('SayNoConnectionOfYoursBroughtInAListing', "No connection of yours brought in a listing"));
+    if (P.none || P.loading) throw new Say(P.loading ? Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment") : Sx('SayNoConnectionOfYoursBroughtInAListing', "No {connection} of yours brought in {a listing}"));
     const kind = KINDS.includes(body.kind) ? body.kind : 'guest', l = P.listing(body.listing);
-    if (!l) throw new Say(Sx('SayChooseTheListing', "Choose the listing"));
+    if (!l) throw new Say(Sx('SayChooseTheListing', "Choose the {listing}"));
     const ways = await waysOf(me, l, new Map()), way = ways.find(usable);
     if (!way) throw new Refuse(whyNot(ways));
     const a = String(body.in || ''), b = String(body.out || '');
@@ -94,39 +94,39 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
     const g = body.guests && typeof body.guests === 'object' ? body.guests : {}, adults = whole(g.adults ?? 1), children = whole(g.children ?? 0), infants = whole(g.infants ?? 0), pets = whole(g.pets ?? 0);
     if (adults === null || adults < 1 || children === null || infants === null || pets === null) throw new Say(Sx('SaySayHowManyStayAtLeastOneAdult23fn', "Say how many stay: at least one adult"));
     const listingId = await engine.pmsIdOf(way.id, 'Listings', l.id);
-    if (!listingId) throw new Say(Sx('SayNoLongerKeepsThisListing9dna', "{} no longer keeps this listing", way.name));
+    if (!listingId) throw new Say(Sx('SayNoLongerKeepsThisListing9dna', "{} no longer keeps this {listing}", way.name));
     const warnings = [];
     if (b <= today) warnings.push(Sx('SayTheseNightsAreInThePast', "These nights are in the past"));
-    if (l.max && adults + children > l.max) warnings.push(Sx('SayThisListingSleepsAndYouEntered4319', "This listing sleeps {}, and you entered {}", l.max, adults + children));
-    if (!l.genie) warnings.push(Sx('SayGenieIsNotOnForThisListingSoTheBookingWillNo6cpf', "Genie is not on for this listing, so the booking will not show in Reservations"));
-    if (!l.active) warnings.push(Sx('SayThisListingIsNotActiveAt5jk5', "This listing is not active at {}", way.app));
+    if (l.max && adults + children > l.max) warnings.push(Sx('SayThisListingSleepsAndYouEntered4319', "This {listing} sleeps {}, and you entered {}", l.max, adults + children));
+    if (!l.genie) warnings.push(Sx('SayGenieIsNotOnForThisListingSoTheBookingWillNo6cpf', "Genie is not on for this {listing}, so the booking will not show in {Reservations}"));
+    if (!l.active) warnings.push(Sx('SayThisListingIsNotActiveAt5jk5', "This {listing} is not active at {}", way.app));
     // the guest: one this connection keeps, or a new one with all four of what the app asks
     let guest = null, guestId = '', shown = null;
     const gi = body.guest;
     if (typeof gi === 'string' && gi.trim()) {
       const p = P.person(gi);
-      if (!p || p.kind !== 'Guests') throw new Say(Sx('SayThatIsNotAGuestYourConnectionsBroughtIn', "That is not a guest your connections brought in"));
+      if (!p || p.kind !== 'Guests') throw new Say(Sx('SayThatIsNotAGuestYourConnectionsBroughtIn', "That is not {a guest} your {connections} brought in"));
       guestId = p.keepers.includes(way.id) ? await engine.pmsIdOf(way.id, 'Guests', p.id) : '';
-      if (!guestId) throw new Say(Sx('SayDoesNotKeepThisGuestEnterThemAsANewGuest9mgn', "{} does not keep this guest: enter them as a new guest", way.name));
+      if (!guestId) throw new Say(Sx('SayDoesNotKeepThisGuestEnterThemAsANewGuest9mgn', "{} does not keep this {guest}: enter them as a new {guest}", way.name));
       shown = { name: p.name || '@' + p.h, h: p.h, existing: true };
     } else if (gi && typeof gi === 'object') {
       const first = one(gi.first).slice(0, 80), last = one(gi.last).slice(0, 80), email = one(gi.email).slice(0, 200), phone = phoneOf(gi.phone);
-      if (!first || !last) throw new Say(Sx('SayGiveTheGuestsFirstAndLastName32yh', "Give the guest's first and last name"));
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new Say(Sx('SayGiveTheGuestsEmailAddress9s6y', "Give the guest's email address"));
-      if (!phone) throw new Say(Sx('SayWriteTheGuestsPhoneWithItsCountryCodeLike1607k95', "Write the guest's phone with its country code, like +1 604 555 0100"));
+      if (!first || !last) throw new Say(Sx('SayGiveTheGuestsFirstAndLastName32yh', "Give the {guest}'s first and last name"));
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new Say(Sx('SayGiveTheGuestsEmailAddress9s6y', "Give the {guest}'s email address"));
+      if (!phone) throw new Say(Sx('SayWriteTheGuestsPhoneWithItsCountryCodeLike1607k95', "Write the {guest}'s phone with its country code, like +1 604 555 0100"));
       guest = { first, last, email, phone }; shown = { name: first + ' ' + last, existing: false };
     }
     const want = { listing: listingId, in: a, out: b, adults, children, infants, pets, ...(guestId ? { guestId } : guest ? { guest } : {}) };
     const seen = { kind, listing: { h: l.h, t: l.t, parent: l.parent }, connection: { handle: way.handle, name: way.name, app: way.app }, in: a, out: b, nights, guests: { adults, children, infants, pets }, guest: shown, cur: l.cur };
     if (kind === 'guest') {
-      if (!shown) throw new Say(Sx('SaySayWhoTheGuestIs', "Say who the guest is"));
+      if (!shown) throw new Say(Sx('SaySayWhoTheGuestIs', "Say who the {guest} is"));
       const status = way.books.statuses.includes(body.status) ? body.status : 'confirmed', fare = money(body.fare), cleaning = money(body.cleaning), skip = body.skip && typeof body.skip === 'object' ? { calendar: !!body.skip.calendar, terms: !!body.skip.terms } : {};
       if (Number.isNaN(fare) || Number.isNaN(cleaning)) throw new Say(Sx('SayWriteAnAmountAsANumberLike4507twk', "Write an amount as a number, like 450"));
       Object.assign(want, { status, source: 'Mench', skip, ...(fare !== null ? { fare } : {}), ...(cleaning !== null ? { cleaning } : {}) });
       Object.assign(seen, { status, fare, cleaning, skip });
     } else {
       const pick = String(body.owner || '').replace(/^@/, '').toLowerCase(), o = pick ? l.owners.find(x => x.h.toLowerCase() === pick) : l.owners.length === 1 ? l.owners[0] : null;
-      if (!o) throw new Say(l.owners.length ? Sx('SayChooseWhichOwnerItIsFor', "Choose which owner it is for") : Sx('SayNamesNoOwnerForThisListingSoAnOwnersStayCann8pc0', "{} names no owner for this listing, so an owner's stay cannot be made on it", way.app));
+      if (!o) throw new Say(l.owners.length ? Sx('SayChooseWhichOwnerItIsFor', "Choose which owner it is for") : Sx('SayNamesNoOwnerForThisListingSoAnOwnersStayCann8pc0', "{} names no owner for this {listing}, so an owner's stay cannot be made on it", way.app));
       const ownerId = o.keepers.includes(way.id) ? await engine.pmsIdOf(way.id, 'HomeOwners', o.id) : '';
       if (!ownerId) throw new Say(Sx('SayNoLongerKeepsThisOwner0gdn', "{} no longer keeps this owner", way.name));
       const note = String(body.note || '').replace(/\r/g, '').trim().slice(0, 2000);
@@ -134,7 +134,7 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
       Object.assign(seen, { status: 'confirmed', owner: { h: o.h, name: o.name || '@' + o.h }, note });
     }
     seen.clashes = P.clashes(l.h, a, b);
-    if (seen.clashes.length && !(want.skip && want.skip.calendar)) warnings.push(Sx('SayTheLedgerAlreadyHoldsABookingOnTheseNightsIs9x8m', "The ledger already holds a booking on these nights: {} is likely to decline this one", way.app));
+    if (seen.clashes.length && !(want.skip && want.skip.calendar)) warnings.push(Sx('SayTheLedgerAlreadyHoldsABookingOnTheseNightsIs9x8m', "The {ledger} already holds a booking on these nights: {} is likely to decline this one", way.app));
     seen.warnings = warnings;
     if (body.from) { const src = P.booking(body.from); if (src) seen.from = { h: src.h, code: src.code }; }
     return { kind, way, want, seen };
@@ -147,7 +147,7 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const { kind, way, want, seen } = await read(me, body);
     if (!body.confirm) return { ok: true, preview: seen };
-    if (me.viaKey) throw new Refuse(Sx('SayABookingIsMadeByAMemberSignedInOnTheSiteNotT0r0g', "A booking is made by a member signed in on the site, not through a key"));
+    if (me.viaKey) throw new Refuse(Sx('SayABookingIsMadeByAMemberSignedInOnTheSiteNotT0r0g', "A booking is made by {a member} signed in on the site, not through a key"));
     if (making.has(me.id)) throw new Say(Sx('SayYourLastBookingIsStillBeingMade', "Your last booking is still being made"));
     if (!mayMake(me.id)) throw new Say(Sx('SayThatIsALotOfBookingsInOneHourTryAgainALittle29ok', "That is a lot of bookings in one hour. Try again a little later"));
     making.add(me.id);
@@ -160,7 +160,7 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
       log('[reserve] a booking by member ' + me.id + ' through connection ' + way.id + ' was not made: ' + way.app + ' answered ' + (e.status || e.kind));
       if (e.kind === 'network') throw new Say(Sx('SayDidNotAnswerLookThereBeforeYouTryAgainTheBoo7wvs', "{} did not answer. Look there before you try again: the booking may have been made", way.app));
       throw new Say(e.said ? Sx('SayDidNotMakeIt4m1o', "{} did not make it: {}", way.app, e.said)
-        : e.status === 401 || e.status === 409 ? Sx('SayDeclinedItTheseNightsAreTakenThereOrTheListi4eff', "{} declined it: these nights are taken there, or the listing's terms do not allow this stay", way.app)
+        : e.status === 401 || e.status === 409 ? Sx('SayDeclinedItTheseNightsAreTakenThereOrTheListi4eff', "{} declined it: these nights are taken there, or the {listing}'s terms do not allow this stay", way.app)
         : Sx('SayDidNotMakeItItAnswered7o5x', "{} did not make it (it answered {})", way.app, e.status || e.kind));
     } finally { making.delete(me.id); }
     if (!got || !got.id) throw new Say(Sx('SayAnsweredWithoutSayingWhatItMadeLookThereBefo39xv', "{} answered without saying what it made. Look there before you try again", way.app));

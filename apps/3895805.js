@@ -186,19 +186,19 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     if (!fu || !(isDefault || FEATURES.some(f => at[f.handle.toLowerCase()] === N(fu.id)))) throw new Say(Sx('SayThatIsNotAnAIFeature0se4', "That is not an AI feature"));
     const typed = String(body.to ?? '').replace(/^@/, '').trim().slice(0, 60);
     let to = 0;
-    if (isDefault && typed.toLowerCase() === 'off') throw new Say(Sx('SayYourDefaultAIIsOneOfTheAIModelsYouConnectedC32py', "Your default AI is one of the AI models you connected: choose which"));
+    if (isDefault && typed.toLowerCase() === 'off') throw new Say(Sx('SayYourDefaultAIIsOneOfTheAIModelsYouConnectedC32py', "Your default AI is one of the {AI models} you connected: choose which"));
     const [du] = at[BORN.dflt] ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [at[BORN.dflt]]) : [];
-    if (typed.toLowerCase() === 'off') { to = at[BORN.off] || 0; if (!to) throw new Say(Sx('SayAIFeaturesAreNotReadyOnThisLedgerYet0ns2', "AI features are not ready on this ledger yet")); }
+    if (typed.toLowerCase() === 'off') { to = at[BORN.off] || 0; if (!to) throw new Say(Sx('SayAIFeaturesAreNotReadyOnThisLedgerYet0ns2', "AI features are not ready on this {ledger} yet")); }
     else if (typed && !isDefault && du && typed.toLowerCase() === du.handle.toLowerCase()) to = at[BORN.dflt];
     else if (typed) {
       const conns = await connectedOf(me), low = typed.toLowerCase();
       const app = conns.find(c => c.app.handle.toLowerCase() === low), v = app ? null : conns.flatMap(c => c.versions).find(x => String(x.handle).toLowerCase() === low);
-      if (!app && !v) throw new Say(Sx('SayChooseAnAIModelYouHaveConnectedOrOneOfItsVer9xhv', "Choose an AI model you have connected, or one of its versions"));
+      if (!app && !v) throw new Say(Sx('SayChooseAnAIModelYouHaveConnectedOrOneOfItsVer9xhv', "Choose {an AI model} you have connected, or one of its {versions}"));
       to = app ? app.app.id : N(v.id);
     }
     if (!to && !isDefault) {                                // turned on, with nobody chosen
-      if (!(await connectedOf(me)).length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItDoesThi1c8m', "Connect an AI model with your own key first: it does this for you"));
-      to = at[BORN.auto] || 0; if (!to) throw new Say(Sx('SayAIFeaturesAreNotReadyOnThisLedgerYet0ns2', "AI features are not ready on this ledger yet"));
+      if (!(await connectedOf(me)).length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItDoesThi1c8m', "Connect {an AI model} with your own key first: it does this for you"));
+      to = at[BORN.auto] || 0; if (!to) throw new Say(Sx('SayAIFeaturesAreNotReadyOnThisLedgerYet0ns2', "AI features are not ready on this {ledger} yet"));
     }
     return write(async run => {
       const had = await run(`SELECT id, user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [me.id, fu.id]);

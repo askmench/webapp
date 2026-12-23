@@ -38,7 +38,7 @@
       held: bgTile(esc(menuSay('ServerFacts', 'held')), lag.samples ? Hx('SayMsAtMost9mfj', "{} ms at most", n(lag.max)) : '–', lag.samples ? Hx('SayMsOnAverageInTheLastMinute94wj', "{} ms on average, in the last minute", n(lag.mean)) : Hx('SayNotMeasuredYet', "Not measured yet"), lag.max > 5000 || lag.mean > 250),
       answers: bgTile(esc(menuSay('ServerFacts', 'answers')), n(a.total), (a.bad ? (a.bad === 1 ? Hx('Say1Error4vir', "1 error") : Hx('SayErrors4xug', "{} errors", n(a.bad))) + (a.last.length ? ': ' + esc(a.last.map(e => e.status + ' ' + e.path).join(', ')) : '') : Hx('SayNoErrors', "No errors")) + ' · ' + Hx('SayInTheLastMin3s9d', "in the last {} min", n(a.minutes)), a.bad >= 5 && a.bad > a.total * 0.02),
       tests: bgTile(esc(menuSay('ServerFacts', 'tests')), t ? Hx('SayOfPass55n3', "{} of {} pass", n(t.passed), n(t.total)) : '–', t ? Hx('SayChecked67ue', "Checked {}", esc(agoWords(t.at))) : Hx('SayNotCheckedSinceThisServerStarted', "Not checked since this server started"), !!(t && t.failed), urlOf('testcases')),
-      loops: L ? bgTile(esc(menuSay('ServerFacts', 'loops')), L.loops === 1 ? Hx('Say1Loop61ru', "1 loop") : Hx('SayLoops0o5x', "{} loops", n(L.loops)), [L.paused ? Hx('SayPaused3i1f', "{} paused", n(L.paused)) : '', Hx('SayRunningNow299o', "{} running now", n(L.open)), L.cut ? Hx('SayRunAgainAfterBeingCutOff6i39', "{} run again after being cut off", n(L.cut)) : '', L.madeUp ? Hx('SayMadeUpAfterARestart1yy8', "{} made up after a restart", n(L.madeUp)) : '',
+      loops: L ? bgTile(esc(menuSay('ServerFacts', 'loops')), L.loops === 1 ? Hx('Say1Loop61ru', "1 {loop}") : Hx('SayLoops0o5x', "{} {loops}", n(L.loops)), [L.paused ? Hx('SayPaused3i1f', "{} paused", n(L.paused)) : '', Hx('SayRunningNow299o', "{} running now", n(L.open)), L.cut ? Hx('SayRunAgainAfterBeingCutOff6i39', "{} run again after being cut off", n(L.cut)) : '', L.madeUp ? Hx('SayMadeUpAfterARestart1yy8', "{} made up after a restart", n(L.madeUp)) : '',
         L.waiting.length ? Hx('SayCutOffAndNotRunAgain7ept', "cut off and not run again: {}", esc(L.waiting.map(h => '#' + h).join(', '))) : ''].filter(Boolean).join(' · '), L.waiting.length > 0, urlOf('loops')) : '' };
     const tiles = menuChoices('ServerFacts').map(e => tile[e.key] || '');
     const one = j => {
@@ -70,12 +70,12 @@
           : j.kept && last && last.said ? '<p class="bgcounts dim">' + esc(last.said) + '</p>' : '')
         + (j.kept ? '' : (timed ? '<section class="lviews"><h3 class="lvh">' + icon('clock') + '<span>' + Hx('SayTurnsSinceThisServerStarted', "Turns since this server started") + '</span></h3>'
             + (j.log.length ? '<ul class="lvl">' + j.log.slice(0, 12).map(bgTurn).join('') + '</ul>' : '<p class="dim lnone">' + Hx('SayNoneYet39id', "None yet.") + '</p>') + '</section>' : '')
-          + '<section class="lviews"><h3 class="lvh">' + pic('BackgroundView', 'gear') + '<span>' + Hx('SayKeptOnTheLedger', "Kept on the ledger") + '</span><b>' + n(j.views.length) + '</b><small class="dim">' + (j.every > 0 ? Hx('SayAFailureTheTurnThatWorksAgainARunByHand7xwx', "A failure, the turn that works again, a run by hand") : Hx('SayEachStartOfAServer', "Each start of a server")) + '</small></h3>'
+          + '<section class="lviews"><h3 class="lvh">' + pic('BackgroundView', 'gear') + '<span>' + Hx('SayKeptOnTheLedger', "Kept on the {ledger}") + '</span><b>' + n(j.views.length) + '</b><small class="dim">' + (j.every > 0 ? Hx('SayAFailureTheTurnThatWorksAgainARunByHand7xwx', "A failure, the turn that works again, a run by hand") : Hx('SayEachStartOfAServer', "Each start of a server")) + '</small></h3>'
             + (j.views.length ? '<ul class="lvl kept">' + j.views.map(bgView).join('') + '</ul>' : '<p class="dim lnone">' + Hx('SayNothingKeptYet8zlf', "Nothing kept yet.") + '</p>') + '</section>')
         + '<div class="lbtns">' + (j.can.run ? '<button type="button" class="btn small line" data-jobrun="' + h + '">' + pic('RunJobNow', 'play') + '<span>' + esc(W('RunJobNow')) + '</span></button>' : '')
           + (j.can.pause ? st === 'paused' ? '<button type="button" class="btn small line" data-jobgo="' + h + '">' + pic('ResumeJob', 'play') + '<span>' + esc(W('ResumeJob')) + '</span></button>'
               : '<button type="button" class="btn small line" data-jobpause="' + h + '">' + pic('PauseJob', 'pause') + '<span>' + esc(W('PauseJob')) + '</span></button>' : '')
-          + '<a class="btn small line" href="/@' + h + '">' + Hx('SayOpenItOnTheLedger', "Open it on the ledger") + '</a></div></div>';
+          + '<a class="btn small line" href="/@' + h + '">' + Hx('SayOpenItOnTheLedger', "Open it on the {ledger}") + '</a></div></div>';
       return '<article class="loop' + (open ? ' open' : '') + (st === 'paused' ? ' paused' : '') + '" data-job="' + esc(key) + '">' + line + details + '</article>';
     };
     const lastName = Tx('SayLastTurn', "Last turn");
@@ -127,7 +127,7 @@
     if (!ME) return signInFirst();
     const r = await get('/api/background').catch(() => null);
     if (!r || !r.ok) return appHead('BackgroundView') + empty(Tx('SayTheBackgroundJobsCouldNotBeRead', "The background jobs could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    if (r.locked) return appHead('BackgroundView') + '<div class="loops bgv"><p class="say">' + esc((r.app && r.app.about) || (word('BackgroundView') || {}).about || '') + '</p><p class="hint">' + icon('lock') + ' ' + Hx('SayBackgroundJobsAreReadAndManagedByAdministrat4ll0', "Background jobs are read and managed by administrators.") + '</p></div>';
+    if (r.locked) return appHead('BackgroundView') + '<div class="loops bgv"><p class="say">' + esc((r.app && r.app.about) || (word('BackgroundView') || {}).about || '') + '</p><p class="hint">' + icon('lock') + ' ' + Hx('SayBackgroundJobsAreReadAndManagedByAdministrat4ll0', "Background jobs are read and managed by {administrators}.") + '</p></div>';
     const asked = new URLSearchParams(location.search).get('job'); if (asked) bgWide.add(asked.replace(/^@/, '').toLowerCase());      // /backgroundview?job=… opens that one
     ready = () => { live = setInterval(bgTick, 15000); };
     return appHead('BackgroundView') + '<div class="loops bgv" id="bgv">' + bgHTML(r) + '</div>';

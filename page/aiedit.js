@@ -38,17 +38,17 @@
   function aeAsk() {
     const d = ae.data, note = d.notes[0], many = ae.to.length;
     return '<p class="say dim">' + aeTag(note.post) + ' ' + esc(note.title) + '</p>'
-      + '<div class="aeopts" role="group" aria-label="' + Hx('SayWhatToDoWithThisNote', "What to do with this note") + '">' + d.options.map(o => { const off = o.replies && !d.replies;
-        return '<button type="button" class="aeopt' + (ae.opt === o.id ? ' on' : '') + '" data-aeopt="' + o.id + '" aria-pressed="' + (ae.opt === o.id) + '"' + (off ? ' disabled' : '') + ' title="' + esc(off ? Tx('SayNobodyHasRepliedToThisNoteYet', "Nobody has replied to this note yet") : o.about) + '">' + coverIcon(o.cover, o.cover ? '' : 'book') + '<span>' + esc(o.name) + '</span>' + (o.of ? '<small>' + esc(o.of) + '</small>' : '') + '</button>'; }).join('') + '</div>'
-      + '<label class="vh" for="aesay">' + Hx('SayWhatToDoInYourOwnWords296v', "What to do, in your own words") + '</label><textarea class="field" id="aesay" rows="2" maxlength="' + d.most.say + '" placeholder="' + (d.options.length ? Hx('SayOrSayWhatToDoWithThisNoteInYourOwnWords6rcm', "Or say what to do with this note, in your own words") : Hx('SaySayWhatToDoWithThisNoteInYourOwnWords97tl', "Say what to do with this note, in your own words")) + '">' + esc(ae.say) + '</textarea>'
-      + (d.mine && d.inside ? '<label class="aein"><input type="checkbox" id="aein"' + (ae.inside ? ' checked' : '') + '> <span>' + (d.inside === 1 ? Hx('SayTheNoteInsideItAsWell', "The note inside it as well") : Hx('SayTheNotesInsideItAsWell67xh', "The {} notes inside it as well", n(d.inside))) + '</span></label>' : '')
+      + '<div class="aeopts" role="group" aria-label="' + Hx('SayWhatToDoWithThisNote', "What to do with this {note}") + '">' + d.options.map(o => { const off = o.replies && !d.replies;
+        return '<button type="button" class="aeopt' + (ae.opt === o.id ? ' on' : '') + '" data-aeopt="' + o.id + '" aria-pressed="' + (ae.opt === o.id) + '"' + (off ? ' disabled' : '') + ' title="' + esc(off ? Tx('SayNobodyHasRepliedToThisNoteYet', "Nobody has replied to this {note} yet") : o.about) + '">' + coverIcon(o.cover, o.cover ? '' : 'book') + '<span>' + esc(o.name) + '</span>' + (o.of ? '<small>' + esc(o.of) + '</small>' : '') + '</button>'; }).join('') + '</div>'
+      + '<label class="vh" for="aesay">' + Hx('SayWhatToDoInYourOwnWords296v', "What to do, in your own words") + '</label><textarea class="field" id="aesay" rows="2" maxlength="' + d.most.say + '" placeholder="' + (d.options.length ? Hx('SayOrSayWhatToDoWithThisNoteInYourOwnWords6rcm', "Or say what to do with this {note}, in your own words") : Hx('SaySayWhatToDoWithThisNoteInYourOwnWords97tl', "Say what to do with this {note}, in your own words")) + '">' + esc(ae.say) + '</textarea>'
+      + (d.mine && d.inside ? '<label class="aein"><input type="checkbox" id="aein"' + (ae.inside ? ' checked' : '') + '> <span>' + (d.inside === 1 ? Hx('SayTheNoteInsideItAsWell', "The {note} inside it as well") : Hx('SayTheNotesInsideItAsWell67xh', "The {} {notes} inside it as well", n(d.inside))) + '</span></label>' : '')
       + (d.connected ? '<div class="aeto"><span class="flabel">' + (many > 1 ? Hx('SayWrittenByEachOf', "Written by each of") : Hx('SayWrittenBy', "Written by")) + '</span>'
-          + ae.to.map((t, i) => '<span class="aetoone">' + agModel(t, d.choices, 'data-aeto="' + i + '" aria-label="' + Hx('SayTheModelThatWrites', "The model that writes") + '"') + (many > 1 ? '<button type="button" class="icbtn" data-aetoless="' + i + '" aria-label="' + Hx('SayWithoutThisModel', "Without this model") + '" title="' + Hx('SayWithoutThisModel', "Without this model") + '">' + icon('times') + '</button>' : '') + '</span>').join('')
-          + (many < d.most.models ? '<button type="button" class="linkish" data-aetomore>' + icon('plus') + ' ' + Hx('SayAnotherModelBesideIt', "Another model beside it") + '</button>' : '')
+          + ae.to.map((t, i) => '<span class="aetoone">' + agModel(t, d.choices, 'data-aeto="' + i + '" aria-label="' + Hx('SayTheModelThatWrites', "The {model} that writes") + '"') + (many > 1 ? '<button type="button" class="icbtn" data-aetoless="' + i + '" aria-label="' + Hx('SayWithoutThisModel', "Without this {model}") + '" title="' + Hx('SayWithoutThisModel', "Without this {model}") + '">' + icon('times') + '</button>' : '') + '</span>').join('')
+          + (many < d.most.models ? '<button type="button" class="linkish" data-aetomore>' + icon('plus') + ' ' + Hx('SayAnotherModelBesideIt', "Another {model} beside it") + '</button>' : '')
           + '<p class="hint">' + (many > 1 ? Hx('SayOneQuestionToEachPaidWithYourOwnKeysYouChoos5vli', "One question to each, paid with your own keys. You choose the best of each.") : Hx('SayOneQuestionPaidWithYourOwnKey5sal', "One question, paid with your own key.")) + '</p></div>'
-        : '<p class="hint">' + Hx('SayItWritesOnceYouHaveConnectedAnAIModelWithYou0wn9', "It writes once you have connected an AI model with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
-      + aeFoot((ae.rounds.length ? aeBtn('data-aeforth', Hx('SayToTheVersionYouHad', "To the version you had"), true, ae.busy) : aeBtn('data-close', Hx('SayClose', "Close"), true, ae.busy))
-        + (ae.busy && ae.wait && ae.wait.done ? aeBtn('data-aenow', Hx('SayShowWhatIsThere', "Show what is there")) : aeBtn('data-aego', many > 1 ? Hx('SayWriteNewVersions', "Write new versions") : Hx('SayWriteANewVersion', "Write a new version"), false, ae.busy || !d.connected)));
+        : '<p class="hint">' + Hx('SayItWritesOnceYouHaveConnectedAnAIModelWithYou0wn9', "It writes once you have connected {an AI model} with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
+      + aeFoot((ae.rounds.length ? aeBtn('data-aeforth', Hx('SayToTheVersionYouHad', "To the {version} you had"), true, ae.busy) : aeBtn('data-close', Hx('SayClose', "Close"), true, ae.busy))
+        + (ae.busy && ae.wait && ae.wait.done ? aeBtn('data-aenow', Hx('SayShowWhatIsThere', "Show what is there")) : aeBtn('data-aego', many > 1 ? Hx('SayWriteNewVersions', "Write new {versions}") : Hx('SayWriteANewVersion', "Write a new {version}"), false, ae.busy || !d.connected)));
   }
   // one note beside its versions: a row for each part, a press on the words that are better
   function aeTable(r, note, many) {
@@ -59,28 +59,28 @@
       const marks = p.alts.map((t, c) => aeAsIs(p, c + 1) ? null : chMarks(p.base, t));
       return '<div class="aerow" role="radiogroup" aria-label="' + Hx('SayChooseWhatThisPartSays', "Choose what this part says") + '">' + cell(one ? marks[0][0] : esc(p.base.trim()), i, 0) + marks.map((m, c) => m ? cell(m[1], i, c + 1) : '<span class="aecell asis"><i>' + Hx('SayAsItIsNow', "As it is now") + '</i></span>').join('') + '</div>'; }).join('');
     const head = '<div class="aerow aehead">' + names.map((nm, c) => { const col = s.cols[c - 1];
-      return '<button type="button" class="aeall" data-aeall="' + key + ':' + c + '" title="' + (c ? Hx('SayTakeAllOfIt', "Take all of it") : Hx('SayKeepAllOfTheNotesOwnWords2w04', "Keep all of the note's own words")) + '"><b>' + esc(nm) + '</b>' + (col && col.cost !== undefined ? '<small class="dim">' + esc(cxCost(col.cost)) + '</small>' : '') + '</button>'; }).join('') + '</div>';
+      return '<button type="button" class="aeall" data-aeall="' + key + ':' + c + '" title="' + (c ? Hx('SayTakeAllOfIt', "Take all of it") : Hx('SayKeepAllOfTheNotesOwnWords2w04', "Keep all of the {note}'s own words")) + '"><b>' + esc(nm) + '</b>' + (col && col.cost !== undefined ? '<small class="dim">' + esc(cxCost(col.cost)) + '</small>' : '') + '</button>'; }).join('') + '</div>';
     const gone = aeGone(r, note);
     return '<section class="aenote" style="--aecols:' + names.length + '">' + (many ? '<h3>' + esc(note.title) + ' ' + aeTag(note.post) + '</h3>' : '')
-      + (ae.hand === note.post ? '<label class="vh" for="aehand">' + Hx('SayTheNewVersion', "The new version") + '</label><textarea class="field aetext" id="aehand" rows="12" maxlength="19000">' + esc(aeText(r, note)) + '</textarea><p class="aeby">' + aeBtn('data-aehanded="' + key + '"', Hx('SayDone', "Done"), true) + '</p>'
+      + (ae.hand === note.post ? '<label class="vh" for="aehand">' + Hx('SayTheNewVersion', "The new {version}") + '</label><textarea class="field aetext" id="aehand" rows="12" maxlength="19000">' + esc(aeText(r, note)) + '</textarea><p class="aeby">' + aeBtn('data-aehanded="' + key + '"', Hx('SayDone', "Done"), true) + '</p>'
         : head + rows + '<p class="aeby"><button type="button" class="linkish" data-aehand="' + key + '">' + icon('pen') + ' ' + Hx('SayWriteInItByHand', "Write in it by hand") + '</button>'
           + (note.kept.length ? '<span class="dim">' + Hx('SayKeptAsTheyAre9cc5', "Kept as they are: {}", esc(note.kept.join('  '))) + '</span>' : '') + '</p><p class="aegone err" data-aegone="' + key + '">' + aeGoneSays(gone) + '</p>') + '</section>';
   }
   const aeGoneSays = gone => gone.length ? Hx('SayItNoLongerSays6373', "It no longer says {}", esc(gone.join(', '))) : '';
   function aeShow() {
     const r = aeRound(), d = ae.data, notes = aeNotes(), changed = notes.filter(x => aeSheet(r, x).cols.length), many = notes.length > 1, failed = r.cols.filter(c => c.error);
-    const rounds = ae.rounds.length > 1 ? '<div class="aerounds" role="group" aria-label="' + Hx('SayTheVersionsSoFar', "The versions so far") + '">' + ae.rounds.map((x, i) => '<button type="button" class="aeopt' + (i === ae.at ? ' on' : '') + '" data-aeround="' + i + '" aria-pressed="' + (i === ae.at) + '">' + (i + 1) + ' <span>' + esc(x.asked) + '</span></button>').join('') + '</div>' : '';
-    return '<p class="say dim">' + aeTag(d.notes[0].post) + ' ' + (d.offered && ae.at === 0 ? Hx('SayOffersThisVersionOfYourNotePressTheWordsYouW441d', "{} offers this version of your note. Press the words you want to keep.", '<b>' + esc(d.offered.by.name) + '</b>') : Hx('SayPressTheWordsYouWantToKeepInEachPart0p5m', "Press the words you want to keep, in each part.")) + '</p>' + rounds
+    const rounds = ae.rounds.length > 1 ? '<div class="aerounds" role="group" aria-label="' + Hx('SayTheVersionsSoFar', "The {versions} so far") + '">' + ae.rounds.map((x, i) => '<button type="button" class="aeopt' + (i === ae.at ? ' on' : '') + '" data-aeround="' + i + '" aria-pressed="' + (i === ae.at) + '">' + (i + 1) + ' <span>' + esc(x.asked) + '</span></button>').join('') + '</div>' : '';
+    return '<p class="say dim">' + aeTag(d.notes[0].post) + ' ' + (d.offered && ae.at === 0 ? Hx('SayOffersThisVersionOfYourNotePressTheWordsYouW441d', "{} offers this {version} of your {note}. Press the words you want to keep.", '<b>' + esc(d.offered.by.name) + '</b>') : Hx('SayPressTheWordsYouWantToKeepInEachPart0p5m', "Press the words you want to keep, in each part.")) + '</p>' + rounds
       + failed.map(c => '<p class="err small">' + esc(c.name ? c.name + ': ' + c.error : c.error) + '</p>').join('')
       + (changed.length ? changed.map(x => aeTable(r, x, many)).join('') : '<p class="say">' + Hx('SayItWouldLeaveEveryWordAsItIs8bgu', "It would leave every word as it is.") + '</p>')
-      + (many && changed.length < notes.length ? '<p class="hint">' + (notes.length - changed.length === 1 ? Hx('SayOneNoteStaysAsItIs4u0w', "One note stays as it is.") : Hx('SayNotesStayAsTheyAre1v8y', "{} notes stay as they are.", n(notes.length - changed.length))) + '</p>' : '')
-      + (ae.all && ae.all.cut && ae.inside ? '<p class="hint">' + Hx('SayItLeadsToMoreNotesThanAreWrittenAgainAtOnceT6qcl', "It leads to more notes than are written again at once: these are the first {}.", n(notes.length)) + '</p>' : '')
-      + (d.connected ? '<div class="aemore"><label class="vh" for="aemore">' + Hx('SayWhatShouldChangeNow', "What should change now") + '</label><input class="field" id="aemore" maxlength="' + d.most.say + '" placeholder="' + Hx('SayGoOnFromThisVersionNowShorterBringBackTheSec3f05', "Go on from this version: \"now shorter\", \"bring back the second paragraph\"") + '" value="' + esc(ae.more) + '" autocomplete="off">' + aeBtn('data-aeon', Hx('SayWriteAgain', "Write again"), true, ae.busy) + '</div>' : '')
-      + '<p class="hint aesays">' + (d.mine ? Hx('SaySavedEveryoneReadsTheNewVersionAtTheSameAddr79zi', "Saved, everyone reads the new version at the same address, AI models too, and the words it has now stay in {}.", '<b>' + esc(doName('versions')) + '</b>') + (many || d.offered ? '' : ' ' + Hx('SayPublishedAsAReplyTheNoteStaysAsItIs8pom', "Published as a reply, the note stays as it is.")) : Hx('SayPublishedAsYourReplyTheNoteStaysAsItIsItsWri35wr', "Published as your reply, the note stays as it is. Its writer can take your version in with one press.")) + '</p>'
+      + (many && changed.length < notes.length ? '<p class="hint">' + (notes.length - changed.length === 1 ? Hx('SayOneNoteStaysAsItIs4u0w', "One {note} stays as it is.") : Hx('SayNotesStayAsTheyAre1v8y', "{} {notes} stay as they are.", n(notes.length - changed.length))) + '</p>' : '')
+      + (ae.all && ae.all.cut && ae.inside ? '<p class="hint">' + Hx('SayItLeadsToMoreNotesThanAreWrittenAgainAtOnceT6qcl', "It leads to more {notes} than are written again at once: these are the first {}.", n(notes.length)) + '</p>' : '')
+      + (d.connected ? '<div class="aemore"><label class="vh" for="aemore">' + Hx('SayWhatShouldChangeNow', "What should change now") + '</label><input class="field" id="aemore" maxlength="' + d.most.say + '" placeholder="' + Hx('SayGoOnFromThisVersionNowShorterBringBackTheSec3f05', "Go on from this {version}: \"now shorter\", \"bring back the second paragraph\"") + '" value="' + esc(ae.more) + '" autocomplete="off">' + aeBtn('data-aeon', Hx('SayWriteAgain', "Write again"), true, ae.busy) + '</div>' : '')
+      + '<p class="hint aesays">' + (d.mine ? Hx('SaySavedEveryoneReadsTheNewVersionAtTheSameAddr79zi', "Saved, everyone reads the new {version} at the same address, {AI models} too, and the words it has now stay in {}.", '<b>' + esc(doName('versions')) + '</b>') + (many || d.offered ? '' : ' ' + Hx('SayPublishedAsAReplyTheNoteStaysAsItIs8pom', "Published as {a reply}, the {note} stays as it is.")) : Hx('SayPublishedAsYourReplyTheNoteStaysAsItIsItsWri35wr', "Published as your {reply}, the {note} stays as it is. Its writer can take your {version} in with one press.")) + '</p>'
       + aeFoot(aeBtn('data-aeback', Hx('SayBack', "Back"), true, ae.busy)
         + (ae.busy && ae.wait && ae.wait.done ? aeBtn('data-aenow', Hx('SayShowWhatIsThere', "Show what is there"), true) : '')
-        + (many || d.offered ? '' : aeBtn('data-aepub', icon('reply') + ' ' + Hx('SayPublishAsAReply', "Publish as a reply"), d.mine, ae.busy || !changed.length))
-        + (d.mine ? aeBtn('data-aesave', icon('check') + ' ' + (many ? Hx('SaySaveAsTheirNewVersions', "Save as their new versions") : Hx('SaySaveAsItsNewVersion', "Save as its new version")), false, ae.busy || !changed.length) : ''));
+        + (many || d.offered ? '' : aeBtn('data-aepub', icon('reply') + ' ' + Hx('SayPublishAsAReply', "Publish as {a reply}"), d.mine, ae.busy || !changed.length))
+        + (d.mine ? aeBtn('data-aesave', icon('check') + ' ' + (many ? Hx('SaySaveAsTheirNewVersions', "Save as their new {versions}") : Hx('SaySaveAsItsNewVersion', "Save as its new {version}")), false, ae.busy || !changed.length) : ''));
   }
   function aeDraw() {
     const r = aeRound(), d = dialog(aeTitle(), aeCover(), r && !ae.asking ? aeShow() : aeAsk(), {});
@@ -111,12 +111,12 @@
   // Each model is asked for itself: what one cannot do keeps no other waiting, and what is there can be shown before the last has written
   async function aeWrite(ask, asked, so) {
     const d = $('dlg'), turn = ++ae.turn, notes = aeNotes(), to = [...new Set(ae.to)], before = so ? aeRound() : null, cols = [];
-    Object.assign(ae, { said: '', busy: to.length > 1 ? Tx('SayModelsAreWriting1ncg', "{} models are writing…", to.length) : Tx('SayWritingANewVersionOf01s5', "Writing a new version of #{}…", ae.tag), wait: { done: 0 } }); aeDraw();
+    Object.assign(ae, { said: '', busy: to.length > 1 ? Tx('SayModelsAreWriting1ncg', "{} {models} are writing…", to.length) : Tx('SayWritingANewVersionOf01s5', "Writing a new {version} of #{}…", ae.tag), wait: { done: 0 } }); aeDraw();
     const nameOf = h => { if (!h) return ae.data.dflt ? ae.data.dflt.name : ''; for (const c of ae.data.choices) { if (c.app.handle.toLowerCase() === h.toLowerCase()) return c.app.name; const v = c.versions.find(x => String(x.handle).toLowerCase() === h.toLowerCase()); if (v) return v.name; } return h; };
     const all = Promise.all(to.map(async (t, i) => {
       const r = await post('/api/aiedit', { do: 'make', post: ae.tag, to: t, inside: ae.inside && !!ae.all, ...ask, ...(so ? { so } : {}) }).catch(() => null);
       cols[i] = r && r.ok ? { name: (r.by && r.by.name) || nameOf(t), draft: r.draft, cost: r.cost, texts: Object.fromEntries(r.notes.map(x => [x.post, x.text])) } : { name: nameOf(t), texts: {}, error: (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") };
-      if (ae.turn === turn && !cols[i].error && to.length > 1) { ae.wait.done++; if (ae.wait.done < to.length) { ae.busy = Tx('SayOfModelsHaveWritten1ga9', "{} of {} models have written…", ae.wait.done, to.length); aeKeep(); aeDraw(); } }
+      if (ae.turn === turn && !cols[i].error && to.length > 1) { ae.wait.done++; if (ae.wait.done < to.length) { ae.busy = Tx('SayOfModelsHaveWritten1ga9', "{} of {} {models} have written…", ae.wait.done, to.length); aeKeep(); aeDraw(); } }
     }));
     await Promise.race([all, new Promise(done => { ae.wait.now = done; })]);
     if (!d.open || ae.turn !== turn) return;
@@ -154,7 +154,7 @@
     if (at.aehanded) { aeKeep(); ae.hand = ''; return redraw(); }
     if (at.aego !== undefined) {
       aeKeep(); const o = ae.data.options.find(x => x.id === ae.opt);
-      if (!o && ae.say.trim().length < 3) { ae.said = Tx('SayChooseWhatToDoWithTheNoteOrSayItInYourOwnWor110n', "Choose what to do with the note, or say it in your own words"); return aeDraw(); }
+      if (!o && ae.say.trim().length < 3) { ae.said = Tx('SayChooseWhatToDoWithTheNoteOrSayItInYourOwnWor110n', "Choose what to do with the {note}, or say it in your own words"); return aeDraw(); }
       return aeWrite({ option: ae.opt || undefined, say: ae.say }, o ? o.name + (ae.say.trim() ? ', ' + ae.say.trim() : '') : ae.say.trim());
     }
     if (at.aeon !== undefined) {
@@ -164,25 +164,25 @@
     if (at.aesave !== undefined || at.aepub !== undefined) {
       aeKeep(); const r = aeRound(), turn = ae.turn, notes = aeNotes().map(x => ({ post: x.post, version: x.version, text: aeText(r, x), was: x.words })).filter(x => x.text.trim() !== x.was.trim()), tag = ae.tag;
       ae.hand = ''; ae.said = '';
-      if (!notes.length) { ae.said = Tx('SayEveryPartKeepsTheNotesOwnWordsThereIsNothing8yfr', "Every part keeps the note's own words: there is nothing new to save"); return aeDraw(); }
+      if (!notes.length) { ae.said = Tx('SayEveryPartKeepsTheNotesOwnWordsThereIsNothing8yfr', "Every part keeps the {note}'s own words: there is nothing new to save"); return aeDraw(); }
       if (at.aesave !== undefined) {
         ae.busy = Tx('SaySaving9f5e', "Saving…"); aeDraw();
         const x = await post('/api/aiedit', { do: 'save', notes: notes.map(({ was, ...k }) => k), from: aeFrom(r) }).catch(() => null);
         if (!d.open || ae.turn !== turn) return; ae.busy = '';
         if (!x || !x.ok) { ae.said = (x && x.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return aeDraw(); }
-        d.dataset.dirty = ''; d.close(); toast(x.failed.length ? Tx('SaySavedNotSaved4wa8', "{} saved, {} not saved", x.saved.length, x.failed.length) : x.saved.length === 1 ? Tx('SayTheNewVersionIsSaved', "The new version is saved") : Tx('SayNewVersionsSaved3joy', "{} new versions saved", x.saved.length), '/' + (x.saved[0] || tag), '#' + (x.saved[0] || tag)); return render();
+        d.dataset.dirty = ''; d.close(); toast(x.failed.length ? Tx('SaySavedNotSaved4wa8', "{} saved, {} not saved", x.saved.length, x.failed.length) : x.saved.length === 1 ? Tx('SayTheNewVersionIsSaved', "The new {version} is saved") : Tx('SayNewVersionsSaved3joy', "{} new {versions} saved", x.saved.length), '/' + (x.saved[0] || tag), '#' + (x.saved[0] || tag)); return render();
       }
       // the reply as any reply is written: its words, whose names link nothing the note links already, the line that says what it is, and the note it answers
       const had = new Set(aeRefs(notes[0].was).map(x => x.toLowerCase())), words = notes[0].text.replace(/(?<![A-Za-z0-9_@#\u2060])([@#])([A-Za-z0-9_]+)/g, (m, sign, name) => had.has(m.toLowerCase()) ? sign + '\u2060' + name : m);
       const line = '@' + ae.data.app + ' ' + [...ae.rounds.slice(0, ae.at + 1).map(x => x.asked), aeNames(r).join(' + ')].filter(Boolean).join(', ').replace(/[@#\s]+/g, ' ').slice(0, 160).trim();
-      ae.busy = Tx('SayPublishingYourReply1n4i', "Publishing your reply…"); aeDraw();
+      ae.busy = Tx('SayPublishingYourReply1n4i', "Publishing your {reply}…"); aeDraw();
       const x = await post('/api/posts', { text: words + '\n' + line + '\n' + replyMark() + tag }).catch(() => null);
       if (!d.open || ae.turn !== turn) return; ae.busy = '';
       if (!x || !x.ok) { ae.said = (x && x.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return aeDraw(); }
-      d.dataset.dirty = ''; d.close(); toast(Tx('SayPublishedAsYourReplyTo2k92', "Published as your reply to #{}", tag), '/' + x.hashtag, '#' + x.hashtag); render();
+      d.dataset.dirty = ''; d.close(); toast(Tx('SayPublishedAsYourReplyTo2k92', "Published as your {reply} to #{}", tag), '/' + x.hashtag, '#' + x.hashtag); render();
     }
   });
   // On a reply that offers a new version of a note of the reader's: a press that opens it beside the note
-  const offerOf = p => !p.offers || !ME ? '' : '<div class="trn aeoffer">' + icon('feather') + '<span>' + (p.offers.taken ? Hx('SayYouTookWordsFromThisVersionInto8pm9', "You took words from this version into {}.", '<a class="u" href="/' + esc(p.offers.to) + '">#' + esc(p.offers.to) + '</a>') : Hx('SayANewVersionOfYourNote6jh8', "A new version of your note {}", '<a class="u" href="/' + esc(p.offers.to) + '">#' + esc(p.offers.to) + '</a>')) + '</span>'
+  const offerOf = p => !p.offers || !ME ? '' : '<div class="trn aeoffer">' + icon('feather') + '<span>' + (p.offers.taken ? Hx('SayYouTookWordsFromThisVersionInto8pm9', "You took words from this {version} into {}.", '<a class="u" href="/' + esc(p.offers.to) + '">#' + esc(p.offers.to) + '</a>') : Hx('SayANewVersionOfYourNote6jh8', "A new {version} of your {note} {}", '<a class="u" href="/' + esc(p.offers.to) + '">#' + esc(p.offers.to) + '</a>')) + '</span>'
     + (p.offers.taken ? '' : '<button type="button" class="btn line small" data-aeoffer="' + esc(p.hashtag) + '" data-to="' + esc(p.offers.to) + '">' + Hx('SaySeeWhatItChanges', "See what it changes") + '</button>') + '</div>';
   document.addEventListener('click', e => { const b = e.target.closest('[data-aeoffer]'); if (!b) return; e.preventDefault(); e.stopPropagation(); aiEditOpen(b.dataset.to, null, b.dataset.aeoffer); }, true);

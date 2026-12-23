@@ -20,7 +20,7 @@
     // a name in the tree opens and closes what it holds (its own page is a press on the number's row below, or in search)
     const named = u => '<span class="nmn"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '>' + esc(u.name) + '</span>';
     const row = (ic, u, key, type) => '<div class="leaf"><a class="st' + (v[key] ? '' : ' zero') + '" href="/@' + esc(u.handle) + '"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '><span class="ico">' + ic + '</span><span class="nm">' + esc(u.name) + '</span>' + pc(key) + b(key) + '</a>'
-      + (type && ME && ME.admin ? '<a class="stgo" href="' + urlOf('ledger') + '?type=' + type + '" title="' + Hx('SayItsChainsOn0mpi', "Its chains, on {}", (esc(W('history')))) + '" aria-label="' + Hx('SayTheChainsOf9rey', "The chains of {}", esc(u.name)) + '">' + icon('chevron-right') + '</a>' : '') + '</div>';
+      + (type && ME && ME.admin ? '<a class="stgo" href="' + urlOf('ledger') + '?type=' + type + '" title="' + Hx('SayItsChainsOn0mpi', "Its {chains}, on {}", (esc(W('history')))) + '" aria-label="' + Hx('SayTheChainsOf9rey', "The {chains} of {}", esc(u.name)) + '">' + icon('chevron-right') + '</a>' : '') + '</div>';
     const group = (title, key, of, rows) => '<details class="grp"><summary><h3><span>' + title + '</span>' + (key ? pc(key, of) + b(key) : '') + '</h3></summary><div class="kids">' + rows + '</div></details>';
     const kindOf = id => s.kinds.find(k => k.id === id);
     const part = sec => {

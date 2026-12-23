@@ -30,8 +30,8 @@
     const BROWSE_STEP = 55, BROWSE_MOST = 250; let browse = BROWSE_STEP, more = null;
     const wid = Object.fromEntries((r.widgets || []).map(w => [w.handle, !!w.on])), widWas = { ...wid };
     let wlist = (r.widgets || []).slice();                    // the widgets in this member's order
-    const title = W('LeftMenuEditor') === 'LeftMenuEditor' ? Tx('SayLeftMenuEditor0bms', "Left Menu Editor") : W('LeftMenuEditor');
-    const widgetsName = W('LeftMenuWidgets') === 'LeftMenuWidgets' ? Tx('SayLeftMenuWidgets8n01', "Left Menu Widgets") : W('LeftMenuWidgets');
+    const title = W('LeftMenuEditor') === 'LeftMenuEditor' ? Tx('SayLeftMenuEditor0bms', "{Left Menu} Editor") : W('LeftMenuEditor');
+    const widgetsName = W('LeftMenuWidgets') === 'LeftMenuWidgets' ? Tx('SayLeftMenuWidgets8n01', "{Left Menu} Widgets") : W('LeftMenuWidgets');
     const d = document.createElement('dialog'); d.className = 'dlg wr sortdlg lme'; d.setAttribute('aria-label', title);
     const pic = x => '<span class="mmic">' + (opener(x) ? coverIcon(opener(x).cover, 'grid') : x.kind === 'user' ? avatar(x) : x.kind === 'post' ? (x.cover ? coverIcon(x.cover, 'hashtag') : icon('hashtag')) : coverIcon(x.cover, 'grid')) + '</span>';
     const say = w => { d.querySelector('[data-msg]').textContent = w; };
@@ -52,22 +52,22 @@
       d.querySelector('.lmelist').innerHTML = list.map(x => '<li class="lmer' + (fresh && fresh === keyOf(x) ? ' lmenew' : '') + '" data-k="' + esc(keyOf(x)) + '">' + grip(x) + pic(x)
         + '<span class="sname"><b>' + esc(x.app && x.kind === 'post' ? itself(x) : x.name) + '</b>' + (x.kind === 'user' ? ' <span class="dim">@' + esc(x.handle) + '</span>' : '') + '</span>' + opensIn(x) + about(x)
         + '<button type="button" class="tdots mmx" data-mmdrop aria-label="' + Hx('SayTakeOutOfTheMenu780e', "Take {} out of the menu", esc(x.name)) + '" title="' + Hx('SayTakeOutOfTheMenu780e', "Take {} out of the menu", esc(x.name)) + '">' + icon('times') + '</button></li>').join('')
-        || '<li class="mmnone">' + Hx('SayNothingInYourMenuYetPressThePlusOfAnAppYouCa4ukv', "Nothing in your menu yet. Press the plus of an app you can add, or search for a source or a note.") + '</li>';
+        || '<li class="mmnone">' + Hx('SayNothingInYourMenuYetPressThePlusOfAnAppYouCa4ukv', "Nothing in your menu yet. Press the plus of {an app} you can add, or search for {a source} or {a note}.") + '</li>';
       counted();
     };
     const counted = () => { const apps = list.filter(x => x.kind === 'app').length;
-      d.querySelector('[data-mmcount]').textContent = Tx('SayAppsOfAtTheMostPinsOf2dhz', "{} apps of {} at the most, {} pins of {}", apps, r.most, list.length - apps, pinsMost); };
+      d.querySelector('[data-mmcount]').textContent = Tx('SayAppsOfAtTheMostPinsOf2dhz', "{} {apps} of {} at the most, {} pins of {}", apps, r.most, list.length - apps, pinsMost); };
     // what can be added: apps by plain words (every app not in the menu when nothing is typed), users after @, posts after #
     const drawFound = () => {
       const q = find.trim(), have = new Set(list.map(x => keyOf(x).toLowerCase())), out = d.querySelector('.mmfound');
       const row = (x, label) => '<li class="lmer" data-add="' + esc(keyOf(x)) + '">' + pic(x) + '<span class="sname">' + label + '</span>' + about(x)
         + '<button type="button" class="tdots lmeplus" data-mmadd="' + esc(keyOf(x)) + '" aria-label="' + Hx('SayAddToYourMenu9nwz', "Add {} to your menu", esc(x.name)) + '" title="' + Hx('SayAddToYourMenu9nwz', "Add {} to your menu", esc(x.name)) + '">' + icon('plus') + '</button></li>';
       // an app waits for what it opens: which one is looked for here, by its title or its name
-      const ask = !asks ? '' : '<li class="lmeask">' + coverIcon(asks.cover, 'grid') + '<span>' + (asks.post ? Hx('SayWhichNoteDoesOpen2jzz', "Which note does {} open?", '<b>' + esc(asks.name) + '</b>') : Hx('SayWhichSourceDoesOpen3cw9', "Which source does {} open?", '<b>' + esc(asks.name) + '</b>')) + '</span><button type="button" class="linkish" data-lmeaskno>' + Hx('SayCancel', "Cancel") + '</button></li>';
-      if (asks) { out.innerHTML = ask + (hits.map(x => row(x, '<b>' + esc(x.title || x.name) + '</b> <span class="dim">' + esc(itself(x)) + '</span>')).join('') || (q.length > 1 ? '<li class="mmnone">' + Hx('SayNoSourceOrNoteByThatName', "No source or note by that name") + '</li>' : '')); return; }
+      const ask = !asks ? '' : '<li class="lmeask">' + coverIcon(asks.cover, 'grid') + '<span>' + (asks.post ? Hx('SayWhichNoteDoesOpen2jzz', "Which {note} does {} open?", '<b>' + esc(asks.name) + '</b>') : Hx('SayWhichSourceDoesOpen3cw9', "Which {source} does {} open?", '<b>' + esc(asks.name) + '</b>')) + '</span><button type="button" class="linkish" data-lmeaskno>' + Hx('SayCancel', "Cancel") + '</button></li>';
+      if (asks) { out.innerHTML = ask + (hits.map(x => row(x, '<b>' + esc(x.title || x.name) + '</b> <span class="dim">' + esc(itself(x)) + '</span>')).join('') || (q.length > 1 ? '<li class="mmnone">' + Hx('SayNoSourceOrNoteByThatName', "No {source} or {note} by that name") + '</li>' : '')); return; }
       if (q[0] === '@' || q[0] === '#') { const left = hits.filter(x => !have.has(keyOf(x).toLowerCase()));
         out.innerHTML = left.map(x => row(x, x.kind === 'user' ? '<b>' + esc(x.name) + '</b> <span class="dim">@' + esc(x.handle) + '</span>' : '<b>#' + esc(x.hashtag) + '</b>')).join('')
-          || '<li class="mmnone">' + (q.length < 3 ? (q[0] === '@' ? Hx('SayTypeANameOrAHandleAfter1n2f', "Type a name or a handle after @") : Hx('SayTypeATitleOrAHashtagAfter385x', "Type a title or a hashtag after #")) : Hx('SayNoSourceOrNoteByThatName', "No source or note by that name")) + '</li>'; return; }
+          || '<li class="mmnone">' + (q.length < 3 ? (q[0] === '@' ? Hx('SayTypeANameOrAHandleAfter1n2f', "Type a name or {a handle} after @") : Hx('SayTypeATitleOrAHashtagAfter385x', "Type a title or {a hashtag} after #")) : Hx('SayNoSourceOrNoteByThatName', "No {source} or {note} by that name")) + '</li>'; return; }
       const words = q.toLowerCase().split(/\s+/).filter(Boolean), first = new Set((chromeMenu.now || []).map(x => String(x.handle).toLowerCase()));
       // the top: the App Store's featured apps in the order @FeaturedApps holds them, then the site's own menu, then A to Z
       const rank = a => a.featured || (first.has(a.handle.toLowerCase()) ? 1e6 : 2e6);
@@ -75,11 +75,11 @@
         .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
       if (!words.length) d.querySelector('[data-lmeavail]').textContent = left.length ? String(left.length) : '';
       const upTo = Math.min(browse, BROWSE_MOST, left.length), at = out.scrollTop;
-      out.innerHTML = left.slice(0, upTo).map(a => row({ kind: 'app', handle: a.handle, name: a.name, cover: a.cover }, '<b>' + esc(a.name) + '</b>' + (a.asks ? ' <span class="dim">' + (a.post ? Hx('SayWithANote27qi', "with a note") : Hx('SayWithASource7aqo', "with a source")) + '</span>' : ''))).join('')
+      out.innerHTML = left.slice(0, upTo).map(a => row({ kind: 'app', handle: a.handle, name: a.name, cover: a.cover }, '<b>' + esc(a.name) + '</b>' + (a.asks ? ' <span class="dim">' + (a.post ? Hx('SayWithANote27qi', "with {a note}") : Hx('SayWithASource7aqo', "with {a source}")) + '</span>' : ''))).join('')
         // more to come: the row at the foot loads the next batch when it is scrolled into view, or when pressed
         + (upTo < Math.min(left.length, BROWSE_MOST) ? '<li class="lmemore"><button type="button" class="linkish" data-lmemore>' + Hx('SayShowMoreMore7e95', "Show more ({} more)", Math.min(BROWSE_STEP, Math.min(left.length, BROWSE_MOST) - upTo)) + '</button></li>'
           : left.length > BROWSE_MOST ? '<li class="mmnone lmeend">' + Hx('SayTheFirstOfAreShownSearchToFindTheRest32vi', "The first {} of {} are shown. Search to find the rest.", BROWSE_MOST, left.length) + '</li>' : '')
-        || '<li class="mmnone">' + (words.length ? Hx('SayNoAppByThatNameIsLeftToAdd', "No app by that name is left to add") : Hx('SayEveryAppYouCanOpenIsInYourMenu', "Every app you can open is in your menu")) + '</li>';
+        || '<li class="mmnone">' + (words.length ? Hx('SayNoAppByThatNameIsLeftToAdd', "No {app} by that name is left to add") : Hx('SayEveryAppYouCanOpenIsInYourMenu', "Every {app} you can open is in your menu")) + '</li>';
       out.scrollTop = at;
       if (more) more.disconnect();
       const foot = out.querySelector('[data-lmemore]');
@@ -91,13 +91,13 @@
     d.innerHTML = '<form method="dialog" class="sortform"><div class="dhead"><b>' + esc(title) + ' <span class="dim lmesite">' + esc(r.site) + '</span></b><button type="button" class="tdots" data-sclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
       + '<div class="lmebody"><div class="lmecols">'
         + '<section class="lmecol lmemenu" aria-label="' + Hx('SayInYourMenu', "In your menu") + '"><div class="lmecolh"><b>' + Hx('SayInYourMenu', "In your menu") + '</b>' + help(Hx('SayHowYourMenuIsPutInOrder', "How your menu is put in order")) + '</div>'
-          + '<p class="hint lmehelp" hidden>' + Hx('SayDragARowToWhereYouWantItTheDotsAtItsLeftEdge3ks4', "Drag a row to where you want it. The dots at its left edge show when the pointer is on the row, and the up and down arrow keys move it from there. A source or a note says which app opens it: choose one in its row. Press the x of a row to take it out. Nothing is saved until you press Save menu.") + '</p>'
+          + '<p class="hint lmehelp" hidden>' + Hx('SayDragARowToWhereYouWantItTheDotsAtItsLeftEdge3ks4', "Drag a row to where you want it. The dots at its left edge show when the pointer is on the row, and the up and down arrow keys move it from there. {A source} or {a note} says which {app} opens it: choose one in its row. Press the x of a row to take it out. Nothing is saved until you press Save menu.") + '</p>'
           + '<ol class="lmerows lmelist"></ol>'
           // under the menu's own list: how much it holds of what it may, and the user on the ledger that keeps it
           + '<p class="dim mmsay"><span data-mmcount></span>' + (r.user ? ' · <a class="at" href="/@' + esc(r.user.handle) + '">@' + esc(r.user.handle) + '</a>' : ' · ' + Hx('SaySavedAs6a5d', "Saved as {}", '<b>' + esc(r.title) + '</b>')) + '</p></section>'
-        + '<section class="lmecol lmeadd" aria-label="' + Hx('SayAppsAvailableToAdd', "Apps available to add") + '"><div class="lmecolh"><b>' + Hx('SayAppsAvailableToAdd', "Apps available to add") + ' <span class="dim lmeavail" data-lmeavail></span></b>' + help(Hx('SayHowToFindAnAppToAdd', "How to find an app to add")) + '</div>'
-          + '<p class="hint lmehelp" hidden>' + Hx('SayEveryAppYouCanOpenThatIsNotInYourMenuYetTheA9njc', "Every app you can open that is not in your menu yet, the App Store's featured apps first. Scroll down to see more, up to 250 of them, or type a name to search them all. Start with @ to search sources, or with # to search notes. Press the plus of one to add it to your menu, where you can drag it into place or take it out. An app that opens a note, such as {}, asks which one. Nothing is saved until you press Save menu.", esc(W('doc'))) + '</p>'
-          + '<div class="tfind mmfind lmefind">' + icon('search') + '<input type="search" class="field" data-mmfind placeholder="' + Hx('SaySearchAppsForSourcesForNotes9hhr', "Search apps, @ for sources, # for notes") + '" aria-label="' + Hx('SaySearchAppsForSourcesForNotes9hhr', "Search apps, @ for sources, # for notes") + '" autocomplete="off"></div>'
+        + '<section class="lmecol lmeadd" aria-label="' + Hx('SayAppsAvailableToAdd', "{Apps} available to add") + '"><div class="lmecolh"><b>' + Hx('SayAppsAvailableToAdd', "{Apps} available to add") + ' <span class="dim lmeavail" data-lmeavail></span></b>' + help(Hx('SayHowToFindAnAppToAdd', "How to find {an app} to add")) + '</div>'
+          + '<p class="hint lmehelp" hidden>' + Hx('SayEveryAppYouCanOpenThatIsNotInYourMenuYetTheA9njc', "Every {app} you can open that is not in your menu yet, the {App} Store's featured {apps} first. Scroll down to see more, up to 250 of them, or type a name to search them all. Start with @ to search {sources}, or with # to search {notes}. Press the plus of one to add it to your menu, where you can drag it into place or take it out. {An app} that opens {a note}, such as {}, asks which one. Nothing is saved until you press Save menu.", esc(W('doc'))) + '</p>'
+          + '<div class="tfind mmfind lmefind">' + icon('search') + '<input type="search" class="field" data-mmfind placeholder="' + Hx('SaySearchAppsForSourcesForNotes9hhr', "Search {apps}, @ for {sources}, # for {notes}") + '" aria-label="' + Hx('SaySearchAppsForSourcesForNotes9hhr', "Search {apps}, @ for {sources}, # for {notes}") + '" autocomplete="off"></div>'
           + '<ul class="lmerows mmfound" aria-live="polite"></ul></section>'
         + '<section class="lmecol lmew" aria-label="' + esc(widgetsName) + '"><div class="lmecolh"><b>' + esc(widgetsName) + '</b>' + help(Hx('SayHowTheWidgetsWork', "How the widgets work")) + '</div>'
           + '<p class="hint lmehelp" hidden>' + Hx('SayShownUnderYourMenuForYouOnTurnEachOnOrOffAnd50wn', "Shown under your menu, for you, on {}. Turn each on or off, and drag them into the order you want.", esc(r.site)) + '</p>'
@@ -138,7 +138,7 @@
       if (addIt) { const k = addIt.dataset.mmadd || addIt.dataset.add, app = k[0] === '@' && !asks ? can.get(k.slice(1).toLowerCase()) : null, hit = hits.find(h => keyOf(h) === k);
         if (!app && !hit && openers.has(k.slice(1).toLowerCase())) return look(openers.get(k.slice(1).toLowerCase()));      // it opens on something: that is asked for
         const x = app ? { kind: 'app', handle: app.handle, name: app.name, cover: app.cover } : hit && { ...hit, app: asks ? asks.handle : '' }; if (!x || list.some(y => same(x, y))) return;
-        if (x.kind === 'app' && list.filter(y => y.kind === 'app').length >= r.most) return say(Tx('SayAMenuHoldsAppsAtTheMost4lkq', "A menu holds {} apps at the most", r.most));
+        if (x.kind === 'app' && list.filter(y => y.kind === 'app').length >= r.most) return say(Tx('SayAMenuHoldsAppsAtTheMost4lkq', "A menu holds {} {apps} at the most", r.most));
         if (x.kind !== 'app' && list.filter(y => y.kind !== 'app').length >= pinsMost) return say(Tx('SayAMenuHoldsPinsAtTheMost4v9u', "A menu holds {} pins at the most", pinsMost));
         list.push(x); fresh = keyOf(x); drawList(); look(null); if (x.kind !== 'app') fit(x);
         // what was added is brought into view in the first column and blinks a few times
@@ -151,7 +151,7 @@
         // nothing of their own saved on this site: the window goes back to the site's menu, and nothing is written
         if (!r.own && !r.sorted) { list = [...apps0, ...pins0].sort((a, b) => a.at - b.at);
           wlist = (r.widgets || []).slice(); Object.assign(wid, widWas); say(''); drawList(); drawFound(); drawWidgets(); return d.querySelector('[data-lmelive]').textContent = Tx('SayThisIsSDefaultMenu1lii', "This is {}'s default menu", r.site); }
-        if (await sure(Tx('SayResetToDefault10xo', "Reset to default?"), Tx('SayResetToDefault', "Reset to default"), Tx('SayYourAppsAndWidgetsOnGoBackToTheSitesDefaultM7abz', "Your apps and widgets on {} go back to the site's default menu, in its order. Your pinned sources and notes stay. You can make your own menu again at any time.", r.site))) done({ reset: true }); }
+        if (await sure(Tx('SayResetToDefault10xo', "Reset to default?"), Tx('SayResetToDefault', "Reset to default"), Tx('SayYourAppsAndWidgetsOnGoBackToTheSitesDefaultM7abz', "Your {apps} and widgets on {} go back to the site's default menu, in its order. Your pinned {sources} and {notes} stay. You can make your own menu again at any time.", r.site))) done({ reset: true }); }
     });
     d.addEventListener('change', e => { if (!e.target.matches('[data-lmeopen]')) return; const li = e.target.closest('li'), x = list.find(y => keyOf(y) === li.dataset.k); if (!x) return;
       const was = x.app; x.app = e.target.value; if (list.some(y => y !== x && same(x, y))) { x.app = was; e.target.value = was; return say(Tx('SayItIsInYourMenuSoAlready', "It is in your menu so already")); }
@@ -163,13 +163,12 @@
   // placed under @Space with its maker as its first member.
   function newSpace() {
     if (!ME) return go(loginFor());
-    const ws = W('workspace');
-    dialog(Tx('SayNew7rbo', "New {}", ws.toLowerCase()), pic('workspace', 'folder-open'),
+    dialog(Tx('SayNewSpace', "New {space}"), pic('workspace', 'folder-open'),
       fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" maxlength="80" autocomplete="off" required>')
       + fl('nu_handle', W('userhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', Hx('SayLettersAndDigitsMadeFromTheNameWhenYouMoveOn3j0l', "Letters and digits. Made from the name when you move on from it; change it if you like."))
       + coverField('nu_cover', { cover: 'far fa-folder-open', name: '' }, true)
       + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="2000"></textarea>')
-      + dlgEnd(Tx('SayMakeThe4tsq', "Make the {}", ws.toLowerCase())), { save: 'newspace' });
+      + dlgEnd(Tx('SayMakeTheSpace', "Make the {space}")), { save: 'newspace' });
   }
   // A new user, written by the member who makes it, in a window of its own. Opened from a list of users it is placed
   // there too.
@@ -181,7 +180,7 @@
       + coverField('nu_cover', from ? { cover: from.cover, coverRef: from.coverRef, name: from.name } : { cover: '', name: '' }, true)
       + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="5000">' + esc(from ? from.bio || '' : '') + '</textarea>')
       // Duplicate: the copy takes the original's links to other users with it
-      + (from && from.handle ? '<p class="say dim">' + Hx('SaySavingAlsoCopiesEveryLinkHasToOtherSourcesWi2olp', "Saving also copies every link @{} has to other sources, with its value: who follows it, whom it follows, the lists it is in and the sources under it. Not copied: its views, the notes that reference it, its email and phone number, and private values.", esc(from.handle)) + '</p>' : '')
+      + (from && from.handle ? '<p class="say dim">' + Hx('SaySavingAlsoCopiesEveryLinkHasToOtherSourcesWi2olp', "Saving also copies every {link} @{} has to other {sources}, with its value: who follows it, whom it follows, the lists it is in and the {sources} under it. Not copied: its views, the {notes} that reference it, its email and phone number, and private values.", esc(from.handle)) + '</p>' : '')
       + dlgEnd(W('NewSource')), { save: 'newuser', of: under ? under.of : '', side: under ? under.side : '', copyof: from && from.handle ? from.handle : '' });
   }
 

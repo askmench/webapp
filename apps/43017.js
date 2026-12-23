@@ -648,7 +648,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const guestOf = g => ({ firstName: String(g.first).trim(), lastName: String(g.last).trim(), phones: [String(g.phone).trim()], email: String(g.email).trim() });
   const madeOf = r => { const d = (r && typeof r === 'object' && r) || {}; return { id: String(first(d.reservationId, d._id, d.id) || ''), code: String(d.confirmationCode || ''), status: String(d.status || '') }; };
   const stayOf = w => {
-    if (!w || !w.listing || !DAY.test(String(w.in)) || !DAY.test(String(w.out)) || String(w.out) <= String(w.in)) throw new PmsError(Sx('SayGuestyWasNotToldWhichListingAndWhichNights', "Guesty was not told which listing and which nights"), { kind: 'error' });
+    if (!w || !w.listing || !DAY.test(String(w.in)) || !DAY.test(String(w.out)) || String(w.out) <= String(w.in)) throw new PmsError(Sx('SayGuestyWasNotToldWhichListingAndWhichNights', "Guesty was not told which {listing} and which nights"), { kind: 'error' });
     const adults = Math.max(1, count(w.adults)), children = count(w.children), infants = count(w.infants), pets = count(w.pets);
     return { listingId: String(w.listing), checkInDateLocalized: String(w.in), checkOutDateLocalized: String(w.out), guestsCount: adults + children,
       numberOfGuests: { numberOfAdults: adults, ...(children ? { numberOfChildren: children } : {}), ...(infants ? { numberOfInfants: infants } : {}), ...(pets ? { numberOfPets: pets } : {}) },
@@ -660,7 +660,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     // fare, cleaning, skip: { calendar, terms }, source }. Gives { id, code, status } as Guesty made it.
     async make(c, want) {
       const body = stayOf(want);
-      if (!body.guestId && !body.guest) throw new PmsError(Sx('SayGuestyWasNotToldWhoTheGuestIs', "Guesty was not told who the guest is"), { kind: 'error' });
+      if (!body.guestId && !body.guest) throw new PmsError(Sx('SayGuestyWasNotToldWhoTheGuestIs', "Guesty was not told who the {guest} is"), { kind: 'error' });
       if (!books.statuses.includes(want.status)) throw new PmsError(Sx('SayGuestyDoesNotMakeABookingInThatState', "Guesty does not make a booking in that state"), { kind: 'error' });
       const fare = want.fare === undefined || want.fare === null || want.fare === '' ? null : N(want.fare), cleaning = want.cleaning === undefined || want.cleaning === null || want.cleaning === '' ? null : N(want.cleaning), skip = want.skip || {};
       return madeOf(await c.send('POST', '/reservations-v3', { ...body, status: want.status, source: String(want.source || 'Mench').slice(0, 50),
@@ -797,7 +797,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     { born: 'Conversations', read: async c => { const r = await c.get('/communication/conversations', { limit: 100 }), d = (r && r.data) || {}, rows = d.conversations || [], weigh = [];
       for (const cv of rows.slice(0, 6)) { try { weigh.push({ ...cv, posts: await messagesOf(c, cv._id) }); } catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; } }
       return { total: N(d.count) >= rows.length ? N(d.count) : rows.length, exact: N(d.count) >= 0, sample: [...weigh, ...rows.slice(weigh.length)], weigh: weigh.length ? weigh : undefined,
-        note: Sx('SayEachWithItsMessagesOneMoreRequestToGuestyFor03v9', "Each with its messages: one more request to Guesty for every conversation, so the first import of these takes about an hour for every 3,000") }; }, pull: allConversations, shape: conversation },
+        note: Sx('SayEachWithItsMessagesOneMoreRequestToGuestyFor03v9', "Each with its {messages}: one more request to Guesty for every {conversation}, so the first import of these takes about an hour for every 3,000") }; }, pull: allConversations, shape: conversation },
     { born: 'GuestReviews', read: walked('/reviews', {}, { list: reviews, most: 300 }), ...shaped('/reviews', {}, { list: reviews }), shape: review },
     { born: 'PMSTasks', read: walked('/tasks-open-api/tasks', { columns: TASK_COLUMNS }, { list: arr, most: 200 }), ...shaped('/tasks-open-api/tasks', { columns: TASK_COLUMNS }, { list: arr }), shape: task },
     { born: 'SavedReplies', read: counted('/saved-replies', {}), ...shaped('/saved-replies', {}), shape: savedReply }

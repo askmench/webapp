@@ -212,7 +212,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
     if (!want) throw new PmsError(Sx('SaySayWhichServiceByItsNameOrItsId2jti', "Say which service: by its name or its id"), { kind: 'asked' });
     const hits = all.filter(s => String(s.id) === want), named = hits.length ? hits : all.filter(s => String(s.name || '').toLowerCase() === want.toLowerCase());
     if (named.length > 1) throw new PmsError(Sx('SayServicesAreCalledSayWhichByItsId4uot', "{} services are called {}: say which by its id", named.length, want.slice(0, 80)), { kind: 'asked' });
-    if (!named.length) throw new PmsError(Sx('SayThisConnectionHoldsNoServiceCalled2p29', "This connection holds no service called {}", want.slice(0, 80)), { kind: 'missing' });
+    if (!named.length) throw new PmsError(Sx('SayThisConnectionHoldsNoServiceCalled2p29', "This {connection} holds no service called {}", want.slice(0, 80)), { kind: 'missing' });
     return named[0];
   }
   const told = s => { const r = service(s), f = r.fields; return { id: r.id, name: r.name, type: f.ServiceType || '', plan: f.ServicePlan || '', region: f.Region || '', address: f.WebAddress || '', repository: f.Repository || '', branch: f.Branch || '', deploys_by_itself: f.AutoDeploy || '', suspended: f.Active === 'No', updated: f.UpdatedAt || '' }; };

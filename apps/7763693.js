@@ -189,7 +189,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     const n = needs(d, { target, txt }); out.lines = n.lines;
     if (!n.ok) return { ...out, stage: 'records' };
     if (rivals.length) await write(async run => { const k = await ids(); for (const r of rivals) for (const l of [...await linksAt(run, k.waiting, r.site, r.host), ...await linksAt(run, k.proof, r.site, r.host)]) await add(run, HOME.id, HOME.id, VOID, { voids: N(l.id) }); });
-    for (const r of rivals) await tell(r.creator, Sx('SayWasProvedBySomebodyElse23fu', "{} was proved by somebody else", c.host), [Sx('SayAnotherMemberProvedThatIsTheirsSoItIsNoLonge3mpb', "Another member proved that {} is theirs, so it is no longer waited for as @{}. Your site and its notes are kept: connect another domain to it in Domains.", c.host, r.handle)], r).catch(() => {});
+    for (const r of rivals) await tell(r.creator, Sx('SayWasProvedBySomebodyElse23fu', "{} was proved by somebody else", c.host), [Sx('SayAnotherMemberProvedThatIsTheirsSoItIsNoLonge3mpb', "Another {member} proved that {} is theirs, so it is no longer waited for as @{}. Your site and its {notes} are kept: connect another domain to it in {Domains}.", c.host, r.handle)], r).catch(() => {});
     const at = await atHost(c);
     if (at.why) { if (troubled.get(c.host) !== at.why) { troubled.set(c.host, at.why); await toAdmins(c, at.why).catch(e => log('the administrators were not told of ' + c.host + ': ' + e.message)); } return { ...out, stage: 'host', held: true }; }
     troubled.delete(c.host);
@@ -224,8 +224,8 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   const taskOf = async c => { const k = await ids(), [t] = await q(`SELECT p.hashtag FROM mench.links a JOIN mench.links b ON b.post_in = a.post_in JOIN mench.posts p ON p.id = a.post_in
       WHERE a.user_in = $1 AND b.user_in = $2 AND a.user_out IS NULL AND a.post_out IS NULL AND b.user_out IS NULL AND b.post_out IS NULL AND EXISTS (SELECT 1 FROM mench.links d WHERE d.post_in = p.id AND d.user_in = $3) ORDER BY p.id DESC LIMIT 1`, [k.waiting, c.site, k.due]); return t ? t.hashtag : ''; };
   async function toAdmins(c, why) {
-    const say = why === 'none' ? Sx('SayIsProvedAndWaitsForOurHostNoRenderConnection4qr3', "{} is proved and waits for our host: no Render connection of an administrator serves Mench. Connect one in Connectors, and it goes on by itself.", c.host)
-      : why === 'read' ? Sx('SayIsProvedAndWaitsForOurHostTheRenderConnectio85rt', "{} is proved and waits for our host: the Render connection may only read. Set its services to Read and write in Connectors, and it goes on by itself.", c.host)
+    const say = why === 'none' ? Sx('SayIsProvedAndWaitsForOurHostNoRenderConnection4qr3', "{} is proved and waits for our host: no Render {connection} of {an administrator} serves Mench. Connect one in {Connectors}, and it goes on by itself.", c.host)
+      : why === 'read' ? Sx('SayIsProvedAndWaitsForOurHostTheRenderConnectio85rt', "{} is proved and waits for our host: the Render {connection} may only read. Set its services to {Read and write} in {Connectors}, and it goes on by itself.", c.host)
       : Sx('SayIsProvedAndWaitsForOurHostWhichSaid3qnl', "{} is proved and waits for our host, which said: {}", c.host, why);
     log(say); const t = await taskOf(c); if (t) await tasks.settle({ id: HOME.id, handle: HOME.handle }, { task: t, text: say });
   }
@@ -247,8 +247,8 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     if (on.some(c => c.host === t.host && theirs(me, c) && (!admin || c.creator === me.id))) throw new Say(Sx('SayIsOnItsWayAlready7qgj', "{} is on its way already", t.host));
     if (!admin) {
       const mine = new Set([...on.filter(c => c.creator === me.id).map(c => c.host), ...all.filter(s => s.owner === me.id).flatMap(s => s.hosts)]), per = await setting(k.per, 3), most = await setting(k.most, 25);
-      if (mine.size >= per) throw new Say(Sx('SayYouHaveDomainsHereWhichIsAsManyAsOneMemberMa4h87', "You have {} domains here, which is as many as one member may have. Close one first", mine.size));
-      if (used(on, all) >= most) throw new Say(Sx('SayNoMoreDomainsCanBeConnectedJustNowAnAdminist9fzw', "No more domains can be connected just now. An administrator of Mench says how many there may be"));
+      if (mine.size >= per) throw new Say(Sx('SayYouHaveDomainsHereWhichIsAsManyAsOneMemberMa4h87', "You have {} domains here, which is as many as one {member} may have. Close one first", mine.size));
+      if (used(on, all) >= most) throw new Say(Sx('SayNoMoreDomainsCanBeConnectedJustNowAnAdminist9fzw', "No more domains can be connected just now. {An administrator} of Mench says how many there may be"));
     }
     const d = await dnsOf(t.host, true), proof = ledHere(d, target) || on.some(c => c.host === t.host);
     if (there) {
@@ -297,8 +297,8 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     const k = await ids(), people = admins.size ? await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[]) ORDER BY id`, [[...admins]]) : []; if (!people.length) return;
     const [list, due] = [await handleOf(k.waiting), await handleOf(k.due)], quiet = v => String(v || '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1\u200b');
     const said = await choices('SiteKinds', a.kind).catch(() => a.kind), text = [Sx('SayNewSite6mda', "New site: {}", c.host), '',
-      Sx('SayNothingToDoUnlessThisSaysSoTheSiteIsMadeItGo32yt', "Nothing to do unless this says so. The site is made; it goes live by itself once its DNS leads here, and this task is finished then."), '',
-      Sx('SayDomain90qv', "Domain: {}", c.host), Sx('SayName0ipw', "Name: {}", quiet(c.name)), ...(a.line ? [Sx('SayInOneLine8kyf', "In one line: {}", quiet(a.line))] : []), Sx('SayWhatItIsFor12hi', "What it is for: {}", said), ...(a.note ? [Sx('SayFirstNote9i54', "First note: {}", quiet(a.note.split('\n')[0]).slice(0, 200))] : []),
+      Sx('SayNothingToDoUnlessThisSaysSoTheSiteIsMadeItGo32yt', "Nothing to do unless this says so. The site is made; it goes live by itself once its DNS leads here, and this {task} is finished then."), '',
+      Sx('SayDomain90qv', "Domain: {}", c.host), Sx('SayName0ipw', "Name: {}", quiet(c.name)), ...(a.line ? [Sx('SayInOneLine8kyf', "In one line: {}", quiet(a.line))] : []), Sx('SayWhatItIsFor12hi', "What it is for: {}", said), ...(a.note ? [Sx('SayFirstNote9i54', "First {note}: {}", quiet(a.note.split('\n')[0]).slice(0, 200))] : []),
       a.gone ? Sx('SayTheDomainIsNotRegisteredYet9hvk', "The domain is not registered yet.") : a.provider ? Sx('SayItsDNSIsKeptAt3quz', "Its DNS is kept at {}.", await choices('DomainProviders', a.provider).catch(() => a.provider)) : '', '',
       '@' + c.handle, '@' + list, ...people.map(p => '_@' + p.handle), '@' + due + ' ' + dayOf(day)].filter((l, i, all) => l || all[i - 1]).join('\n');
     await tasks.create(site, me, { text, private: true });

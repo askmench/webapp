@@ -183,11 +183,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
   async function remove(site, me, id) {
     if (!me || me.viaKey) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const k = await known();
-    if (!/^\d{1,18}$/.test(String(id || '')) || !k.type) throw new Refuse(Sx('SayThatIsNotInYourDrive1287', "That is not in your Drive"));
+    if (!/^\d{1,18}$/.test(String(id || '')) || !k.type) throw new Refuse(Sx('SayThatIsNotInYourDrive1287', "That is not in your {Drive}"));
     return write(async run => {
       const [l] = await run(`SELECT id, num FROM mench.links WHERE id = $1 AND type = $2 AND user_in = $3 AND user_out IS NULL AND post_out IS NULL`, [N(id), k.type, me.id]);
-      if (!l) throw new Refuse(Sx('SayThatIsNotInYourDrive1287', "That is not in your Drive"));
-      if (k.kept.has((k.byId.get(N(l.num)) || {}).key)) throw new Refuse(Sx('SayAFinishedAgreementStaysInYourDriveWhileYourS0kua', "A finished agreement stays in your Drive while your signature stands. Take the signature back in Agreements"));
+      if (!l) throw new Refuse(Sx('SayThatIsNotInYourDrive1287', "That is not in your {Drive}"));
+      if (k.kept.has((k.byId.get(N(l.num)) || {}).key)) throw new Refuse(Sx('SayAFinishedAgreementStaysInYourDriveWhileYourS0kua', "A finished {agreement} stays in your {Drive} while your signature stands. Take the signature back in {Agreements}"));
       await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]);
       return { ok: true, chains: 1 };
     });

@@ -12,7 +12,7 @@
     if (!box) return;
     if (!t) return closeSug();
     sg.from = t.from;
-    if (!t.q) { sg.items = []; sg.open = true; sg.seq++; box.innerHTML = tip(t.sign === '@' ? Tx('SayTypeANameToFindASource5lmf', "Type a name to find a source.") : Tx('SayTypeToFindANoteAHashtagNobodyHasYetStartsANe65jw', "Type to find a note. A hashtag nobody has yet starts a new note.")); box.hidden = false; return; }
+    if (!t.q) { sg.items = []; sg.open = true; sg.seq++; box.innerHTML = tip(t.sign === '@' ? Tx('SayTypeANameToFindASource5lmf', "Type a name to find {a source}.") : Tx('SayTypeToFindANoteAHashtagNobodyHasYetStartsANe65jw', "Type to find {a note}. {A hashtag} nobody has yet starts a new {note}.")); box.hidden = false; return; }
     const mine = ++sg.seq;
     let items = []; try { items = await get('/api/suggest?sign=' + encodeURIComponent(t.sign) + '&q=' + encodeURIComponent(t.q)) || []; } catch (e) { /* no suggestions this time */ }
     const now = $('ta') && trigger($('ta'));
@@ -22,8 +22,8 @@
     box.innerHTML = items.map((i, k) => '<li role="option" id="sug' + k + '" data-k="' + k + '"' + (k === 0 ? ' aria-selected="true"' : '') + '>'
         + (i.sign === '@' ? avatar({ cover: i.cover, name: i.title || i.name }, 's') : '<span class="av s sq">#</span>')
         + '<div><b>' + esc(i.sign === '@' ? i.title || i.name : '#' + i.name) + '</b><span>' + esc(i.sign === '@' ? '@' + i.name : i.title) + '</span></div></li>').join('')
-      + (free ? tip(Hx('SayIsFreePublishingStartsItAsANewNote18qi', "{} is free. Publishing starts it as a new note.", '<b>#' + esc(t.q) + '</b>')) : '')
-      + (!items.length && !free ? tip(t.sign === '@' ? Tx('SayNobodyByThatNameItWillStayAsPlainText2z89', "Nobody by that name. It will stay as plain text.") : Tx('SayNoNoteByThatName7u72', "No note by that name.")) : '');
+      + (free ? tip(Hx('SayIsFreePublishingStartsItAsANewNote18qi', "{} is free. Publishing starts it as a new {note}.", '<b>#' + esc(t.q) + '</b>')) : '')
+      + (!items.length && !free ? tip(t.sign === '@' ? Tx('SayNobodyByThatNameItWillStayAsPlainText2z89', "Nobody by that name. It will stay as plain text.") : Tx('SayNoNoteByThatName7u72', "No {note} by that name.")) : '');
     box.hidden = false;
   }
   const suggestSoon = ta => { clearTimeout(sg.timer); sg.timer = setTimeout(() => suggest(ta), 110); };
@@ -55,21 +55,21 @@
     lockSeen = r.refs.filter(x => x.limit).map(x => ({ mark: x.prefix + x.sign + x.name, type: x.type, name: x.sign === '@' ? x.title || x.name : '' })); lockSync(ta.value);
     upPreview(r.refs);
     const made = new Set(r.refs.filter(x => x.creates).map(x => x.name.toLowerCase())).size, links = r.refs.length;
-    const added = r.refs.filter(x => x.state === 'new').length, gone = r.removes.length, lk = k => '<b>' + (k === 1 ? Hx('Say1Link0ilm', "1 link") : Hx('SayLinks0a8w', "{} links", k)) + '</b>', nw = k => '<b>' + (k === 1 ? Hx('Say1NewNote83dt', "1 new note") : Hx('SayNewNotes0m5p', "{} new notes", k)) + '</b>';
-    const line = r.editing ? (added && gone ? Hx('SaySavingWritesANewVersionOfTheNoteAddsAndRemov0dlw', "Saving writes a new version of the note, adds {} and removes {}.", lk(added), lk(gone)) : added ? Hx('SaySavingWritesANewVersionOfTheNoteAndAdds9iw9', "Saving writes a new version of the note and adds {}.", lk(added))
-        : gone ? Hx('SaySavingWritesANewVersionOfTheNoteAndRemoves0cgi', "Saving writes a new version of the note and removes {}.", lk(gone)) : Hx('SaySavingWritesANewVersionOfTheNoteAndLeavesIts5dfe', "Saving writes a new version of the note and leaves its {} as they are.", lk(links)))
-      : links && made ? Mx('SayPublishingWrites1NoteAndToTheLedgerAndStarts4ulg', "Publishing writes <b>1 note</b> and {} to the ledger, and starts {}.", lk(links), nw(made)) : links ? Mx('SayPublishingWrites1NoteAndToTheLedger8ipf', "Publishing writes <b>1 note</b> and {} to the ledger.", lk(links)) : made ? Mx('SayPublishingWrites1NoteToTheLedgerAndStarts3dwu', "Publishing writes <b>1 note</b> to the ledger, and starts {}.", nw(made)) : Mx('SayPublishingWrites1NoteToTheLedger9hvf', "Publishing writes <b>1 note</b> to the ledger.");
+    const added = r.refs.filter(x => x.state === 'new').length, gone = r.removes.length, lk = k => '<b>' + (k === 1 ? Hx('Say1Link0ilm', "1 {link}") : Hx('SayLinks0a8w', "{} {links}", k)) + '</b>', nw = k => '<b>' + (k === 1 ? Hx('Say1NewNote83dt', "1 new {note}") : Hx('SayNewNotes0m5p', "{} new {notes}", k)) + '</b>';
+    const line = r.editing ? (added && gone ? Hx('SaySavingWritesANewVersionOfTheNoteAddsAndRemov0dlw', "Saving writes a new {version} of the {note}, adds {} and removes {}.", lk(added), lk(gone)) : added ? Hx('SaySavingWritesANewVersionOfTheNoteAndAdds9iw9', "Saving writes a new {version} of the {note} and adds {}.", lk(added))
+        : gone ? Hx('SaySavingWritesANewVersionOfTheNoteAndRemoves0cgi', "Saving writes a new {version} of the {note} and removes {}.", lk(gone)) : Hx('SaySavingWritesANewVersionOfTheNoteAndLeavesIts5dfe', "Saving writes a new {version} of the {note} and leaves its {} as they are.", lk(links)))
+      : links && made ? Mx('SayPublishingWrites1NoteAndToTheLedgerAndStarts4ulg', "Publishing writes <b>1 {note}</b> and {} to the {ledger}, and starts {}.", lk(links), nw(made)) : links ? Mx('SayPublishingWrites1NoteAndToTheLedger8ipf', "Publishing writes <b>1 {note}</b> and {} to the {ledger}.", lk(links)) : made ? Mx('SayPublishingWrites1NoteToTheLedgerAndStarts3dwu', "Publishing writes <b>1 {note}</b> to the {ledger}, and starts {}.", nw(made)) : Mx('SayPublishingWrites1NoteToTheLedger9hvf', "Publishing writes <b>1 {note}</b> to the {ledger}.");
     const item = (x, gone) => '<li' + (gone ? ' class="gone"' : x.sign === '@' && !x.creates ? ' data-ref="' + esc(String(x.name).toLowerCase()) + '"' : '') + '><code class="mk">' + esc(x.prefix + x.sign) + '</code><div>'
       + (x.creates || gone ? '<b>' + esc(x.sign + x.name) + '</b>' : '<a href="/' + (x.sign === '@' ? '@' : '') + esc(x.name) + '" target="_blank" rel="noopener"><b>' + esc(x.sign + x.name) + '</b></a>') + ' <span class="dim">' + esc(x.type) + '</span>'
-      + (gone ? '<em class="out">' + Hx('SayRemoved99zp', "removed") + '</em>' : x.creates ? '<em>' + Hx('SayNewNote15xp', "new note") + '</em>' : x.state === 'new' ? '<em>' + Hx('SayNewLink5kxp', "new link") + '</em>' : '')
+      + (gone ? '<em class="out">' + Hx('SayRemoved99zp', "removed") + '</em>' : x.creates ? '<em>' + Hx('SayNewNote15xp', "new {note}") + '</em>' : x.state === 'new' ? '<em>' + Hx('SayNewLink5kxp', "new {link}") + '</em>' : '')
       + (x.value ? '<br><span class="val">' + esc(x.value) + '</span>' : x.title && x.title !== x.name ? '<br><span class="dim">' + esc(x.title) + '</span>' : '') + '</div>'
-      + (x.id ? '<code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the ledger stores it") + '">' + esc(x.sign + x.id) + '</code>' : '') + '</li>';
+      + (x.id ? '<code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the {ledger} stores it") + '">' + esc(x.sign + x.id) + '</code>' : '') + '</li>';
     setsHold();                                              // a form's settings stand inside its line of the list: kept aside while the list is written again
     box.innerHTML = '<p class="sum">' + line + '</p>' + (links || r.removes.length ? '<ul class="refl">' + r.refs.map(x => item(x)).join('') + r.removes.map(x => item(x, true)).join('') + '</ul>' : '')
       + (ME && (draft.reply || r.refs.some(x => !x.creates)) ? spvLine(r) : '')      // Send Preview (sendpreview.js): what an AI would be sent for this post, before it is published
       + r.problems.map(p => '<p class="warn">' + esc(p) + '</p>').join('')
-      + (r.language ? '<p class="hint" data-lang>' + Hx('SayThisReadsAsSoIsReferencedWhenItIsPublishedIf9tzn', "This reads as {}, so {} is referenced when it is published. If that is wrong, reference the right language yourself, or @English.", esc(r.language.name), '<b>@' + esc(r.language.handle) + '</b>') + '</p>' : '')
-      + (r.refs.some(x => x.sign === '@' && x.value) ? '<p class="hint">' + Hx('SayAfterAnReferenceThatOpensALineTheRestOfThatL5itf', "After an @ reference that opens a line, the rest of that line is kept with the link as well as shown in the note.") + '</p>' : '');
+      + (r.language ? '<p class="hint" data-lang>' + Hx('SayThisReadsAsSoIsReferencedWhenItIsPublishedIf9tzn', "This reads as {}, so {} is referenced when it is published. If that is wrong, reference the right language yourself, or {@English}.", esc(r.language.name), '<b>@' + esc(r.language.handle) + '</b>') + '</p>' : '')
+      + (r.refs.some(x => x.sign === '@' && x.value) ? '<p class="hint">' + Hx('SayAfterAnReferenceThatOpensALineTheRestOfThatL5itf', "After an @ reference that opens a line, the rest of that line is kept with the link as well as shown in the {note}.") + '</p>' : '');
     setsSync();
   }
   /* What the menus of the writing window's bar list (its buttons and menus: "The bar of the writing window", below).
@@ -129,7 +129,7 @@
   // (a space is chosen in the button that says who reads the note, and the note is kept to its members: composer.js, whoPick)
   // a button of the bar that says what is chosen, with a downwards arrow: Reply and Space
   const wpick = (kind, id, word, tip, more = '') => '<button type="button" class="wpick" data-wdrop="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" title="' + esc(tip) + '"><span class="wpl" id="' + id + '">' + esc(word) + '</span>' + more + icon('chevron-down') + '</button>';
-  const replySays = names => names && names.length ? Tx('SayTheRepliesThisNoteAsksFor5oaj', "The replies this note asks for: {}", names.join(', ')) : Tx('SayTheRepliesThisNoteAsksForFromPeopleOrFromAI7kgb', "The replies this note asks for: from people or from AI");
+  const replySays = names => names && names.length ? Tx('SayTheRepliesThisNoteAsksFor5oaj', "The {replies} this {note} asks for: {}", names.join(', ')) : Tx('SayTheRepliesThisNoteAsksForFromPeopleOrFromAI7kgb', "The {replies} this {note} asks for: from people or from AI");
   /* The bar and its menus are a tree on the ledger (menus.js): @NewNoteMenu, the entries placed under it, and what is placed
      under each of those. Every button, every line of a menu and every headline is a user there: it says that user's name, wears
      its cover, and stands where it stands among its parent's followers. Renamed, sorted, unlinked or added to on the ledger, the
@@ -146,7 +146,7 @@
   const barAdd = e => '<button type="button" class="ins wplus" data-wdrop="add" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" aria-label="' + esc(e.name) + '" title="' + esc(e.name) + '">' + coverIcon(e.cover, 'plus') + '</button>';
   const replyBtn = e => { const L = wLists(); return (L.forms && L.forms.items.length) || (L.ai && L.ai.items.length) || e.kids.some(k => !k.k && k.kids.length) ? wpick('reply', 'wreplyl', e.name, replySays()) : ''; };
   // who can read the note: Public until it is limited to its writer or to a space (composer.js, lockSync says it as the words change)
-  const whoBtn = () => ME ? wpick('who', 'wwhol', W('NewNotePublic'), Tx('SayWhoCanReadThisNoteEveryone6cc9', "Who can read this note: everyone"), '<span class="wpn" id="wwhon"></span>') : '';      // (wwhon: how many people that is, for spaces)
+  const whoBtn = () => ME ? wpick('who', 'wwhol', W('NewNotePublic'), Tx('SayWhoCanReadThisNoteEveryone6cc9', "Who can read this {note}: everyone"), '<span class="wpn" id="wwhon"></span>') : '';      // (wwhon: how many people that is, for spaces)
   // an entry of the bar the ledger gained since: a button that says its name, and opens the users placed under it
   const barMore = e => e.kids.length ? wpick('n' + e.id, 'wnl' + e.id, e.name, e.about || e.name) : '';
   const barBtn = e => e.k === 'newnoteadd' ? barAdd(e) : e.k === 'newnotereply' ? replyBtn(e) : e.k === 'newnotewho' ? whoBtn() : barMore(e);
@@ -307,7 +307,7 @@
        every model   (the entry that asks every model of every app) takes out the apps, their models and @AllAIAgents
        the reverse   an app chosen while one of those two is in the post, or a model while the second is: the member is
                      told it is included already, and chooses between asking only that one and keeping the wider one */
-  const wsel = () => '<span class="wsel" hidden>' + icon('check') + '<span class="vh">' + Hx('SayReferencedInYourNote4iek', "referenced in your note") + '</span></span>';
+  const wsel = () => '<span class="wsel" hidden>' + icon('check') + '<span class="vh">' + Hx('SayReferencedInYourNote4iek', "referenced in your {note}") + '</span></span>';
   const aiRefs = text => new Set((String(text || '').match(/(^|[^A-Za-z0-9_@])@[A-Za-z0-9_]+/g) || []).map(m => m.slice(m.indexOf('@') + 1).toLowerCase()));
   const aiSync = () => { const box = $('wdrop'), ta = $('ta'); if (!ta) return;
     const on = aiRefs(ta.value);
@@ -365,19 +365,19 @@
     const me0 = [...L.items, ...models].find(u => u.handle.toLowerCase() === low) || { handle: h, name: h };
     aiNote('');
     if (on.has(low)) return refTake([h]);                    // pressed again: out of the post
-    const what = u => u === every ? Tx('SayAsksEveryVersionOfEveryAIModelYouHaveConnect79hd', "{} asks every version of every AI model you have connected.", u.name) : Tx('SayAsksEveryAIModelYouHaveConnectedEachWithItsN2gn5', "{} asks every AI model you have connected, each with its newest version.", u.name);
+    const what = u => u === every ? Tx('SayAsksEveryVersionOfEveryAIModelYouHaveConnect79hd', "{} asks every {version} of every {AI model} you have connected.", u.name) : Tx('SayAsksEveryAIModelYouHaveConnectedEachWithItsN2gn5', "{} asks every {AI model} you have connected, each with its newest {version}.", u.name);
     if (me0 === all || me0 === every) {
       // the wider one is chosen: what it covers leaves the post, and the member is told
-      if (me0 === all && has(every)) return aiNote(Tx('SayIsInYourNoteAlreadyAndIncludesThisItAsksEver4mvu', "{} is in your note already and includes this: it asks every version of every AI model you have connected.", every.name));
+      if (me0 === all && has(every)) return aiNote(Tx('SayIsInYourNoteAlreadyAndIncludesThisItAsksEver4mvu', "{} is in your {note} already and includes this: it asks every {version} of every {AI model} you have connected.", every.name));
       const gone = (me0 === every ? [...agents, ...models, all] : agents).filter(has);
       if (gone.length) refTake(gone.map(u => u.handle));
       insLine('@' + h);
-      if (gone.length) aiNote(what(me0) + ' ' + Tx('SaySoLeftYourNote72vm', "So {} left your note.", namesOf(gone.map(u => u.name))));
+      if (gone.length) aiNote(what(me0) + ' ' + Tx('SaySoLeftYourNote72vm', "So {} left your {note}.", namesOf(gone.map(u => u.name))));
       return;
     }
     const isAgent = agents.includes(me0), isModel = models.includes(me0), wide = (isAgent || isModel) && has(every) ? every : isAgent && has(all) ? all : null;
     if (wide) {
-      const c = await pickOne(Tx('SayIsAlreadyInYourNoteAndItIncludes2dda', "{} is already in your note, and it includes {}", wide.name, me0.name), what(wide), Tx('SayRemoveAndAdd17zd', "Remove {} and add {}", wide.name, me0.name), Tx('SayKeepWhichIncludes6eyq', "Keep {}, which includes {}", wide.name, me0.name));
+      const c = await pickOne(Tx('SayIsAlreadyInYourNoteAndItIncludes2dda', "{} is already in your {note}, and it includes {}", wide.name, me0.name), what(wide), Tx('SayRemoveAndAdd17zd', "Remove {} and add {}", wide.name, me0.name), Tx('SayKeepWhichIncludes6eyq', "Keep {}, which includes {}", wide.name, me0.name));
       if (c !== 'a') { if (c === 'b') aiNote(Tx('SayKeptAnswersWithTheRest5edi', "Kept {}: {} answers with the rest.", wide.name, me0.name)); return; }
       refTake([wide.handle]);
     }
@@ -418,12 +418,12 @@
     const forms = e => L.forms && L.forms.items.length ? wcol({ ...L.forms, handle: e.handle || L.forms.handle, name: e.name || L.forms.name, cover: e.cover || L.forms.cover }, 'wgrpf', L.forms.items.filter(u => u.handle !== pollH && (SITE.paypal || !pay(u)))      // (Poll is not a form of its own: Single Choice and Multiple Choice have its answers)
         .map(u => wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')
       // the PayPal forms are offered on a domain that has a PayPal connection of its own; until then it says how
-      + (!SITE.paypal && L.forms.items.some(pay) ? '<p class="wnote wpp">' + Hx('SayThePayPalFormsAreOfferedOnceAPayPalConnectio2ym6', "The PayPal forms are offered once a PayPal connection is assigned to {} on the {} page.", esc(SITE.host || SITE.name || ''), '<a href="' + urlOf('spaces') + '">' + Hx('SaySpaces', "Spaces") + '</a>') + '</p>' : '')) : '';
+      + (!SITE.paypal && L.forms.items.some(pay) ? '<p class="wnote wpp">' + Hx('SayThePayPalFormsAreOfferedOnceAPayPalConnectio2ym6', "The PayPal {forms} are offered once a PayPal {connection} is assigned to {} on the {} page.", esc(SITE.host || SITE.name || ''), '<a href="' + urlOf('spaces') + '">' + Hx('SaySpaces', "{Spaces}") + '</a>') + '</p>' : '')) : '';
     // the AI, headed by the entry that holds their list
     const ai = e => L.ai && L.ai.items.length ? wcol({ ...L.ai, handle: e.handle, name: e.name, cover: e.cover || L.ai.cover }, 'wgrpa', L.ai.items.filter(u => u.role !== 'default' || (ME && ME.aiApps)).map((u, i) => {      // Default AI is listed once the member has one: an AI app connected
       const vs = u.versions || [], id = 'wsub' + i;
       return '<div class="wai">' + wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)
-        + (vs.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + Hx('SayTheVersionsOf6i7y', "The versions of {}", esc(u.name)) + '">' + n(vs.length) + icon('chevron-down') + '</button>' : '') + '</div>'
+        + (vs.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + Hx('SayTheVersionsOf6i7y', "The {versions} of {}", esc(u.name)) + '">' + n(vs.length) + icon('chevron-down') + '</button>' : '') + '</div>'
         + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map(v => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>' + wsel(), v.handle, wage(v))).join('') + '</div>' : ''); }).join('')) : '';
     // a list the ledger gained since: the users placed under its entry, each referenced on a line of its own once pressed
     const any = e => e.kids.length ? wcol(e, 'wgrpn' + e.id, e.kids.map(u => wrow('data-wany data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')) : '';
@@ -443,16 +443,16 @@
     const kids = flat ? [] : whoUnder(x), id = 'wspace' + x.id, has = w.ps.some(p => p.id === x.id), below = t => whoUnder(t).some(k => w.ps.some(p => p.id === k.id) || below(k)), open = kids.length > 0 && below(x), way = flat ? whoWay(x) : '', r = x.reach;
     return '<div class="wai wspace' + (has ? ' on' : '') + '" data-whoof="' + esc(x.handle) + '"><button type="button" class="wtick" role="menuitemcheckbox" tabindex="-1" aria-checked="' + has + '" data-whoadd="' + esc(x.handle) + '" title="' + Hx('SayAlso4zyh', "Also {}", esc(x.name)) + '" aria-label="' + Hx('SayAlso4zyh', "Also {}", esc(x.name)) + '">' + icon('check') + '</button>'
       + '<button type="button" role="menuitemradio" aria-checked="' + has + '" data-who="@' + esc(x.handle) + '" title="' + esc(r ? reachSay([x], r) : x.name) + '"><span class="wic">' + coverIcon(x.cover, 'building') + '</span><span>' + esc(x.name) + (way ? ' <small>' + esc(way) + '</small>' : '') + '</span>' + (r ? '<small class="wcnt">' + icon('user') + n(r.n) + '</small>' : '') + '</button>'
-      + (kids.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="' + open + '" aria-controls="' + id + '" title="' + Hx('SayTheSpacesUnder9bcf', "The spaces under {}", esc(x.name)) + '" aria-label="' + Hx('SayTheSpacesUnder9bcf', "The spaces under {}", esc(x.name)) + '">' + n(kids.length) + icon('chevron-down') + '</button>' : '') + '</div>'
+      + (kids.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="' + open + '" aria-controls="' + id + '" title="' + Hx('SayTheSpacesUnder9bcf', "The {spaces} under {}", esc(x.name)) + '" aria-label="' + Hx('SayTheSpacesUnder9bcf', "The {spaces} under {}", esc(x.name)) + '">' + n(kids.length) + icon('chevron-down') + '</button>' : '') + '</div>'
       + (kids.length ? '<div class="gsub" id="' + id + '"' + (open ? '' : ' hidden') + '>' + kids.map(k => whoSpace(k, w)).join('') + '</div>' : ''); }
   function whoSpacesList(w) {
     const list = mySpaces.list || [], tops = list.filter(x => !x.under || !list.some(y => y.id === x.under)), many = list.length > SPACEMANY, now = many ? w.ps : [], often = many ? list.filter(x => x.used && !now.includes(x)).sort((a, b) => b.used - a.used).slice(0, 5) : [];
-    return now.map(x => whoSpace(x, w, true)).join('') + (often.length ? '<p class="wgh">' + Hx('SayTheOnesYouUseMost', "The ones you use most") + '</p>' + often.map(x => whoSpace(x, w, true)).join('') : '') + (now.length || often.length ? '<p class="wgh">' + Hx('SayAllYourSpaces', "All your spaces") + '</p>' : '') + tops.map(x => whoSpace(x, w)).join(''); }
+    return now.map(x => whoSpace(x, w, true)).join('') + (often.length ? '<p class="wgh">' + Hx('SayTheOnesYouUseMost', "The ones you use most") + '</p>' + often.map(x => whoSpace(x, w, true)).join('') : '') + (now.length || often.length ? '<p class="wgh">' + Hx('SayAllYourSpaces', "All your {spaces}") + '</p>' : '') + tops.map(x => whoSpace(x, w)).join(''); }
   // what is typed in the field: the spaces that hold every word of it, at every level, in place of the menu's own lines
   const spaceFind = () => { const q = $('wspaceq'), box = $('wgrpp'), found = $('wfound'), ta = $('ta'); if (!q || !box || !found) return;
     const words = spaceWords(q.value).split(/\s+/).filter(Boolean), hit = !words.length ? [] : (mySpaces.list || []).filter(x => words.every(k => spaceWords(x.name + ' ' + x.handle).includes(k)));
     box.hidden = words.length > 0; found.hidden = !words.length;
-    found.innerHTML = !words.length ? '' : hit.length ? hit.slice(0, 40).map(x => whoSpace(x, whoOf(ta ? ta.value : ''), true)).join('') : '<p class="wnote wnone" role="status">' + Hx('SayNoSpaceOfYoursIsNamedLike493l', "No space of yours is named like “{}”.", esc(q.value.trim())) + '</p>'; };
+    found.innerHTML = !words.length ? '' : hit.length ? hit.slice(0, 40).map(x => whoSpace(x, whoOf(ta ? ta.value : ''), true)).join('') : '<p class="wnote wnone" role="status">' + Hx('SayNoSpaceOfYoursIsNamedLike493l', "No {space} of yours is named like “{}”.", esc(q.value.trim())) + '</p>'; };
   document.addEventListener('input', e => { if (e.target.id === 'wspaceq') spaceFind(); });
   // the menu while it stays open: what is chosen now, said on every line
   function whoTicks(w) {
@@ -464,14 +464,14 @@
   const whoRow = (to, ic, name, tip, on, who) => '<button type="button" role="menuitemradio" aria-checked="' + on + '" data-who="' + esc(to) + '" title="' + esc(tip) + '"' + (on ? ' class="on"' : '') + '><span class="wic">' + ic + '</span><span>' + esc(name) + '</span>'
     + '<span class="wsel"' + (on ? '' : ' hidden') + '>' + icon('check') + '</span>' + (who ? '<small class="wwho">' + esc(who) + '</small>' : '') + '</button>';
   function whoMenu(mine) {
-    const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], say = Tx('SaySearchYourSpaces5g6f', "Search your {} spaces", n(list.length));
+    const ta = $('ta'), w = whoOf(ta ? ta.value : ''), list = mine || [], say = Tx('SaySearchYourSpaces5g6f', "Search your {} {spaces}", n(list.length));
     // a reply to a limited note: its readers are the first choice, ticked while the reply carries them (composer.js, whoLines)
     const kept = !!draft.keep && !draft.pub && draft.keep.lines.every(l => [...w.ps.map(x => ';@' + x.handle), ...w.others.map(x => x.mark), ...(w.mine ? [privLine()] : [])].some(m => m.toLowerCase() === markOfLine(l).toLowerCase()));
     const lim = w.others.length > 0 && !kept, free = !lim && !kept, shown = lim || kept ? { ...w, ps: [] } : w;
     // a space everyone may read the note for: its entry on the ledger opens the writer's spaces under it
     const forSpace = e => !list.length ? '' : '<div class="wai"><button type="button" role="menuitem" class="wopen" data-gopen="wforspace" aria-expanded="' + (free && w.pub.length > 0) + '" aria-controls="wforspace" title="' + esc(e.about) + '"><span class="wic">' + coverIcon(e.cover, 'users') + '</span><span>' + esc(e.name) + '</span>' + icon('chevron-down') + '</button></div>'
       + '<div class="gsub" id="wforspace"' + (free && w.pub.length > 0 ? '' : ' hidden') + '>' + list.map(x => whoRow('+@' + x.handle, coverIcon(x.cover, 'building'), x.name, Tx('SayEveryoneCanReadItAndItBelongsTo6mi0', "Everyone can read it, and it belongs to {}", x.name), free && w.pub.some(t => t.handle === x.handle))).join('') + '</div>';
-    return (lim ? '<p class="wnote">' + Hx('SayAlsoLimitedByWrittenInTheNotePublicRemovesIt7h41', "Also limited by {}, written in the note. Public removes it.", esc(whoMarks(w))) + '</p>' : '')
+    return (lim ? '<p class="wnote">' + Hx('SayAlsoLimitedByWrittenInTheNotePublicRemovesIt7h41', "Also limited by {}, written in the {note}. Public removes it.", esc(whoMarks(w))) + '</p>' : '')
       + (list.length > SPACEMANY ? '<div class="wfind">' + icon('search') + '<input type="search" id="wspaceq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wfound"></div><div id="wfound" hidden></div>' : '')
       + '<div class="wcol" id="wgrpp" role="group" aria-label="' + esc(W('NewNoteWho')) + '">'
       // each as its entry on the ledger says it, in the order of @NewNoteWho's followers: its name, its cover, and its description when the pointer rests on it
@@ -526,7 +526,7 @@
       const types = own ? [] : d ? ((d.s.kinds.find(k => k.key === (kind === 'user' ? 'mentions' : 'ideas')) || {}).types || []).filter(t => t.mark) : [];
       list.innerHTML = own ? own.map(u => wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>', u.handle)).join('')
         : types.length ? types.map(t => wrow('data-ins="' + esc(t.mark) + '"', '<code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span>', t.handle)).join('')
-        : '<p class="wnote">' + Hx('SayTheKindsOfLinkCouldNotBeReadTryAgain2ydr', "The kinds of link could not be read. Try again.") + '</p>';
+        : '<p class="wnote">' + Hx('SayTheKindsOfLinkCouldNotBeReadTryAgain2ydr', "The kinds of {link} could not be read. Try again.") + '</p>';
       if ((own || types).length) { list.dataset.filled = '1'; list.dataset.n = String((own || types).length); }
     }
     // beside the menu, over the window, where the screen has room to its right: nothing in the window moves. Where it has not
@@ -649,15 +649,15 @@
     const el = $('rewho'), h = hearsOf(); if (!el) return;
     const all = h ? hearsAll(h) : []; el.hidden = !all.length && !(h && h.not); if (el.hidden) return;
     if (el.dataset.of !== draft.reply) { el.dataset.of = draft.reply;
-      el.innerHTML = '<div class="rews" role="group" aria-label="' + Hx('SayWhoAnswersThisReply', "Who answers this reply") + '">' + all.map(u => '<button type="button" class="rew" data-rew="' + esc(u.handle) + '" aria-pressed="false">' + icon('check') + coverIcon(u.cover, 'robot') + '<span>' + esc(u.name) + '</span></button>').join('')
+      el.innerHTML = '<div class="rews" role="group" aria-label="' + Hx('SayWhoAnswersThisReply', "Who answers this {reply}") + '">' + all.map(u => '<button type="button" class="rew" data-rew="' + esc(u.handle) + '" aria-pressed="false">' + icon('check') + coverIcon(u.cover, 'robot') + '<span>' + esc(u.name) + '</span></button>').join('')
         + (all.length > 2 ? '<button type="button" class="rew all" data-rewall aria-pressed="false">' + Hx('SayAll2svz', "All {}", n(all.length)) + '</button>' : '') + '</div><p class="rewsay"><span></span> <button type="button" class="linkish" data-rehow aria-expanded="false" aria-controls="rehow">' + Hx('SayHowItAnswers', "How it answers") + '</button></p><div id="rehow"></div>'; }
     const ticked = all.filter(u => hearsOn(u, on)), who = [...ticked, ...aiEntries().filter(u => hasRef(on, u.handle) && !all.some(a => a.handle.toLowerCase() === u.handle.toLowerCase()))].map(u => u.name);
     el.querySelectorAll('[data-rew]').forEach(b => { const is = ticked.some(u => u.handle === b.dataset.rew); b.classList.toggle('on', is); b.setAttribute('aria-pressed', String(is)); });
     const every = el.querySelector('[data-rewall]'); if (every) { const is = ticked.length === all.length; every.classList.toggle('on', is); every.setAttribute('aria-pressed', String(is)); }
     const shut = !!draft.keep && !!draft.pub;      // a reply made public under a note that is not: no AI is told what everyone who reads the answer may not read (conversation.js)
-    const say = who.length ? (h.notes > 1 && !shut ? (who.length > 1 ? Tx('SayAnswerEachToldThisConversationFromItsFirstNo9aqv', "{} answer, each told this conversation from its first note on.", namesOf(who)) : Tx('SayAnswersToldThisConversationFromItsFirstNoteO524u', "{} answers, told this conversation from its first note on.", who[0]))
-        : who.length > 1 ? Tx('SayAnswerYourReply0dp3', "{} answer your reply.", namesOf(who)) : Tx('SayAnswersYourReply3g71', "{} answers your reply.", who[0])) + (shut ? ' ' + Tx('SayYourReplyIsPublicAndTheNotesAboveItAreNotSoT0fsi', "Your reply is public and the notes above it are not, so their words are not told.") : '')
-      : h.not && !hasRef(on, h.none) ? Tx('SayWroteThatNoteConnectItWithYourOwnKeyAndItAns2f4j', "{} wrote that note. Connect it with your own key, and it answers your reply.", h.not.name) : Tx('SayNoAIAnswersThisReply9d8o', "No AI answers this reply.");
+    const say = who.length ? (h.notes > 1 && !shut ? (who.length > 1 ? Tx('SayAnswerEachToldThisConversationFromItsFirstNo9aqv', "{} answer, each told this {conversation} from its first {note} on.", namesOf(who)) : Tx('SayAnswersToldThisConversationFromItsFirstNoteO524u', "{} answers, told this {conversation} from its first {note} on.", who[0]))
+        : who.length > 1 ? Tx('SayAnswerYourReply0dp3', "{} answer your {reply}.", namesOf(who)) : Tx('SayAnswersYourReply3g71', "{} answers your {reply}.", who[0])) + (shut ? ' ' + Tx('SayYourReplyIsPublicAndTheNotesAboveItAreNotSoT0fsi', "Your {reply} is public and the {notes} above it are not, so their words are not told.") : '')
+      : h.not && !hasRef(on, h.none) ? Tx('SayWroteThatNoteConnectItWithYourOwnKeyAndItAns2f4j', "{} wrote that {note}. Connect it with your own key, and it answers your {reply}.", h.not.name) : Tx('SayNoAIAnswersThisReply9d8o', "No AI answers this {reply}.");
     const out = el.querySelector('.rewsay span'); if (out.textContent !== say) out.textContent = say;
     const how = el.querySelector('[data-rehow]'); how.hidden = !hearsBy(on) || !aiSetsOf().length || aiEntries().some(u => hasRef(on, u.handle)); how.setAttribute('aria-expanded', String(!!draft.how));
   }
@@ -689,7 +689,7 @@
     el.querySelectorAll('.wsg').forEach(b => b.setAttribute('aria-expanded', String(!!g && b.dataset.wsg === key))); };
   // the panel as the words now stand: which AIs it is about, what each group has chosen, and the ticks of the open one
   function aiTicks(el, on, text, asked) {
-    const h = el.querySelector('.wsaih'), k = asked.names.length, say = !k ? Tx('SayHowYourDefaultAIAnswers2hga', "How your Default AI answers") : k > 3 ? Tx('SayHowTheAIsYouAskedAnswer8n88', "How the {} AIs you asked answer", n(k)) : k > 1 ? Tx('SayHowAnswer95xd', "How {} answer", namesOf(asked.names)) : Tx('SayHowAnswers06j4', "How {} answers", asked.names[0]);
+    const h = el.querySelector('.wsaih'), k = asked.names.length, say = !k ? Tx('SayHowYourDefaultAIAnswers2hga', "How your {Default AI} answers") : k > 3 ? Tx('SayHowTheAIsYouAskedAnswer8n88', "How the {} AIs you asked answer", n(k)) : k > 1 ? Tx('SayHowAnswer95xd', "How {} answer", namesOf(asked.names)) : Tx('SayHowAnswers06j4', "How {} answers", asked.names[0]);
     if (h.textContent !== say) h.textContent = say;
     const by = new Map(aiGroups().map(g => [g.key, g.items]));
     el.querySelectorAll('.wsg').forEach(b => { const got = (by.get(b.dataset.wsg) || []).filter(x => hasRef(on, x.handle)).map(x => { const v = x.kind ? lineOf(text, x.handle) : ''; return x.name + (v ? ' ' + v : ''); }), t = b.querySelector('b');
@@ -767,7 +767,7 @@
     const PICKS = ['6684', '7231'], twin = u && PICKS.includes(String(u.id)) ? formsOf().find(x => x !== u && PICKS.includes(String(x.id)) && on.has(x.handle.toLowerCase())) : null;
     if (twin) refTake([twin.handle]);
     insLine('@' + h);                                       // (its settings show with it: setsSync, as the words change)
-    if (twin) aiNote(Tx('SayANoteAsksToPickOneOrToPickSeveralNotBothSoLe989j', "A note asks to pick one or to pick several, not both. So {} left your note.", twin.name));
+    if (twin) aiNote(Tx('SayANoteAsksToPickOneOrToPickSeveralNotBothSoLe989j', "{A note} asks to pick one or to pick several, not both. So {} left your {note}.", twin.name));
   }
   // an AI app's versions open under it, from the number at its right
   const gOpen = (b, open) => { const list = $(b.getAttribute('aria-controls')); if (!list) return;

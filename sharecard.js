@@ -40,7 +40,7 @@ module.exports = ({ q, note, shut = async () => false, appOf = async () => 0, pa
     if (!/^[A-Za-z0-9_]{1,55}$/.test(last)) return own;
     const c = await note(last);
     if (c) { const photo = (c.files || []).find(f => f.kind === 'photo' && f.url), url = photo ? absolute(photo.url, origin) : '', by = (c.author && (c.author.name || c.author.handle)) || '';
-      return { title: flat(c.title, 110) || own.title, about: flat(wordsOf(c.text), 200) || Sx('SayANoteByOn0nuo', "A note by {} on {}", by, site.name), image: url ? { url: sized(url, 1200, 630), wide: true } : own.image, kind: 'article', at, by, time: c.time, md: '/' + c.hashtag + '.md' }; }
+      return { title: flat(c.title, 110) || own.title, about: flat(wordsOf(c.text), 200) || Sx('SayANoteByOn0nuo', "{A note} by {} on {}", by, site.name), image: url ? { url: sized(url, 1200, 630), wide: true } : own.image, kind: 'article', at, by, time: c.time, md: '/' + c.hashtag + '.md' }; }
     const app = parts.length === 1 ? await appOf(last) : 0;
     return (app && await ofSource('u.id = $1', app, { ...own, at }, site, origin)) || own;
   }

@@ -87,7 +87,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   // What a connection's member said it may do with a kind, and what that kind is called on the ledger.
   const reads = p => p === 'read' || p === 'write';
   const called = async born => { const id = (await engine.ids()).kind.get(born), [u] = id ? await q(`SELECT name, handle FROM mench.users WHERE id = $1`, [id]) : []; return (u && (u.name || u.handle)) || born; };
-  const maySend = async (connId, born) => { if ((await pms.permOf(connId, born)) !== 'write') throw new Say(Sx('SayThisConnectionReadsAndDoesNotSendInConnector9ytj', "This connection reads and does not send. In Connectors, give it Read and write for {} first", await called(born))); };
+  const maySend = async (connId, born) => { if ((await pms.permOf(connId, born)) !== 'write') throw new Say(Sx('SayThisConnectionReadsAndDoesNotSendInConnector9ytj', "This {connection} reads and does not send. In {Connectors}, give it {Read and write} for {} first", await called(born))); };
   const ask = async work => { try { return await work(); } catch (e) { if (e instanceof PmsError) throw said(e); throw e; } };
 
   /* ---------- finding a thread again ---------- */
@@ -110,9 +110,9 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   async function threadFor(me, tag) {
     inbox.forget(me);
     const f = await inbox.found(me, String(tag || '').replace(/^#/, ''));
-    if (!f || !f.source) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That conversation is not one you read here"));
+    if (!f || !f.source) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here"));
     const r = await pms.reach(f.source.id), driver = r ? driverOf(r.conn) : '';
-    if (!r || !driver || f.row.kind !== threadKind(driver, r.conn)) throw new Say(Sx('SayThisConversationCannotBeAnsweredFromMench8eov', "This conversation cannot be answered from Mench"));
+    if (!r || !driver || f.row.kind !== threadKind(driver, r.conn)) throw new Say(Sx('SayThisConversationCannotBeAnsweredFromMench8eov', "This {conversation} cannot be answered from Mench"));
     return { f, r, driver, wires: await wiresOf(f) };
   }
   // What the messages of a thread say of themselves, oldest first ({ way, via }, the last 400), and who it is with: the
@@ -158,14 +158,14 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     person(me);
     const text = tidy(body.text, 5000);
     if (!text) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
-    if (!sent(me.id, 200)) throw new Say(Sx('SayThatIsALotOfMessagesInOneHourTryAgainALittle403v', "That is a lot of messages in one hour. Try again a little later"));
+    if (!sent(me.id, 200)) throw new Say(Sx('SayThatIsALotOfMessagesInOneHourTryAgainALittle403v', "That is a lot of {messages} in one hour. Try again a little later"));
     let r, driver, our, their, wa = '', name = '';
     let t = null;
     if (body.thread) { t = await threadFor(me, body.thread); r = t.r; driver = t.driver; our = t.wires.our; their = t.wires.their; wa = t.wires.wa; }
     else {
       const want = String(body.connection || '').replace(/^@/, '').toLowerCase(), src = (await pms.readable(me)).find(s => s.handle.toLowerCase() === want);
       r = src ? await pms.reach(src.id) : null; driver = r ? driverOf(r.conn) : '';
-      if (!r || driver !== 'twilio') throw new Say(Sx('SayChooseOneOfYourPhoneConnectionsToSendThrough', "Choose one of your phone connections to send through"));
+      if (!r || driver !== 'twilio') throw new Say(Sx('SayChooseOneOfYourPhoneConnectionsToSendThrough', "Choose one of your phone {connections} to send through"));
       our = T.addr(body.from); their = sitekey.phone(String(body.to || ''));
       if (!realPhone(their)) throw new Say(Sx('SayEnterTheNumberToWriteToWithItsCountryCodeSuc1w09', "Enter the number to write to with its country code, such as +1 604 555 0123"));
     }
@@ -176,11 +176,11 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     if (driver === 'pms') {
       const A = answersOf(r.conn), app = r.conn.pms.name || 'The PMS';
       if (text.length > A.most) throw new Say(Sx('SayAnAnswerIsCharactersAtMost4bva', "An answer is {} characters at most", A.most.toLocaleString('en-US')));
-      if (t.f.row.gone) throw new Say(Sx('SayNoLongerHasThisConversationSoItCantBeAnswere2mvi', "{} no longer has this conversation, so it can't be answered from here", app));
-      if (!t.wires.conv) throw new Say(Sx('SayThisConversationWasBroughtInBeforeItCouldBeA2quy', "This conversation was brought in before it could be answered from here. It can be once its connection has read it again"));
+      if (t.f.row.gone) throw new Say(Sx('SayNoLongerHasThisConversationSoItCantBeAnswere2mvi', "{} no longer has this {conversation}, so it can't be answered from here", app));
+      if (!t.wires.conv) throw new Say(Sx('SayThisConversationWasBroughtInBeforeItCouldBeA2quy', "This {conversation} was brought in before it could be answered from here. It can be once its {connection} has read it again"));
       const was = await saidIn(t), ways = A.ways(was.said), way = (body.way && ways.find(w => w.key === String(body.way))) || ways[0];
       const got = await ask(() => A.send(client, t.wires.conv, { text, way }));
-      if (!got || !got.id) throw new Say(Sx('SayDidNotSayItTookTheMessage4kt5', "{} did not say it took the message", app));
+      if (!got || !got.id) throw new Say(Sx('SayDidNotSayItTookTheMessage4kt5', "{} did not say it took the {message}", app));
       await pms.take(r.conn.id, A.born, [A.said(t.wires.conv, got, { text, who: who.name || who.handle || '', user: me.id, to: was.guest })]);
       log('[msg] member ' + me.id + ' answered a conversation through connection ' + r.conn.id + ' (' + way.key + ')');
       inbox.forget(me); moved();
@@ -190,7 +190,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       if (text.length > 1600) throw new Say(Sx('SayATextIs1600CharactersAtMost2li7', "A text is 1,600 characters at most"));
       const mine = (await ask(() => client.numbers())).find(n => T.addr(n.phone_number) === our);
       if (!mine) throw new Say(Sx('SayIsNotOneOfThisAccountsNumbers8r23', "{} is not one of this account's numbers", our || 'That'));
-      if (!their || their === our) throw new Say(Sx('SayThisConversationHasNoNumberToWriteTo', "This conversation has no number to write to"));
+      if (!their || their === our) throw new Say(Sx('SayThisConversationHasNoNumberToWriteTo', "This {conversation} has no number to write to"));
       const m = await ask(() => client.send({ from: our, to: their, body: text }));
       if (!m || !m.sid) throw new Say(Sx('SayTwilioDidNotSayItTookTheText', "Twilio did not say it took the text"));
       await writeTwilio(r.conn.id, our, their, { texts: [{ ...m, direction: 'outbound-api', from: our, to: their, body: text, date_sent: m.date_sent || new Date(now()).toUTCString(), status: m.status === 'failed' || m.status === 'undelivered' ? m.status : 'sent' }] }, me.id);
@@ -201,10 +201,10 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       return { ok: true, thread: head ? head.tag : String(body.thread || '').replace(/^#/, ''), state: String(m.status || 'sent') };
     }
     // WhatsApp: plain words, to someone who wrote in the last day. WhatsApp says so itself when it is later than that
-    if (text.length > 4000) throw new Say(Sx('SayAWhatsAppMessageIs4000CharactersAtMost3tzt', "A WhatsApp message is 4,000 characters at most"));
+    if (text.length > 4000) throw new Say(Sx('SayAWhatsAppMessageIs4000CharactersAtMost3tzt', "A WhatsApp {message} is 4,000 characters at most"));
     const num = (await ask(() => client.numbers())).map(W.number).filter(Boolean).find(n => n.id === our);
     if (!num) throw new Say(Sx('SayIsNotOneOfThisAccountsNumbers8r23', "{} is not one of this account's numbers", our || 'That'));
-    if (!their && !wa) throw new Say(Sx('SayThisConversationHasNobodyToWriteTo', "This conversation has nobody to write to"));
+    if (!their && !wa) throw new Say(Sx('SayThisConversationHasNobodyToWriteTo', "This {conversation} has nobody to write to"));
     const got = await ask(() => client.send({ from: num.at.id, to: their, wa, body: text }));
     await writeChat(r.conn.id, { id: num.at.id + ':' + (W.phoneOf(their) || wa), our, their, wa, name, msgs: [{ id: got.id, at: now(), side: 'out', words: text, by: { user: me.id }, who: who.name || who.handle || '' }] });
     log('[msg] member ' + me.id + ' sent a WhatsApp message through connection ' + r.conn.id);
@@ -222,16 +222,16 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     const words = tidy(text, 5000);
     if (!me || !me.id || !words || !by) return { ok: false, why: Sx('SayNothingToSend1f6x', "nothing to send") };
     let t; try { t = await threadFor(me, tag); } catch (e) { if (e instanceof Say) return { ok: false, why: e.message }; throw e; }
-    if (t.driver !== 'pms') return { ok: false, why: Sx('SayNotAConversationAPMSBroughtIn3y0n', "not a conversation a PMS brought in") };
+    if (t.driver !== 'pms') return { ok: false, why: Sx('SayNotAConversationAPMSBroughtIn3y0n', "not {a conversation} a PMS brought in") };
     const A = answersOf(t.r.conn);
-    if ((await pms.permOf(t.r.conn.id, A.born)) !== 'write') return { ok: false, why: Sx('SayItsConnectionReadsAndDoesNotSend1aj8', "its connection reads and does not send") };
+    if ((await pms.permOf(t.r.conn.id, A.born)) !== 'write') return { ok: false, why: Sx('SayItsConnectionReadsAndDoesNotSend1aj8', "its {connection} reads and does not send") };
     if (words.length > A.most || !t.wires.conv) return { ok: false, why: !t.wires.conv ? Sx('SayItWasBroughtInBeforeItCouldBeAnsweredFromHer2qif', "it was brought in before it could be answered from here") : Sx('SayTheAnswerIsTooLong82gz', "the answer is too long") };
-    if (!auto(t.r.conn.id, 120) || !auto('thread:' + t.f.row.post, 6)) return { ok: false, why: Sx('SayGenieAIHasAnsweredThisOftenInTheLastHourTheR7o54', "Genie AI has answered this often in the last hour: the rest is left to a person") };
+    if (!auto(t.r.conn.id, 120) || !auto('thread:' + t.f.row.post, 6)) return { ok: false, why: Sx('SayGenieAIHasAnsweredThisOftenInTheLastHourTheR7o54', "{Genie AI} has answered this often in the last hour: the rest is left to a person") };
     const was = await saidIn(t);
     if (!was.said.length || was.said[was.said.length - 1].way !== 'in') return { ok: false, why: Sx('SayItWasAnsweredSince0x5x', "it was answered since") };
     const way = A.ways(was.said)[0];
     let got; try { got = await pms.clientFor(t.r.conn.id).then(client => A.send(client, t.wires.conv, { text: words, way })); } catch (e) { if (e instanceof PmsError || e instanceof Say) return { ok: false, why: e.message }; throw e; }
-    if (!got || !got.id) return { ok: false, why: Sx('SayThePMSDidNotSayItTookTheMessage51z1', "the PMS did not say it took the message") };
+    if (!got || !got.id) return { ok: false, why: Sx('SayThePMSDidNotSayItTookTheMessage51z1', "the PMS did not say it took the {message}") };
     await pms.take(t.r.conn.id, A.born, [A.said(t.wires.conv, got, { text: words, who: who || '', user: by, to: was.guest })]);
     log('[msg] Genie AI answered a conversation through connection ' + t.r.conn.id + ' (' + way.key + ')');
     inbox.forget(); moved();
@@ -242,9 +242,9 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   async function call(site, me, body) {
     person(me);
     const t = await threadFor(me, body.thread), my = sitekey.phone(String(body.my || ''));
-    if (t.driver !== 'twilio') throw new Say(Sx('SayCallsGoThroughAPhoneConnectionThisConversati2n67', "Calls go through a phone connection: this conversation is not one"));
+    if (t.driver !== 'twilio') throw new Say(Sx('SayCallsGoThroughAPhoneConnectionThisConversati2n67', "Calls go through a phone {connection}: this {conversation} is not one"));
     const { our, their } = t.wires, to = T.phoneOf(their);
-    if (!to) throw new Say(Sx('SayThisConversationHasNoNumberToCall', "This conversation has no number to call"));
+    if (!to) throw new Say(Sx('SayThisConversationHasNoNumberToCall', "This {conversation} has no number to call"));
     if (!realPhone(my) || my === to || my === our) throw new Say(Sx('SayEnterYourOwnPhoneNumberWithItsCountryCodeItR42sr', "Enter your own phone number with its country code: it rings first, then theirs"));
     await maySend(t.r.conn.id, 'PMSTexts');
     if (!rung(me.id, 30)) throw new Say(Sx('SayThatIsALotOfCallsInOneHourTryAgainALittleLat783x', "That is a lot of calls in one hour. Try again a little later"));
@@ -270,8 +270,8 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       const A = answersOf(t.r.conn), kind = A.born, gone = !!t.f.row.gone, sends = !!at.ready && !gone && (await pms.permOf(t.r.conn.id, kind)) === 'write', held = !!t.wires.conv;
       return { ok: true, app: 'pms', can: { text: sends && held }, through: t.r.conn.pms.name || '', with: '', member: null, most: A.most,
         ways: sends && held ? A.ways((await saidIn(t)).said).map(w => ({ key: w.key, name: w.name })) : undefined,
-        why: gone ? Sx('SayNoLongerHasThisConversationSoItCantBeAnswere2mvi', "{} no longer has this conversation, so it can't be answered from here", t.r.conn.pms.name || 'Its app') : !sends ? Sx('SayToAnswerFromHereItsConnectionNeedsReadAndWri1fse', "To answer from here, its connection needs Read and write for {} in Connectors", await called(kind))
-          : !held ? Sx('SayItCanBeAnsweredFromHereOnceItsConnectionHasR0xbe', "It can be answered from here once its connection has read it again") : undefined };
+        why: gone ? Sx('SayNoLongerHasThisConversationSoItCantBeAnswere2mvi', "{} no longer has this {conversation}, so it can't be answered from here", t.r.conn.pms.name || 'Its app') : !sends ? Sx('SayToAnswerFromHereItsConnectionNeedsReadAndWri1fse', "To answer from here, its {connection} needs {Read and write} for {} in {Connectors}", await called(kind))
+          : !held ? Sx('SayItCanBeAnsweredFromHereOnceItsConnectionHasR0xbe', "It can be answered from here once its {connection} has read it again") : undefined };
     }
     // "wrote in themselves": a post of the thread that came from the other side
     const rows = phone ? await engine.threadRows(q, [t.f.source.id, ...t.f.source.kin], t.f.row.post, t.f.source.id) : [], ids = rows.filter(x => x.blind).slice(-400).map(x => x.id);
@@ -279,7 +279,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     if (ids.length) for (const p of await q(`SELECT id, hashtag, creator, body FROM mench.posts WHERE id = ANY($1::bigint[]) AND body IS NOT NULL ORDER BY id`, [ids])) { if (inbox.read(await inbox.opened(p)).way === 'in') { cameIn = true; break; } }
     const st = await keptOf(t.r.conn.id), line = lineOf(st, t.wires.our), kind = threadKind(t.driver, t.r.conn), sends = !!at.ready && (await pms.permOf(t.r.conn.id, kind)) === 'write';
     return { ok: true, app: t.driver, can: { text: sends, call: sends && t.driver === 'twilio' && !!phone }, through: t.wires.our, with: t.wires.their || '', member: cameIn ? await memberBy(phone) : null,
-      why: sends ? undefined : Sx('SayToAnswerFromHereItsConnectionNeedsReadAndWri1fse', "To answer from here, its connection needs Read and write for {} in Connectors", await called(kind)),
+      why: sends ? undefined : Sx('SayToAnswerFromHereItsConnectionNeedsReadAndWri1fse', "To answer from here, its {connection} needs {Read and write} for {} in {Connectors}", await called(kind)),
       assistant: t.driver === 'whatsapp' && !!line.ai || undefined, most: t.driver === 'twilio' ? 1600 : 4000 };
   }
   // The numbers a member can start a new text from: every Twilio connection they read, with its numbers that can send one.
@@ -301,7 +301,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   // What its member sees: each number as its service holds it now, where what it receives goes, and what is switched on here.
   async function lines(site, me, handle) {
     const { conn } = await pms.mine(me, handle), driver = wiredOf(conn);
-    if (!driver) throw new Say(Sx('SayThisConnectionHasNoPhoneNumbers', "This connection has no phone numbers"));
+    if (!driver) throw new Say(Sx('SayThisConnectionHasNoPhoneNumbers', "This {connection} has no phone numbers"));
     const st = await keptOf(conn.id), client = await ask(() => pms.clientFor(conn.id)), kind = threadKind(driver), said = await pms.permOf(conn.id, kind);
     // what its member gave it: to switch a number over (its numbers, read and write), to write what arrives (its texts or chats, read), to send (read and write)
     const out = { ok: true, connection: conn.handle, app: driver, may: { switch: (await pms.permOf(conn.id, 'PhoneNumbers')) === 'write', read: reads(said), send: said === 'write' }, kind: await called(kind), numbers: [] };
@@ -334,15 +334,15 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   async function line(site, me, body) {
     person(me);
     const { conn, own } = await pms.mine(me, body.connection), driver = wiredOf(conn), number = String(body.number || '').replace(/\s+/g, ''), what = String(body.what || ''), on = body.on !== false;
-    if (!driver) throw new Say(Sx('SayThisConnectionHasNoPhoneNumbers', "This connection has no phone numbers"));
-    if (!conn.company) throw new Say(Sx('SayChooseTheSpaceThisConnectionImportsForFirst', "Choose the space this connection imports for first"));
+    if (!driver) throw new Say(Sx('SayThisConnectionHasNoPhoneNumbers', "This {connection} has no phone numbers"));
+    if (!conn.company) throw new Say(Sx('SayChooseTheSpaceThisConnectionImportsForFirst', "Choose the {space} this {connection} imports for first"));
     if (!switched(me.id, 60)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     if (on) {
       const kind = threadKind(driver), said = await pms.permOf(conn.id, kind);
-      if (what === 'assistant') { if (said !== 'write') throw new Say(Sx('SayTheAssistantSendsWhatItAnswersGiveThisConnec3our', "The assistant sends what it answers. Give this connection Read and write for {} first", await called(kind))); }
+      if (what === 'assistant') { if (said !== 'write') throw new Say(Sx('SayTheAssistantSendsWhatItAnswersGiveThisConnec3our', "The assistant sends what it answers. Give this {connection} Read and write for {} first", await called(kind))); }
       else {
-        if ((await pms.permOf(conn.id, 'PhoneNumbers')) !== 'write') throw new Say(Sx('SaySwitchingANumberOverChangesWhereItAnswersAtI3b82', "Switching a number over changes where it answers at its service. Give this connection Read and write for {} first", await called('PhoneNumbers')));
-        if (!reads(said)) throw new Say(Sx('SayGiveThisConnectionToReadFirstWhatArrivesHere1d17', "Give this connection {} to read first: what arrives here would not be written otherwise", await called(kind)));
+        if ((await pms.permOf(conn.id, 'PhoneNumbers')) !== 'write') throw new Say(Sx('SaySwitchingANumberOverChangesWhereItAnswersAtI3b82', "Switching a number over changes where it answers at its service. Give this {connection} Read and write for {} first", await called('PhoneNumbers')));
+        if (!reads(said)) throw new Say(Sx('SayGiveThisConnectionToReadFirstWhatArrivesHere1d17', "Give this {connection} {} to read first: what arrives here would not be written otherwise", await called(kind)));
       }
     }
     const client = await ask(() => pms.clientFor(conn.id));
@@ -381,8 +381,8 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
         if (!on) { if (st && st.n[number]) { st.n[number] = { ...st.n[number], ai: 0 }; await keep(own, me.id, conn.id, st); moved(); } return { ok: true, connection: conn.handle, number, what, on: false }; }
         if (!st || !lineOf(st, number).wa) throw new Say(Sx('SaySwitchTheNumberOverToMenchFirstTheAssistantA5p52', "Switch the number over to Mench first: the assistant answers what arrives here"));
         const mine = await ai.mine(me), want = String(body.app || '').replace(/^@/, '').toLowerCase(), app = mine.find(a => a.handle.toLowerCase() === want);
-        if (!mine.length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstUnderAIMo093c', "Connect an AI model with your own key first, under AI Models: the assistant answers with it"));
-        if (!app) throw new Say(Sx('SayChooseTheAIModelTheAssistantAnswersWith29m0', "Choose the AI model the assistant answers with"));
+        if (!mine.length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstUnderAIMo093c', "Connect {an AI model} with your own key first, under {AI Models}: the assistant answers with it"));
+        if (!app) throw new Say(Sx('SayChooseTheAIModelTheAssistantAnswersWith29m0', "Choose the {AI model} the assistant answers with"));
         const told = tidy(body.about, 4000);
         if (told.length < 20) throw new Say(Sx('SaySayWhatTheAssistantIsThereForInAFewSentences6xa2', "Say what the assistant is there for, in a few sentences: what the business is, what it may answer, and when a person takes over"));
         st.n[number] = { ...st.n[number], ai: 1, app: app.handle, about: told };
@@ -395,7 +395,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
         // Meta calls no app for this account unless the token's own app is subscribed to it: said here when that is plainly so.
         // Where Meta does not say, it is left to Meta to refuse the address, in its own words
         let lacks = false; try { lacks = unsubscribed(await client.app(), await client.subscribed()); } catch (e) { lacks = false; }
-        if (lacks) throw new Say(Sx('SayMetaDoesNotCallYourAppForThisWhatsAppAccount0nxo', "Meta does not call your app for this WhatsApp account yet. In Meta for Developers, open the app this token belongs to, and under WhatsApp, Configuration, subscribe it to this account with the messages field switched on. Then switch the number over again"));
+        if (lacks) throw new Say(Sx('SayMetaDoesNotCallYourAppForThisWhatsAppAccount0nxo', "Meta does not call your app for this WhatsApp account yet. In Meta for Developers, open the app this token belongs to, and under WhatsApp, Configuration, subscribe it to this account with the {messages} field switched on. Then switch the number over again"));
         // it answers somewhere else today (an address of its own, the account's, or the app's): said before it is taken from there
         if (!here && (hook.own || hook.account || hook.app) && body.confirmed !== true) throw new Say(Sx('SaySwitchingANumberOverHasToBeConfirmedWhatItRe0shd', "Switching a number over has to be confirmed: what it receives stops going where it goes now"));
         st = await ensure(own, me.id, conn.id);
@@ -523,7 +523,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       }
       for (const f of part.fates) {
         if (f.status !== 'failed' || !f.chat) continue;
-        await writeChat(connId, { id: f.chat, our, their: f.their, wa: f.wa, name: '', msgs: [{ id: f.id + ':x', at: f.at || now(), side: 'note', how: 'Not delivered', words: 'A message did not reach them' + (f.why ? ' (' + f.why + ')' : '') + '.' }] });
+        await writeChat(connId, { id: f.chat, our, their: f.their, wa: f.wa, name: '', msgs: [{ id: f.id + ':x', at: f.at || now(), side: 'note', how: 'Not delivered', words: Sx('SayAMessageDidNotReachThem09gw', "{A message} did not reach them{}.", f.why ? ' (' + f.why + ')' : '') }] });
         inbox.forget(); moved();
       }
     }

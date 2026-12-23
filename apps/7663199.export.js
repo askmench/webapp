@@ -17,7 +17,7 @@ module.exports = ({ EMAIL, NOISE, PHONE, contactsOf, hiddenValue, limitedOf, loo
     const contact = async field => { try { return [...new Set((await contactsOf(field, me.id)).map(tidyContact(field)).filter(Boolean))]; } catch (e) { return []; } };
     const profile = { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', email: await contact(EMAIL), phone: await contact(PHONE) };
     const J = v => JSON.stringify(v);
-    if (md) res.write('# ' + (profile.name || profile.handle) + ' (@' + profile.handle + ')\n\n' + (profile.bio ? profile.bio + '\n\n' : '') + Sx('SayExportedFromOn5cjo', "Exported from {} on {}.", site.name, stamp) + '\n\n## ' + Sx('SayNotes', "Notes") + '\n');
+    if (md) res.write('# ' + (profile.name || profile.handle) + ' (@' + profile.handle + ')\n\n' + (profile.bio ? profile.bio + '\n\n' : '') + Sx('SayExportedFromOn5cjo', "Exported from {} on {}.", site.name, stamp) + '\n\n## ' + Sx('SayNotes', "{Notes}") + '\n');
     else res.write('{"exported":' + J(new Date().toISOString()) + ',"site":' + J(site.name) + ',"user":' + J(profile) + ',"posts":[');
     let last = 0, first = true, posts = 0, links = 0;
     for (;;) {
@@ -33,7 +33,7 @@ module.exports = ({ EMAIL, NOISE, PHONE, contactsOf, hiddenValue, limitedOf, loo
         posts++;
       });
     }
-    if (md) { res.end('\n' + Sx('SayNotes4ey9', "{} notes.", posts) + '\n'); return console.log('[export] member ' + me.id + ' downloaded ' + posts + ' posts as Markdown'); }
+    if (md) { res.end('\n' + Sx('SayNotes4ey9', "{} {notes}.", posts) + '\n'); return console.log('[export] member ' + me.id + ' downloaded ' + posts + ' posts as Markdown'); }
     res.write('],"links":[');
     const ids = (await q(`SELECT id FROM mench.links WHERE creator = $1 UNION SELECT id FROM mench.links WHERE user_in = $1 UNION SELECT id FROM mench.links WHERE user_out = $1`, [me.id])).map(r => String(r.id)).sort((a, b) => Number(a) - Number(b));
     first = true; await privateFields();

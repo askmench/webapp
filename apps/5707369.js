@@ -151,7 +151,7 @@ function wordsOf(parts) {
   }
   return out.join('\n').trim();
 }
-const cut = s => (s.length > MOST.words ? s.slice(0, MOST.words).replace(/\s+\S*$/, '') + '\n' + Sx('SayCutShortThisIsTheBeginningOfWhatTheAgentAnsw9lwd', "[Cut short: this is the beginning of what the agent answered]") : s);
+const cut = s => (s.length > MOST.words ? s.slice(0, MOST.words).replace(/\s+\S*$/, '') + '\n' + Sx('SayCutShortThisIsTheBeginningOfWhatTheAgentAnsw9lwd', "[Cut short: this is the beginning of what the {agent} answered]") : s);
 const STATE_1 = { TASK_STATE_SUBMITTED: 'submitted', TASK_STATE_WORKING: 'working', TASK_STATE_COMPLETED: 'completed', TASK_STATE_FAILED: 'failed', TASK_STATE_CANCELED: 'canceled', TASK_STATE_INPUT_REQUIRED: 'input', TASK_STATE_REJECTED: 'rejected', TASK_STATE_AUTH_REQUIRED: 'auth' };
 const STATE_03 = { submitted: 'submitted', working: 'working', completed: 'completed', failed: 'failed', canceled: 'canceled', 'input-required': 'input', rejected: 'rejected', 'auth-required': 'auth' };
 const OVER = new Set(['completed', 'failed', 'canceled', 'rejected', 'input', 'auth']);      // ended, or waiting for something only its asker can give
@@ -186,7 +186,7 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
 
   // What a member is asked for, by the handle the field was born with on the ledger: the address, and a token where the agent asks for one.
   const asks = [{ key: 'address', born: 'PMSDomain' }, { key: 'token', born: 'PMSPersonalToken', secret: true, optional: true, most: MOST.token }];
-  const looksRight = c => !addressOf(c.address) ? Sx('SayThatDoesNotLookLikeTheAddressOfAnAgentItStar4r66', "That does not look like the address of an agent: it starts with https:// and names a public host, with no sign-in and no question mark inside it")
+  const looksRight = c => !addressOf(c.address) ? Sx('SayThatDoesNotLookLikeTheAddressOfAnAgentItStar4r66', "That does not look like the address of {an agent}: it starts with https:// and names a public host, with no sign-in and no question mark inside it")
     : tokenOf(c.token) === null ? Sx('SayThatAccessTokenHoldsSomethingATokenCannotPas7bue', "That access token holds something a token cannot: paste it again, without spaces") : '';
   // Nothing is exchanged for the two: they are what every request carries. `keyed` tells apps/3900164.js to read them from where they are kept each time.
   const issue = async c => ({ token: JSON.stringify({ a: addressOf(c.address), t: tokenOf(c.token) || '' }), until: now() + 3650 * 86400000 });
@@ -214,12 +214,12 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
     }
     // What went wrong, said for the member: about the request, never about the token.
     function refusal(r) {
-      if (!r.status) return r.refused ? new PmsError(Sx('SayThisAddressIsNotOneMenchWillAskItHasToBeAPub0lss', "This address is not one Mench will ask: it has to be a public https address"), { kind: 'error' }) : new PmsError(Sx('SayTheAgentDidNotAnswer', "The agent did not answer"), { kind: 'network' });
-      if (r.status === 401) return new PmsError(secret ? Sx('SayTheAgentDidNotAcceptThisAccessToken', "The agent did not accept this access token") : Sx('SayTheAgentAsksForASignInConnectItWithAnAccessT3u2m', "The agent asks for a sign-in. Connect it with an access token or an API key its maker gives you: signing in at an agent from here is not built yet"), { kind: 'pair', status: 401 });
-      if (r.status === 403) return new PmsError(Sx('SayTheAgentDoesNotLetThisConnectionDoThat', "The agent does not let this connection do that"), { kind: 'refused', status: 403 });
-      if (r.status === 429) { lane.limited++; return new PmsError(Sx('SayTheAgentRefusedForBeingAskedTooOften', "The agent refused for being asked too often"), { kind: 'busy', status: 429 }); }
-      if (r.status >= 300 && r.status < 400) return new PmsError(Sx('SayTheAgentSendsThisAddressOnToAnotherOneConnec4wpm', "The agent sends this address on to another one. Connect the address it ends at"), { kind: 'error', status: r.status });
-      return new PmsError(Sx('SayTheAgentAnswered2z0x', "The agent answered {}", r.status), { kind: r.status === 404 ? 'missing' : 'error', status: r.status, said: plainObject(r.data) && plainObject(r.data.error) ? saidOf(r.data.error.message) : '' });
+      if (!r.status) return r.refused ? new PmsError(Sx('SayThisAddressIsNotOneMenchWillAskItHasToBeAPub0lss', "This address is not one Mench will ask: it has to be a public https address"), { kind: 'error' }) : new PmsError(Sx('SayTheAgentDidNotAnswer', "The {agent} did not answer"), { kind: 'network' });
+      if (r.status === 401) return new PmsError(secret ? Sx('SayTheAgentDidNotAcceptThisAccessToken', "The {agent} did not accept this access token") : Sx('SayTheAgentAsksForASignInConnectItWithAnAccessT3u2m', "The {agent} asks for a sign-in. Connect it with an access token or an API key its maker gives you: signing in at {an agent} from here is not built yet"), { kind: 'pair', status: 401 });
+      if (r.status === 403) return new PmsError(Sx('SayTheAgentDoesNotLetThisConnectionDoThat', "The {agent} does not let this {connection} do that"), { kind: 'refused', status: 403 });
+      if (r.status === 429) { lane.limited++; return new PmsError(Sx('SayTheAgentRefusedForBeingAskedTooOften', "The {agent} refused for being asked too often"), { kind: 'busy', status: 429 }); }
+      if (r.status >= 300 && r.status < 400) return new PmsError(Sx('SayTheAgentSendsThisAddressOnToAnotherOneConnec4wpm', "The {agent} sends this address on to another one. Connect the address it ends at"), { kind: 'error', status: r.status });
+      return new PmsError(Sx('SayTheAgentAnswered2z0x', "The {agent} answered {}", r.status), { kind: r.status === 404 ? 'missing' : 'error', status: r.status, said: plainObject(r.data) && plainObject(r.data.error) ? saidOf(r.data.error.message) : '' });
     }
     const stops = r => !r.status || r.status === 401 || r.status === 403 || r.status === 429 || (r.status >= 300 && r.status < 400);
 
@@ -237,11 +237,11 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
         const c = cardOf(r.data, at);
         if (c.ok) return { ...c, at };
         if (c.why === 'card') continue;
-        throw new PmsError(c.why === 'host' ? Sx('SayThisAgentsCardSaysItIsAskedAtAnotherHostMenc6qvs', "This agent's card says it is asked at another host ({}). Mench sends a message, and a token, only to the host you typed: connect the agent at that host's own address", c.host)
-          : c.why === 'text' ? Sx('SayThisAgentsCardSaysItTakesNoPlainTextAndPlain9esg', "This agent's card says it takes no plain text, and plain text is what a note sends")
-          : Sx('SayThisAgentOffersNoInterfaceMenchSpeaksMenchSp19nx', "This agent offers no interface Mench speaks. Mench speaks the A2A protocol's JSON-RPC binding, versions 1.0 and 0.3; its card offers: {}", c.offers.join(', ') || '?'), { kind: 'error' });
+        throw new PmsError(c.why === 'host' ? Sx('SayThisAgentsCardSaysItIsAskedAtAnotherHostMenc6qvs', "This {agent}'s card says it is asked at another host ({}). Mench sends a message, and a token, only to the host you typed: connect the {agent} at that host's own address", c.host)
+          : c.why === 'text' ? Sx('SayThisAgentsCardSaysItTakesNoPlainTextAndPlain9esg', "This {agent}'s card says it takes no plain text, and plain text is what {a note} sends")
+          : Sx('SayThisAgentOffersNoInterfaceMenchSpeaksMenchSp19nx', "This {agent} offers no interface Mench speaks. Mench speaks the A2A protocol's JSON-RPC binding, versions 1.0 and 0.3; its card offers: {}", c.offers.join(', ') || '?'), { kind: 'error' });
       }
-      throw new PmsError(Sx('SayNoAgentCardWasFoundForThisAddressItIsReadAtT8lfu', "No Agent Card was found for this address. It is read at {}: type the agent's own address, or the address of its card", first), { kind: 'missing' });
+      throw new PmsError(Sx('SayNoAgentCardWasFoundForThisAddressItIsReadAtT8lfu', "No Agent Card was found for this address. It is read at {}: type the {agent}'s own address, or the address of its card", first), { kind: 'missing' });
     }
     async function card(fresh = false) {
       const k = K();
@@ -251,8 +251,8 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
     }
     // What every request to the agent carries to prove who asks: as its card says.
     function proof(c) {
-      if (c.key.how === 'cannot') throw new PmsError(Sx('SayThisAgentWantsACallerToProveWhoItIsInAWayATo569y', "This agent wants a caller to prove who it is in a way a token cannot: Mench sends a Bearer token or an API key in a header, and nothing else"), { kind: 'pair' });
-      if (!secret) { if (c.key.needed) throw new PmsError(Sx('SayThisAgentAsksForAKeyConnectItAgainWithAnAcce4ca9', "This agent asks for a key. Connect it again with an access token or an API key its maker gives you"), { kind: 'pair' }); return {}; }
+      if (c.key.how === 'cannot') throw new PmsError(Sx('SayThisAgentWantsACallerToProveWhoItIsInAWayATo569y', "This {agent} wants a caller to prove who it is in a way a token cannot: Mench sends a Bearer token or an API key in a header, and nothing else"), { kind: 'pair' });
+      if (!secret) { if (c.key.needed) throw new PmsError(Sx('SayThisAgentAsksForAKeyConnectItAgainWithAnAcce4ca9', "This {agent} asks for a key. Connect it again with an access token or an API key its maker gives you"), { kind: 'pair' }); return {}; }
       return c.key.how === 'header' ? { [c.key.name]: secret } : { authorization: 'Bearer ' + secret };
     }
     // One request and its result. Nothing that may have been taken is sent twice: only a reading that got no answer is asked once more.
@@ -264,11 +264,11 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
         if (m && !err && m.result !== undefined && m.result !== null) return m.result;
         if (err && !stops(r)) {
           const code = N(err.code);
-          throw new PmsError(code === -32001 ? Sx('SayTheAgentNoLongerKnowsThatTask', "The agent no longer knows that task") : code === -32009 ? Sx('SayTheAgentDoesNotSpeakThisVersionOfTheProtocol', "The agent does not speak this version of the protocol") : code === -32005 ? Sx('SayTheAgentDoesNotTakePlainText', "The agent does not take plain text")
-            : code === -32601 ? Sx('SayTheAgentDoesNotKnowThatRequest', "The agent does not know that request") : Sx('SayTheAgentDidNotTakeThat', "The agent did not take that"), { kind: code === -32001 ? 'missing' : 'error', code, status: r.status, said: saidOf(err.message) });
+          throw new PmsError(code === -32001 ? Sx('SayTheAgentNoLongerKnowsThatTask', "The {agent} no longer knows that {task}") : code === -32009 ? Sx('SayTheAgentDoesNotSpeakThisVersionOfTheProtocol', "The {agent} does not speak this version of the protocol") : code === -32005 ? Sx('SayTheAgentDoesNotTakePlainText', "The {agent} does not take plain text")
+            : code === -32601 ? Sx('SayTheAgentDoesNotKnowThatRequest', "The {agent} does not know that request") : Sx('SayTheAgentDidNotTakeThat', "The {agent} did not take that"), { kind: code === -32001 ? 'missing' : 'error', code, status: r.status, said: saidOf(err.message) });
         }
         if (reads && turn === 0 && !r.status && !r.refused) { await sleep(600); continue; }
-        if (r.status === 200) throw new PmsError(Sx('SayTheAgentAnsweredInAWayThisSiteDoesNotRead', "The agent answered in a way this site does not read"), { kind: 'error', status: 200 });
+        if (r.status === 200) throw new PmsError(Sx('SayTheAgentAnsweredInAWayThisSiteDoesNotRead', "The {agent} answered in a way this site does not read"), { kind: 'error', status: 200 });
         throw refusal(r);
       }
     }
@@ -277,13 +277,13 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
     async function send(words, { messageId, contextId = '', taskId = '' } = {}) {
       const c = await card(), d = SPEAKS[c.face.speaks];
       const got = d.got(await rpc(d.send, d.sending(d.message(String(words), { messageId: idOf(messageId) || next(), contextId: idOf(contextId), taskId: idOf(taskId) }), c.face.tenant), false));
-      if (!got) throw new PmsError(Sx('SayTheAgentAnsweredInAWayThisSiteDoesNotRead', "The agent answered in a way this site does not read"), { kind: 'error' });
+      if (!got) throw new PmsError(Sx('SayTheAgentAnsweredInAWayThisSiteDoesNotRead', "The {agent} answered in a way this site does not read"), { kind: 'error' });
       return got.task ? taskOf(c.face.speaks, got.task) : messageOf(got.message);
     }
     // Where a task of the agent's stands now.
     async function task(id) {
       const c = await card(), d = SPEAKS[c.face.speaks], t = await rpc(d.get, d.getting(String(id), c.face.tenant), true);
-      if (!plainObject(t) || !plainObject(t.status)) throw new PmsError(Sx('SayTheAgentAnsweredInAWayThisSiteDoesNotRead', "The agent answered in a way this site does not read"), { kind: 'error' });
+      if (!plainObject(t) || !plainObject(t.status)) throw new PmsError(Sx('SayTheAgentAnsweredInAWayThisSiteDoesNotRead', "The {agent} answered in a way this site does not read"), { kind: 'error' });
       return taskOf(c.face.speaks, t);
     }
     // Whether the agent takes this connection's token, asked without sending it a word: a task that does not exist is
@@ -304,9 +304,9 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
   async function account(client) {
     const c = await client.card(true);
     let host = ''; try { host = new URL(client.address()).host; } catch (e) { host = ''; }
-    if (c.key.how === 'cannot') throw new PmsError(Sx('SayThisAgentWantsACallerToProveWhoItIsInAWayATo569y', "This agent wants a caller to prove who it is in a way a token cannot: Mench sends a Bearer token or an API key in a header, and nothing else"), { kind: 'pair' });
+    if (c.key.how === 'cannot') throw new PmsError(Sx('SayThisAgentWantsACallerToProveWhoItIsInAWayATo569y', "This {agent} wants a caller to prove who it is in a way a token cannot: Mench sends a Bearer token or an API key in a header, and nothing else"), { kind: 'pair' });
     await client.proven();                                   // a token the agent does not take is said now, not when it is first asked
-    return { id: c.at + '#' + client.ring.slice(0, 12), name: c.name || host || 'A2A agent', email: '', raw: { skills: c.skills.length, version: c.version, speaks: c.face.speaks } };
+    return { id: c.at + '#' + client.ring.slice(0, 12), name: c.name || host || Sx('SayA2AAgent68y1', "A2A {agent}"), email: '', raw: { skills: c.skills.length, version: c.version, speaks: c.face.speaks } };
   }
 
   // The one kind an agent is read for: the skills its card lists.
@@ -314,9 +314,9 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
   const one = { PMSAgentSkills: async (c, ctx, id) => (await c.card()).skills.find(s => s.id === String(id)) || null };
   const sends = { PMSAgentSkills: true };                    // read and write is offered for an agent: what lets it be asked at all (apps/5707369.a2aout.js)
 
-  return { born: 'A2AAgent', who: 'The agent', whoIn: 'an A2A agent', asks, looksRight, issue, keyed: true, open, account, kinds, one, sends, asked: 'PMSAgentSkills', pace: { PMSAgentSkills: 360 },      /* its card read every six hours: one request (apps/3900164.js, in step by itself) */
+  return { born: 'A2AAgent', get who() { return Sx('SayTheAgent', "The {agent}"); }, get whoIn() { return Sx('SayAnA2AAgent5vvq', "an A2A {agent}"); }, asks, looksRight, issue, keyed: true, open, account, kinds, one, sends, asked: 'PMSAgentSkills', pace: { PMSAgentSkills: 360 },      /* its card read every six hours: one request (apps/3900164.js, in step by itself) */
     get example() { return Sx('SayTravelAgent', "Travel agent"); },      // a name a connection to one might be given: each connection is another agent, so the app's own name says little
-    get where() { return Sx('SayTypeTheAddressOfTheAgentAsItsMakerGivesItItS808x', "Type the address of the agent, as its maker gives it: it starts with https://. Its Agent Card is read there, at /.well-known/agent-card.json, or type the address of the card itself. Paste a token or an API key too if the agent asks for one. To ask the agent, give its skills Read and write, then name the connection in a note: the words of that note are sent to it, and its answer is published under the note. What an agent does with a message is its own business: connect only an agent you trust."); } };      // read when it is said, never at load
+    get where() { return Sx('SayTypeTheAddressOfTheAgentAsItsMakerGivesItItS808x', "Type the address of the {agent}, as its maker gives it: it starts with https://. Its Agent Card is read there, at /.well-known/agent-card.json, or type the address of the card itself. Paste a token or an API key too if the {agent} asks for one. To ask the {agent}, give its {skills} {Read and write}, then name the {connection} in {a note}: the words of that {note} are sent to it, and its answer is published under the {note}. What {an agent} does with {a message} is its own business: connect only {an agent} you trust."); } };      // read when it is said, never at load
 };
 module.exports.addressOf = addressOf;
 module.exports.cardAt = cardAt;

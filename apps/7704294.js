@@ -115,11 +115,11 @@ function readAnswer(raw, byNumber) {
   let person = one(j.person, 240);
   // A stand-in a guardrail of the member's left in (guard.js: "[key 1]" where a password stood, which is never put back): the
   // answer lacks what it stands for, so it is a person's to finish and never goes by itself
-  if (skill && HIDDEN.test(reply)) { confidence = Math.min(confidence, SURE.least - 1); person = person || Sx('SayAValueYourGuardrailsHideFromTheModelIsMissin7zyd', "A value your guardrails hide from the model is missing from the answer: put it in before you send it"); }
+  if (skill && HIDDEN.test(reply)) { confidence = Math.min(confidence, SURE.least - 1); person = person || Sx('SayAValueYourGuardrailsHideFromTheModelIsMissin7zyd', "A value your guardrails hide from the {model} is missing from the answer: put it in before you send it"); }
   return { intent, skill, confidence, reply: skill ? reply : '', person };
 }
 // what a reading says where it has nothing to send
-const noReply = r => r.person ? r.person : r.skill ? Sx('SayTheSkillFitsAndNothingSureEnoughCanBeSaidFro9f06', "The skill {} fits, and nothing sure enough can be said from it.", one(r.skill.name, 120)) : Sx('SayNoSkillOfTheSpaceAnswersThis0abw', "No skill of the space answers this.");
+const noReply = r => r.person ? r.person : r.skill ? Sx('SayTheSkillFitsAndNothingSureEnoughCanBeSaidFro9f06', "The {skill} {} fits, and nothing sure enough can be said from it.", one(r.skill.name, 120)) : Sx('SayNoSkillOfTheSpaceAnswersThis0abw', "No {skill} of the {space} answers this.");
 // the words of a reading's post: what follows its title, without the lines that only reference
 const replyOf = body => String(body || '').replace(/\r/g, '').split('\n').slice(1).filter(l => !REF_LINE.test(l)).join('\n').replace(/[​⁠]/g, '').replace(/\n{3,}/g, '\n\n').trim();
 // may Genie AI send this reading by itself? `auto`: { on, sure } of its space
@@ -158,9 +158,9 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
       limits, language: (words.length >= 12 && lang.detect(words)) || 'en',
       reshape: raw => { found = readAnswer(raw, cat.byNumber);
         // a skill it could read only the start of: its answer is for a person to check, never sure enough to go by itself
-        if (found && found.skill && cat.short.has(found.skill)) { found.confidence = Math.min(found.confidence, SURE.least - 1); found.person = found.person || Sx('SayTheSkillWasReadByItsStartOnlyCheckTheAnswerA6ra8', "The skill was read by its start only: check the answer against it"); }
+        if (found && found.skill && cat.short.has(found.skill)) { found.confidence = Math.min(found.confidence, SURE.least - 1); found.person = found.person || Sx('SayTheSkillWasReadByItsStartOnlyCheckTheAnswerA6ra8', "The {skill} was read by its start only: check the answer against it"); }
         return found ? found.reply || noReply(found) : ''; },
-      title: () => Sx('SayGenieAI9eco', "Genie AI: {}", found.intent || one(words, 100)),
+      title: () => Sx('SayGenieAI9eco', "{Genie AI}: {}", found.intent || one(words, 100)),
       more: () => ['@' + U.handle('app') + ' ' + where, '@' + U.handle('asked') + ' ' + inert(one(words, MOST.ask)), ...(found.intent ? ['@' + U.handle('intent') + ' ' + inert(found.intent)] : []),
         ...(usable() ? ['@' + U.handle('skill') + ' ' + found.skill.hashtag] : []), '@' + U.handle('sure') + ' ' + (usable() ? found.confidence : 0),
         ...(facts && facts.listing ? ['@' + facts.listing.h] : []), ...(facts && facts.stay ? ['@' + facts.stay.h] : [])] });
@@ -197,12 +197,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function setAuto(site, me, body = {}) {
     person(me);
     const U = await users(), spaces = await skills.spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want);
-    if (!U.auto) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "Genie AI is not ready on this site yet"));
-    if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose a space of yours"));
-    if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhetherGenieAIAnswersB458h', "Only whoever runs {} decides whether Genie AI answers by itself", p.name));
+    if (!U.auto) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "{Genie AI} is not ready on this site yet"));
+    if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
+    if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhetherGenieAIAnswersB458h', "Only whoever runs {} decides whether {Genie AI} answers by itself", p.name));
     const on = body.on === true, sure = Math.round(N(body.sure)) || SURE.usual;
-    if (on && (sure < SURE.least || sure > 100)) throw new Say(Sx('SayHowSureGenieAIMustBeIsANumberFromTo1006x7p', "How sure Genie AI must be is a number from {} to 100", SURE.least));
-    if (on && body.confirmed !== true) throw new Say(Sx('SayHavingGenieAIAnswerGuestsByItselfHasToBeConf29bs', "Having Genie AI answer guests by itself has to be confirmed"));
+    if (on && (sure < SURE.least || sure > 100)) throw new Say(Sx('SayHowSureGenieAIMustBeIsANumberFromTo1006x7p', "How sure {Genie AI} must be is a number from {} to 100", SURE.least));
+    if (on && body.confirmed !== true) throw new Say(Sx('SayHavingGenieAIAnswerGuestsByItselfHasToBeConf29bs', "Having {Genie AI} answer {guests} by itself has to be confirmed"));
     await q(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_user_out => $4, p_value => $5)`, [site.id, me.id, U.auto, p.id, on ? String(sure) : 'off']);
     log('[genie] member ' + me.id + ' switched answering by itself ' + (on ? 'on at ' + sure : 'off') + ' for space ' + p.id);
     return { ok: true, auto: await autoOf(p) };
@@ -250,7 +250,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function tells(site, me, query = {}) {
     if (!me) return { signin: true };
     const p = await spaceOf(me, query.space);
-    if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose a space of yours"));
+    if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
     const chosen = await tellsOf(p), fields = p.runs ? await customOf(site, me, p) : [];
     const rows = p.runs ? fields.map(f => ({ handle: f.handle, name: f.name, of: f.of, values: f.values, tier: (chosen.get(f.id) || {}).tier || 'off' }))
       : (await tellsFor(p)).map(f => ({ name: f.name, of: f.of, tier: f.tier }));
@@ -260,12 +260,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function setTell(site, me, body = {}) {
     person(me);
     const U = await users(), p = await spaceOf(me, body.space), tier = String(body.tier || ''), want = String(body.field || '').replace(/^@/, '').toLowerCase();
-    if (!U.tells) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "Genie AI is not ready on this site yet"));
-    if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose a space of yours"));
-    if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhatGenieAITellsAGuest5i01', "Only whoever runs {} decides what Genie AI tells a guest", p.name));
+    if (!U.tells) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "{Genie AI} is not ready on this site yet"));
+    if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
+    if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhatGenieAITellsAGuest5i01', "Only whoever runs {} decides what {Genie AI} tells {a guest}", p.name));
     if (tier !== 'off' && !TIERS.includes(tier)) throw new Say(Sx('SayChooseWhoIsTold', "Choose who is told"));
     const f = (await customOf(site, me, p)).find(x => x.handle.toLowerCase() === want);
-    if (!f) throw new Say(Sx('SayChooseACustomFieldOfThisSpacesConnections6jmh', "Choose a custom field of this space's connections"));
+    if (!f) throw new Say(Sx('SayChooseACustomFieldOfThisSpacesConnections6jmh', "Choose a custom field of this {space}'s {connections}"));
     if (tier === 'anyone' && body.confirmed !== true) throw new Say(Sx('SayTellingAFieldToAnyoneWhoAsksHasToBeConfirmed', "Telling a field to anyone who asks has to be confirmed"));
     await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, U.tells, f.id, p.id, tier === 'off' ? 'off' : tier + ':' + f.of]);
     toldKept.delete(p.id);
@@ -329,21 +329,21 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function ask(site, me0, body = {}) {
     person(me0);
     const me = await withHandle(me0), text = String(body.text || '').replace(/\r\n?/g, '\n').trim();
-    if (text.length < 2) throw new Say(Sx('SayWriteWhatTheGuestAsks', "Write what the guest asks"));
-    if (text.length > MOST.ask) throw new Say(Sx('SayAMessageIsCharactersAtMost94g8', "A message is {} characters at most", MOST.ask.toLocaleString('en-US')));
+    if (text.length < 2) throw new Say(Sx('SayWriteWhatTheGuestAsks', "Write what the {guest} asks"));
+    if (text.length > MOST.ask) throw new Say(Sx('SayAMessageIsCharactersAtMost94g8', "{A message} is {} characters at most", MOST.ask.toLocaleString('en-US')));
     const spaces = await skills.spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want);
-    if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose a space of yours"));
-    if (!(await ai.featureBy(me, BORN.feature, true))) throw new Say(Sx('SayGenieAIAnswersWithYourOwnAIModelConnectOneFi1n1m', "Genie AI answers with your own AI model: connect one first. If you turned Genie Guest Replies off in AI Settings, turn it back on"));
+    if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
+    if (!(await ai.featureBy(me, BORN.feature, true))) throw new Say(Sx('SayGenieAIAnswersWithYourOwnAIModelConnectOneFi1n1m', "{Genie AI} answers with your own {AI model}: connect one first. If you turned {Genie Guest Replies} off in {AI Settings}, turn it back on"));
     const lh = String(body.listing || '').replace(/^@/, ''), sh = String(body.stay || '').replace(/^@/, '');
     if (lh && !(p.listings || []).some(l => l.h === lh)) throw new Say(Sx('SayChooseAPropertyGenieIsOnForIn9d75', "Choose a property Genie is on for in {}", p.name));
     const facts = lh || sh ? await portfolio.genieFacts(me, { listing: lh, reservation: sh, tells: await tellsFor(p) }) : { listing: null, stay: null };
-    if (facts === null) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
+    if (facts === null) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     if (sh && !facts.stay) throw new Say(Sx('SayThatStayIsNotOneOfThisPropertys2eth', "That stay is not one of this property's"));
     const key = KEY.test(String(body.chat || '')) ? String(body.chat) : crypto.randomBytes(6).toString('hex');
     const before = KEY.test(String(body.chat || '')) ? [...(await readingsOf((await chatRows(me, key)).map(r => N(r.id)))).entries()].sort((a, b) => a[0] - b[0]).map(x => x[1]) : [];
     const turns = before.flatMap(t => [{ way: 'in', text: t.asked }, ...(t.skill ? [{ way: 'out', text: t.reply }] : [])]);      // what found no skill was never said to the guest
     const r = await reading(site, me, { p, facts, turns, asked: text, where: 'chat:' + key, limits: [';@' + me.handle], own: true });
-    if (r.none) throw new Say(Sx('SayGenieAIAnswersWithYourOwnAIModelConnectOneFi1n1m', "Genie AI answers with your own AI model: connect one first. If you turned Genie Guest Replies off in AI Settings, turn it back on"));
+    if (r.none) throw new Say(Sx('SayGenieAIAnswersWithYourOwnAIModelConnectOneFi1n1m', "{Genie AI} answers with your own {AI model}: connect one first. If you turned {Genie Guest Replies} off in {AI Settings}, turn it back on"));
     return { ok: true, chat: key, turn: { tag: r.reading.tag, time: new Date(now()).toISOString(), by: r.reading.by, asked: text, intent: r.intent, skill: r.skill, confidence: r.confidence, reply: r.reply || r.note }, skills: r.skills };
   }
 
@@ -440,14 +440,14 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function mine(me, tag) {
     const [post] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1) AND body IS NOT NULL`, [String(tag || '').replace(/^#/, '').slice(0, 60)]);
     const k = post ? (await readingsOf([N(post.id)])).get(N(post.id)) : null, m = k ? /^thread:(\d+)$/.exec(k.where) : null;
-    if (!m) throw new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of Genie AI's that waits for you"));
+    if (!m) throw new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of {Genie AI}'s that waits for you"));
     const [head] = await q(`SELECT hashtag FROM mench.posts WHERE id = $1`, [N(m[1])]);
     inbox.forget(me);
     const f = head ? await inbox.found(me, head.hashtag) : null;
-    if (!f) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That conversation is not one you read here"));
+    if (!f) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here"));
     const spaces = await skills.spacesOf(me), p = spaces.find(x => x.conns.has(N(f.source.id))) || null;
     const st = (await standing([N(m[1])], writersOf(me, p, f.source))).get(N(m[1]));
-    if (!st || st.reading !== N(post.id)) throw new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of Genie AI's that waits for you"));
+    if (!st || st.reading !== N(post.id)) throw new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of {Genie AI}'s that waits for you"));
     return { k, head: N(m[1]), tag: head.hashtag, st, f, id: N(post.id) };
   }
   // POST { do: 'send', reading, text }: a person sends Genie AI's answer, as it is or changed, as their own; { do: 'dismiss', reading }
@@ -457,13 +457,13 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (what === 'ask') return ask(site, me, body);
     if (what === 'auto') return setAuto(site, me, body);
     if (what === 'tell') return setTell(site, me, body);
-    if (what !== 'send' && what !== 'dismiss') throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this app does"));
+    if (what !== 'send' && what !== 'dismiss') throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
     const x = await mine(me, body.reading);
     if (x.st.state !== 'read') throw new Say(x.st.state === 'dismissed' ? Sx('SayThatAnswerWasSetAsideAlready', "That answer was set aside already") : Sx('SayThatAnswerWasSentAlready', "That answer was sent already"));
     if (what === 'dismiss') { await stand(site, me.id, x.id, x.head, 'dismissed', x.st.message); inbox.forget(me); moved(); return { ok: true, state: 'dismissed' }; }
-    if (x.f.row.tail !== x.st.message) throw new Say(Sx('SayTheConversationHasMovedOnSinceGenieAIReadItO0rne', "The conversation has moved on since Genie AI read it. Open it to answer"));
+    if (x.f.row.tail !== x.st.message) throw new Say(Sx('SayTheConversationHasMovedOnSinceGenieAIReadItO0rne', "The {conversation} has moved on since {Genie AI} read it. Open it to answer"));
     const text = String(body.text || x.k.reply || '').trim();
-    if (!x.k.skill && !String(body.text || '').trim()) throw new Say(Sx('SayGenieAIFoundNoSkillForThisWriteTheAnswerYour7lub', "Genie AI found no skill for this: write the answer yourself"));
+    if (!x.k.skill && !String(body.text || '').trim()) throw new Say(Sx('SayGenieAIFoundNoSkillForThisWriteTheAnswerYour7lub', "{Genie AI} found no {skill} for this: write the answer yourself"));
     if (!text) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
     const done = await messaging.send(site, me, { thread: x.tag, text });
     await stand(site, me.id, x.id, x.head, 'sent', x.st.message);

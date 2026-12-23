@@ -84,7 +84,7 @@
         el.className = 'nd ' + (post ? 'npost ' : 'nsite ') + w.role + (w.leaf ? ' leaf' : ''); el.removeAttribute('aria-hidden');
         el.style.setProperty('--i', w.i || 0);
         el.tabIndex = w.role === 'far' ? -1 : 0;
-        el.setAttribute('aria-label', w.role === 'here' ? (post ? Tx('SayOpenThisNote1hjt', "{}. Open this note", title) : title) : w.role === 'past' ? Tx('SayBackTo1isk', "Back to {}", title) : title);
+        el.setAttribute('aria-label', w.role === 'here' ? (post ? Tx('SayOpenThisNote1hjt', "{}. Open this {note}", title) : title) : w.role === 'past' ? Tx('SayBackTo1isk', "Back to {}", title) : title);
         if (w.role === 'here') el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
       }
       // the order in the page is the order on the screen, so the Tab key walks it as the eye does: back, here, the choices from the top
@@ -156,6 +156,6 @@
     const [feed, forest] = await Promise.all([get('/api/feed'), SITE.homeKind === 'tree' ? get('/api/forest').catch(() => null) : null]);
     const walk = !!forest && !!forest.roots && forest.roots.length > 0;
     if (walk) ready = () => groveStart(forest, $('grove'), grove);
-    return (walk ? groveHtml(forest) : hero) + '<div class="sheet" id="feed">' + (feed.posts.length ? feed.posts.map(homeCard).join('') : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayNotesThatStartASequenceOnWillAppearHere1hdj', "Notes that start a sequence on {} will appear here.", SITE.name))) + '</div>'
+    return (walk ? groveHtml(forest) : hero) + '<div class="sheet" id="feed">' + (feed.posts.length ? feed.posts.map(homeCard).join('') : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayNotesThatStartASequenceOnWillAppearHere1hdj', "{Notes} that start a sequence on {} will appear here.", SITE.name))) + '</div>'
       + (feed.more ? moreAt('/api/feed?before=' + feed.more, 'feed', true) : '');
   };

@@ -4,7 +4,7 @@
   const replyMark = () => { const mark = ((word('PublicReply') || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#'; };
   // What a reply is called: the ledger's name for it, Public Reply, where everyone will read it; a reply to a limited note is kept to
   // that note's readers (readers.js), so it is not called public
-  const replyWord = limited => limited ? Tx('SayReply', "Reply") : W('PublicReply');
+  const replyWord = limited => limited ? Tx('SayReply', "{Reply}") : W('PublicReply');
   const replyIs = () => replyWord(!draft.pub && (draft.keep === undefined ? !!draft.lim : !!draft.keep));
   /* Who can read a note is said by a button of the bar, and its menu is one choice (a reply starts with the readers of the note
      it answers, and the last choice follows its member to every device).
@@ -42,9 +42,9 @@
   const whoNames = w => [...w.ps.map(x => x.name || x.handle), ...w.others.map(x => x.name || x.mark.slice(2))];
   const whoWord = w => w.others.length ? (w.others.every(x => x.mark.startsWith(';@')) ? whoNames(w).join(', ') : Tx('SayLimited', "Limited")) : w.ps.length ? whoNames(w).join(', ') : w.mine ? W('NewNoteJustMe')
     : W('NewNotePublic') + (w.pub.length ? ' · ' + w.pub.map(x => x.name || x.handle).join(', ') : '');
-  const whoSays = w => w.others.length ? Tx('SayWhoCanReadThisNoteYouAndWhoeverNames34hk', "Who can read this note: you and whoever {} names", whoMarks({ others: [...w.ps.map(x => ({ mark: ';@' + x.handle, name: x.name })), ...w.others] }))
-    : w.ps.length ? (reachOf(w) ? reachSay(w.ps, reachOf(w)) : Tx('SayWhoCanReadThisNoteTheMembersOf0fke', "Who can read this note: the members of {}", whoList(whoNames(w)))) : w.mine ? Tx('SayWhoCanReadThisNoteOnlyYou2zi5', "Who can read this note: only you")
-    : w.pub.length ? Tx('SayWhoCanReadThisNoteEveryoneItBelongsTo2p59', "Who can read this note: everyone. It belongs to {}", whoList(w.pub.map(x => x.name || x.handle))) : Tx('SayWhoCanReadThisNoteEveryone6cc9', "Who can read this note: everyone");
+  const whoSays = w => w.others.length ? Tx('SayWhoCanReadThisNoteYouAndWhoeverNames34hk', "Who can read this {note}: you and whoever {} names", whoMarks({ others: [...w.ps.map(x => ({ mark: ';@' + x.handle, name: x.name })), ...w.others] }))
+    : w.ps.length ? (reachOf(w) ? reachSay(w.ps, reachOf(w)) : Tx('SayWhoCanReadThisNoteTheMembersOf0fke', "Who can read this {note}: the {members} of {}", whoList(whoNames(w)))) : w.mine ? Tx('SayWhoCanReadThisNoteOnlyYou2zi5', "Who can read this {note}: only you")
+    : w.pub.length ? Tx('SayWhoCanReadThisNoteEveryoneItBelongsTo2p59', "Who can read this {note}: everyone. It belongs to {}", whoList(w.pub.map(x => x.name || x.handle))) : Tx('SayWhoCanReadThisNoteEveryone6cc9', "Who can read this {note}: everyone");
   /* Who can open a note kept to these spaces, counted (GET /api/spaces?reads=1 gives it for each space, /api/spaces/reach for several):
      placed in one of them (`in`), in a space above, in a space under, signed up on its site, or administering the whole one. The number is of everyone who can
      open the note, so it can be higher than the one Spaces shows. The line that says who they are stands out where most of them
@@ -57,19 +57,19 @@
     if (ps.length && !reachHeld.has(key)) { reachHeld.set(key, null); ask('/api/spaces/reach?to=' + encodeURIComponent(ps.map(x => x.handle).join(',')) + (only ? '&only=1' : '')).then(a => { if (a && a.ok) reachHeld.set(key, a); else reachHeld.delete(key); then(); }); }
     return reachHeld.get(key) || null; }
   const reachOf = w => !w.ps.length || w.others.length || (draft.reply && draft.keep && draft.keep.stop && draft.keep.stop !== onlyLine()) ? null : reachFor(w.ps, w.only, () => { const ta = $('ta'); if (ta) lockSync(ta.value); });
-  const reachParts = (r, name) => whoList([r.in && (name ? Tx('SayIn8hig', "{} in {}", n(r.in), name) : Tx('SayInTheseSpaces85qn', "{} in these spaces", n(r.in))),
-    r.under && (r.under === 1 ? Tx('Say1InASpaceUnder89ti', "1 in a space under") : Tx('SayInSpacesUnder3uzr', "{} in spaces under", n(r.under))), r.above && (r.above === 1 ? Tx('Say1InASpaceAbove97wh', "1 in a space above") : Tx('SayInSpacesAbove2mvy', "{} in spaces above", n(r.above))),
+  const reachParts = (r, name) => whoList([r.in && (name ? Tx('SayIn8hig', "{} in {}", n(r.in), name) : Tx('SayInTheseSpaces85qn', "{} in these {spaces}", n(r.in))),
+    r.under && (r.under === 1 ? Tx('Say1InASpaceUnder89ti', "1 in {a space} under") : Tx('SayInSpacesUnder3uzr', "{} in {spaces} under", n(r.under))), r.above && (r.above === 1 ? Tx('Say1InASpaceAbove97wh', "1 in {a space} above") : Tx('SayInSpacesAbove2mvy', "{} in {spaces} above", n(r.above))),
     r.signed && Tx('SayWhoSignedUpThere6j7g', "{} who signed up there", n(r.signed)), r.site && (r.site === 1 ? Tx('Say1WhoAdministersTheSite3s5s', "1 who administers the site") : Tx('SayWhoAdministerTheSite52n4', "{} who administer the site", n(r.site)))].filter(Boolean));
   function reachSay(ps, r) {
     const name = ps.length === 1 ? ps[0].name || ps[0].handle : '';
-    if (r.n < 2) return Tx('SayOnlyYouCanReadThisNote', "Only you can read this note");
-    if (r.n === r.in) return name ? Tx('SayPeopleCanReadItAllIn71kc', "{} people can read it, all in {}", n(r.n), name) : Tx('SayPeopleCanReadItAllInTheseSpaces91su', "{} people can read it, all in these spaces", n(r.n));
+    if (r.n < 2) return Tx('SayOnlyYouCanReadThisNote', "Only you can read this {note}");
+    if (r.n === r.in) return name ? Tx('SayPeopleCanReadItAllIn71kc', "{} people can read it, all in {}", n(r.n), name) : Tx('SayPeopleCanReadItAllInTheseSpaces91su', "{} people can read it, all in these {spaces}", n(r.n));
     return Tx('SayPeopleCanReadIt9sa4', "{} people can read it: {}", n(r.n), reachParts(r, name)); }
   // the number on the button, and the line under the bar with what keeps the note to the spaces themselves
   function whoReach(w) {
     const num = $('wwhon'), el = $('wreach'); if (!num || !el) return; const r = reachOf(w);
     num.textContent = r ? '· ' + n(r.n) : '';
-    const further = r && (r.under || r.signed || w.only) && !(draft.reply && draft.keep && draft.keep.stop), html = !r ? '' : '<span>' + esc(reachSay(w.ps, r)) + '</span>' + (further ? '<button type="button" class="pfchip' + (w.only ? ' on' : '') + '" data-whoonly aria-pressed="' + w.only + '">' + (w.only ? icon('check') : '') + (w.ps.length > 1 ? Hx('SayOnlyTheseSpaces', "Only these spaces") : esc(W('OnlyThisTeam'))) + '</button>' : '');
+    const further = r && (r.under || r.signed || w.only) && !(draft.reply && draft.keep && draft.keep.stop), html = !r ? '' : '<span>' + esc(reachSay(w.ps, r)) + '</span>' + (further ? '<button type="button" class="pfchip' + (w.only ? ' on' : '') + '" data-whoonly aria-pressed="' + w.only + '">' + (w.only ? icon('check') : '') + (w.ps.length > 1 ? Hx('SayOnlyTheseSpaces', "Only these {spaces}") : esc(W('OnlyThisTeam'))) + '</button>' : '');
     if (el.wsHtml !== html) { el.wsHtml = html; el.innerHTML = html; } el.hidden = !html; el.classList.toggle('much', !!r && r.n > 2 && r.n - r.in > r.in);
   }
   /* What was chosen for the last new note is where the next one starts. It is a link of the member's on the ledger, so it
@@ -110,7 +110,7 @@
     return on;
   }
   // A reply to a limited note is made public only once its writer has said so: true when they have
-  const replyOpen = async () => draft.pub || !draft.reply || !draft.keep || (draft.pub = await sure(Tx('SayMakeYourReplyPublic2o8f', "Make your reply public?"), Tx('SayMakeItPublic', "Make it public"), Tx('SayTheNoteItAnswersCanBeReadByOnlyEveryoneWillB8nsc', "The note it answers can be read by {} only. Everyone will be able to read your reply.", whoList(draft.keep.names))));
+  const replyOpen = async () => draft.pub || !draft.reply || !draft.keep || (draft.pub = await sure(Tx('SayMakeYourReplyPublic2o8f', "Make your {reply} public?"), Tx('SayMakeItPublic', "Make it public"), Tx('SayTheNoteItAnswersCanBeReadByOnlyEveryoneWillB8nsc', "The {note} it answers can be read by {} only. Everyone will be able to read your {reply}.", whoList(draft.keep.names))));
   // One chosen in the button's menu: 'public', 'me', spaces by their handles ('@Handle', '@Handle @Other !'), a space the note is public for ('+@Handle'), or 'keep', the
   // readers of the note a reply answers. `stay`: chosen by a box of the menu, which stays open, so the caret is left where it is
   async function whoPick(to, stay) {
@@ -118,7 +118,7 @@
     const w = whoOf(ta.value), fresh = whoFresh(), keep = to === 'keep' ? (draft.keep ? draft.keep.lines : []) : whoLinesOf(to), open = to === 'public' || to[0] === '+';
     if (open && draft.reply && draft.keep) { if (!(await replyOpen()) || !$('ta')) return; }
     else if (open && w.others.length) {                       // limits the writer typed: asked first, each named
-      const ok = await sure(Tx('SayMakeThisNotePublic5v42', "Make this note public?"), Tx('SayRemoveAndMakePublic', "Remove and make public"), Tx('SayToBePublicTheOtherLimitsOnThisNoteHaveToBeRe9ibk', "To be public, the other limits on this note have to be removed: {}. Everyone will then be able to read it.", whoMarks(w)));
+      const ok = await sure(Tx('SayMakeThisNotePublic5v42', "Make this {note} public?"), Tx('SayRemoveAndMakePublic', "Remove and make public"), Tx('SayToBePublicTheOtherLimitsOnThisNoteHaveToBeRe9ibk', "To be public, the other limits on this {note} have to be removed: {}. Everyone will then be able to read it.", whoMarks(w)));
       if (!ok || !$('ta')) return;
     }
     if (!open) draft.pub = false;
@@ -150,7 +150,7 @@
     // opens with the title still to write above a reference, comes after it)
     return '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
       + (draft.reply ? '<p class="reto">' + icon('comment') + ' <span data-reword>' + esc(replyIs()) + '</span> <a class="tag" href="/' + esc(draft.reply) + '">#' + esc(draft.reply) + '</a></p><div class="rewho" id="rewho" hidden></div>' : '')      // (#rewho: which AI answers it, writing.js hearsSync)
-      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayNoteText', "Note text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>'
+      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayNoteText', "{Note} text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>'
       + (draft.edit ? tagLine() : '')
       + '<div class="pollin" id="pollin">' + pollIn() + '</div>'
       + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
@@ -171,7 +171,7 @@
   }
   // A poll's options, under the question: two to ten, one answer or several
   const pollIn = () => !draft.poll ? '' : '<fieldset class="pollset"><legend>' + coverIcon(choiceForm(draft.poll.multi).cover, 'list-check') + ' ' + esc(choiceForm(draft.poll.multi).name) + '</legend>'
-    + '<p class="hint polhint">' + Hx('SayTheAnswersToPickAmongTypeWordsForANewAnswerW5c3z', "The answers to pick among. Type words for a new answer, which becomes a note of its own, or the #hashtag of a note that exists.") + '</p>'
+    + '<p class="hint polhint">' + Hx('SayTheAnswersToPickAmongTypeWordsForANewAnswerW5c3z', "The answers to pick among. Type words for a new answer, which becomes {a note} of its own, or the #{hashtag} of {a note} that exists.") + '</p>'
     + draft.poll.options.map((o, i) => '<div class="popt"><input data-popt="' + i + '" maxlength="120" value="' + esc(o) + '" placeholder="' + Hx('SayAnswer1jfi', "Answer {}", (i + 1)) + '" aria-label="' + Hx('SayAnswer1jfi', "Answer {}", (i + 1)) + '" autocomplete="off">'
       + (draft.poll.options.length > 1 ? '<button type="button" class="ins" data-pdrop="' + i + '" aria-label="' + Hx('SayRemoveAnswer9jfj', "Remove answer {}", (i + 1)) + '">' + icon('times') + '</button>' : '') + '</div>').join('')
     + '<div class="pollrow">' + (draft.poll.options.length < 20 ? '<button type="button" class="linkish" data-padd>' + icon('plus') + ' ' + Hx('SayAddAnAnswer', "Add an answer") + '</button>' : '<span></span>') + '</div></fieldset>';
@@ -189,7 +189,7 @@
     if (b.matches('[data-padd]') && draft.poll) { draft.poll.options.push(''); redrawIns(); const all = document.querySelectorAll('[data-popt]'); all[all.length - 1].focus(); }
     else if (b.matches('[data-pdrop]') && draft.poll) { draft.poll.options.splice(Number(b.dataset.pdrop), 1); redrawIns(); }
   });
-  const tagLine = () => '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SayHashtag', "Hashtag") + '" value="' + esc(draft.hashtag) + '" placeholder="' + Hx('SayChosenFromYourFirstLine0o38', "chosen from your first line") + '"></label><p class="tagsay" id="tagsay" role="status" aria-live="polite"></p>';
+  const tagLine = () => '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SayHashtag', "{Hashtag}") + '" value="' + esc(draft.hashtag) + '" placeholder="' + Hx('SayChosenFromYourFirstLine0o38', "chosen from your first line") + '"></label><p class="tagsay" id="tagsay" role="status" aria-live="polite"></p>';
   const pubWord = () => draft.edit ? 'Save' : draft.reply ? replyIs() : Tx('SayPublish', "Publish");
   // the hashtag in the box, checked against every hashtag on the ledger while it is typed
   let tagWait = 0, tagTurn = 0;
@@ -198,7 +198,7 @@
     const v = box.value.trim(), mine = ++tagTurn, named = !draft.edit && (box.form.dataset.named === '1');
     clearTimeout(tagWait); out.className = 'tagsay';
     if (btn && named) btn.textContent = pubWord() + (v ? ' #' + v : '');
-    if (!v || (draft.edit && v.toLowerCase() === (draft.tag || '').toLowerCase())) { out.textContent = !v && named ? Tx('SayLeftEmptyTheHashtagIsMadeFromTheNote2lhs', "Left empty, the hashtag is made from the note.") : ''; if (btn) btn.disabled = false; return; }
+    if (!v || (draft.edit && v.toLowerCase() === (draft.tag || '').toLowerCase())) { out.textContent = !v && named ? Tx('SayLeftEmptyTheHashtagIsMadeFromTheNote2lhs', "Left empty, the {hashtag} is made from the {note}.") : ''; if (btn) btn.disabled = false; return; }
     tagWait = setTimeout(async () => {
       let r = null; try { r = await get('/api/names?kind=posts&q=' + encodeURIComponent(v)); } catch (e) { return; }
       if (mine !== tagTurn || !r || !$('tagsay')) return;
@@ -226,14 +226,14 @@
   // names it for what it is for, by that name: waited for up to a second and a half, and otherwise put there when it comes.
   async function nameIt(f) {
     const btn = $('pub'), msg = f.querySelector('[data-msg]'), naming = aiReads('hashtag', f);
-    btn.disabled = true; btn.textContent = Tx('SayReadingYourNote822v', "Reading your note…");
+    btn.disabled = true; btn.textContent = Tx('SayReadingYourNote822v', "Reading your {note}…");
     let r = null; try { [r] = await Promise.all([post('/api/naming', { text: fullText(f.text.value) }), naming && Promise.race([naming, wait(1500)])]); } catch (e) { /* said below */ }
     btn.disabled = false; btn.textContent = pubWord();
     if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotGoThroughYourTextIsStillHereTryAga6oqy', "That did not go through. Your text is still here: try again in a moment."); return; }
     const box = $('tag'), typed = box.value.trim() && box.value.trim() !== f.dataset.auto;
     if (!typed) { box.value = r.hashtag; draft.hashtag = r.hashtag; f.dataset.auto = r.hashtag; }
     f.dataset.titled = r.hashtag || '';                     // the hashtag its title makes: what a suggestion can be given up for
-    $('tagai').innerHTML = r.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayThisNoteHasALimitOnItOnlyItsAuthorAndThePeop78b3', "This note has a limit on it: only its author and the people its limits name can read what it says, and its hashtag is made at random unless you give one. Who it names stays on the ledger.") + '</p>' : '';
+    $('tagai').innerHTML = r.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayThisNoteHasALimitOnItOnlyItsAuthorAndThePeop78b3', "This {note} has a limit on it: only its author and the people its limits name can read what it says, and its {hashtag} is made at random unless you give one. Who it names stays on the {ledger}.") + '</p>' : '';
     f.dataset.named = '1'; $('naming').hidden = false; tagCheck(true);
     msg.textContent = ''; btn.focus(); $('naming').scrollIntoView({ block: 'nearest' });
     if (naming && !r.limited) tagIt(f, naming);
@@ -244,7 +244,7 @@
   let tagAsk = 0;
   async function tagIt(f, naming) {
     const out = $('tagai'), mine = ++tagAsk; if (!out) return;
-    out.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span><span>' + Hx('SayYourAIIsReadingYourNoteToSuggestAHashtagThat0acg', "Your AI is reading your note, to suggest a hashtag that says what it is for…") + '</span></p>';
+    out.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span><span>' + Hx('SayYourAIIsReadingYourNoteToSuggestAHashtagThat0acg', "Your AI is reading your {note}, to suggest {a hashtag} that says what it is for…") + '</span></p>';
     const r = await naming, box = $('tag');
     if (mine !== tagAsk || !$('tagai') || !box || f.dataset.named !== '1') return;      // the words changed meanwhile: the next press of Publish names them
     draft.tagged = r && r.ok && r.hashtag ? r : null;
@@ -278,7 +278,7 @@
   async function readIt(f) {
     const box = $('refs'), reading = aiReads('refs', f), mine = ++readTurn; if (!box) return;
     if (!reading) { box.innerHTML = ''; draft.read = null; return; }
-    box.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span>' + Hx('SayReadingYourNoteForTheSourcesItNames7yu4', "Reading your note for the sources it names…") + '</p>';
+    box.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span>' + Hx('SayReadingYourNoteForTheSourcesItNames7yu4', "Reading your {note} for the {sources} it names…") + '</p>';
     const r = await reading;
     if (mine !== readTurn || !$('refs')) return;
     draft.read = r && r.ok ? r : null; readDraw(r);
@@ -287,7 +287,7 @@
   // posts to reference is it shown, to be ticked and saved with the next press. Otherwise the edit is saved at once.
   async function readEdit(f) {
     const box = $('refs'), btn = $('pub'), reading = box ? aiReads('refs', f) : null; if (!reading) return false;
-    btn.disabled = true; btn.textContent = Tx('SayReadingYourNote822v', "Reading your note…");
+    btn.disabled = true; btn.textContent = Tx('SayReadingYourNote822v', "Reading your {note}…");
     const r = await reading; draft.read = r && r.ok ? r : null;
     btn.disabled = false; btn.textContent = pubWord();
     if (!r || !r.ok || r.none || (!r.things.length && !r.posts.length)) return false;
@@ -297,17 +297,17 @@
   function readDraw(r) {
     const box = $('refs'); if (!box) return;
     if (!r || !r.ok || r.none) { box.innerHTML = ''; return; }
-    if (!r.things.length && !r.posts.length) { box.innerHTML = '<p class="hint">' + Hx('SayReadYourNoteAndFoundNothingMoreToReference59v2', "{} read your note and found nothing more to reference.", '<b>' + esc(r.by.name) + '</b>') + '</p>'; return; }
+    if (!r.things.length && !r.posts.length) { box.innerHTML = '<p class="hint">' + Hx('SayReadYourNoteAndFoundNothingMoreToReference59v2', "{} read your {note} and found nothing more to reference.", '<b>' + esc(r.by.name) + '</b>') + '</p>'; return; }
     // what the words reference by now, since they were read a moment ago: a thing among it is not offered again; and with the ranking (@AIRanking) among it, every thing named is ticked
     const now = new Set([...($('ta') ? $('ta').value : '').matchAll(/@([A-Za-z0-9]+)/g)].map(m => m[1].toLowerCase())), set = r.things.length > 1 && now.has(String(r.rank || '').toLowerCase());
     const on = t => set || !!(t.found && t.found.thing);      // a thing Mench holds is referenced
     const row = (t, i) => '<label class="refrow"><input type="checkbox" data-refthing="' + i + '"' + (on(t) ? ' checked' : '') + '><span class="refwho"><b>@' + esc(t.handle) + '</b><span>' + esc(t.name) + (t.facts ? ' · ' + esc(t.facts) : '') + '</span></span>'
-      + '<i class="' + (t.found ? 'refon' : 'refnew') + '">' + (t.found ? Hx('SayOnMench3uok', "On Mench") : Hx('SayNewSource', "New source")) + '</i></label>';
+      + '<i class="' + (t.found ? 'refon' : 'refnew') + '">' + (t.found ? Hx('SayOnMench3uok', "On Mench") : Hx('SayNewSource', "New {source}")) + '</i></label>';
     const fresh = r.things.filter(t => !t.found).length;
-    box.innerHTML = (r.things.length ? '<h3>' + (r.things.length === 1 ? Hx('SayOneThingThisNoteNames', "One thing this note names") : Hx('SayThingsThisNoteNames2476', "{} things this note names", r.things.length)) + '</h3>'
-        + '<p class="hint">' + Hx('SayReadByOnYourKeyWhatIsTickedIsReferencedInYou5wea', "Read by {}, on your key. What is ticked is referenced in your note when it is published{}", '<b>' + esc(r.by.name) + '</b>', fresh ? Hx('SayOneMarkedNewIsMadeASourceFirstSoEveryoneWhoA29nj', "; one marked new is made a source first, so everyone who answers names the same one.") : '.') + '</p>'
+    box.innerHTML = (r.things.length ? '<h3>' + (r.things.length === 1 ? Hx('SayOneThingThisNoteNames', "One thing this {note} names") : Hx('SayThingsThisNoteNames2476', "{} things this {note} names", r.things.length)) + '</h3>'
+        + '<p class="hint">' + Hx('SayReadByOnYourKeyWhatIsTickedIsReferencedInYou5wea', "Read by {}, on your key. What is ticked is referenced in your {note} when it is published{}", '<b>' + esc(r.by.name) + '</b>', fresh ? Hx('SayOneMarkedNewIsMadeASourceFirstSoEveryoneWhoA29nj', "; one marked new is made {a source} first, so everyone who answers names the same one.") : '.') + '</p>'
         + '<div class="reflist">' + r.things.map((t, i) => now.has(t.handle.toLowerCase()) ? '' : row(t, i)).join('') + '</div>' : '')
-      + (r.posts.length ? '<p class="hint refposts">' + Hx('SayNotesOfTheseNames6mus', "Notes of these names:") + ' ' + r.posts.map((x, i) => '<label><input type="checkbox" data-refpost="' + i + '"> <a class="tag" href="/' + esc(x.hashtag) + '" target="_blank" rel="noopener">#' + esc(x.hashtag) + '</a></label>').join(' ') + '</p>' : '');
+      + (r.posts.length ? '<p class="hint refposts">' + Hx('SayNotesOfTheseNames6mus', "{Notes} of these names:") + ' ' + r.posts.map((x, i) => '<label><input type="checkbox" data-refpost="' + i + '"> <a class="tag" href="/' + esc(x.hashtag) + '" target="_blank" rel="noopener">#' + esc(x.hashtag) + '</a></label>').join(' ') + '</p>' : '');
   }
   // what the writer ticked of the reading, as the lines to add to the post: users are made first where they are new
   async function readLines() {
@@ -327,7 +327,7 @@
     if (o.edit) {
       if (!(draft.edit && draft.tag.toLowerCase() === o.edit.toLowerCase())) {
         const s = await get('/api/source/' + encodeURIComponent(o.edit)).catch(() => null);
-        if (!s) return toast(Tx('SayCannotBeChangedHereOnlyItsAuthorCanChangeANo0fgx', "#{} cannot be changed here: only its author can change a note", o.edit));
+        if (!s) return toast(Tx('SayCannotBeChangedHereOnlyItsAuthorCanChangeANo0fgx', "#{} cannot be changed here: only its author can change {a note}", o.edit));
         draft = { text: s.text, hashtag: s.hashtag, edit: s.id, tag: s.hashtag, was: s.text };      // was: the words as they stood, so an unchanged edit is not read again
       }
       // opened to add one line to a post (Context Hub: share an item with a space, apps/7694814.page.js): the line is put at

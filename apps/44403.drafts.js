@@ -25,7 +25,7 @@ module.exports = ({ LEDGER, beat, pool, q, quiet }) => {
     return { ok: true, drafts: out };
   }
   async function draftSave(site, me, body) {
-    const t = await born.idOf(q, 'Draft').catch(() => 0); if (!t) throw new pub.Say(Sx('SayDraftsAreNotSetUpOnThisLedgerYet', "Drafts are not set up on this ledger yet"));
+    const t = await born.idOf(q, 'Draft').catch(() => 0); if (!t) throw new pub.Say(Sx('SayDraftsAreNotSetUpOnThisLedgerYet', "Drafts are not set up on this {ledger} yet"));
     const id = /^\d{1,18}$/.test(String(body.id || '')) ? String(body.id) : null, lines = v => String(v ?? '').replace(/\r/g, '').slice(0, 20000);
     let kept = null, when = null;
     if (!body.remove) {

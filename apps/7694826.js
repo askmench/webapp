@@ -164,7 +164,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
   // a loop's notebook on or off (`app` 0), or one app's (post: the one that holds it from now on, 0: emptied). Off, what was written down is let go of too
   // (`alone`: the loop keeps this one and no other)
   async function loopSet(site, me, post, app, to, alone = false) {
-    const at = await ids(); if (!at[BORN.notebooks]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "Custom Agents is not ready on this ledger yet"));
+    const at = await ids(); if (!at[BORN.notebooks]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet"));
     return write(async run => {
       const had = (await run(`SELECT id, num, value FROM mench.links WHERE type = $1 AND user_in = $2 AND creator = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [at[BORN.notebooks], me.id, N(post)])), of = had.filter(l => (app ? N(l.value) === N(app) || (alone && N(l.value)) : to ? !N(l.value) : true));
       if (app ? of.length === (to ? 1 : 0) && (!to || N(of[0].num) === N(to)) : to ? of.length === 1 : !of.length) return 0;
@@ -185,7 +185,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (body.text === undefined) return { ok: true, chains: await loopSet(site, me, loop.id, 0, !!body.on) };
     const app = apps.find(a => a.handle.toLowerCase() === String(body.app || '').replace(/^@/, '').toLowerCase()), at = await ids(), words = String(body.text ?? '').replace(/\r/g, '').trim().slice(0, MOST.notebook + 300), had = app ? await loopBook(me, loop.id, app.id) : { on: false };
-    if (!app || !had.on) throw new Say(Sx('SayThatLoopKeepsNoNotebook', "That loop keeps no notebook"));
+    if (!app || !had.on) throw new Say(Sx('SayThatLoopKeepsNoNotebook', "That {loop} keeps no notebook"));
     if (!words) return { ok: true, chains: await loopSet(site, me, loop.id, app.id, 0) }; if (words === had.text) return { ok: true, chains: 0 };
     const alone = await forAlone(me), [nu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [at[BORN.notebooks]]), done = await publish(site, me, [Sx('SayNotebookOf9fu7', "Notebook of {}", '#' + loop.hashtag).replace(/#(?=\w)/g, '#\u2060'), words.split('\n').map(l => (/^[;:,.=]?[@#]/.test(l.trim()) ? '· ' + l.trim() : l)).join('\n'), '@' + nu.handle, '#' + loop.hashtag, alone].join('\n'));
     return { ok: true, chains: 1 + await loopSet(site, me, loop.id, app.id, N(done.id)) };
@@ -201,7 +201,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
   // connections it may use, what it may spend and the spaces it is shared with; and the agents others share with their spaces
   async function page(site, me) {
     const at = await ids(), named = async id => id ? (await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.users WHERE id = $1`, [id]))[0] || null : null;
-    const app = await named(at[BORN.list]); if (!app) return { ok: false, error: Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "Custom Agents is not ready on this ledger yet") };
+    const app = await named(at[BORN.list]); if (!app) return { ok: false, error: Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet") };
     const all = await usable(me), out = [], kinds = await kindIds().catch(() => []), conns = await connections(me).catch(() => []), opens = (await spaces.told(me)).filter(t => t.opens !== false);
     for (const a of all) {
       const own = a.makerId === N(me.id);
@@ -218,14 +218,14 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
     return { ok: true, app, notebooks: await named(at[BORN.notebooks]), agents: out, most: MOST, choices: await features.choices(me), connected: (await features.choices(me)).length, connections: conns.map(x => ({ handle: x.handle, name: x.name, service: x.service })), opens: opens.map(t => ({ handle: t.handle, name: t.name })) };
   }
   const found = (all, handle) => { const want = String(handle || '').replace(/^@/, '').toLowerCase(); return all.find(x => x.handle.toLowerCase() === want) || null; };
-  const own = async (me, handle) => { const want = String(handle || '').replace(/^@/, '').toLowerCase(), a = (await mine(me)).find(x => x.handle.toLowerCase() === want); if (!a) throw new Say(Sx('SayThatIsNotAnAgentOfYours', "That is not an agent of yours")); return a; };
+  const own = async (me, handle) => { const want = String(handle || '').replace(/^@/, '').toLowerCase(), a = (await mine(me)).find(x => x.handle.toLowerCase() === want); if (!a) throw new Say(Sx('SayThatIsNotAnAgentOfYours', "That is not {an agent} of yours")); return a; };
   // What a member does: { do: 'new', name, about, to } | { do: 'model', agent, to } | { do: 'notebook', agent, on } | { do: 'notes', agent, text } | { do: 'remove', agent, confirmed }
   //   | { do: 'uses', agent, only, connections: [handles] } | { do: 'limit', agent, value } | { do: 'space', agent, space, on }. An agent somebody else shares: its model and its notebook, for themselves
   async function act(site, me, body) {
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids(), does = String(body && body.do || '');
-    if (!at[BORN.list] || !at[BORN.model]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "Custom Agents is not ready on this ledger yet"));
-    const toId = async typed => { const t = String(typed ?? '').replace(/^@/, '').trim(); if (!t) return 0; const id = await features.choiceId(me, t); if (!id) throw new Say(Sx('SayChooseAnAIModelYouHaveConnectedOrOneOfItsVer9xhv', "Choose an AI model you have connected, or one of its versions")); return id; };
+    if (!at[BORN.list] || !at[BORN.model]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet"));
+    const toId = async typed => { const t = String(typed ?? '').replace(/^@/, '').trim(); if (!t) return 0; const id = await features.choiceId(me, t); if (!id) throw new Say(Sx('SayChooseAnAIModelYouHaveConnectedOrOneOfItsVer9xhv', "Choose {an AI model} you have connected, or one of its {versions}")); return id; };
     const setModel = async (run, agentId, to) => { const had = await run(`SELECT id, user_out FROM mench.links WHERE type = $1 AND user_in = $2 AND creator = $3 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [at[BORN.model], agentId, me.id]);
       if (to ? had.length === 1 && N(had[0].user_out) === to : !had.length) return 0;
       for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) });
@@ -233,8 +233,8 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
       return had.length + (to ? 1 : 0); };
     if (does === 'new') {
       const name = nameOf(body.name), about = String(body.about ?? '').replace(/\r/g, '').trim().slice(0, MOST.about), to = await toId(body.to);
-      if (name.length < 2) throw new Say(Sx('SayGiveTheAgentAName', "Give the agent a name"));
-      if ((await mine(me)).length >= MOST.agents) throw new Say(Sx('SayYouHaveAgentsTheMostOneMemberKeepsRemoveOneF0ts3', "You have {} agents, the most one member keeps: remove one first", MOST.agents));
+      if (name.length < 2) throw new Say(Sx('SayGiveTheAgentAName', "Give the {agent} a name"));
+      if ((await mine(me)).length >= MOST.agents) throw new Say(Sx('SayYouHaveAgentsTheMostOneMemberKeepsRemoveOneF0ts3', "You have {} {agents}, the most one {member} keeps: remove one first", MOST.agents));
       const made = await write(async run => {
         const handle = await freeHandle(run, name);
         const id = await add(run, site, me.id, USER, { value: '@' + handle + '\n' + 'far fa-user-gear' + '\n' + name + (about ? '\n' + about : '') });
@@ -248,17 +248,17 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
     const agent = ['model', 'notebook', 'notes'].includes(does) ? found(await usable(me), body.agent) || await own(me, body.agent) : await own(me, body.agent);
     const links = async (type, more, args) => (await q(`SELECT id, user_in, user_out, value FROM mench.links WHERE type = $1 AND creator = $2 AND post_in IS NULL AND post_out IS NULL AND ${more} ORDER BY id`, [type, me.id, ...args]));
     if (does === 'uses') {                                   // the connections it may use: whichever its member may, or those chosen and no others
-      if (!at[BORN.uses] || !at[BORN.connections]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "Custom Agents is not ready on this ledger yet"));
+      if (!at[BORN.uses] || !at[BORN.connections]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet"));
       const want = new Set((Array.isArray(body.connections) ? body.connections : []).map(h => String(h).replace(/^@/, '').toLowerCase())), chose = body.only ? (await connections(me)).filter(c => want.has(String(c.handle).toLowerCase())) : [];
       return { ok: true, agent: agent.handle, chains: await linksSet(site, me, at[BORN.uses], await links(at[BORN.uses], 'user_in = $3', [agent.id]), !body.only ? [] : [{ user_in: agent.id, user_out: N(at[BORN.connections]) }, ...chose.map(c => ({ user_in: agent.id, user_out: N(c.id) }))]) };
     }
     if (does === 'limit') {
-      if (!at[BORN.limit]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "Custom Agents is not ready on this ledger yet"));
+      if (!at[BORN.limit]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet"));
       const typed = String(body.value ?? '').replace(/[$,\s]/g, ''), v = typed === '' ? null : Number(typed); if (v !== null && !(Number.isFinite(v) && v > 0 && v < 1e7)) throw new Say(Sx('SayALimitIsAnAmountInUSDollarsSuchAs108xzw', "A limit is an amount in US dollars, such as 10"));
       return { ok: true, agent: agent.handle, chains: await linksSet(site, me, at[BORN.limit], await links(at[BORN.limit], 'user_in = $2 AND user_out = $3', [agent.id]), v === null ? [] : [{ user_in: me.id, user_out: agent.id, value: String(Math.round(v * 100) / 100) }]) };
     }
     if (does === 'space') {                                   // a space they are in: its members may ask the agent
-      const t = spaces.find(await spaces.now(), body.space), opens = t && (await spaces.told(me)).some(x => N(x.id) === N(t.id) && x.opens !== false); if (!opens) throw new Say(Sx('SayShareAnAgentWithASpaceYouAreIn', "Share an agent with a space you are in"));
+      const t = spaces.find(await spaces.now(), body.space), opens = t && (await spaces.told(me)).some(x => N(x.id) === N(t.id) && x.opens !== false); if (!opens) throw new Say(Sx('SayShareAnAgentWithASpaceYouAreIn', "Share {an agent} with {a space} you are in"));
       return { ok: true, agent: agent.handle, chains: await linksSet(site, me, INCLUDE, await links(INCLUDE, 'user_in = $3 AND user_out = $4', [agent.id, N(t.id)]), body.on ? [{ user_in: agent.id, user_out: N(t.id) }] : []) };
     }
     if (does === 'model') return { ok: true, agent: agent.handle, chains: await write(async run => setModel(run, agent.id, await toId(body.to))) };
@@ -267,17 +267,17 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
       const words = String(body.text ?? '').replace(/\r/g, '').trim().slice(0, MOST.notebook + 300), nb = await notebookOf(me, agent);
       if (!words) return { ok: true, agent: agent.handle, chains: await notebookSet(site, me, agent, 0) };
       if (nb.on && nb.id && words === nb.text) return { ok: true, agent: agent.handle, chains: 0 };
-      const alone = await forAlone(me), [nu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [at[BORN.notebooks] || 0]); if (!alone || !nu) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "Custom Agents is not ready on this ledger yet"));
+      const alone = await forAlone(me), [nu] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [at[BORN.notebooks] || 0]); if (!alone || !nu) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet"));
       const done = await publish(site, me, [Sx('SayNotebookOf9fu7', "Notebook of {}", agent.name), words.split('\n').map(l => (/^[;:,.=]?[@#]/.test(l.trim()) ? '· ' + l.trim() : l)).join('\n'), '@' + nu.handle, '@' + agent.handle, alone, ...fromLines(nb.from)].join('\n'));
       return { ok: true, agent: agent.handle, chains: 1 + await notebookSet(site, me, agent, N(done.id)) };
     }
     if (does === 'remove') {
-      if (!body.confirmed) return { ok: false, ask: Sx('SayRemoveTheAgentNotesThatReferenceItAreThenAns39ec', "Remove the agent {}? Notes that reference it are then answered by nobody as it. Its source, its notebook and the notes that name it stay on the ledger.", agent.name) };
+      if (!body.confirmed) return { ok: false, ask: Sx('SayRemoveTheAgentNotesThatReferenceItAreThenAns39ec', "Remove the {agent} {}? {Notes} that reference it are then answered by nobody as it. Its {source}, its notebook and the {notes} that name it stay on the {ledger}.", agent.name) };
       const n = await write(async run => { const had = await run(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND creator = $4 AND post_in IS NULL AND post_out IS NULL`, [at[BORN.list], agent.id, INCLUDE, me.id]);
         for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) }); return had.length; });
       return { ok: true, agent: agent.handle, chains: n, removed: true };
     }
-    throw new Say(Sx('SayThatIsNotSomethingAnAgentDoesHere', "That is not something an agent does here"));
+    throw new Say(Sx('SayThatIsNotSomethingAnAgentDoesHere', "That is not something {an agent} does here"));
   }
   const count = async me => (await mine(me)).length;
   return { mine, usable, asked, chosen, modelOf, usesOf, limitOf, over, notebookOf, noteKeep, loopBooks, loopBook, loopKeep, loopAct, page, act, count };

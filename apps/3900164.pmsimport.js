@@ -970,8 +970,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const ws = c.at.extra.workspaces, whose = [c.by, ...c.kin], had = [...(await spaces.now()).byId.values()].filter(t => whose.includes(t.creator)).sort((a, b) => (b.creator === c.by) - (a.creator === c.by) || a.id - b.id)[0];
     if (had) { c.space = N(had.id); await place(c, [c.space]); return c.space; }
     c.space = await write(async run => {
-      const handle = await freeHandle(run, (camel(c.conn.handle) || 'PMS') + 'Tasks'), name = whole(String(c.conn.name || c.conn.handle).replace(/\s+/g, ' ').trim().slice(0, 60)) + ' Tasks';
-      const [id] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\nfar fa-folder-open\n' + name + '\nThe tasks a PMS connection brought in. Each is a task like any other: follow this space to have them in your task list.' }]);
+      const handle = await freeHandle(run, (camel(c.conn.handle) || 'PMS') + 'Tasks'), name = Sx('SayTasks5z3d', "{} {Tasks}", whole(String(c.conn.name || c.conn.handle).replace(/\s+/g, ' ').trim().slice(0, 60)));
+      const [id] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\nfar fa-folder-open\n' + name + '\n' + Sx('SayTheTasksAPMSConnectionBroughtInEachIsATaskLi6vow', "The {tasks} a PMS {connection} brought in. Each is {a task} like any other: follow this {space} to have them in your {task} list.") }]);
       const placing = sited(c, [id]);
       await addMany(run, c.site, c.by, [link(ws, id), ...placing]); c.chains += 2 + placing.length;
       return id;
@@ -1306,7 +1306,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         for (const o of part) {
           await run('SAVEPOINT pms_post');
           try {
-            if (!o.edit && !o.first && !tail) throw new pub.Say(Sx('SayTheNoteThatStartsItsThreadWasNotWritten', "The note that starts its thread was not written"));
+            if (!o.edit && !o.first && !tail) throw new pub.Say(Sx('SayTheNoteThatStartsItsThreadWasNotWritten', "The {note} that starts its thread was not written"));
             const t = o.text ? o : threadText(c, born, rec, s, o.m, o.first ? { first, to: o.m.side === 'out' ? o.m.toIds : [] } : { prev: tail, to: o.m.side === 'out' ? o.m.toIds : [] });
             if (o.first) t.text = intoHead(t.text, await loopLines(run, c, o.edit));      // the loop whose run brought it in, answered by the thread's first post
             // written the way a member's post is: read, limited, and wired by the site's own publishing; in the name of whoever sent it, the links the connection's own

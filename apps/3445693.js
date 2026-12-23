@@ -10,7 +10,7 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
   // first that costs more than it saves: each connection is told so once. A reader who has waited eight seconds for a
   // connection is told the ledger is busy, and the queue does not grow without end.
   const lq = async (sql, args = []) => {
-    const client = await slowPool.connect().catch(e => { throw Object.assign(new Error('The ledger is busy: ' + e.message), { status: 503, say: Sx('SayTheLedgerIsBusyJustNowTryAgainInAMoment78np', "The ledger is busy just now. Try again in a moment") }); });
+    const client = await slowPool.connect().catch(e => { throw Object.assign(new Error('The ledger is busy: ' + e.message), { status: 503, say: Sx('SayTheLedgerIsBusyJustNowTryAgainInAMoment78np', "The {ledger} is busy just now. Try again in a moment") }); });
     try {
       if (!client.plain) { await client.query('SET jit = off').catch(() => {}); client.plain = true; }
       return (await client.query(sql, args)).rows;

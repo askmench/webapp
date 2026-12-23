@@ -77,13 +77,17 @@
   const menuHolds = (n, key) => !!n && (n.kids || []).some(k => k.k === String(key).toLowerCase());      // whether an entry holds a list the code knows
   // What the page says in its own words. Every such text is also a user on the ledger, born with the text as its name
   // and listed under @Words (words.js; the server writes the users it finds in this file at its start). The page shows
-  // the name the ledger gives that user today, so renaming it there renames it here. {} is where a value goes. The calls
+  // the name the ledger gives that user today, so renaming it there renames it here. {} is where a value goes, {space} where the
+  // name of that source goes. The calls
   // are written by a tool: write the text plainly and run `node tools/words.js --write`. On a merge conflict in this
   // file, keep your own line and run it again.
   //   Tx: a place that takes plain text.   Hx: inside HTML, escaped.   Mx: inside HTML, escaped, with <b>, <i>, <code>… kept.
   // They are plain functions on purpose: a text written before the ledger's words are read still gets its own.
   const SAID = new Map();                                    // what has been shown: the handle of a text's user → what it says now
-  function saidAs(handle, text) { let now; try { now = LEDGER.said && LEDGER.said[handle]; } catch (e) { now = ((window.MENCH_WORDS || {}).said || {})[handle]; } const name = typeof now === 'string' && now ? now : text; try { SAID.set(handle, name); } catch (e) { /* before the page has begun */ } return name; }
+  function saidAs(handle, text) { let L; try { L = LEDGER; } catch (e) { L = window.MENCH_WORDS; } L = L || {}; const now = (L.said || {})[handle], name = meant(typeof now === 'string' && now ? now : text, L.terms || {}); try { SAID.set(handle, name); } catch (e) { /* before the page has begun */ } return name; }
+  // What Mench calls a thing stands in a text in braces, "Nobody else is in this {space}", and is said as its own source is called
+  // today (terms.js). LEDGER.terms holds the words that are no longer as this code has them: { space: 'project' }.
+  function meant(text, now) { return text.indexOf('{') < 0 ? text : text.replace(/\{(@?[A-Za-z][A-Za-z0-9 '’&+-]*)\}/g, (all, key, at) => { const w = now[key]; return w === undefined ? key : /^[A-Z]/.test(key) && /^[a-z]/.test(w) && /(?:^|[.!?:]\s+)$/.test(text.slice(0, at)) ? w[0].toUpperCase() + w.slice(1) : w; }); }
   function Tx(handle, text) { const a = arguments, name = saidAs(handle, text); let i = 2; return name.indexOf('{}') < 0 ? name : name.replace(/\{\}/g, () => i < a.length ? '' + a[i++] : ''); }
   function saidSafe(s) { return s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'); }
   function Hx(handle, text) { const a = arguments, parts = saidAs(handle, text).split('{}'); let out = saidSafe(parts[0]); for (let k = 1; k < parts.length; k++) out += (k + 1 < a.length ? '' + a[k + 1] : '') + saidSafe(parts[k]); return out; }

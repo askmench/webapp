@@ -74,10 +74,10 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   // whom a document is kept to: its member (0 would be everyone), or a space they open. body.who: '1' only they, '0' everyone, or the space's handle
   async function onlyFor(me, body) {
     const typed = body.who === undefined ? (body.alone !== false ? '1' : '0') : String(body.who); if (typed === '1') return me.id; if (typed === '0') return 0;
-    const t = spaces.find(await spaces.now(), typed); if (!t || !(await spaces.told(me)).some(x => N(x.id) === N(t.id) && x.opens !== false)) throw new Say(Sx('SayKeepItToASpaceYouAreIn', "Keep it to a space you are in"));
+    const t = spaces.find(await spaces.now(), typed); if (!t || !(await spaces.told(me)).some(x => N(x.id) === N(t.id) && x.opens !== false)) throw new Say(Sx('SayKeepItToASpaceYouAreIn', "Keep it to {a space} you are in"));
     return N(t.id);
   }
-  const ready = async () => { const k = await known(); if (!k.app || !k.knowledge) throw new Say(Sx('SayKnowledgeSourcesIsNotSetUpOnThisLedgerYet3dmu', "Knowledge Sources is not set up on this ledger yet")); return k; };
+  const ready = async () => { const k = await known(); if (!k.app || !k.knowledge) throw new Say(Sx('SayKnowledgeSourcesIsNotSetUpOnThisLedgerYet3dmu', "{Knowledge Sources} is not set up on this {ledger} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   // In a test on a developer's own machine (MENCH_DEV, never on the host), KNOWLEDGE_STAND_IN names a stand-in for one
   // address, as AI_BASE_ENDPOINTS does for an AI service: "https://pages.standin.dev=http://127.0.0.1:4031".
@@ -134,7 +134,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   }
   const refusal = e => e && e.why === 'none' ? new Say(Sx('SayThereAreNoWordsToAdd', "There are no words to add")) : e && e.why === 'many' ? new Say(Sx('SayADocumentHoldsPartsAtTheMost0jfx', "A document holds {} parts at the most", MOST.parts)) : e && e.why === 'long' ? new Say(Sx('SayAPartIsLongerThanAPartHolds', "A part is longer than a part holds")) : e;
   const partName = (title, i) => Sx('SayPart499w', "{}, part {}", oneLine(title, 100), i + 1);
-  const saidOf = (src, n) => src.kind === 'w' ? Sx('SayReadFromOnWithKnowledgeSourcesParts0har', "Read from {} on {}, with Knowledge Sources: {} parts.", src.name, new Date().toISOString().slice(0, 10), n) : Sx('SayFromTheFileWithKnowledgeSourcesParts8qeq', "From the file {}, with Knowledge Sources: {} parts.", src.name, n);
+  const saidOf = (src, n) => src.kind === 'w' ? Sx('SayReadFromOnWithKnowledgeSourcesParts0har', "Read from {} on {}, with {Knowledge Sources}: {} parts.", src.name, new Date().toISOString().slice(0, 10), n) : Sx('SayFromTheFileWithKnowledgeSourcesParts8qeq', "From the file {}, with {Knowledge Sources}: {} parts.", src.name, n);
 
   // Add a document: its parts as posts, then the post that leads to them. body: { title, parts, alone, file: { name } | url }
   async function add(site, me, body) {

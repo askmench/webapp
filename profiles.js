@@ -162,13 +162,13 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
         const cur = f.values.find(v => v.by === k.conn) || null, p = pend.get(f.id);
         f.pms = true; f.held = cur ? cur.value : '';
         f.values = [{ link: cur ? cur.link : '', value: p ? p.to : f.held }];      // one box: what the PMS holds, or what waits to be sent there
-        if (p) f.about = [f.about, p.state === 'refused' ? 'Not taken by ' + k.pms + (p.error ? ': ' + p.error : '') + '. It still holds: ' + short(f.held) + '.'
-          : p.sent ? 'Sent to ' + k.pms + '. The ledger takes it when what is under way on its connection ends.' : 'Waiting to be sent to ' + k.pms + (p.error ? ' (' + p.error + ')' : '') + '. It holds: ' + short(f.held) + '.'].filter(Boolean).join(' ');
+        if (p) f.about = [f.about, p.state === 'refused' ? Sx('SayNotTakenByItStillHolds3m94', "Not taken by {}. It still holds: {}.", k.pms + (p.error ? ': ' + p.error : ''), short(f.held))
+          : p.sent ? Sx('SaySentToTheLedgerTakesItWhenWhatIsUnderWayOnIt56bh', "Sent to {}. The {ledger} takes it when what is under way on its {connection} ends.", k.pms) : Sx('SayWaitingToBeSentToItHolds8ixf', "Waiting to be sent to {}. It holds: {}.", k.pms + (p.error ? ' (' + p.error + ')' : ''), short(f.held))].filter(Boolean).join(' ');
       }
       const by = fromPms.kept.by, pms = named([...new Set(by.map(c => c.pms).filter(Boolean))]) || Sx('SayItsPMS1vmy', "its PMS");
-      const note = by.length ? Sx('SayKeptByWhatItHoldsIsOpenedHereForYou8hj0', "Kept by {}: what it holds is opened here for you.", named(by.map(c => '@' + c.handle))) + (writes.size ? ' ' + Sx('SayAFieldThatIsOpenIsChangedHereSavingSendsItTo1sih', "A field that is open is changed here: saving sends it to {}, and the ledger takes what {} then holds. The others are changed in {}.", pms, pms, pms)
+      const note = by.length ? Sx('SayKeptByWhatItHoldsIsOpenedHereForYou8hj0', "Kept by {}: what it holds is opened here for you.", named(by.map(c => '@' + c.handle))) + (writes.size ? ' ' + Sx('SayAFieldThatIsOpenIsChangedHereSavingSendsItTo1sih', "A field that is open is changed here: saving sends it to {}, and the {ledger} takes what {} then holds. The others are changed in {}.", pms, pms, pms)
           : ' ' + Sx('SayItIsChangedInAndTheNextUpdateBringsTheChange5a5u', "It is changed in {}, and the next update brings the change here.", pms))
-        : Sx('SayKeptByAConnectionYouDoNotReadItsValuesAreNot4ysr', "Kept by a connection you do not read: its values are not shown.");
+        : Sx('SayKeptByAConnectionYouDoNotReadItsValuesAreNot4ysr', "Kept by {a connection} you do not read: its values are not shown.");
       for (const p of list) if (!p.universal) p.about = [p.about, note].filter(Boolean).join(' ');
       out.kept = fromPms.kept;
     }
@@ -211,7 +211,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
         // the apps checked, in the order the page has them, and the widgets on, in theirs
         const order = [...new Set((Array.isArray(got.options) ? got.options : []).map(N))].filter(o => f.options.some(x => x.id === o)), want = new Set(order);
         const widgetsOn = Array.isArray(got.widgets) ? [...new Set(got.widgets.map(N))].filter(o => (f.widgets || []).some(x => x.id === o)) : (f.widgets || []).filter(w => w.on).map(w => w.id);
-        if (!want.size) throw new Say(Sx('SayNeedsAtLeastOneApp5wi9', "{} needs at least one app", f.name));
+        if (!want.size) throw new Say(Sx('SayNeedsAtLeastOneApp5wi9', "{} needs at least one {app}", f.name));
         for (const o of f.options) if (o.on && !want.has(o.id)) lost.push(f.name + ': ' + o.name);      // an app taken out of the menu is asked about once more
         for (const w of f.widgets || []) if (w.on && !widgetsOn.includes(w.id)) lost.push(f.name + ': ' + w.name);      // and so is a widget turned off
         menus.push({ f, want, order, widgetsOn });

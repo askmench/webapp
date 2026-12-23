@@ -135,7 +135,7 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, around =
 
   // What the page shows a member: the app and the part that counts by their own names, the layers in order, and the sums.
   async function page(site, me) {
-    const at = await ids(), hub = await named(at[BORN.hub]); if (!hub) return { ok: false, error: Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "Context Hub is not ready on this ledger yet") };
+    const at = await ids(), hub = await named(at[BORN.hub]); if (!hub) return { ok: false, error: Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "{Context Hub} is not ready on this {ledger} yet") };
     const spaces = await brief.theirSpaces(me).catch(() => []), items = await itemsOf(site, me, spaces), off = await brief.offFor(me), told = await toldOf(me, at[BORN.told]);
     const dates = await brief.untilFor(me).catch(() => new Map());      // post → the date its member set on it (the newest)
     // which of their own items name a space of theirs: shared with it where they run it (Space Context)
@@ -178,11 +178,11 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, around =
   // A member switches one item off, or on again: { post: its hashtag, on }. Only what is theirs to switch.
   async function set(site, me, body) {
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const at = await ids(), type = at[BORN.off]; if (!type) throw new Say(Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "Context Hub is not ready on this ledger yet"));
+    const at = await ids(), type = at[BORN.off]; if (!type) throw new Say(Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "{Context Hub} is not ready on this {ledger} yet"));
     const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80).toLowerCase(), on = !!(body && body.on);
     const item = (await itemsOf(site, me, await brief.theirSpaces(me).catch(() => []))).find(x => String(x.hashtag).toLowerCase() === tag);
-    if (!item) throw new Say(Sx('SayThatIsNotANoteYourAIsAreTold76o9', "That is not a note your AIs are told"));
-    if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrASpaceSetsIsToldToEveryAnswerH0gfo', "What this site or a space sets is told to every answer here: it is not yours to switch off"));
+    if (!item) throw new Say(Sx('SayThatIsNotANoteYourAIsAreTold76o9', "That is not {a note} your AIs are told"));
+    if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrASpaceSetsIsToldToEveryAnswerH0gfo', "What this site or {a space} sets is told to every answer here: it is not yours to switch off"));
     return write(async run => {
       const had = await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [type, me.id, item.id]);
       // an item whose expiry has passed is off by its date: switching it on is keeping it, and takes the date off
@@ -199,11 +199,11 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, around =
   // A new date takes the place of the one before; 'none' takes it off. Signed in on the site only.
   async function until(site, me, body) {
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const at = await ids(), type = at[BORN.until]; if (!type) throw new Say(Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "Context Hub is not ready on this ledger yet"));
+    const at = await ids(), type = at[BORN.until]; if (!type) throw new Say(Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "{Context Hub} is not ready on this {ledger} yet"));
     const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80).toLowerCase(), kind = String(body && body.until || '');
     const item = (await itemsOf(site, me, await brief.theirSpaces(me).catch(() => []))).find(x => String(x.hashtag).toLowerCase() === tag);
-    if (!item) throw new Say(Sx('SayThatIsNotANoteYourAIsAreTold76o9', "That is not a note your AIs are told"));
-    if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrASpaceSetsIsNotYoursToPutADate4oda', "What this site or a space sets is not yours to put a date on"));
+    if (!item) throw new Say(Sx('SayThatIsNotANoteYourAIsAreTold76o9', "That is not {a note} your AIs are told"));
+    if (!brief.SWITCHED.has(item.from)) throw new Say(Sx('SayWhatThisSiteOrASpaceSetsIsNotYoursToPutADate4oda', "What this site or {a space} sets is not yours to put a date on"));
     const value = kind === 'none' ? '' : untilValue(kind, body.at);
     if (kind !== 'none' && !value) throw new Say(Sx('SayChooseADayAfterTodayTenYearsAheadAtTheMost1v47', "Choose a day after today, ten years ahead at the most"));
     return write(async run => {
@@ -257,15 +257,15 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, around =
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const tag = String(body && body.post || '').replace(/^#/, '').slice(0, 80), [row] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]);
     const words = row && readAs ? await readAs(row, me) : null;
-    if (!row || words === null) throw new Say(Sx('SayThatNoteIsNotOneYouCanOpen', "That note is not one you can open"));
+    if (!row || words === null) throw new Say(Sx('SayThatNoteIsNotOneYouCanOpen', "That {note} is not one you can open"));
     const K = await brief.kinds(), mine = N(row.creator) === me.id, limits = (await brief.limitsOf([N(row.id)])).get(N(row.id)) || '', alone = limits ? ';@' + me.handle : '';
     const named = new Set((await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL AND coalesce(value, '') = ''`, [N(row.id), [K.memory, K.knowledge].filter(Boolean).map(k => N(k.id))])).map(r => N(r.user_in)));
     const thread = threads ? await threads.shown(me, N(row.id)).catch(() => null) : null;
     if (body.do === 'pin') {
-      if (!thread) throw new Say(Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this ledger yet"));
+      if (!thread) throw new Say(Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this {ledger} yet"));
       const on = body.on !== false, had = thread.pins.map(x => x.post), has = had.some(h => h.toLowerCase() === row.hashtag.toLowerCase());
       if (on === has) return { ok: true, chains: 0, pinned: has, root: thread.root };
-      if (on && had.length >= PINS_MOST) throw new Say(Sx('SayThisConversationHasNotesPinnedTheMostItHolds4rye', "This conversation has {} notes pinned, the most it holds. Take one off first", PINS_MOST));
+      if (on && had.length >= PINS_MOST) throw new Say(Sx('SayThisConversationHasNotesPinnedTheMostItHolds4rye', "This {conversation} has {} {notes} pinned, the most it holds. Take one off first", PINS_MOST));
       const done = await threads.save(site, me, { post: row.hashtag, pins: on ? [...had, row.hashtag] : had.filter(h => h.toLowerCase() !== row.hashtag.toLowerCase()) });
       log('member ' + me.id + (on ? ' pinned a post to a conversation' : ' took a pin off a conversation'));
       return { ok: true, chains: done.chains, pinned: on, root: thread.root };
@@ -285,20 +285,20 @@ const hubOf = ({ q, idsOf, write, brief, threads = null, readAs = null, around =
     return n; }
   // Thread Memory: one conversation as its member keeps it, found by the hashtag of any post in it; and their own words or pins for it
   async function thread(me, tag) {
-    if (!threads) return { ok: false, error: Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this ledger yet") };
+    if (!threads) return { ok: false, error: Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this {ledger} yet") };
     const [row] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [String(tag || '').replace(/^#/, '').slice(0, 80)]);
     const one = row ? await threads.shown(me, N(row.id)).catch(() => null) : null;
-    if (!one) return { ok: false, error: Sx('SayThatNoteIsNotOneYouCanOpen', "That note is not one you can open") };
+    if (!one) return { ok: false, error: Sx('SayThatNoteIsNotOneYouCanOpen', "That {note} is not one you can open") };
     const { id, ...memory } = one.memory || {};
     return { ok: true, thread: { ...one, memory: one.memory ? memory : null } };
   }
-  const threadSet = (site, me, body) => { if (!threads) throw new Say(Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this ledger yet")); return threads.save(site, me, { post: body.thread, text: body.text, pins: body.pins }); };
+  const threadSet = (site, me, body) => { if (!threads) throw new Say(Sx('SayThreadMemoryIsNotReadyOnThisLedgerYet', "Thread memory is not ready on this {ledger} yet")); return threads.save(site, me, { post: body.thread, text: body.text, pins: body.pins }); };
   // Save from the browser: the post that would keep a page or a selection, for its member to read in the writing window.
   // Only for a member signed in on the site. Nothing is written here, and the address is never asked.
   async function keep(site, me, body) {
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const K = await brief.kinds(), b = body && typeof body === 'object' ? body : {};
-    if (!K.memory) throw new Say(Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "Context Hub is not ready on this ledger yet"));
+    if (!K.memory) throw new Say(Sx('SayContextHubIsNotReadyOnThisLedgerYet39mi', "{Context Hub} is not ready on this {ledger} yet"));
     const made = keepText({ url: b.url, title: b.title, text: b.text, description: b.description, me: me.handle, memory: K.memory.handle, knowledge: K.knowledge ? K.knowledge.handle : '' });
     if (!made) throw new Say(Sx('SayThereIsNothingToSaveFromThatPageItNeedsAWebA6a95', "There is nothing to save from that page: it needs a web address and either a title or something selected"));
     return { ok: true, text: made.text, kind: made.kind, cut: made.cut, as: { handle: K[made.kind].handle, name: K[made.kind].name } };

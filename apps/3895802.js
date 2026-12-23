@@ -69,8 +69,8 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
   // Connect: tried with Artificial Analysis first, and kept only when it answers; a private value on their
   // link to @ArtificialAnalysis. An administrator's, for the index the whole site reads. { ok } or a refusal in words
   async function connect(site, me, body) {
-    if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorConnectsTheSourcesOfTheIn5cnx', "Only an administrator connects the sources of the index"));
-    const at = await ids(); if (!at.artificialanalysis) throw new Say(Sx('SayArtificialAnalysisIsNotOnThisLedgerYet2qlv', "Artificial Analysis is not on this ledger yet"));
+    if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorConnectsTheSourcesOfTheIn5cnx', "Only {an administrator} connects the {sources} of the index"));
+    const at = await ids(); if (!at.artificialanalysis) throw new Say(Sx('SayArtificialAnalysisIsNotOnThisLedgerYet2qlv', "Artificial Analysis is not on this {ledger} yet"));
     const key = String(body.key || '').trim();
     if (body.remove === true) {
       if (body.confirmed !== true) throw new Say(Sx('SayRemovingTheKeyIsConfirmedInASecondStep', "Removing the key is confirmed in a second step"));
@@ -149,7 +149,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
   // Read the sources and write what changed, as this member. { aa: { read, met } | { error }, arena: ..., wrote }
   async function collect(site, me, { catalogs = null } = {}) {
     const { at, versions } = await rows();
-    if (!at.allmodels || !FACTS.every(h => at[h.toLowerCase()])) return { error: Sx('SayTheIndexIsNotOnThisLedgerYet9sfm', "the index is not on this ledger yet") };
+    if (!at.allmodels || !FACTS.every(h => at[h.toLowerCase()])) return { error: Sx('SayTheIndexIsNotOnThisLedgerYet9sfm', "the index is not on this {ledger} yet") };
     const key = await keyFor(me), aa = key ? await readAA(key) : { error: Sx('SayNotConnected3fnt', "not connected") }, arena = await readArena();
     const aaRows = Array.isArray(aa) ? byKey(aa, r => r.index) : new Map(), arenaRows = Array.isArray(arena) ? byKey(arena, r => r.score) : new Map();
     const want = [], said = { aa: Array.isArray(aa) ? { read: aa.length, met: 0 } : aa, arena: Array.isArray(arena) ? { read: arena.length, met: 0 } : arena };

@@ -25,7 +25,7 @@
 const together = require('../together');
 const crypto = require('crypto'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const Sx = require('../say');
-const words = require('../words');
+const words = require('../words'), terms = require('../terms');
 
 const TOKEN = /^menchx_[A-Za-z0-9_-]{43}$/, MOST = 10;                 // a member's browser connections at once
 const SOURCES_AN_HOUR = 120, CHECKS_AN_HOUR = 240, SEARCHES_A_MINUTE = 240, REFS_AT_ONCE = 20;
@@ -97,12 +97,15 @@ const version = () => { try { return JSON.parse(fs.readFileSync(path.join(FOLDER
 
 // the texts of the extension's own windows, by the handles its files call them by (words.js)
 let calls = null;
-const textsOf = () => calls || (calls = new Set(words.EXTENSION.flatMap(f => words.calls(fs.readFileSync(path.join(FOLDER, '..', f), 'utf8')).map(c => c.handle))));
+const textsOf = () => calls || (calls = new Map(words.EXTENSION.flatMap(f => words.calls(fs.readFileSync(path.join(FOLDER, '..', f), 'utf8')).map(c => [c.handle, c.text]))));
 
 module.exports = function browserExt(d) {
   const { q, pool, pub, born, keys, siteKey, reader, api, vault, freeHandle, apiMay, enterApp, said = async () => ({}), log = () => {}, moved = () => {} } = d;
-  // what those texts say today, where the ledger calls them something else than the extension was written with
-  const says = async () => Object.fromEntries(Object.entries(await said().catch(() => ({}))).filter(([handle]) => textsOf().has(handle)));
+  // what those texts say today, where that is something else than the extension was written with: the text renamed, or what it
+  // speaks of (a word in braces, terms.js). Each is sent whole, so that a browser that has an older one says it too
+  const says = async () => { const now = await said().catch(() => ({})), out = {};
+    for (const [handle, text] of textsOf()) { const says = terms.fill(now[handle] || text, Sx.meant()); if (says !== terms.plain(text)) out[handle] = says; }
+    return out; };
   const Say = pub.Say;
   const field = async () => Number(await born.idOf(q, 'BrowserConnections').catch(() => 0)) || 0;
   const pagesList = async () => Number(await born.idOf(q, 'WebPages').catch(() => 0)) || 0;
@@ -124,8 +127,8 @@ module.exports = function browserExt(d) {
   }
   async function make(site, me, body = {}) {
     if (!onSite(me)) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the site first"));
-    const f = await field(); if (!f) throw new Say(Sx('SayBrowserConnectionsAreNotSetUpOnThisLedgerYet', "Browser connections are not set up on this ledger yet"));
-    if ((await list(me)).total >= MOST) throw new Say(Sx('SayYouHaveBrowsersConnectedTheMostAMemberHoldsD1pmc', "You have {} browsers connected, the most a member holds. Disconnect one first", MOST));
+    const f = await field(); if (!f) throw new Say(Sx('SayBrowserConnectionsAreNotSetUpOnThisLedgerYet', "Browser connections are not set up on this {ledger} yet"));
+    if ((await list(me)).total >= MOST) throw new Say(Sx('SayYouHaveBrowsersConnectedTheMostAMemberHoldsD1pmc', "You have {} browsers connected, the most {a member} holds. Disconnect one first", MOST));
     const name = oneLine(body.name, 60) || 'Chrome', token = 'menchx_' + crypto.randomBytes(32).toString('base64url'), dd = digest(token), k = await keys();
     const [{ id }] = await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $2, p_num => $5, p_value => $6) AS id`,
       [site.id, me.id, pub.INCLUDE, f, siteKey.blind(k, f, dd), JSON.stringify({ d: dd, n: name, t: token.slice(-4) })]);
@@ -202,7 +205,7 @@ module.exports = function browserExt(d) {
   }
   // The page, and the pages it cites that the member ticked, each a user under @WebPages: found by its address, or written
   async function sources(site, me, body = {}) {
-    const g = await pagesList(); if (!g) throw new Say(Sx('SayWebPagesAreNotSetUpOnThisLedgerYet', "Web pages are not set up on this ledger yet"));
+    const g = await pagesList(); if (!g) throw new Say(Sx('SayWebPagesAreNotSetUpOnThisLedgerYet', "Web pages are not set up on this {ledger} yet"));
     const want = [body.page, ...(Array.isArray(body.refs) ? body.refs.slice(0, REFS_AT_ONCE) : [])].filter(x => x && canonical(x.url));
     if (!want.length) throw new Say(Sx('SayThatIsNotTheAddressOfAPage', "That is not the address of a page"));
     const out = [];
@@ -262,7 +265,7 @@ module.exports = function browserExt(d) {
       if (sub === 'vault' && post) {
         if (body.check) return json(res, 200, await check(x, body.check));
         const one = body.add && !Array.isArray(body.add) ? [body.add] : body.add;
-        if (Array.isArray(one) && one.length > 1) throw new Say(Sx('SayAddOneCredentialAtATimeFromABrowser', "Add one credential at a time from a browser"));
+        if (Array.isArray(one) && one.length > 1) throw new Say(Sx('SayAddOneCredentialAtATimeFromABrowser', "Add one {credential} at a time from a browser"));
         const ask = body.reveal ? { reveal: body.reveal } : one ? { add: one } : body.edit ? { edit: body.edit, ...Object.fromEntries(['title', 'url', 'username', 'password', 'notes'].filter(f => typeof body[f] === 'string').map(f => [f, body[f]])) } : null;
         if (!ask) return json(res, 400, { ok: false, error: Sx('SayNothingWasAsked', "Nothing was asked") });
         const r = await vault.act(site, x, ask);
@@ -284,7 +287,7 @@ module.exports = function browserExt(d) {
     const own = await says(), [app] = await q(`SELECT name FROM mench.users WHERE id = $1`, [Number(await born.idOf(q, 'ChromeExtension').catch(() => 0)) || 0]);
     const manifest = JSON.parse(fs.readFileSync(path.join(FOLDER, 'manifest.json'), 'utf8'));
     if (app && app.name) manifest.name = String(app.name).slice(0, 75);
-    manifest.description = Sx('SayYourMenchPasswordsWhereYouSignInAnyPageSnapp6onp', "Your Mench passwords where you sign in, any page snapped to see what Mench holds of it, any page or selection saved to your context").slice(0, 132);      // (as long as Chrome takes)
+    manifest.description = Sx('SayYourMenchPasswordsWhereYouSignInAnyPageSnapp6onp', "Your Mench passwords where you sign in, any page snapped to see what Mench holds of it, any page or selection saved to your {context}").slice(0, 132);      // (as long as Chrome takes)
     manifest.commands.snap.description = Sx('SaySnapThisPageToMench0dzk', "Snap this page to Mench");
     const given = { 'defaults.json': { server: origin }, 'words.json': own, 'manifest.json': manifest }, key = JSON.stringify([origin, own, manifest]);
     if (!zips.has(key)) {

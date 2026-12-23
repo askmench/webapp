@@ -55,7 +55,7 @@ function world(over = {}) {
     },
     keys: async () => ({ root: Buffer.alloc(32, 1) }), limits: [43513], room: () => ({ total: 4, idle: 3, waiting: 0, most: 8 }),
     sealedLeft: async () => 0, keyKept: () => 'setting', privates: async () => ({ id: 3600001, fields: 41 }),
-    words: () => ({ want: 1087, held: 1087, lists: 47 }), icons: async () => ({ want: 57, missing: [] }), names: async () => ({ want: 240, missing: [] }), types: async () => ({ want: 30, missing: [], loose: [] }),
+    words: () => ({ want: 1087, held: 1087, lists: 47 }), icons: async () => ({ want: 57, missing: [] }), names: async () => ({ want: 240, missing: [], terms: 90, bare: [] }), types: async () => ({ want: 30, missing: [], loose: [] }),
     menu: async () => [{ says: {} }, { says: { follow: true } }, { says: { profile: true } }, { says: { button: true } }, { says: { button: true, visitor: true } }],
     importer: async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [], looked: t - 60000, every: 300000 }),
     skills: () => ({ at: Date.now(), of: 47, held: 47, missing: [], troubles: [] }), lacking: () => [], pagesHeld: async () => ({ want: 32, missing: [] }), site: async () => ({ id: 1, handle: 'MENCH', name: 'Mench', host: 'mench.com' }),
@@ -130,7 +130,8 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     await fails({ room: () => ({ total: 8, idle: 0, waiting: 3, most: 8 }) }, 'TestDatabaseRoom', /3 pages are waiting for a connection: all 8 are taken/);
     await fails({ words: () => ({ want: 1087, held: 1080, lists: 47 }) }, 'TestWordsHeld', /7 of the 1087 texts/);
     await fails({ icons: async () => ({ want: 57, missing: ['IconLock'] }) }, 'TestIconsHeld', /1 icon has no source on the ledger: @IconLock/);
-    await fails({ names: async () => ({ want: 240, missing: ['AIApps', 'Follow'] }) }, 'TestNamesHeld', /2 names the pages borrow have no source.*@AIApps, @Follow/);
+    await fails({ names: async () => ({ want: 240, missing: ['AIApps', 'Follow'], terms: 90, bare: [] }) }, 'TestNamesHeld', /2 names the pages borrow have no source.*@AIApps, @Follow/);
+    await fails({ names: async () => ({ want: 240, missing: [], terms: 90, bare: ['Workspaces'] }) }, 'TestNamesHeld', /renaming changes nothing: @Workspaces/);
     await fails({ types: async () => ({ want: 30, missing: ['pin (34513)'], loose: [] }) }, 'TestTypesHeld', /pin \(34513\)/);
     await fails({ types: async () => ({ want: 30, missing: [], loose: ['@MergedInto', 'type 7666577'] }) }, 'TestTypesHeld', /@MergedInto, type 7666577/);
     await fails({ menu: async () => [] }, 'TestMenuHeld', /holds no @LeftMenu/);

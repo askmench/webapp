@@ -246,7 +246,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   async function load(st, name) {
     if (st.loaded.has(name)) return;
     const spec = SECTIONS[name], E = await engine.ids(), t0 = Date.now();
-    if (!E.ready) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
+    if (!E.ready) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
     if (!st.last) st.last = N((await q(`SELECT coalesce(max(id), 0) AS id FROM mench.chains`))[0].id);
     const kindIds = spec.kinds.map(k => N(E.kind.get(k))).filter(Boolean);
     const ids = kindIds.length && st.keepers.length ? (await q(`SELECT DISTINCT l.user_out AS id FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.num IS NOT NULL AND l.user_out IS NOT NULL AND ${LIVE('l')}`,
@@ -647,7 +647,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // Which of what these connections brought in this member may switch: { any: something is, only: throws unless all of these are }
   async function sets(me, r) {
     const conns = theirs(r.conns, await spaces.of(me)), keepers = new Set(conns.flatMap(c => [N(c.id), ...(c.kin || []).map(N)]));
-    return { any: conns.length > 0, only: list => { if (!conns.length || !list.every(o => [...o.keepers].some(k => keepers.has(N(k))))) throw new Refuse(Sx('SayOnlyWhoeverMadeTheConnectionAndWhoeverRunsAS8t89', "Only whoever made the connection, and whoever runs a space it is shared with, changes this")); } };
+    return { any: conns.length > 0, only: list => { if (!conns.length || !list.every(o => [...o.keepers].some(k => keepers.has(N(k))))) throw new Refuse(Sx('SayOnlyWhoeverMadeTheConnectionAndWhoeverRunsAS8t89', "Only whoever made the {connection}, and whoever runs {a space} it is shared with, changes this")); } };
   }
   // What a member's connections brought in, read ahead of their first click: nothing is waited for, and nothing is said
   async function warm(me, wait = 0) { const { st } = await begin(me); if (st) { const read = ensure(st, FIRST, wait).catch(() => false); if (wait) await read; } return !!st; }
@@ -679,13 +679,13 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // each one it is not on for yet; off voids every link that turned it on, and only once it is confirmed.
   async function setGenie(site, me, body) {
     const { r, st } = await begin(me);
-    if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no listings yet: connect a PMS first"));
-    if (!(await ensure(st, ['listings'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
+    if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no {listings} yet: connect a PMS first"));
+    if (!(await ensure(st, ['listings'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const id = await genieId();
-    if (!id) throw new Say(Sx('SayGenieIsNotOnThisLedgerYet', "Genie is not on this ledger yet"));
+    if (!id) throw new Say(Sx('SayGenieIsNotOnThisLedgerYet', "Genie is not on this {ledger} yet"));
     const want = new Set((Array.isArray(body.listings) ? body.listings : []).slice(0, 5000).map(h => low(String(h).replace(/^@/, ''))));
     const picked = [...st.objs.values()].filter(o => o.kind === 'Listings' && want.has(low(o.handle)));
-    if (!picked.length) throw new Say(Sx('SayNoneOfThoseIsAListingYouRead', "None of those is a listing you read"));
+    if (!picked.length) throw new Say(Sx('SayNoneOfThoseIsAListingYouRead', "None of those is {a listing} you read"));
     (await sets(me, r)).only(picked);
     const on = body.on === true || body.on === 'true';
     if (!on && body.confirmed !== true) throw new Say(Sx('SayTurningGenieOffIsConfirmedInASecondStep4ghh', "Turning Genie off is confirmed in a second step"));
@@ -750,17 +750,17 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // link from @GenieUserActivated to each one it is not on for yet, off voids every link that turned it on, once confirmed.
   async function setPeopleGenie(site, me, body) {
     const { r, st } = await begin(me);
-    if (!st) throw new Say(Sx('SayYourConnectionsBroughtInNobodyYetConnectAPMS79os', "Your connections brought in nobody yet: connect a PMS first"));
+    if (!st) throw new Say(Sx('SayYourConnectionsBroughtInNobodyYetConnectAPMS79os', "Your {connections} brought in nobody yet: connect a PMS first"));
     if (!(await ensure(st, ['people', 'listings', 'bookings'], 60000))) throw new Say(Sx('SayThePeopleAreStillBeingReadTryAgainInAMoment7ymu', "The people are still being read. Try again in a moment"));
     const id = await userGenieId();
-    if (!id) throw new Say(Sx('SayGenieIsNotOnThisLedgerYet', "Genie is not on this ledger yet"));
+    if (!id) throw new Say(Sx('SayGenieIsNotOnThisLedgerYet', "Genie is not on this {ledger} yet"));
     const on = body.on === true || body.on === 'true', now = await peopleOn(st);
     if (!on && body.confirmed !== true) throw new Say(Sx('SayTurningGenieOffForPeopleIsConfirmedInASecond2oio', "Turning Genie off for people is confirmed in a second step"));
     let picked;
     if (body.filter && typeof body.filter === 'object') picked = (await peopleFit(r, st, body.filter, now)).list.map(x => x.o);
     else { const want = new Set((Array.isArray(body.people) ? body.people : []).slice(0, 20000).map(h => low(String(h).replace(/^@/, '')))); picked = [...st.objs.values()].filter(o => PEOPLE.includes(o.kind) && want.has(low(o.handle))); }
     picked = picked.filter(o => ENROLLED.includes(o.kind));
-    if (!picked.length) throw new Say(Sx('SayNoneOfThoseIsAStaffMemberHomeOwnerOrVendorYo6ku0', "None of those is a staff member, home owner or vendor you read"));
+    if (!picked.length) throw new Say(Sx('SayNoneOfThoseIsAStaffMemberHomeOwnerOrVendorYo6ku0', "None of those is a staff {member}, home owner or vendor you read"));
     (await sets(me, r)).only(picked);
     const mine = on ? [] : (await q(`SELECT id FROM mench.links WHERE user_in = $1 AND creator = $2 AND type = $3 AND user_out = ANY($4::bigint[]) AND ${LIVE('mench.links')}`, [id, me.id, INCLUDE, picked.map(o => o.id)])).map(x => N(x.id));
     const rows = on ? picked.filter(o => !now.has(o.id)).map(o => ({ t: INCLUDE, a: id, b: o.id })) : [...new Set([...picked.flatMap(o => (now.get(o.id) || { links: [] }).links), ...mine])].map(d => ({ t: VOID, d }));
@@ -803,10 +803,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // One person: what they are, their bookings (every one, Genie or not), the tasks given to them, the listings they own
   async function person(me, handle) {
     const { r, st } = await begin(me);
-    if (!st) throw new Say(Sx('SayThatIsNotSomeoneYourConnectionsBroughtIn', "That is not someone your connections brought in"));
+    if (!st) throw new Say(Sx('SayThatIsNotSomeoneYourConnectionsBroughtIn', "That is not someone your {connections} brought in"));
     if (!(await ensure(st, ['people'], 60000))) return waiting(st);
     const want = low(String(handle || '').replace(/^@/, '')), o = [...st.objs.values()].find(x => PEOPLE.includes(x.kind) && low(x.handle) === want);
-    if (!o) throw new Say(Sx('SayThatIsNotSomeoneYourConnectionsBroughtIn', "That is not someone your connections brought in"));
+    if (!o) throw new Say(Sx('SayThatIsNotSomeoneYourConnectionsBroughtIn', "That is not someone your {connections} brought in"));
     const ready = await ensure(st, ['listings', 'bookings'], 20000);
     const fields = await opened(st, o);
     let stays = [], owns = [];
@@ -894,7 +894,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const all = await listings(me);
     if (all.loading || !all.listings) return all;
     const want = low(String(handle || '').replace(/^@/, '')), row = all.listings.find(x => low(x.h) === want);
-    if (!row) throw new Say(Sx('SayThatIsNotAListingYourConnectionsBroughtIn', "That is not a listing your connections brought in"));
+    if (!row) throw new Say(Sx('SayThatIsNotAListingYourConnectionsBroughtIn', "That is not {a listing} your {connections} brought in"));
     const { st } = await begin(me), o = [...st.objs.values()].find(x => x.kind === 'Listings' && low(x.handle) === want);
     return { ok: true, listing: row, fields: o ? await opened(st, o) : [], activated: o ? await activatedOn(st, await readerOf(me), o) : [], units: all.listings.filter(x => x.parent && low(x.parent.h) === want).map(x => ({ h: x.h, t: x.t, active: x.active, listed: x.listed })) };
   }
@@ -919,10 +919,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   }
   async function reservation(me, handle) {
     const { st } = await begin(me);
-    if (!st) throw new Say(Sx('SayThatIsNotABookingYourConnectionsBroughtIn', "That is not a booking your connections brought in"));
+    if (!st) throw new Say(Sx('SayThatIsNotABookingYourConnectionsBroughtIn', "That is not a booking your {connections} brought in"));
     if (!(await ensure(st, ['listings', 'bookings'], 60000))) return waiting(st);
     const want = low(String(handle || '').replace(/^@/, '')), o = [...st.objs.values()].find(x => x.kind === 'Reservations' && low(x.handle) === want);
-    if (!o) throw new Say(Sx('SayThatIsNotABookingYourConnectionsBroughtIn', "That is not a booking your connections brought in"));
+    if (!o) throw new Say(Sx('SayThatIsNotABookingYourConnectionsBroughtIn', "That is not a booking your {connections} brought in"));
     const guest = o.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests');
     return { ok: true, booking: bookingRow(st, o), fields: await opened(st, o), about: [o.id, guest ? guest.id : 0].filter(Boolean) };      // (about: whose conversations the server looks for, then leaves out)
   }
@@ -1066,7 +1066,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     // one rating, with everything read of it: where it stands among all of them, what it is tied to, why, and what to do
     if (query.rating) {
       const want = low(String(query.rating).replace(/^#/, '')), i = rows.findIndex(x => low(x.tag) === want);
-      if (i < 0) throw new Say(Sx('SayThatIsNotARatingOfAListingGenieIsOnFor1j8y', "That is not a rating of a listing Genie is on for"));
+      if (i < 0) throw new Say(Sx('SayThatIsNotARatingOfAListingGenieIsOnFor1j8y', "That is not a rating of {a listing} Genie is on for"));
       return { ok: true, tied, window: size, rating: ratingOut(st, rows[i], K, { rank: i + 1, counts: i < size, conns, propOf, full: true }) };
     }
     if (tab === 'ratings') {
@@ -1629,14 +1629,14 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // only: changed at the PMS, then synchronized.
   async function setLicense(site, me, body = {}) {
     const { st } = await begin(me);
-    if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no listings yet: connect a PMS first"));
-    if (!(await ensure(st, ['listings'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
+    if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no {listings} yet: connect a PMS first"));
+    if (!(await ensure(st, ['listings'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const { props } = propertiesOf(st, await genieOf(st)), o = props.find(x => low(x.handle) === low(String(body.listing || '').replace(/^@/, '')));
-    if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not a listing Genie is on for that you read"));
+    if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not {a listing} Genie is on for that you read"));
     const c = (await licSources(me, [o])).of.get(o.id);
-    if (!c) throw new Say(Sx('SayNoneOfYourConnectionsReadsThisListingsLicens65z9', "None of your connections reads this listing's license"));
-    if (!c.can) throw new Say(c.perm === 'none' ? Sx('SayDoesNotReadLicensesGiveItReadInItsSettingsFi1qdt', "{} does not read licenses: give it Read in its settings first", '@' + c.handle) : c.writes ? Sx('SayOnlyReadsLicensesGiveItReadAndWriteInItsSett7xle', "{} only reads licenses: give it Read and write in its settings to change one here", '@' + c.handle)
-      : Sx('SayDoesNotTakeAChangeOfALicenseFromMenchChangeI6u1g', "{} does not take a change of a license from Mench: change it in {}, then Synchronize", c.pms, c.pms));
+    if (!c) throw new Say(Sx('SayNoneOfYourConnectionsReadsThisListingsLicens65z9', "None of your {connections} reads this {listing}'s {license}"));
+    if (!c.can) throw new Say(c.perm === 'none' ? Sx('SayDoesNotReadLicensesGiveItReadInItsSettingsFi1qdt', "{} does not read {licenses}: give it {Read} in its settings first", '@' + c.handle) : c.writes ? Sx('SayOnlyReadsLicensesGiveItReadAndWriteInItsSett7xle', "{} only reads {licenses}: give it {Read and write} in its settings to change one here", '@' + c.handle)
+      : Sx('SayDoesNotTakeAChangeOfALicenseFromMenchChangeI6u1g', "{} does not take a change of {a license} from Mench: change it in {}, then Synchronize", c.pms, c.pms));
     const set = {}; for (const [k, v] of Object.entries(body.set && typeof body.set === 'object' ? body.set : {}).slice(0, 12)) if (LIC_PMS.includes(k)) set[k] = String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
     const changed = await licensing.change(site, me, o.id, set);
     log('[licenses] member ' + me.id + ' changed the license of listing ' + o.id + ' through @' + c.handle + ': ' + changed + ' chains, waiting to be sent');
@@ -1644,7 +1644,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   }
   // Synchronize: every listing's license read again now from its PMS, through each of the member's connections that reads them
   async function syncLicenses(site, me) {
-    if (!licensing) throw new Say(Sx('SayLicensesCannotBeSynchronizedOnThisServer', "Licenses cannot be synchronized on this server"));
+    if (!licensing) throw new Say(Sx('SayLicensesCannotBeSynchronizedOnThisServer', "{Licenses} cannot be synchronized on this server"));
     return { ok: true, ...(await licensing.sync(site, me)) };
   }
   // The resets asked for, made into tasks by themselves: every cell that counts and needs a reset, with no task open for it,
@@ -1661,20 +1661,20 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   }
   async function setChannels(site, me, body = {}) {
     const { r, st } = await begin(me);
-    if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no listings yet: connect a PMS first"));
-    if (!(await ensure(st, ['listings'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
+    if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no {listings} yet: connect a PMS first"));
+    if (!(await ensure(st, ['listings'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const K = await chanIds();
-    if (!K.off || !K.na || !K.yes) throw new Say(Sx('SayChannelsCannotBeSetOnThisLedgerYet', "Channels cannot be set on this ledger yet"));
+    if (!K.off || !K.na || !K.yes) throw new Say(Sx('SayChannelsCannotBeSetOnThisLedgerYet', "{Channels} cannot be set on this {ledger} yet"));
     const { props, units } = propertiesOf(st, await genieOf(st)), plan = await planOf(st, r, me, props, units), may = await sets(me, r);
     const rows = [], mineOf = async (a, c, types) => (await q(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND creator = $3 AND type = ANY($4::bigint[]) AND ${LIVE('mench.links')}`, [a, c, me.id, types])).map(x => N(x.id));
     let said = {};
     if (body.do === 'activate') {
-      const cid = N(body.channel); if (!plan.name.has(cid)) throw new Say(Sx('SayThatIsNotAChannel', "That is not a channel"));
+      const cid = N(body.channel); if (!plan.name.has(cid)) throw new Say(Sx('SayThatIsNotAChannel', "That is not {a channel}"));
       may.only(props);      // a channel is counted, or not, for every property at once
       const want = body.on === true || body.on === 'true';
       if (want) { for (const d of new Set([...(plan.off.get(cid) || []), ...(await mineOf(plan.space, cid, [K.off]))])) rows.push({ t: VOID, d }); }
       else {
-        if (body.confirmed !== true) throw new Say(Sx('SayTurningAChannelOffIsConfirmedInASecondStep', "Turning a channel off is confirmed in a second step"));
+        if (body.confirmed !== true) throw new Say(Sx('SayTurningAChannelOffIsConfirmedInASecondStep', "Turning {a channel} off is confirmed in a second step"));
         if (!plan.off.has(cid)) rows.push({ t: K.off, a: plan.space, b: cid });
       }
       said = { channel: plan.name.get(cid), on: want };
@@ -1687,8 +1687,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       const byHandle = new Map(props.map(p => [low(p.handle), p])), seen = new Set(), todo = [];
       for (const x of list) {
         const o = byHandle.get(low(String((x && x.listing) || '').replace(/^@/, ''))), cid = N(x && x.channel);
-        if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not a listing Genie is on for that you read"));
-        if (!plan.name.has(cid)) throw new Say(Sx('SayThatIsNotAChannel', "That is not a channel"));
+        if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not {a listing} Genie is on for that you read"));
+        if (!plan.name.has(cid)) throw new Say(Sx('SayThatIsNotAChannel', "That is not {a channel}"));
         const key = o.id + '|' + cid; if (seen.has(key)) continue; seen.add(key);
         const had = plan.set.get(key), now = had ? (had.kind === 'na' ? 'na' : 'counts') : 'auto';
         if (now !== to) todo.push({ o, cid, had });
@@ -1704,8 +1704,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     // A page address given by hand: where the PMS gives none, so the live rating can be read. An empty one takes it back.
     else if (body.do === 'page') {
       const o = props.find(p => low(p.handle) === low(String(body.listing || '').replace(/^@/, ''))), cid = N(body.channel), url = String(body.url || '').trim();
-      if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not a listing Genie is on for that you read"));
-      if (!plan.name.has(cid)) throw new Say(Sx('SayThatIsNotAChannel', "That is not a channel"));
+      if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not {a listing} Genie is on for that you read"));
+      if (!plan.name.has(cid)) throw new Say(Sx('SayThatIsNotAChannel', "That is not {a channel}"));
       if (url && (!/^https:\/\/[^\s/]+\.[^\s/]+\S*$/.test(url) || url.length > 600)) throw new Say(Sx('SayAPageAddressStartsWithHttpsAndIsOneLine2hz5', "A page address starts with https:// and is one line"));
       may.only([o]);
       const holder = channelsOf(o, units.get(o.id) || []).get(plan.name.get(cid)) || o, key = holder.id + '|' + cid, had = plan.seen.page.get(key);
@@ -1714,7 +1714,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       if (url) rows.push({ t: K.page, a: holder.id, b: cid, v: url });
       said = { page: url || null };
     }
-    else throw new Say(Sx('SaySayWhatToDoActivateCellsOrTasks1kwv', "Say what to do: activate, cells or tasks"));
+    else throw new Say(Sx('SaySayWhatToDoActivateCellsOrTasks1kwv', "Say what to do: activate, cells or {tasks}"));
     if (!rows.length) return { ok: true, changed: 0, ...said };
     await together(pool, async run => {
       for (const part of slices(rows, 300)) await run(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d, p_value => x.v) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint, v text) ORDER BY i) x`,
@@ -1729,10 +1729,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   const inert = t => String(t || '').replace(/[\r\n]+/g, ' ').replace(/([@#])/g, '$1⁠').trim().slice(0, 120);      // a name from a PMS names nobody and makes no post
   async function chanTasksMake(site, me, plan, props, units, body) {
     const K = plan.K;
-    if (!tasks || !newSpace || !K.task || !K.spaces || !K.todo) throw new Say(Sx('SayTasksAreNotSetUpForChannelsOnThisLedgerYet8uj1', "Tasks are not set up for Channels on this ledger yet"));
+    if (!tasks || !newSpace || !K.task || !K.spaces || !K.todo) throw new Say(Sx('SayTasksAreNotSetUpForChannelsOnThisLedgerYet8uj1', "{Tasks} are not set up for {Channels} on this {ledger} yet"));
     const list = Array.isArray(body.cells) ? body.cells : [];
-    if (!list.length) throw new Say(Sx('SayPickTheCellsToMakeTasksOfFirst', "Pick the cells to make tasks of first"));
-    if (list.length > MOST_TASKS) throw new Say(Sx('SayThatIsMoreTasksThanOneGoMakesAtMost505i', "That is more tasks than one go makes: {} at most", MOST_TASKS));
+    if (!list.length) throw new Say(Sx('SayPickTheCellsToMakeTasksOfFirst', "Pick the cells to make {tasks} of first"));
+    if (list.length > MOST_TASKS) throw new Say(Sx('SayThatIsMoreTasksThanOneGoMakesAtMost505i', "That is more {tasks} than one go makes: {} at most", MOST_TASKS));
     const byHandle = new Map(props.map(p => [low(p.handle), p])), opened = await chanTasks(me, K, props.map(o => o.id), [...plan.name.keys()]), todo = [], seen = new Set();
     let had = 0, fine = 0;
     for (const x of list) {
@@ -1755,7 +1755,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       let want = 'ChannelTasks';
       if (await taken(want)) want = ('ChannelTasks' + String(who.handle).replace(/[^A-Za-z0-9]/g, '')).slice(0, 55);
       if (await taken(want)) want = '';
-      const made = await newSpace(site, me, { name: Sx('SayChannels', "Channels"), handle: want, cover: 'far fa-tower-broadcast', bio: Sx('SayTasksFromTheChannelsAppEachAListingThatNeeds4rab', "Tasks from the Channels app: each a listing that needs attention on a channel, given to whoever made it.") });
+      const made = await newSpace(site, me, { name: Sx('SayChannels', "{Channels}"), handle: want, cover: 'far fa-tower-broadcast', bio: Sx('SayTasksFromTheChannelsAppEachAListingThatNeeds4rab', "{Tasks} from the {Channels} {app}: each {a listing} that needs attention on {a channel}, given to whoever made it.") });
       ws = made.handle;
       const [u] = await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [ws]);
       if (u) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, INCLUDE, K.spaces, N(u.id)]);
@@ -1766,9 +1766,9 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       const place = inert(titleOf(t.o) || t.o.handle), chan = inert(t.name), n = t.need;
       const title = n.kind === 'reset' ? Sx('SayNeedsAResetOn5b43', "{} needs a reset on {}", place, chan) : n.kind === 'missing' ? Sx('SayIsNotOn1m1c', "{} is not on {}", place, chan) : n.kind === 'off' ? Sx('SayIsNotLiveOn78tc', "{} is not live on {}", place, chan) : Sx('SayNeedsAttentionOn1i1g', "{} needs attention on {}", place, chan);
       const why = [n.why === 'inactive' ? Sx('SayItIsInactiveInThePMS7za0', "It is inactive in the PMS.") : n.why === 'unlisted' ? Sx('SayItIsUnlistedInThePMS6jgp', "It is unlisted in the PMS.") : '',
-        n.kind === 'reset' ? Sx('SayItsLiveRatingOnIsBelowResetTheListingThereSo8s3v', "Its live rating on {} is {}%, below {}%: reset the listing there, so its rating starts fresh.", chan, n.reset, RESET_BELOW) : '',
-        n.why === 'nopage' ? Sx('SayItHasNoPageAddressOnSoItsLiveRatingCannotBeR5hwk', "It has no page address on {}, so its live rating cannot be read: add the address in Channels.", chan) : n.why === 'gone' ? Sx('SayItsPageOnWasNotThereWhenItWasLastOpened90n9', "Its page on {} was not there when it was last opened ({}).", chan, inert(n.gone || '')) : '', n.pms ? Sx('SayThePMSSays4f81', "The PMS says {}.", inert(n.pms)) : '',
-        n.kind === 'missing' ? Sx('SayConnectItToOrSetTheCellToNotApplicableInChan85md', "Connect it to {}, or set the cell to not applicable in Channels if it does not qualify.", chan) : ''].filter(Boolean).join(' ');
+        n.kind === 'reset' ? Sx('SayItsLiveRatingOnIsBelowResetTheListingThereSo8s3v', "Its live rating on {} is {}%, below {}%: reset the {listing} there, so its rating starts fresh.", chan, n.reset, RESET_BELOW) : '',
+        n.why === 'nopage' ? Sx('SayItHasNoPageAddressOnSoItsLiveRatingCannotBeR5hwk', "It has no page address on {}, so its live rating cannot be read: add the address in {Channels}.", chan) : n.why === 'gone' ? Sx('SayItsPageOnWasNotThereWhenItWasLastOpened90n9', "Its page on {} was not there when it was last opened ({}).", chan, inert(n.gone || '')) : '', n.pms ? Sx('SayThePMSSays4f81', "The PMS says {}.", inert(n.pms)) : '',
+        n.kind === 'missing' ? Sx('SayConnectItToOrSetTheCellToNotApplicableInChan85md', "Connect it to {}, or set the cell to not applicable in {Channels} if it does not qualify.", chan) : ''].filter(Boolean).join(' ');
       const text = [title, ...(why ? ['', why] : []), '', '@' + t.o.handle, '@' + (handles.get(t.cid) || t.cid), '@' + (handles.get(K.task) || 'ChannelTask'), '_@' + who.handle].join('\n');
       await tasks.create(site, me, { text, private: true, space: ws, importing: !!me.admin });
       made++;

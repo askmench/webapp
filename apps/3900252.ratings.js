@@ -80,7 +80,7 @@ const keyOf = born => String(born || '').toLowerCase().replace(/^pattern(?=.)/, 
    with no words needs no AI: a 10 says nothing to do, and one below 10 is mapped to "No reason given" with the one task
    there is, to ask the guest. */
 const MOST = { batch: 8, reasons: 4, tasks: 3, title: 90, what: 320, why: 120, words: 1500 };
-const ASK_TITLE = () => Sx('SayAskTheGuestWhatKeptThisStayFromA100g29', "Ask the guest what kept this stay from a 10"), ASK_WHAT = rating => Sx('SayTheyRatedTheStayOutOf10AndWroteNothingAboutW1uc5', "They rated the stay {} out of 10 and wrote nothing about why. Message them through the booking site, thank them, and ask what one thing would have made it a 10. Note the answer on this rating so it can be mapped.", rating);
+const ASK_TITLE = () => Sx('SayAskTheGuestWhatKeptThisStayFromA100g29', "Ask the {guest} what kept this stay from a 10"), ASK_WHAT = rating => Sx('SayTheyRatedTheStayOutOf10AndWroteNothingAboutW1uc5', "They rated the stay {} out of 10 and wrote nothing about why. Message them through the booking site, thank them, and ask what one thing would have made it a 10. Note the answer on this rating so it can be mapped.", rating);
 const needsAI = row => !!String(row.words || '').trim();
 // what a rating with no words comes to, with no AI asked: null when there is nothing to do (a 10)
 const silent = row => row.value >= 10 ? { reasons: [], tasks: [] } : { reasons: [{ pattern: NO_REASON, feel: -1, why: Sx('SayRatedOutOf10WithNoWords7q7s', "Rated {} out of 10 with no words", row.value) }], tasks: [{ pattern: NO_REASON, title: ASK_TITLE(), what: ASK_WHAT(row.value) }] };

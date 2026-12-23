@@ -1,14 +1,14 @@
   // What each limiting mark asks of a reader, in words, for the reference it stands before. A post's author always reads it.
   function limitSay(mark, ref) {
     const you = !!ME && ref.toLowerCase() === '@' + ME.handle.toLowerCase(), who = you ? 'you (' + ref + ')' : ref;
-    const say = { ';@': Tx('SayLockedToOnlyAndAnyonePlacedUnderCanReadThisN7qv0', "Locked to {}: only {}, and anyone placed under {}, can read this note, with its author.", who, (you ? 'you' : ref), (you ? 'you' : ref)),
-      ':@': Tx('SayLockedOnlyPeoplePlacedUnderEverySourceThisNo57zu', "Locked: only people placed under every source this note names with :@, {} among them, can read it, with its author.", ref),
-      ',@': Tx('SayLockedAgainstNobodyPlacedUnderCanReadThisNot61td', "Locked against {}: nobody placed under {} can read this note.", who, ref),
-      '.@': Tx('SayLockedNobodyPlacedUnderAllTheSourcesThisNote05nb', "Locked: nobody placed under all the sources this note names with .@, {} among them, can read it.", ref),
-      ';#': Tx('SayLockedToReadersOfOnlyPeopleWhoHaveViewedOrAn8l3n', "Locked to readers of {}: only people who have viewed {}, or another note named with ;#, can read this note, with its author.", ref, ref),
-      ':#': Tx('SayLockedOnlyPeopleWhoHaveViewedEveryNoteNamedW2w6n', "Locked: only people who have viewed every note named with :#, {} among them, can read this note, with its author.", ref),
-      ',#': Tx('SayLockedAgainstReadersOfNobodyWhoHasViewedCanR8ps3', "Locked against readers of {}: nobody who has viewed {} can read this note.", ref, ref),
-      '.#': Tx('SayLockedNobodyWhoHasViewedAllTheNotesNamedWith9zqz', "Locked: nobody who has viewed all the notes named with .#, {} among them, can read this note.", ref) };
+    const say = { ';@': Tx('SayLockedToOnlyAndAnyonePlacedUnderCanReadThisN7qv0', "Locked to {}: only {}, and anyone placed under {}, can read this {note}, with its author.", who, (you ? 'you' : ref), (you ? 'you' : ref)),
+      ':@': Tx('SayLockedOnlyPeoplePlacedUnderEverySourceThisNo57zu', "Locked: only people placed under every {source} this {note} names with :@, {} among them, can read it, with its author.", ref),
+      ',@': Tx('SayLockedAgainstNobodyPlacedUnderCanReadThisNot61td', "Locked against {}: nobody placed under {} can read this {note}.", who, ref),
+      '.@': Tx('SayLockedNobodyPlacedUnderAllTheSourcesThisNote05nb', "Locked: nobody placed under all the {sources} this {note} names with .@, {} among them, can read it.", ref),
+      ';#': Tx('SayLockedToReadersOfOnlyPeopleWhoHaveViewedOrAn8l3n', "Locked to readers of {}: only people who have viewed {}, or another {note} named with ;#, can read this {note}, with its author.", ref, ref),
+      ':#': Tx('SayLockedOnlyPeopleWhoHaveViewedEveryNoteNamedW2w6n', "Locked: only people who have viewed every {note} named with :#, {} among them, can read this {note}, with its author.", ref),
+      ',#': Tx('SayLockedAgainstReadersOfNobodyWhoHasViewedCanR8ps3', "Locked against readers of {}: nobody who has viewed {} can read this {note}.", ref, ref),
+      '.#': Tx('SayLockedNobodyWhoHasViewedAllTheNotesNamedWith9zqz', "Locked: nobody who has viewed all the {notes} named with .#, {} among them, can read this {note}.", ref) };
     return say[mark] || '';
   }
   // A lock beside a restriction: hovering says what it asks, and a press (on a phone) shows it in a bubble beside it
@@ -129,7 +129,7 @@
   // there is nothing to open, and the press goes to it
   function embedBlock(e, line, E) {
     const tag = String(e.hashtag).toLowerCase(), key = embKey(E.at, tag);
-    if (e.closed) return '<p class="embl lock">' + icon('lock') + ' ' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some members only.", esc(e.hashtag)) + '</p>';
+    if (e.closed) return '<p class="embl lock">' + icon('lock') + ' ' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some {members} only.", esc(e.hashtag)) + '</p>';
     if (e.time) embKeep(tag, e);
     const got = embGot.get(tag), full = e.time ? e : got && got.c.title === e.title ? got.c : null, open = embStands(key, E.how === 'open') && !!full, who = (full || e).author, bare = full ? !String(full.text || '').trim() && !(full.files || []).length : !!e.bare;
     const head = (bare ? '<span class="embt" aria-hidden="true"></span>' : embTurn(e.hashtag, !open)) + '<p class="embl"><span class="embn">' + (open && full.title ? titleOf(full) : esc((full || e).title || '#' + e.hashtag)) + '</span>'
@@ -251,7 +251,7 @@
     const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget', aiaskedby: 'AIAskedBy', aiquiethours: 'AIQuietHours' };
     const who = x => '<b>' + esc(x.name) + '</b>', why = x => esc(RULE[x.why] ? W(RULE[x.why]) : menuSay('AIAnswerTroubles', x.why === 'againloop' ? 'again' : ['credit', 'busy', 'key', 'empty', 'gone', 'batch', 'restart', 'again'].includes(x.why) ? x.why : 'error'));
     return '<div class="aist" aria-live="polite">' + a.coming.map(x => '<p class="aion"><span class="pagespin" aria-hidden="true"></span><span>' + Hx('SayIsAnswering5qcj', "{} is answering…", who(x)) + '</span></p>').join('')
-      + a.lost.map(x => '<p class="ailost">' + icon('triangle-exclamation') + '<span>' + (RULE[x.why] ? Hx('SayWasNotAsked3vou', "{} was not asked: {}.", who(x), why(x)) : Hx('SayDidNotAnswer1x4t', "{} did not answer: {}.", who(x), why(x))) + (x.why === 'gone' ? ' <button type="button" class="btn small line" data-aiopen="' + esc(x.handle) + '">' + Hx('SayChooseAnotherModel', "Choose another model") + '</button>' : '') + '</span></p>').join('')
+      + a.lost.map(x => '<p class="ailost">' + icon('triangle-exclamation') + '<span>' + (RULE[x.why] ? Hx('SayWasNotAsked3vou', "{} was not asked: {}.", who(x), why(x)) : Hx('SayDidNotAnswer1x4t', "{} did not answer: {}.", who(x), why(x))) + (x.why === 'gone' ? ' <button type="button" class="btn small line" data-aiopen="' + esc(x.handle) + '">' + Hx('SayChooseAnotherModel', "Choose another {model}") + '</button>' : '') + '</span></p>').join('')
       + (a.lost.some(x => x.again) ? '<p><button type="button" class="btn small line" data-aiagain="' + esc(p.hashtag) + '">' + Hx('SayAskAgain', "Ask again") + '</button></p>' : '') + '</div>';
   }
   document.addEventListener('click', async e => {
@@ -332,16 +332,16 @@
     e.preventDefault();
     const p = transFor && transFor.hashtag === b.dataset.packcopy ? transFor : null; if (!p || !p.pack) return;
     const todo = p.pack.items.filter(x => !x.own && !x.copy), have = p.pack.items.length - todo.length;
-    if (!(await sure(Tx('SayCopyThisPack4s3v', "Copy this pack?"), Tx('SayCopy', "Copy"), (todo.length ? Tx('SayWrittenAsYoursEachJoinedToItsOriginal6sqr', "Written as yours, each joined to its original: {}.", packKinds(todo)) : Tx('SayEveryNoteInItIsYoursAlreadyOnlyThePackItself4ah6', "Every note in it is yours already: only the pack itself is written.")) + (have && todo.length ? ' ' + Tx('SayYouHaveAlready03x5', "{} you have already.", n(have)) : '')))) return;
+    if (!(await sure(Tx('SayCopyThisPack4s3v', "Copy this pack?"), Tx('SayCopy', "Copy"), (todo.length ? Tx('SayWrittenAsYoursEachJoinedToItsOriginal6sqr', "Written as yours, each joined to its original: {}.", packKinds(todo)) : Tx('SayEveryNoteInItIsYoursAlreadyOnlyThePackItself4ah6', "Every {note} in it is yours already: only the pack itself is written.")) + (have && todo.length ? ' ' + Tx('SayYouHaveAlready03x5', "{} you have already.", n(have)) : '')))) return;
     b.disabled = true;
     const r = await post('/api/packs/copy', { post: p.hashtag }).catch(() => null);
     b.disabled = false;
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
-    go('/' + r.hashtag); toast(Tx('SayCopiedNotesWrittenAsYours1pr1', "Copied: {} notes written as yours", n(r.wrote)), '/' + r.hashtag, '#' + r.hashtag);
+    go('/' + r.hashtag); toast(Tx('SayCopiedNotesWrittenAsYours1pr1', "Copied: {} {notes} written as yours", n(r.wrote)), '/' + r.hashtag, '#' + r.hashtag);
   });
   // A workflow (ai.js): under its post, how many steps it has, and for its writer what its latest run came to
   const flowBar = p => !p.flow ? '' : '<div class="trn pkb">' + pic('AIWorkflow', 'diagram-next') + '<span>' + esc(W('AIWorkflow')) + ': ' + (p.flow.steps === 1 ? Hx('Say1Step0div', "1 step") : Hx('SaySteps4j5b', "{} steps", n(p.flow.steps))) + '</span>'
-    + (p.flow.runs && p.flow.runs.length ? '<span class="flr">' + Hx('SayLastRun7jzt', "Last run ({}): {}", ago(p.flow.runs[0].at), esc(p.flow.runs[0].says)) + '</span>' : p.flow.mine ? '<span class="dim">' + Hx('SayReplyToItToRunItOnYourReply8i8t', "Reply to it to run it on your reply.") + '</span>' : '') + '</div>';
+    + (p.flow.runs && p.flow.runs.length ? '<span class="flr">' + Hx('SayLastRun7jzt', "Last run ({}): {}", ago(p.flow.runs[0].at), esc(p.flow.runs[0].says)) + '</span>' : p.flow.mine ? '<span class="dim">' + Hx('SayReplyToItToRunItOnYourReply8i8t', "Reply to it to run it on your {reply}.") + '</span>' : '') + '</div>';
   // A ranking (rank.js on the server): the things a post asked several AI apps to rank, the place each answer gave each
   // thing, and each thing's average place, best first. Every cell is the value of a line on the ledger: an answer's own
   // "@thing 2". A reply that gives places in such lines is a column like any model's.
@@ -353,7 +353,7 @@
       mean: '<td class="rkm">' + (t.mean === null ? '' : esc(t.mean) + '<span class="rkb" aria-hidden="true"><i style="width:' + Math.max(4, Math.round((n - Number(t.mean) + 1) / n * 100)) + '%"></i></span>') + '</td>' })
       + R.columns.map((c, i) => { const v = t.ranks[i]; return '<td class="' + (v === 1 ? 'one' : '') + (c.here ? ' here' : '') + '">' + (v === null || v === undefined ? '' : Number(v)) + '</td>'; }).join('') + '</tr>';
     return '<div class="card rkc"><h2>' + pic('AIRanking', 'list') + ' ' + esc(W('AIRanking')) + '</h2>'
-      + (R.of ? '<p class="dim rkn">' + Hx('SayThisNoteIsPartOfTheRankingAskedFor1oua', "This note is part of the ranking {} asked for.", '<a class="tag" href="/' + esc(R.of) + '">' + esc(R.of) + '</a>') + '</p>' : '')
+      + (R.of ? '<p class="dim rkn">' + Hx('SayThisNoteIsPartOfTheRankingAskedFor1oua', "This {note} is part of the ranking {} asked for.", '<a class="tag" href="/' + esc(R.of) + '">' + esc(R.of) + '</a>') + '</p>' : '')
       + '<div class="utw"><table class="utab rkt"><thead><tr>' + menuHeads('RankingColumns') + R.columns.map(head).join('') + '</tr></thead><tbody>' + R.things.map(row).join('') + '</tbody></table></div>'
       + '<p class="dim rkn">' + (R.columns.length ? Hx('SayEachNumberIsThePlaceOneAnswerGaveOneThingAnd0420', "Each number is the place one answer gave one thing, and the average of them sets the order.") : Hx('SayTheThingsAreListedEachOrderIsAddedAsItsAnswe3ytk', "The things are listed. Each order is added as its answer arrives."))
       + ' ' + Hx('SayListedByIn45fu', "Listed by {} in {}.", esc(R.list.name), '<a class="tag" href="/' + esc(R.list.hashtag) + '">' + esc(R.list.hashtag) + '</a>')
@@ -367,7 +367,7 @@
     d.innerHTML = '<form novalidate><p class="q">' + Hx('SayTranslate647l', "Translate #{}", esc(p.hashtag)) + '</p>'
       + '<label class="trf"><span>' + Hx('SayInto', "Into") + '</span><select name="to">' + p.tongues.filter(x => x.handle !== own).map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === first ? ' selected' : '') + '>' + esc(x.name) + (have.has(x.handle) ? ' ' + Hx('SayAlreadyTranslated0xd6', "(already translated)") : '') + '</option>').join('') + '</select></label>'
       + (p.translators.length > 1 ? '<label class="trf"><span>' + Hx('SayWith', "With") + '</span><select name="app">' + p.translators.map(a => '<option value="' + esc(a.handle) + '">' + esc(a.name) + '</option>').join('') + '</select></label>' : '<input type="hidden" name="app" value="' + esc(p.translators[0].handle) + '">')
-      + '<p class="dim">' + Hx('SayMadeWithYourOwnAndPublishedAsAReplyThatEvery0omm', "Made with your own {}, and published as a reply that everyone can read. A language it is already in opens that translation, at no cost.", (p.translators.length > 1 ? Hx('SayKeyForTheAppYouChoose1prw', "key for the app you choose") : Hx('SayKey68ds', "{} key", (esc(p.translators[0].name))))) + '</p>'
+      + '<p class="dim">' + Hx('SayMadeWithYourOwnAndPublishedAsAReplyThatEvery0omm', "Made with your own {}, and published as {a reply} that everyone can read. A language it is already in opens that translation, at no cost.", (p.translators.length > 1 ? Hx('SayKeyForTheAppYouChoose1prw', "key for the {app} you choose") : Hx('SayKey68ds', "{} key", (esc(p.translators[0].name))))) + '</p>'
       + '<p class="dim" data-msg aria-live="polite"></p><div class="row"><button type="button" class="btn line" data-no>' + Hx('SayCancel', "Cancel") + '</button><button class="btn">' + Hx('SayTranslate', "Translate") + '</button></div></form>';
     const end = () => { d.close(); d.remove(); };
     d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-no]')) end(); });
@@ -458,7 +458,7 @@
       if (!ME) return go(loginFor());
       if (does === 'quote') return composer({ text: '\n#' + tag, atStart: true });
       const was = b.getAttribute('aria-pressed') === 'true';
-      if (was && !(await sure(Tx('SayUndoYourRepostOf0gty', "Undo your repost of #{}?", tag), Tx('SayUndoRepost', "Undo repost"), Tx('SayItLeavesTheFollowingOfThePeopleWhoFollowYouY6cde', "It leaves the Following of the people who follow you. You can repost it again at any time.")))) return;
+      if (was && !(await sure(Tx('SayUndoYourRepostOf0gty', "Undo your repost of #{}?", tag), Tx('SayUndoRepost', "Undo repost"), Tx('SayItLeavesTheFollowingOfThePeopleWhoFollowYouY6cde', "It leaves the {Following} of the people who follow you. You can repost it again at any time.")))) return;
       const r = await post('/api/act', { verb: 'repost', post: tag, on: !was }).catch(() => null);
       if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
       b.setAttribute('aria-pressed', String(r.on));
@@ -510,14 +510,14 @@
     e.preventDefault(); e.stopPropagation();
     if (!ME) return go(loginFor());
     const tag = (f || u).dataset.fewer || (f || u).dataset.unfewer;
-    if (u && !(await sure(Tx('SayShowNotesLikeAgain2g10', "Show notes like #{} again?", tag), Tx('SayShowAgain', "Show again"), Tx('SayItCanComeBackIntoYourForYouAndItsAuthorCount5uni', "It can come back into your For You, and its author counts as before.")))) return;
+    if (u && !(await sure(Tx('SayShowNotesLikeAgain2g10', "Show {notes} like #{} again?", tag), Tx('SayShowAgain', "Show again"), Tx('SayItCanComeBackIntoYourForYouAndItsAuthorCount5uni', "It can come back into your {For You}, and its author counts as before.")))) return;
     const r = await post('/api/act', { verb: 'fewer', post: tag, on: !!f }).catch(() => null);
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    if (f) { const art = f.closest('article.post'); if (art) art.outerHTML = '<div class="fewer" role="status">' + pic('ShowFewer', 'eye-slash') + '<span>' + Hx('SayFewerNotesLikeThisFromNowOn98ep', "Fewer notes like this from now on.") + '</span><button type="button" class="linkish" data-unfewer="' + esc(tag) + '">' + Hx('SayUndo', "Undo") + '</button></div>'; }
+    if (f) { const art = f.closest('article.post'); if (art) art.outerHTML = '<div class="fewer" role="status">' + pic('ShowFewer', 'eye-slash') + '<span>' + Hx('SayFewerNotesLikeThisFromNowOn98ep', "Fewer {notes} like this from now on.") + '</span><button type="button" class="linkish" data-unfewer="' + esc(tag) + '">' + Hx('SayUndo', "Undo") + '</button></div>'; }
     else { const n = u.closest('.fewer'); if (n) n.innerHTML = '<span>' + Hx('SayItCanShowAgain9wzn', "It can show again.") + '</span>'; }
   }, true);
   const checkMark = ok => '<span class="fck' + (ok ? ' on' : '') + '" aria-label="' + (ok ? Hx('SayDone', "Done") : Hx('SayNotDoneYet', "Not done yet")) + '">' + icon(ok ? 'circle-check' : 'circle') + '</span>';
-  const tagFollowBtn = (tag, on, count) => '<button type="button" class="btn small tagf' + (on ? ' line' : '') + '" data-act="followPost" data-post="' + esc(tag) + '" aria-pressed="' + !!on + '" title="' + esc(count + (count === 1 ? ' ' + Tx('SayFollows3db3', "follows") : ' ' + Tx('SayFollow0ioo', "follow")) + ' ' + Tx('SayNotesThatReferenceItComeIntoYourFollowing8gvr', "#{}. Notes that reference it come into your Following", tag)) + '">'
+  const tagFollowBtn = (tag, on, count) => '<button type="button" class="btn small tagf' + (on ? ' line' : '') + '" data-act="followPost" data-post="' + esc(tag) + '" aria-pressed="' + !!on + '" title="' + esc(count + (count === 1 ? ' ' + Tx('SayFollows3db3', "follows") : ' ' + Tx('SayFollow0ioo', "follow")) + ' ' + Tx('SayNotesThatReferenceItComeIntoYourFollowing8gvr', "#{}. {Notes} that reference it come into your {Following}", tag)) + '">'
     + (on ? icon('check') : '') + esc(W('Follow')) + (count ? ' <b data-n="followPost">' + num(count) + '</b>' : '') + '</button>';
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-act]');
@@ -527,7 +527,7 @@
     if (b.disabled) return;
     const verb = b.dataset.act, was = b.getAttribute('aria-pressed') === 'true';
     if (was && UNDO[verb] && b.dataset.user && !(await sure(UNDO[verb] + ' @' + b.dataset.user + '?', UNDO[verb], Tx('SayYouCanFollowAgainAtAnyTime32yg', "You can follow again at any time.")))) return;
-    if (was && verb === 'followPost' && !(await sure(Tx('SayUnfollow7t40', "Unfollow #{}?", b.dataset.post), Tx('SayUnfollow', "Unfollow"), Tx('SayTheNotesThatReferenceItLeaveYourFollowingYou4yq2', "The notes that reference it leave your Following. You can follow it again at any time.")))) return;
+    if (was && verb === 'followPost' && !(await sure(Tx('SayUnfollow7t40', "Unfollow #{}?", b.dataset.post), Tx('SayUnfollow', "Unfollow"), Tx('SayTheNotesThatReferenceItLeaveYourFollowingYou4yq2', "The {notes} that reference it leave your {Following}. You can follow it again at any time.")))) return;
     b.disabled = true;
     try {
       const r = await post('/api/act', { verb, post: b.dataset.post, user: b.dataset.user, on: !was });
@@ -540,7 +540,7 @@
   // The count of views. For an administrator, and for the post's author, it opens the list of every view with its type,
   // which is the entry the ledger's post menu calls @Views; a count of none has no list to open.
   const seesViews = p => !!ME && (ME.admin || ME.id === p.author.id);
-  const viewsOf = (p, keep) => seesViews(p) && p.counts.views > 0 ? '<a class="stat"' + (keep ? ' data-keep' : '') + ' href="/' + esc(p.hashtag) + '?links=' + encodeURIComponent(H('Views')) + '#links" title="' + Hx('SaySeeEveryViewOfThisNote', "See every view of this note") + '" aria-label="' + Hx('SayViewsSeeEveryViewOfThisNote3ce5', "{} views. See every view of this note", num(p.counts.views)) + '">' + icon('chart-bar') + ' ' + num(p.counts.views) + '</a>'
+  const viewsOf = (p, keep) => seesViews(p) && p.counts.views > 0 ? '<a class="stat"' + (keep ? ' data-keep' : '') + ' href="/' + esc(p.hashtag) + '?links=' + encodeURIComponent(H('Views')) + '#links" title="' + Hx('SaySeeEveryViewOfThisNote', "See every view of this {note}") + '" aria-label="' + Hx('SayViewsSeeEveryViewOfThisNote3ce5', "{} views. See every view of this {note}", num(p.counts.views)) + '">' + icon('chart-bar') + ' ' + num(p.counts.views) + '</a>'
     : '<span>' + icon('chart-bar') + ' ' + num(p.counts.views) + '</span>';
   const empty = (title, line) => '<div class="empty"><b>' + esc(title) + '</b>' + esc(line) + '</div>';
   const head = (title, back, extra = '') => '<div class="head"><h1>' + (back ? '<a href="/" data-back aria-label="' + Hx('SayBack', "Back") + '">' + icon('arrow-left') + '</a>' : '') + '<span>' + esc(title) + '</span>' + extra + '</h1></div>';

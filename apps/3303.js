@@ -201,7 +201,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
     if (!want) throw new PmsError(Sx('SaySayWhichRepositoryByItsOwnerAndItsName3z9h', "Say which repository: by its owner and its name"), { kind: 'asked' });
     const hits = all.filter(r => r.full_name.toLowerCase() === want.toLowerCase()), named = hits.length ? hits : all.filter(r => r.full_name.split('/')[1].toLowerCase() === want.toLowerCase());
     if (named.length > 1) throw new PmsError(Sx('SayRepositoriesAreCalledSayWhichByItsOwnerAndIt6ptr', "{} repositories are called {}: say which by its owner and its name", named.length, want.slice(0, 80)), { kind: 'asked' });
-    if (!named.length) throw new PmsError(Sx('SayThisConnectionReachesNoRepositoryCalled8df9', "This connection reaches no repository called {}", want.slice(0, 80)), { kind: 'missing' });
+    if (!named.length) throw new PmsError(Sx('SayThisConnectionReachesNoRepositoryCalled8df9', "This {connection} reaches no repository called {}", want.slice(0, 80)), { kind: 'missing' });
     const r = named[0];
     if (writes && (r.archived || r.disabled)) throw new PmsError(Sx('SayIsArchivedNothingCanBeChangedInIt5xfu', "{} is archived: nothing can be changed in it", r.full_name), { kind: 'asked' });
     if (writes && r.permissions && r.permissions.push === false) throw new PmsError(Sx('SayThisSignInMayReadAndNotWriteToIt8qzt', "This sign-in may read {} and not write to it", r.full_name), { kind: 'refused' });
@@ -236,7 +236,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
         if (f.now === null) throw new PmsError(Sx('SayThereIsNoToChangeANewFileIsGivenWholeAsItsCo7a9a', "There is no {} to change: a new file is given whole, as its content", path), { kind: 'asked' });
         if (typeof c.replace !== 'string') throw new PmsError(Sx('SaySayWhatTakesThePlaceOfThePassageFoundIn3z3r', "Say what takes the place of the passage found in {}", path), { kind: 'asked' });
         const n = c.find ? times(f.now, c.find) : 0;
-        if (n !== 1) throw new PmsError(n ? Sx('SayThePassageToChangeIsFoundTimesInGiveMoreOfWh4r3v', "The passage to change is found {} times in {}: give more of what surrounds it, so that it is found once", n, path) : Sx('SayThePassageToChangeIsNotFoundInAsItStandsRead5kzn', "The passage to change is not found in {} as it stands. Read the file again and give the passage exactly, to the letter and the space", path), { kind: 'asked' });
+        if (n !== 1) throw new PmsError(n ? Sx('SayThePassageToChangeIsFoundTimesInGiveMoreOfWh4r3v', "The passage to change is found {} times in {}: give more of what surrounds it, so that it is found once", n, path) : Sx('SayThePassageToChangeIsNotFoundInAsItStandsRead5kzn', "The passage to change is not found in {} as it stands. Read the file again and give the passage exactly, to the letter and the {space}", path), { kind: 'asked' });
         f.now = f.now.replace(c.find, () => c.replace); continue;
       }
       if (typeof c.content === 'string') { if (c.content.length > MOST.made) throw new PmsError(Sx('SayWouldBeTooLargeToWriteFromHere4r0c', "{} would be too large to write from here", path), { kind: 'asked' }); f.now = c.content; continue; }

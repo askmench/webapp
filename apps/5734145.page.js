@@ -74,9 +74,9 @@
     const moved = sent.filter(s => !s.stays), one = moved.length === 1 ? moved[0] : null, last = moved[moved.length - 1];
     spacesSave(() => ({ do: 'move', steps: sent.map(s => ({ space: s.w.handle, ...(s.stays ? {} : { under: s.to ? s.to.handle : '' }), before: s.before ? s.before.handle : '' })) }), r => {
       if (back) return toast(Tx('SayPutBack', "Put back"));
-      const said = !moved.length ? Tx('SayOrderSaved', "Order saved") : one ? (one.to ? Tx('SayIsUnder1xqf', "{} is under {}", one.w.name, one.to.name) : Tx('SayIsAtTheTop0bz6', "{} is at the top", one.w.name)) : last.to ? Tx('SaySpacesAreUnder61kn', "{} spaces are under {}", n(moved.length), last.to.name) : Tx('SaySpacesAreAtTheTop3158', "{} spaces are at the top", n(moved.length));
+      const said = !moved.length ? Tx('SayOrderSaved', "Order saved") : one ? (one.to ? Tx('SayIsUnder1xqf', "{} is under {}", one.w.name, one.to.name) : Tx('SayIsAtTheTop0bz6', "{} is at the top", one.w.name)) : last.to ? Tx('SaySpacesAreUnder61kn', "{} {spaces} are under {}", n(moved.length), last.to.name) : Tx('SaySpacesAreAtTheTop3158', "{} {spaces} are at the top", n(moved.length));
       const who = [r.gained && (r.gained === 1 ? Tx('Say1MorePersonHasAccess0t9i', "1 more person has access") : Tx('SayMorePeopleHaveAccess539i', "{} more people have access", n(r.gained))), r.lost && (r.lost === 1 ? Tx('Say1PersonNoLongerHasAccess1lf4', "1 person no longer has access") : Tx('SayPeopleNoLongerHaveAccess4qye', "{} people no longer have access", n(r.lost)))].filter(Boolean);
-      if (moved.every(s => r.now.list.some(w => w.id === s.w.id))) spacesTold([said, ...who].join('. ')); else { ws.undo = []; toast([said, ...who].join('. ')); } }, [one ? Tx('SayMoveToTheTop2m3a', "Move {} to the top?", one.w.name) : Tx('SayMoveTheseSpacesToTheTop4f7a', "Move these spaces to the top?"), Tx('SayMove', "Move")]);
+      if (moved.every(s => r.now.list.some(w => w.id === s.w.id))) spacesTold([said, ...who].join('. ')); else { ws.undo = []; toast([said, ...who].join('. ')); } }, [one ? Tx('SayMoveToTheTop2m3a', "Move {} to the top?", one.w.name) : Tx('SayMoveTheseSpacesToTheTop4f7a', "Move these {spaces} to the top?"), Tx('SayMove', "Move")]);
   }
   const spacesKeep = way => { ws.undo.push(way); if (ws.undo.length > 50) ws.undo.shift(); };
   function spacesUndo() { const way = ws.undo.pop(); if (way) way(); }
@@ -95,16 +95,16 @@
       for (const x of spacesList()) if (x.under === was) x.under = w.id;
       for (const k of ['open', 'add', 'last']) if (ws[k] === was) ws[k] = w.id; if (ws.sel.delete(was)) ws.sel.add(w.id); if (ws.boxes.has(was)) { ws.boxes.set(w.id, ws.boxes.get(was)); ws.boxes.delete(was); }
       if (li) li.dataset.wsid = w.id; spacesDraw();
-      if (source) toast(Tx('SayIsASpace4cbd', "{} is a space", w.name)); else spacesTold(Tx('SaySpaceMade', "Space made")); }, [Tx('SayMakeASpace31cp', "Make {} a space?", name), Tx('SayMakeItASpace', "Make it a space")]);
+      if (source) toast(Tx('SayIsASpace4cbd', "{} is {a space}", w.name)); else spacesTold(Tx('SaySpaceMade', "{Space} made")); }, [Tx('SayMakeASpace31cp', "Make {} {a space}?", name), Tx('SayMakeItASpace', "Make it {a space}")]);
   }
   // Put away, or brought back
   function spacesShelve(w, on, back) {
     w = spacesBy(w.id); if (!w) return; w.archived = on; if (!back) spacesKeep(() => spacesShelve(w, !on, true)); ws.lit = new Set([w.id]); spacesDraw();
-    spacesSave(() => ({ do: on ? 'archive' : 'unarchive', space: w.handle }), () => back ? toast(Tx('SayPutBack', "Put back")) : spacesTold(on ? Tx('SayArchived', "Archived") : Tx('SayBackInYourSpaces', "Back in your spaces")));
+    spacesSave(() => ({ do: on ? 'archive' : 'unarchive', space: w.handle }), () => back ? toast(Tx('SayPutBack', "Put back")) : spacesTold(on ? Tx('SayArchived', "Archived") : Tx('SayBackInYourSpaces', "Back in your {spaces}")));
   }
   // Taken off the lists of the ledger, the spaces under it going up to where it stood. Asked first, but where one just made, with nobody else and nothing in it, is undone
   async function spacesDrop(w, undone) {
-    if (!undone && !(await sure(Tx('SayDelete9whx', "Delete {}?", w.name), Tx('SayDelete', "Delete"), Tx('SayTheSpaceIsTakenOffTheLedgersListsItsMembersA2p7m', "The space is taken off the ledger's lists, its members are let go, and the spaces under it go up to where it stood. Its tasks stay, without it. The ledger keeps the record.")))) return;
+    if (!undone && !(await sure(Tx('SayDelete9whx', "Delete {}?", w.name), Tx('SayDelete', "Delete"), Tx('SayTheSpaceIsTakenOffTheLedgersListsItsMembersA2p7m', "The {space} is taken off the {ledger}'s lists, its {members} are let go, and the {spaces} under it go up to where it stood. Its {tasks} stay, without it. The {ledger} keeps the record.")))) return;
     w = spacesBy(w.id); if (!w) return; const up = spacesBy(w.under); for (const k of spacesList().filter(x => x.under === w.id)) spacesPut(k, up, w);
     wsSeen.list = spacesList().filter(x => x !== w); spacesCount(); if (!undone) ws.undo = []; spacesDraw();
     spacesSave(() => ({ do: 'delete', space: w.handle, confirmed: true }), () => toast(undone ? Tx('SayPutBack', "Put back") : Tx('SayDeleted', "Deleted")));
@@ -133,7 +133,7 @@
 
   /* ---------- the box: it finds a space, adds one, makes a source one, and asks to join ---------- */
   const wsBox = { items: [], at: 0, found: [], for: '', timer: 0, adding: false };      // adding: one was added since the caret came to it, so a list of names goes in one after the other
-  const spacesBox = to => { const say = to ? Tx('SayNewSpaceUnder7iie', "New space under {}", to.name) : Tx('SayFindASpaceOrAddOne13o8', "Find a space, or add one");
+  const spacesBox = to => { const say = to ? Tx('SayNewSpaceUnder7iie', "New {space} under {}", to.name) : Tx('SayFindASpaceOrAddOne13o8', "Find {a space}, or add one");
     return '<div class="wsbox"><span class="wsic">' + icon(to ? 'plus' : 'search') + '</span><input type="text" data-wsq maxlength="60" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '">'
       + (to ? '<button type="button" class="pmsib" data-wsaddx aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button>' : '') + '<ul class="sug" role="listbox" hidden></ul></div>'; };
   const spacesBoxOf = el => el.closest('.wsaddr') ? spacesBy(ws.add) : null;      // the space its box adds to; none for the one over the list
@@ -146,14 +146,14 @@
       .map(w => ({ k: to ? 'put' : 'go', w, name: w.name, cover: w.cover, about: to ? (way(w) ? Tx('SayMoveItHereFrom58qq', "Move it here from {}", way(w)) : Tx('SayMoveItHere', "Move it here")) : way(w) || '@' + w.handle }));
     const found = wsBox.for === say ? wsBox.found : [], mine = h => spacesList().some(w => w.handle.toLowerCase() === h.toLowerCase());
     if (ref) { const h = say.slice(1), known = found.some(u => u.handle.toLowerCase() === h.toLowerCase());
-      return [...near, ...found.filter(u => !mine(u.handle)).map(u => ({ k: 'adopt', ...u, about: '@' + u.handle + ' · ' + Tx('SayMakeItASpace', "Make it a space") })), ...(/^[A-Za-z0-9]{1,55}$/.test(h) && !known && !mine(h) ? [{ k: 'adopt', handle: h, name: '@' + h, cover: '', about: Tx('SayMakeItASpace', "Make it a space") }] : [])]; }
-    const fresh = say.length > 1 ? [{ k: 'new', name: say, about: to ? '' : Tx('SayANewSpace', "A new space") }] : [], ask = to ? [] : found.filter(t => !mine(t.handle)).map(t => ({ k: t.asked ? 'asked' : 'join', ...t, about: t.asked ? Tx('SayAskedToJoin', "Asked to join") : '@' + t.handle + ' · ' + Tx('SayAskToJoin', "Ask to join") }));
+      return [...near, ...found.filter(u => !mine(u.handle)).map(u => ({ k: 'adopt', ...u, about: '@' + u.handle + ' · ' + Tx('SayMakeItASpace', "Make it {a space}") })), ...(/^[A-Za-z0-9]{1,55}$/.test(h) && !known && !mine(h) ? [{ k: 'adopt', handle: h, name: '@' + h, cover: '', about: Tx('SayMakeItASpace', "Make it {a space}") }] : [])]; }
+    const fresh = say.length > 1 ? [{ k: 'new', name: say, about: to ? '' : Tx('SayANewSpace', "A new {space}") }] : [], ask = to ? [] : found.filter(t => !mine(t.handle)).map(t => ({ k: t.asked ? 'asked' : 'join', ...t, about: t.asked ? Tx('SayAskedToJoin', "Asked to join") : '@' + t.handle + ' · ' + Tx('SayAskToJoin', "Ask to join") }));
     return to || wsBox.adding ? [...fresh, ...near, ...ask] : [...near.filter(o => begins(o.w)), ...fresh, ...near.filter(o => !begins(o.w)), ...ask];
   }
   function spacesSug(input) {
     const box = input.closest('.wsbox'), ul = box.querySelector('.sug'), typed = input.value.trim(), to = spacesBoxOf(input), who = spaceOfBox(input), items = wsBox.items = who ? spaceOffers(typed, who) : spacesOffers(typed, to); if (wsBox.at >= items.length) wsBox.at = 0;
     ul.innerHTML = items.length ? items.map((o, i) => '<li role="option" data-wsopt="' + i + '" aria-selected="' + (i === wsBox.at) + '"' + (o.k === 'asked' ? ' aria-disabled="true"' : '') + '><span class="wsic">' + (o.k === 'new' ? icon('plus') : coverIcon(o.cover, who ? 'user' : 'building')) + '</span><div><b>' + esc(o.k === 'new' ? Tx('SayAdd8fz4', "Add {}", o.name) : o.name) + '</b>' + (o.about ? '<span>' + esc(o.about) + '</span>' : '') + '</div></li>').join('')
-      : typed || who ? '' : '<li class="tip">' + (to ? Hx('SayTypeANameOrToTurnASourceIntoASpace9ued', "Type a name, or @ to turn a source into a space.") : Hx('SayTypeANameToFindASpaceOrAddOneOrToTurnASource4i41', "Type a name to find a space or add one, or @ to turn a source into a space.")) + '</li>';
+      : typed || who ? '' : '<li class="tip">' + (to ? Hx('SayTypeANameOrToTurnASourceIntoASpace9ued', "Type a name, or @ to turn {a source} into {a space}.") : Hx('SayTypeANameToFindASpaceOrAddOneOrToTurnASource4i41', "Type a name to find {a space} or add one, or @ to turn {a source} into {a space}.")) + '</li>';
     ul.hidden = !ul.innerHTML; input.setAttribute('aria-expanded', String(!ul.hidden)); const on = ul.querySelector('[aria-selected="true"]'); if (on) on.scrollIntoView({ block: 'nearest' });
   }
   const spacesSugShut = box => { const ul = box && box.querySelector('.sug'); if (ul) { ul.hidden = true; ul.innerHTML = ''; box.querySelector('input').setAttribute('aria-expanded', 'false'); } };
@@ -191,16 +191,16 @@
   const spacesAway = w => !!w.archived || spacesAbove(w).some(x => x.archived);
   /* At the end of a line, two numbers, each under its picture at the head of the list: the people, and the spaces under it.
      Resting on one says what it counts */
-  const spacesPeople = w => { const all = w.members === 1 ? Tx('Say1Member437x', "1 member") : Tx('SayMembers2ptg', "{} members", n(w.members)), own = w.direct === undefined ? w.members : w.direct;
-    return (own < w.members ? Tx('SayInItOnlyInSpacesUnderIt8xz8', "{}: {} in it, {} only in spaces under it", all, n(own), n(w.members - own)) : all) + (w.staff ? '. ' + Tx('SayStaffOfItsConnections1ycz', "{} staff of its connections", n(w.staff)) : ''); };
+  const spacesPeople = w => { const all = w.members === 1 ? Tx('Say1Member437x', "1 {member}") : Tx('SayMembers2ptg', "{} {members}", n(w.members)), own = w.direct === undefined ? w.members : w.direct;
+    return (own < w.members ? Tx('SayInItOnlyInSpacesUnderIt8xz8', "{}: {} in it, {} only in {spaces} under it", all, n(own), n(w.members - own)) : all) + (w.staff ? '. ' + Tx('SayStaffOfItsConnections1ycz', "{} staff of its {connections}", n(w.staff)) : ''); };
   const spacesNums = w => { const put = spacesAway(w), under = spacesWith(w).slice(1).filter(x => put || !spacesAway(x)), k = under.length, near = under.filter(x => x.under === w.id).length;
     const cell = (num, say) => '<span class="wsnum" title="' + esc(say) + '">' + (num ? n(num) : '') + (num ? '<span class="vh"> ' + esc(say) + '</span>' : '') + '</span>';
-    return cell(w.members, spacesPeople(w)) + cell(k, !k ? Tx('SayNoSpaceUnderIt', "No space under it") : k === near ? (k === 1 ? Tx('Say1SpaceUnderIt55vc', "1 space under it") : Tx('SaySpacesUnderIt5kq5', "{} spaces under it", n(k))) : Tx('SaySpacesUnderItOfThemRightUnderIt5r7j', "{} spaces under it, {} of them right under it", n(k), n(near))); };
+    return cell(w.members, spacesPeople(w)) + cell(k, !k ? Tx('SayNoSpaceUnderIt', "No {space} under it") : k === near ? (k === 1 ? Tx('Say1SpaceUnderIt55vc', "1 {space} under it") : Tx('SaySpacesUnderIt5kq5', "{} {spaces} under it", n(k))) : Tx('SaySpacesUnderItOfThemRightUnderIt5r7j', "{} {spaces} under it, {} of them right under it", n(k), n(near))); };
   // One line a space: its picture, which chooses it, its name, which opens it and says by its mark whether it is open, for who runs it
   // a plus, a pen and a menu (on a phone the menu alone, so that a name keeps its room), and at the end its two numbers
   const spacesGrip = w => !spacesAway(w) && (spacesMoves(w) || spacesSits(w, spacesBy(w.under))) ? '<button type="button" class="wsgrip" data-wsgrip aria-label="' + Hx('SayMoveDragItOrUseTheArrowKeys941v', "Move {}: drag it, or use the arrow keys", esc(w.name)) + '"></button>' : '<span class="wsgrip"></span>';
   function spacesTwist(w) { const shut = spacesShut().has(w.id), name = esc(w.name);
-    return w.kids ? '<button type="button" class="wstw" data-wsfold aria-expanded="' + !shut + '" aria-label="' + (shut ? Hx('SayShowTheSpacesUnder20fo', "Show the {} spaces under {}", n(w.kids), name) : Hx('SayHideTheSpacesUnder5myk', "Hide the spaces under {}", name)) + '">' + icon(shut ? 'chevron-right' : 'chevron-down') + '</button>' : '<span class="wstw"></span>'; }
+    return w.kids ? '<button type="button" class="wstw" data-wsfold aria-expanded="' + !shut + '" aria-label="' + (shut ? Hx('SayShowTheSpacesUnder20fo', "Show the {} {spaces} under {}", n(w.kids), name) : Hx('SayHideTheSpacesUnder5myk', "Hide the {spaces} under {}", name)) + '">' + icon(shut ? 'chevron-right' : 'chevron-down') + '</button>' : '<span class="wstw"></span>'; }
   function spacesLine(w) {
     const can = spacesCan(w), open = ws.open === w.id, asks = w.asking || 0, name = esc(w.name), glyph = coverIcon(w.cover, 'building'), sel = ws.sel.has(w.id);
     const but = (attr, ic, say, cls = '') => '<button type="button" class="pmsib ' + cls + '" ' + attr + ' title="' + say + '" aria-label="' + say + '">' + ic + '</button>', mark = (ic, say) => '<span class="wsglobe" title="' + say + '">' + icon(ic) + '</span>';
@@ -208,9 +208,9 @@
       + (can.move ? '<label class="wsic wstick" title="' + Hx('SayChoose4co8', "Choose {}", name) + '"><input type="checkbox" data-wstick' + (sel ? ' checked' : '') + ' aria-label="' + Hx('SayChoose4co8', "Choose {}", name) + '">' + glyph + '</label>' : '<span class="wsic">' + glyph + '</span>')
       + (w.shut || w.saving ? '<span class="wst"><b>' + name + '</b></span>' : '<button type="button" class="wst" data-wsopen aria-expanded="' + open + '" title="' + (open ? Hx('SayCloseItsPeopleAndSettings', "Close its people and settings") : Hx('SayOpenItsPeopleAndSettings', "Open its people and settings")) + '"><b>' + name + '</b><i class="wscar" aria-hidden="true">' + icon('chevron-down') + '</i><small class="dim wsh">@' + esc(w.handle) + '</small></button>')
       + (w.everywhere ? mark('globe', Hx('SayThisOneStandsForTheWholePlatform', "This one stands for the whole platform")) : '')
-      + (w.closed ? mark('lock', w.shut ? Hx('SayClosedToTheSpacesAboveItAndSoToYou512z', "Closed to the spaces above it, and so to you") : Hx('SayClosedToTheSpacesAboveIt', "Closed to the spaces above it")) : '')
+      + (w.closed ? mark('lock', w.shut ? Hx('SayClosedToTheSpacesAboveItAndSoToYou512z', "Closed to the {spaces} above it, and so to you") : Hx('SayClosedToTheSpacesAboveIt', "Closed to the {spaces} above it")) : '')
       + (asks ? '<span class="wsasks">' + (asks === 1 ? Hx('Say1AsksToJoin5xvo', "1 asks to join") : Hx('SayAskToJoin7lqy', "{} ask to join", n(asks))) + '</span>' : '')
-      + (w.saving ? '<span class="wsdos"></span>' : '<span class="wsdos">' + (can.add ? but('data-wsadd1', icon('plus'), Hx('SayAddASpaceUnder1w0s', "Add a space under {}", name), 'wsdo') : '') + (can.edit ? but('data-wsedit', icon('pen') || '✎', Hx('SayEdit9u9z', "Edit {}", name), 'wsdo') : '') + but('data-wsmenu aria-haspopup="menu"', icon('ellipsis') || '⋯', Hx('SayMoreFor5o70', "More for {}", name)) + '</span>') + spacesNums(w) + '</div>';
+      + (w.saving ? '<span class="wsdos"></span>' : '<span class="wsdos">' + (can.add ? but('data-wsadd1', icon('plus'), Hx('SayAddASpaceUnder1w0s', "Add {a space} under {}", name), 'wsdo') : '') + (can.edit ? but('data-wsedit', icon('pen') || '✎', Hx('SayEdit9u9z', "Edit {}", name), 'wsdo') : '') + but('data-wsmenu aria-haspopup="menu"', icon('ellipsis') || '⋯', Hx('SayMoreFor5o70', "More for {}", name)) + '</span>') + spacesNums(w) + '</div>';
   }
   /* The list as it now stands. A line is kept as long as its space is, and drawn again only where it says something else, so what is
      open or being typed under it stays, and so does the caret. Answers whether the list is on the page. Beside the tasks (.tstree)
@@ -233,8 +233,8 @@
     lay(lines, ul); ul.classList.toggle('wsany', ws.sel.size > 0);
     if (box) lay(ws.away ? away.map(w => draw(w, inAway(w), false)) : [], box);
     const say = (sel, html) => { const el = document.querySelector(sel); if (el && el.wsHtml !== html) { el.wsHtml = html; el.innerHTML = html; } }, kin = rows.filter(w => w.kids), some = kin.some(w => !spacesShut().has(w.id));
-    say('[data-wshead]', '<span>' + (rows.length === 1 ? Hx('Say1Space4p4n', "1 space") : Hx('SaySpaces41ne', "{} spaces", n(rows.length))) + '</span>' + (kin.length > 1 ? '<button type="button" class="linkbtn" data-wsfolds="' + (some ? 1 : '') + '">' + (some ? Hx('SayFoldAll', "Fold all") : Hx('SayUnfoldAll', "Unfold all")) + '</button>' : '') + '<span class="wsgrow"></span>'
-      + '<span class="wsnum" title="' + Hx('SayMembersWhoIsInASpaceOrInASpaceUnderItEachCou4qyi', "Members: who is in a space or in a space under it, each counted once") + '">' + icon('user') + '</span><span class="wsnum" title="' + Hx('SaySpacesHowManyStandUnderItAtEveryLevel4mey', "Spaces: how many stand under it, at every level") + '">' + pic('Workspaces', 'building') + '</span>');
+    say('[data-wshead]', '<span>' + (rows.length === 1 ? Hx('Say1Space4p4n', "1 {space}") : Hx('SaySpaces41ne', "{} {spaces}", n(rows.length))) + '</span>' + (kin.length > 1 ? '<button type="button" class="linkbtn" data-wsfolds="' + (some ? 1 : '') + '">' + (some ? Hx('SayFoldAll', "Fold all") : Hx('SayUnfoldAll', "Unfold all")) + '</button>' : '') + '<span class="wsgrow"></span>'
+      + '<span class="wsnum" title="' + Hx('SayMembersWhoIsInASpaceOrInASpaceUnderItEachCou4qyi', "{Members}: who is in {a space} or in {a space} under it, each counted once") + '">' + icon('user') + '</span><span class="wsnum" title="' + Hx('SaySpacesHowManyStandUnderItAtEveryLevel4mey', "{Spaces}: how many stand under it, at every level") + '">' + pic('Workspaces', 'building') + '</span>');
     say('[data-wsawayh]', tops.length ? '<button type="button" class="linkbtn" data-wsaways aria-expanded="' + ws.away + '">' + icon(ws.away ? 'chevron-down' : 'chevron-right') + ' ' + Hx('SayArchived4p37', "Archived ({})", n(tops.length)) + '</button>' : '');
     say('[data-wsfoot]', (wsSeen.asked || []).length ? '<p class="pad dim">' + Hx('SayWaitingToBeLetIn8k14', "Waiting to be let in: {}", wsSeen.asked.map(w => esc(w.name)).join(', ')) + '</p>' : '');
     spacesBar(); ws.lit = new Set();
@@ -255,7 +255,7 @@
     ready = () => { spacesDraw(); if (want) spacesShow(want); };
     const runs = spacesList().some(w => w.runs);
     return appHead('Workspaces') + '<div class="ws">' + spacesBox(null) + '<div class="wshead" data-wshead></div><ul class="wsl wstree"></ul><div class="wsawayh" data-wsawayh></div><ul class="wsl wsaways" data-wsaway></ul><div data-wsfoot></div>'
-      + '<p class="hint pad">' + (runs ? Hx('SayDragASpaceOntoAnotherToPutItUnderItOrBetween61qj', "Drag a space onto another to put it under it, or between two to sort them, up to {} levels deep. Press its picture to choose several. Whoever is in a space opens every space under it.", n(wsSeen.deepest || 5)) : Hx('SayWhoRunsASpaceMovesItRenamesItAndAddsSpacesUn0ru6', "Who runs a space moves it, renames it and adds spaces under it.")) + '</p><div class="tmass wsmass" data-wsmass hidden></div></div>';
+      + '<p class="hint pad">' + (runs ? Hx('SayDragASpaceOntoAnotherToPutItUnderItOrBetween61qj', "Drag {a space} onto another to put it under it, or between two to sort them, up to {} levels deep. Press its picture to choose several. Whoever is in {a space} opens every {space} under it.", n(wsSeen.deepest || 5)) : Hx('SayWhoRunsASpaceMovesItRenamesItAndAddsSpacesUn0ru6', "Who runs {a space} moves it, renames it and adds {spaces} under it.")) + '</p><div class="tmass wsmass" data-wsmass hidden></div></div>';
   };
   document.addEventListener('click', e => {
     if (!e.target.closest) return; const on = s => e.target.closest(s);
@@ -275,6 +275,6 @@
     const b = e.target.closest && e.target.closest('[data-wsmenu]'), w = b && spacesBy(b.closest('[data-wsid]').dataset.wsid); if (!w) return;
     e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === b) return taskMenuClose();
     const can = spacesCan(w), or = { add: 'plus', move: 'arrow-right' };
-    dotsMenu(b, menuChoices('TaskTeamMenu').filter(x => can[x.key]).map(x => [x.key, coverIcon(x.cover, or[x.key] || 'circle-info'), x.key === 'edit' ? menuFill(x.name, [W('workspace').toLowerCase()]) : x.name, x.key === 'delete'])); tk.menu.space = w;
+    dotsMenu(b, menuChoices('TaskTeamMenu').filter(x => can[x.key]).map(x => [x.key, coverIcon(x.cover, or[x.key] || 'circle-info'), x.key === 'edit' ? menuFill(x.name, [Tx('SaySpace5mps', "{space}")]) : x.name, x.key === 'delete'])); tk.menu.space = w;
   }, true);
   let wsSeen = null;

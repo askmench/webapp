@@ -52,7 +52,7 @@
     if (!a || !count) return;
     const removes = /^remove/.test(a.does), what = a.does === 'unlink' ? 'links' : sel.kind;
     dialog(a.name, coverIcon('', removes ? 'times' : 'check'),
-      '<p class="say">' + Hx('SayOn412i', "{} on {}.", esc(a.name), '<b>' + n(count) + ' ' + (count === 1 ? what.slice(0, -1) : what) + '</b>') + (removes ? ' ' + Hx('SayEachIsRemovedByTheSameRulesAsOneAtATimeTheLe1pjf', "Each is removed by the same rules as one at a time; the ledger keeps the record, and nothing here is taken back with a press.") : a.does === 'unlink' ? ' ' + Hx('SayEachLinkIsVoidedWhatItJoinedStays0n7i', "Each link is voided; what it joined stays.") : ' ' + Hx('SayEachIsChangedByTheSameRulesAsOneAtATime6223', "Each is changed by the same rules as one at a time.")) + '</p>'
+      '<p class="say">' + Hx('SayOn412i', "{} on {}.", esc(a.name), '<b>' + n(count) + ' ' + (count === 1 ? what.slice(0, -1) : what) + '</b>') + (removes ? ' ' + Hx('SayEachIsRemovedByTheSameRulesAsOneAtATimeTheLe1pjf', "Each is removed by the same rules as one at a time; the {ledger} keeps the record, and nothing here is taken back with a press.") : a.does === 'unlink' ? ' ' + Hx('SayEachLinkIsVoidedWhatItJoinedStays0n7i', "Each {link} is voided; what it joined stays.") : ' ' + Hx('SayEachIsChangedByTheSameRulesAsOneAtATime6223', "Each is changed by the same rules as one at a time.")) + '</p>'
       + a.ask.map(k => fl('bk_' + k, askOf(k)[0], '<input class="field" id="bk_' + k + '" name="' + k + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false">', esc(askOf(k)[1]))).join('')
       + (removes ? fl('bk_confirm', Tx('SayTypeToGoOn7ja6', "Type {} to go on", count), '<input class="field" id="bk_confirm" name="confirm" inputmode="numeric" autocomplete="off">') : '')
       + dlgEnd(a.name, removes || a.does === 'unlink'), { save: 'bulk', action: a.id, links: a.does === 'unlink' ? '1' : '' });
@@ -70,7 +70,7 @@
   }
   // Adding to the users above or under a profile (an administrator): "@handle" links a user that exists, a name makes a new one first.
   const adder = u => !u.adds || !ME || !ME.admin ? '' : '<form class="adder" data-adder data-of="' + u.adds.of + '" data-side="' + u.adds.side + '" novalidate>'
-    + '<input class="field" name="who" list="addsug" placeholder="' + esc(Tx('SayHandleAName56ey', "{}: @handle   {}: a name", W('LinkSource'), W('NewSource'))) + '" aria-label="' + esc(Tx('SayOr2fex', "{}, or {}", W('LinkSource'), W('NewSource'))) + '" maxlength="233" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="addsug"></datalist>'
+    + '<input class="field" name="who" list="addsug" placeholder="' + esc(Tx('SayHandleAName56ey', "{}: @{handle}   {}: a name", W('LinkSource'), W('NewSource'))) + '" aria-label="' + esc(Tx('SayOr2fex', "{}, or {}", W('LinkSource'), W('NewSource'))) + '" maxlength="233" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="addsug"></datalist>'
     + '<select class="field" name="type" aria-label="' + esc(W('chainusertype')) + '">' + u.adds.types.map(t => '<option value="' + t.id + '"' + (t.id === 4230 ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>'
     + '<input class="field" name="value" placeholder="' + esc(W('chainvalue')) + '" aria-label="' + esc(W('chainvalue')) + '" maxlength="4000" autocomplete="off">'
     + '<button class="btn" type="submit">' + pic('SourceAdd', 'plus') + esc(W('SourceAdd')) + '</button>'
@@ -90,7 +90,7 @@
     e.preventDefault();
     const d = new FormData(form), btn = form.querySelector('[type=submit]');
     if (btn.disabled) return;
-    if (!String(d.get('who') || '').trim()) return sayIn(form, Tx('SayTypeHandleForASourceThatExistsOrANameForANew86w3', "Type @handle for a source that exists, or a name for a new one"));
+    if (!String(d.get('who') || '').trim()) return sayIn(form, Tx('SayTypeHandleForASourceThatExistsOrANameForANew86w3', "Type @{handle} for {a source} that exists, or a name for a new one"));
     btn.disabled = true; sayIn(form, '');
     try {
       const r = await post('/api/manage/link', { of: form.dataset.of, side: form.dataset.side, who: d.get('who'), type: d.get('type'), value: d.get('value') });
@@ -105,11 +105,11 @@
     const kept = !!(p.readers && p.readers.length), word = esc(replyWord(kept));      // (who reads it comes with the note: readers.js)
     return '<form class="reply" id="reply" data-reply="' + esc(p.hashtag) + '">' + avatar(ME) + '<textarea class="field" name="text" rows="1" maxlength="5000" placeholder="' + word + '" aria-label="' + word + '"></textarea>'
       + '<button class="btn small" type="submit">' + word + '</button><p class="err" role="alert" hidden></p>'
-      + (kept ? '<p class="hint replyto">' + icon('lock') + ' ' + Hx('SayYourReplyIsReadByOnlyAsThisNoteIs9iy5', "Your reply is read by {} only, as this note is.", esc(whoList(p.readers))) + '</p>' : '') + '</form>'; };
+      + (kept ? '<p class="hint replyto">' + icon('lock') + ' ' + Hx('SayYourReplyIsReadByOnlyAsThisNoteIs9iy5', "Your {reply} is read by {} only, as this {note} is.", esc(whoList(p.readers))) + '</p>' : '') + '</form>'; };
   // which AI answers what is written here, as the reply window says it (writing.js, hearsSync): asked once, when the box is pressed
   document.addEventListener('focusin', async e => { const form = e.target.matches && e.target.matches('.reply textarea') && e.target.closest('[data-reply]'); if (!form || form.dataset.heard) return; form.dataset.heard = '1';
     const r = await get('/api/readers/' + encodeURIComponent(form.dataset.reply)).catch(() => null), h = r && r.ai; if (!h || !h.by || h.off || !form.isConnected) return;
-    const p = document.createElement('p'); p.className = 'hint replyto'; p.textContent = Tx('SayAnswersYourReply3g71', "{} answers your reply.", h.by.name); form.appendChild(p); });
+    const p = document.createElement('p'); p.className = 'hint replyto'; p.textContent = Tx('SayAnswersYourReply3g71', "{} answers your {reply}.", h.by.name); form.appendChild(p); });
   document.addEventListener('input', e => { const t = e.target; if (t.matches && t.matches('.reply textarea')) { t.style.height = 'auto'; t.style.height = Math.min(240, t.scrollHeight + 2) + 'px'; } });
   document.addEventListener('submit', async e => {
     const form = e.target.closest('[data-reply]');

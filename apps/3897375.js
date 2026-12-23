@@ -117,7 +117,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     k.done = DONE;
     return k;
   });
-  const ready = async () => { const k = await ids(); if (!k) throw new Say(Sx('SayTasksAreBeingPreparedTryAgainInAMinute8rmy', "Tasks are being prepared. Try again in a minute")); return k; };
+  const ready = async () => { const k = await ids(); if (!k) throw new Say(Sx('SayTasksAreBeingPreparedTryAgainInAMinute8rmy', "{Tasks} are being prepared. Try again in a minute")); return k; };
 
   // The terms of a task (what it pays, how long it should take): the users placed under @TaskTerms, in its order. A task or
   // a step names one on a line of its own, with its value after it ("@EstimatedMinutes 30"); the value is read from the
@@ -640,9 +640,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // What is said to someone who may not do what only the people a task is given to do: who has it, or that nobody does
   async function notYours(run, s, what) {
-    if (!s.who.length) return new Refuse(s.may.pick ? Sx('SayNobodyHasTakenThisTaskYetAssignItToYourselfF7k2m', "Nobody has taken this task yet. Assign it to yourself first, then {}", what) : Sx('SayNobodyHasTakenThisTaskYetAndOnlyThePeopleItI45cx', "Nobody has taken this task yet, and only the people it is given to {}", what));
+    if (!s.who.length) return new Refuse(s.may.pick ? Sx('SayNobodyHasTakenThisTaskYetAssignItToYourselfF7k2m', "Nobody has taken this {task} yet. Assign it to yourself first, then {}", what) : Sx('SayNobodyHasTakenThisTaskYetAndOnlyThePeopleItI45cx', "Nobody has taken this {task} yet, and only the people it is given to {}", what));
     const names = (await run(`SELECT handle FROM mench.users WHERE id = ANY($1::bigint[]) ORDER BY id`, [s.who.slice(0, 3)])).map(u => '@' + u.handle).join(', ');
-    return new Refuse(Sx('SayThisTaskIsGivenToOnlyThePeopleItIsGivenTo9ip3', "This task is given to {}. Only the people it is given to {}", names + (s.who.length > 3 ? ', …' : ''), what));
+    return new Refuse(Sx('SayThisTaskIsGivenToOnlyThePeopleItIsGivenTo9ip3', "This {task} is given to {}. Only the people it is given to {}", names + (s.who.length > 3 ? ', …' : ''), what));
   }
 
   // What is above a step follows it: see setState. `start` is the task the step was checked in (the step itself when it is
@@ -753,18 +753,18 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!allowed('set', me.id, 900)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const k = await ready();
     const want = STATES.find(s => s.toLowerCase() === String(body.state || '').toLowerCase());
-    if (!want) throw new Say(Sx('SayChoosePendingWorkingFinishedOrCancelled2lfc', "Choose Pending, Working, Finished or Cancelled"));
+    if (!want) throw new Say(Sx('SayChoosePendingWorkingFinishedOrCancelled2lfc', "Choose {Pending}, {Working}, {Finished} or {Cancelled}"));
     return together(pool, async run => {
       const find = async h => (await run(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(h), LIMITS, me.id]))[0];
       let task = await find(body.task);
-      if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That task no longer exists"));
-      if (!may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
-      if (!(await run(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [task.id, k.todo])).length) throw new Say(Sx('SayIsNotATaskItDoesNotReferenceTodo55wl', "#{} is not a task: it does not reference @todo", task.hashtag));
+      if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
+      if (!may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That {task} is not open to you"));
+      if (!(await run(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [task.id, k.todo])).length) throw new Say(Sx('SayIsNotATaskItDoesNotReferenceTodo55wl', "#{} is not {a task}: it does not reference {@todo}", task.hashtag));
       let node = task;
       if (body.step && tag(body.step).toLowerCase() !== task.hashtag.toLowerCase()) {
         node = await find(body.step);
         const own = (await stepsOf(run, [task.id], me, k)).get(String(task.id));
-        if (!node || !own.list.includes(String(node.id))) throw new Say(Sx('SayThatIsNotAStepOfThisTask', "That is not a step of this task"));
+        if (!node || !own.list.includes(String(node.id))) throw new Say(Sx('SayThatIsNotAStepOfThisTask', "That is not a step of this {task}"));
         if (own.tasks.has(String(node.id))) task = node;            // a step that is a task: its state is its own, wherever it is a step
         // a step that leads to steps of its own (an area of a cleaning and its items) is checked off after them, as a task is
         // after its steps: its items first, then the area, then the task
@@ -773,7 +773,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
           const all = under.length ? await statesOf(run, [String(task.id), ...under.filter(c => own.tasks.has(c))], k) : null;
           const left = under.filter(c => !isClosed(stepState(all, task.id, c, own.tasks.has(c)))).length;
           if (left) {
-            return { ok: false, open: left, step: node.hashtag, error: left === 1 ? Sx('SayOneItemUnderItIsNotDoneYetSetItToFinishedFir4sxc', "One item under it is not done yet. Set it to Finished first") : Sx('SayItemsUnderItAreNotDoneYetSetThemToFinishedFi4fi8', "{} items under it are not done yet. Set them to Finished first", left) };
+            return { ok: false, open: left, step: node.hashtag, error: left === 1 ? Sx('SayOneItemUnderItIsNotDoneYetSetItToFinishedFir4sxc', "One item under it is not done yet. Set it to {Finished} first") : Sx('SayItemsUnderItAreNotDoneYetSetThemToFinishedFi4fi8', "{} items under it are not done yet. Set them to {Finished} first", left) };
           }
         }
       }
@@ -789,8 +789,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         const all = own.list.length ? await statesOf(run, [String(task.id), ...own.tasks], k) : null;
         const open = own.list.filter(id => !isClosed(stepState(all, task.id, id, own.tasks.has(id)))), left = open.length, unseen = open.filter(id => own.shut.has(id)).length;
         if (left) {
-          return { ok: false, open: left, hidden: unseen || undefined, hashtag: task.hashtag, error: (left === 1 ? Sx('SayOneOfItsStepsIsStillOpenATaskIsFinishedAfter6fup', "One of its steps is still open. A task is finished after its steps") : Sx('SayOfItsStepsAreStillOpenATaskIsFinishedAfterIt4wih', "{} of its steps are still open. A task is finished after its steps", left))
-            + (unseen ? '. ' + (unseen === 1 ? Sx('SayOneOfThemIsATaskYouCannotOpen', "One of them is a task you cannot open") : Sx('SayOfThemAreTasksYouCannotOpen6tue', "{} of them are tasks you cannot open", unseen)) : '') };
+          return { ok: false, open: left, hidden: unseen || undefined, hashtag: task.hashtag, error: (left === 1 ? Sx('SayOneOfItsStepsIsStillOpenATaskIsFinishedAfter6fup', "One of its steps is still open. {A task} is finished after its steps") : Sx('SayOfItsStepsAreStillOpenATaskIsFinishedAfterIt4wih', "{} of its steps are still open. {A task} is finished after its steps", left))
+            + (unseen ? '. ' + (unseen === 1 ? Sx('SayOneOfThemIsATaskYouCannotOpen', "One of them is {a task} you cannot open") : Sx('SayOfThemAreTasksYouCannotOpen6tue', "{} of them are {tasks} you cannot open", unseen)) : '') };
         }
       }
       let chains = 0;
@@ -862,7 +862,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // The older form is still read: title, details, due, people (handles: who it is given to), steps (a hashtag).
   async function create(site, me, body, form = null) {      // `form`: choices the server itself gives the task (apps/3900164.js: approve or decline), never read from a page's request
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!(body.importing && me.admin) && !allowed('made', me.id, 200)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of tasks and comments in one hour. Try again a little later"));
+    if (!(body.importing && me.admin) && !allowed('made', me.id, 200)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
     const k = await ready();
     const priv = !!body.private, mark = priv ? ';@' : '@';
     const fields = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[k.todo, k.due, k.start].filter(Boolean)])).map(u => [N(u.id), u.handle]));      // the handles they go by today
@@ -877,7 +877,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       lines = [title, ...(details ? details.split('\n') : [])];
       if (body.steps) {
         const [st] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.steps), LIMITS, me.id]);
-        if (!st || !may(st, me)) throw new Say(Sx('SayIsNotANoteYouCanUseAsSteps7nr5', "#{} is not a note you can use as steps", tag(body.steps)));
+        if (!st || !may(st, me)) throw new Say(Sx('SayIsNotANoteYouCanUseAsSteps7nr5', "#{} is not {a note} you can use as steps", tag(body.steps)));
         add('#' + st.hashtag);
       }
       const asked = [...new Set((Array.isArray(body.people) ? body.people : String(body.people || '').split(/[\s,]+/)).map(handleOf).filter(Boolean).map(h => h.toLowerCase()))].slice(0, 30);
@@ -887,7 +887,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       for (const f of found) add((N(f.id) === me.id ? GIVE() : '_@') + f.handle);            // who it is given to: its writer with =@, anyone else with _@ (given.js)
     }
     // its title: a line that says something, and is not only a reference or one of its dates
-    if (!lines.some(l => l.trim() && !bareRef(l) && !lineFor(dueH)(l) && !lineFor(startH)(l))) throw new Say(Sx('SayGiveTheTaskATitle', "Give the task a title"));
+    if (!lines.some(l => l.trim() && !bareRef(l) && !lineFor(dueH)(l) && !lineFor(startH)(l))) throw new Say(Sx('SayGiveTheTaskATitle', "Give the {task} a title"));
     // under another task: only whoever may change that task adds a step to it, so this is settled before anything is written.
     // The step starts where the task is: in its space, and open to the same people.
     let parent = null;
@@ -895,8 +895,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (body.under) {
       const [up] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.under), LIMITS, me.id]);
       parent = up && may(up, me) && (await standing(q, me, up, k)).may.set ? await read(site, up.hashtag, me) : null;
-      if (!parent) throw new Refuse(Sx('SayOnlyThePeopleATaskIsGivenToAndItsCreatorAddS0gys', "Only the people a task is given to, and its creator, add steps to it"));
-      if (!(await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [parent.id, k.todo])).length) throw new Say(Sx('SayIsNotATaskItDoesNotReferenceTodo55wl', "#{} is not a task: it does not reference @todo", parent.hashtag));
+      if (!parent) throw new Refuse(Sx('SayOnlyThePeopleATaskIsGivenToAndItsCreatorAddS0gys', "Only the people {a task} is given to, and its creator, add steps to it"));
+      if (!(await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [parent.id, k.todo])).length) throw new Say(Sx('SayIsNotATaskItDoesNotReferenceTodo55wl', "#{} is not {a task}: it does not reference {@todo}", parent.hashtag));
       // what it takes from the task above it: its limits, the people it is given to (both lines of their own), and its space
       const theirs = String(parent.text).split('\n'), limits = theirs.filter(l => { const r = refOf(l); return !!r && LIMIT_MARKS().includes(r.mark) && !r.rest; });
       const said = handlesIn(lines.join('\n'));
@@ -911,10 +911,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // its space: one it names on a line of its own is one of the author's, and when it names none it is in the one it was
     // written in. (One named within its words is named, as any source is: whose it is, is not asked)
     const said = handlesIn(lines.join('\n')), inText = [...said].filter(h => byHandle.has(h)), put = lines.map(refOf).filter(r => r && !r.rest && byHandle.has(r.handle)).map(r => r.handle);
-    if (!parent && !body.importing) for (const h of put) if (!usable(byHandle.get(h))) throw new Say(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not a space of yours", (byHandle.get(h).handle)));
+    if (!parent && !body.importing) for (const h of put) if (!usable(byHandle.get(h))) throw new Say(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not {a space} of yours", (byHandle.get(h).handle)));
     if (!inText.length && body.space) {
       const w = byHandle.get(handleOf(body.space).toLowerCase());
-      if (!usable(w)) throw new Say(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not a space of yours", handleOf(body.space)));
+      if (!usable(w)) throw new Say(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not {a space} of yours", handleOf(body.space)));
       add(mark + w.handle);
     }
     if (priv) {
@@ -959,12 +959,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const k = await ready();
     const find = async h => (await q(`SELECT p.id, p.hashtag, p.creator, p.body, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(h), LIMITS, me.id]))[0];
     const task = await find(body.task);
-    if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That task no longer exists"));
-    if (!may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
+    if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
+    if (!may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That {task} is not open to you"));
     const stand = await standing(q, me, task, k);
     if (!stand.may.state) throw await notYours(q, stand, Sx('SayAnswerItsSteps6so0', "answer its steps"));
     const node = await find(body.step), own = (await stepsOf(q, [task.id], me, k)).get(String(task.id));
-    if (!node || !own.list.includes(String(node.id)) || own.tasks.has(String(node.id))) throw new Say(Sx('SayThatIsNotAStepOfThisTask', "That is not a step of this task"));
+    if (!node || !own.list.includes(String(node.id)) || own.tasks.has(String(node.id))) throw new Say(Sx('SayThatIsNotAStepOfThisTask', "That is not a step of this {task}"));
     const a = (await asksOf(q, [String(node.id)], k)).get(String(node.id));
     if (!a) throw new Say(Sx('SayThisStepAsksForNothingCheckItOffInstead14v7', "This step asks for nothing: check it off instead"));
     const lines = [String(node.body || '').split('\n')[0].trim() || '#' + node.hashtag], refs = ['#' + node.hashtag];
@@ -1014,13 +1014,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // A comment: a reply to the task that carries the task's own limits, so a private task's comments are as private as it is
   async function comment(site, me, body, ours = false) {      // `ours`: the server's own code says it (settle): whom the task is open to is not asked of it
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!allowed('made', me.id, 200)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of tasks and comments in one hour. Try again a little later"));
+    if (!allowed('made', me.id, 200)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
     const words = pub.clean(String(body.text || '')).replace(/\s+$/, '');
     if (!words.trim()) throw new Say(Sx('SayWriteACommentFirst', "Write a comment first"));
     if (words.length > 8000) throw new Say(Sx('SayThatIsTooLongForOneComment8000CharactersAtMo8pki', "That is too long for one comment: 8,000 characters at most"));
     const [task] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.task), LIMITS, me.id]);
-    if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That task no longer exists"));
-    if (!ours && !may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
+    if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
+    if (!ours && !may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That {task} is not open to you"));
     const t = await pub.types(q), answer = t.byId.get(REPLY);
     // a task that is not private has nothing to carry; on one that is, whoever reads the task reads its comments (readers.js)
     const text = [words, (answer && answer.prefix !== null ? answer.prefix + answer.sign : '+#') + task.hashtag, ...(await readers.of(task, me)).map(x => x.line)].join('\n');
@@ -1033,9 +1033,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // One task, as whatever changes it starts from: there, open to this member, and a task
   async function taskFor(me, k, wanted) {
     const [post] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(wanted), LIMITS, me.id]);
-    if (!post) throw new Say(Sx('SayThatTaskNoLongerExists', "That task no longer exists"));
-    if (!may(post, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
-    if (!(await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [post.id, k.todo])).length) throw new Say(Sx('SayIsNotATaskItDoesNotReferenceTodo55wl', "#{} is not a task: it does not reference @todo", post.hashtag));
+    if (!post) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
+    if (!may(post, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That {task} is not open to you"));
+    if (!(await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [post.id, k.todo])).length) throw new Say(Sx('SayIsNotATaskItDoesNotReferenceTodo55wl', "#{} is not {a task}: it does not reference {@todo}", post.hashtag));
     return post;
   }
   const asHandles = list => [...new Set((Array.isArray(list) ? list : String(list || '').split(/[\s,]+/)).map(handleOf).filter(Boolean).map(h => h.toLowerCase()))].slice(0, 30);
@@ -1053,10 +1053,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (['start', 'due', 'space', 'addStep', 'title'].some(f => body[f] !== undefined)) {
       const stand = await standing(q, me, post, k);
       if (body.title !== undefined && !stand.may.edit) throw new Refuse(Sx('SayOnlyItsCreatorAndItsAdminsChangeItsTitle', "Only its creator and its admins change its title"));
-      if (stand.kept) throw new Say(Sx('SayThisTaskIsKeptByTheConnectionThatBroughtItIn16u8', "This task is kept by the connection that brought it in: its dates, its space and its steps are changed where it came from"));
-      if (!stand.may.set) throw stand.who.length ? new Refuse(Sx('SayOnlyThePeopleThisTaskIsGivenToAndItsCreatorC2c6t', "Only the people this task is given to, and its creator, change it")) : await notYours(q, stand, Sx('SayChangeIt63cy', "change it"));
+      if (stand.kept) throw new Say(Sx('SayThisTaskIsKeptByTheConnectionThatBroughtItIn16u8', "This {task} is kept by the {connection} that brought it in: its dates, its {space} and its steps are changed where it came from"));
+      if (!stand.may.set) throw stand.who.length ? new Refuse(Sx('SayOnlyThePeopleThisTaskIsGivenToAndItsCreatorC2c6t', "Only the people this {task} is given to, and its creator, change it")) : await notYours(q, stand, Sx('SayChangeIt63cy', "change it"));
       const src = await read(site, post.hashtag, me);
-      if (!src) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
+      if (!src) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That {task} is not open to you"));
       const mark = stand.priv ? ';@' : '@';
       const handles = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[k.todo, k.due, k.start].filter(Boolean)])).map(u => [N(u.id), u.handle]));
       const named = namedIn;
@@ -1065,7 +1065,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       // a field that is a line of its own: "@DueDate 2026-12-31". Taken out, then written again where it belongs.
       const setField = (id, value, afterId, beforeId) => {
         const h = handles.get(id);
-        if (!h) throw new Say(Sx('SayThatFieldIsNotOnThisLedgerYetTryAgainInAMinu0k12', "That field is not on this ledger yet. Try again in a minute"));
+        if (!h) throw new Say(Sx('SayThatFieldIsNotOnThisLedgerYetTryAgainInAMinu0k12', "That field is not on this {ledger} yet. Try again in a minute"));
         lines = lines.filter(l => { const r = refOf(l); return !(r && r.handle === h.toLowerCase()); });
         if (!value) return;
         const before = beforeId ? lineOf(beforeId) : -1, after = lineOf(afterId) >= 0 ? lineOf(afterId) : lineOf(k.todo);
@@ -1075,10 +1075,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       if (body.due !== undefined) setField(k.due, dayOf(body.due, 'due'), k.start && lineOf(k.start) >= 0 ? k.start : k.todo);
       if (body.space !== undefined) {
         const known = await theirSpaces(q, me), byHandle = new Map([...known.values()].map(w => [w.handle.toLowerCase(), w])), want = handleOf(body.space).toLowerCase(), w = byHandle.get(want);
-        if (want && !theirsOf(w)) throw new Say(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not a space of yours", handleOf(body.space)));
+        if (want && !theirsOf(w)) throw new Say(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not {a space} of yours", handleOf(body.space)));
         lines = lines.filter(l => { const r = refOf(l); return !(r && byHandle.has(r.handle) && MARKS().includes(r.mark)); });
         const still = [...byHandle.keys()].find(h => named(lines.join('\n'), h));
-        if (still && still !== want) throw new Say(Sx('SayIsNamedInTheWordsOfTheTaskItselfOpenEditToTa8x7j', "@{} is named in the words of the task itself. Open Edit to take it out", (byHandle.get(still).handle)));
+        if (still && still !== want) throw new Say(Sx('SayIsNamedInTheWordsOfTheTaskItselfOpenEditToTa8x7j', "@{} is named in the words of the {task} itself. Open Edit to take it out", (byHandle.get(still).handle)));
         if (w && !named(lines.join('\n'), want)) lines.push(mark + w.handle);
         // a private task stays private when the space that limited it goes: to its author, until it is opened to others again
         if (stand.priv && !lines.some(l => { const r = refOf(l); return !!r && SEAL_MARKS.includes(r.mark) && !r.rest; })) { const [au] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [post.creator]); if (au) lines.push(';@' + au.handle); }
@@ -1086,13 +1086,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       // its title: the first line of its words (the checkout cleaning sync writes them as the loop that runs it says)
       if (body.title !== undefined) {
         const title = String(body.title || '').replace(/\s+/g, ' ').trim().slice(0, 200);
-        if (!title) throw new Say(Sx('SayATaskNeedsATitle', "A task needs a title"));
+        if (!title) throw new Say(Sx('SayATaskNeedsATitle', "{A task} needs a title"));
         if (lines.length && lines[0].trim() && !refOf(lines[0])) lines[0] = title; else lines.unshift(title);
       }
       if (body.addStep !== undefined) {
         const [st] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.addStep), LIMITS, me.id]);
-        if (!st || !may(st, me)) throw new Say(Sx('SayIsNotANoteYouCanOpenToStartANewStepTypeWhatI8mbf', "#{} is not a note you can open. To start a new step, type what it is", tag(body.addStep)));
-        if (N(st.id) === N(post.id)) throw new Say(Sx('SayATaskIsNotAStepOfItself', "A task is not a step of itself"));
+        if (!st || !may(st, me)) throw new Say(Sx('SayIsNotANoteYouCanOpenToStartANewStepTypeWhatI8mbf', "#{} is not {a note} you can open. To start a new step, type what it is", tag(body.addStep)));
+        if (N(st.id) === N(post.id)) throw new Say(Sx('SayATaskIsNotAStepOfItself', "{A task} is not a step of itself"));
         if (!new RegExp('(^|[^A-Za-z0-9])#' + st.hashtag + '(?![A-Za-z0-9])', 'i').test(lines.join('\n'))) lines.push('#' + st.hashtag);
       }
       const text = lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
@@ -1125,12 +1125,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const now = stand.who.length ? await run(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [stand.who]) : [], nowH = now.map(u => u.handle.toLowerCase()), mine = me.handle.toLowerCase();
       // an assigned task is taken by nobody else: whoever has it hands it on, or steps off, first
       if (body.take && stand.who.length && !stand.forMe) throw await notYours(run, stand, Sx('SayHandItOnOrStepOffIt5b1t', "hand it on or step off it"));
-      if (body.leave && !stand.forMe) throw new Say(Sx('SayThisTaskIsNotGivenToYou', "This task is not given to you"));
+      if (body.leave && !stand.forMe) throw new Say(Sx('SayThisTaskIsNotGivenToYou', "This {task} is not given to you"));
       const asked = body.take ? [...new Set([...nowH, mine])] : body.leave ? nowH.filter(h => h !== mine) : asHandles(body.people);
       if (asked.length === nowH.length && asked.every(h => nowH.includes(h))) return { ok: true, hashtag: post.hashtag, chains: 0, people: now.map(u => u.handle) };
       const self = !stand.who.length && asked.length === 1 && asked[0] === mine && stand.may.pick;
       if (!stand.may.give && !self) throw stand.who.length ? await notYours(run, stand, Sx('SayChangeWhoItIsGivenTo0f2s', "change who it is given to"))
-        : new Refuse(Sx('SayOnlyTheMembersOfItsSpaceTakeThisTask', "Only the members of its space take this task"));
+        : new Refuse(Sx('SayOnlyTheMembersOfItsSpaceTakeThisTask', "Only the {members} of its {space} take this {task}"));
       // a super admin who may only as one: whoever they add is one of the people of its space
       const added = asked.filter(h => !nowH.includes(h));
       if (stand.may.group && added.length) {
@@ -1138,14 +1138,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         if (groups.length) {
           const inIt = new Set((await run(`SELECT lower(handle) AS h FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set(groups.flatMap(g => [...spaces.everyone(p, g.id).keys()]))]])).map(r => r.h));
           const out = added.find(h => !inIt.has(h));
-          if (out) { const [u] = await run(`SELECT handle FROM mench.users WHERE lower(handle) = $1`, [out]); throw new Say(Sx('SayIsNotOneOfThePeopleOfItsSpace4pi3', "@{} is not one of the people of its space, @{}", u ? u.handle : out, groups[0].handle)); }
+          if (out) { const [u] = await run(`SELECT handle FROM mench.users WHERE lower(handle) = $1`, [out]); throw new Say(Sx('SayIsNotOneOfThePeopleOfItsSpace4pi3', "@{} is not one of the people of its {space}, @{}", u ? u.handle : out, groups[0].handle)); }
         }
       }
       const found = asked.length ? await run(`SELECT u.id, u.handle FROM mench.users u WHERE lower(u.handle) = ANY($1) AND ${MEMBER}`, [asked]) : [];
       const missing = asked.filter(h => !found.some(f => f.handle.toLowerCase() === h));
-      if (missing.length) throw new Say(Sx('SayIsNotAMemberOfMench7ho8', "@{} is not a member of Mench", (missing[0])));
+      if (missing.length) throw new Say(Sx('SayIsNotAMemberOfMench7ho8', "@{} is not {a member} of Mench", (missing[0])));
       const src = await read(site, post.hashtag, me);         // the post as it stands: nothing else is written while the lock is held
-      if (!src) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
+      if (!src) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That {task} is not open to you"));
       let lines = String(src.text).split('\n');
       // every line of its own that names someone it was given to, or is given to now, goes: who it is given to is written again below
       const touched = new Set([...nowH, ...asked]), gone = nowH.filter(h => !asked.includes(h));
@@ -1154,7 +1154,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       // someone it is no longer given to, still named in its words in a way that would keep them on it: that is for whoever edits the post
       const words = lines.join('\n'), old = !k.fresh || N(post.id) < k.fresh, givenIn = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[_|=]@' + h.replace(/[.]/g, '[.]') + '(?![A-Za-z0-9_])', 'i').test(text);
       const still = gone.find(h => givenIn(words, h) || (old && !asked.length && namedIn(words, h)));
-      if (still) throw new Say(Sx('SayIsNamedInTheWordsOfTheTaskItselfOpenEditToTa1pa2', "@{} is named in the words of the task itself. Open Edit to take them out", still));
+      if (still) throw new Say(Sx('SayIsNamedInTheWordsOfTheTaskItselfOpenEditToTa1pa2', "@{} is named in the words of the {task} itself. Open Edit to take them out", still));
       for (const f of found) if (!givenIn(lines.join('\n'), f.handle.toLowerCase())) lines.push((N(f.id) === N(post.creator) || plainly.has(f.handle.toLowerCase()) ? GIVE() : '_@') + f.handle);
       // a private task stays private when a line that limited it goes: to its author, who reads it anyway
       if (stand.priv && !lines.some(l => { const r = refOf(l); return !!r && SEAL_MARKS.includes(r.mark) && !r.rest; })) { const [au] = await run(`SELECT handle FROM mench.users WHERE id = $1`, [post.creator]); if (au) lines.push(';@' + au.handle); }
@@ -1190,7 +1190,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const folk = new Set((await run(`SELECT user_out FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, await members(), all])).map(r => N(r.user_out)));
     const was = givenTo(b, post.id, folk, k).who, now = givenTo(w, post.id, folk, k).who;
     if ((was.length === now.length && was.every(id => now.includes(id))) || !was.length || was.includes(me.id)) return;
-    throw new Say(Sx('SayOnlyThePeopleThisTaskIsGivenToChangeWhoItIsG1vtb', "Only the people this task is given to change who it is given to. Leave their lines as they are, and the rest of your change can be saved"));
+    throw new Say(Sx('SayOnlyThePeopleThisTaskIsGivenToChangeWhoItIsG1vtb', "Only the people this {task} is given to change who it is given to. Leave their lines as they are, and the rest of your change can be saved"));
   }
   //   And no note names its own writer as its admin (given.js): on a task that line says the work is theirs, which is what it meant.
   async function ownWords(run, { text, author }) {
@@ -1226,8 +1226,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const k = await ready();
     if (!k.archive) throw new Say(Sx('SayArchivingIsBeingPreparedTryAgainInAMinute117y', "Archiving is being prepared. Try again in a minute"));
     const [post] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.task), LIMITS, me.id]);
-    if (!post || !may(post, me)) throw new Say(Sx('SayThatTaskNoLongerExists', "That task no longer exists"));
-    if (!(await standing(q, me, post, k)).may.shelve) throw new Refuse(Sx('SayOnlyThePeopleThisTaskIsGivenToAndItsCreatorP5ou4', "Only the people this task is given to, and its creator, put it away"));
+    if (!post || !may(post, me)) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
+    if (!(await standing(q, me, post, k)).may.shelve) throw new Refuse(Sx('SayOnlyThePeopleThisTaskIsGivenToAndItsCreatorP5ou4', "Only the people this {task} is given to, and its creator, put it away"));
     const on = body.on !== false;
     return together(pool, async run => {
       const live = await run(`SELECT id FROM mench.links WHERE type = $1 AND post_in = $2 AND post_out = $2 AND user_out IS NULL`, [k.archive, post.id]);
@@ -1241,12 +1241,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // Pending, with none of the old one's checks, time or comments.
   async function duplicate(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!allowed('made', me.id, 200)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of tasks and comments in one hour. Try again a little later"));
+    if (!allowed('made', me.id, 200)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
     await ready();
     const [row] = await q(`SELECT ${CARD}, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.task), LIMITS, me.id]);
-    if (!row || !may(row, me)) throw new Say(Sx('SayThatTaskNoLongerExists', "That task no longer exists"));
+    if (!row || !may(row, me)) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
     const [c] = await present([row]);
-    if (!c || c.closed) throw new Say(Sx('SayThatTaskCannotBeReadHere', "That task cannot be read here"));
+    if (!c || c.closed) throw new Say(Sx('SayThatTaskCannotBeReadHere', "That {task} cannot be read here"));
     const text = ((c.title || '') + '\n' + String(c.text || '')).replace(/\s+$/, '');
     await social.guard(me, text, row.id);
     const done = await pub.publish(pool, q, { site, me, text });
@@ -1267,9 +1267,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (a < Date.parse('2000-01-01') || b > Date.now() + 300000) throw new Say(Sx('SayTimeCanBeAddedForThePastNotForWhatHasNotHapp1am4', "Time can be added for the past, not for what has not happened yet"));
     return together(pool, async run => {
       const [task] = await run(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.task), LIMITS, me.id]);
-      if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That task no longer exists"));
-      if (!may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
-      if (!(await run(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [task.id, k.todo])).length) throw new Say(Sx('SayIsNotATaskItDoesNotReferenceTodo55wl', "#{} is not a task: it does not reference @todo", task.hashtag));
+      if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
+      if (!may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That {task} is not open to you"));
+      if (!(await run(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [task.id, k.todo])).length) throw new Say(Sx('SayIsNotATaskItDoesNotReferenceTodo55wl', "#{} is not {a task}: it does not reference {@todo}", task.hashtag));
       const stand = await standing(run, me, task, k);
       if (!stand.may.state) throw await notYours(run, stand, Sx('SayAddTimeToIt9zrp', "add time to it"));
       const done = await writeStretch(run, site, me, k, task, new Date(a).toISOString(), new Date(b).toISOString());
@@ -1289,7 +1289,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const [u] = await run(`SELECT u.id, u.handle, u.version, u.creator FROM mench.users u WHERE lower(u.handle) = lower($1)
         AND EXISTS (SELECT 1 FROM mench.links g WHERE g.type = $2 AND g.user_in = $3 AND g.user_out = u.id AND g.post_in IS NULL AND g.post_out IS NULL)`, [handleOf(body.entry), INCLUDE, k.time.list]);
       if (!u) throw new Say(Sx('SayThatEntryIsAlreadyGone', "That entry is already gone"));
-      if (N(u.creator) !== me.id && !me.admin) throw new Refuse(Sx('SayOnlyWhoeverTrackedThisTimeOrAnAdministratorR55rf', "Only whoever tracked this time, or an administrator, removes it"));
+      if (N(u.creator) !== me.id && !me.admin) throw new Refuse(Sx('SayOnlyWhoeverTrackedThisTimeOrAnAdministratorR55rf', "Only whoever tracked this time, or {an administrator}, removes it"));
       let chains = 0;
       for (const l of await run(`SELECT id FROM mench.links WHERE user_in = $1 OR user_out = $1 ORDER BY id`, [u.id])) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]); chains++; }
       await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, u.version]); chains++;

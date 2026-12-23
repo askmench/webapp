@@ -93,7 +93,7 @@ module.exports = ({ q, tree, cards, idsOf, apps, include, order, leads, line, se
   };
   /** the whole of a document as Markdown: its notes, and last where the text of each source they name is @param {any} d @param {string} [where] */
   const markdown = (d, where = '') => d.posts.filter(p => !p.closed).map(p => { const s = said(p, d, where); return '#'.repeat(Math.min(p.depth + 1, 6)) + ' ' + plain(p.title) + '\n\n' + [s.says, s.shows, s.refs].filter(Boolean).join('\n\n'); }).join('\n\n') + '\n'
-    + (where ? '\n' + Sx('SayEachSourceNamedHereHasATextOfItsOwnAtHandleM95a8', "Each source named here has a text of its own at {}/@Handle.md, and each note at {}/Hashtag.md.", where, where) + '\n' : '');
+    + (where ? '\n' + Sx('SayEachSourceNamedHereHasATextOfItsOwnAtHandleM95a8', "Each {source} named here has a text of its own at {}/@Handle.md, and each {note} at {}/Hashtag.md.", where, where) + '\n' : '');
   /** what a program reads first (/llms.txt): the note at the top, and each it leads to with where its text is @param {any} d @param {string} name @param {string} where */
   const index = (d, name, where) => {
     const [top] = d.posts, first = p => said(p, d).says.split('\n').find(l => l.trim()) || '', at = p => '[' + plain(p.title).replace(/[[\]]/g, '') + '](' + where + '/' + p.hashtag + '.md)', line = p => '- ' + at(p) + (first(p) ? ': ' + first(p) : '');

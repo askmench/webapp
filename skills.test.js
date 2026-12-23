@@ -80,12 +80,15 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
   });
 
   await test('words of a note of the site\'s own are said anew where it still says them, and a person\'s note is left as it is', async () => {
-    const born = require('./born'), was = born.notesOf, wrote = [], notes = { 1: { id: 1, creator: 9, body: 'It is a reply.\n@77' }, 2: { id: 2, creator: 1, body: 'It is a reply.' }, 3: { id: 3, creator: 9, body: 'Somebody changed it.' } };
+    const born = require('./born'), was = born.notesOf, ids = born.idsOf, wrote = [], notes = { 1: { id: 1, creator: 9, body: 'It is a reply.\n@77' }, 2: { id: 2, creator: 1, body: 'It is a reply.' }, 3: { id: 3, creator: 9, body: 'Somebody changed it.' } };
     born.notesOf = async (q, [t]) => new Map([[t.toLowerCase(), { a: 1, b: 2, c: 3 }[t.toLowerCase()]]]);
     try {
       const n = await S.sayAnew({ pool: {}, q: async (sql, [id]) => [notes[id]], pub: { publish: async (pool, asked, x) => { wrote.push(x); return {}; } }, site: { id: 9 }, changes: ['A', 'B', 'C'].map(note => ({ note, was: 'a reply', now: 'a version' })) });
       assert.strictEqual(n, 1); assert.deepStrictEqual([wrote[0].edit, wrote[0].text, wrote[0].me.id], [1, 'It is a version.\n@77', 9]);
-    } finally { born.notesOf = was; }
+      // a source named in what is added is kept in the note by its number: the line is added once, and not at every start
+      born.idsOf = async (q, hs) => Object.fromEntries(hs.filter(h => h === 'Terms').map(h => [h.toLowerCase(), 88])); const more = () => S.sayAnew({ pool: {}, q: async (sql, [id]) => [notes[id]], pub: { publish: async (pool, asked, x) => { notes[1].body = x.text; return {}; } }, site: { id: 9 }, changes: [{ note: 'A', was: 'a reply.', now: 'a reply.\n@Terms the words' }] });
+      assert.deepStrictEqual([await more(), await more(), notes[1].body], [1, 0, 'It is a reply.\n@88 the words\n@77']);
+    } finally { born.notesOf = was; born.idsOf = ids; }
   });
 
   await test('no instruction to a model is typed in the code: each is a skill on the ledger', () => {

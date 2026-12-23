@@ -41,10 +41,10 @@ async function send(deliver, from, now = Date.now()) {
 function notice({ site, by, words, files, origin, messages }) {
   const line = t => String(t || '').replace(/[\r\n\t]+/g, ' ').trim(), handle = line(by.handle), name = line(by.name).slice(0, 80), who = name && name.toLowerCase() !== handle.toLowerCase() ? name + ' (@' + handle + ')' : '@' + handle;
   const n = Number(files) || 0, sent = String(words || '').trim(), where = line(site) || 'Mench';
-  const body = [Sx('SaySentYouAMessageOn32s7', "{} sent you a message on {}:", who, where), sent, n === 1 ? Sx('Say1PhotoOrVideoOpenTheChatToSeeIt885m', "[1 photo or video: open the chat to see it]") : n ? Sx('SayPhotosOrVideosOpenTheChatToSeeThem6cl3', "[{} photos or videos: open the chat to see them]", n) : '',
+  const body = [Sx('SaySentYouAMessageOn32s7', "{} sent you {a message} on {}:", who, where), sent, n === 1 ? Sx('Say1PhotoOrVideoOpenTheChatToSeeIt885m', "[1 photo or video: open the chat to see it]") : n ? Sx('SayPhotosOrVideosOpenTheChatToSeeThem6cl3', "[{} photos or videos: open the chat to see them]", n) : '',
     Sx('SayReplyHere3s1v', "Reply here: {}", origin + messages + '/' + encodeURIComponent(handle)),
-    Sx('SayYouGetThisEmailBecauseAMemberWroteToYouOnToS554o', "You get this email because a member wrote to you on {}. To stop messages from @{}, mute them on their profile: {}", where, handle, origin + '/@' + encodeURIComponent(handle))];
-  return { subject: Sx('SaySentYouAMessageOn1lvo', "{} sent you a message on {}", who, where).slice(0, 200), text: body.filter(Boolean).join('\n\n') };
+    Sx('SayYouGetThisEmailBecauseAMemberWroteToYouOnToS554o', "You get this email because {a member} wrote to you on {}. To stop {messages} from @{}, mute them on their profile: {}", where, handle, origin + '/@' + encodeURIComponent(handle))];
+  return { subject: Sx('SaySentYouAMessageOn1lvo', "{} sent you {a message} on {}", who, where).slice(0, 200), text: body.filter(Boolean).join('\n\n') };
 }
 
 // The email a loop sends: the answer its agent wrote, and under it the ledger's numbers as Mench read them, drawn as bars. The
@@ -55,10 +55,10 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const num = n => Number(n || 0).toLocaleString('en-US');
 const pct = g => g === null || g === undefined || !Number.isFinite(Number(g)) ? 'n/a' : (g > 0 ? '+' : '') + (Math.abs(g) >= 10 ? Number(g).toFixed(0) : Number(g).toFixed(1)) + '%';
 function report({ site, title, words, rows, since, link, why }) {
-  const line = t => String(t || '').replace(/[\r\n\t]+/g, ' ').trim(), subject = line(title).slice(0, 180) || (line(site) || 'Mench') + ': a loop ran';
+  const line = t => String(t || '').replace(/[\r\n\t]+/g, ' ').trim(), subject = line(title).slice(0, 180) || Sx('SayALoopRan7vz7', "{}: {a loop} ran", line(site) || 'Mench');
   const list = Array.isArray(rows) ? rows.filter(r => r && r.name) : [], top = Math.max(1, ...list.map(r => Math.abs(Number(r.growth) || 0)));
   const text = [String(words || '').trim(),
-    list.length ? [(since || 'The ledger, now and seven days ago') + ':', ...list.map(r => r.name + ': ' + num(r.now) + ' now, ' + num(r.before) + ' before, ' + pct(r.growth))].join('\n') : '',
+    list.length ? [(since || Sx('SayTheLedgerNowAndSevenDaysAgo9a8v', "The {ledger}, now and seven days ago")) + ':', ...list.map(r => r.name + ': ' + num(r.now) + ' now, ' + num(r.before) + ' before, ' + pct(r.growth))].join('\n') : '',
     link ? 'Open it on ' + (line(site) || 'Mench') + ': ' + link : '', line(why)].filter(Boolean).join('\n\n');
   const bar = r => { const g = Number(r.growth) || 0, w = Math.max(2, Math.round(Math.abs(g) / top * 100));
     return '<tr><td style="padding:6px 10px 6px 0;font:600 14px Arial,sans-serif;white-space:nowrap">' + esc(r.name) + '</td>'
@@ -68,7 +68,7 @@ function report({ site, title, words, rows, since, link, why }) {
   const html = '<div style="max-width:640px;margin:0 auto;font:15px/1.5 Arial,sans-serif;color:#111">'
     + '<h1 style="font:700 20px Arial,sans-serif;margin:0 0 12px">' + esc(subject) + '</h1>'
     + String(words || '').trim().split(/\n{2,}/).filter(Boolean).map(p => '<p style="margin:0 0 12px">' + esc(p).replace(/\n/g, '<br>') + '</p>').join('')
-    + (list.length ? '<h2 style="font:700 15px Arial,sans-serif;margin:18px 0 6px">' + esc(since || 'The ledger, now and seven days ago') + '</h2><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse">' + list.map(bar).join('') + '</table>' : '')
+    + (list.length ? '<h2 style="font:700 15px Arial,sans-serif;margin:18px 0 6px">' + esc(since || Sx('SayTheLedgerNowAndSevenDaysAgo9a8v', "The {ledger}, now and seven days ago")) + '</h2><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse">' + list.map(bar).join('') + '</table>' : '')
     + (link ? '<p style="margin:18px 0 0"><a href="' + esc(link) + '" style="color:#1f6bff">Open it on ' + esc(line(site) || 'Mench') + '</a></p>' : '')
     + (why ? '<p style="margin:18px 0 0;font-size:12px;color:#777">' + esc(line(why)) + '</p>' : '') + '</div>';
   return { subject, text, html };

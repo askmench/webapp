@@ -12,7 +12,8 @@ const line = text => String(text || '').replace(/\s*\n\s*/g, ' ').trim();       
 const HELD = again => `SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle FROM mench.chains c${again ? ' JOIN mench.users u ON u.id = c.user_in' : ''} WHERE c.type IN (12273, 12274) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${USER} AND c.user_in IS NOT NULL`;
 const EVER = `SELECT DISTINCT user_in || ':' || user_out AS k FROM mench.chains WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`;
 
-/* sources   [{ handle, name, cover, bio, under: [[parent, place, value]] }]: each written once, as `by` (the site itself where it names nobody), under those
+/* sources   [{ handle, name, cover, bio, under: [[parent, place, value]], named }]: each written once, as `by` (the site itself where it names nobody), under those.
+             `named`: the source its name comes from (New Note: Note), which it follows with @NamedAfter
    links     [[parent, child, place, value]]: each placed once
    changes   [{ handle, was, now }]: words of a name or a description that a change of the code makes untrue, said anew. Only where the source
              still says them: what somebody changed on the ledger since stands, and once it says the new ones there is nothing to do
@@ -27,7 +28,7 @@ async function put(pool, { domain, creator, by = 'Shervin', sources = [], links 
   if (!sources.length && !links.length && !changes.length) return { users: 0, links: 0, changes: 0 };
   const q = async (sql, args) => (await pool.query(sql, args)).rows;
   const heldNow = async run => new Set(sources.length ? (await run(HELD(again), [[...new Set(sources.map(u => '@' + low(u.handle)))]])).map(r => r.handle) : []);
-  const known = await idsOf(q, [...new Set([by, ...sources.flatMap(u => [u.handle, ...(u.under || []).map(x => x[0])]), ...links.flatMap(x => [x[0], x[1]]), ...changes.map(c => c.handle)].filter(h => h && typeof h === 'string'))]), ids = new Set((links.length || sources.length ? await q(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [[...sources.flatMap(u => (u.under || []).map(x => x[0])), ...links.flatMap(x => [x[0], x[1]])].filter(x => typeof x === 'number')]) : []).map(r => N(r.id))), idOf = r => typeof r === 'number' ? (ids.has(r) ? r : 0) : known[low(r)] || 0;
+  const known = await idsOf(q, [...new Set([by, ...sources.flatMap(u => [u.handle, ...(u.named ? [u.named, 'NamedAfter'] : []), ...(u.under || []).map(x => x[0])]), ...links.flatMap(x => [x[0], x[1]]), ...changes.map(c => c.handle)].filter(h => h && typeof h === 'string'))]), ids = new Set((links.length || sources.length ? await q(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [[...sources.flatMap(u => (u.under || []).map(x => x[0])), ...links.flatMap(x => [x[0], x[1]])].filter(x => typeof x === 'number')]) : []).map(r => N(r.id))), idOf = r => typeof r === 'number' ? (ids.has(r) ? r : 0) : known[low(r)] || 0;
   const everOf = async (run, pairs) => pairs.length ? new Set((await run(EVER, [INCLUDE, [...new Set(pairs.map(x => x[0]))], [...new Set(pairs.map(x => x[1]))]])).map(r => r.k)) : new Set();
   const placed = links.map(([p, c, num, value]) => ({ p, c, num, value })), pairs = () => placed.map(x => [idOf(x.p), idOf(x.c)]).filter(x => x[0] && x[1]);
   // the sources whose description still says what is no longer so, each with what it is to say. (What is added to a sentence keeps the
@@ -46,6 +47,7 @@ async function put(pool, { domain, creator, by = 'Shervin', sources = [], links 
       const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [domain, author, USER, '@' + u.handle + '\n' + line(u.cover) + '\n' + line(u.name) + (u.bio ? '\n' + String(u.bio).trim() : '')]);
       known[low(u.handle)] = N(id); have.add(low(u.handle)); made.users++;
       for (const [p, num, value] of u.under || []) if (idOf(p)) await place(idOf(p), N(id), num, value); else later.push({ p, c: N(id), num, value, says: u.handle });
+      if (u.named && idOf(u.named) && idOf('NamedAfter')) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [domain, author, idOf('NamedAfter'), idOf(u.named), N(id)]); made.links++; }
     }
     const ever = await everOf(run, pairs());
     for (const x of [...later, ...placed]) {
@@ -57,6 +59,21 @@ async function put(pool, { domain, creator, by = 'Shervin', sources = [], links 
   });
   for (const u of sources) heard(u.handle);
   return made;
+}
+
+/* What sources the site wrote itself are called, said anew: `texts` is [{ id, name, bio }]. A hundred at a time, so that nobody waits long for
+   the ledger's one writer. Gives how many. */
+/** @param {any} pool @param {{ domain: number, creator: number, texts: { id: number, name: string, bio?: string }[] }} which */
+async function say(pool, { domain, creator, texts }) {
+  let said = 0;
+  for (let i = 0; i < texts.length; i += 100) {
+    const some = texts.slice(i, i + 100), to = new Map(some.map(t => [N(t.id), t]));
+    said += await together(pool, async run => { let n = 0;
+      for (const u of await run(`SELECT id, version, handle, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[]) ORDER BY id`, [some.map(t => t.id)])) { const t = to.get(N(u.id));
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [domain, creator, USER, u.id, u.version, '@' + u.handle + '\n' + u.cover + '\n' + line(t.name) + (t.bio ? '\n' + t.bio : '')]); n++; }
+      return n; });
+  }
+  return said;
 }
 
 // A write of the start that meets a database that is away (restarting, being moved to another plan) waits for it and is tried
@@ -90,4 +107,4 @@ async function leave(pool, { domain, creator, named, root, keep, views = [] }) {
     left += found.length;
   }
 }
-module.exports = { write, away, leave };
+module.exports = { write, away, leave, say };

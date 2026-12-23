@@ -1,0 +1,57 @@
+// terms.js: a text says what Mench calls a thing by its source, so one rename reaches every form of the word. Run: node
+// terms.test.js What Mench is, in full: https://mench.com/about
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const terms = require('./terms'), words = require('./words');
+let passed = 0, failed = 0;
+const test = (what, fn) => { try { fn(); passed++; } catch (e) { failed++; console.error('FAILED: ' + what + '\n ' + String(e.message).split('\n').slice(0, 14).join('\n ')); } };
+// the keys of these texts as the ledger would have them if each source here were called this: { the handle it was born with: its name }
+const said = (text, names, handles = {}) => { const now = {}; for (const k of terms.keysIn(text)) { const v = terms.say(k, h => names[h], h => handles[h]); if (v !== k) now[k] = v; } return terms.fill(text, now); };
+
+test('nothing renamed: a text reads as it was written, and nothing is sent to the page', () => {
+  const t = 'Nobody else is in this {space}. {A note} of {AI models}, {an app} and {the ledger} {}';
+  assert.strictEqual(terms.plain(t), 'Nobody else is in this space. A note of AI models, an app and the ledger {}');
+  for (const [k, born] of [['space', 'Spaces'], ['a space', 'Spaces'], ['Spaces', 'Spaces'], ['AI model', 'AI Models'], ['models', 'AI Models'], ['an app', 'Apps']]) assert.strictEqual(terms.say(k, () => born), k);
+});
+test('one source renamed: one and several, small and capital, with the article the new word needs', () => {
+  const to = { Workspaces: 'Projects' };
+  assert.strictEqual(said('{Spaces} you belong to: share it with {a space}, or with several {spaces}. This {space}', to), 'Projects you belong to: share it with a project, or with several projects. This project');
+  assert.strictEqual(said('{A note} by {}, or {a note} of yours', { Post: 'Idea' }), 'An idea by {}, or an idea of yours');
+  assert.strictEqual(said('{An app}, {an app}', { apps: 'Tools' }), 'A tool, a tool');
+  assert.strictEqual(said('{a subspace} and {subspaces}', { SubTeam: 'Subproject' }), 'a subproject and subprojects');
+  assert.strictEqual(said('{A note} and {a source}', { Post: 'Hour', users: 'URLs' }), 'An hour and a URL');
+});
+test('a name of several words: capitals of its own stay, the rest is written as the text writes it, and its last word stands for it', () => {
+  const to = { AIApps: 'AI Assistants' };
+  assert.strictEqual(said('{AI models} you connected. Which {model}? {An AI model}, {a model}', to), 'AI assistants you connected. Which assistant? An AI assistant, an assistant');
+  assert.strictEqual(said('{AI models} answer', { AIApps: 'Assistants' }), 'Assistants answer', 'a sentence still begins with a capital');
+  assert.strictEqual(said('{Your} {skills}, {a skill}', { Skill: 'House Rules' }), 'Your rules, a rule');
+  assert.strictEqual(said('open the {left menu}', { LeftMenu: 'Side Bar' }), 'open the side bar');
+});
+test('what one app or button is called is said letter for letter, and a handle as the source has it today', () => {
+  assert.strictEqual(said('Open {AI Settings}, then {New Note}', { AIUsage: 'My AIs', NewIdea: 'New Idea' }), 'Open My AIs, then New Idea');
+  assert.strictEqual(said('a note that references {@Skill}', {}, { Skill: 'GenieSkills' }), 'a note that references @GenieSkills');
+  assert.strictEqual(terms.bornOf('AI Settings'), 'AIUsage'); assert.strictEqual(terms.bornOf('an AI model'), 'AIApps'); assert.strictEqual(terms.bornOf('Skills'), 'Skill');
+});
+test('a renamed text keeps saying its terms, and one whose source is called nothing says what it was written with', () => {
+  assert.strictEqual(terms.fill('Your {spaces}', { spaces: 'projects' }), 'Your projects'); assert.strictEqual(said('Your {spaces}', { Workspaces: '' }), 'Your spaces');
+});
+test('one and several, for the words English has rules for and the ones it has not', () => {
+  for (const [one, many] of [['space', 'spaces'], ['reply', 'replies'], ['box', 'boxes'], ['branch', 'branches'], ['person', 'people'], ['class', 'classes'], ['status', 'statuses'], ['day', 'days'], ['API', 'APIs'], ['movie', 'movies'], ['cache', 'caches'], ['series', 'series']]) {
+    assert.strictEqual(terms.many(one), many); assert.strictEqual(terms.one(many), one); assert.strictEqual(terms.many(many), many); assert.strictEqual(terms.one(one), one); }
+});
+test('every form of a name beside the same form of another, for what people wrote', () => {
+  assert.deepStrictEqual(new Map(terms.swaps('Spaces', 'Projects')), new Map([['Spaces', 'Projects'], ['spaces', 'projects'], ['Space', 'Project'], ['space', 'project']]));
+  const m = new Map(terms.swaps('AI Models', 'AI Assistants')); assert.strictEqual(m.get('AI models'), 'AI assistants'); assert.strictEqual(m.get('AI Model'), 'AI Assistant');
+  assert.deepStrictEqual(terms.swaps('Note', 'Note'), []);
+});
+test('the page says a term as the server does', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'page', 'start.js'), 'utf8'), line = src.split('\n').find(l => /^ {2}function meant\(/.test(l)); assert.ok(line);
+  const meant = new Function(line + '; return meant;')(), now = { space: 'project', 'a space': 'a project', 'AI models': 'assistants', '@Skill': '@Rules' };
+  for (const t of ['{a space} and {spaces}, {}', '{AI models} answer. {AI models} ask {AI models}', 'Reference {@Skill}', 'none', 'Say: {AI models}']) assert.strictEqual(meant(t, now), terms.fill(t, now), t);
+});
+test('every term the site says is one the code knows, and each text says its terms the same way wherever it is written', () => {
+  const want = words.want(words.sources(__dirname)), odd = [...new Set(want.words.flatMap(w => terms.keysIn(w.text)))].filter(k => !terms.bornOf(k));
+  assert.deepStrictEqual(odd, []); assert.deepStrictEqual(want.split || [], []);
+});
+console.log(failed ? 'terms: some tests failed' : 'terms: ' + passed + ' tests passed'); if (failed) process.exitCode = 1;

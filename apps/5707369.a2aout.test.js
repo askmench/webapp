@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert');
 const make = require('./5707369.a2aout');
-const { outgoing, shapeOf, STATE, ASKED, RECORD, MOST } = make;
+const { outgoing, shapeOf, STATE, RECORD, MOST } = make, ASKED = make.asked();
 const { PmsError } = require('./43017');
 const guardRules = require('../guard');
 let passed = 0; const waits = [];

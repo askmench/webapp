@@ -9,7 +9,8 @@
   // what it says in a page, as words.js has it: a script in a page cannot read that file, so the background hands it the words
   let now = {};
   const words = async () => { now = (await ask({ type: 'words' })) || {}; };
-  const Hx = (handle, text, ...values) => { const parts = String(now[handle] || text).split('{}'); return parts.map((part, i) => esc(part) + (i < parts.length - 1 ? String(values[i] ?? '') : '')).join(''); }, Tx = (handle, text) => now[handle] || text;
+  const plain = text => String(text).replace(/\{([A-Za-z@][^{}]*)\}/g, '$1');      // {credential}: what Mench calls that thing, said as it is written here
+  const Hx = (handle, text, ...values) => { const parts = plain(now[handle] || text).split('{}'); return parts.map((part, i) => esc(part) + (i < parts.length - 1 ? String(values[i] ?? '') : '')).join(''); }, Tx = (handle, text) => plain(now[handle] || text);
 
   // ---------- on the Mench site: the app's page and this browser ----------
   // Listening from the first moment (the page may ask before this script knows which site is Mench), answering only there

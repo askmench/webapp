@@ -33,6 +33,7 @@
 // entry out of everyone's menu: @apps itself sits under one on the ledger.) A site or a member that blocks an app
 // leaves it out of their menu, as before.
 'use strict';
+const Sx = require('./say');                                  // what the server says in its own words: each text a source on the ledger
 const born = require('./born');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const N = Number, INCLUDE = 4230;
@@ -155,8 +156,8 @@ const adds = (run, domain, by) => async c => N((await run(`SELECT mench.append($
 // chains that took }, or null where @SiteLeftMenus is not on this ledger yet, and it waits for the next start
 async function keeper(run, { domain, by, siteId, siteName, freeHandle }) {
   const { kind, user } = await siteHolder(run, siteId); if (!kind || user) return user && { ...user, made: 0 };
-  const name = (String(siteName || '').replace(/\s+/g, ' ').trim() + ' Default Left Menu').trim().slice(0, 200), handle = freeHandle ? await freeHandle(run, name) : null; if (!handle) return null;
-  const add = adds(run, domain, by), id = await add({ type: USER, value: '@' + handle + '\nfar fa-bars\n' + name + '\nThe default left menu of this site: the apps placed under it, in the order of their numbers, and the widgets everyone here has. Set in the Website Settings of the site (Default Left Menu).' });
+  const name = Sx('SayDefaultLeftMenu6df3', "{} Default {Left Menu}", String(siteName || '').replace(/\s+/g, ' ').trim()).trim().slice(0, 200), handle = freeHandle ? await freeHandle(run, name) : null; if (!handle) return null;
+  const add = adds(run, domain, by), id = await add({ type: USER, value: '@' + handle + '\nfar fa-bars\n' + name + '\n' + Sx('SayTheDefaultLeftMenuOfThisSiteTheAppsPlacedUnd8w16', "The default {left menu} of this site: the {apps} placed under it, in the order of their numbers, and the widgets everyone here has. Set in the Website Settings of the site (Default {Left Menu}).") });
   await add({ user_in: kind, user_out: id });
   await add({ user_in: N(siteId), user_out: id });
   return { id, handle, name, made: 3 };

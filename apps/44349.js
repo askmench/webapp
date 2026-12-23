@@ -81,7 +81,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpe
     const s = SETTINGS.find(x => x[0].toLowerCase() === String(setting || '').toLowerCase()), c = s && s[2].find(x => x[0].toLowerCase() === String(choice || '').toLowerCase());
     if (!c) throw new Say(Sx('SayThatIsNotOneOfTheChoices', "That is not one of the choices"));
     const at = await born.idsOf(q, [s[0], ...s[2].map(x => x[0])]), id = h => N(at[h.toLowerCase()]) || 0;
-    if (!id(c[0])) throw new Say(Sx('SayTheCalendarSettingsAreBeingPreparedTryAgainI69xy', "The calendar settings are being prepared. Try again in a minute"));
+    if (!id(c[0])) throw new Say(Sx('SayTheCalendarSettingsAreBeingPreparedTryAgainI69xy', "The {calendar} settings are being prepared. Try again in a minute"));
     await together(pool, async run => {
       const had = await run(`SELECT id, user_in FROM mench.links WHERE type = ${INCLUDE} AND user_out = $1 AND creator = $1 AND user_in = ANY($2::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [me.id, s[2].map(x => id(x[0])).filter(Boolean)]);
       if (!(had.length === 1 && N(had[0].user_in) === id(c[0]))) {
@@ -97,7 +97,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpe
     only = ONLY.includes(only) ? only : '';
     show = SHOWS.includes(show) ? show : 'all'; today = dayOf(today);
     if (!DAY.test(from || '') || !DAY.test(to || '') || from > to) throw new Say(Sx('SayARangeIsTwoDatesTheFirstNotAfterTheSecond3mga', "A range is two dates, the first not after the second"));
-    if ((new Date(to) - new Date(from)) / 86400000 > 120) throw new Say(Sx('SayACalendarReadsAtMostFourMonthsAtATime', "A calendar reads at most four months at a time"));
+    if ((new Date(to) - new Date(from)) / 86400000 > 120) throw new Say(Sx('SayACalendarReadsAtMostFourMonthsAtATime', "{A calendar} reads at most four months at a time"));
     const todo = await born.idOf(q, 'todo'), own = only === 'tasks' ? await mineOpen('p.id', '$1') : '';
     const plain = await q(`SELECT l.id, l.post_in, l.value, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.posts p ON p.id = l.post_in JOIN mench.users u ON u.id = l.user_in
       WHERE ${DATED} AND left(l.value, 10) >= $4 AND left(l.value, 10) <= $5 AND ${BEARS()}${only === 'tasks' ? ' AND ' +

@@ -534,6 +534,29 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .46); }
 .lkhead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; font-size: 14px; }
 .lkhead span { color: var(--muted); }
 .lkhead b { overflow-wrap: anywhere; }
+/* what takes its name from the source being edited, and what would change with it: a part for each, its lines ticked */
+.relbox { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 10px; min-width: 0; }
+.relbox:empty { display: none; }
+.relbox p { margin: 0; }
+.relhead { font-weight: 500; font-size: 14px; }
+.relbox summary { display: flex; align-items: center; gap: 9px; padding: 3px 0; font-size: 14px; font-weight: 500; cursor: pointer; list-style: none; }
+.relbox summary::-webkit-details-marker { display: none; }
+.relbox summary::after { content: ""; width: 7px; height: 7px; margin: 0 5px 0 auto; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); flex: none; }
+.relbox details[open] > summary::after { transform: rotate(45deg); }
+.relbox input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(--ink); flex: none; }
+.relnames { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 6px 0 2px; max-height: 190px; overflow: auto; }
+.relnames a { padding: 3px 10px; border: 1px solid var(--line); border-radius: 99px; color: inherit; font-size: 13px; text-decoration: none; overflow-wrap: anywhere; }
+.relnames a:hover, .relnames a:focus-visible { background: var(--soft); }
+.rellist { list-style: none; margin: 4px 0 2px; padding: 0; max-height: min(46dvh, 420px); overflow: auto; border-top: 1px solid var(--line); }
+.rellist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; border-bottom: 1px solid var(--line); }
+.rellist label { display: flex; align-items: flex-start; gap: 9px; padding: 8px 0; min-width: 0; cursor: pointer; }
+.relw { display: grid; gap: 1px; min-width: 0; font-size: 14px; line-height: 1.35; }
+.relw b { font-weight: 500; overflow-wrap: anywhere; }
+.relw small { color: var(--muted); font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.relw del { opacity: .75; }
+.relw ins { color: var(--ink); font-weight: 600; text-decoration: none; }
+.relat { display: grid; place-items: center; width: 34px; height: 34px; color: var(--muted); }
+.relat .ic { width: 13px; height: 13px; }
 .dlg .say { margin: 0; line-height: 1.5; }
 .dlg .err, .adder .err { margin: 0; color: var(--red); font-weight: 500; }
 .dlgbtns { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; position: sticky; bottom: 0; margin: 0 -20px -20px; padding: 12px 20px 16px; background: var(--bg); border-top: 1px solid var(--line); }

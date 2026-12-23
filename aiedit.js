@@ -65,10 +65,10 @@ function asked(text) {
 module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }) => {
   const { Say } = pub;
   const known = () => made('the sources of AI Edit', async () => { const at = await idsOf(q, [BORN.app, BORN.skill]), id = N(at.aiedit) || 0; const [u] = id ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [id]) : []; return { app: id, skill: N(at.skill) || 0, handle: u ? u.handle : '', name: u ? u.name : '' }; });
-  const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayAIEditIsNotSetUpOnThisLedgerYet37so', "AI Edit is not set up on this ledger yet")); return k; };
+  const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayAIEditIsNotSetUpOnThisLedgerYet37so', "{AI Edit} is not set up on this {ledger} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   const pressed = often(MOST.hour);                                 // the new versions a member asked for this hour
-  const modelOf = async (me, to) => { const d = await ai.resolveModel(me, to); if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect an AI model with your own key first: it is made with it")); return d; };
+  const modelOf = async (me, to) => { const d = await ai.resolveModel(me, to); if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect {an AI model} with your own key first: it is made with it")); return d; };
   const titleOf = n => oneLine(n.words.split('\n')[0].replace(/[@#]/g, ''), MOST.title);
   const shown = n => ({ post: n.row.hashtag, title: titleOf(n), words: n.words, kept: [...n.head, ...n.tail].map(l => l.trim()).filter(Boolean), version: N(n.row.version), mine: n.mine });
 
@@ -117,7 +117,7 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
   async function open(site, me, body) {
     const k = await ready(), n = await versions.noteOf(me, body.post), [options, choices, d, t, replied] = await Promise.all([optionsOf(k, me), ai.modelChoices(me).catch(() => []), ai.resolveModel(me, '').catch(() => null),
       n.mine ? tree(site, n.row.hashtag, me).catch(() => null) : null, q(`SELECT count(*)::int AS n FROM mench.links WHERE post_out = $1 AND type = ANY($2::bigint[])`, [n.row.id, ANSWERS])]);
-    if (!n.words.trim()) throw new Say(Sx('SayThatNoteHasNoWordsToWorkOn', "That note has no words to work on"));
+    if (!n.words.trim()) throw new Say(Sx('SayThatNoteHasNoWordsToWorkOn', "That {note} has no words to work on"));
     return { ok: true, app: k.handle, notes: [shown(n)], mine: n.mine, inside: t ? t.posts.slice(1).filter(p => !p.closed).length : 0, replies: N(replied[0] && replied[0].n) || 0, options: options.map(({ how, ...o }) => o),
       connected: !!d, choices, dflt: d ? { handle: d.handle, name: d.name } : null, most: { say: MOST.say, models: MOST.models } };
   }
@@ -134,7 +134,7 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
       const [by] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = $1`, [r.row.creator]);
       return { ...(await open(site, me, { post: t.hashtag })), offered: { post: r.row.hashtag, by: by || { handle: '', name: '' }, text: V.revived(r.words, V.refsOf(n.words)) } };
     }
-    throw new Say(Sx('SayThatIsNoVersionOfANoteOfYours', "That is no version of a note of yours"));
+    throw new Say(Sx('SayThatIsNoVersionOfANoteOfYours', "That is no {version} of {a note} of yours"));
   }
 
   /* New versions by one model: one question, with the member's key. `so`: the words so far of each note, where the member goes on
@@ -142,11 +142,11 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
   async function make(site, me, body) {
     const k = await ready(), first = await versions.noteOf(me, body.post), notes = [first, ...(body.inside ? (await insideOf(site, me, first)).notes : [])].filter(n => n === first || n.mine);
     const many = notes.length > 1, d = await modelOf(me, body.to), opt = body.option ? (await optionsOf(k, me)).find(o => o.id === N(body.option)) : null, say = oneLine(body.say, MOST.say);
-    if (body.option && !opt) throw new Say(Sx('SayThatIsNotSomethingAIEditCanBeAskedOpenItAgai59ci', "That is not something AI Edit can be asked. Open it again"));
-    if (!opt && say.length < 3) throw new Say(Sx('SayChooseWhatToDoWithTheNoteOrSayItInYourOwnWor110n', "Choose what to do with the note, or say it in your own words"));
-    if (!first.words.trim() && !many) throw new Say(Sx('SayThatNoteHasNoWordsToWorkOn', "That note has no words to work on"));
+    if (body.option && !opt) throw new Say(Sx('SayThatIsNotSomethingAIEditCanBeAskedOpenItAgai59ci', "That is not something {AI Edit} can be asked. Open it again"));
+    if (!opt && say.length < 3) throw new Say(Sx('SayChooseWhatToDoWithTheNoteOrSayItInYourOwnWor110n', "Choose what to do with the {note}, or say it in your own words"));
+    if (!first.words.trim() && !many) throw new Say(Sx('SayThatNoteHasNoWordsToWorkOn', "That {note} has no words to work on"));
     const replied = opt && opt.replies ? await repliesTo(k, me, first) : [];
-    if (opt && opt.replies && !replied.length) throw new Say(Sx('SayNobodyHasRepliedToThisNoteYet', "Nobody has replied to this note yet"));
+    if (opt && opt.replies && !replied.length) throw new Say(Sx('SayNobodyHasRepliedToThisNoteYet', "Nobody has replied to this {note} yet"));
     const values = { replies: replied.join('\n\n') }, tell = !opt ? '' : opt.how ? skills.render(opt.how, values) : skill.about(opt.id, values);
     const so = new Map((Array.isArray(body.so) ? body.so : []).slice(0, MOST.inside).map(x => [String(x && x.post).toLowerCase(), String(x && x.text || '').slice(0, MOST.out)]));
     const work = notes.map(n => { const was = V.masked(n.words), now = so.get(n.row.hashtag.toLowerCase()), on = now !== undefined && now.trim() !== n.words.trim() ? V.masked(now, was.lines) : null;

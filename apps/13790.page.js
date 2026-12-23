@@ -3,8 +3,8 @@
   const isEmoji = c => !!c && c.length <= 16 && !/[\w<>&\s]/.test(c);
   const HOW = () => ({ all: [Tx('SayWentThrough66f4', "went through"), Tx('SayWentThroughAllOf0rtv', "went through all of")], any: [Tx('SayWentThrough66f4', "went through"), Tx('SayWentThroughAnyOf568c', "went through any of")], notAll: [Tx('SayDidNotGoThrough2aza', "did not go through"), Tx('SayDidNotGoThroughAllOf6tp4', "did not go through all of")], notAny: [Tx('SayDidNotGoThrough2aza', "did not go through"), Tx('SayWentThroughNoneOf5l9m', "went through none of")],
     allU: [Tx('SayAreUnder14fh', "are under"), Tx('SayAreUnderAllOf37tf', "are under all of")], anyU: [Tx('SayAreUnder14fh', "are under"), Tx('SayAreUnderAnyOf48fx', "are under any of")], notAllU: [Tx('SayAreNotUnder81tj', "are not under"), Tx('SayAreNotUnderAllOf6njk', "are not under all of")], notAnyU: [Tx('SayAreNotUnder81tj', "are not under"), Tx('SayAreUnderNoneOf4gpy', "are under none of")] });
-  const ruleOf = s => !s.rule.length ? Tx('SayMembersWhoWentThroughThisNote1qfb', "Members who went through this note.")
-    : Tx('SayMembersWho63f4', "Members who {}.", (s.rule.map(r => HOW()[r.how][r.names.length > 1 ? 1 : 0] + ' ' + r.names.map(x => '<a class="at" href="/' + esc(x[0] === '#' ? x.slice(1) : x) + '">' + esc(x) + '</a>').join(', ')).join(', ' + Tx('SayAnd698w', "and") + ' ')));
+  const ruleOf = s => !s.rule.length ? Tx('SayMembersWhoWentThroughThisNote1qfb', "{Members} who went through this {note}.")
+    : Tx('SayMembersWho63f4', "{Members} who {}.", (s.rule.map(r => HOW()[r.how][r.names.length > 1 ? 1 : 0] + ' ' + r.names.map(x => '<a class="at" href="/' + esc(x[0] === '#' ? x.slice(1) : x) + '">' + esc(x) + '</a>').join(', ')).join(', ' + Tx('SayAnd698w', "and") + ' ')));
   const cellText = c => c === undefined ? '' : c === 1 ? '✓' : c.s ? 'private' : c.u ? c.u : [c.t, ...(c.c || [])].filter(Boolean).join(' · ');
   function sheetRows(s) {
     if (!sheet.by) return s.rows;
@@ -28,12 +28,12 @@
     const td = (c, col) => {
       if (c === undefined) return '<td></td>';
       if (c === 1) return '<td class="on">' + (col.kind === 'user' && isEmoji(col.cover) ? esc(col.cover) : '✓') + '</td>';
-      if (c.s) return '<td class="dim" title="' + Hx('SayPrivateKeptOnTheLedgerAndNotShownHere6d2d', "Private: kept on the ledger, and not shown here") + '">' + icon('lock') + '</td>';
+      if (c.s) return '<td class="dim" title="' + Hx('SayPrivateKeptOnTheLedgerAndNotShownHere6d2d', "Private: kept on the {ledger}, and not shown here") + '">' + icon('lock') + '</td>';
       if (c.u) return '<td><a class="at" href="' + esc(c.u) + '" target="_blank" rel="noopener nofollow" title="' + esc(c.u) + '">' + icon('link') + '</a></td>';
       const text = cellText(c);
       return '<td><span class="tx" title="' + esc(text) + '">' + esc(text) + '</span></td>';
     };
-    return '<div class="sheetbox" id="sheetbox"><table class="sheet' + (sheet.full ? ' full' : '') + '"><thead><tr><th scope="col" class="mem" data-sort="name">' + n(s.count) + (s.count === 1 ? ' ' + Hx('SayMember1l2l', "member") : ' ' + Hx('SayMembers4jv2', "members")) + arrow('name') + '</th>' + s.columns.map(th).join('') + '</tr></thead><tbody>'
+    return '<div class="sheetbox" id="sheetbox"><table class="sheet' + (sheet.full ? ' full' : '') + '"><thead><tr><th scope="col" class="mem" data-sort="name">' + n(s.count) + (s.count === 1 ? ' ' + Hx('SayMember1l2l', "{member}") : ' ' + Hx('SayMembers4jv2', "{members}")) + arrow('name') + '</th>' + s.columns.map(th).join('') + '</tr></thead><tbody>'
       + sheetRows(s).map(r => '<tr><th scope="row" class="mem"><a href="/@' + esc(r.handle) + '">' + avatar(r, 's') + '<span>' + esc(r.name) + '</span></a></th>' + s.columns.map(c => td(r.c[c.key], c)).join('') + '</tr>').join('') + '</tbody></table></div>';
   }
   document.addEventListener('click', e => {
@@ -48,23 +48,23 @@
   views.sheet = async tag => {
     const s = tag ? await get('/api/sheet/' + encodeURIComponent(tag)) : null;
     if (!s || s.locked) sheet.data = null;
-    if (!s) return head(W('sheet'), true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", (tag || '')), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The hashtag may have been renamed or removed."));
-    if (s.locked) return head(W('sheet'), true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayASheetIsForTheNotesAuthor8kbu', "A sheet is for the note's author") + '</b>' + (ME ? Hx('SayItListsTheMembersOfANoteWithWhatEachOfThemAn8jpd', "It lists the members of a note with what each of them answered, so only its author and administrators may open it.") : Hx('SaySignInAsTheAuthorOfThisNoteToOpenIt0q3o', "Sign in as the author of this note to open it.") + '<br><br><a class="btn" href="' + urlOf('login') + '">' + Hx('SaySignIn', "Sign in") + '</a>') + '</div>';
+    if (!s) return head(W('sheet'), true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", (tag || '')), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The {hashtag} may have been renamed or removed."));
+    if (s.locked) return head(W('sheet'), true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayASheetIsForTheNotesAuthor8kbu', "{A sheet} is for the {note}'s author") + '</b>' + (ME ? Hx('SayItListsTheMembersOfANoteWithWhatEachOfThemAn8jpd', "It lists the {members} of {a note} with what each of them answered, so only its author and {administrators} may open it.") : Hx('SaySignInAsTheAuthorOfThisNoteToOpenIt0q3o', "Sign in as the author of this {note} to open it.") + '<br><br><a class="btn" href="' + urlOf('login') + '">' + Hx('SaySignIn', "Sign in") + '</a>') + '</div>';
     if (sheet.tag !== s.hashtag) { sheet.by = ''; sheet.down = false; sheet.full = false; }       // another post's sheet starts in the order of arrival
     sheet.data = s; sheet.tag = s.hashtag;
     if (sheet.by && sheet.by !== 'name' && !s.columns.some(c => c.key === sheet.by)) sheet.by = '';
     document.title = W('sheet') + ': ' + s.title + ' | ' + SITE.name;
     const h = s.hidden, notes = [
-      s.capped ? Tx('SayOnlyTheLatestMembersAreListed5tu0', "Only the latest {} members are listed.", n(s.count)) : '',
-      h.users ? (h.users === 1 ? Tx('Say1ColumnThatIsMembersOwnDetailsIsShownToAdmin581l', "1 column that is members' own details is shown to administrators only.") : Tx('SayColumnsThatAreMembersOwnDetailsAreShownToAdm5j15', "{} columns that are members' own details are shown to administrators only.", n(h.users))) : '',
-      h.posts ? (h.posts === 1 ? Tx('Say1ColumnIsANoteBySomeoneElseWithNothingInItTh91vw', "1 column is a note by someone else with nothing in it that is yours to see.") : Tx('SayColumnsAreNotesBySomeoneElseWithNothingInThe0qyi', "{} columns are notes by someone else with nothing in them that is yours to see.", n(h.posts))) : '',
-      h.apps ? (h.apps === 1 ? Tx('SayTheColumnForAnAppIsLeftOutUntilThatAppIsRebu7p7m', "The column for an app is left out until that app is rebuilt.") : Tx('SayTheColumnsForAppsAreLeftOutUntilThoseAppsAre3rh0', "The {} columns for apps are left out until those apps are rebuilt.", n(h.apps))) : '',
+      s.capped ? Tx('SayOnlyTheLatestMembersAreListed5tu0', "Only the latest {} {members} are listed.", n(s.count)) : '',
+      h.users ? (h.users === 1 ? Tx('Say1ColumnThatIsMembersOwnDetailsIsShownToAdmin581l', "1 column that is {members}' own details is shown to {administrators} only.") : Tx('SayColumnsThatAreMembersOwnDetailsAreShownToAdm5j15', "{} columns that are {members}' own details are shown to {administrators} only.", n(h.users))) : '',
+      h.posts ? (h.posts === 1 ? Tx('Say1ColumnIsANoteBySomeoneElseWithNothingInItTh91vw', "1 column is {a note} by someone else with nothing in it that is yours to see.") : Tx('SayColumnsAreNotesBySomeoneElseWithNothingInThe0qyi', "{} columns are {notes} by someone else with nothing in them that is yours to see.", n(h.posts))) : '',
+      h.apps ? (h.apps === 1 ? Tx('SayTheColumnForAnAppIsLeftOutUntilThatAppIsRebu7p7m', "The column for {an app} is left out until that {app} is rebuilt.") : Tx('SayTheColumnsForAppsAreLeftOutUntilThoseAppsAre3rh0', "The {} columns for {apps} are left out until those {apps} are rebuilt.", n(h.apps))) : '',
       h.more ? Tx('SayMoreColumnsDoNotFitAndAreLeftOut81px', "{} more columns do not fit and are left out.", n(h.more)) : ''].filter(Boolean);
     return head(W('sheet'), true, '<a class="btn line small" href="/' + esc(s.hashtag) + '">#' + esc(s.hashtag) + '</a>')
       + '<div class="sheethead"><h2><a href="/' + esc(s.hashtag) + '">' + esc(s.title) + '</a></h2><p>' + ruleOf(s) + '</p>'
-      + '<p class="dim">' + icon('lock') + ' ' + (s.admin ? Hx('SayOnlyAdministratorsCanOpenThisSheet2h01', "Only administrators{} can open this sheet.", (s.mine ? ' ' + Hx('SayAndYouAsItsAuthor8axz', "and you, as its author,") : ' ' + Hx('SayAndTheNotesAuthor6val', "and the note's author"))) : Hx('SayOnlyYouAsItsAuthorAndAdministratorsCanOpenTh91cw', "Only you, as its author, and administrators can open this sheet."))
-      + (s.pinned.length ? ' ' + Hx('SayColumnsComeFrom03vx', "Columns come from {}.", (s.pinned.map(x => '<a class="at" href="/' + esc(x) + '">' + esc(x) + '</a>').join(', '))) : s.columns.length ? ' ' + Hx('SayColumnsAreTheNotesItLeadsToAndTheSourcesItMe3m1m', "Columns are the notes it leads to and the sources it mentions.") : '') + '</p>'
+      + '<p class="dim">' + icon('lock') + ' ' + (s.admin ? Hx('SayOnlyAdministratorsCanOpenThisSheet2h01', "Only {administrators}{} can open this {sheet}.", (s.mine ? ' ' + Hx('SayAndYouAsItsAuthor8axz', "and you, as its author,") : ' ' + Hx('SayAndTheNotesAuthor6val', "and the {note}'s author"))) : Hx('SayOnlyYouAsItsAuthorAndAdministratorsCanOpenTh91cw', "Only you, as its author, and {administrators} can open this {sheet}."))
+      + (s.pinned.length ? ' ' + Hx('SayColumnsComeFrom03vx', "Columns come from {}.", (s.pinned.map(x => '<a class="at" href="/' + esc(x) + '">' + esc(x) + '</a>').join(', '))) : s.columns.length ? ' ' + Hx('SayColumnsAreTheNotesItLeadsToAndTheSourcesItMe3m1m', "Columns are the {notes} it leads to and the {sources} it mentions.") : '') + '</p>'
       + notes.map(x => '<p class="dim">' + esc(x) + '</p>').join('')
       + (s.columns.some(c => c.kind === 'post') || s.rows.some(r => Object.values(r.c).some(c => c !== 1 && c.t)) ? '<button type="button" class="btn line small" data-full aria-pressed="' + sheet.full + '">' + (sheet.full ? Hx('SayShortenAnswers', "Shorten answers") : Hx('SayShowWholeAnswers', "Show whole answers")) + '</button>' : '') + '</div>'
-      + (s.count ? sheetTable(s) : empty(Tx('SayNobodyYet', "Nobody yet"), s.rule.length ? Tx('SayNoMemberFitsWhatThisNoteAsksFor793u', "No member fits what this note asks for.") : Tx('SayNobodyHasGoneThroughThisNoteYet05mi', "Nobody has gone through this note yet.")));
+      + (s.count ? sheetTable(s) : empty(Tx('SayNobodyYet', "Nobody yet"), s.rule.length ? Tx('SayNoMemberFitsWhatThisNoteAsksFor793u', "No {member} fits what this {note} asks for.") : Tx('SayNobodyHasGoneThroughThisNoteYet05mi', "Nobody has gone through this {note} yet.")));
   };

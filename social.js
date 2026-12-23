@@ -117,8 +117,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
     hiddenMemo.delete(me.id);
     if (ON_POST[verb]) return write(async run => {
       const [p] = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
-      if (!p) throw new Say(Sx('SayThatNoteNoLongerExists', "That note no longer exists"));
-      if (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin) throw new Refuse(Sx('SayThatNoteIsNotOpenToYou', "That note is not open to you"));
+      if (!p) throw new Say(Sx('SayThatNoteNoLongerExists', "That {note} no longer exists"));
+      if (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin) throw new Refuse(Sx('SayThatNoteIsNotOpenToYou', "That {note} is not open to you"));
       const type = ON_POST[verb], save = verb === 'save';
       const has = (await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out IS NULL AND ${save ? 'post_in = $3' : 'post_out = $3 AND post_in IS NULL'}`, [type, me.id, p.id])).map(x => x.id);
       const turnOn = want === null ? !has.length : want;
@@ -129,7 +129,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
     });
     return write(async run => {
       const [u] = await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(body.user || '').replace(/^@/, '')]);
-      if (!u) throw new Say(Sx('SayThatSourceNoLongerExists', "That source no longer exists"));
+      if (!u) throw new Say(Sx('SayThatSourceNoLongerExists', "That {source} no longer exists"));
       if (N(u.id) === me.id) throw new Say(Sx('SayThatIsYou', "That is you"));
       const type = ON_USER[verb], between = `post_in IS NULL AND post_out IS NULL`;
       const has = (await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND ${between}`, [type, u.id, me.id])).map(x => x.id);
@@ -140,7 +140,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
         // A superpower is held by being placed under it, which an administrator does. A member's own press must never give one:
         // holding it opens what the site keeps for its holders
         if ((verb === 'follow' || verb === 'subscribe') && !me.admin && (await run(`SELECT 1 FROM mench.chains bc WHERE bc.id = $1 AND lower(split_part(bc.value, E'\\n', 1)) LIKE '@superpowerof%'`, [u.id])).length)
-          throw new Refuse(Sx('SayIsASuperpowerAnAdministratorGivesItAndItCann7p73', "@{} is a superpower: an administrator gives it, and it cannot be followed", u.handle));
+          throw new Refuse(Sx('SayIsASuperpowerAnAdministratorGivesItAndItCann7p73', "@{} is {a superpower}: {an administrator} gives it, and it cannot be followed", u.handle));
         await add(run, site, me, type, { user_in: u.id, user_out: me.id });
         if (verb === 'block')                               // blocking ends the following, both ways
           await voidAll(run, site, me, (await run(`SELECT id FROM mench.links WHERE type = ANY($1) AND ((user_in = $2 AND user_out = $3) OR (user_in = $3 AND user_out = $2)) AND ${between}`, [[TYPE.follow, TYPE.subscribe], u.id, me.id])).map(x => x.id));
@@ -198,10 +198,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
     if (notes.length) out.push(...(await q(`SELECT p.id, p.hashtag, u.handle FROM mench.posts p LEFT JOIN mench.links l ON l.type = $3 AND l.user_in = $1 AND l.user_out = p.creator AND l.post_in IS NULL AND l.post_out IS NULL LEFT JOIN mench.users u ON u.id = l.user_out
       WHERE (lower(p.hashtag) = ANY($2) OR p.id = ANY($4::bigint[])) AND (l.id IS NOT NULL OR NOT (p.creator = $1 OR ${OPEN.replace('$L', '$5')} OR ${GRANTED('p', '$1')})
         AND NOT EXISTS (SELECT 1 FROM mench.links had WHERE had.post_in = $6 AND had.post_out = p.id AND had.user_in IS NULL AND had.user_out IS NULL)) ORDER BY u.id NULLS LAST LIMIT 50`, [me.id, notes, TYPE.block, numbers(notes), LIMITS, of ? N(of) : 0]))
-      .map(r => ({ id: N(r.id), why: r.handle ? Sx('SayHasBlockedYouSoTheirNotesCannotBeRepliedToOr3oqs', "@{} has blocked you, so their notes cannot be replied to or referenced", r.handle)
+      .map(r => ({ id: N(r.id), why: r.handle ? Sx('SayHasBlockedYouSoTheirNotesCannotBeRepliedToOr3oqs', "@{} has blocked you, so their {notes} cannot be replied to or referenced", r.handle)
         : Sx('SayIsNotOpenToYouSoItCannotBeRepliedToOrReferen2vga', "#{} is not open to you, so it cannot be replied to or referenced", said(notes, r.id, r.hashtag)) })));
     if (sources.length) out.push(...(await q(`SELECT a.id, a.handle FROM mench.users a WHERE (lower(a.handle) = ANY($1) OR a.id = ANY($2::bigint[])) AND NOT ${FILE_SEEN('a', me.id)} LIMIT 50`, [sources, numbers(sources)]))
-      .map(r => ({ id: N(r.id), why: Sx('SayIsAPhotoOrAVideoThatIsNotOpenToYouSoANoteOfY2hsf', "@{} is a photo or a video that is not open to you, so a note of yours cannot show it", said(sources, r.id, r.handle)) })));
+      .map(r => ({ id: N(r.id), why: Sx('SayIsAPhotoOrAVideoThatIsNotOpenToYouSoANoteOfY2hsf', "@{} is a photo or a video that is not open to you, so {a note} of yours cannot show it", said(sources, r.id, r.handle)) })));
     return out;
   }
 
@@ -212,16 +212,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
     if (reported.did(me.id).length >= 10) throw new Say(Sx('SayThatIsALotOfReportsInOneHourTryAgainALittleL1l1p', "That is a lot of reports in one hour. Try again a little later"));
     const why = String(body.reason || '').replace(/[@#\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
     const [mods] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [MODERATORS]);
-    if (!mods) throw new Say(Sx('SayReportsAreNotSetUpOnThisLedger', "Reports are not set up on this ledger"));
+    if (!mods) throw new Say(Sx('SayReportsAreNotSetUpOnThisLedger', "Reports are not set up on this {ledger}"));
     let target, line;
     if (body.user) {
       const [u] = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(body.user).replace(/^@/, '')]);
-      if (!u) throw new Say(Sx('SayThatSourceNoLongerExists', "That source no longer exists"));
+      if (!u) throw new Say(Sx('SayThatSourceNoLongerExists', "That {source} no longer exists"));
       if (N(u.id) === me.id) throw new Say(Sx('SayThatIsYou', "That is you"));
       target = '@' + u.handle; line = '?@' + u.handle + (why ? ' ' + why : '');
     } else {
       const [p] = await q(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
-      if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin)) throw new Say(Sx('SayThatNoteNoLongerExists', "That note no longer exists"));
+      if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin)) throw new Say(Sx('SayThatNoteNoLongerExists', "That {note} no longer exists"));
       target = '#' + p.hashtag; line = '?#' + p.hashtag;
     }
     reported(me.id);
@@ -230,7 +230,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SE
   }
   // The reports, newest first, for administrators: who reported what, and why.
   async function reports(me, lookup, named, TITLE, bodies = null) {
-    if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorCanReadReports', "Only an administrator can read reports"));
+    if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorCanReadReports', "Only {an administrator} can read reports"));
     const rows = await q(`SELECT l.id, l.type, l.value, p.id AS pid, p.body, p.creator, p.hashtag, ${TITLE('p.body')} AS title, a.handle AS by_handle, a.name AS by_name, u.handle AS about_user, x.hashtag AS about_post,
         (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time
       FROM mench.links l JOIN mench.posts p ON p.id = l.post_in JOIN mench.users a ON a.id = p.creator LEFT JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.posts x ON x.id = l.post_out
