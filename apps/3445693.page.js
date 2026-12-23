@@ -77,6 +77,7 @@
       + (r.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : r.empty ? '<div class="val dim">' + Hx('SayItsContentWasTakenDown', "Its content was taken down") + '</div>' : sub ? '<div class="val">' + esc(sub) + '</div>' : '')
       + '</div></summary><div class="cbody">' + (opened ? chainBody(r, alone) : '') + '</div></details>';
   }
+  const DIR = { follows: '@ \u2192 @', views: '@ \u2192 #', mentions: '# \u2192 @', ideas: '# \u2192 #' };      // what each kind of link joins
   // Every field of one chain, each under the name the ledger gives it, in the ledger's order. Drawn when the chain is opened.
   function chainBody(r, alone) {
     const t = lg.types[r.type] || { name: '' }, when = lgTime(r.us), utc = when.toISOString().replace(/\.\d+Z$/, '.' + String(r.us).padStart(6, '0').slice(-6) + 'Z');
