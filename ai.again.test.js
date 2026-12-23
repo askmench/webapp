@@ -5,7 +5,7 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const { CUT, cutKind, cutGroups } = require('./ai');
+const { CUT, cutKind, cutGroups, stillComing } = require('./ai');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 
 let passed = 0;
@@ -100,6 +100,17 @@ test('each note is taken back before its answer is asked, so none is asked twice
   assert.ok(voids > 0 && wakes > voids, 'askAgain asks before it has taken the notes back');
   assert.ok(again.includes('failedAt(site, me, run.post, a.app, a.model, CUT.over)'), 'what is not asked again is no longer noted as not answered');
   assert.ok(/const now = leave \? \[\] : run\.asks\.filter\(a => !a\.late\)/.test(again), 'a run that is left, or a note that is late, is asked all the same');
+});
+
+test('an answer noted as not given since it was asked is no longer on its way, though its server is busy yet', () => {
+  const at = Date.UTC(2026, 11, 23, 4, 0, 0), luna = { app: 42858, model: 'gpt-6-luna', since: at }, noted = (app, value, after) => ({ app: String(app), value, time: new Date(at + after).toISOString() });
+  assert.deepStrictEqual(stillComing([luna], []), [luna]);
+  assert.deepStrictEqual(stillComing([luna], [noted(42858, 'gpt-6-luna credit', 120)]), []);
+  assert.deepStrictEqual(stillComing([luna], [noted(42858, 'gpt-6-luna empty 900 20 0.001', 9000)]), [], 'a note that says what it took is a note like any other');
+  assert.deepStrictEqual(stillComing([luna], [noted(42858, 'gpt-6-luna credit', -4000)]), [luna], 'one asked again is on its way, whatever was noted before');
+  assert.deepStrictEqual(stillComing([luna], [noted(42858, 'gpt-6-terra credit', 120), noted(7, 'gpt-6-luna credit', 120)]), [luna], 'another model of its maker, and another app, say nothing of it');
+  const picture = { app: 7, model: '', since: at };
+  assert.deepStrictEqual(stillComing([picture], [noted(7, '- error', 50)]), [], 'one that had chosen no model yet');
 });
 
 console.log('ai.again: ' + passed + ' tests passed');

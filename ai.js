@@ -707,6 +707,10 @@ const CUT = { again: 'again', loop: 'againloop', over: 'restart' }, CUT_ASKED_WI
 //   that follows makes the whole run again, and that run asks; and one whose run told its agent what cannot be told a
 //   second time (me.loopOnce) is left.
 const cutModel = m => String(m || '').replace(/\s+/g, '');      // a model as its note names it: without a space (failedAt)
+// The answers still on their way, of those asked: one that the ledger notes as not given since it was asked is over, though this server
+// may be busy yet with what follows (another app in its place). A page that read the note of it reads no more of it, so it is told so at once.
+// `asked`: { app, model, since }; `rows`: the notes, { app, value, time }. The two clocks may differ by a quarter of a second
+const stillComing = (asked, rows) => asked.filter(x => !rows.some(r => N(r.app) === x.app && harness.stopRead(r.value).model === cutModel(x.model) && new Date(r.time) >= x.since - 250));
 const cutKind = (a, rerun = new Set()) => a.once || !a.plain ? CUT.over : !a.me.viaLoop ? CUT.again : a.me.loopOnce || !a.me.loopTag || rerun.has(N(a.post.id)) ? CUT.over : CUT.loop;
 // The notes to take up, as runs: one for a member, a post and a kind (a loop's post published by hand is answered as any
 // post is, so one post can have a run of each). rows: { id, member, post, app, value, domain, time, hashtag }, oldest first.
@@ -3089,7 +3093,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   };
   async function answer(site, me, p, app, h, opts) {
     const via = (opts && opts.via) || {};
-    const air = { cost: 0, ids: [me.id] }, mine = { site, me, post: p, app, model: h.model, air, at: Date.now(), once: !!via.again, plain: !(via.rank || via.flow || via.team || via.teamSaid || via.batch || via.got || via.fell || via.tried || me.viaKey) };      // (a post written through a key is its program's to send again)
+    const air = { cost: 0, ids: [me.id] }, mine = { site, me, post: p, app, model: h.model, air, at: Date.now(), once: !!via.again, fell: !!via.fell, plain: !(via.rank || via.flow || via.team || via.teamSaid || via.batch || via.got || via.fell || via.tried || me.viaKey) };      // (a post written through a key is its program's to send again)
     underWay.add(mine);
     // the member's own wait between a post and its answer (@AIResponseDelay): 5, 10 or 30 seconds, or none. Once for a
     // post: an app that stands in for one that could not answer, the further parts of a team or a workflow, and an answer
@@ -3135,16 +3139,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     return { asked: went, left: not };
   }
   /* What stands at a note for whoever wrote it, said under it on its page:
-       coming   the answers on their way: { handle, name, cover, model, since }
+       coming   the answers on their way: { handle, name, cover, model, since, fell: does it answer in the place of one that could not }
        lost     the AIs asked in the last week that did not answer, and why: a kind of trouble, or the rule of their member's
                 own that stopped it, as failedAt notes it. Not said any more once that app has answered, or another in its place.
-                `again`: can it be asked again by hand? One a restart cut off is asked again by itself (askAgain) */
+                `again`: can it be asked again by hand? One a restart cut off is asked again by itself (askAgain), and not while
+                another answers in its place */
   const LOST_FOR = 7 * 86400000;
   async function standingAt(me, id) {
     if (!me || !me.id || me.viaKey) return undefined;
     const all = await apps(), face = async (appId, model) => { const a = all.find(x => x.id === N(appId)); return a ? { app: a.id, handle: a.handle, name: a.service && model && model !== '-' ? await titleOf(a, model).catch(() => a.name) : a.name, cover: a.cover || '', model } : null; };
-    const coming = []; for (const a of underWay) if (a.me.id === me.id && N(a.post.id) === N(id)) { const f = await face(a.app.id, a.model); if (f) coming.push({ ...f, since: a.at }); }
-    const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], rows = type ? await q(`SELECT l.id, l.num AS app, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.user_in = $2 AND l.post_out = $3 AND l.post_in IS NULL AND l.user_out IS NULL AND c.time > $4 ORDER BY l.id DESC LIMIT 60`, [type, me.id, N(id), new Date(Date.now() - LOST_FOR)]) : [], lost = [];
+    const asked = []; for (const a of underWay) if (a.me.id === me.id && N(a.post.id) === N(id) && !(a.air && a.air.written)) { const f = await face(a.app.id, a.model); if (f) asked.push({ ...f, since: a.at, fell: !!a.fell }); }
+    const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], rows = type ? await q(`SELECT l.id, l.num AS app, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.user_in = $2 AND l.post_out = $3 AND l.post_in IS NULL AND l.user_out IS NULL AND c.time > $4 ORDER BY l.id DESC LIMIT 60`, [type, me.id, N(id), new Date(Date.now() - LOST_FOR)]) : [], lost = [], coming = stillComing(asked, rows);
     if (rows.length) {
       const f = await fields(), after = await q(`SELECT a.id, a.creator, EXISTS (SELECT 1 FROM mench.links s WHERE s.post_in = a.id AND s.user_in = $5 AND s.user_out IS NULL AND s.post_out IS NULL) AS stands FROM mench.links r JOIN mench.posts a ON a.id = r.post_in
         WHERE r.post_out = $1 AND r.type = $2 AND r.user_in IS NULL AND r.user_out IS NULL AND a.id > $6 AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($4))`, [N(id), REPLY, me.id, ASKS, f.fell ? N(f.fell.id) : 0, N(rows[rows.length - 1].id)]);
@@ -3153,7 +3158,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
       for (const r of rows) { const { model, why } = harness.stopRead(r.value);
         const kind = await kindOf(r.app, model);
         if (lost.some(x => x.app === N(r.app) && x.model === model) || coming.some(x => x.app === N(r.app)) || after.some(a => N(a.id) > N(r.id) && came(a, N(r.app), kind))) continue;
-        const a = await face(r.app, model); if (a) lost.push({ ...a, why, at: r.time, again: why !== CUT.again && why !== CUT.loop }); }
+        const a = await face(r.app, model); if (a) lost.push({ ...a, why, at: r.time, again: why !== CUT.again && why !== CUT.loop && !coming.some(x => x.fell) }); }
     }
     return coming.length || lost.length ? { coming, lost } : undefined;
   }
@@ -4345,4 +4350,4 @@ module.exports.SERVICES = SERVICES;      // for the tests of how each service is
 module.exports.drawModel = drawModel;
 module.exports.why = why;
 module.exports.connsOf = connsOf;
-module.exports.CUT = CUT; module.exports.cutKind = cutKind; module.exports.cutGroups = cutGroups;      // an answer a restart cut off (ai.again.test.js)
+module.exports.CUT = CUT; module.exports.cutKind = cutKind; module.exports.cutGroups = cutGroups; module.exports.stillComing = stillComing;      // an answer a restart cut off, and those still on their way (ai.again.test.js)
