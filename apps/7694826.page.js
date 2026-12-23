@@ -63,13 +63,13 @@
   const agAgain = async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); };
   // a notebook, in a window: what it holds, theirs to rewrite. Their words stand until the next answer rewrites it. `book`: { name, text, about, form (what its form
   // says of whose it is) }: an agent's, or what an AI app wrote down on the last run of a loop (apps/3904406.page.js)
-  const agNotes = a => agBook({ name: a.name, text: a.notebook.text, form: 'data-agnsave="' + esc(a.handle) + '"', about: Hx('SayWhatItDidWhatItLearnedWhatIsPendingYourWords2qku', "What it did, what it learned, what is pending. Your words stand until its next answer, which starts from them and hands the notebook back. Emptied, it starts again from nothing.") });
+  const agNotes = a => agBook({ name: a.name, text: a.notebook.text, form: 'data-agnsave="' + esc(a.handle) + '"', hint: Hx('SayWhatItDidWhatItLearnedWhatIsPendingYourWords2qku', "What it did, what it learned, what is pending. Your words stand until its next answer, which starts from them and hands the notebook back. Emptied, it starts again from nothing.") });
   function agBook(a) {
     let d = $('agndlg'); if (!d) { d = document.createElement('dialog'); d.id = 'agndlg'; d.className = 'dlg wr cxtdlg'; document.body.appendChild(d); d.addEventListener('close', () => { d.innerHTML = ''; });
       d.addEventListener('click', e => { if (e.target.closest('[data-close]')) d.close(); }); }
     const name = Tx('SayNotebookOf9fu7', "Notebook of {}", a.name); d.setAttribute('aria-label', name);
     d.innerHTML = '<form class="sortform" ' + a.form + ' novalidate><div class="dhead"><b>' + esc(name) + '</b><button type="button" class="tdots" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
-      + fl('agntext', Tx('SayWhatItKeepsBetweenItsAnswers', "What it keeps between its answers"), '<textarea class="field" id="agntext" name="text" rows="11" maxlength="1800">' + esc(a.text || '') + '</textarea>', a.about)
+      + fl('agntext', Tx('SayWhatItKeepsBetweenItsAnswers', "What it keeps between its answers"), '<textarea class="field" id="agntext" name="text" rows="11" maxlength="1800">' + esc(a.text || '') + '</textarea>', a.hint)
       + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + Hx('SayCancel', "Cancel") + '</button><button class="btn">' + Hx('SaySave', "Save") + '</button></div></form>';
     if (!d.open) d.showModal();
   }

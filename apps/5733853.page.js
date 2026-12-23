@@ -8,8 +8,8 @@
   function gbMonth(m) {
     const label = m.when === 'last' ? Hx('SayLastMonth', "Last month") : m.when === 'this' ? Hx('SayThisMonth', "This month") : Hx('SayNextMonth', "Next month"), how = m.when === 'last' ? Hx('SayFinal7vw8', "final") : m.when === 'this' ? Hx('SayForecast0oco', "forecast") : Hx('SayBookedSoFar6noz', "booked so far");
     return '<section class="gbm' + (m.when === 'this' ? ' now' : '') + '"><h3>' + label + ' <small>' + esc(m.name) + ' · ' + how + '</small></h3>' + gbSums(m.totals).map(c => {
-      const t = (m.totals || {})[c]; if (!t) return '<p class="gbfee">' + gbMoney(0, 'USD') + '</p><p class="dim gbon">' + Hx('SayNoIncomeFromGenieProperties23n1', "No income from Genie properties") + '</p>';
-      return '<p class="gbfee">' + esc(gbMoney(t.fee, c)) + '</p><p class="dim gbon">' + Hx('SayOnEarnedBy2e57', "on {} earned by {}", esc(gbMoney(t.income, c)), t.props === 1 ? Tx('Say1GenieProperty103w', "1 Genie property") : Tx('SayGenieProperties6lk6', "{} Genie properties", n(t.props))) + '</p>'; }).join('') + '</section>';
+      const t = (m.totals || {})[c]; if (!t) return '<p class="gbfee">' + esc(gbMoney(0, 'USD')) + '</p><p class="dim gbon">' + Hx('SayNoIncomeFromGenieProperties23n1', "No income from Genie properties") + '</p>';
+      return '<p class="gbfee">' + esc(gbMoney(t.fee, c)) + '</p><p class="dim gbon">' + Hx('SayOnEarnedBy2e57', "on {} earned by {}", esc(gbMoney(t.income, c)), t.props === 1 ? Hx('Say1GenieProperty103w', "1 Genie property") : Hx('SayGenieProperties6lk6', "{} Genie properties", n(t.props))) + '</p>'; }).join('') + '</section>';
   }
   const gbCard = (k, i, all) => '<li class="gbc"><span class="gbcb">' + esc((k.brand || '').replace(/^\w/, x => x.toUpperCase())) + '</span><span class="gbcn">•••• ' + esc(k.last4) + '</span><span class="dim">' + Hx('SayExpires7b2h', "expires {}", String(k.month).padStart(2, '0') + '/' + String(k.year).slice(-2)) + '</span>'
     + (k.default ? '<b class="gbdef">' + Hx('SayDefault', "Default") + '</b>' : '<span class="gbbk">' + Hx('SayBackup37o1', "Backup {}", n(i)) + '</span>')

@@ -68,7 +68,7 @@
         + changed.map(x => '<tr class="tm-' + (x.look ? 'warn' : 'info') + '">' + menuCells('ChangedTaskColumns', { out: '<td class="tmday"><b>' + esc(tmDay(x.b.out)) + '</b></td>', listing: '<th scope="row">' + tmPlace(x.l) + '</th>', booking: '<td class="tmrc">' + tmRes(x.b) + '<small class="tmrs">' + esc(x.b.status) + '</small></td>', task: '<td class="tmtc">' + tmTask(x.task) + '</td>',
           what: '<td class="tmsc"><span class="tmwhat ' + (x.look ? 'warn' : 'info') + '">' + icon(x.look ? 'circle-xmark' : x.kind === 'moved' ? 'calendar' : 'circle-info') + '<span>' + esc(what(x)) + '</span></span></td>' }) + '</tr>').join('') + '</tbody></table></div>'
         : '<p class="dim tmnone">' + (r.changed.length ? Hx('SayNoChangedTaskFits943u', "No changed task fits.") : Hx('SayNoCleaningTaskWasCancelledOrMoved0s9g', "No cleaning task was cancelled or moved.")) + '</p>');
-    return '<h3 class="tmh">' + Hx('SayCheckouts', "Checkouts") + ' <small>' + (rows.length === r.rows.length ? n(rows.length) : Tx('SayOf0d97', "{} of {}", n(rows.length), n(r.rows.length))) + '</small></h3>' + top + below;
+    return '<h3 class="tmh">' + Hx('SayCheckouts', "Checkouts") + ' <small>' + (rows.length === r.rows.length ? n(rows.length) : Hx('SayOf0d97', "{} of {}", n(rows.length), n(r.rows.length))) + '</small></h3>' + top + below;
   }
   const tmRedraw = () => { const out = $('tmout'); if (out && tm.data) out.innerHTML = tmBody(tm.data); };
   document.addEventListener('click', e => {

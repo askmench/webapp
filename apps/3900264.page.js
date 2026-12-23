@@ -136,7 +136,7 @@
     d.addEventListener('close', () => d.remove());
   }
   function pfResSums(r) {
-    const parts = Object.entries(r.sums || {}).map(([cur, x]) => Hx('SayBookingsNightsPayout1xj6', "{}: {} bookings, {} nights, {} (payout {})", esc(cur || '–'), n(x.n), n(x.nights), pfMoney(x.total, cur), pfMoney(x.payout, cur)));
+    const parts = Object.entries(r.sums || {}).map(([cur, x]) => Hx('SayBookingsNightsPayout1xj6', "{}: {} bookings, {} nights, {} (payout {})", esc(cur || '–'), n(x.n), n(x.nights), esc(pfMoney(x.total, cur)), esc(pfMoney(x.payout, cur))));
     return '<p class="pfrsum">' + Hx('SayBookings1nhn', "{} bookings", '<b>' + n(r.total) + '</b>') + (parts.length > 1 ? '<span class="pfcur">' + parts.join('</span><span class="pfcur">') + '</span>' : parts.length ? ' · ' + parts[0] : '') + ' <span class="dim">· ' + Hx('SayGenieOnListings11d4', "Genie on {} listings", n(r.activated)) + '</span></p>';
   }
   function pfResRow(b, mini) {
@@ -144,7 +144,7 @@
       + '<span class="pfm"><b>' + esc(b.guest || b.code || '') + '</b><small>' + esc(b.listing ? b.listing.t + (b.listing.parent ? ' · ' + b.listing.parent : '') : '') + '</small></span>'
       + (mini ? '' : '<span class="pfrc">' + (b.ch ? '<span class="pfch">' + esc(b.ch) + '</span>' : '') + '<small>' + esc(b.code) + '</small></span>')
       + '<span class="pfst' + (b.off ? ' off' : '') + '">' + esc(b.status) + '</span>'
-      + '<span class="pfrt"><b>' + esc(pfMoney(b.total, b.cur)) + '</b>' + (b.night !== null ? '<small>' + Hx('SayANight0z88', "{} a night", pfMoney(b.night, b.cur)) + '</small>' : '') + '</span></button></li>';
+      + '<span class="pfrt"><b>' + esc(pfMoney(b.total, b.cur)) + '</b>' + (b.night !== null ? '<small>' + Hx('SayANight0z88', "{} a night", esc(pfMoney(b.night, b.cur))) + '</small>' : '') + '</span></button></li>';
   }
   function pfResOut(r) {
     if (!r.activated) return '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "Genie is on for no listing yet") + '</b>' + Hx('SayTurnItOnInAndTheirBookingsShowHere30hj', "Turn it on in {} and their bookings show here.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';

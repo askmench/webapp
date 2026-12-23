@@ -20,16 +20,7 @@ module.exports = ({ T, ai, followTypes, members, q, social }) => {
         ${FOLLOWERS} AS followers, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) AS posts FROM mench.users u
       WHERE EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $1 AND a.user_in = ANY($2::bigint[]) AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)
       ORDER BY 6 DESC, 7 DESC, u.id LIMIT ${POOL}`, [pub.INCLUDE, await members(), kinds]) };
-    const pool = tofollowMemo.rows, near = new Map();
-    if (mine) {
-      // who the people I follow follow, and whose posts I have acted on: each counts toward someone's rating for me
-      for (const r of await q(`SELECT f2.user_in AS id, count(*) AS n FROM mench.links f1 JOIN mench.links f2 ON f2.user_out = f1.user_in AND f2.type = $1 AND f2.post_in IS NULL AND f2.post_out IS NULL
-          WHERE f1.type = $1 AND f1.user_out = $2 AND f1.post_in IS NULL AND f1.post_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 400`, [social.TYPE.follow, mine])) near.set(Number(r.id), (near.get(Number(r.id)) || 0) + Math.min(Number(r.n), 10) * 3);
-      for (const r of await q(`SELECT p.creator AS id, count(*) AS n FROM (SELECT post_in FROM mench.links WHERE user_in = $1 AND type = ANY($2) AND post_in IS NOT NULL ORDER BY id DESC LIMIT 2000) l JOIN mench.posts p ON p.id = l.post_in
-          GROUP BY 1 ORDER BY 2 DESC LIMIT 400`, [mine, [T.agree, T.save, T.start, T.cont]])) near.set(Number(r.id), (near.get(Number(r.id)) || 0) + Math.min(Number(r.n), 10) * 2);
-      for (const r of await q(`SELECT o.creator AS id, count(*) AS n FROM mench.posts p JOIN mench.links l ON l.post_in = p.id AND l.type = $2 AND l.post_out IS NOT NULL JOIN mench.posts o ON o.id = l.post_out
-          WHERE p.creator = $1 GROUP BY 1 ORDER BY 2 DESC LIMIT 200`, [mine, T.reply])) near.set(Number(r.id), (near.get(Number(r.id)) || 0) + Math.min(Number(r.n), 10) * 2);
-    }
+    const pool = tofollowMemo.rows, near = mine ? await closeTo(mine) : new Map();
     // people someone is close to who are not among the best known are read in as well, so closeness can bring them up
     const known = new Set(pool.map(r => Number(r.id))), extra = [...near.keys()].filter(id => !known.has(id)).slice(0, 300);
     const more = extra.length ? await q(`SELECT u.id, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about, ${FOLLOWERS.replace('$3', '$4')} AS followers, 0 AS posts FROM mench.users u
@@ -63,6 +54,20 @@ module.exports = ({ T, ai, followTypes, members, q, social }) => {
       rest.sort((a, b) => a.round - b.round || a.at - b.at);
     }
     return { users: [...top, ...rest].slice(0, mine ? 12 : 40).map(({ at: place, ...x }) => lean(x)), pinned: top.length, signed: !!me };
+  }
+  // Who a member is close to, each with a number: whom the people they follow follow, and who wrote what they liked, saved, walked through or replied to.
+  // It is read from everything they ever wrote, moves slowly, and the foot of the menu asks for it on every page: kept ten minutes.
+  const close = new Map();
+  async function closeTo(me) {
+    const had = close.get(me); if (had && Date.now() - had.at < 600000) return had.near;
+    const near = new Map(), add = (rows, times) => { for (const r of rows) near.set(Number(r.id), (near.get(Number(r.id)) || 0) + Math.min(Number(r.n), 10) * times); };
+    add(await q(`SELECT f2.user_in AS id, count(*) AS n FROM mench.links f1 JOIN mench.links f2 ON f2.user_out = f1.user_in AND f2.type = $1 AND f2.post_in IS NULL AND f2.post_out IS NULL
+      WHERE f1.type = $1 AND f1.user_out = $2 AND f1.post_in IS NULL AND f1.post_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 400`, [social.TYPE.follow, me]), 3);
+    add(await q(`SELECT p.creator AS id, count(*) AS n FROM (SELECT post_in FROM mench.links WHERE user_in = $1 AND type = ANY($2) AND post_in IS NOT NULL ORDER BY id DESC LIMIT 2000) l JOIN mench.posts p ON p.id = l.post_in
+      GROUP BY 1 ORDER BY 2 DESC LIMIT 400`, [me, [T.agree, T.save, T.start, T.cont]]), 2);
+    add(await q(`SELECT o.creator AS id, count(*) AS n FROM mench.posts p JOIN mench.links l ON l.post_in = p.id AND l.type = $2 AND l.post_out IS NOT NULL JOIN mench.posts o ON o.id = l.post_out
+      WHERE p.creator = $1 GROUP BY 1 ORDER BY 2 DESC LIMIT 200`, [me, T.reply]), 2);
+    if (close.size > 2000) close.clear(); close.set(me, { at: Date.now(), near }); return near;
   }
   let tofollowMemo = { at: 0, rows: null };                      // the members most followed, the same for every reader, read again every five minutes
   return { tofollow };

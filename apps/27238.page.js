@@ -37,8 +37,8 @@
     let bar = document.getElementById('asbar');
     const by = ME && ME.loginAs;
     if (!by) { if (bar) bar.remove(); return; }
-    const html = '<span class="asbar-who">' + pic('LoginAs', 'user-secret') + '<span>' + Hx('SayYouAreSignedInAsThroughLoginAs5mmn', "You are signed in as @{}, through Login As", ME.handle) + '</span></span>'
-      + '<button type="button" class="asbar-back" data-asback>' + Hx('SayBackToMe8cq8', "Back to me (@{})", by.handle) + '</button>';
+    const html = '<span class="asbar-who">' + pic('LoginAs', 'user-secret') + '<span>' + Hx('SayYouAreSignedInAsThroughLoginAs5mmn', "You are signed in as @{}, through Login As", esc(ME.handle)) + '</span></span>'
+      + '<button type="button" class="asbar-back" data-asback>' + Hx('SayBackToMe8cq8', "Back to me (@{})", esc(by.handle)) + '</button>';
     if (!bar) { bar = document.createElement('div'); bar.id = 'asbar'; bar.className = 'asbar'; bar.setAttribute('role', 'status'); main.prepend(bar); }
     if (bar.innerHTML !== html) bar.innerHTML = html;
   }

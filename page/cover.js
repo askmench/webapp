@@ -27,7 +27,7 @@
     const b = e.target.closest('[data-cv]'), set = e.target.closest('.cvset'); if (!set) return;
     const input = $(set.dataset.for), emo = set.querySelector('.cvemo'), say = t => { set.querySelector('.cvsay').innerHTML = t; };
     const pick = e.target.closest('.cvemo [data-e]');
-    if (pick) { e.preventDefault(); emo.hidden = true; set.querySelector('[data-cv=emoji]').setAttribute('aria-expanded', 'false'); coverSet(input, pick.dataset.e, Tx('SayAnEmojiIsThePictureAsItIs8ncx', "An emoji is the picture as it is.")); return input.focus(); }
+    if (pick) { e.preventDefault(); emo.hidden = true; set.querySelector('[data-cv=emoji]').setAttribute('aria-expanded', 'false'); coverSet(input, pick.dataset.e, Hx('SayAnEmojiIsThePictureAsItIs8ncx', "An emoji is the picture as it is.")); return input.focus(); }
     if (!b) return;
     e.preventDefault();
     if (b.dataset.cv === 'emoji') {
@@ -51,7 +51,7 @@
     const r = await sendFile(blob, part => say(Tx('SaySending6948', "Sending: {}%", (Math.round(part * 100)))));
     if (!r.ok) return say(r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
     cvUrls.set(('@' + r.handle).toLowerCase(), r.url);
-    coverSet(input, '@' + r.handle, Tx('SayAndTheCoverReferencesIt1hoy', "{}, and the cover references it.", (r.created ? Hx('SayThePhotoIsNowTheSource0is4', "The photo is now the source {}", '<b>@' + esc(r.handle) + '</b>') : Hx('SayTheLedgerHadThisPhotoAlreadyAs6k9f', "The ledger had this photo already, as {}", '<b>@' + esc(r.handle) + '</b>'))));
+    coverSet(input, '@' + r.handle, Hx('SayAndTheCoverReferencesIt1hoy', "{}, and the cover references it.", (r.created ? Hx('SayThePhotoIsNowTheSource0is4', "The photo is now the source {}", '<b>@' + esc(r.handle) + '</b>') : Hx('SayTheLedgerHadThisPhotoAlreadyAs6k9f', "The ledger had this photo already, as {}", '<b>@' + esc(r.handle) + '</b>'))));
   });
   document.addEventListener('input', e => {
     if (e.target.matches('[data-cvq]')) return cvEmoList(e.target.closest('.cvemo'), e.target.value);
@@ -103,7 +103,7 @@
     }
     if (cover && (!cover.value.trim() || cover.dataset.auto === '1' || cover.value === 'far fa-folder-open' && !cover.dataset.mine)) {
       const pic = await pictureFor(name);
-      if (pic && nameBox.value.trim() === name) { cover.dataset.auto = '1'; coverSet(cover, pic, Tx('SaySuggestedFromTheNameChooseAnotherIfYouLike7ve4', "Suggested from the name: {}. Choose another if you like.", (pic.startsWith('far ') ? Hx('SayTheIcon10dx', "the icon {}", '<code>' + esc(pic) + '</code>') : Hx('SayTheEmoji4i6h', "the emoji {}", esc(pic)))), true); }
+      if (pic && nameBox.value.trim() === name) { cover.dataset.auto = '1'; coverSet(cover, pic, Hx('SaySuggestedFromTheNameChooseAnotherIfYouLike7ve4', "Suggested from the name: {}. Choose another if you like.", (pic.startsWith('far ') ? Hx('SayTheIcon10dx', "the icon {}", '<code>' + esc(pic) + '</code>') : Hx('SayTheEmoji4i6h', "the emoji {}", esc(pic)))), true); }
     }
   }
   document.addEventListener('change', e => { const t = e.target; if (t.form && (t.id === 'nu_name' || t.id === 'jname')) fromName(t); });

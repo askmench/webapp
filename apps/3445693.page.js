@@ -123,7 +123,7 @@
 
   // The numbers at the top, each under the name the ledger gives what it counts, and the line under them.
   const since = t => { const a = ago(t); return a === 'now' ? Tx('SayJustNow7at0', "just now") : a ? Tx('SayAgo072k', "{} ago", a) : ''; };          // nothing is said of a time this clock has not reached
-  const lgLast = l => !l.last ? Tx('SayNoChainHasBeenWrittenYet4c3y', "No chain has been written yet.") : Hx('SayTheLatestIsChain8qkl', "The latest is chain {}.", '<code>' + esc(l.last.id) + '</code>' + (since(l.last.time) ? Hx('SayWritten4v6e', ", written {}", since(l.last.time)) : ''));
+  const lgLast = l => !l.last ? Tx('SayNoChainHasBeenWrittenYet4c3y', "No chain has been written yet.") : Hx('SayTheLatestIsChain8qkl', "The latest is chain {}.", '<code>' + esc(l.last.id) + '</code>' + (since(l.last.time) ? Hx('SayWritten4v6e', ", written {}", esc(since(l.last.time))) : ''));
   function lgSummary(l) {
     const tile = (key, handle) => '<a href="/@' + esc(H(handle)) + '"' + ((word(handle) || {}).about ? ' title="' + esc(word(handle).about) + '"' : '') + '><b data-n="' + key + '">' + n(l[key]) + '</b>' + esc(W(handle)) + '</a>';
     return '<div class="lsum"><div class="tiles">' + tile('chains', 'ideachains') + tile('users', 'users') + tile('posts', 'posts') + tile('links', 'links') + '</div>'
@@ -147,7 +147,7 @@
       // a type left out, each taken back on its own (a whole list left out shows among the chips above instead)
       ...(o.not || []).filter(x => !lg.lists.some(l => l.id === x.id)).map(x => ['not', lgName('type') + ', ' + W('ExcludesAny') + ': ' + (typeName(x.id) === String(x.id) ? x.name : typeName(x.id)), lgWithout(p, x.ref, true)])].filter(Boolean);
     const whole = lg.lists.map(l => { const now = (o.not || []).find(x => x.id === l.id); return chip({ name: W('ExcludesAny') + ': ' + l.name, about: l.about }, lgWithout(p, now ? now.ref : l.id, !!now), !!now); }).join('');
-    const text = (name, hint, list) => '<input class="field" name="' + name + '" value="' + esc(p[name] || '') + '" placeholder="' + hint + '" autocomplete="off" autocapitalize="off" spellcheck="false"' + (list ? ' list="' + list + '"' : '') + '>';
+    const text = (name, hint, list) => '<input class="field" name="' + name + '" value="' + esc(p[name] || '') + '" placeholder="' + esc(hint) + '" autocomplete="off" autocapitalize="off" spellcheck="false"' + (list ? ' list="' + list + '"' : '') + '>';
     const pick = (name, opts) => '<select class="field" name="' + name + '">' + opts + '</select>', opt = (v, label, cur) => '<option value="' + esc(v) + '"' + (String(cur || '') === String(v) ? ' selected' : '') + '>' + esc(label) + '</option>';
     const date = name => '<input class="field" type="date" name="' + name + '" value="' + esc(p[name] || '') + '">';
     const siteNow = (siteOf(p.site) || {}).handle || p.site || '';

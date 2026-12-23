@@ -24,7 +24,7 @@
     const sw = e.target.closest('[data-loopbookon]'), open = e.target.closest('[data-loopbook]'), of = t => (loopsNow.loops || []).find(l => l.hashtag === t); if (!sw && !open) return;
     e.preventDefault();
     if (open) { const l = of(open.dataset.loopbook), b = l && l.notebook.books[Number(open.dataset.i)]; return b ? agBook({ name: (l.title || '#' + l.hashtag) + ', ' + b.app.name, text: b.text, form: 'data-loopnsave="' + esc(l.hashtag) + '" data-app="' + esc(b.app.handle) + '"',
-      about: Hx('SayWhatItReportedWhatItLearnedWhatIsPendingYour7lot', "What it reported, what it learned, what is pending. Your words stand until its next run, which starts from them. Emptied, it starts again from nothing.") }) : undefined; }
+      hint: Hx('SayWhatItReportedWhatItLearnedWhatIsPendingYour7lot', "What it reported, what it learned, what is pending. Your words stand until its next run, which starts from them. Emptied, it starts again from nothing.") }) : undefined; }
     const l = of(sw.dataset.loopbookon), on = !!(l && l.notebook.on); if (!l || sw.disabled) return;
     if (on && l.notebook.books.length && !(await sure(Tx('SayTurnTheNotebookOffWhatItWroteDownIsLetGoOf0ybn', "Turn the notebook off? What it wrote down is let go of."), Tx('SayTurnItOff', "Turn it off")))) return;
     sw.disabled = true; const r = await post('/api/loops/notebook', { hashtag: l.hashtag, on: !on }).catch(() => null);
