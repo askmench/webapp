@@ -2136,7 +2136,7 @@ const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, GRANTED, readers,
     if (DEV) return console.log('[dev] answer email for member ' + me.id + ': ' + subject + ' | ' + at);
     await sendEmail(address, subject, text, site); console.log('[ai] member ' + me.id + ' was emailed that #' + x.answer + ' answers their post');
   },
-  media: { read: (url, most) => (media.SEALED_NAME.test(String(url).split('/').pop()) ? readSealed(String(url).split('/').pop(), most) : media.read(url, most)), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
+  media: { read: (url, most) => readKept(url, most), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
   // a picture an AI made: kept like a member's, and written as a file user by the AI version that made it
   keepFile: async (site, by, bytes, sealed) => { if (sealed) await keys(); const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media'), sealed ? { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) } : null), as = await fileUser(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind }; },
   filesAmong: ids => filesAmong(ids),                         // which of these users are files, for a post still being written
@@ -2208,7 +2208,7 @@ const contextApp = require('./apps/7723776')({ pool, q, pub, readers, values: va
 // Model Arena (apps/7694832.js): the posts several models answered for a member, side by side. It reads what the ledger holds and asks no model
 const arenaApp = require('./apps/7694832')({ q, pub, ai: { traces: (...a) => ai.traces(...a), readAs: (...a) => ai.readAs(...a) }, log: line => console.log('[arena] ' + line) });
 // Share Results (apps/7694844.js): a copy of a chat, an answer or a run, limited to whom its member chooses. `ai` and `pms` are made further down, so they are read when they are used
-const shareApp = require('./apps/7694844')({ pool, q, pub, manage, ai: { readAs: (...a) => ai.readAs(...a), chainUp: (...a) => ai.chainUp(...a), answeredFor: (...a) => ai.answeredFor(...a) }, projects: async me => (await teams.told(me)).filter(t => t.opens), LIMITS, log: line => console.log('[share] ' + line) });
+const shareApp = require('./apps/7694844')({ pool, q, pub, manage, ai: { readAs: (...a) => ai.readAs(...a), chainUp: (...a) => ai.chainUp(...a), answeredFor: (...a) => ai.answeredFor(...a) }, projects: async me => (await teams.told(me)).filter(t => t.opens), LIMITS, sign, files: { among: ids => filesAmong(ids), read: (url, most) => readKept(url, most), shrink: (...a) => media.shrink(...a), send: (...a) => sendSealed(...a) }, log: line => console.log('[share] ' + line) });
 // Context Store (apps/7694847.js): the open packs and skills, as a shelf. It reads what the ledger holds and writes nothing. `ai` and `social` are made further down, so they are read when they are used
 const storeApp = require('./apps/7694847')({ q, pub, ai: { readAs: (...a) => ai.readAs(...a), get brief() { return ai.brief; } }, social: { hidden: (...a) => social.hidden(...a) }, LIMITS, log: line => console.log('[store] ' + line) });
 // Context Server (apps/7694841.js): what an AI app connected from outside Mench is given of its member's context, kind by kind as they turned it on. `ai` is made further down, so it is read when it is used
@@ -2514,6 +2514,23 @@ async function readSealed(name, most) {
   if (got.size > most) { got.stream.destroy(); return { big: true, size: got.size, type: got.type }; }
   const parts = []; for await (const chunk of got.stream) parts.push(chunk);
   return { bytes: Buffer.concat(parts), type: got.type, ext: name.split('.').pop() };
+}
+// a kept file as bytes, sealed or not, by its address
+const readKept = (url, most) => { const name = String(url).split('/').pop(); return media.SEALED_NAME.test(name) ? readSealed(name, most) : media.read(url, most); };
+// a sealed file sent to a reader who may see it, whole or the part of it a player asks for. own: the file of an import, its member's alone to keep
+async function sendSealed(req, res, name, own = false) {
+  const no = (code, say) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end(say); };
+  await keys();
+  const got = await media.openSealedFile(name, req.headers.range, b => siteKey.fileKey(keyring, b)).catch(() => null);
+  if (!got) return no(404, Sx('SayNotFound', "Not found"));
+  if (got.bad) { res.writeHead(416, { 'content-range': 'bytes */' + got.size }); return res.end(); }
+  const head = { 'content-type': got.type, 'content-length': got.end - got.start + 1, 'accept-ranges': 'bytes', 'cache-control': own ? 'private, no-store' : 'private, max-age=3600', 'x-content-type-options': 'nosniff',
+    ...(own ? { 'content-disposition': 'attachment; filename="import-' + name.slice(1, 13) + name.slice(name.lastIndexOf('.')) + '"' } : {}) };
+  if (got.ranged) head['content-range'] = 'bytes ' + got.start + '-' + got.end + '/' + got.size;
+  res.writeHead(got.ranged ? 206 : 200, head);
+  if (req.method === 'HEAD') { got.stream.destroy(); return res.end(); }
+  got.stream.on('error', () => res.destroy());
+  return got.stream.pipe(res);
 }
 const mayEdit = often(30);                                 // a member's own changes by hand in an hour (their profile, their notes removed), as for notes
 const readRaw = req => new Promise((resolve, reject) => {        // a body as it was sent, for a call whose signature is over its exact bytes: 512 KB at most
@@ -3506,6 +3523,9 @@ const serve = async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM });
       return res.end(context.text);
     }
+    // A copy a member shared by its link (Share Results, apps/7694844.outside.js): for whoever has the address, with no account, as a page or, with .docx after it, as a Word file
+    const shared = (req.method === 'GET' || req.method === 'HEAD') && pool && state.ledger ? /^\/shared\/([^/]{1,80}?)(?:(\.docx)|\/(s[0-9a-f]{64}\.[a-z0-9]{2,5}))?\/?$/.exec(u.pathname) : null;
+    if (shared) { res.setHeader('x-powered-by', PLATFORM); return await shareApp.byLink(req, res, site, shared[1], { as: shared[2] ? 'word' : '', file: shared[3] || '', tz: u.searchParams.get('tz'), where: whereOf(req) }); }
     // An open note and every note it leads to, as Markdown, at its own address with .md after it: how a program reads About
     // (/about.md), a skill, or all the rules (#RunMenchFromTheLedger). /llms.txt is the index of About: each part, and where its text is
     const asText = req.method === 'GET' && pool && state.ledger ? url === '/llms.txt' ? ['', await explained()] : /^\/([A-Za-z0-9]{1,55})\.md$/.exec(url) : null, read = asText && asText[1] ? await documents.read(site, asText[1], null) : null;
@@ -3543,17 +3563,7 @@ const serve = async (req, res) => {
         AND (${OPEN.replace('$L', '$3')} OR ($2 > 0 AND (p.creator = $2 OR ${GRANTED('p', '$2')}))) LIMIT 1`, [f.id, mine, LIMITS])).length > 0 || (await q(`SELECT 1 FROM mench.users WHERE lower(cover) = lower($1) LIMIT 1`, ['@' + f.handle])).length > 0);
       const kept = !may && !!me && /\.(zip|json)$/.test(name) && await myData.fileMay(me, name);      // the file of an import (apps/7663199.js): its member's alone
       if (!may && !kept) return me ? no(404, Sx('SayNotFound', "Not found")) : no(401, Sx('SaySignInToSeeThis', "Sign in to see this"));
-      await keys();
-      const got = await media.openSealedFile(name, req.headers.range, b => siteKey.fileKey(keyring, b)).catch(() => null);
-      if (!got) return no(404, Sx('SayNotFound', "Not found"));
-      if (got.bad) { res.writeHead(416, { 'content-range': 'bytes */' + got.size }); return res.end(); }
-      const head = { 'content-type': got.type, 'content-length': got.end - got.start + 1, 'accept-ranges': 'bytes', 'cache-control': kept ? 'private, no-store' : 'private, max-age=3600', 'x-content-type-options': 'nosniff',
-        ...(kept ? { 'content-disposition': 'attachment; filename="import-' + name.slice(1, 13) + name.slice(name.lastIndexOf('.')) + '"' } : {}) };
-      if (got.ranged) head['content-range'] = 'bytes ' + got.start + '-' + got.end + '/' + got.size;
-      res.writeHead(got.ranged ? 206 : 200, head);
-      if (req.method === 'HEAD') { got.stream.destroy(); return res.end(); }
-      got.stream.on('error', () => res.destroy());
-      return got.stream.pipe(res);
+      return await sendSealed(req, res, name, kept);
     }
     if (mediaName && media.NAME.test(mediaName) && (req.method === 'GET' || req.method === 'HEAD')) {
       const at = await media.where(mediaName).catch(() => null);
@@ -3646,6 +3656,10 @@ const serve = async (req, res) => {
         return exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
       }
       const arg = k => u.searchParams.get(k);
+      if (url === '/api/shareresults/copy') {                                         // what a member shared, or would, as a Word file or as a page that prints (Share Results): their own, to keep
+        if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
+        try { return await shareApp.file(res, site, me, arg, whereOf(req)); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+      }
       if (url.startsWith('/api/msg/hook/')) {                                         // Meta checks the address of a WhatsApp number before it calls it: answered with what it sent, when it names the word kept for it
         const [token, part = ''] = url.slice('/api/msg/hook/'.length).split('/');
         let out = { status: 404, type: 'text/plain; charset=utf-8', body: '' };

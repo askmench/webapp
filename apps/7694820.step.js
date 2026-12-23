@@ -66,9 +66,11 @@ function partsOf(text) {
 // which documents of a repository are meant: all of them (''), those at its top ('./'), or those in one folder ('docs/')
 const inFolder = (path, under) => !under || (under === './' ? !path.includes('/') : path.startsWith(under));
 const underOf = typed => { const s = String(typed || '').trim().replace(/^\/+/, ''); return s === '' || s === './' ? s : /^[^\s/][^\n]{0,120}\/$/.test(s) && !/(^|\/)\.\.?\//.test(s) ? s : null; };
-const foldersOf = files => { const by = new Map([['', { under: '', n: 0, size: 0 }]]);
-  for (const f of files) for (const under of ['', f.path.includes('/') ? f.path.split('/')[0] + '/' : './']) { const d = by.get(under) || { under, n: 0, size: 0 }; d.n++; d.size += N(f.size) || 0; by.set(under, d); }
-  const [all, ...rest] = [...by.values()]; return rest.length > 1 ? [all, ...rest.sort((a, b) => b.n - a.n || (a.under < b.under ? -1 : 1)).slice(0, MOST.folders)] : [all]; };
+// what can be chosen: all of it, and each folder; of one that holds more than is kept in step, the folders in it as well
+const foldersOf = files => { const by = new Map(), put = (under, f) => { const d = by.get(under) || { under, n: 0, size: 0 }; d.n++; d.size += N(f.size) || 0; by.set(under, d); };
+  for (const f of files) { put('', f); put(f.path.includes('/') ? f.path.split('/')[0] + '/' : './', f); }
+  for (let full = [...by.keys()].filter(u => u && by.get(u).n > MOST.files), deep = 0; full.length && deep < 4; deep++) { const next = new Set(); for (const f of files) { const u = full.find(x => f.path.startsWith(x)), rest = u ? f.path.slice(u.length) : ''; if (rest.includes('/')) { const d = u + rest.split('/')[0] + '/'; put(d, f); next.add(d); } } full = [...next].filter(u => by.get(u).n > MOST.files); }
+  const [all, ...rest] = [...by.values()]; return rest.length > 1 ? [all, ...rest.sort((a, b) => b.n - a.n || (a.under < b.under ? -1 : 1)).slice(0, MOST.folders)] : [all || { under: '', n: 0, size: 0 }]; };
 // a note as it is written: its title, its limit right under it (before a block of code can open), what it references, what it leads to, its words
 const noteText = ({ title, only = 0, refs = [], leads = [], words = '' }) => [inert(oneLine(title, 180)).replace(/^[\s`~]+/, '') || '-', ...(only ? [';@' + N(only)] : []), ...refs, ...leads.map(id => '#' + N(id)), '', inert(words).replace(/^\n+|\s+$/g, '')].join('\n').trim();
 // a note's words without the lines that only reference: what is compared to know whether it says something else (a language the ledger adds is such a line)

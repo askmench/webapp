@@ -21,10 +21,16 @@
    for members alone, and under @LeftMenu with the word "follow", so a member and a site can add it to their menus. */
 module.exports = {
   /* * In whose name they are written: a person once they have read them, '' for the site itself. */ by: '',
-  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[] }[]} */ sources: [],
+  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[] }[]} */ sources: [
+    // Share Results: a copy opened to whoever has its link (apps/7694844.outside.js)
+    { handle: 'SharedLink', name: 'Shared Link', cover: 'far fa-link', bio: 'A hidden link from a member to a copy they shared with Share Results: while it stands, whoever has its address reads the copy with no account, and can keep it as a file. Taken back, that address opens nothing.', under: [['Views', null], ['HiddenTransaction', null]] },
+    { handle: 'ShareWithAnyoneWithItsLink', name: 'Anyone with its link', cover: 'far fa-link', bio: 'Whoever has the link reads the copy, with no account, until you take the link back. On Mench it is yours alone, and no search engine lists it.', under: [['ShareWith', 4]] },
+  ],
   /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ his: [],
-  /** @type {any[]} */ changes: [],
+  /** @type {any[]} */ changes: [
+    { handle: 'ShareResults', was: 'with only you, a team, named people or everyone, with or without the context behind it.', now: 'with only you, a team, named people, whoever has its link or everyone, with or without the context behind it. A link opens it to somebody with no account until you take it back, and any copy can be kept as a Word file or a PDF.' },
+  ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ notes: []
