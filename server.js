@@ -2575,7 +2575,7 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // ledger never looks like a lost code.
 const state = { ledger: false, ready: false, trouble: '', tries: 0 };
 const { loopLinks, loopPaused, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
-  loopNow, loopPause, loopCheck, loopsStand } = require('./apps/3904406.run')({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME,
+  loopNow, loopPause, loopNotebook, loopCheck, loopsStand } = require('./apps/3904406.run')({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME,
   LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout, claims, contactOf, core, holds, inNameOf, isFresh, lookup,
   made, mayPost, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, quietNow,
   realPeople, sendEmail, social, state, stopping, unassign });      // Loops: how one runs
@@ -3117,7 +3117,7 @@ const DOORS = new Map(Object.entries({
     tasks: (site, me, body) => tasks.create(site, me, body), 'tasks/state': (site, me, body) => tasks.setState(site, me, body), 'tasks/answer': (site, me, body) => tasks.answer(site, me, body), 'tasks/comment': (site, me, body) => tasks.comment(site, me, body),
     'tasks/edit': (site, me, body) => tasks.edit(site, me, body), 'tasks/assign': (site, me, body) => tasks.assign(site, me, body), 'tasks/archive': (site, me, body) => tasks.archive(site, me, body), 'tasks/duplicate': (site, me, body) => tasks.duplicate(site, me, body),
     'tasks/time': (site, me, body) => (body.remove ? tasks.removeTime(site, me, { entry: body.remove, confirm: body.confirm }) : tasks.addTime(site, me, body)),
-    'loops/run': (site, me, body) => loopNow(me, body), 'loops/pause': (site, me, body) => loopPause(site, me, body),
+    'loops/run': (site, me, body) => loopNow(me, body), 'loops/pause': (site, me, body) => loopPause(site, me, body), 'loops/notebook': (site, me, body) => loopNotebook(site, me, body),
     'background/run': (site, me, body) => backgroundDo(site, me, body, 'run'), 'background/pause': (site, me, body) => backgroundDo(site, me, body, 'pause'),
     // AI models, on the member's own connection
     'ai/connect': (site, me, body) => ai.connect(site, me, body), 'ai/model': (site, me, body) => ai.setModel(site, me, body), 'ai/disconnect': (site, me, body) => ai.disconnect(site, me, body), 'ai/share': (site, me, body) => ai.share(site, me, body),

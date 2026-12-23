@@ -22,33 +22,32 @@
 module.exports = {
   /* * In whose name they are written: a person once they have read them, '' for the site itself. */ by: '',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[] }[]} */ sources: [
-    // the numbers Context says of one note (apps/7694814.menus.js)
-    { handle: 'ContextOfANote', name: 'One note in numbers', cover: 'far fa-chart-simple', bio: 'The numbers Context says of one note.', under: [['ContextMenus', 8]] },
-    { handle: 'ContextOfANoteNotesInIt', name: 'Notes in it', cover: 'far fa-chart-simple', bio: 'The note itself and every note it leads to, as far as you may read them.', under: [['ContextOfANote', 1]] },
-    { handle: 'ContextOfANotePictures', name: 'Pictures and videos', cover: 'far fa-chart-simple', bio: 'Those its notes show. An AI is shown the first of them with the words.', under: [['ContextOfANote', 2]] },
-    { handle: 'ContextOfANoteSources', name: 'Sources it names', cover: 'far fa-chart-simple', bio: 'The sources its notes reference, without the parts of the site itself. An AI is told a line of each.', under: [['ContextOfANote', 3]] },
-    // why an answer was told a note that is no piece of context of its member's (apps/7694814.menus.js)
-    { handle: 'AnswerToldWhy', name: 'Why an answer was told a note', cover: 'far fa-circle-question', bio: 'What Sources says of a note that an answer was told and that is no piece of context.', under: [['ContextMenus', 9]] },
-    { handle: 'AnswerToldWhyNamed', name: 'About a source you named', cover: 'far fa-at', bio: 'It references a source that your note references too, and it is about what you asked.', under: [['AnswerToldWhy', 1]] },
-    { handle: 'AnswerToldWhyLeads', name: 'Your note leads to it', cover: 'far fa-hashtag', bio: 'Your note leads to it, or one of the notes it leads to does.', under: [['AnswerToldWhy', 2]] },
-    { handle: 'AnswerToldWhyTalk', name: 'The conversation', cover: 'far fa-comments', bio: 'It stands above your note in the same conversation.', under: [['AnswerToldWhy', 3]] }
+    // what an agent may use and spend (apps/7694826.js)
+    { handle: 'AgentConnections', name: 'Agent Connections', cover: 'far fa-plug', bio: 'The connections a custom agent may use: a link from the agent to each of them, and one to the list of all connections, which says that it may use those and no others. With no such link it may use whichever connection its member may. One of the hidden types.', under: [['HiddenTransaction'], ['Follows']] },
+    { handle: 'AIAgentBudget', name: 'AI Budget for One Agent', cover: 'far fa-user-gear', bio: 'The most the answers written as one custom agent may cost in any 30 days, in US dollars at list price, whoever asked and whoever paid: a link from its maker to the agent, the amount its value. Past it, the agent answers nobody. One of the hidden types.', under: [['HiddenTransaction'], ['Follows']] }
   ],
-  /** @type {any[][]} */ links: [['ContextOfANote', 'ContextOfASourceTokensInThem', 4]],
+  /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { note: 'DecideWhoReadsWhat', was: 'A note is open to everyone until its writer says otherwise. A source is always open: its name, its picture and what it is.',
-      now: 'A note is open to everyone until its writer says otherwise. What comes from a note, a reply, an answer or a new version of it, is read by whoever may read the note, until its writer says otherwise. A source is always open: its name, its picture and what it is. Only a photo or a video goes with the notes that show it.' },
-    { note: 'KnowWhatAnAIModelIsShown', was: 'and the open notes and sources on Mench that bear on it. It may refer only to what it was shown. Its answer opens to whoever can read your note, and to nobody else.',
-      now: 'and the notes and sources on Mench that bear on it. A note kept to a few is shown only where everybody who will read the answer may read that note; anywhere else the model is told its name alone. It may refer only to what it was shown. Its answer opens to whoever can read your note, and to whoever pays for it with a key they share.' },
-    { handle: 'ContextServer', was: 'You turn it on kind by kind, and it is off until you do.', now: 'You turn it on kind by kind and team by team, for every app or for one of them, and it is off until you do. Any source and any note is given by its name.' },
-    { handle: 'FailedAnswer', was: 'its value the version and the kind of trouble (credit, busy, key, error, empty).', now: 'its value the version, the kind of trouble and, where its maker said it, what came to nothing took: the tokens in, the tokens out and their cost in US dollars.' }
+    { handle: 'CustomAgents', was: 'Reference it in a note or a loop and its model answers as the agent, told all of that.', now: 'Reference it in a note or a loop and its model answers as the agent, told all of that. You say which connections it may use, what it may spend in 30 days, and which teams may ask it.' },
+    { handle: 'AgentNotebooks', was: 'Agent Notebooks', now: 'Agent and Loop Notebooks' },
+    { handle: 'AgentNotebooks', was: 'An agent can keep a notebook between runs:', now: 'An agent or a loop can keep a notebook between its runs:' },
+    { handle: 'AgentNotebooks', was: 'You can read, rewrite or clear it, and a loop that references the agent uses the same one.', now: 'You can read, rewrite or clear it. A loop that references an agent uses the agent\'s.' },
+    { handle: 'Context', was: "Any source's context in one place: what AIs are told when a note names it, the open notes that reference it and the sources linked to it.", now: 'The context of any source and of any note, in the very words an AI is told it when a note names it or leads to it. Under a source, the open notes that reference it and the sources linked to it.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [
-    { key: 'MakeEverySourceAndNoteAContext', title: 'Make every source and every note a context, read from the ledger as it stands now', when: 'Whenever something an AI model is to know has to be found, kept or shown.', refs: ['Context'], after: 'KeepTheLedgerTheSourceOfTruth', words: `
-The context of a source is what the ledger links to it: what it is, what it stands under, its values, what stands under it, and the notes that reference it. The context of a note is its words, the pictures and videos it shows, the notes it leads to, and the sources all of them name. Both are read when they are asked for, so a change on the ledger is a change of the context, and what an AI model learns goes back as sources and notes.
-An agent, a team, a loop, a repository or a key gets no store of its own: it is a source, and what it knows is what is linked to it. An AI model is told only what everybody who reads its answer may read.
-Shervin, 22 December 2026: "Mench, as a context manager, enables every single source to become a context (based on its current references to other sources and other notes), and every note to become a context as well (for the sources, the text in it, and the media in it)."` },
+    { key: 'KeepTheNotebookOfALoop', title: 'Keep the notebook of a loop, so each run goes on from the last one', when: 'When a loop runs whose writer turned its notebook on.', refs: ['Loops', 'AgentNotebooks'], after: 'SplitWorkAmongAIs', words: `
+This loop keeps a notebook between its runs: what you reported, what you learned and what is pending.
+{{if notebook}}
+What you wrote down on the last run:
+{{notebook}}
+{{else}}
+It is empty: this is its first entry.
+{{end}}
+
+Go on from it. Do not report again what an earlier run reported, unless it changed, and say what became of what was pending.
+In your JSON object add one more field, "notebook": the whole notebook as it should stand after this run, in plain lines, at most {{most}} characters. Keep what the next run needs to know, add what you found this time with its date, and drop what is done with.` }
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ notes: []
 };

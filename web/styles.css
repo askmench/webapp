@@ -652,14 +652,14 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .46); }
 .lvt a { font-weight: 500; overflow-wrap: anywhere; }
 .lvt a:hover { text-decoration: underline; }
 .lvt .ic { color: var(--muted); align-self: center; }
-.lvl { display: grid; grid-template-columns: minmax(0, 34%) minmax(0, 1fr); gap: 10px; align-items: center; }
+label.lvl { display: grid; grid-template-columns: minmax(0, 34%) minmax(0, 1fr); gap: 10px; align-items: center; }
 .lvm { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .lvl .field.chg { border-color: var(--blue); box-shadow: inset 3px 0 0 var(--blue); }
 .lvl .field:disabled { background: var(--soft); color: var(--muted); }
 .lvi, .lvwhy, .lvn { margin: 0; }
 .lvwhy { color: var(--red); font-weight: 500; }
 .lvn:empty { display: none; }
-@media (max-width: 560px) { .lvl, .lvall { grid-template-columns: minmax(0, 1fr); gap: 4px; } .lvall .btn { justify-self: end; } }
+@media (max-width: 560px) { label.lvl, .lvall { grid-template-columns: minmax(0, 1fr); gap: 4px; } .lvall .btn { justify-self: end; } }
 
 /* the tree map: a post's whole tree, nested */
 dialog.dlg.wide { width: min(860px, calc(100vw - 24px)); }
@@ -5120,14 +5120,14 @@ body.lit .pagebar i { background: #fff; }
 .cxth .hint { margin: 6px 0; }
 .cxtf { display: flex; gap: 8px; margin: 12px 0 0; }
 .cxtf .field { flex: 1; min-width: 0; }
-dialog.cxtdlg textarea.field { width: 100%; resize: vertical; }
+dialog.cxtdlg textarea.field { width: 100%; resize: vertical; } dialog.cxtdlg .dlgbtns { margin: 0; }
 dialog.cxtdlg .fl { padding: 0 18px; }
 dialog.cxtdlg .fl small { display: block; }
 
 /* Custom Agents with Agent Notebooks (apps/7694826.page.js) */
 .ags { padding: 0 16px 40px; }
 .ags .note { margin: 0 0 14px; }
-.agc { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 0 0 12px; display: grid; gap: 10px; }
+.agc { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 0 0 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .agh { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: start; }
 .agi { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--soft); }
 .agn p { margin: 2px 0 0; font-size: 14px; }
@@ -5135,6 +5135,9 @@ dialog.cxtdlg .fl small { display: block; }
 .agr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 14px; }
 .agl { flex: none; width: 104px; color: var(--muted); font-size: 13px; }
 .agr .agm { width: auto; max-width: 100%; flex: 0 1 280px; }
+.agr .agsum { width: 104px; } .agspend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; } .agr .agteam { width: auto; max-width: 240px; }
+.lbook { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0; font-size: 14px; } .lbook > span { flex: 1 1 220px; min-width: 0; color: var(--muted); }
+.agu details { flex: 1 1 260px; min-width: 0; } .agu summary { cursor: pointer; min-height: 24px; } .agt { display: flex; align-items: center; gap: 8px; min-height: 30px; } .agcs { margin: 0 0 8px 4px; } .agcs[hidden] { display: none; }
 .agr.aga { justify-content: space-between; border-top: 1px solid var(--line); padding-top: 10px; }
 .agnew { border: 1px dashed var(--line); border-radius: 14px; padding: 4px 16px 16px; margin-top: 18px; display: grid; gap: 12px; }
 .agnew .field { width: 100%; }

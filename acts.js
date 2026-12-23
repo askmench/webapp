@@ -80,8 +80,8 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
 
   // The connections of its writer that a post names: by the connection itself, or by something a connection keeps.
   // Each with its app's adapter and what its member said it may do with each kind. Only a connection that member made.
-  async function named(me, postId) {
-    if (!me || !me.id) return [];
+  async function named(me, postId, among = null) {            // among: only these of them, by id (an agent's: apps/7694826.js)
+    if (!me || !me.id || (among && !among.size)) return [];
     const refs = await q(`SELECT DISTINCT l.user_in AS id FROM mench.links l WHERE l.post_in = $1 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND ${LIVE('l')} LIMIT 60`, [N(postId)]);
     const out = new Map();
     for (const { id } of refs) {
@@ -90,7 +90,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
         const over = await q(`SELECT DISTINCT l.user_in AS id FROM mench.links l WHERE l.user_out = $1 AND l.type = $2 AND (l.creator = l.user_in OR l.creator = $3) AND l.user_in <> l.user_out AND ${LIVE('l')} LIMIT 12`, [N(id), INCLUDE, N(me.id)]);
         for (const o of over) { r = await pms.reach(N(o.id)).catch(() => null); if (r) { thing = N(id); break; } }
       }
-      if (!r || N(r.conn.creator) !== N(me.id)) continue;
+      if (!r || N(r.conn.creator) !== N(me.id) || (among && !among.has(N(r.conn.id)))) continue;
       if (out.has(N(r.conn.id))) { if (thing) out.get(N(r.conn.id)).things.push(thing); continue; }
       const c = await dealings(r); if (!c) continue;
       if (thing) c.things.push(thing);
@@ -128,12 +128,12 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
        readOnly   its member's AI Settings say an AI proposes no change (@AIActions)
        outside    said to an app outside Mench (Context Server): what is connected, with nothing it could do from there
      { text, n, chars, list: [{ handle, name, service, reads, proposes, held, team, own }] } or null where there is none */
-  async function lineFor(me, { teams = [], readOnly = false, outside = false, reads = false, keys = [] } = {}) {      // keys: the AI keys shared with a team the note names, each in a few words
+  async function lineFor(me, { teams = [], readOnly = false, outside = false, reads = false, keys = [], among = null } = {}) {      // keys: the AI keys shared with a team the note names, each in a few words
     if (!me || !me.id || typeof pms.overview !== 'function') return null;
     const named = new Map((teams || []).map(t => [N(t.id), t])), list = [];
     for (const o of await pms.overview(me).catch(() => [])) {
       const team = o.teams.map(id => named.get(N(id))).find(Boolean) || null;
-      if (!o.own && !team) continue;                          // somebody else's, for a team this post does not name
+      if ((!o.own && !team) || (among && !among.has(N(o.id)))) continue;      // somebody else's, for a team this post does not name; or not one the agent that answers may use
       const adapter = o.adapter, own = !!(adapter && typeof adapter.actsFor === 'function'), acts = own ? [] : actsOf(adapter);
       const kinds = [...new Set(own ? adapter.actKinds || [] : acts.map(a => a.kind))], nameOf = k => String(o.names.get(k) || k).replace(/[@#]/g, '').slice(0, 40);
       const reads = [], proposes = [], held = [];
@@ -172,12 +172,12 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
 
   // One answer's dealings with the connections its post names: what the model is told, what it asked for and found, and
   // what it proposed. `signs` is said on what it proposes at a service that keeps a message (a commit, a pull request).
-  async function acting(me, post, { model = '', signs = '', readOnly = false, open = null } = {}) {      // readOnly: its member's AI Settings say an AI reads through a connection and proposes nothing (@AIActions)
+  async function acting(me, post, { model = '', signs = '', readOnly = false, open = null, among = null } = {}) {      // among: the connections it may use, where an agent answers whose maker chose them      // readOnly: its member's AI Settings say an AI reads through a connection and proposes nothing (@AIActions)
     // open: their AI Settings tell every answer their connections (@AIConnectionsLine), so a model may open one the post does not
     // name: { reads } says whether this post is its writer's alone to read. Only then: an answer others read is never built on
     // what a model chose to read through a connection its writer did not name
-    const conns = await named(me, post.id);
-    const others = open && open.reads ? await openable(me, new Set(conns.map(c => N(c.conn.id)))).catch(() => []) : [];
+    const conns = await named(me, post.id, among);
+    const others = (open && open.reads ? await openable(me, new Set(conns.map(c => N(c.conn.id)))).catch(() => []) : []).filter(c => !among || among.has(N(c.conn.id)));
     if (!conns.length && !others.length) return null;
     const offer = c => offered(c).filter(a => !readOnly || !a.changes);      // what it may do through a connection: what the connection is given and, read only, nothing that changes anything
     const told = [], found = [], proposed = [];

@@ -119,7 +119,7 @@ const told = list => { const names = list.map(x => saidName(x.title)).filter(Boo
   return shown.join('; ') + (names.length > shown.length ? ' (+' + (names.length - shown.length) + ')' : ''); };
 
 /* ---------- the ledger ---------- */
-module.exports = ({ q, pub, idsOf, readers, openBody, INCLUDE = 4230, NEXT = 4228, SAVE = 12896, COPY = 32247, admins = () => [], projects = async _me => [], agents = async _me => [], named = async _o => null, connections = async _o => null, ran = teams.ran, log = _line => {} }) => {      // connections(o): the line an answer is told of its member's connections (ai.js, connectionsLine)      // projects(me): the teams a member opens and those above them (teams.js, told); ran(team): did somebody run it when they wrote something
+module.exports = ({ q, pub, idsOf, readers, openBody, INCLUDE = 4230, NEXT = 4228, SAVE = 12896, COPY = 32247, admins = () => [], projects = async _me => [], agents = async _me => [], uses = async _agent => null, named = async _o => null, connections = async _o => null, ran = teams.ran, log = _line => {} }) => {      // connections(o): the line an answer is told of its member's connections (ai.js, connectionsLine)      // projects(me): the teams a member opens and those above them (teams.js, told); ran(team): did somebody run it when they wrote something
   // the user a pack mentions: { id, handle, name, cover }, or null on a ledger that does not hold it
   async function packUser() {
     const id = (await idsOf(q, [PACK]))[PACK]; if (!id) return null;
@@ -136,7 +136,7 @@ module.exports = ({ q, pub, idsOf, readers, openBody, INCLUDE = 4230, NEXT = 422
   const { limitsOf, everyone, tells } = readers;             // the limits of posts, everybody who reads an answer, and which posts all of them may read (readers.js)
   // The posts of one kind a member may draw on, newest first: their own, those of others they saved, a team's (for a post
   // that names the team) and the site's (by an administrator). [{ id, hashtag, body, creator, by, from }]
-  async function postsOf(me, kind, { site, projects: inProjects = [] }, most = 300) {
+  async function postsOf(me, kind, { site, projects: inProjects = [], agent = null }, most = 300) {
     const adm = admins().map(N).filter(Boolean), rows = new Map();
     const take = (list, from) => { for (const r of list) if (!rows.has(N(r.id))) rows.set(N(r.id), { id: N(r.id), hashtag: r.hashtag, body: r.body, creator: N(r.creator), by: r.handle, from }); };
     // a post is of a kind when it names the kind on a line of its own; an answer that says what it was told names the kind with words after it, and is not one
@@ -158,6 +158,8 @@ module.exports = ({ q, pub, idsOf, readers, openBody, INCLUDE = 4230, NEXT = 422
           JOIN mench.links w ON w.post_in = p.id AND w.user_in = ANY($2::bigint[]) AND w.user_out IS NULL AND w.post_out IS NULL WHERE ${MENTIONS} AND p.creator <> $3 ORDER BY p.id DESC LIMIT ${most}`, [kind.id, [...by.keys()], me.id])) {
         const t = by.get(N(r.team)); if (rows.has(N(r.id)) || !t) continue; if (!wrote.has(t.id)) wrote.set(t.id, await ran(t.id)); if (!wrote.get(t.id)(N(r.creator), N(r.version))) continue;
         rows.set(N(r.id), { id: N(r.id), hashtag: r.hashtag, body: r.body, creator: N(r.creator), by: r.handle, from: 'project', project: { id: N(t.id), handle: t.handle, name: t.name } }); } }
+    // the context of an agent somebody else shares (apps/7694826.js): what its maker wrote that names it, told as far as whoever reads the answer may read it
+    if (agent && agent.makerId && N(agent.makerId) !== N(me.id)) take(await q(`${BASE} AND p.creator = $2 AND EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = p.id AND w.user_in = $3 AND w.user_out IS NULL AND w.post_out IS NULL) ORDER BY p.id DESC LIMIT ${most}`, [kind.id, N(agent.makerId), N(agent.id)]), 'agent');
     if (site && adm.length) take(await q(`${BASE} AND p.creator = ANY($2::bigint[]) AND p.creator <> $4 AND EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = p.id AND w.user_in = $3 AND w.user_out IS NULL AND w.post_out IS NULL) ORDER BY p.id DESC LIMIT 40`, [kind.id, adm, N(site.id), me.id]), 'site');
     return [...rows.values()];
   }
@@ -213,7 +215,7 @@ module.exports = ({ q, pub, idsOf, readers, openBody, INCLUDE = 4230, NEXT = 422
   // What the AI that answers a post is told beyond it. p: { id, body }; text: its words as they read; names: the posts it references.
   // { text (to put before the question's last line), ids (the posts it may point to), used: { instructions: [...], ... }, chars }
   // `skip` (a guardrail, guard.js): a test of a post's words; one it holds true for is not told
-  async function gather({ site, me, p, text, skip = null, agent = 0, alone = false, bare = false, draft = null, without = null, line = true, also = [], teams: given = null, pays = me.id }) {      // pays: whose key pays, who reads the answer too      // teams: for an app outside Mench, the teams whose closed notes it is given (readers.js, tells)      // also: the other posts the answer is told (the conversation above it, and what it leads to): the sources they name are said with it      // line: false where the connections line is not for whoever is given this (Context Server asks for it apart)      // draft: { users, posts, limits }, what a post not yet published references, read from its words since it has no links (sendpreview.js); without: posts of context left out for this one post, before that is written      // bare: asked off the record (@OffTheRecord, ai.js): nothing that is its member's own to switch is told, as if each were switched off      // agent: the custom agent that answers, where one does (apps/7694826.js); alone: what is gathered is for its member alone, as for a post limited to them (apps/7694841.js)
+  async function gather({ site, me, p, text, skip = null, agent = null, alone = false, bare = false, draft = null, without = null, line = true, also = [], teams: given = null, pays = me.id }) {      // pays: whose key pays, who reads the answer too      // teams: for an app outside Mench, the teams whose closed notes it is given (readers.js, tells)      // also: the other posts the answer is told (the conversation above it, and what it leads to): the sources they name are said with it      // line: false where the connections line is not for whoever is given this (Context Server asks for it apart)      // draft: { users, posts, limits }, what a post not yet published references, read from its words since it has no links (sendpreview.js); without: posts of context left out for this one post, before that is written      // bare: asked off the record (@OffTheRecord, ai.js): nothing that is its member's own to switch is told, as if each were switched off      // agent: the custom agent that answers, where one does (apps/7694826.js); alone: what is gathered is for its member alone, as for a post limited to them (apps/7694841.js)
     const empty = { text: '', ids: [], used: {}, chars: 0 }, K = await kinds();
     if (!Object.keys(K).length) return empty;
     const handles = Object.values(K).map(k => k.handle);
@@ -222,7 +224,7 @@ module.exports = ({ q, pub, idsOf, readers, openBody, INCLUDE = 4230, NEXT = 422
     // the teams this post names, of those its writer opens, and what the teams above them set: a team follows those too
     const theirs = await projects(me).catch(() => []), open = theirs.filter(x => x.opens !== false), at = new Map(theirs.map(x => [N(x.id), x]));
     const inPost = draft ? new Set((draft.users || []).map(N)) : open.length ? new Set((await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [p.id, open.map(x => N(x.id))])).map(r => N(r.user_in))) : new Set();
-    const said = open.filter(x => inPost.has(N(x.id))), where = { site, projects: [...new Set(said.flatMap(x => [N(x.id), ...(x.above || [])]))].map(id => at.get(id)).filter(Boolean) };
+    const said = open.filter(x => inPost.has(N(x.id))), where = { site, projects: [...new Set(said.flatMap(x => [N(x.id), ...(x.above || [])]))].map(id => at.get(id)).filter(Boolean), agent };
     const off = await offFor(me).catch(() => new Set());
     // what its writer left out for this one post (Send Preview): off for it as if switched off, and for no other post
     for (const id of [...(draft ? [] : await leftOutFor(me, p.id).catch(() => new Set())), ...(without || [])]) off.add(N(id));
@@ -230,7 +232,7 @@ module.exports = ({ q, pub, idsOf, readers, openBody, INCLUDE = 4230, NEXT = 422
     // answers, and to no other answer; what names no agent is told as always, to an agent too.
     const made = (await agents(me).catch(() => [])).map(a => N(a.id)).filter(Boolean);
     const forAgent = async rows => { const at = new Map(); if (made.length && rows.length) for (const r of await q(`SELECT DISTINCT post_in, user_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [rows.map(r => r.id), made])) at.set(N(r.post_in), [...(at.get(N(r.post_in)) || []), N(r.user_in)]);
-      return rows.filter(r => !at.has(r.id) || (agent && at.get(r.id).includes(N(agent)))).map(r => (at.has(r.id) ? { ...r, agent: true } : r)); };
+      return rows.filter(r => !at.has(r.id) || (agent && at.get(r.id).includes(N(agent.id)))).map(r => (at.has(r.id) ? { ...r, agent: true } : r)); };
     // for an app that is given some teams: what names one of them, or a team above it, whoever wrote it
     const inTeam = async rows => new Map(!given || !rows.length ? [] : (await q(`SELECT post_in, min(user_in) AS team FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL GROUP BY post_in`, [rows.map(r => r.id), where.projects.map(x => N(x.id))])).map(r => [N(r.post_in), at.get(N(r.team))]));
     const usable = async (kind, most) => { const found = await postsOf(me, kind, where, most), ofTeam = given ? await inTeam(found) : null, rows = await forAgent(found.map(r => (ofTeam ? { ...r, project: ofTeam.get(r.id) } : r)).filter(r => r.id !== N(p.id) && (!ofTeam || ofTeam.has(r.id)) && !(off.has(r.id) && SWITCHED.has(r.from)) && !(bare && SWITCHED.has(r.from)))), lim = await limitsOf(rows.map(r => r.id)), may = await tells(them, rows.map(r => r.id)); return (await read(me, rows.filter(r => may.has(r.id)), handles, lim)).filter(x => !skip || !skip(x.text)); };
@@ -238,7 +240,7 @@ module.exports = ({ q, pub, idsOf, readers, openBody, INCLUDE = 4230, NEXT = 422
     const cut = (t, n) => t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + ' …' : t;
     // 1. instructions: all that apply, the member's own first; as many again that the site and the teams set, which no member's own crowd out
     if (K.instructions) {
-      const order = { own: 0, saved: 1, pack: 2, project: 3, site: 4 }, all = (await usable(K.instructions, 60)).sort((a, b) => (b.agent ? 1 : 0) - (a.agent ? 1 : 0) || order[a.from] - order[b.from] || a.id - b.id), list = [true, false].flatMap(own => all.filter(x => SWITCHED.has(x.from) === own).slice(0, MOST.instructions.posts));
+      const order = { own: 0, saved: 1, pack: 2, agent: 3, project: 4, site: 5 }, all = (await usable(K.instructions, 60)).sort((a, b) => (b.agent ? 1 : 0) - (a.agent ? 1 : 0) || order[a.from] - order[b.from] || a.id - b.id), list = [true, false].flatMap(own => all.filter(x => SWITCHED.has(x.from) === own).slice(0, MOST.instructions.posts));
       for (const x of list) x.sent = cut(x.text, MOST.instructions.each).length;
       if (list.length) { used.instructions = list; say.instructions = list.map(x => ({ note: x.hashtag, 'of team': x.from === 'project', 'of site': x.from === 'site', words: cut(x.text, MOST.instructions.each) })); }
     }
@@ -275,7 +277,7 @@ module.exports = ({ q, pub, idsOf, readers, openBody, INCLUDE = 4230, NEXT = 422
     // 6. the connections line: what its member has connected and what an AI may do
     // through each, a line a connection; the connections of a team the post names first. Not off the record
     let told6 = null;
-    if (line && !bare) { const got = await connections({ me, teams: said.map(x => ({ id: N(x.id), handle: x.handle, name: x.name })), alone: only }).catch(e => { log('[connections] the line for #' + (p.hashtag || p.id) + ' could not be made: ' + String(e && e.message).slice(0, 160)); return null; });
+    if (line && !bare) { const got = await connections({ me, teams: said.map(x => ({ id: N(x.id), handle: x.handle, name: x.name })), alone: only, among: agent ? await uses(agent) : null }).catch(e => { log('[connections] the line for #' + (p.hashtag || p.id) + ' could not be made: ' + String(e && e.message).slice(0, 160)); return null; });
       if (got && got.text && !(skip && skip(got.text))) { parts.push(got.text); told6 = { n: got.n, chars: got.chars, list: got.list || [], keys: got.keys || 0 }; } }
     for (const list of Object.values(used)) for (const x of list) ids.add(x.id);
     const out = parts.join('\n\n');
