@@ -90,16 +90,6 @@ const claims = claimsOf({ log: line => console.log('[claims] ' + line), open: as
   const { Client } = require('pg'), url = process.env.DATABASE_URL; if (!url) throw new Error('there is no database');
   const c = new Client({ connectionString: url, ssl: /render\.com/.test(url) ? { rejectUnauthorized: false } : false, connectionTimeoutMillis: 8000, keepAlive: true, application_name: 'mench claims' });
   await c.connect(); return c; } });
-// A read through those two connections. Its lists stop after one page of rows, so where a database compiles its plans
-// first that costs more than it saves: each connection is told so once. A reader who has waited eight seconds for a
-// connection is told the ledger is busy, and the queue does not grow without end.
-const lq = async (sql, args = []) => {
-  const client = await slowPool.connect().catch(e => { throw Object.assign(new Error('The ledger is busy: ' + e.message), { status: 503, say: Sx('SayTheLedgerIsBusyJustNowTryAgainInAMoment78np', "The ledger is busy just now. Try again in a moment") }); });
-  try {
-    if (!client.plain) { await client.query('SET jit = off').catch(() => {}); client.plain = true; }
-    return (await client.query(sql, args)).rows;
-  } finally { client.release(); }
-};
 const pub = require('./publish');
 const engine = require('./skills'), core = engine.reads({ AnswerALoopWithTrueNumbers: { needs: 'email', may: 'loops', lists: { numbers: 'name, now, before?, growth?' } } });      // skills.js: every instruction the site works by is a skill on the ledger, kept in memory. What a loop's agent is told is one
 pub.editWith({ check: (id, parsed) => engine.refusal(id, parsed), changed: id => { engine.changed(id).catch(e => console.error('[skills] not read again: ' + e.message)); } });      // a change of one that loses what the code needs is not taken; one that is taken is followed at once
@@ -406,73 +396,6 @@ async function orderSave(site, me, body) {
 // site itself, so nobody can write their own. The file is fetched only from a public address, over https, with no redirect
 // followed and a few kilobytes read, so the check cannot be turned on the server's own network.
 const dns = require('dns').promises, https = require('https'), net = require('net');
-const domainOf = v => { const d = String(v || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[\/?#].*$/, '').replace(/^www\./, '').replace(/\.$/, ''); return d.length <= 253 && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(d) ? d : ''; };
-const websiteToken = async (uid, domain) => 'mench-verify=' + (await sign('website:' + uid + ':' + domain)).replace(/[^A-Za-z0-9]/g, '').slice(0, 32);
-const privateIp = ip => { const v4 = net.isIPv4(ip) ? ip : (/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip) || [])[1];
-  if (v4) { const [a, b] = v4.split('.').map(Number); return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && (b === 168 || b === 0)) || (a === 198 && (b === 18 || b === 19)); }
-  const x = ip.toLowerCase(); return x === '::' || x === '::1' || /^f[cd]/.test(x) || /^fe[89ab]/.test(x) || /^ff/.test(x) || /^2001:db8/.test(x) || /^64:ff9b/.test(x); };
-async function websiteProof(domain, token) {
-  const stub = DEV && process.env.VERIFY_STUB ? JSON.parse(process.env.VERIFY_STUB) : null;      // a test's stand-in for the outside world: { "example.com": "mench-verify=..." }
-  if (stub) return String(stub[domain] || '').includes(token) ? 'dns' : '';
-  for (const name of [domain, '_mench.' + domain]) { try { if ((await dns.resolveTxt(name)).some(parts => parts.join('').includes(token))) return 'dns'; } catch (e) { /* no record there */ } }
-  try {
-    const found = await dns.lookup(domain, { all: true });
-    if (!found.length || found.some(a => privateIp(a.address))) return '';
-    const text = await new Promise(done => {
-      const req = https.request({ host: found[0].address, family: found[0].family, servername: domain, port: 443, method: 'GET', path: '/.well-known/mench-verify.txt', headers: { host: domain, 'user-agent': 'Mench website check (https://mench.com)', accept: 'text/plain' }, timeout: 6000 }, r => {
-        if (r.statusCode !== 200) { r.resume(); return done(''); }
-        let got = ''; r.setEncoding('utf8'); r.on('data', d => { got += d; if (got.length > 4096) { req.destroy(); done(got); } }); r.on('end', () => done(got));
-      });
-      req.on('timeout', () => { req.destroy(); done(''); }); req.on('error', () => done('')); req.end();
-    });
-    return String(text).includes(token) ? 'file' : '';
-  } catch (e) { return ''; }
-}
-// Drafts and scheduling (Shervin, 8 December). A draft is a link of the hidden type @Draft at its writer: the words (and
-// the poll with them) as its value, read by its writer alone (@Draft is under @PrivateValues, so no list shows it), and
-// a draft that is to be published later carries its time as the link's number, in seconds. Nothing of a draft is a post
-// until it is published.
-const DRAFT_MOST = 50, DRAFT_AHEAD = 366 * 86400000;
-const draftKey = async (id, json) => JSON.stringify(json);
-// (A draft kept on 8 December could hold the further posts of a thread. Threads were retired the next day: those posts are
-// read as the rest of the draft's words, so nothing a member wrote is lost.)
-const draftRead = async (id, value) => { try { const j = value ? JSON.parse(value) : null; if (j && Array.isArray(j.thread)) { j.text = [j.text, ...j.thread].filter(x => String(x || '').trim()).join('\n\n'); delete j.thread; } return j; } catch (e) { return null; } };
-const DRAFT_ROWS = `l.user_in = $1 AND l.type = $1 AND l.post_in IS NULL AND l.post_out IS NULL`;
-async function drafts(me) {
-  const t = await born.idOf(q, 'Draft').catch(() => 0); if (!t) return { ok: true, drafts: [] };
-  const rows = await q(`SELECT l.id, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE ${DRAFT_ROWS} AND l.user_out = $2 ORDER BY l.id DESC LIMIT ${DRAFT_MOST}`, [t, me.id]);
-  const out = [];
-  for (const r of rows) { const j = await draftRead(me.id, r.value); if (!j) continue;
-    out.push({ id: String(r.id), text: String(j.text || ''), hashtag: j.hashtag || '', options: j.options || null, multi: !!j.multi, when: null, late: j.late || null, error: j.error || '', saved: r.time }); }
-  return { ok: true, drafts: out };
-}
-async function draftSave(site, me, body) {
-  const t = await born.idOf(q, 'Draft').catch(() => 0); if (!t) throw new pub.Say(Sx('SayDraftsAreNotSetUpOnThisLedgerYet', "Drafts are not set up on this ledger yet"));
-  const id = /^\d{1,18}$/.test(String(body.id || '')) ? String(body.id) : null, lines = v => String(v ?? '').replace(/\r/g, '').slice(0, 20000);
-  let kept = null, when = null;
-  if (!body.remove) {
-    const text = lines(body.text);
-    const options = (Array.isArray(body.options) ? body.options : []).slice(0, 12).map(o => String(o).replace(/\s+/g, ' ').trim().slice(0, 200)).filter(Boolean);
-    if (!text.trim()) throw new pub.Say(Sx('SayWriteSomethingFirst', "Write something first"));
-    // (Scheduling a draft was taken out on 9 December, at Shervin's word: a draft is kept, and published by its writer.)
-    const hashtag = /^[A-Za-z0-9]{1,55}$/.test(String(body.hashtag || '').replace(/^#/, '')) ? String(body.hashtag).replace(/^#/, '') : '';
-    kept = await draftKey(me.id, { text, hashtag, options, multi: !!body.multi, host: site.host });
-  }
-  const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-  try {
-    await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-    const have = await run(`SELECT l.id FROM mench.links l WHERE ${DRAFT_ROWS} AND l.user_out = $2`, [t, me.id]);
-    if (id && !have.some(h => String(h.id) === id)) { if (body.remove) { await client.query('COMMIT'); return { ok: true, chains: 0 }; } }
-    else if (id) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, id]);
-    let made = null;
-    if (kept) {
-      if (have.length - (id && have.some(h => String(h.id) === id) ? 1 : 0) >= DRAFT_MOST) throw new pub.Say(Sx('SayYouHaveDraftsPublishOrDeleteOneFirst57i0', "You have {} drafts. Publish or delete one first", DRAFT_MOST));
-      [{ id: made }] = await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`, [site.id, me.id, t, t, me.id, when ? Math.floor(when / 1000) : null, kept]);
-    }
-    await client.query('COMMIT'); beat.at = 0;
-    return { ok: true, id: made ? String(made) : null, when };
-  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
-}
 // Loops (Shervin, 9 December). A loop is a post that references @Loops on a line of its own, followed by when to run as
 // the five fields of a cron expression, read in UTC ("@Loops 0 9 * * *"). That line is an ordinary reference: the rest of
 // the line is the value of the link, as for any @ that opens a line. Twice a minute the server looks at every such link,
@@ -485,111 +408,7 @@ async function draftSave(site, me, body) {
 // something carries what, as its value; one that could not do its work says why ("Not done: …"). A loop its member
 // paused (a link of the hidden type @LoopPaused at the post, voided to resume) is passed over when its time comes.
 const cron = require('./apps/3904406.cron'), loops = require('./apps/3904406');
-const LOOP_MOST = 30, LOOP_WAIT = 3 * 3600 * 1000;
-const LOOP_HELP = 'is followed by when to run, as five cron fields in UTC: minute, hour, day of month, month, day of week. "@Loops 0 9 * * *" runs every day at 9:00, "@Loops */15 * * * *" every 15 minutes';
-const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
-async function loopLinks(only) {
-  const id = await born.idOf(q, 'Loops').catch(() => 0); if (!id) return [];
-  const kinds = (await pub.types(q)).kinds.find(k => k.key === 'mentions').types.map(x => x.id);
-  const rows = await q(`SELECT l.post_in AS post, l.value, p.hashtag, p.creator, p.version FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
-    WHERE l.user_in = $1 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2)${only ? ' AND p.creator = $3' : ''}
-      -- a post a model wrote is never a loop, whatever its words (an answer that repeated its question's @Loops line became one on 12 December)
-      AND NOT EXISTS (SELECT 1 FROM mench.links lv JOIN mench.users v ON v.id = lv.user_in WHERE lv.user_out = p.creator AND lv.type = ${pub.INCLUDE} AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${born.BORN('v')} LIKE '%versions')
-      ORDER BY l.id DESC`, only ? [id, kinds, only] : [id, kinds]);
-  const out = [], met = new Set();
-  for (const r of rows) {
-    if (met.has(String(r.post)) || engine.isCore(r.post)) continue; met.add(String(r.post));                 // one schedule a post: its first @Loops line (a skill about loops is no loop)
-    const value = r.value;
-    out.push({ post: Number(r.post), hashtag: r.hashtag, creator: Number(r.creator), version: r.version, value: String(value || '').trim(), spec: loopSpec(value) });
-  }
-  return out;
-}
-// the users a loop's post references, each once
-const loopRefs = async post => (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL`, [post])).map(r => Number(r.user_in));
-// the loops among these posts that are paused: { post → { link, by, at } }
-async function loopPaused(posts) {
-  const type = await born.idOf(q, 'LoopPaused').catch(() => 0), out = new Map(); if (!type || !posts.length) return out;
-  for (const r of await q(`SELECT l.id, l.post_out, c.time, u.handle FROM mench.links l JOIN mench.chains c ON c.id = l.id JOIN mench.users u ON u.id = l.creator
-    WHERE l.type = $1 AND l.post_out = ANY($2::bigint[]) AND l.post_in IS NULL AND l.user_out IS NULL ORDER BY l.id`, [type, posts])) out.set(Number(r.post_out), { link: Number(r.id), by: r.handle, at: r.time });
-  return out;
-}
-// ---- the credentials vault (Shervin, 11 December 6:37 pm, 12 December 3:48 pm): apps/5840354.js ----
-// A member's own credentials, each a link of the hidden type @VaultEntry from the member to themselves with a locked
-// value. Open to a member who holds the superpower of Ideation, signed in on the site: never through an API key, an
-// agent or a loop, and no AI is shown one. The list gives every field but the password and the notes; those two are
-// opened one credential at a time, sixty an hour at the most.
-const vault = require('./apps/5840354'), VAULT_MOST = 5000, VAULT_AT_ONCE = 500, vaultOpened = new Map();
-async function vaultFor(me) {
-  if (!me || me.viaKey || me.viaLoop) throw new pub.Say(Sx('SaySignInOnTheSiteToOpenYourVault', "Sign in on the site to open your vault"));
-  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayTheVaultIsForMembersWhoHoldTheSuperpowerOfId0raw', "The vault is for members who hold the superpower of Ideation"));
-  const type = Number(await born.idOf(q, 'VaultEntry').catch(() => 0)) || 0; if (!type) throw new pub.Say(Sx('SayTheVaultIsNotSetUpOnThisLedgerYet', "The vault is not set up on this ledger yet"));
-  return { type, root: (await keys()).root };
-}
-const vaultRows = (run, type, me, id) => run(`SELECT l.id, l.value, (SELECT time FROM mench.chains c WHERE c.id = l.id) AS at FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.user_out = $2 AND l.post_in IS NULL AND l.post_out IS NULL${id ? ' AND l.id = $3' : ''} ORDER BY l.id DESC`, id ? [type, me.id, id] : [type, me.id]);
-async function vaultList(me) {
-  const { type, root } = await vaultFor(me), rows = [];
-  for (const r of await vaultRows(q, type, me)) try { const e = vault.open(root, me.id, r.value); rows.push({ id: String(r.id), title: e.title, url: e.url, username: e.username, password: !!e.password, notes: !!e.notes, at: r.at }); }
-    catch (e) { rows.push({ id: String(r.id), title: Sx('SayACredentialThatCouldNotBeOpened', "A credential that could not be opened"), url: '', username: '', password: false, notes: false, at: r.at, broken: true }); }
-  rows.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
-  return { ok: true, total: rows.length, rows };
-}
-async function vaultDo(site, me, body = {}) {
-  const { type, root } = await vaultFor(me);
-  if (body.reveal) {                                                                   // one credential's password and notes, for its owner
-    const hour = Math.floor(Date.now() / 3600000), had = vaultOpened.get(me.id), n = had && had.hour === hour ? had.n : 0;
-    if (n >= 60) throw new pub.Say(Sx('SaySixtyCredentialsAnHourAreOpenedAtTheMostTryA0v4l', "Sixty credentials an hour are opened at the most. Try again later"));
-    const [r] = /^\d{1,18}$/.test(String(body.reveal)) ? await vaultRows(q, type, me, Number(body.reveal)) : [];
-    if (!r) throw new pub.Say(Sx('SayThatCredentialIsNotInYourVault', "That credential is not in your vault"));
-    vaultOpened.set(me.id, { hour, n: n + 1 }); if (vaultOpened.size > 5000) vaultOpened.clear();
-    const e = vault.open(root, me.id, r.value); console.log('[vault] member ' + me.id + ' opened credential ' + r.id);
-    return { ok: true, id: String(r.id), password: e.password, notes: e.notes };
-  }
-  // An export or pasted cells: `read` says what was found in it (which column is which, how many, the first few by name),
-  // `import` keeps them. Nothing of it is logged, and no AI is shown any of it: the columns are told by their headings.
-  if (typeof body.read === 'string' || typeof body.import === 'string') {
-    const text = String(body.read ?? body.import); if (text.length > 4000000) throw new pub.Say(Sx('SayThatIsTooMuchAtOnceBringItInAsSmallerParts7bnv', "That is too much at once: bring it in as smaller parts"));
-    const rows = vault.table(text), cols = vault.columns(rows), list = vault.entries(rows, cols);
-    if (!list.length) throw new pub.Say(Sx('SayNoCredentialWasFoundInThatItNeedsAColumnForT8cev', "No credential was found in that: it needs a column for the name or site, and one for the user name or the password"));
-    if (list.length > 2000) throw new pub.Say(Sx('SayCredentialsAreBroughtInAtOnceAtTheMost00xy', "{} credentials are brought in at once at the most", 2000));
-    if (typeof body.read === 'string') return { ok: true, found: list.length, headed: cols.headed, columns: Object.fromEntries(vault.FIELDS.map(f => [f, cols.map[f] >= 0 ? (cols.headed ? String(rows[0][cols.map[f]] || '').trim().slice(0, 40) : String(cols.map[f] + 1)) : ''])),
-      noPassword: list.filter(e => !e.password).length, sample: list.slice(0, 6).map(e => ({ title: e.title, username: e.username, url: e.url })) };
-    body = { add: list, many: true };
-  }
-  const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-  try {
-    await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-    let chains = 0;
-    const put = async e => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_user_out => $2, p_value => $4)`, [site.id, me.id, type, vault.lock(root, me.id, e)]); chains++; };
-    if (Array.isArray(body.add)) {
-      if (!body.many && body.add.length > VAULT_AT_ONCE) throw new pub.Say(Sx('SayCredentialsAreAddedAtOnceAtTheMost6xxz', "{} credentials are added at once at the most", VAULT_AT_ONCE));
-      const list = body.add.map(vault.clean).filter(Boolean); if (!list.length) throw new pub.Say(Sx('SayGiveACredentialANameOrASiteAndSomethingToSig74vy', "Give a credential a name or a site, and something to sign in with"));
-      const have = await vaultRows(run, type, me); if (have.length + list.length > VAULT_MOST) throw new pub.Say(Sx('SayAVaultHoldsCredentialsAtTheMost367j', "A vault holds {} credentials at the most", VAULT_MOST));
-      // one already kept, the same in every field, is not kept twice: an export brought in again adds only what is new
-      const seen = new Set(); for (const r of have) try { seen.add(JSON.stringify(vault.open(root, me.id, r.value))); } catch (e) {}
-      let same = 0; for (const e of list) { const k = JSON.stringify(e); if (seen.has(k)) { same++; continue; } seen.add(k); await put(e); }
-      await client.query('COMMIT'); if (chains) beat.at = 0;
-      console.log('[vault] member ' + me.id + ' added ' + chains + ' credentials' + (same ? ', ' + same + ' already kept' : ''));
-      return { ok: true, added: chains, same, ...(await vaultList(me)) };
-    }
-    const id = /^\d{1,18}$/.test(String(body.remove || body.edit || '')) ? Number(body.remove || body.edit) : 0, [r] = id ? await vaultRows(run, type, me, id) : [];
-    if (!r) throw new pub.Say(Sx('SayThatCredentialIsNotInYourVault', "That credential is not in your vault"));
-    if (body.edit) {                                                                   // a field left out keeps what it held
-      const was = vault.open(root, me.id, r.value), now = vault.clean({ ...was, ...Object.fromEntries(vault.FIELDS.filter(f => typeof body[f] === 'string').map(f => [f, body[f]])) });
-      if (!now) throw new pub.Say(Sx('SayGiveACredentialANameOrASiteAndSomethingToSig74vy', "Give a credential a name or a site, and something to sign in with"));
-      await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_user_out => $2, p_value => $4, p_voids => $5)`, [site.id, me.id, type, vault.lock(root, me.id, now), r.id]); chains++;
-    } else { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, pub.VOID, r.id]); chains++; }
-    await client.query('COMMIT'); beat.at = 0;
-    console.log('[vault] member ' + me.id + (body.edit ? ' changed' : ' removed') + ' credential ' + r.id);
-    return { ok: true, ...(await vaultList(me)) };
-  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
-}
-// Every credential of a member, opened, for the server alone: Mench for Chrome asks whether what was just typed into a site
-// is kept already, changed or new (apps/7722704.js check), and is told only that. Never sent to a page or a browser.
-async function vaultEntries(me) {
-  const { type, root } = await vaultFor(me), out = [];
-  for (const r of await vaultRows(q, type, me)) try { const e = vault.open(root, me.id, r.value); out.push({ id: String(r.id), title: e.title, url: e.url, username: e.username, password: e.password }); } catch (e) { /* one that cannot be opened is no match */ }
-  return out;
-}
+const { vaultList, vaultDo, vaultEntries } = require('./apps/5840354.keep')({ beat, holds, keys, pool, q });      // Credentials: kept, opened, changed
 // ---- pins in the left menu (Shervin, 12 December 2026, 1:31 and 3:48 pm) ----
 // A member pins any user, or any post they can read, in their own left menu. A user is shown by its name with the number
 // of posts it wrote; a post by its hashtag alone, with the number of posts in the tree it leads to (itself counted). A pin
@@ -657,305 +476,8 @@ async function pinSet(site, me, body = {}) {
     return { ok: true, chains, ...(await pinsOf(me)) };
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
 }
-// Recently Created (Shervin, 12 December 2026, 2:14 pm): the users and posts a member made themselves, newest first, each
-// as one line: a user by its picture and name, a post by the first line of its words. `total` counts all of them.
-// AI Chats (Shervin, 12 December 2026, 4:44 pm): the conversations a member started with AI agents, newest first. A chat
-// starts with a post of theirs that references an AI app, a version of one, or a collection of them (all agents, every
-// model, @Auto), and that does not itself answer an AI's post: a reply to an answer belongs to the chat it continues. For
-// each: its first line, how many answers the agents wrote anywhere under it, and which agents. Only the member's own.
-async function aiChats(me, { before = '', n = 10 } = {}) {
-  const from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0, most = Math.min(Math.max(Number(n) || 10, 1), 60), REPLY = [31834, 42337, 1734047];
-  const every = await ai.apps(), apps = every.filter(a => !a.beside), sets = await api.aiSets(), appOf = new Map(apps.map(a => [Number(a.id), a]));
-  for (const s of sets) for (const id of s.ids) if (!appOf.has(Number(id))) appOf.set(Number(id), s.app);
-  const all = [...appOf.keys()];
-  if (!all.length) return { ok: true, total: 0, rows: [], more: null };
-  // the guides to connecting an agent (apps/3467947.js) reference the agent too, and are written in their writer's name: they reference @PartialAccess or @FullAccess, and are no chat
-  const guides = Object.values(await born.idsOf(q, ['PartialAccess', 'FullAccess']).catch(() => ({}))).map(Number).filter(Boolean);
-  // a conversation brought in from another service (apps/7663199.js) is one of them: a post of theirs that carries an import's mark. It references no agent, and its answers are the posts it leads to
-  const imports = await myData.importIds(me).catch(() => []), mine = imports.length ? imports : [0];
-  // (nor is a skill the core engine works by, which references what it is about: skills.js)
-  // a command with no AI beside it is answered by the Default AI (commands.js), so it starts one too; not in a note that is itself what an AI is told
-  const cmds = every.filter(a => a.beside && a.command && !a.emails).map(a => Number(a.id)), told = (await ai.contextKinds().catch(() => [])).map(Number), named1 = ids => `EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = ANY('{${ids.join(',')}}'::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL)`;
-  const START = `p.creator = $1 AND p.body IS NOT NULL AND p.id <> ALL('{${engine.all().join(',')}}'::bigint[]) AND (${myData.BROUGHT('p', '$4')} OR ((EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL)${cmds.length ? ` OR (${named1(cmds)} AND NOT ${named1(told.length ? told : [0])})` : ''})
-    AND NOT EXISTS (SELECT 1 FROM mench.links r JOIN mench.posts o ON o.id = r.post_out WHERE r.post_in = p.id AND r.type = ANY($3::bigint[]) AND r.user_in IS NULL AND o.creator = ANY($2::bigint[]))
-    AND NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.post_in = p.id AND g.user_in = ANY('{${guides.join(',')}}'::bigint[]) AND g.user_out IS NULL AND g.post_out IS NULL)))`;
-  const [c] = await q(`SELECT count(*)::int AS n FROM mench.posts p WHERE ${START}`, [me.id, all, REPLY, mine]);
-  const rows = await q(`SELECT p.id, p.hashtag, p.body, (SELECT time FROM mench.chains c WHERE c.id = p.id) AS at FROM mench.posts p WHERE ${START} AND ($5::bigint = 0 OR p.id < $5) ORDER BY p.id DESC LIMIT $6`, [me.id, all, REPLY, mine, from, most + 1]);
-  const page = rows.slice(0, most), under = new Map();
-  if (page.length) for (const r of await q(`WITH RECURSIVE t AS (SELECT p.id AS root, p.id, 0 AS depth FROM mench.posts p WHERE p.id = ANY($1::bigint[])
-        UNION ALL SELECT t.root, l.post_in, t.depth + 1 FROM t JOIN mench.links l ON l.post_out = t.id AND l.type = ANY($2::bigint[]) AND l.user_in IS NULL AND l.post_in IS NOT NULL WHERE t.depth < 12)
-      SELECT t.root, count(DISTINCT x.id) FILTER (WHERE x.creator = ANY($3::bigint[]))::int AS answers, max(t.id) AS last, array_agg(DISTINCT x.creator) FILTER (WHERE x.creator = ANY($3::bigint[])) AS who
-        FROM t JOIN mench.posts x ON x.id = t.id GROUP BY t.root`, [page.map(r => r.id), REPLY, all])) under.set(String(r.root), r);
-  const brought = imports.length && page.length ? await myData.broughtAmong(me, page.map(r => r.id)).catch(() => new Map()) : new Map();
-  // its first line of words: the references a line starts with are left out (the agent it asks is shown beside it), and so is a line that is only a schedule
-  const line = b => { for (const l of String(b || '').replace(/\u200b/g, '').split('\n')) { const t = l.trim().replace(/^(?:[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+[\s,]*)+/, '').trim(); if (t && !/^[\d*\/,\- ]+$/.test(t)) return t.slice(0, 160); } return ''; };
-  return { ok: true, total: Number(c.n), more: rows.length > most ? String(page[page.length - 1].id) : null,
-    rows: page.map(r => { const b = brought.get(String(r.id)), u = b ? { answers: b.answers, who: b.who } : under.get(String(r.id)) || { answers: 0, who: [] }, seen = new Map();
-      for (const id of u.who || []) { const a = appOf.get(Number(id)); if (a && !seen.has(a.handle)) seen.set(a.handle, { handle: a.handle, name: a.name, cover: a.cover || '' }); }
-      return { id: String(r.id), hashtag: r.hashtag, line: line(r.body) || '#' + r.hashtag, at: b && b.at ? new Date(b.at).toISOString() : r.at, answers: u.answers, agents: [...seen.values()].slice(0, 4), more: Math.max(0, seen.size - 4), brought: !!b || undefined }; }) };
-}
-async function createdBy(me, before, n, { only = '', noFiles = false } = {}) {      // only: 'users' or 'posts'; noFiles: a file a member sent is a user too, and Drive counts it among the files
-  const from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0, most = Math.min(Math.max(Number(n) || 10, 1), 60);
-  // the texts of the site are users too, written in their writer's name by the server's own start: they are nobody's making, and are left out
-  const words = Number(await born.idOf(q, 'Words').catch(() => 0)) || 0, own = a => `${a}.creator = $1 AND ${a}.id <> $1 AND NOT EXISTS (SELECT 1 FROM mench.links w JOIN mench.links ww ON ww.user_out = w.user_in AND ww.user_in = ${words} AND ww.type = ${pub.INCLUDE} AND ww.post_in IS NULL AND ww.post_out IS NULL
-    WHERE w.user_out = ${a}.id AND w.type = ${pub.INCLUDE} AND w.post_in IS NULL AND w.post_out IS NULL)` + (noFiles ? ` AND NOT ${IS_FILE.replace(/\bu\.id\b/g, a + '.id')}` : '');
-  const [c] = await q(`SELECT (SELECT count(*) FROM mench.users u WHERE ${own('u')}) AS users, (SELECT count(*) FROM mench.posts WHERE creator = $1) AS posts`, [me.id]);
-  const rows = await q(`SELECT x.*, (SELECT time FROM mench.chains c WHERE c.id = x.id) AS at FROM (
-      SELECT u.id, 'user' AS kind, u.handle AS tag, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, NULL::text AS body FROM mench.users u WHERE ${own('u')}${only === 'posts' ? ' AND false' : ''}
-      UNION ALL SELECT p.id, 'post', p.hashtag, NULL, NULL, p.body FROM mench.posts p WHERE p.creator = $1${only === 'users' ? ' AND false' : ''}) x
-    WHERE ($2::bigint = 0 OR x.id < $2) ORDER BY x.id DESC LIMIT $3`, [me.id, from, most + 1]);
-  const line = b => (ownWords(b).split('\n').map(l => l.trim()).find(Boolean) || '').slice(0, 160);
-  return { ok: true, users: Number(c.users), posts: Number(c.posts), total: Number(c.users) + Number(c.posts), more: rows.length > most ? String(rows[most - 1].id) : null,
-    rows: rows.slice(0, most).map(r => r.kind === 'user' ? { kind: 'user', id: String(r.id), handle: r.tag, name: r.name, cover: r.cover, at: r.at } : { kind: 'post', id: String(r.id), hashtag: r.tag, line: line(r.body) || '#' + r.tag, at: r.at }) };
-}
-// ---- what a loop's agent may read, and whom a loop may email: both by the authority of the loop's writer ----
-// (Shervin, 12 December 2026, 1:46 pm: "Real ledger numbers for the agent would be available only if the user initiating
-// the loop (who is the creator of the post) has the authority, the superpower of ideation ... The email function should
-// be available to anyone as long as that user can reference the users and posts, and they have authority over them by
-// either following them, or creating them, or belonging to them." At 3:53 pm he narrowed whom a loop may email to the
-// lists its writer made or administers: see loopAudience.)
-// The ledger's totals now and seven days ago. "Before" counts what is here today and was already here then.
-async function ledgerWeek() {
-  const [r] = await q(`SELECT (SELECT count(*) FROM mench.chains) AS chains, (SELECT count(*) FROM mench.chains WHERE time <= now() - interval '7 days') AS chains0,
-    (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM mench.users u JOIN mench.chains c ON c.id = u.id WHERE c.time <= now() - interval '7 days') AS users0,
-    (SELECT count(*) FROM mench.posts) AS posts, (SELECT count(*) FROM mench.posts p JOIN mench.chains c ON c.id = p.id WHERE c.time <= now() - interval '7 days') AS posts0,
-    (SELECT count(*) FROM mench.links) AS links, (SELECT count(*) FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE c.time <= now() - interval '7 days') AS links0`);
-  return [[Sx('SayChains', "Chains"), 'chains'], [Sx('SaySources', "Sources"), 'users'], [Sx('SayNotes', "Notes"), 'posts'], [Sx('SayLinks', "Links"), 'links']].map(([name, k]) => { const now = Number(r[k]), before = Number(r[k + '0']);
-    return { name, now, before, growth: before > 0 ? Math.round((now - before) / before * 1000) / 10 : null }; });
-}
 // the words a post's writer wrote: its lines that do not open with a reference
 const ownWords = body => String(body || '').replace(/\u200b/g, '').split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]/.test(l)).join('\n').trim();
-async function loopBrief(me, loop) {
-  // Whether its answer is emailed is said by the AI command the post references, @EmailAnswer (harness.js). Until 13
-  // December 2026, 4:27 pm, the word "email" among the post's own words said so, a test of this code that sent mail to
-  // its members: "Every time you have done this assignment of a logic to a keyword or a phrase without indicating it as
-  // a Mench user ... create new users to identify that logic" (Shervin). No word of a loop written since is read for it.
-  // A loop written before @EmailAnswer was could not reference it, and is read as it was written (apps/3904406.js, emails):
-  // without that the loops that emailed stopped the moment the command was made, and #MondayChainReport's first run,
-  // that evening at 5:01 pm, sent nothing. Its words are read only where the reference is not there.
-  const mailer = (await ai.apps().catch(() => [])).find(a => a.emails);
-  const referenced = !!mailer && (await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [loop.post, mailer.id])).length > 0;
-  const older = !referenced && !!mailer && loops.olderThan(loop.post, mailer.id), [was] = older ? await q(`SELECT body FROM mench.posts WHERE id = $1`, [loop.post]) : [];
-  const email = loops.emails({ referenced, post: loop.post, mailer: mailer ? mailer.id : 0, words: older ? ownWords(was && was.body) : '' });
-  const ideation = await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), rows = ideation ? await ledgerWeek() : null, [l] = email ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [(await born.idsOf(q, ['Loops'])).loops || 0]) : [], n = v => v.toLocaleString('en-US');
-  const told = core('AnswerALoopWithTrueNumbers', { numbers: rows ? rows.map(r => ({ name: r.name, now: n(r.now), before: n(r.before), growth: mail.pct(r.growth) })) : [], email, loops: l ? l.handle : 'Loops' });
-  return { told, rows, email };
-}
-// Whom a loop's email goes to: the members its post is limited to (:@ every one of these, ;@ any of these), its writer
-// among them, and the writer alone when it has no limit. The writer must have authority over each user the limit names:
-// a team they run, a list they made, themselves, or any for an administrator. One they have none over stops the email, and the run says
-// which. A limit of another kind is not followed yet: the writer alone is written to.
-// (Shervin, 12 December 2026, 3:53 pm: "as long as the parent list of those users is controlled, created, and admined by
-// the user who is initiating the email to be sent, that's okay ... Otherwise, they don't have the authority to send that
-// email to that group of users. Depending on who creates what domain, what user, and what collection of users, they
-// would have authority to send newsletters, communication, email, and text to their own users." Until then following a
-// user, or being placed under it, was authority too (1:46 pm); any member can follow most users, so that is taken back.)
-const LOOP_EMAIL_MOST = 200;
-async function loopAudience(me, post) {
-  const named = await q(`SELECT l.type, u.id, u.handle, u.creator FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2::bigint[])`, [post, LIMITS]);
-  if (!named.length) return { ids: [me.id], names: [] };
-  if (named.some(n => ![ALL_OF, NAMED].includes(Number(n.type)))) return { ids: [me.id], names: [], other: true };
-  const p = await teams.now(), how = await teams.of(me), refused = named.filter(n => !(Number(n.id) === Number(me.id) || how.boss || (p.byId.has(Number(n.id)) ? how.runs.has(Number(n.id)) : Number(n.creator) === Number(me.id)))).map(n => n.handle);
-  if (refused.length) return { ids: [], names: named.map(n => n.handle), refused };
-  // who each stands for: a team, the people it lists, its own and those of the teams under it (teams.js; the teams above may open
-  // the post, and are not written to); any other source, itself and who is placed under it
-  const only = p.kept.length > 0 && (await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [post, p.kept])).length > 0;
-  const each = async n => p.byId.has(Number(n.id)) ? new Set([...await teams.readers([n.id], { only })].filter(([, how]) => how !== 'above').map(([id]) => id)) : new Set([Number(n.id), ...(await q(`SELECT user_out FROM mench.links WHERE type = ${pub.INCLUDE} AND user_in = $1 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [n.id])).map(r => Number(r.user_out))]);
-  const ids = new Set([me.id]); let all = null;
-  for (const n of named) { const who = await each(n); if (Number(n.type) === NAMED) for (const id of who) ids.add(id); else all = all ? new Set([...all].filter(id => who.has(id))) : who; }
-  for (const id of all || []) ids.add(id);
-  return { ids: [...ids], names: named.map(n => n.handle) };
-}
-// The email itself: what the agents answered in this run (the posts written since `tip` in reply to the loop's post), sent
-// to each member of the audience who keeps an email address, has not turned notifications off and has not muted or blocked
-// the writer. One email a member a run, two hundred members at the most.
-async function loopEmail(site, me, loop, tip, brief) {
-  const who = await loopAudience(me, loop.post);
-  if (who.refused) return { undone: ['no email was sent: its writer has no authority over ' + who.refused.map(h => '@' + h).join(', ') + ' (only who runs a team, whoever made a list, or an administrator, emails its members)'] };
-  // an answer is written a moment after its agent was asked, and a model may take a while: it is waited for, three minutes at the most
-  let answers = [];
-  for (const until = Date.now() + (brief.wait || 180000); ;) {
-    answers = await q(`SELECT DISTINCT p.id, p.hashtag, p.body, p.creator FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = ANY($2::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL AND p.id > $3 AND p.creator <> $4 ORDER BY p.id LIMIT 20`, [loop.post, [31834, 42337, 1734047], tip, me.id]);
-    if (answers.length) { const { human } = await realPeople(answers.map(a => Number(a.creator))); answers = answers.filter(a => !human.has(Number(a.creator))).slice(0, 3); }      // a reply of a person is not what the agent answered, and is sent to nobody in its name
-    if (answers.length || Date.now() > until) break;
-    await new Promise(done => setTimeout(done, 2000));
-  }
-  const said = answers.map(a => ownWords(a.body)).filter(Boolean);
-  if (!said.length) return { undone: ['no email was sent: the agent wrote no answer'] };
-  const lines = said[0].split('\n'), title = lines[0].replace(/^(subject|title)\s*:\s*/i, '').trim(), words = [lines.slice(1).join('\n').trim(), ...said.slice(1)].filter(Boolean).join('\n\n');
-  const origin = 'https://' + site.host, quietTo = new Set((await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [me.id, [social.TYPE.mute, social.TYPE.block]])).map(r => Number(r.user_out)));
-  const why = Sx('SayYouGetThisEmailBecauseItWasSentByTheLoopOfOn3z0h', "You get this email because it was sent by the loop #{} of @{} on {}. To stop emails from @{}, mute them on their profile: {}/@{}", loop.hashtag, me.handle, '' + site.name + (who.names.length ? Sx('SayWhichIsLimitedToAndYouAreAmongItsMembers2mdl', ", which is limited to {}, and you are among its members", (who.names.map(h => '@' + h).join(', '))) : Sx('SayWhichYouWrote4o8u', ", which you wrote")), me.handle, origin, encodeURIComponent(me.handle));
-  const n = mail.report({ site: site.name, title, words, rows: brief.rows, link: origin + '/' + answers[0].hashtag, why });
-  let sent = 0, skipped = 0, failed = 0;
-  for (const id of who.ids.slice(0, LOOP_EMAIL_MOST)) {
-    const address = id !== me.id && quietTo.has(id) ? '' : await contactOf(id, EMAIL).catch(() => '');
-    if (!address || (id !== me.id && await quietNow(id).catch(() => false))) { skipped++; continue; }
-    try { if (DEV) console.log('[dev] loop email for member ' + id + ': ' + n.subject); else await sendEmail(address, n.subject, n.text, site, n.html); sent++; }
-    catch (e) { failed++; console.error('[loops] an email of #' + loop.hashtag + ' to member ' + id + ' was not sent: ' + quiet(e)); }
-  }
-  if (DEV) loopEmail.last = n;
-  console.log('[loops] #' + loop.hashtag + ' of member ' + me.id + ' emailed ' + sent + ' of ' + who.ids.length + ' members' + (skipped ? ', ' + skipped + ' without an address or with notifications off' : '') + (failed ? ', ' + failed + ' failed' : ''));
-  const out = { did: sent ? ['emailed ' + sent + (sent === 1 ? ' member' : ' members') + (who.names.length ? ' of ' + who.names.map(h => '@' + h).join(', ') : '') + ': ' + n.subject.slice(0, 80)] : [], undone: [] };
-  if (!sent) out.undone.push('no email was sent: none of its ' + who.ids.length + ' members keeps an address with notifications on');
-  if (failed) out.undone.push(failed + (failed === 1 ? ' email' : ' emails') + ' could not be sent');
-  if (who.other) out.undone.push('its limit is of a kind an email does not follow yet, so only its writer was written to');
-  if (who.ids.length > LOOP_EMAIL_MOST) out.undone.push((who.ids.length - LOOP_EMAIL_MOST) + ' members beyond the first ' + LOOP_EMAIL_MOST + ' were not written to');
-  return out;
-}
-// One run of a loop, and its view. by: the member who runs it by hand; nobody when its time came, and the Loops app is then who started it.
-async function loopRun(loop, minute, by, { done = null } = {}) {      // done(): called once the run has said how it ended, where that is after this returns ({ open: true })
-  const byHand = !!by;
-  const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [loop.creator]); if (!u) return null;
-  const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
-  const [dom] = await q(`SELECT domain FROM mench.chains WHERE id = $1`, [loop.version]), home = dom ? (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(dom.domain)) : null;
-  const site = await siteFor({ headers: { host: (home && hostsOf(home)[0]) || 'mench.com' } }), type = await born.idOf(q, 'LoopRun').catch(() => 0);
-  // the views so far that say how a run stands or ended (one that says a run was cut off and is made again does not): a
-  // minute is run once, whatever restarts in it, and not once a view of a later minute stands: another server made this
-  // run since it was found owed
-  const states = await runStates(), [was] = type ? await q(`SELECT l.num, l.creator FROM mench.links l WHERE l.post_out = $1 AND l.type = $2 AND ${NOT_CUT('$3', '$4')} ORDER BY l.id DESC LIMIT 1`, [loop.post, type, states.of.cut || 0, loops.CUT + '%']) : [];
-  if (!byHand && was && Number(was.num) >= minute) return null;
-  // the least minutes between two runs of one loop, where its writer set it (@AILoopEvery, in their AI Harness): the schedule is kept, and a run that comes sooner is passed over
-  if (!byHand && was) { const every = (await ai.harnessOf(me).catch(() => ({}))).loopEvery; if (every && minute - Number(was.num) < every) return null; }
-  const starter = byHand ? Number(by.id) : Number(await born.idOf(q, 'Loops').catch(() => 0)) || me.id;      // who started this run writes its view
-  const run = { asked: [], synced: [], scouted: null, why: '', stopped: false };
-  const write = async ({ state, value }, voids) => { if (!type) return 0;
-    try { const [r] = await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7, p_voids => $8, p_user_out => $9) AS id`, [site.id, starter, type, me.id, loop.post, minute, (states.of[state] ? value : loops.asWords(state, value)) || null, voids || null, states.of[state] || null]); beat.at = 0; return Number(r.id); }
-    catch (e) { console.error('[loops] the view of a run of #' + loop.hashtag + ' was not written: ' + quiet(e)); return 0; } };
-  // A run whose time came says at once that it has begun: its view is under way, with no words, until its end replaces it. If
-  // its server stops meanwhile, that view is what tells the next server the run was cut off (loopsDue). A run by hand
-  // leaves none: who pressed it is there to press again.
-  let marker = 0;
-  // a new account's loops wait, as its own posts are held back for its first days
-  if (!byHand && await isFresh(me)) {
-    run.why = Sx('SayANewAccountsLoopsStartAfterItsFirstDays98nu', "a new account's loops start after its first {} days", FRESH_DAYS);
-    if (was && Number(was.creator) === starter) return null;      // it is not run at all while it waits, and that is said once, not every time its time comes: the one view Loops wrote of it says so
-  } else try {
-    if (!byHand) marker = await write(loops.STARTED);
-    // What the agent is told, by its writer's authority (Shervin, 12 December, 1:46 pm): the ledger's numbers only where the
-    // writer holds the superpower of Ideation, since an agent may read no more than the member it answers for.
-    const brief = await loopBrief(me, loop).catch(e => { console.error('[loops] #' + loop.hashtag + ' was not briefed: ' + quiet(e)); return { told: '', rows: null, email: false }; });
-    const [tip] = await q(`SELECT max(id) AS id FROM mench.chains`), briefed = brief.told;
-    // a loop that references @CheckoutCleaningSync: Mench creates, retimes and cancels its writer's checkout cleaning tasks
-    // itself (checkout.js), before any agent it names is asked, and tells that agent what it did (Shervin, 14 December 2026,
-    // 10:42 pm: "read that task and pass on the data, create and synchronize all the tasks for the next 2 weeks")
-    try { const cs = Number(await born.idOf(q, 'CheckoutCleaningSync').catch(() => 0));
-      if (cs && (await loopRefs(loop.post)).includes(cs)) { if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayTheCheckoutCleaningSyncIsForMembersWhoHoldTh01z5', "The checkout cleaning sync is for members who hold the superpower of Ideation")); const rep = await checkout.sync(site, me, { loop: loop.hashtag }); run.more = [...(run.more || []), { found: [checkout.said(rep)], trouble: rep.notes.slice(0, 3) }]; brief.told = [brief.told, checkout.toldOf(rep)].filter(Boolean).join('\n\n'); } }
-    catch (e) { console.error('[checkout] #' + loop.hashtag + ' did not sync the checkout cleanings: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['the checkout cleaning tasks were not synced: ' + (e instanceof pub.Say ? e.message : 'it did not work this time')] }]; }
-    // (loopOnce: this run told its agent what it did itself, the checkout cleaning sync above. That cannot be told a second
-    // time, so an answer of this run that a restart cuts off is not asked again: ai.js, cutShort)
-    run.asked = await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag, loopOnce: brief.told !== briefed }, { id: loop.post, hashtag: loop.hashtag });      // loopTag: whatever its agents write answers the loop (ai.js, loopBack) run.stopped = !!run.asked.stopped;
-    // a loop that asks for an email sends what its agent answered to the members its post is limited to, where its writer has authority over each of them
-    if (brief.email && run.asked.length) { const sent = await loopEmail(site, me, loop, Number(tip.id), { ...brief, wait: byHand ? 60000 : 180000 }).catch(e => { console.error('[loops] the email of #' + loop.hashtag + ' was not sent: ' + quiet(e)); return { undone: ['the email was not sent: it did not work this time'] }; });
-      run.did = sent.did || []; run.undone = sent.undone || [];
-      // The email has gone out: the run says so at once, in place of its first view. A run cut off from here on is past
-      // the point where making it again would write to everyone twice, so it is closed and not made again (apps/3904406.loopclock.js).
-      if (marker && run.did.length) marker = (await write(loops.soFar(run), marker)) || marker; }
-    else if (brief.email) run.undone = ['no email was sent: no agent answered'];
-  } catch (e) { run.why = Sx('SayItCouldNotBeRun0nh6', "it could not be run"); console.error('[loops] #' + loop.hashtag + ' was not run: ' + quiet(e)); }
-  // a loop that names connections of its writer (Connectors) updates each. An update takes time: each says how it ended, and the view is settled when the last one has
-  const ended = new Map(); let settle = () => {};
-  if (!run.why || run.asked.length) try { run.synced = await pms.loop(site, me, await loopRefs(loop.post), (handle, said, told) => { ended.set(handle, told || { state: 'done' }); return settle(); }, { id: loop.post, hashtag: loop.hashtag }); }
-    catch (e) { console.error('[loops] the connections of #' + loop.hashtag + ' were not updated: ' + quiet(e)); }
-  // a loop that references @NewModels asks each AI app its writer connected which models their key can use, and adds the new ones (Shervin, 9 December)
-  if (!run.why) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.post)).includes(nm)) run.scouted = await newModelsRun(site, me, loop); }
-    catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); run.scouted = { said: 'new models were not looked for: it did not work this time', added: [], found: [], trouble: ['new models were not looked for: it did not work this time'] }; }
-  // a loop that references @PayrollNextPeriod adds the payroll period that has begun, for each project its writer runs (apps/7687070.js; Shervin, 14 December 2026, 4:37 pm)
-  if (!run.why) try { const pn = Number(await born.idOf(q, 'PayrollNextPeriod').catch(() => 0)), refs = pn ? await loopRefs(loop.post) : []; if (pn && refs.includes(pn)) run.more = [...(run.more || []), await payroll.loopRun(site, me, loop, refs)]; }
-    catch (e) { console.error('[payroll] #' + loop.hashtag + ' did not add a payroll period: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['no payroll period was added: it did not work this time'] }]; }
-  // a loop that references @Unassigned keeps that list of the reservations parked on a multi-unit, read again from their PMS, with a task for each (apps/7703989.js; Shervin, 16 December 2026, 1:48 am)
-  if (!run.why) try { const un = Number(await born.idOf(q, 'Unassigned').catch(() => 0)); if (un && (await loopRefs(loop.post)).includes(un)) run.more = [...(run.more || []), await unassign.loopRun(site, me, loop)]; }
-    catch (e) { console.error('[unassign] #' + loop.hashtag + ' did not check the unassigned reservations: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['the unassigned reservations were not checked: it did not work this time'] }]; }
-  // a loop that references @LiveRatings opens the live page of each listing on each channel and records its rating (Shervin, 13 December 2026, 11:34 pm)
-  if (!run.why) try { const lr = Number(await born.idOf(q, 'LiveRatings').catch(() => 0)); if (lr && (await loopRefs(loop.post)).includes(lr)) run.more = [...(run.more || []), await liveRatingsRun(site, me)]; }
-    catch (e) { console.error('[channels] #' + loop.hashtag + ' did not read the live pages: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: ['the live pages were not read: it did not work this time'] }]; }
-  const told = () => { for (const x of run.synced) if (!x.told && ended.has(x.handle)) x.told = ended.get(x.handle); return loops.outcome(run); };
-  const says = o => '[loops] #' + loop.hashtag + ' of member ' + me.id + (byHand ? ' was run by hand by member ' + starter : ' ran') + ': ' + (o.state === 'none' ? 'nothing to add or change' : o.state === 'open' ? 'under way' : o.state === 'trouble' ? 'not done' : 'something was added or changed')
-    + (run.asked.length ? ', asked ' + run.asked.join(', ') : '') + (run.synced.length ? ', ' + run.synced.filter(x => x.started).length + ' of ' + run.synced.length + ' connections' : '');
-  let o = told();
-  if (o.state !== 'open') { await write(o, marker); console.log(says(o)); return { asked: run.asked, value: o.value, state: o.state }; }
-  // under way: its view says so now, and is replaced when the last connection has said how it ended, or after three hours
-  const first = await write(o, marker); let closed = false;
-  settle = async () => { if (closed) return; const now = told(); if (now.state === 'open') return; closed = true; await write(now, first); console.log(says(now)); if (done) done(); };
-  { const t = setTimeout(() => { for (const x of run.synced) if (x.started && !x.told && !ended.has(x.handle)) x.lost = true; settle().catch(() => {}); }, LOOP_WAIT); if (t.unref) t.unref(); }
-  console.log(says(o));
-  await settle();                                              // all of them may have ended while the view was being written
-  return { asked: run.asked, value: o.value, state: o.state, open: !closed };      // open: it goes on after this, and says so itself when it ends (done)
-}
-// New Models (Shervin, 9 December, 10:07 pm): "Every day, at the end of the day, if you did find a new model in that loop,
-// also send me an email notification giving me a report that new models have been added. If the loop runs and there are
-// no new models detected, there's no email." The run asks each AI app its writer connected (ai.js, discover); what it
-// added is said on the loop, and emailed to the writer at the address they keep on the ledger. Nothing found, no email.
-async function newModelsRun(site, me, loop) {
-  const found = await ai.discover(site, me), added = found.flatMap(r => r.added.map(a => ({ ...a, app: r.app, appName: r.name, who: r.who })));
-  const facts = await models.collect(site, me, { catalogs: found.made }).catch(e => { console.error('[models] the index was not read: ' + quiet(e)); return null; });      // and what is known of every version (apps/3895802.js)
-  const asked = found.filter(r => !r.note || r.offered).map(r => '@' + r.app), missed = found.filter(r => r.note && !r.offered);
-  const failed = found.flatMap(r => r.failed.map(m => m + ' (@' + r.app + ')')), gone = found.flatMap(r => r.gone.map(g => '@' + g.handle + ' (' + g.model + ')'));
-  const said = (added.length ? 'added ' + added.map(a => '@' + a.handle + ' (' + a.model + ')').join(', ') : 'no new model') + (asked.length ? ' at ' + asked.join(' ') : '')
-    + (failed.length ? '; offered but did not answer in writing, so not added: ' + failed.join(', ') : '') + (gone.length ? '; taken off its list, as it does not write: ' + gone.join(', ') : '')
-    + (missed.length ? '; not asked: ' + missed.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '')
-    + (facts && !facts.error ? '; index: ' + facts.wrote + ' facts written (Artificial Analysis ' + (facts.aa.error || facts.aa.met + ' met') + ', Arena ' + (facts.arena.error || facts.arena.met + ' met') + ')' : '');
-  if (added.length) await newModelsEmail(site, me, loop, found, added).catch(e => console.error('[models] the report for member ' + me.id + ' was not emailed: ' + quiet(e)));
-  // for the loop's view (apps/3904406.js): what was added or changed, and what could not be done. An app its member never connected is no trouble of this run, unless none could be asked
-  const unasked = missed.filter(r => !r.off), noted = found.filter(r => r.note && r.offered);
-  const did = [added.length ? 'added ' + added.map(a => '@' + a.handle + ' (' + a.model + ')').join(', ') : '', gone.length ? 'taken off its list, as it does not write: ' + gone.join(', ') : '',
-    facts && !facts.error && facts.wrote ? 'index: ' + facts.wrote + (facts.wrote === 1 ? ' fact' : ' facts') + ' written' : ''].filter(Boolean);
-  const not = [!asked.length ? 'no AI model could be asked which versions it offers' + (missed.length ? ': ' + missed.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '') : unasked.length ? 'not asked: ' + unasked.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '',
-    failed.length ? 'offered but did not answer in writing, so not added: ' + failed.join(', ') : '', ...noted.map(r => '@' + r.app + ': ' + r.note),
-    !facts || facts.error ? 'the index of models was not read' : ''].filter(Boolean);
-  return { said: said.slice(0, 1500), added, found: did, trouble: not };
-}
-async function newModelsEmail(site, me, loop, found, added) {
-  const address = await contactOf(Number(me.id), EMAIL);
-  if (!address) return console.log('[models] member ' + me.id + ' keeps no email address: no report');
-  const origin = 'https://' + (/\./.test(String(site.host || '')) ? site.host : 'mench.com'), one = added.length === 1, kinds = { chat: name => name, image: name => Sx('SayMakesPictures84id', "{} (makes pictures)", name), video: name => Sx('SayMakesVideo8l85', "{} (makes video)", name) };
-  const lines = [one ? Sx('SayOneNewAIModelWasAddedToToday7ewr', "One new AI model was added to {} today.", site.name) : Sx('SayNewAIModelsWereAddedToToday2z46', "{} new AI models were added to {} today.", added.length, site.name),
-    [one ? Sx('SayTheLoopThatChecksEveryDayAskedEachAICompanyY65m1', "The loop that checks every day asked each AI company you connected, with your own key, which models it offers, and found this one that {} did not list yet.", site.name)
-      : Sx('SayTheLoopThatChecksEveryDayAskedEachAICompanyY3k7z', "The loop that checks every day asked each AI company you connected, with your own key, which models it offers, and found these that {} did not list yet.", site.name),
-    added.some(a => a.kind === 'chat') ? Sx('SayAModelThatAnswersNotesWasFirstAskedOneShortQ5hij', "A model that answers notes was first asked one short question with your key, to be sure it writes.") : '',
-    one ? Sx('SayItIsASourceOfItsOwnNowReadyToReferenceInANot6e45', "It is a source of its own now, ready to reference in a note.") : Sx('SayEachIsASourceOfItsOwnNowReadyToReferenceInAN4fee', "Each is a source of its own now, ready to reference in a note.")].filter(Boolean).join(' '), ''];
-  for (const r of found.filter(x => x.added.length)) {
-    lines.push(r.name + (r.who ? ' (' + r.who + ')' : ''));
-    for (const a of r.added) lines.push('- ' + (kinds[a.kind] || kinds.chat)(a.name) + ': ' + a.model + ', @' + a.handle + ' ' + origin + '/@' + a.handle + (a.first ? '. ' + Sx('SayItIsFirstOnTheListSoAnswersWithItNow0kvg', "It is first on the list, so @{} answers with it now", r.app)
-      : a.kind === 'chat' ? '. ' + Sx('SayNumberOnTheListOfVersionsStillAnswersWithAnd5ddq', "Number {} on the list of versions: @{} still answers with {}, and a note that references @{} is answered by it", a.place, r.app, a.lead ? a.lead.name : Sx('SayTheFirst4m3b', "the first"), a.handle) : ''));
-    if (r.failed.length) lines.push('- ' + Sx('SayOfferedButNotAddedSinceItDidNotAnswerInWriti065w', "Offered but not added, since it did not answer in writing: {}", r.failed.join(', ')));
-    lines.push('');
-  }
-  lines.push(Sx('SayNoneOfThemHasAPriceOnTheLedgerYetWhatTheyWri8xc5', "None of them has a price on the ledger yet: what they write is costed once one is set under @InputPrice and @OutputPrice (or @ImagePrice and @VideoPrice)."));
-  const quiet$ = found.filter(r => r.note);
-  if (quiet$.length) lines.push(Sx('SayNotAskedOrNotAnswered9edb', "Not asked or not answered: {}.", quiet$.map(r => r.name + ' (' + r.note + ')').join(', ')));
-  lines.push('', Sx('SayTheLoop6akz', "The loop: {}", origin + '/' + loop.hashtag), Sx('SayEveryLoopYouKeep4k8w', "Every loop you keep: {}", origin + (await pathOf('Loops'))));
-  const subject = one ? Sx('SayANewAIModelAddedTo018o', "A new AI model added to {}", site.name) : Sx('SayNewAIModelsAddedTo4ogr', "{} new AI models added to {}", added.length, site.name);
-  if (DEV) return console.log('[dev] new models email for member ' + me.id + ': ' + subject + '\n' + lines.join('\n'));
-  await sendEmail(address, subject, lines.join('\n'), site);
-  console.log('[models] member ' + me.id + ' was emailed the ' + added.length + ' new models');
-}
-// Live ratings (Shervin, 13 December 2026, 11:34 pm; apps/3900252.livepages.js): the live page of every listing Genie is on for, on every
-// channel it has a page address for, opened one at a time for each site (two seconds between two pages of one site, the
-// sites side by side), and what each says written as the loop's writer (portfolio.setLive). A listing live on a channel
-// with no page address needs attention in Channels, which says so by itself; the run counts them.
-async function liveRatingsRun(site, me) {
-  const got = await portfolio.liveTargets(me);
-  if (!got) return { found: [], trouble: ['the live pages were not read: the listings are still being read'] };
-  const by = new Map(); for (const t of got.targets) { const h = livepages.hostOf(t.url); if (!by.has(h)) by.set(h, []); by.get(h).push(t); }
-  const out = [];
-  await Promise.all([...by.values()].map(async list => { for (const [i, t] of list.entries()) { if (i) await new Promise(r => setTimeout(r, 2000)); out.push({ t, r: await livepages.read(t.url, { find: t.find || [] }) }); } }));
-  const wrote = await portfolio.setLive(site, me, out.map(({ t, r }) => ({ holder: t.holder, cid: t.cid, had: t.had, gone: t.gone, read: r.read || null, goneSaid: r.lost || '', find: t.find, licSeen: t.licSeen, shows: r.found })));
-  const read = out.filter(x => x.r.read), lost = out.filter(x => x.r.lost), refused = new Map();
-  for (const x of out.filter(x => x.r.refused)) { const k = x.t.channel + ' (' + x.r.refused + ')'; refused.set(k, (refused.get(k) || 0) + 1); }
-  const many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
-  const found = [], trouble = [];
-  if (read.length) found.push('read ' + read.length + ' of ' + many(out.length, 'live page', 'live pages') + (wrote.changed ? ': ' + many(wrote.changed, 'rating', 'ratings') + ' new or changed' : ': no rating changed') + (wrote.back ? ', ' + many(wrote.back, 'page', 'pages') + ' back' : ''));
-  if (lost.length) found.push(many(lost.length, 'page is', 'pages are') + ' gone or closed' + (wrote.gone ? ' (' + wrote.gone + ' newly)' : ''));
-  if (got.nopage) found.push(many(got.nopage, 'listing has', 'listings have') + ' no page address on a channel');
-  // a listing whose live rating fell below the line for a reset gets its task, by itself (Shervin, 14 December 2026, 1:02 am)
-  const resets = await portfolio.resetTasks(site, me).catch(e => { console.error('[channels] the reset tasks were not made: ' + quiet(e)); return { made: 0 }; });
-  if (resets.made) found.push(many(resets.made, 'reset task', 'reset tasks') + ' made');
-  if (wrote.shown || wrote.missing) found.push('license numbers shown on ' + many(wrote.shown, 'live page', 'live pages') + (wrote.missing ? ', not on ' + wrote.missing : ''));      // Licenses (14 December 2026)
-  for (const [k, n] of refused) trouble.push(k.replace(/ \(/, ': ' + many(n, 'page', 'pages') + ' not read (') );
-  if (!out.length && !got.nopage) found.push('no listing has a page address on any channel');
-  console.log('[channels] live pages for member ' + me.id + ': ' + out.length + ' opened, ' + read.length + ' read, ' + lost.length + ' gone, ' + [...refused].map(([k, n]) => k + ' ' + n).join(', ') + (got.nopage ? ', ' + got.nopage + ' with no page address' : ''));
-  return { found, trouble };
-}
 // The loop itself, written once as Shervin at his word (13 December 2026, 11:34 pm: "Go ahead and create the loops ... It
 // should run once every day, and it could be any time throughout the day"; and at 11:38 pm: "In that loop, we should also
 // reference @Channels"). Every day at 11:17 UTC, in the small hours in Vancouver. It is his, private to him, and his to
@@ -981,25 +503,6 @@ async function genieCommission() {
     await pub.publish(pool, q, { site: { ...HOME, id: Number(site) }, me, text, edit: Number(p.id), language: 'en' });
     beat.at = 0; console.log('[genie] #' + p.hashtag + ' says the rates on the ledger: ' + r + '% and ' + t + '%');
   }
-}
-// The loops that reference an app (Shervin, 13 December 2026, 11:38 pm): "If we load the app, that app indicates the loop,
-// so they can click on it, go to the loop, and see the loop to understand what's happening at what frequency." The
-// member's own loops (every loop, for an administrator) whose post references the app's user, by the handle it was born
-// with, or a user that does the app's work inside a loop (loops.about: @NewModels, for All Models).
-async function loopsOfApp(me, app) {
-  const found = /^[A-Za-z0-9]{1,55}$/.test(String(app || '')) ? await born.idsOf(q, loops.about(String(app))).catch(() => ({})) : {};
-  if (!found[String(app).toLowerCase()]) return { ok: true, loops: [] };
-  const ids = new Set(Object.values(found).map(Number));
-  const list = await loopLinks(me.admin ? null : me.id), paused = await loopPaused(list.map(l => l.post)), out = [];
-  for (const loop of list) {
-    if (!(await loopRefs(loop.post)).some(r => ids.has(r))) continue;
-    const [p] = await q(`SELECT body, creator FROM mench.posts WHERE id = $1`, [loop.post]); if (!p) continue;
-    const body = await bodyFor({ id: loop.post, body: p.body, creator: p.creator }, me), head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 160);
-    const stop = paused.get(loop.post), next = loop.spec && !stop ? cron.next(loop.spec, new Date()) : null, last = (await loopViews(loop.post, { limit: 1 })).views[0];
-    out.push({ hashtag: loop.hashtag, title: head ? named(head, await lookup([head])) : '', says: loop.spec ? cron.say(loop.spec) : '', next: next ? next.getTime() : null, paused: !!stop || undefined,
-      last: last ? { at: last.at, state: last.state, said: String(last.said || '').slice(0, 200) } : null });
-  }
-  return { ok: true, loops: out };
 }
 // Once, as Shervin (see ai.js, repairFirstRun): the lists the first run of New Models put a smaller or a non-writing model first on
 // The index as search engines and anyone without the page's code read it: its own title and description, the ranked
@@ -1083,30 +586,6 @@ let forkApp = null;
 const forkOf = () => forkApp || (forkApp = require('./apps/5705313')({ q, pool, GUEST, USER: USER_CHAIN, sites: loadSites, email: siteKey.email, phone: siteKey.phone, born, HOME: HOME.id, INCLUDE: pub.INCLUDE, FOLLOW: social.TYPE.follow, ACTIVE, NOTIFY, CONTACTS: [EMAIL, PHONE],
   SECRET: [...SECRET_FIELDS], KINDS: [...Object.values(pub.KIND), 31770], LIMITS, DOMAINS: T.domains, privateFields, hiddenTypes, skills: () => engine.all(),
   build: process.env.RENDER_GIT_COMMIT ? BUILD.slice(0, 7) : '', log: line => console.log('[fork] ' + line) }));
-const allModelsMemo = { at: 0, key: '', body: null };
-async function allModelsPage(html, site) {
-  const origin = 'https://' + (/\./.test(String(site.host || '')) ? site.host : 'mench.com'), path = await pathOf('AllModels'), key = origin + path;
-  if (!allModelsMemo.body || allModelsMemo.key !== key || Date.now() - allModelsMemo.at > 300000) {
-    const r = await models.index(null), list = r.models, n$ = v => v === null || v === undefined ? '–' : String(v), money = v => v === null ? '–' : '$' + (Math.round(v * 100) / 100);
-    const rows = list.map(m => '<tr><td>' + n$(m.rank) + '</td><th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><br><small>' + esc(m.app.who || m.app.name) + ' · ' + esc(m.model) + (m.offered ? ' · offered by ' + esc(m.offered.map(o => o.who).join(', ')) : '') + '</small></th><td>' + n$(m.score) + '</td><td>' + esc(m.released || '–') + '</td><td>' + n$(m.arena) + '</td>'
-      + '<td>' + money(m.input) + ' / ' + money(m.output) + '</td></tr>').join('');
-    const promos = list.filter(m => m.promo);
-    const title = 'All AI models, ranked: prices, release dates and scores', about = list.length + ' AI models on ' + site.name + ', ranked by total score, with their input and output prices, release dates and Arena score.';
-    const body = '<div class="head"><h1>' + esc(title) + '</h1></div><div class="amseo"><p>' + esc(about) + '</p>'
-      + (promos.length ? '<h2>Free periods and promotions</h2><ul>' + promos.map(m => '<li><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a>: ' + esc(m.promo) + '</li>').join('') + '</ul>' : '')
-      + '<table><thead><tr><th>Rank</th><th>Model</th><th>Total score</th><th>Released</th><th>Arena score</th><th>Price per 1M tokens, in / out</th></tr></thead><tbody>' + rows + '</tbody></table>'
-      + '<p>Arena score: <a href="https://arena.ai/leaderboard/text">Arena</a>, text, with style control. Release dates: <a href="https://artificialanalysis.ai/">Artificial Analysis</a>, each maker\'s own lists and announcements.</p></div>';
-    const ld = { '@context': 'https://schema.org', '@type': 'ItemList', name: title, description: about, url: key, numberOfItems: list.length,
-      itemListElement: list.slice(0, 200).map((m, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'SoftwareApplication', name: m.name, applicationCategory: 'AI model', url: origin + '/@' + m.h, ...(m.released ? { datePublished: m.released } : {}), ...(m.app.who ? { author: { '@type': 'Organization', name: m.app.who } } : {}),
-        ...(m.input !== null ? { offers: { '@type': 'Offer', price: String(m.input), priceCurrency: 'USD', description: 'per million input tokens' } } : {}) } })) };
-    allModelsMemo.at = Date.now(); allModelsMemo.key = key;
-    allModelsMemo.body = { title: title + ' | ' + site.name, about, main: body, head: '<link rel="canonical" href="' + esc(key) + '">\n<script type="application/ld+json">' + JSON.stringify(ld).replace(/</g, '\\u003c') + '</script>\n' };
-  }
-  const b = allModelsMemo.body, at = s => s.replace(/\$/g, '$$$$');
-  return html.replace(/<title>[^<]*<\/title>/, '<title>' + at(esc(b.title)) + '</title>').replace(/(<meta name="description" content=")[^"]*(")/, '$1' + at(esc(b.about)) + '$2')
-    .replace(/(<meta property="og:title" content=")[^"]*(")/, '$1' + at(esc(b.title)) + '$2').replace(/(<meta property="og:description" content=")[^"]*(")/, '$1' + at(esc(b.about)) + '$2')
-    .replace('</head>', at(b.head) + '</head>').replace('<main id="main"></main>', '<main id="main">' + at(b.main) + '</main>');
-}
 // Names that follow a rename (refnames.js; Shervin, 14 December 2026, 1:44 am: "every time a handle or a hashtag is
 // changed ... update ... to reflect the new handle or hashtag"). A reference written through the engine is an id and
 // follows by itself; a name kept as text, in a post written by other code or a user's description, is written again.
@@ -1140,56 +619,8 @@ async function modelIcons() {
   if (done.length) beat.at = 0;
   return done.length;
 }
-// The choices @AIOrchestrator offers a member (harness.js): one for each AI model that answers, a source of its own placed under
-// the field and under its model, so that choosing one places the member under a choice and never under the model. Its handle is
-// made of the one the model was born with, which never changes. Written when the ledger holds none for a model yet
-async function leadChoices() {
-  const at = await born.idOf(q, 'AIOrchestrator'), bots = at ? (await ai.apps()).filter(a => a.service && a.born) : []; if (!bots.length) return;
-  const [like] = await sources.under(q, at), camel = b => String(b).replace(/[^A-Za-z0-9]/g, '').replace(/^./, c => c.toUpperCase());
-  const made = await registry.write(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[ai] ' + line), sources: bots.map((a, i) => ({ handle: camel(a.born) + 'GoesFirst', name: Sx('SayGoesFirst9sq7', "{} Goes First", a.name), cover: like ? like.cover : a.cover,
-    bio: Sx('SayChooseItUnderAIOrchestratorInYourProfileAndG6myd', "Choose it under AI Orchestrator in your profile and {} goes first when a note asks several AI models to rank the same things, where it is one of those asked: it lists the things, each a source on Mench, and sums the rankings up.", a.name), under: [['AIOrchestrator', i + 1], [Number(a.id)]] })) });
-  if (made.users) { beat.at = 0; console.log('[ai] ' + made.users + ' choices of who goes first written'); }
-}
-// Loops run once, a run that was missed is made up, and a run that was cut off is known and run again (Shervin, 12 December
-// 2026). Which loops are owed a run, and the making of each once, is apps/3904406.loopclock.js: here is how it reads and writes the
-// ledger, and the run itself (loopRun).
-const loopClockOf = require('./apps/3904406.loopclock'), LOOP_OPEN = LOOP_WAIT / 60000 + 10, loopKey = loopClockOf.keyOf;
-// how a run stands, by the source its view names (apps/3904406.js, STATES): { of: a state → its source, at: a source → its state }
-const runStates = () => made('the states of a run', async () => { const got = await born.idsOf(q, Object.values(loops.STATES)), of = {}, at = new Map();
-  for (const [state, h] of Object.entries(loops.STATES)) { const id = Number(got[h.toLowerCase()]) || 0; if (id) { of[state] = id; at.set(id, state); } } return { of, at }; });
-// a view that says a run was cut off, and is made again, is no word on how a run ended: by the source it names, or by the words it began with until 22 December 2026
-const NOT_CUT = (id, words, l = 'l.') => `${l}user_out IS DISTINCT FROM ${id} AND NOT (${l}user_out IS NULL AND coalesce(${l}value, '') LIKE ${words})`;
-// the newest view of each of these loops that says how a run stands or ended: { post → { id, num, value, state } }
-async function loopLast(posts) {
-  const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)), out = new Map(); if (!type || !posts.length) return out;
-  const states = await runStates();
-  for (const r of await q(`SELECT DISTINCT ON (l.post_out) l.post_out, l.id, l.num, l.value, l.user_out FROM mench.links l
-    WHERE l.type = $1 AND l.post_out = ANY($2::bigint[]) AND ${NOT_CUT('$3', '$4')} ORDER BY l.post_out, l.id DESC`, [type, posts, states.of.cut || 0, loops.CUT + '%'])) out.set(Number(r.post_out), { id: Number(r.id), num: Number(r.num), value: r.value, state: states.at.get(Number(r.user_out)) || '' });
-  return out;
-}
-// the minute up to which a loop is owed nothing: when its post was last written, or when it was last set going again
-async function loopFloor(loop) {
-  const paused = Number(await born.idOf(q, 'LoopPaused').catch(() => 0));
-  const [r] = await q(`SELECT greatest((SELECT time FROM mench.chains WHERE id = $1), (SELECT max(v.time) FROM mench.chains p JOIN mench.chains v ON v.voids = p.id WHERE p.post_out = $2 AND p.type = $3)) AS at`, [loop.version, loop.post, paused]);
-  return r && r.at ? Math.floor(new Date(r.at).getTime() / 60000) : 0;
-}
 // A deploy stops the old server once the new one answers (see below): from then on this server begins nothing.
 const stopping = { at: 0 };
-const loopClock = loopClockOf({ log: line => console.log(line), error: line => console.error(line), quiet: e => quiet(e), claims, cron, loops, open: LOOP_OPEN, ready: () => !!state.ready, stopping: () => !!stopping.at,
-  loopsOf: () => loopLinks(), lastOf: posts => loopLast(posts), pausedOf: posts => loopPaused(posts), floorOf: loop => loopFloor(loop),
-  // how many times the run of that minute was already found cut off: each time left a view that says so
-  cutsOf: async (loop, num) => { const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)); return type ? Number((await q(`SELECT count(*)::int AS n FROM mench.links WHERE post_out = $1 AND type = $2 AND num = $3 AND NOT (${NOT_CUT('$4', '$5', '')})`, [loop.post, type, num, (await runStates()).of.cut || 0, loops.CUT + '%']))[0].n) : 0; },
-  // what became of an unfinished view is written in its place, by Loops, as the view of a run whose time came is
-  writeCut: async (loop, view, { state, value }) => {
-    const id = (await runStates()).of[state] || null;
-    const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)), app = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (!type) throw new Error('@LoopRun is not on the ledger');
-    const [dom] = await q(`SELECT domain FROM mench.chains WHERE id = $1`, [loop.version]);
-    await asApp('Loops', () => q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7, p_voids => $8, p_user_out => $9)`, [dom ? Number(dom.domain) : HOME.id, app || loop.creator, type, loop.creator, loop.post, view.num, id ? value : loops.asWords(state, value), view.id, id]));
-    beat.at = 0;
-  },
-  run: (loop, minute, o) => asApp('Loops', () => loopRun(loop, minute, null, o)) });
-// (a run begun by the clock goes on after the turn of @JobLoops that found it: it is the doing of Loops all the same, see asApp)
-const loopsDue = () => loopClock.due();
 // A deploy stops the old server once the new one answers: it is asked to stop (SIGTERM) and given thirty seconds. It used
 // to stop at once, in the middle of whatever it was doing. Now no job has another turn and no run is begun, the loop runs
 // under way are given twenty seconds to end, and then it goes. A run that is still not done by then is cut off: its view
@@ -1287,154 +718,6 @@ async function agentsDue() {
   } finally { agentState.busy = false; }
   return n ? (n === 1 ? '1 task of an agent ended and was answered' : n + ' tasks of agents ended and were answered') : '';
 }
-// the connections among these users, as the Loops app and a connection's card name them
-const connsOf = async users => { const list = await born.idOf(q, 'PMSConnections').catch(() => 0);
-  return list && users.length ? (await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY u.id`, [list, users, pub.INCLUDE])).map(u => ({ id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover })) : []; };
-// the loops of a member that name each connection: { a connection's handle → [{ hashtag, cron, says, next, last }] }, for its card in Connectors
-async function loopsNaming(me) {
-  const out = {}, type = await born.idOf(q, 'LoopRun').catch(() => 0), list = (await loopLinks(me.id)).slice(0, LOOP_MOST), paused = await loopPaused(list.map(l => l.post));
-  for (const loop of list) {
-    const conns = await connsOf(await loopRefs(loop.post)); if (!conns.length) continue;
-    const [last] = type ? await q(`SELECT l.value, l.user_out, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id DESC LIMIT 1`, [loop.post, type]) : [], next = loop.spec ? cron.next(loop.spec, new Date()) : null;
-    const read = last ? loopRead(last, await runStates()) : null;
-    for (const c of conns) (out[c.handle] = out[c.handle] || []).push({ hashtag: loop.hashtag, cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', often: loop.spec ? cron.often(loop.spec) : null, next: next && !paused.has(loop.post) ? next.getTime() : null, paused: paused.has(loop.post) || undefined, last: last ? { at: last.time, said: read.said.slice(0, 300), state: read.state } : null });
-  }
-  return out;
-}
-// The views of a loop, newest first: each says when, who started that run, and what it came to (apps/3904406.js).
-// only: 'found' (it added or changed something), 'trouble' (it could not do its work), 'none' (it found nothing), or all of them
-const LOOP_PAGE = 30;
-// a view read back. One still "under way" long after a run could last was cut short (the server restarted under it): it is read as not done
-const loopRead = (r, states) => { const v = loops.read(r.value, states.at.get(Number(r.user_out)));
-  return v.state === 'open' && Date.now() - new Date(r.time).getTime() > LOOP_WAIT + 600000 ? { ...v, state: 'trouble', said: v.said + ': it was cut short and never said how it ended' } : v; };
-async function loopViews(post, { limit = LOOP_PAGE, before = 0, only = '' } = {}) {
-  const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)), app = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (!type) return { views: [], more: false };
-  const says = only === 'found' || only === 'trouble' || only === 'said', deep = only ? 1500 : limit + 1, args = [post, type, deep];      // a view that found something or met trouble says so: a blank one is neither
-  if (before) args.push(before);
-  const states = await runStates(), rows = await q(`SELECT l.id, l.value, l.user_out, l.creator, c.time, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.chains c ON c.id = l.id JOIN mench.users u ON u.id = l.creator
-    WHERE l.post_out = $1 AND l.type = $2${before ? ' AND l.id < $4' : ''}${says ? " AND (coalesce(l.value, '') <> '' OR l.user_out IS NOT NULL)" : ''} ORDER BY l.id DESC LIMIT $3`, args);
-  // until 11 December every run was written as the loop's writer: one by hand said so in its words. Since then who wrote it is who started it
-  const [since] = app ? await q(`SELECT min(id) AS id FROM mench.links WHERE type = $1 AND creator = $2`, [type, app]) : [], from = since && since.id ? Number(since.id) : Infinity;
-  const all = rows.map(r => { const v = loopRead(r, states), hand = v.hand || (Number(r.creator) !== app && Number(r.id) > from);
-    return { id: String(r.id), at: r.time, said: v.said, state: v.state, cut: v.cut, hand, by: { handle: r.handle, name: r.name || r.handle, cover: r.cover } }; });
-  const fit = only === 'said' ? all.filter(v => v.state !== 'none') : only ? all.filter(v => v.state === only) : all;      // said: every view with something to say (Shervin, 12 December: the ones a history opens on)
-  return { views: fit.slice(0, limit), more: fit.length > limit || (!!only && rows.length === deep) };
-}
-// how many views a loop has, and how many of each kind
-async function loopCount(post) {
-  const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)); if (!type) return { all: 0, found: 0, trouble: 0, open: 0, none: 0 };
-  const [n] = await q(`SELECT count(*) AS n FROM mench.links WHERE post_out = $1 AND type = $2`, [post, type]);
-  const states = await runStates(), said = await q(`SELECT l.value, l.user_out, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_out = $1 AND l.type = $2 AND (coalesce(l.value, '') <> '' OR l.user_out IS NOT NULL) ORDER BY l.id DESC LIMIT 5000`, [post, type]);
-  const t = { found: 0, trouble: 0, open: 0, none: 0 }; for (const r of said) t[loopRead(r, states).state]++;
-  const last = said.find(r => loopRead(r, states).state === 'found');
-  return { all: Number(n.n), found: t.found, trouble: t.trouble, open: t.open, none: Number(n.n) - t.found - t.trouble - t.open, lastFound: last ? last.time : null };
-}
-// the Loops app: a member's own loops (every loop, for an administrator), each with when it runs next, whether it is paused, and its views
-async function loopsOf(me) {
-  const list = await loopLinks(me.admin ? null : me.id), bots = await ai.apps(), out = [], paused = await loopPaused(list.map(l => l.post));
-  const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)), [scout] = nm ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [nm]) : [];      // New Models is asked too, by a loop that references it
-  for (const loop of list.slice(0, 200)) {
-    const [p] = await q(`SELECT p.id, p.body, p.creator, u.handle, u.name, u.cover FROM mench.posts p JOIN mench.users u ON u.id = p.creator WHERE p.id = $1`, [loop.post]); if (!p) continue;
-    const mine = loop.creator === me.id, body = await bodyFor({ id: p.id, body: p.body, creator: p.creator }, me);      // a limited loop this reader may not open is listed by its hashtag alone
-    const refs = await loopRefs(loop.post), conns = await connsOf(refs);
-    const seen = await loopViews(loop.post, { limit: 6 }), count = await loopCount(loop.post), stop = paused.get(loop.post);
-    const next = loop.spec && !stop ? cron.next(loop.spec, new Date()) : null;
-    const head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 600);      // its whole first line: the page shows the title in full (14 December)
-    out.push({ hashtag: loop.hashtag, title: head ? named(head, await lookup([head])) : '', limited: body === null || undefined, mine, author: { handle: p.handle, name: p.name, cover: p.cover || '' },
-      cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', often: loop.spec ? cron.often(loop.spec) : null, next: next ? next.getTime() : null, paused: stop ? { by: stop.by, at: stop.at } : undefined,
-      // who it asks: the models it names first (a loop that references @ClaudeOpus55 is answered as that model), then the AI apps,
-      // the connections, and New Models (Shervin, 14 December 2026, 2:18 am)
-      asks: [...(await ai.modelsAmong(refs).catch(() => [])), ...bots.filter(b => !b.beside && refs.includes(b.id)), ...conns, ...(scout && refs.includes(Number(scout.id)) ? [scout] : [])].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), views: seen.views, more: seen.more, count });
-  }
-  const app = Number(await born.idOf(q, 'Loops').catch(() => 0)), [au] = app ? await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [app]) : [];
-  return { ok: true, loops: out, now: Date.now(), app: au ? { handle: au.handle, name: au.name || au.handle, cover: au.cover } : null };
-}
-const loopMine = async (me, hashtag) => (await loopLinks(me.admin ? null : me.id)).find(l => l.hashtag.toLowerCase() === String(hashtag || '').replace(/^#/, '').toLowerCase());
-// more of one loop's views: all of them, or only those that found or changed something, met trouble, or found nothing
-async function loopViewsOf(me, hashtag, only, before) {
-  const loop = await loopMine(me, hashtag); if (!loop) return { error: Sx('SayThatLoopWasNotFoundAmongYours', "That loop was not found among yours") };
-  const kind = ['found', 'trouble', 'none', 'said'].includes(String(only)) ? String(only) : '', from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0;
-  return { ok: true, hashtag: loop.hashtag, only: kind, ...(await loopViews(loop.post, { only: kind, before: from })), count: await loopCount(loop.post) };
-}
-async function loopNow(me, body) {
-  const loop = await loopMine(me, body.hashtag);
-  if (!loop) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That loop was not found among yours"));
-  if (!mayPost(me.id)) throw new pub.Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
-  // a run by hand holds the loop's claim as any run does: one loop is run by one server at a time, and a run that goes on
-  // (a connection being updated) is known to be alive for as long as its claim is held
-  const key = loopKey(loop.post);
-  if (!(await claims.take(key).catch(() => false))) throw new pub.Say(Sx('SayThatLoopIsRunningNowTryAgainOnceItHasEnded4qzx', "That loop is running now. Try again once it has ended"));
-  let keep = false, r = null;
-  try { r = await loopRun(loop, Math.floor(Date.now() / 60000), me, { done: () => { claims.free(key).catch(() => {}); } }); keep = !!(r && r.open); }
-  finally { if (!keep) await claims.free(key).catch(() => {}); }
-  const v = r ? loops.read(r.value, r.state) : null;
-  return { ok: true, asked: r ? r.asked : [], said: v ? v.said : '', state: v ? v.state : '' };
-}
-// A loop is paused or set going again by its writer (any loop, by an administrator): while it is paused its time passes
-// without a run. Running it by hand still works. body: { hashtag, pause: true | false }
-async function loopPause(site, me, body) {
-  const loop = await loopMine(me, body.hashtag);
-  if (!loop) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That loop was not found among yours"));
-  const type = await born.idOf(q, 'LoopPaused').catch(() => 0); if (!type) throw new pub.Say(Sx('SayALoopCannotBePausedHereYet', "A loop cannot be paused here yet"));
-  const now = (await loopPaused([loop.post])).get(loop.post), want = body.pause !== false;
-  if (want && !now) await q(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_out => $4)`, [site.id, me.id, type, loop.post]);
-  if (!want && now) await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, now.link]);
-  if (want !== !!now) { beat.at = 0; console.log('[loops] #' + loop.hashtag + ' was ' + (want ? 'paused' : 'set going again') + ' by member ' + me.id); }
-  return { ok: true, paused: want };
-}
-// a post that is being published with an @Loops line: the line must say when, and a member keeps thirty loops at most
-async function loopCheck(me, text, editing) {
-  const id = await born.idOf(q, 'Loops').catch(() => 0); if (!id) return;
-  const [u] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [id]); if (!u) return;
-  const line = String(text || '').split('\n').map(l => new RegExp('^\\s*@' + u.handle + '(?![A-Za-z0-9])\\s*(.*)$', 'i').exec(l)).find(Boolean);
-  if (!line) return;
-  if (!loopSpec(line[1])) throw new pub.Say('@' + u.handle + ' ' + LOOP_HELP);
-  if (!editing && (await loopLinks(me.id)).length >= LOOP_MOST) throw new pub.Say(Sx('SayYouHaveLoopsRemoveOneFirst74tb', "You have {} loops. Remove one first", LOOP_MOST));
-}
-
-async function websiteOf(uid) {
-  const f = await born.idOf(q, 'VerifiedWebsite').catch(() => 0); if (!f) return '';
-  const [r] = await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND creator <> $2 AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [f, uid, pub.INCLUDE]);
-  return r ? domainOf(r.value) : '';
-}
-const checked = new Map();
-async function website(site, me, body) {
-  const f = await born.idOf(q, 'VerifiedWebsite'); if (!f) throw new pub.Say(Sx('SayWebsiteChecksAreNotSetUpOnThisLedgerYet', "Website checks are not set up on this ledger yet"));
-  const mineNow = async run => run(`SELECT id, value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [f, me.id, pub.INCLUDE]);
-  const write = async work => { const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); beat.at = 0; return out; }
-    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); } };
-  if (body.remove) return write(async run => { const had = await mineNow(run); for (const h of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, h.id]); return { ok: true, website: '', chains: had.length }; });
-  const domain = domainOf(body.domain);
-  if (!domain) throw new pub.Say(Sx('SayEnterADomainSuchAsExampleCom6s2y', "Enter a domain, such as example.com"));
-  const token = await websiteToken(me.id, domain), how = { ok: true, domain, token, file: 'https://' + domain + '/.well-known/mench-verify.txt', website: await websiteOf(me.id) };
-  if (!body.check) return how;
-  const now = Date.now(), log = (checked.get(me.id) || []).filter(t => now - t < 3600000);
-  if (log.length >= 20) throw new pub.Say(Sx('SayThatIsALotOfChecksInOneHourTryAgainALittleLa7936', "That is a lot of checks in one hour. Try again a little later"));
-  checked.set(me.id, [...log, now]);
-  const by = await websiteProof(domain, token);
-  if (!by) return { ...how, ok: false, error: Sx('SayTheRecordWasNotFoundOnYetANewDNSRecordCanTak2kq0', "The record was not found on {} yet. A new DNS record can take a few minutes to show; then check again.", domain) };
-  return write(async run => {
-    for (const h of await mineNow(run)) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, h.id]);
-    await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, site.id, pub.INCLUDE, f, me.id, domain]);      // written by the site: it is the site that checked
-    console.log('[website] member ' + me.id + ' proved ' + domain + ' by ' + by);
-    return { ...how, website: domain, by };
-  });
-}
-// First steps (Shervin, 8 December): what a new member has done so far, and what to offer for the rest.
-async function firstSteps(site, me) {
-  const [n] = await q(`SELECT (SELECT count(*) FROM mench.links WHERE type = $2 AND user_out = $1 AND user_in IS NOT NULL AND post_in IS NULL AND post_out IS NULL) AS people,
-    (SELECT count(*) FROM mench.links WHERE type = $2 AND user_in = $1 AND post_out IS NOT NULL AND user_out IS NULL AND post_in IS NULL) AS tags,
-    (SELECT count(*) FROM mench.posts WHERE creator = $1) AS posts, (SELECT cover FROM mench.users WHERE id = $1) AS cover`, [me.id, social.TYPE.follow]);
-  const connected = (await ai.mine(me).catch(() => [])).length, apps = new Set((await ai.apps()).map(a => a.id));
-  const followed = new Set((await q(`SELECT user_in FROM mench.links WHERE type = $1 AND user_out = $2 AND user_in IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [social.TYPE.follow, me.id])).map(r => Number(r.user_in)));
-  const sug = await api.tofollow(site, me, 0);
-  const t = await trending(site, await social.hidden(me));
-  const mineTags = new Set((await q(`SELECT lower(p.hashtag) AS h FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_in IS NULL`, [social.TYPE.follow, me.id])).map(r => r.h));
-  return { done: { people: [...followed].filter(id => !apps.has(id)).length, tags: Number(n.tags), ai: connected, posts: Number(n.posts), photo: /^(https:\/\/|@)/.test(String(n.cover || '')) },
-    people: sug.users.filter(u => !u.ai).slice(0, 8), apps: (await ai.apps()).filter(a => a.service).slice(0, 8).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, following: followed.has(a.id) })),
-    tags: t.tags.slice(0, 8).map(x => ({ ...x, on: mineTags.has(x.hashtag.toLowerCase()) })) };
-}
 // New accounts (Shervin, 8 December): for its first three days an account posts, messages and names people less in an
 // hour than it may later, so a new account cannot be used to flood the site. Administrators are not held to it.
 const joinedAt = new Map(), freshLog = new Map(), FRESH_DAYS = 3;
@@ -1452,75 +735,6 @@ function mayFresh(id, what, most, now = Date.now()) {
   return true;
 }
 const namesIn = text => new Set([...String(text || '').matchAll(/(?:^|[\s(\[{"'])[+\-!?:;.,|=_~^*]?@([A-Za-z0-9]{1,55})/g)].map(m => m[1].toLowerCase()));
-// The words a member muted (@MutedWords, a field of their profile): words, #hashtags and @handles, separated by commas.
-const mutedMemo = new Map();
-async function mutedOf(uid) {
-  if (!uid) return [];
-  const m = mutedMemo.get(uid); if (m && Date.now() - m.at < 15000) return m.list;
-  const f = await born.idOf(q, 'MutedWords').catch(() => 0);
-  const [r] = f ? await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [f, uid, [pub.INCLUDE, 41011]]) : [];
-  const v = r ? String(r.value || '') : '';
-  const list = [...new Set(v.split(/[,\n]+/).map(w => w.trim().toLowerCase()).filter(w => w.replace(/^[@#]/, '').length >= 2))].slice(0, 200);
-  if (mutedMemo.size > 2000) mutedMemo.clear();
-  mutedMemo.set(uid, { at: Date.now(), list });
-  return list;
-}
-// Whether a card holds one of them: a plain word anywhere in its title or text (whole words), a #hashtag it is or
-// references, an @handle that wrote it or that it names.
-function isMuted(card, list) {
-  if (!list.length) return false;
-  const text = (String(card.title || '') + '\n' + String(card.text || '')).toLowerCase(), by = String((card.author || {}).handle || '').toLowerCase(), tag = String(card.hashtag || '').toLowerCase();
-  return list.some(w => w[0] === '@' ? by === w.slice(1) || new RegExp('(^|[^a-z0-9])' + w + '(?![a-z0-9])').test(text)
-    : w[0] === '#' ? tag === w.slice(1) || new RegExp('(^|[^a-z0-9])' + w + '(?![a-z0-9])').test(text)
-    : new RegExp('(^|[^\\p{L}\\p{N}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'u').test(text));
-}
-// A member's own data (Shervin, 8 December): everything they wrote and every link they made or that names them, written
-// out as it is read so that a long history does not have to be held in memory. JSON holds all of it; Markdown, the posts.
-const exported = new Map();
-async function exportData(res, site, me, kind) {
-  const now = Date.now(), log = (exported.get(me.id) || []).filter(t => now - t < 3600000);
-  if (log.length >= 6) { res.writeHead(429, { 'content-type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ error: Sx('SayThatIsALotOfDownloadsInOneHourTryAgainALittl7afv', "That is a lot of downloads in one hour. Try again a little later") })); }
-  exported.set(me.id, [...log, now]);
-  const [u] = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE id = $1`, [me.id]);
-  const stamp = new Date().toISOString().slice(0, 10), md = kind === 'md';
-  res.writeHead(200, { 'content-type': md ? 'text/markdown; charset=utf-8' : 'application/json; charset=utf-8', 'content-disposition': 'attachment; filename="' + site.name.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase() + '-' + u.handle + '-' + stamp + (md ? '.md' : '.json') + '"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-  const contact = async field => { try { return [...new Set((await contactsOf(field, me.id)).map(tidyContact(field)).filter(Boolean))]; } catch (e) { return []; } };
-  const profile = { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', email: await contact(EMAIL), phone: await contact(PHONE) };
-  const J = v => JSON.stringify(v);
-  if (md) res.write('# ' + (profile.name || profile.handle) + ' (@' + profile.handle + ')\n\n' + (profile.bio ? profile.bio + '\n\n' : '') + Sx('SayExportedFromOn5cjo', "Exported from {} on {}.", site.name, stamp) + '\n\n## ' + Sx('SayNotes', "Notes") + '\n');
-  else res.write('{"exported":' + J(new Date().toISOString()) + ',"site":' + J(site.name) + ',"user":' + J(profile) + ',"posts":[');
-  let last = 0, first = true, posts = 0, links = 0;
-  for (;;) {
-    const rows = await q(`SELECT p.id, p.hashtag, p.body, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time FROM mench.posts p WHERE p.creator = $1 AND p.id > $2 ORDER BY p.id LIMIT 400`, [me.id, last]);
-    if (!rows.length) break;
-    last = rows[rows.length - 1].id;
-    const texts = rows.map(r => r.body || ''), lim = await limitedOf(rows.map(r => r.id));
-    const names = await lookup(texts);
-    rows.forEach((r, i) => {
-      const text = named(texts[i], names).replace(/^\n+/, ''), limited = lim.has(String(r.id));
-      if (md) res.write('\n### #' + r.hashtag + '\n\n' + new Date(r.time).toISOString().slice(0, 16).replace('T', ' ') + (limited ? ' · ' + Sx('SayPrivate6jjb', "private") : '') + '\n\n' + text + '\n\n---\n');
-      else { res.write((first ? '' : ',') + J({ id: Number(r.id), hashtag: r.hashtag, time: r.time, private: limited || undefined, text })); first = false; }
-      posts++;
-    });
-  }
-  if (md) { res.end('\n' + Sx('SayNotes4ey9', "{} notes.", posts) + '\n'); return console.log('[export] member ' + me.id + ' downloaded ' + posts + ' posts as Markdown'); }
-  res.write('],"links":[');
-  const ids = (await q(`SELECT id FROM mench.links WHERE creator = $1 UNION SELECT id FROM mench.links WHERE user_in = $1 UNION SELECT id FROM mench.links WHERE user_out = $1`, [me.id])).map(r => String(r.id)).sort((a, b) => Number(a) - Number(b));
-  first = true; await privateFields();
-  for (let i = 0; i < ids.length; i += 2000) {
-    const rows = await q(`SELECT l.id, l.type, l.num, l.value, l.creator, l.user_in, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time, t.name AS type_name, w.handle AS by, ui.handle AS ui, uo.handle AS uo, pi.hashtag AS pi, po.hashtag AS po, pi.creator AS pi_by
-      FROM mench.links l LEFT JOIN mench.users t ON t.id = l.type LEFT JOIN mench.users w ON w.id = l.creator LEFT JOIN mench.users ui ON ui.id = l.user_in LEFT JOIN mench.users uo ON uo.id = l.user_out
-        LEFT JOIN mench.posts pi ON pi.id = l.post_in LEFT JOIN mench.posts po ON po.id = l.post_out WHERE l.id = ANY($1::bigint[]) ORDER BY l.id`, [ids.slice(i, i + 2000)]);
-    for (const r of rows) {
-      let value = NOISE.test(r.value || '') || hiddenValue(r) ? '' : answersOf.unpack(r.value) ? answersOf.plain(r.value) : String(r.value || '');      // (several answers kept together read as their words)      // a value no list shows is left out (their email and phone are given above)
-      res.write((first ? '' : ',') + J({ id: Number(r.id), time: r.time, type: r.type_name || String(r.type), by: r.by ? '@' + r.by : undefined, userUp: r.ui ? '@' + r.ui : undefined, userDown: r.uo ? '@' + r.uo : undefined,
-        postLeft: r.pi ? '#' + r.pi : undefined, postRight: r.po ? '#' + r.po : undefined, number: r.num === null ? undefined : Number(r.num), value: value || undefined }));
-      first = false; links++;
-    }
-  }
-  res.end(']}');
-  console.log('[export] member ' + me.id + ' downloaded ' + posts + ' posts and ' + links + ' links as JSON');
-}
 async function appearanceOf(uid) {
   const [r] = await q(`SELECT ${born.BORN('o')} AS b FROM mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.user_out = $1 AND l.type = ANY($2::bigint[]) AND l.post_in IS NULL AND l.post_out IS NULL
     AND ${born.BORN('o')} IN ('appearancelight', 'appearancedark', 'appearancedevice') ORDER BY l.id DESC LIMIT 1`, [uid, [pub.INCLUDE, 41011]]);
@@ -1818,12 +1032,6 @@ async function readAdmins(why) {
   const now = [...ADMINS].sort((a, b) => a - b).join(',');
   if (now !== was) console.log('[admins] the administrators, as the ledger names them (' + why + '): ' + (now ? ids.map(id => 'member ' + id).join(', ') : 'none'));
 }
-// one member, as they sign in or join: their session is given what the chain says now
-async function checkAdmin(uid) {
-  const yes = (await ledgerAdmins(uid)).includes(Number(uid));
-  if (yes) ADMINS.add(Number(uid)); else ADMINS.delete(Number(uid));
-  return yes;
-}
 
 /* ---------- reading posts ---------- */
 // The ledger stores references as ids. These two put the names back: lookup() finds them, named() writes them in.
@@ -1854,7 +1062,7 @@ function readable(body, names, known) {
   return { title: first < 0 ? '' : shown[first].trim(), text: first < 0 ? '' : shown.slice(first + 1).join('\n').trim() };
 }
 async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: where they are read, for the views that show the notes a note leads on to inside it (inside.js): 'page', 'only', 'else'
-  typeTree = await pub.types(q); await quietIds();
+  await typesNow(); await quietIds();
   // a limited post's words, for this reader where they may read them; a post they may not open shows its hashtag alone
   const { bodies, limited, opened } = await readFor(rows);
   const textOf = r => bodies.get(String(r.id)) ?? '';
@@ -1910,8 +1118,6 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   });
 }
 const shapeOut = x => x && { min: x.min, max: x.max, dmin: x.dmin, dmax: x.dmax, more: x.more };
-let feedPool = { at: 0, rows: null };                         // the posts the feed may show, with their worth: see api.timeline
-const feedOrders = new Map();                                // one reading of For You: its order, kept so the batches that follow agree with the first
 // Trending (Shervin, 8 December): what moved on a site in the last day. Every link written there in 24 hours that is a
 // response to a post (a reply, a like, a save, a repost, a view, a step of a walk) counts for it, a reply and a repost the
 // most; and the hashtags most referenced by new posts are shown above them. A site with little of its own counts every
@@ -1936,123 +1142,11 @@ async function pollsOf(ids) {
   for (const v of voters) out.get(String(v.post_in)).voters = Number(v.n);
   return out;
 }
-// What is trending is worked out from the last day's chains, which takes several seconds on a ledger of production's size
-// (imports write many chains a day). So a reader never waits for it twice: what was found last time is shown at once, and
-// once that is two minutes old it is worked out again behind the answer, once for a site however many ask at that moment.
-// Only the very first asking of a site after a start waits, and the home site's is asked for at the start itself. (Found
-// 13 December 2026: First Steps read it afresh at every look of Test Cases, took ten seconds, and failed its case.)
-const trendMemo = new Map(), trendBusy = new Map();
-async function trending(site, hiddenFrom) {
-  const memo = trendMemo.get(site.id);
-  if (memo && Date.now() - memo.at < 120000) return filterTrend(memo, hiddenFrom);
-  if (!trendBusy.has(site.id)) {
-    const work = trendFresh(site).finally(() => trendBusy.delete(site.id));
-    trendBusy.set(site.id, work);
-    work.catch(e => console.error('[trending] not worked out for site ' + site.id + ': ' + (e && e.message)));
-  }
-  return filterTrend(memo || await trendBusy.get(site.id), hiddenFrom);
-}
-async function trendFresh(site) {
-  const W8 = new Map([[T.reply, 4], [42337, 3], [T.agree, 3], [T.save, 3], [T.seen, 1], [T.start, 2], [T.cont, 2]]);
-  if (social.TYPE.repost) W8.set(social.TYPE.repost, 4);
-  const read = async own => q(`SELECT coalesce(l.post_out, l.post_in) AS post, l.type, count(*) AS n FROM mench.chains c JOIN mench.links l ON l.id = c.id
-      WHERE c.time > now() - interval '24 hours' AND l.type = ANY($1) AND (l.post_out IS NOT NULL OR l.post_in IS NOT NULL)${own ? ' AND c.domain = $2' : ''} GROUP BY 1, 2`, own ? [[...W8.keys()], site.id] : [[...W8.keys()]]);
-  let rows = await read(true);
-  if (new Set(rows.map(r => r.post)).size < 8) rows = await read(false);
-  const score = new Map();
-  for (const r of rows) score.set(Number(r.post), (score.get(Number(r.post)) || 0) + (W8.get(Number(r.type)) || 1) * Number(r.n));
-  const REPLIES = [T.reply, social.TYPE.notes, social.TYPE.privateReply];
-  // only open posts that stand on their own, as For You shows them
-  const ok = score.size ? await q(`SELECT p.id, p.creator FROM mench.posts p WHERE p.id = ANY($3) AND p.body IS NOT NULL AND ${OPEN.replace('$L', '$1')}
-      AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.post_in = p.id AND r.post_out IS NOT NULL AND r.type = ANY($2))`, [LIMITS, REPLIES, [...score.keys()]]) : [];
-  const posts = ok.map(r => ({ id: Number(r.id), by: Number(r.creator), n: score.get(Number(r.id)) })).sort((a, b) => b.n - a.n || b.id - a.id).slice(0, 400);
-  const tags = await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title, count(DISTINCT l.post_in) AS n FROM mench.chains c JOIN mench.links l ON l.id = c.id JOIN mench.posts p ON p.id = l.post_out
-      WHERE c.time > now() - interval '24 hours' AND l.post_in IS NOT NULL AND l.post_out IS NOT NULL AND l.post_in <> l.post_out AND ${OPEN.replace('$L', '$1')}
-      GROUP BY 1, 2 HAVING count(DISTINCT l.post_in) > 1 ORDER BY 3 DESC, 1 LIMIT 8`, [LIMITS]).catch(() => []);
-  const fresh = { at: Date.now(), posts, tags: tags.map(t => ({ hashtag: t.hashtag, title: t.title || '', count: Number(t.n) })) };
-  if (trendMemo.size > 50) trendMemo.clear();
-  trendMemo.set(site.id, fresh);
-  return fresh;
-}
-function filterTrend(m, hiddenFrom) {
-  const posts = m.posts.filter(x => !hiddenFrom.has(x.by)), score = new Map();
-  for (const x of posts) score.set(x.id, { n: x.n, say: x.n >= 12 ? Sx('SayMovingOnThisSiteToday', "Moving on this site today") : Sx('SayGainingRepliesAndLikesToday', "Gaining replies and likes today") });
-  return { ids: posts.map(x => x.id), score, tags: m.tags };
-}
-// Which hashtag a member follows each of these posts references: the first, by the order the member followed them
-async function tagsReferenced(ids, tags) {
-  if (!ids.length || !tags.length) return new Map();
-  const rows = await q(`SELECT DISTINCT ON (l.post_in) l.post_in, p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = ANY($1) AND l.post_out = ANY($2) ORDER BY l.post_in, l.id`, [ids, tags]);
-  return new Map(rows.map(r => [Number(r.post_in), r.hashtag]));
-}
-// Why each post of For You is there, in a line (Shervin, 8 December). The reason was chosen as the order was made; the
-// names in it (who liked it, which hashtag) are read for the posts of this batch only.
-async function whyOf(cards, whys, { me, site, follows, tags }) {
-  const ids = cards.map(c => c.id), need = w => cards.filter(c => whys.get(c.id) === w).map(c => c.id);
-  const proofIds = need('proof'), tagIds = need('tag');
-  const [likers, via] = await Promise.all([
-    proofIds.length && follows.length ? q(`SELECT coalesce(l.post_out, l.post_in) AS post, u.handle, l.type FROM mench.links l JOIN mench.users u ON u.id = l.user_in
-      WHERE l.type = ANY($1) AND l.user_in = ANY($2) AND l.user_out IS NULL AND (l.post_out = ANY($3) OR l.post_in = ANY($3)) ORDER BY l.id DESC LIMIT 400`, [[T.agree, T.save, social.TYPE.repost || 0], follows.slice(0, 2000), proofIds]) : [],
-    tagsReferenced(tagIds, tags)]);
-  const by = new Map(), reposted = new Map();
-  for (const r of likers) { const k = Number(r.post), l = by.get(k) || []; if (!l.includes(r.handle)) l.push(r.handle); by.set(k, l); if (Number(r.type) === social.TYPE.repost && !reposted.has(k)) reposted.set(k, r.handle); }
-  for (const c of cards) {
-    const w = whys.get(c.id), h = '@' + c.author.handle, l = by.get(c.id) || [];
-    c.why = w === 'follow' ? Sx('SayYouFollow9oev', "You follow {}", h)
-      : w === 'tag' && via.has(c.id) ? Sx('SayReferencesWhichYouFollow9tyk', "References #{}, which you follow", via.get(c.id))
-      : w === 'proof' && reposted.has(c.id) ? (l.length > 1 ? Sx('SayRepostedWithMoreYouFollowLikingIt1bsj', "@{} reposted, with {} more you follow liking it", reposted.get(c.id), (l.length - 1)) : Sx('SayReposted3o4y', "@{} reposted", reposted.get(c.id)))
-      : w === 'proof' && l.length ? (l.length > 1 ? Sx('SayLikedByAndMoreYouFollow3dbb', "Liked by @{} and {} more you follow", (l[0]), (l.length - 1)) : Sx('SayLikedBy1q1v', "Liked by @{}", (l[0])))
-      : w === 'liked' ? Sx('SayYouLikedNotesBy7i3i', "You liked notes by {}", h)
-      : w === 'near' ? Sx('SayFollowedByPeopleYouFollow', "Followed by people you follow")
-      : w === 'fresh' ? Sx('SayNewFewHaveSeenItYet33lf', "New: few have seen it yet")
-      : w === 'new' ? Sx('SayNewOn4i2v', "New on {}", site.name)
-      : Sx('SayPopularOn9uqs', "Popular on {}", site.name);
-  }
-  return ids;
-}
 let typeTree = null;                                         // the last type tree read, for labelling a link without another round trip
+const typesNow = async () => (typeTree = await pub.types(q));
 const viaOf = id => { const t = typeTree && typeTree.byId.get(Number(id)); return t ? { name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign } : undefined; };
 const CARD = `p.id, p.hashtag, p.body, p.creator, p.stats, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
   (SELECT count(*) FROM mench.links f WHERE f.post_in = p.id AND f.type = ${T.next}) AS follows`;
-
-// The apps of the 2017-2026 platform are users under @apps. This says where each one stands here: live (with its address),
-// ready (reads data that exists; can be built now), waiting (on the piece named) or retire. An app not named is "waiting".
-// The note on each is a text of the server's own (say.js), read when it is shown, so it follows the ledger.
-// What an app asks for when it opens: the lists under @AppInputs, each a user on the ledger. An app under one of them is
-// opened with that: one user, one post, two posts, a post and a user, or either a post or a user.
-const INPUTS = { 42922: '', 42905: 'user', 42911: 'post', 44329: 'post post', 44330: 'post user', 3460085: 'post|user' };
-// Where an app that takes a post or a user opens, once it has been given one. {Followers} and {Followings} are the
-// entries of a profile's menu, by the handles the ledger gives them.
-const APP_OPEN = { forms: '/forms/{post}', presentation: '/presentation/{post}', doc: '/doc/{post}', json: '/json/{post}', sheet: '/sheet/{post}', tree: '/{post}', treemap: 'map:{post}', up: '/@{user}?tab={Followings}', community: '/@{user}?tab={Followers}',
-  // every view is an app (Shervin, 12 December): a post's page and a user's page open on what they are given, and the windows that write a post or a user open as windows (new: and edit:, see appEnter in the page's code)
-  post: '/{post}', profile: '/@{user}', newidea: 'new:post', newsource: 'new:user', ideaeditor: 'edit:{post}', sourceeditor: 'edit:@{user}',
-  // two pages of their own that open on a post they are given: a task in its window over Tasks, a loop opened in Loops
-  tasks: '/tasks?task={post}', loops: '/loops?loop={post}',
-  // and Domains, which asks for nothing: a note that names it leads to the maker of a site (the note #ConnectYourDomain does)
-  domains: '/domains?from={post}' };
-// Where each live app that opens on a post opens with one, by the handle the app has today (Shervin, 14 December 2026,
-// 5:23 pm: "if a certain post references a user that is an app, then that reference in the preview should transform to a
-// link to that app (where this post is loaded), so they can essentially load this post via the app directly as well. In
-// that way, it's kind of like a shortcut"). The page sends a post's reference to one of these apps there, with the post.
-async function appsOnPost() {
-  const at = Object.entries(APP_OPEN).filter(([b, to]) => /^\/[^:]*\{post\}/.test(to) && (APP_STATE[b] || [])[0] === 'live');
-  const ids = await born.idsOf(q, [...at.map(([b]) => b), 'AppReads']), rows = await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [at.map(([b]) => ids[b] || ids[b.toLowerCase()]).filter(Boolean)]);
-  const out = {}, opens = new Map();
-  for (const [b, to] of at) {
-    const r = rows.find(x => Number(x.id) === Number(ids[b] || ids[b.toLowerCase()])); if (!r) continue;
-    out[String(r.handle).toLowerCase()] = to.replace(new RegExp('^/' + b + '(?=[/?])', 'i'), '/' + String(r.handle).toLowerCase());      // an address is the app's handle as the ledger spells it today
-    opens.set(Number(r.id), out[String(r.handle).toLowerCase()]);
-  }
-  // What an app reads beside itself (Shervin, 16 December 2026, 12:16 pm: "@ToDo opens Tasks"): a user an app holds by a
-  // link of the type @AppReads leads to that app too, with the post. Tasks reads the user that makes a post a task, so a
-  // post's @ToDo opens that task in Tasks. The ledger says which: a link from another app to another user adds one, with
-  // no change here. An app's own handle is never taken by this.
-  const reads = Number(ids.appreads) || 0;
-  if (reads && opens.size) for (const r of await q(`SELECT l.user_in AS app, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-      WHERE l.type = $1 AND l.user_in = ANY($2::bigint[]) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id`, [reads, [...opens.keys()]])) {
-    const k = String(r.handle).toLowerCase(); if (!out[k]) out[k] = opens.get(Number(r.app)); }
-  return out;
-}
 // The apps as the ledger lists them (applayer.js): found by the handle each was born with, the one it has today, or the
 // page a request came from. PAGE_APPS: the three pages whose address is not their app's handle, by the handles the apps
 // were born with: the home page, a profile (/@handle) and a post (/hashtag).
@@ -2084,56 +1178,6 @@ const appSeen = async (site, me, born, on) => {
 };
 const APPS_HOME = 6287, WAIT = { steps: () => Sx('SayWaitsForRecordingAReadersStepsAndAnswers0bhv', "Waits for recording a reader's steps and answers"), send: () => Sx('SayWaitsForScheduledSendingByEmailAndText', "Waits for scheduled sending by email and text"), pay: () => Sx('SayWaitsForPayPal9gmg', "Waits for PayPal"),
   power: () => Sx('SayWaitsForSuperpowersSinceItOpensOrChangesPriv2lay', "Waits for superpowers, since it opens or changes private values"), ai: () => Sx('SayWaitsForAKeyFromTheAIProvider8s11', "Waits for a key from the AI provider"), new: () => Sx('SayRegisteredOnTheOldLedgerWithoutAPageOfItsOwn', "Registered on the old ledger without a page of its own") };
-const APP_STATE = { chromeextension: ['live', 'self', () => Sx('SayMenchInChromeYourCredentialsFilledInAndSaved8pki', "Mench in Chrome: your credentials filled in and saved as you sign in, and any page snapped to see what Mench holds that it speaks of")], loginas: ['live', 'self', () => Sx('SaySignInAsAnotherMemberToTryTheSiteAsTheySeeIt2waf', "Sign in as another member, to try the site as they see it")], mydata: ['live', 'self', () => Sx('SayBringYourConversationsAndMemoryInFromOtherAI7ctn', "Bring your conversations and memory in from other AI services, and take what you have here out to them")], aichats: ['live', 'self', () => Sx('SayTheConversationsYouStartedWithAIAgentsNewest8z97', "The conversations you started with AI agents, newest first")], credentials: ['live', 'self', () => Sx('SayYourCredentialsVaultEachOneLockedAndOpenedOn7o4n', "Your credentials vault: each one locked, and opened only for you")], recentlycreated: ['live', 'self', () => Sx('SayTheSourcesAndNotesYouCreatedNewestFirst7se3', "The sources and notes you created, newest first")], fork: ['live', 'self', () => Sx('SayStartAMenchOfYourOwnTheOpenCodeAndOneFileWit6e8w', "Start a Mench of your own: the open code, and one file with the basic sources every Mench needs")], allmodels: ['live', 'self', () => Sx('SayEveryAIModelOnMenchRankedPricesReleaseDatesI0k9v', "Every AI model on Mench, ranked: prices, release dates, Intelligence Index, latency, cost per task and Arena score")],
-  listings: ['live', 'self', () => Sx('SayEveryListingYourPMSConnectionsBroughtInFilte8jrc', "Every listing your PMS connections brought in, filtered by tag, with Genie turned on or off for one or many")],
-  people: ['live', 'self', () => Sx('SayTheGuestsTeamOwnersVendorsAndContactsYourPMS5215', "The guests, team, owners, vendors and contacts your PMS connections brought in, each with their bookings and tasks")],
-  reservations: ['live', 'self', () => Sx('SayTheBookingsOfTheListingsGenieIsOnForAsAListA7z9a', "The bookings of the listings Genie is on for, as a list and on a calendar")],
-  workspaces: ['live', 'self', () => Sx('SayTheTeamsYouBelongToAndTheOneYouAreInSwitchAn97sc', "The teams you belong to and the one you are in: switch, and Listings, Reservations, Ratings, Channels and Genie Billing show that team")],
-  geniebilling: ['live', 'self', () => Sx('SayWhatGenieCostsYourTeamLastMonthThisMonthAndN1qdd', "What Genie costs your team: last month, this month and next, your cards and your invoices")],
-  listingchannels: ['live', 'self', () => Sx('SayEveryChannelYourGenieListingsAreLiveOnAndWhe2hhu', "Every channel your Genie listings are live on, and whether each is taking reservations")],
-  licenses: ['live', 'self', () => Sx('SayTheLicenseOfEachListingGenieIsOnForWhoHoldsI0li7', "The license of each listing Genie is on for: who holds it, its numbers and when they expire, and whether Airbnb, Vrbo and Booking.com show it")],
-  customfields: ['live', 'self', () => Sx('SayEveryListingGenieIsOnForALineEachAndTheNewes9z9v', "Every listing Genie is on for, a line each, and the newest value of each of its PMS custom fields in a column each")],
-  taskmapper: ['live', 'self', () => Sx('SayEveryCheckoutOfTheListingsGenieIsOnForBeside3s26', "Every checkout of the listings Genie is on for beside its cleaning task, and the tasks that were cancelled or moved, to see that each is as it should be")],
-  skill: ['live', 'self', () => Sx('SayTheSkillsGenieAIAnswersByEachANoteThatRefere5lgi', "The skills Genie AI answers by: each a note that references @Skill, for every property of a team Genie is on for or for the ones it names")],
-  genieai: ['live', 'self', () => Sx('SayAskGenieAIAsAGuestWouldAboutAPropertyAndASta7l25', "Ask Genie AI as a guest would, about a property and a stay: it answers from your team's skills. And its answers to guests' messages that wait for you")],
-  unassign: ['live', 'self', () => Sx('SayTheReservationsParkedOnAMultiUnitWaitingForO4d9u', "The reservations parked on a multi-unit, waiting for one of its units, each with a task to assign it")],
-  domains: ['live', 'self', () => Sx('SayYourOwnWebsiteUnderYourOwnDomainFromItsNameT9o7z', "Your own website under your own domain, from its name to live: type the domain, see the site, add two records")],
-  supplyorders: ['live', 'self', () => Sx('SayPlaceASupplyOrderForAPropertyGenieIsOnForDel7vx5', "Place a supply order for a property Genie is on for, delivered today or at its next checkout")],
-  contextserver: ['live', 'self', () => Sx('SayTheAIAgentsYouConnectFromOutsideMenchAreGive0bot', "The AI agents you connect from outside Mench are given the context Mench would tell, of the kinds you turn on, and can send back memories")],
-  contextstore: ['live', 'self', () => Sx('SayAPublicShelfOfThePacksAndSkillsThatAreOpenTo2cf5', "A public shelf of the packs and skills that are open to everyone: follow one to stay on its maker's latest version, or copy it to make it your own")],
-  shareresults: ['live', 'self', () => Sx('SayShareAChatAnAnswerOrAWholeRunAsACopyOfYourOw90ze', "Share a chat, an answer or a whole run as a copy of your own: with only you, a team, named people or everyone, with or without the context behind it")],
-  modelarena: ['live', 'self', () => Sx('SayTheNotesSeveralModelsAnsweredForYouSideBySid90uf', "The notes several models answered for you, side by side: each answer with its tokens, cost and seconds, and the one you pick as best")],
-  distill: ['live', 'self', () => Sx('SayOneOfYourAIModelsReadsAConversationADocument9is0', "One of your AI models reads a conversation, a document or a web page and breaks it into facts, decisions, tasks and open questions for you to keep")],
-  knowledgesources: ['live', 'self', () => Sx('SayFilesAndWebPagesAsKnowledgeYourAIsDrawOnAPDF2bxv', "Files and web pages as knowledge your AIs draw on: a PDF, a Word file, a text file or a web address, split into parts")],
-  customagents: ['live', 'self', () => Sx('SayAgentsYouMakeANameWhatEachIsForAndTheModelTh6xi3', "Agents you make: a name, what each is for and the model that answers as it, with a context and a notebook of its own")],
-  context: ['live', 'self', () => Sx('SayAnySourcesContextInOnePlaceWhatAIsAreToldWhe7lbn', "Any source's context in one place: what AIs are told when a note names it, the open notes that reference it and the sources linked to it, with Optimize Context")],
-  contexthub: ['live', 'self', () => Sx('SayEverythingYourAIsAreToldBeyondTheNoteTheyAns9huc', "Everything your AIs are told beyond the note they answer: what each item is, how large, how often it was told and what that cost, with a switch")],
-  duplicatecontacts: ['live', 'self', () => Sx('SaySourcesThatShareAnEmailAddressOrAPhoneNumber7d2g', "Sources that share an email address or a phone number, ten groups at a time: keep the busiest, merge the others into it")],
-  payroll: ['live', 'self', () => Sx('SayYourPayrollHistoryFivePayrollsAPageEachWithW5gwq', "Your payroll history, five payrolls a page, each with what it paid you, and your reimbursements, added with a photo of the receipt; whoever runs a team, its payroll period by period")],
-  multicalendar: ['live', 'self', () => Sx('SayEveryPropertyGenieIsOnForOnOneCalendarEachRe91sh', "Every property Genie is on for on one calendar, each reservation from its check-in to its check-out")],
-  channels: ['live', 'self', () => Sx('SayTheBookingSitesYourGenieListingsAreOnWithThe7dyk', "The booking sites your Genie listings are on, with their pages and ratings there")],
-  // every view is an app (Shervin, 12 December, 12:10 pm): the two pages that had none, and the four windows that write a post or a user
-  post: ['live', '', () => Sx('SayANoteOnItsOwnPageAtItsHashtag12x4', "A note on its own page, at its hashtag")], profile: ['live', '', () => Sx('SayASourceOnItsOwnPageAtAndItsHandle19t8', "A source on its own page, at @ and its handle")],
-  newidea: ['live', '', () => Sx('SayTheWindowANoteOrAReplyIsWrittenIn', "The window a note or a reply is written in")], newsource: ['live', '', () => Sx('SayTheWindowANewSourceIsMadeInForMembersWhoHold2zyc', "The window a new source is made in, for members who hold the superpower of Ideation")],
-  ideaeditor: ['live', '', () => Sx('SayTheWindowWhereAnAuthorChangesANote', "The window where an author changes a note")], sourceeditor: ['live', '', () => Sx('SayTheWindowWhereASourceIsChangedItsNameHandleP7r9a', "The window where a source is changed: its name, handle, picture and description")],
-  backgroundview: ['live', 'self', () => Sx('SayEverythingTheServerDoesByItselfEachBackgroun6h5l', "Everything the server does by itself: each background job with when it last ran and will next, what it did, and whether one is late, failing or paused")],
-  testcases: ['live', 'self', () => Sx('SayEverythingThatHasToHoldForMenchAndItsChainTo2de2', "Everything that has to hold for Mench and its chain to work, checked each time it is opened")], loops: ['live', 'self', () => Sx('SayNotesThatRunAgainAndAgainAtTheTimesEachOneSa0zjx', "Notes that run again and again, at the times each one says: the AI models a loop references answer it afresh every time")], api: ['live', 'self', () => Sx('SayKeysAndDocumentationForReadingAndWritingTheL2hv7', "Keys and documentation for reading and writing the ledger from your own code")], allaiagents: ['live', 'self', () => Sx('SayEveryAIAgentInOnePlaceWhichYouFollowWhichAre3c60', "Every AI agent in one place: which you follow, which are connected, and how to connect each")], firststeps: ['live', 'self', () => Sx('SayWhereANewMemberStartsPeopleAndHashtagsToFoll5a8r', "Where a new member starts: people and hashtags to follow, an AI model to connect, a first note")], feed: ['live', 'self', () => Sx('SayNotesFromAcrossMenchForYouRankedForEachReade0zc8', "Notes from across Mench: For You, ranked for each reader, and Following")], aiusage: ['live', 'self', () => Sx('SayTheTokensAndCostOfYourAIAnswersByAppVersionA4lnt', "The tokens and cost of your AI answers, by app, version and month")], pmsimporter: ['live', 'self', () => Sx('SayConnectThePropertyManagementSystemsYouUseAnd6t8n', "Connect the property management systems you use, and preview what each holds")], whotofollow: ['live', 'self', () => Sx('SayWhoToFollowStartingWithTheAIModelsAtTheFootO6l8m', "Who to follow, starting with the AI models: at the foot of the menu, and on a page of its own")], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', () => Sx('SaySignOutOfThisSiteFromAnyPageItsAddressSignsY8qfe', "Sign out of this site, from any page: its address signs you out")], stats: ['live', 'self'], apps: ['live', 'self'], ideation: ['live', '', () => Sx('SayWritingAndEditingNotesInAWindowOverAnyPage0t9z', "Writing and editing notes, in a window over any page")], search: ['live', 'self', () => Sx('SayPeopleAndNotesWhileYouType2ynl', "People and notes, while you type")], saved: ['live', 'self'], moderation: ['live', 'self'], media: ['live', '', () => Sx('SayWhereAPhotoOrAVideoIsReadFromWhenTheFileStor9bh9', "Where a photo or a video is read from when the file store keeps its files closed")],
-  history: ['live', 'self', () => Sx('SayEveryChainNewestFirstWithFiltersAndOrdersAdm7y9n', "Every chain, newest first, with filters and orders (administrators)")], ideachains: ['word'], chainusertype: ['word'],      /* words of the ledger, not apps (Shervin, 11 December, 12:24 pm): the chain itself and a chain's type are users History and Stats name their parts by. The old platform listed them under @apps, and each was given the other page's address: they are left out of the Apps list, and have no address but their user's */ 
-  json: ['live', '', () => Sx('SayANotesWholeSequenceAsJSONAtItsAddressFollowe1hrg', "A note's whole sequence as JSON, at its address followed by a hashtag")], doc: ['live', '', () => Sx('SayANotesWholeSequenceAsOneDocumentAtItsAddress8pa7', "A note's whole sequence as one document, at its address followed by a hashtag")], checkmy: ['live', '', () => Sx('SayYourOwnLinksUnderFollowingOnYourProfile96ow', "Your own links, under Following on your profile")],
-  up: ['live', '', () => Sx('SayFollowingOnAProfile5rin', "Following, on a profile")], community: ['live', '', () => Sx('SayFollowersOnAProfile58rx', "Followers, on a profile")], 
-  tree: ['live', '', () => Sx('SayTheWalkThroughATreeStartOnANoteThatLeadsSome8jds', "The walk through a tree: Start on a note that leads somewhere")], treemap: ['live', '', () => Sx('SayInTheMenuOfANoteForItsAuthorAndAdministrator75aq', "In the menu of a note, for its author and administrators")], sheet: ['live', '', () => Sx('SayANotesMembersAndWhatEachAnsweredAtItsAddress2hua', "A note's members and what each answered, at its address followed by a hashtag (its author and administrators)")], 
-  sourceduplicates: ['live', 'self', () => Sx('SaySourcesWithTheSameName', "Sources with the same name")], 
-  
-  
-  messages: ['live', 'self', () => Sx('SayDirectAndGroupMessagesEachANoteLimitedWithTo778q', "Direct and group messages: each a note limited with ;@ to the members of its chat")], tasks: ['live', 'self', () => Sx('SayYourTasksByWhenTheyAreDueWithTheirTeamsPeopl0pul', "Your tasks by when they are due, with their teams, people, steps, comments and history")], notifications: ['live', 'self', () => Sx('SayWhatOthersDidThatConcernsYouTasksMessagesMen4log', "What others did that concerns you: tasks, messages, mentions, replies and follows")], calendar: ['live', 'self', () => Sx('SayEveryDateThatBearsOnYouFromYourNotesAndTheLi1b0q', "Every date that bears on you, from your notes and the links on them, tasks included, by month")],
-  paypalinvoice: ['live', '', () => Sx('SayANoteThatReferencesItStartsThePartOfATreeAnI2e6y', "A note that references it starts the part of a tree an invoice is made from: what a member picks there that has a price is added up, and PayPal emails them the invoice once they finish that part")],
-  chatgpt: ['waiting', '', WAIT.ai], claude: ['waiting', '', WAIT.ai], geminiai: ['waiting', '', WAIT.ai], grok: ['waiting', '', WAIT.ai], 
-  forms: ['live', '', () => Sx('SayANoteThatReferencesStartAsAFormToFillInAtIts2ohd', "A note that references @Start as a form to fill in, at its address followed by a hashtag")],
-  presentation: ['live', '', () => Sx('SayANotesWholeTreeAsSlidesOneNoteASlideAtItsAdd8m5t', "A note's whole tree as slides, one note a slide, at its address followed by a hashtag")],
-  agreements: ['live', 'self', () => Sx('SayTheNotesOfYoursThatAskForASignatureEverySign0pxp', "The notes of yours that ask for a signature, every signature collected on each, and what you signed")],
-  drive: ['live', 'self', () => Sx('SayYourFilesAndEverySheetDocumentAndPresentatio8774', "Your files, and every sheet, document and presentation you opened of a note")],
-  // the old apps marked to retire were taken off @apps on 7 December, and ten more that evening (registry.js, UNLIST), so none is listed here
-};
 
 // What a row about a user shows under the name, as a post shows its counts: how many follow it, how many it follows, and
 // how many posts it wrote. Everyone is told the Follow type; an administrator, who sees the whole of those two lists on a
@@ -2149,8 +1193,6 @@ async function countsOf(ids, full) {
   return out;
 }
 const profileCounts = new Map();                            // a profile's post counts, remembered for a minute
-let statsMemo = { key: '', at: 0, data: null, busy: null };
-let statsLoose = '';                                      // the link types no kind lists, as the log last said them
 let countsMemo = { key: '', data: null };                    // the totals on the ledger page, counted again only when the pulse has moved
 const TREE_MOST = 2000;                                     // the most posts one tree is read to: its map, its document, its JSON
 // the note `p` leads on by the link `l` on a line of its own, with no words beside it (a body keeps its references by number)
@@ -2190,33 +1232,6 @@ async function shapes(roots) {
 }
 const { measure } = require('./shape');
 const REPORT_KINDS = new Set(['sourceduplicates']);      // Duplicate Posts, Icon Search and Tree Lister left the ledger with their pages (Shervin, 13 December 2026)
-// How deep the search page reads, people and posts: a reader who scrolls this far is asked to narrow the search instead
-const SEARCH_DEEP = { u: 400, p: 900 };
-// What each search on the search page has shown so far, by a token its first page hands back: a later page is the best of
-// what it has not shown yet. A page reads more than the one before, so a result can rank higher on it than it did; with this
-// nothing is shown twice and nothing is skipped. Kept 15 minutes, 2,000 searches at most.
-const searchServed = new Map();
-function servedFor(sid) {
-  const now = Date.now();
-  if (sid && searchServed.has(sid) && now - searchServed.get(sid).at < 15 * 60e3) { const x = searchServed.get(sid); x.at = now; return { sid, ...x }; }
-  for (const [k, v] of searchServed) if (now - v.at > 15 * 60e3 || searchServed.size >= 2000) searchServed.delete(k); else break;
-  const made = { at: now, u: new Set(), p: new Set() }, id = crypto.randomBytes(9).toString('hex');
-  searchServed.set(id, made);
-  return { sid: id, ...made };
-}
-// Two readings of the whole ledger, for an administrator (db/measure.js): `compare` and `measure`. Made on a connection of
-// its own with no time limit; what it said is kept until it is asked for again.
-const measures = require('./db/measure'), measured = {};
-function measureOf(name, again = false) {
-  const m = measured[name] || (measured[name] = { at: null, took: 0, said: null, busy: null, error: '' });
-  if (!m.busy && (again || !m.said)) m.busy = (async () => {
-    const t = Date.now(), client = await pool.connect();
-    try { await client.query('SET statement_timeout = 0'); const said = await measures[name](async (sql, args) => (await client.query(sql, args)).rows);
-      Object.assign(m, { at: new Date().toISOString(), took: Date.now() - t, said, error: '' });
-      console.log('[ledger] ' + name + ' in ' + Math.round(m.took / 1000) + ' s' + (name === 'compare' ? ', ' + said.chains + ' chains: ' + said.rows.map(x => x.cache + ' ' + x.same + ' of ' + x.held + ' the same' + (x.lacks || x.extra || x.differ ? ', ' + x.lacks + ' lacking, ' + x.extra + ' too many, ' + x.differ + ' different' : '')).join('; ') : ''));
-    } catch (e) { m.error = quiet(e); } finally { await client.query('RESET statement_timeout').catch(() => {}); client.release(); m.busy = null; } })();
-  return { reading: !!m.busy, at: m.at, took: m.took, ...m.said, error: m.error || undefined };
-}
 const api = {
   async site(site) { return site; },
   async ledger() {
@@ -2227,431 +1242,6 @@ const api = {
       countsMemo = { key, data: { chains: Number(r.chains), users: Number(r.users), posts: Number(r.posts), links: Number(r.links), last } };
     }
     return { ...countsMemo.data };
-  },
-  // The History app: the ledger itself, chain by chain, for the members in ADMINS. On the ledger @history sits under the
-  // Administration superpower, so anyone else is told the list is closed; they keep the numbers the page shows above it.
-  // The address says what is asked for, with a name for each field of a chain (the ledger lists the fields under @ideachains):
-  //   type= site= by= up= down= left= right=   the chain's type, its domain, its creator, the user up or down, the post left or right
-  //   app=                                     the app it was written through (its handle; 0 or none: the chains that name no app)
-  //   user= post=                              this user up or down, this post left or right: everything that names one of them
-  //   kind=                                    user, post, link, or one of the four kinds of link (follows, views, mentions, ideas)
-  //   not=                                     types to leave out, by id or handle, with commas between; a user the ledger lists types
-  //                                            under (@HiddenTransaction) stands for all of them, read from the ledger when asked
-  //   from= to=  state=live|voided  q=  id=    its time, whether a later chain voided it, words in its value, one chain alone
-  //   order=new|old|late|early|long            by id or by time, either way, or the longest values first
-  // A batch is as long as the ledger says a page is (@ItemsPerPage). `more` is where the next one starts and `before` asks
-  // for it; `after` asks only for what was written since, which is how an open page stays current; `count=1` counts the list.
-  // A private value, and anything under the email and phone fields, is only ever reported as hidden, here as everywhere.
-  async chains(site, me, arg) {
-    if (!me || !isAdmin(me)) return { locked: true };
-    for (const what of Object.keys(measures)) if (arg(what)) return measureOf(what, arg(what) === 'again');
-    const N = Number, one = /^\d{1,18}$/, { words, perPage: PER } = await legend();
-    const asked = k => String(arg(k) ?? '').replace(/\0/g, '').trim();       // what the address says for k, without the one byte the database cannot hold
-    typeTree = await pub.types(q);
-    const args = [], put = v => '$' + args.push(v), where = [], on = {}, missing = [];
-    const SLOTS = `num_nonnulls(c.user_in, c.user_out, c.post_in, c.post_out)`, privates = [...SECRET_FIELDS, ...await privateFields()];
-    // values no list shows (see hiddenValue), and the words of a limited post and of its links: never matched, never shown here
-    const HIDDEN = () => `(c.type = ${Number(social.TYPE.follow)} OR (c.user_in = ANY(${put(privates)}::bigint[]) AND c.user_out IS NOT NULL) OR EXISTS (SELECT 1 FROM mench.links lim WHERE lim.post_in = coalesce(c.post_in, c.post_out) AND lim.type = ANY(${put(LIMITS)}::bigint[])))`;
-
-    // 1. what was asked for
-    const kinds = new Map(typeTree.kinds.map(k => [k.key, k])), kind = asked('kind');
-    const SHAPE = { user: `(c.user_in IS NOT NULL AND c.user_out IS NULL AND c.post_in IS NULL AND c.post_out IS NULL)`,
-      post: `(c.post_in IS NOT NULL AND c.user_in IS NULL AND c.user_out IS NULL AND c.post_out IS NULL)`, link: `${SLOTS} >= 2` };
-    if (Object.hasOwn(SHAPE, kind)) { where.push(SHAPE[kind]); on.kind = kind; }
-    else if (kinds.has(kind)) { where.push(`${SLOTS} >= 2 AND c.type = ANY(${put(kinds.get(kind).types.map(t => t.id))})`); on.kind = kind; }
-    if (one.test(asked('type'))) { where.push(`c.type = ${put(asked('type'))}`); on.type = N(asked('type')); }
-    // types left out. Each name is a type of chain, or a user the ledger lists types under, which then stands for every one of them
-    const outs = [...new Set(asked('not').split(',').map(s => s.trim().replace(/^@/, '').slice(0, 120)).filter(Boolean))].slice(0, 12);
-    if (outs.length) {
-      const gone = new Set(), plain = new Set([LEDGER.users, LEDGER.posts, LEDGER.voided]);
-      on.not = [];
-      for (const ref of outs) {
-        const [u] = one.test(ref) ? await q(`SELECT id, handle, name FROM mench.users WHERE id = $1`, [ref]) : await q(`SELECT id, handle, name FROM mench.users WHERE lower(handle) = lower($1)`, [ref]);
-        if (!u && !one.test(ref)) { missing.push('@' + ref); continue; }
-        const id = u ? N(u.id) : N(ref), held = u && !typeTree.byId.has(id) && !plain.has(id) ? (await under(id)).map(x => x.id) : [];
-        for (const t of [id, ...held]) gone.add(String(t));
-        on.not.push({ ref, id, name: u ? u.name || u.handle : ref, types: held.length || undefined });
-      }
-      if (gone.size) where.push(`c.type <> ALL(${put([...gone])}::bigint[])`);
-    }
-    // a user is named by handle and a post by hashtag; a number names one that was removed since, or the site 0 of the oldest chains
-    const find = async (v, sign) => {
-      const s = v.replace(sign === '@' ? /^@/ : /^#/, '').slice(0, 120);
-      if (!s) return undefined;
-      const [x] = sign === '@' ? await q(`SELECT id, handle AS name FROM mench.users WHERE lower(handle) = lower($1)`, [s]) : await q(`SELECT id, hashtag AS name FROM mench.posts WHERE lower(hashtag) = lower($1)`, [s]);
-      return x ? { id: String(x.id), name: x.name } : one.test(s) ? { id: s, name: s } : (missing.push(sign + s), null);
-    };
-    // the app a chain was written through (Shervin, 12 December): by its handle, or 0 for the chains that name none (every chain before then)
-    const appField = await born.idOf(q, 'ChainApp').catch(() => 0);
-    if (/^(0|none)$/i.test(asked('app'))) { where.push('c.app = 0'); on.app = '0'; }
-    for (const [key, sign, sql] of [...(!/^(0|none)$/i.test(asked('app')) ? [['app', '@', x => `c.app = ${x} AND c.app <> 0`]] : []), ['by', '@', x => `c.creator = ${x}`], ['site', '@', x => `c.domain = ${x}`], ['up', '@', x => `c.user_in = ${x}`], ['down', '@', x => `c.user_out = ${x}`],
-      ['left', '#', x => `c.post_in = ${x}`], ['right', '#', x => `c.post_out = ${x}`], ['user', '@', x => `(c.user_in = ${x} OR c.user_out = ${x})`], ['post', '#', x => `(c.post_in = ${x} OR c.post_out = ${x})`]]) {
-      const x = await find(asked(key), sign);
-      if (x) { where.push(sql(put(x.id))); on[key] = x.name; }
-    }
-    // a day alone is that day in UTC, and "to" takes in the whole day; an instant is taken as it is
-    const when = (v, end) => {
-      const s = asked(v), day = /^\d{4}-\d{2}-\d{2}$/.test(s);
-      if (!day && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:?\d{2})$/.test(s)) return null;
-      const t = Date.parse(day ? s + 'T00:00:00Z' : s);
-      return Number.isFinite(t) ? new Date(day && end ? t + 86400000 : t) : null;
-    };
-    const from = when('from'), to = when('to', true);
-    if (from) { where.push(`c.time >= ${put(from)}`); on.from = from.toISOString(); }
-    if (to) { where.push(`c.time < ${put(to)}`); on.to = to.toISOString(); }
-    const st = asked('state');                              // live: no later chain voids it. voided: one does
-    if (st === 'live' || st === 'voided') { where.push(`${st === 'live' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = c.id)`); on.state = st; }
-    const text = asked('q').slice(0, 80);
-    if (text.length >= 3) {                                 // a value this list does not show is never matched
-      // (left(...) <> 'enc:1:' is the condition the index of values was built with, while some values were encrypted: said here so that index is used)
-      where.push(`c.value IS NOT NULL AND left(c.value, 6) <> 'enc:1:' AND ${HIDDEN()} IS NOT TRUE AND lower(c.value) LIKE ${put('%' + text.toLowerCase().replace(/[\\%_]/g, '\\$&') + '%')}`);
-      on.q = text;
-    }
-    if (one.test(asked('id'))) { where.push(`c.id = ${put(asked('id'))}`); on.id = N(asked('id')); }
-    // with dates set the list follows the time each chain carries, so it is read along the same index that finds its days
-    const want = ['new', 'old', 'late', 'early', 'long'].includes(asked('order')) ? asked('order') : 'new';
-    const order = (from || to) && want === 'new' ? 'late' : (from || to) && want === 'old' ? 'early' : want;
-    const ORDER = { new: 'c.id DESC', old: 'c.id', late: 'c.time DESC, c.id DESC', early: 'c.time, c.id', long: 'octet_length(c.value) DESC, c.id DESC' }[order];
-    if (order === 'long') where.push('c.value IS NOT NULL');
-    if (one.test(asked('at')) && (order === 'new' || order === 'old')) { where.push(`c.id ${order === 'new' ? '<=' : '>='} ${put(asked('at'))}`); on.at = N(asked('at')); }
-    // The first batch also carries what the page is drawn with, all of it the ledger's own. The fields of a chain, in the
-    // order @ideachains lists them and under their own names (a ledger that lists none gets every column under its plain
-    // key). And for a list, what it can be narrowed to: the types that are not links (users and posts in the order @nodes
-    // lists them, then the chains that only void another), the four kinds of link with their types, and the sites.
-    const offer = async res => {
-      if (asked('before') || asked('after')) return res;
-      const listed = (await under(LEDGER.chains)).filter(x => CHAIN_FIELD.has(x.id) || (appField && x.id === appField)).map(x => ({ key: CHAIN_FIELD.get(x.id) || 'app', name: x.name, cover: x.cover, about: x.about }));
-      res.fields = listed.length ? listed : [...CHAIN_FIELD.values()].map(key => ({ key, name: key, cover: '', about: '' }));
-      if (on.id !== undefined) return res;
-      const nodes = (await under(LEDGER.nodes)).map(x => x.id), place = id => { const i = nodes.indexOf(id); return i < 0 ? nodes.length : i; };
-      const word = (key, id, w) => ({ key, id, name: words[w] ? words[w].name : w, cover: words[w] ? words[w].cover : '', about: words[w] ? words[w].about : '' });
-      res.nodes = [...[word('user', LEDGER.users, 'users'), word('post', LEDGER.posts, 'posts')].sort((a, b) => place(a.id) - place(b.id)), word('void', LEDGER.voided, 'chainvoid')];
-      res.kinds = typeTree.kinds.map(k => ({ key: k.key, name: k.name, cover: k.cover, about: k.about, types: k.types.map(t => ({ id: t.id, name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign })) }));
-      res.sites = (await loadSites()).map(s => ({ handle: s.handle, name: s.name || s.handle })).sort((a, b) => a.name.localeCompare(b.name));
-      // and the lists of types the ledger keeps, each of which can be left out as one: today the types it hides (@HiddenTransaction)
-      const hid = words.hiddentransaction, held = hid ? (await under(hid.id)).map(x => x.id) : [];
-      res.lists = held.length ? [{ id: hid.id, name: hid.name, cover: hid.cover, about: hid.about, types: held }] : [];
-      return res;
-    };
-    if (asked('count')) return { total: missing.length ? 0 : where.length ? N((await lq(`SELECT count(*) AS n FROM mench.chains c WHERE ${where.join(' AND ')}`, args))[0].n) : (await api.ledger()).chains };
-    if (missing.length) return offer({ rows: [], more: null, on, order, missing });
-
-    // 2. where this batch starts: after the last chain of the batch before it, in whichever order is being read
-    const cur = /^(\d{1,18})(?:\.(\d{1,18}))?$/.exec(asked('before')), less = order === 'old' || order === 'early' ? '>' : '<';
-    if (cur && (order === 'new' || order === 'old')) where.push(`c.id ${less} ${put(cur[1])}`);
-    else if (cur && cur[2] && order === 'long') where.push(`(octet_length(c.value), c.id) < (${put(Math.min(N(cur[1]), 2147483647))}::int, ${put(cur[2])}::bigint)`);
-    else if (cur && cur[2]) where.push(`(c.time, c.id) ${less} ('epoch'::timestamptz + ${put(cur[1])}::bigint * interval '1 microsecond', ${put(cur[2])}::bigint)`);
-    if (one.test(asked('after'))) where.push(`c.id > ${put(asked('after'))}`);       // only what was written since
-
-    // 3. which chains make the batch, then everything about those and no others
-    const picked = await lq(`SELECT c.id, (extract(epoch FROM c.time) * 1000000)::bigint AS us, coalesce(octet_length(c.value), 0) AS size
-      FROM mench.chains c${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY ${ORDER} LIMIT ${PER + 1}`, args);
-    const last = picked[PER - 1], more = picked.length > PER ? (order === 'new' || order === 'old' ? String(last.id) : (order === 'long' ? last.size : last.us) + '.' + last.id) : null;
-    const whole = on.id !== undefined, CUT = whole ? 20000 : 1200;
-    const rows = picked.length ? await lq(`SELECT c.id, (extract(epoch FROM c.time) * 1000000)::bigint AS us, c.domain, c.creator, c.type, c.user_in, c.user_out, c.post_in, c.post_out, c.num, c.voids, c.app,
-        left(c.value, ${CUT + 1}) AS value, (c.value IS NULL) AS empty, coalesce(octet_length(c.value), 0) AS size,
-        b.id AS before, (SELECT min(v.id) FROM mench.chains v WHERE v.voids = c.id) AS voided_by${whole ? `,
-        (SELECT min(n.id) FROM mench.chains n WHERE n.id > c.id) AS next` : ''}
-      FROM unnest($1::bigint[]) WITH ORDINALITY x(id, place) JOIN mench.chains c ON c.id = x.id
-      LEFT JOIN LATERAL (SELECT p.id FROM mench.chains p WHERE p.id < c.id ORDER BY p.id DESC LIMIT 1) b ON true
-      ORDER BY x.place`, [picked.slice(0, PER).map(r => r.id)]) : [];
-    // names for every id the batch shows, and for the references inside the posts among them
-    const shape = r => r.user_in === null && r.user_out === null && r.post_in === null && r.post_out === null ? 'void'
-      : r.user_out === null && r.post_out === null && (r.user_in === null) !== (r.post_in === null) ? (r.user_in !== null ? 'user' : 'post') : 'link';
-    const uids = new Set(), pids = new Set();
-    for (const r of rows) {
-      for (const k of ['domain', 'creator', 'type', 'user_in', 'user_out']) if (r[k] !== null) uids.add(String(r[k]));
-      if (N(r.app)) uids.add(String(r.app));
-      for (const k of ['post_in', 'post_out']) if (r[k] !== null) pids.add(String(r[k]));
-    }
-    const limited = await limitedOf(rows.map(r => r.post_in ?? r.post_out)), shut = r => hiddenValue(r) || limited.has(String(r.post_in ?? r.post_out));
-    const bodies = rows.filter(r => shape(r) === 'post' && r.value && !shut(r)).map(r => r.value);
-    const names = await lookup([...bodies, ...[...pids].map(id => '#' + id)], [...uids]), users = {}, posts = {}, types = {}, gone = Object.fromEntries(names.was);      // gone: the last name of what was removed since, by its sign and its id
-    for (const id of uids) { const u = names.un.get(N(id)); if (u) users[id] = [u.handle, u.name || '', u.cover || '']; }
-    for (const id of pids) { const tag = names.pn.get(N(id)); if (tag) posts[id] = tag; }
-    for (const r of rows) {
-      if (types[r.type]) continue;
-      const t = typeTree.byId.get(N(r.type)), u = names.un.get(N(r.type));
-      types[r.type] = t ? { name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign, icon: t.icon, kind: t.kind } : { name: u ? u.name || u.handle : '', mark: '', icon: u ? u.cover || '' : '', kind: '' };
-    }
-    const n = v => v === null ? null : N(v);
-    const out = rows.map(r => {
-      const is = shape(r), hid = shut(r), value = hid || r.value === null ? undefined : r.value.slice(0, CUT);
-      const body = is === 'post' && value !== undefined && value.includes('\n') ? readable(value.slice(value.indexOf('\n') + 1), names) : null;
-      return { id: N(r.id), us: String(r.us), is, site: n(r.domain), by: n(r.creator), app: N(r.app) || 0, type: N(r.type), ui: n(r.user_in), uo: n(r.user_out), pi: n(r.post_in), po: n(r.post_out),
-        num: r.num === null ? null : String(r.num), voids: n(r.voids), voidedBy: n(r.voided_by), before: n(r.before), next: whole ? n(r.next) : undefined, size: N(r.size),
-        value, cut: value !== undefined && r.value.length > CUT || undefined, hidden: hid || undefined, empty: r.empty && is !== 'void' && is !== 'link' || undefined,
-        title: body ? body.title.slice(0, 200) : undefined, text: body ? body.text.slice(0, 280) : undefined };
-    });
-    return offer({ rows: out, more, on, order, users, posts, types, gone, tip: Math.max(N(beat.last) || 0, ...out.map(r => r.id)) });
-  },
-  // A site's home: the posts its domain user pinned, then what those posts lead to.
-  // The network's own home (mench.com) also shows every open post that starts a sequence.
-  // A home feed: the posts the site pins, the posts those lead to, and on the home site the posts that mention @start,
-  // newest first. That last list goes on in batches: `more` is where the next batch starts, and `before` asks for it.
-  async feed(site, before) {
-    const paging = /^\d{1,18}$/.test(before || ''), BATCH = (await legend()).perPage;      // a batch is as long as the ledger says a page is (@ItemsPerPage)
-    const pinned = await q(`SELECT ${CARD}, true AS pinned FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $1 AND l.user_in = $2 AND ${OPEN.replace('$L', '$3')} ORDER BY l.id DESC LIMIT 10`, [T.pin, site.id, LIMITS]);
-    const led = pinned.length ? await q(`SELECT ${CARD} FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $1 AND l.post_in = ANY($2) AND ${OPEN.replace('$L', '$3')} ORDER BY l.post_in, ${ledgerOrder.LEADS('l')} LIMIT 40`, [T.next, pinned.map(x => x.id), LIMITS]) : [];
-    const top = [...pinned, ...led].map(x => x.id);
-    const started = site.id !== HOME.id ? [] : await q(`SELECT ${CARD} FROM mench.posts p
-      WHERE p.id IN (SELECT l.post_in FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.post_in IS NOT NULL) AND NOT p.id = ANY($4) AND ${OPEN.replace('$L', '$3')}${paging ? ' AND p.id < $5' : ''}
-      ORDER BY p.id DESC LIMIT ${BATCH + 1}`, paging ? [T.mention, T.startUser, LIMITS, top, before] : [T.mention, T.startUser, LIMITS, top]);
-    const more = started.length > BATCH ? String(started[BATCH - 1].id) : null, batch = started.slice(0, BATCH);
-    const seen = new Set(), all = (paging ? batch : [...pinned, ...led, ...batch]).filter(x => !seen.has(String(x.id)) && seen.add(String(x.id)));
-    return { posts: await present(all), more };
-  },
-  // The sheet of a post (the old platform's "sheet" and "list" apps). Down the side: the members the post's limits name, or
-  // with no limits whoever went through it. Across the top: the users listed under the groups that pin the post, and the posts
-  // that mention those groups; with nothing pinned, the posts it leads to and the users it mentions. A cell holds what that
-  // member has under that column: a mark, a value, a written answer, the options they chose.
-  // The whole sheet is for the members in ADMINS. The post's author gets the members and the columns that are posts of their
-  // own; what a member has under a user (a name, a status) is for that member and the administrators. A private value, and
-  // anything under the email and phone fields, is only ever reported as hidden.
-  async sheet(site, tag, me) {
-    if (!me) return { locked: true };
-    const N = Number, admin = isAdmin(me), NONE = new Set();
-    const [p] = await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag]);
-    if (!p) return null;
-    if (N(p.creator) !== me.id && !admin && !(await tasks.adminOf(me, p))) return { locked: true, hashtag: p.hashtag };      // (a task's admins, the members it names with _@, read who went through it as its author does)
-    const post = N(p.id);
-    // what the ledger itself lists under each of those groups
-    const listed = await q(`SELECT user_in AS grp, user_out AS id FROM mench.links WHERE user_in = ANY($1) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL AND type = $2`,
-      [[T.interactions, T.adds, T.domains, T.apps, T.sheetPosts, T.sheetUsers], pub.INCLUDE]);
-    const under = g => listed.filter(r => N(r.grp) === g).map(r => N(r.id));
-    const went = under(T.interactions), sites = new Set(under(T.domains)), apps = new Set(under(T.apps));
-
-    // 1. the members: the same eight limits that open or close a post decide who is on its sheet
-    const lim = await q(`SELECT type, user_in, post_out FROM mench.links WHERE post_in = $1 AND type = ANY($2) AND user_out IS NULL`, [post, LIMITS]);
-    const L = type => [...new Set(lim.filter(l => N(l.type) === type).map(l => N(l.user_in ?? l.post_out)).filter(Boolean))];
-    const allU = L(43513), anyU = L(27984), notAllU = L(26600), notAnyU = L(43514), anyP = L(40791), allP = L(44161), notAllP = L(44162), notAnyP = L(40793);
-    const posts = [...new Set([post, ...anyP, ...allP, ...notAllP, ...notAnyP])], groups = [...new Set([...allU, ...anyU, ...notAllU, ...notAnyU])];
-    const saw = new Map(), within = new Map(), put = (map, key, member, last) => { if (!map.has(key)) map.set(key, new Map()); map.get(key).set(member, last); };
-    for (const r of await q(`SELECT post_in, user_in, max(id) AS last FROM mench.links WHERE post_in = ANY($1) AND type = ANY($2) AND user_in IS NOT NULL GROUP BY 1, 2`, [posts, went])) put(saw, N(r.post_in), N(r.user_in), N(r.last));
-    if (groups.length) for (const r of await q(`SELECT user_in AS grp, user_out, max(id) AS last FROM mench.links WHERE user_in = ANY($1) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL AND type = $2 GROUP BY 1, 2`, [groups, pub.INCLUDE])) put(within, N(r.grp), N(r.user_out), N(r.last));
-    const has = (x, m) => (saw.get(x) || NONE).has(m), isIn = (g, m) => m === g || (within.get(g) || NONE).has(m);
-    // who is considered at all: the first of these the post names (as the old platform did), else whoever went through the post itself
-    const from = anyP.length ? [saw, anyP] : allP.length ? [saw, allP] : anyU.length ? [within, anyU] : allU.length ? [within, allU] : [saw, [post]];
-    const latest = new Map();
-    for (const key of from[1]) for (const [m, last] of from[0].get(key) || []) if (!(latest.get(m) > last)) latest.set(m, last);
-    const passes = m => (!allP.length || allP.every(x => has(x, m))) && (!anyP.length || anyP.some(x => has(x, m)))
-      && (!notAllP.length || !notAllP.every(x => has(x, m))) && !notAnyP.some(x => has(x, m))
-      && (!anyU.length || anyU.some(g => isIn(g, m))) && (!allU.length || allU.every(g => isIn(g, m)))
-      && !notAnyU.some(g => isIn(g, m)) && (!notAllU.length || !notAllU.every(g => isIn(g, m)));
-    const chosen = [...latest.keys()].filter(passes).sort((a, b) => latest.get(b) - latest.get(a));       // the latest to arrive comes first
-    const CAP = 1000, capped = chosen.length > CAP, ask = chosen.slice(0, CAP);
-    const people = new Map((ask.length ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)`, [ask]) : []).map(u => [N(u.id), u]));
-    const members = ask.filter(m => people.has(m));
-
-    // 2. the columns
-    typeTree = await pub.types(q);
-    const mentionTypes = typeTree.kinds.find(k => k.key === 'mentions').types.map(x => x.id);
-    const pins = (await q(`SELECT user_in FROM mench.links WHERE type = $1 AND post_out = $2 AND user_in IS NOT NULL ORDER BY ${ledgerOrder.LEADS('')}`, [T.pin, post])).map(r => N(r.user_in)).filter(g => !sites.has(g));
-    let cols = [];                                         // ['u', id] or ['p', id], in the order they are shown
-    if (pins.length) {
-      const us = await q(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = ANY($1) AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL AND l.type = $2
-        ORDER BY array_position($1::bigint[], l.user_in), ${ledgerOrder.UNDER('l')}`, [pins, pub.INCLUDE]);
-      const ps = await q(`SELECT x.id FROM mench.posts x WHERE x.id <> $2 AND x.id IN (SELECT l.post_in FROM mench.links l WHERE l.user_in = ANY($1) AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.type = ANY($3)) ORDER BY x.hashtag`, [pins, post, mentionTypes]);
-      cols = [...us.map(r => ['u', N(r.id)]), ...ps.map(r => ['p', N(r.id)])];
-    } else {
-      const own = await q(`SELECT l.type, l.user_in, l.post_out FROM mench.links l WHERE l.post_in = $1 AND l.user_out IS NULL
-          AND ((l.type = ANY($2) AND l.post_out IS NOT NULL AND l.user_in IS NULL) OR (l.type = ANY($3) AND l.user_in IS NOT NULL AND l.post_out IS NULL AND NOT l.user_in = ANY($4)))
-        ORDER BY ${ledgerOrder.LEADS('l')}`, [post, under(T.sheetPosts), under(T.sheetUsers), [T.single, T.multi, T.text, T.required, T.startUser]]);
-      cols = own.map(l => l.post_out ? ['p', N(l.post_out)] : ['u', N(l.user_in)]);
-    }
-    const once = new Set(); cols = cols.filter(([k, id]) => !once.has(k + id) && once.add(k + id));
-    const hidden = { apps: cols.filter(([k, id]) => k === 'u' && apps.has(id)).length, users: 0, posts: 0, more: 0 };
-    cols = cols.filter(([k, id]) => !(k === 'u' && apps.has(id)));
-    const colPosts = new Map((cols.some(c => c[0] === 'p') ? await q(`SELECT x.id, x.hashtag, x.creator, ${TITLE('x.body')} AS title FROM mench.posts x WHERE x.id = ANY($1)`, [cols.filter(c => c[0] === 'p').map(c => c[1])]) : []).map(x => [N(x.id), x]));
-    const colUsers = new Map((cols.some(c => c[0] === 'u') ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)`, [cols.filter(c => c[0] === 'u').map(c => c[1])]) : []).map(u => [N(u.id), u]));
-    cols = cols.filter(([k, id]) => (k === 'u' ? colUsers : colPosts).has(id));
-    // The author's own sheet: nothing a member keeps under a user; and in a column that is a post, an answer to a post of the
-    // author's own, or one given inside a sequence of the author's own (as when an application reuses someone else's question).
-    const ownPost = id => N(colPosts.get(id).creator) === me.id;
-    if (!admin) { hidden.users = cols.filter(c => c[0] === 'u').length; cols = cols.filter(c => c[0] === 'p'); }
-    const WIDE = 150; if (cols.length > WIDE) { hidden.more = cols.length - WIDE; cols = cols.slice(0, WIDE); }
-    const userCols = cols.filter(c => c[0] === 'u').map(c => c[1]), postCols = cols.filter(c => c[0] === 'p').map(c => c[1]);
-    const adders = under(T.adds), sums = new Set(userCols.length && adders.length ? (await q(`SELECT DISTINCT user_out FROM mench.links WHERE user_in = ANY($1) AND user_out = ANY($2) AND post_in IS NULL AND post_out IS NULL AND type = $3`, [adders, userCols, pub.INCLUDE])).map(r => N(r.user_out)) : []);
-
-    // 3. the cells
-    const cells = new Map(members.map(m => [m, {}])), texts = [], optionIds = new Set();
-    await privateFields();
-    if (userCols.length && members.length) for (const r of await q(`SELECT DISTINCT ON (user_in, user_out) user_in, user_out, value FROM mench.links
-        WHERE user_out = ANY($1) AND user_in = ANY($2) AND post_in IS NULL AND post_out IS NULL AND type = $3 ORDER BY user_in, user_out, id DESC`, [members, userCols, pub.INCLUDE])) {
-      const v = String(r.value || '').trim(), field = N(r.user_in);
-      cells.get(N(r.user_out))['u' + field] = hiddenValue({ type: pub.INCLUDE, user_in: field }) ? { s: 1 } : !v ? 1 : /^https?:\/\/\S+$/.test(v) ? { u: v.slice(0, 500) } : { t: v.slice(0, 500) };
-    }
-    if (postCols.length && members.length) {
-      for (const r of await q(`SELECT l.type, l.user_in, l.post_in, l.post_out, l.value, (SELECT x.creator FROM mench.posts x WHERE x.id = l.post_out) AS top_by
-          FROM mench.links l WHERE l.post_in = ANY($1) AND l.user_in = ANY($2) AND l.type = ANY($3) ORDER BY l.id`, [postCols, members, went])) {
-        if (!admin && !ownPost(N(r.post_in)) && N(r.top_by) !== me.id) continue;
-        const row = cells.get(N(r.user_in)), key = 'p' + r.post_in, cell = row[key] && row[key] !== 1 ? row[key] : {};
-        const v0 = String(r.value || '').trim(), many = answersOf.unpack(v0), sg = !many && v0.includes('\n') ? agreements.parse(v0) : null, v = many ? answersOf.plain(v0) : sg && sg.drawn ? sg.name : v0;      // (several answers kept together read as their parts; a signature as its name)      // a drawn signature (apps/7660434.js) is its name here: the drawing is shown in Agreements
-        if (v) cell.t = v.slice(0, 500);                                                 // a written answer: the latest one stands
-        if (N(r.type) === T.choose && r.post_out && N(r.post_out) !== post) { (cell.c = cell.c || []).includes(N(r.post_out)) || cell.c.push(N(r.post_out)); optionIds.add(N(r.post_out)); }
-        row[key] = cell.t || cell.c ? cell : 1;
-      }
-      // an answer written as a post of the member's own, linked to the question
-      const answers = await q(`SELECT l.post_out, l.creator, b.id AS bid, left(b.body, 600) AS body FROM mench.links l JOIN mench.posts b ON b.id = l.post_in AND b.creator = l.creator
-          WHERE l.type = $1 AND l.post_out = ANY($2) AND l.creator = ANY($3) AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id`, [T.next, postCols, members]), shut = await limitedOf(answers.map(r => r.bid));
-      for (const r of answers) {
-        if (!admin && !ownPost(N(r.post_out))) continue;
-        const row = cells.get(N(r.creator)), key = 'p' + r.post_out, cell = row[key] && row[key] !== 1 ? row[key] : {};
-        cell.r = shut.has(String(r.bid)) ? '' : String(r.body || '').trim(); texts.push(cell.r); row[key] = cell;
-      }
-    }
-    if (!admin) {                                          // a post by someone else with nothing in it for this author is not a column of theirs
-      const bare = new Set(postCols.filter(id => !ownPost(id) && !members.some(m => cells.get(m)['p' + id] !== undefined)));
-      hidden.posts = bare.size; cols = cols.filter(c => !bare.has(c[1]));
-    }
-    const optionRows = optionIds.size ? await q(`SELECT x.id, x.hashtag, ${TITLE('x.body')} AS title FROM mench.posts x WHERE x.id = ANY($1)`, [[...optionIds]]) : [];
-    const names = await lookup([p.title, ...texts, ...optionRows.map(o => o.title), ...[...colPosts.values()].map(x => x.title)], [...groups, ...pins]);
-    const say = s => named(String(s || ''), names).trim(), options = new Map(optionRows.map(o => [N(o.id), say(o.title) || '#' + o.hashtag]));
-    for (const row of cells.values()) for (const key of Object.keys(row)) {
-      const cell = row[key]; if (cell === 1) continue;
-      if (cell.r !== undefined) { if (!cell.t) cell.t = say(cell.r).slice(0, 500); delete cell.r; }
-      if (cell.c) cell.c = cell.c.map(id => options.get(id)).filter(Boolean);
-      if (!cell.t && !(cell.c && cell.c.length) && !cell.s && !cell.u) row[key] = 1;
-    }
-
-    // 4. the answer: columns with their totals, rows, and the rule in words
-    const amount = v => { const x = parseFloat(String(v).replace(/[^0-9.-]+/g, '')); return Number.isFinite(x) ? x : 0; };
-    const columns = cols.map(([k, id]) => {
-      const key = k + id, filled = members.filter(m => cells.get(m)[key] !== undefined);
-      if (k === 'p') { const x = colPosts.get(id); return { key, kind: 'post', hashtag: x.hashtag, title: say(x.title) || '#' + x.hashtag, count: filled.length }; }
-      const u = colUsers.get(id), sum = sums.has(id);
-      return { key, kind: 'user', handle: u.handle, name: u.name || u.handle, cover: u.cover || '', count: filled.length, hidden: hiddenValue({ type: pub.INCLUDE, user_in: id }) || undefined,
-        sum: sum ? Math.round(filled.reduce((s, m) => { const c = cells.get(m)[key]; return s + (c === 1 ? 1 : amount(c.t || '')); }, 0) * 100) / 100 : undefined };
-    });
-    const tags = new Map((posts.length > 1 ? await q(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1)`, [posts]) : []).map(x => [N(x.id), x.hashtag]));
-    const pn = list => list.map(x => tags.get(x)).filter(Boolean).map(h => '#' + h), un = list => list.map(g => (names.un.get(g) || {}).handle).filter(Boolean).map(h => '@' + h);
-    const rule = [[allP, 'all', pn], [anyP, 'any', pn], [notAllP, 'notAll', pn], [notAnyP, 'notAny', pn], [allU, 'allU', un], [anyU, 'anyU', un], [notAllU, 'notAllU', un], [notAnyU, 'notAnyU', un]]
-      .filter(([list]) => list.length).map(([list, how, name]) => ({ how, names: name(list) }));
-    return { hashtag: p.hashtag, title: say(p.title) || '#' + p.hashtag, admin, mine: N(p.creator) === me.id, rule, pinned: un(pins), columns,
-      rows: members.map(m => { const u = people.get(m); return { id: m, handle: u.handle, name: u.name || u.handle, cover: u.cover || '', c: cells.get(m) }; }),
-      count: members.length, capped, hidden };
-  },
-  // One post, with the lists of its own menu (see below). `tab` is an entry's handle, as in ?links=Quotes.
-  async post(site, tag, me, tab, before, only) {
-    const mine = me ? me.id : 0, admin = !!me && isAdmin(me);
-    // A post's id in place of its hashtag (/7687579): it leads to the post's own address (Shervin, 15 December 2026,
-    // 11:46 am). A hashtag always holds a letter, so a number is never one. A post the reader may not open is not named:
-    // its hashtag could say what it is about, and ids are easy to count through.
-    if (/^\d{1,18}$/.test(String(tag))) {
-      const [byId] = await q(`SELECT p.hashtag, p.creator, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.posts p WHERE p.id = $1`, [tag, LIMITS]);
-      if (!byId) return null;
-      return byId.open || byId.granted || Number(byId.creator) === mine || admin ? { moved: byId.hashtag } : { locked: true, hashtag: String(tag) };
-    }
-    const [p] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag, LIMITS]);
-    if (!p) {                                                                       // a hashtag it had before; or the old address of an app, whose user was renamed
-      const now = await formerly('#', tag); if (now) return { moved: now };
-      const was = await formerly('@', tag), [app] = was ? await q(`SELECT u.handle FROM mench.users u JOIN mench.links l ON l.user_out = u.id AND l.user_in = $2 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL WHERE lower(u.handle) = lower($1) LIMIT 1`, [was, APPS_HOME, pub.INCLUDE]) : [];
-      return app ? { movedApp: app.handle } : null;
-    }
-    if (!p.open && !p.granted && Number(p.creator) !== mine && !admin) return { locked: true, hashtag: p.hashtag };
-    const quick = tab === COUNTS_ONLY;                                              // a glance: only the entries of its menu and their counts
-    const [card] = quick ? [null] : await present([p], { embeds: tab === INSIDE_LINES ? 'lines' : tab === INSIDE_ALL ? 'all' : 'page' });
-    if (tab === INSIDE_LINES || tab === INSIDE_ALL) return { card };      // the note alone, to be opened where it stands: what it leads on to as lines (?inside=lines), or open (?inside=all)
-    const nexts = quick ? [] : await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 ORDER BY ${ledgerOrder.LEADS('l')}`, [p.id, T.next, LIMITS]);
-    const prev = quick ? [] : await q(`SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, admin]);
-    const marks = (await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startUser]])).map(x => Number(x.user_in));
-    const [size] = quick ? [{ n: 0 }] : await q(REACH, [p.id, T.next]);
-    const open = nexts.filter(n => n.open || n.granted || Number(n.creator) === mine || admin), shown = await present(open);
-    // The post's own menu, as the ledger lays it out (@IdeationMenu): its entries, in its order, under their own names.
-    //   @Quoted "Replies"      the posts that link to this one (its author and administrators: the ledger asks a superpower for it)
-    //   @Quotes "References"   the posts this one links to, in the order its author gave them
-    //   @Mentions              the users it references, with what each reference says
-    //   @Views                 what people did on it (its author and administrators)
-    // An entry with nothing in it is not offered; the one that opens first is the ledger's to say (@IdeaLoadingOrder).
-    typeTree = await pub.types(q);
-    const every = Number(p.creator) === mine || admin, set = await legend(), PER = set.perPage, K = pub.KIND, HIDE = await hiddenTypes();
-    const shut = !p.open && !p.granted && Number(p.creator) !== mine;               // a limited post an administrator sees but may not read: what its links say is kept back
-    const kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id), listed = async id => (await under(id)).map(x => x.id);
-    const B_OPEN = OPEN.replace('p.id', 'b.id').replace('$L', '$3'), MAY = admin ? '$3::bigint[] IS NOT NULL' : `(${OPEN.replace('$L', '$3')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`;
-    // a reader does not meet the people they muted or blocked, nor the ones who blocked them (ids from the ledger, so safe to write into the query)
-    const away = [...await social.hidden(me)], QUIET = away.length ? ` AND p.creator <> ALL(ARRAY[${away.join(',')}]::bigint[])` : '';
-    // a link can name a third end, the post it was made in (a step checked off in a task, a step of a walk): it is read only
-    // by whoever can open that post too, so a private task's checks are not seen on the public posts it uses as steps
-    const CTX = every ? '' : ` AND (l.post_out IS NULL OR l.post_out = l.post_in OR EXISTS (SELECT 1 FROM mench.posts x WHERE x.id = l.post_out AND (${OPEN.replace('p.id', 'x.id').replace('$L', '$3')} OR x.creator = ${Number(mine)} OR ${GRANTED('x', mine)})))`;
-    const KNOWN = {
-      // `some`: the types of this entry that everyone who can open the post may read. The rest is its author's and administrators'.
-      [LEDGER.replies]: { shape: 'replies', some: social.PUBLIC_REPLIES, types: () => listed(LEDGER.replies), from: `mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.user_in IS NULL AND l.user_out IS NULL AND l.type = ANY($2) AND ${MAY}${QUIET}`, at: 'l.id' },
-      [LEDGER.references]: { open: true, shape: 'references', types: () => listed(LEDGER.references), from: `mench.links l JOIN mench.posts b ON b.id = l.post_out WHERE l.post_in = $1 AND l.user_in IS NULL AND l.user_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
-      [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.post_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
-      [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l JOIN mench.users u ON u.id = coalesce(l.user_in, l.creator) WHERE l.post_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL${CTX}`, at: 'l.id' } };
-    // Every entry is open to whoever can open the post, with the types the ledger hides (@HiddenTransaction) left out; its
-    // author and administrators read all of it.
-    // a copy of each entry for this request: the list itself is shared by every request, and two pages read at once must
-    // not write their own post, types or arguments onto the same entry (a page could then be given another's list)
-    const menu = (await under(LEDGER.postMenu)).filter(e => KNOWN[e.id]).map(e => ({ ...e }));
-    const counts = {};
-    for (const e of menu) {
-      const k = KNOWN[e.id];
-      e.types = await k.types();
-      e.hidden = e.types.filter(t => HIDE.has(t));
-      if (!every) e.types = e.types.filter(t => !HIDE.has(t) && !(t === T.next && e.id === LEDGER.references && marks.includes(T.startUser)));      // (the steps of a walk are met one at a time: inside.js)
-      e.args = [p.id, e.types, LIMITS]; counts[e.id] = await countOf(`SELECT count(*) AS n FROM ${k.from}`, e.args);
-    }
-    const tabs = menu.filter(e => counts[e.id] === null || counts[e.id] > 0).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
-      closed: every && e.types.length > 0 && e.hidden.length === e.types.length, partly: every && e.hidden.length > 0 && e.hidden.length < e.types.length }));
-    if (quick) return { tabs };
-    // an entry is asked for by the handle it has on the ledger today; the names older addresses used still lead to the entry they became
-    const OLD = { refs: LEDGER.references, by: LEDGER.replies, activity: K.views }, asked = String(tab || '').toLowerCase(), isAsked = t => t.key.toLowerCase() === asked || t.id === OLD[asked];
-    const paging = /^(o?\d{1,18})$/.test(before || '');
-    const order = (await under(LEDGER.postOrder)).map(x => x.id), first = order.map(id => tabs.find(t => t.id === id)).find(Boolean) || tabs[0] || null;
-    const now = tabs.find(isAsked) || first;
-    const list = { tab: now ? now.key : '', first: first ? first.key : '', shape: '', rows: [], posts: [], more: null, only: null, types: [] };
-    if (now) {
-      const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
-      list.shape = k.shape;
-      // Views open on Start when there are any: where a reader began says the most. "All" is still there to press.
-      const startFirst = k.shape === 'views' && !paging && only !== 'all' && e.types.includes(T.start) && (await q(`SELECT 1 FROM ${k.from} AND l.type = ${T.start} LIMIT 1`, e.args)).length > 0;
-      const pick = /^\d{1,18}$/.test(only || '') && e.types.includes(Number(only)) ? Number(only) : startFirst ? T.start : null;
-      list.only = pick;
-      const skip = k.byNum && /^o\d+$/.test(before || '') ? Number(String(before).slice(1)) : 0;
-      const cut = (pick ? ` AND l.type = ${pick}` : '') + (!k.byNum && /^\d+$/.test(before || '') ? ` AND l.id < ${before}` : '');
-      const ORDER = k.byNum ? `ORDER BY ${ledgerOrder.LEADS('l')} LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY l.id DESC LIMIT ${PER + 1}`;
-      const page = rows => { list.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1].link ?? rows[PER - 1].id)) : null; return rows.slice(0, PER); };
-      // a value on a link is the member's own (what they answered, a name they gave): read by its author and administrators only
-      const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, typeOf = r => viaOf(r.type) || { name: '' }, plain = v => shut || NOISE.test(v || '') || (!every && k.shape === 'views') ? '' : String(v || '').slice(0, 400);
-      if (k.shape === 'replies') {                           // the posts that answer this one, as the posts they are, newest first
-        list.posts = (await present(page(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, l.id AS link, l.type AS via FROM ${k.from}${cut} ${ORDER}`, e.args)), { embeds: counts[now.id] === 1 ? 'only' : 'else' })).map(c => ({ ...c, pinned: false, only: counts[now.id] === 1 || undefined }));
-      } else if (k.shape === 'references') {
-        // a post this reader may not open is named by its hashtag alone, as it is in the text: its words are kept back
-        const rows = await q(`SELECT l.id, l.type, ${TIME}, b.id AS post, b.hashtag, ${TITLE('b.body')} AS title, ${admin ? 'true' : `(${B_OPEN} OR b.creator = ${Number(mine)})`} AS may FROM ${k.from}${cut} ${ORDER}`, e.args);
-        const names = await lookup(rows.filter(r => r.may).map(r => r.title));
-        list.rows = page(rows).map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag, title: r.may ? named(r.title, names) : '', locked: !r.may || undefined, stored: '#' + r.post }));      // stored: how the ledger keeps the reference
-      } else if (k.shape === 'mentions') {
-        list.rows = page(await q(`SELECT l.id, l.type, l.value, ${TIME}, o.id AS uid, o.handle, o.name, o.cover FROM ${k.from}${cut} ${ORDER}`, e.args))
-          .map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', hidden: shut && !!r.value || undefined, value: plain(r.value), stored: '@' + r.uid }));
-      } else {
-        list.rows = page(await q(`SELECT l.id, l.type, l.value, ${TIME}, l.handle, l.name, l.cover, o.handle AS other, y.hashtag AS post
-          FROM (SELECT l.*, u.handle, u.name, u.cover FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.users o ON o.id = l.user_out LEFT JOIN mench.posts y ON y.id = l.post_out ORDER BY l.id DESC`, e.args))
-          .map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', other: r.other || '', hashtag: r.post || '', hidden: shut && !!r.value || undefined, value: plain(r.value) }));
-      }
-      if (!paging) list.types = (await counted(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args) || []).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
-    }
-    // The conversation above it, as X shows it: the note it answers, the one that answers, and so on up to where the
-    // conversation began, oldest first (conversation.js, as an AI that is replied to is told it: an idea of an answer stands
-    // under that answer). A note above this reader may not open is shown as closed, by its hashtag alone.
-    const over = await conversation.up(q, p.id, 40), near = over.slice(0, 12).map(r => r.id).reverse(), more = over.length > near.length;
-    const thread = near.length ? await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.posts p WHERE p.id = ANY($1::bigint[]) ORDER BY array_position($1::bigint[], p.id)`, [near, LIMITS]) : [];
-    const shownUp = await present(thread.filter(r => r.open || r.granted || Number(r.creator) === mine || admin), { embeds: 'else' }), byId = new Map(shownUp.map(c => [c.id, c]));
-    const above = thread.map(r => byId.get(Number(r.id)) || { id: Number(r.id), hashtag: r.hashtag, locked: true });
-    // its translations, and whether this reader can ask for one: only with an AI app of their own connected
-    const translations = await ai.translationsOf(p.id).catch(() => []), translators = p.open && me ? (await ai.mine(me).catch(() => [])).map(a => ({ handle: a.handle, name: a.name })) : [];
-    const tongues = translators.length ? [...(await pub.languages(q)).byId.values()].map(x => ({ handle: x.handle, name: x.name, code: x.code })).sort((a, b) => a.name.localeCompare(b.name)) : undefined;
-    // a pack (brief.js): what it bundles, as this reader may read it, so it can be copied in one press
-    const flow = await ai.flowOf(me, p.id).catch(() => null) || undefined;      // a workflow (ai.js): how many steps, and for its writer its latest runs
-    const agreementAt = await agreements.at(me, p).catch(() => null) || undefined;      // a post that asks for a signature: whether this reader signed, and for who manages it how many did (apps/7660434.js)
-    const driveAt = await drive.at(me, p).catch(() => null) || undefined;      // the shortcuts under a post: the sheet, the document and the presentation it has been opened as (apps/5990204.js)
-    const ranking = await ai.rankingFor(me, p.id).catch(() => null) || undefined;      // a ranking (rank.js): the things, each order given, and the average place of each, read from the ledger
-    const pk = await ai.brief.pack(me, p.hashtag).catch(() => null), pack = pk ? { mine: pk.mine, saved: pk.saved, items: pk.items.map(x => ({ hashtag: x.hashtag, title: x.title, name: x.name, by: x.by, own: x.own, copy: x.copy })) } : undefined;
-    // who follows this hashtag, and whether this reader does (Shervin, 8 December: follow a #topic as a person)
-    const [tf] = await q(`SELECT count(*) AS n, coalesce(bool_or(user_in = $3), false) AS mine FROM mench.links WHERE type = $1 AND post_out = $2 AND user_in IS NOT NULL AND user_out IS NULL AND post_in IS NULL`, [social.TYPE.follow, p.id, mine]);
-    return { ...card, follow: { count: Number(tf.n), on: !!tf.mine }, above, aboveMore: more || undefined, ais: Number(p.creator) === mine ? await ai.standingAt(me, p.id).catch(e => { console.error('[ai] what stands at a note was not read: ' + quiet(e)); return undefined; }) : undefined, translations, translators, tongues, pack, flow, ranking, drive: driveAt, agreement: agreementAt, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, readers: me && !p.open ? (await readers.of(p, me).catch(() => [])).filter(x => !x.stop).map(x => x.name) : undefined, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
-      input: marks.includes(T.single) ? 'single' : marks.includes(T.multi) ? 'multi' : marks.includes(T.text) ? 'text' : null,
-      start: marks.includes(T.startUser), tree: Number(size.n) };
   },
   // What its author typed, with names: the text to edit.
   async source(site, tag, me) {
@@ -2680,450 +1270,6 @@ const api = {
       WHERE l.type = $3 AND l.user_in = $1 AND l.user_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1')})${cut} ORDER BY l.id DESC LIMIT ${PER + 1}`, [me.id, LIMITS, T.save, isAdmin(me)]);
     return { shape: 'posts', posts: await present(rows.slice(0, PER), { embeds: 'else' }), rows: [], more: rows.length > PER ? String(rows[PER - 1].link) : null };
   },
-  // The feed (@feed): posts from across the ledger, one after another, in the two lists the ledger places under it.
-  //
-  // For You is ranked for the reader from what the ledger itself holds; no outside service and no AI is asked.
-  //   What may be shown: an open post that stands on its own, so not an answer to another post, and not a step inside
-  //   its author's own sequence (the post that starts the sequence stands for it).
-  //   Its score: how people responded (likes, saves and replies, and how many of those who saw it did so), how new it is
-  //   (it fades over days, never to nothing, so an old post people valued still shows), a little more for a photo, a
-  //   video or a sequence to walk. For a member: more for an author they follow, for an author the people they follow
-  //   follow or whose posts they acted on, and for a post the people they follow liked or saved; far less for a post
-  //   they have already seen, so the feed moves on as it is read; nothing from anyone they muted or blocked, or who
-  //   blocked them, and nothing of their own.
-  //   The order: best first, but an author who was just shown counts for less, so creators mix, and every sixth place
-  //   goes to a post few have seen yet, so anyone's post gets its chance. A little chance is in every score: opening
-  //   the feed again gives another order, while one reading (its seed) keeps its order from batch to batch.
-  // Following is the posts of the users the member follows, newest first, by the same rule of what may be shown.
-  //
-  // A post shown here is a card like any other on the site: when it comes on screen the page writes the member's View
-  // Post (see social.seen), the same chain a post's own page and a walk write, so a post's views add up wherever it was seen.
-  async timeline(site, me, arg) {
-    const { words, perPage: PER } = await legend(), N = Number;
-    const feedUser = words.feed, listed = feedUser ? (await under(feedUser.id)).map(x => x.id) : [];
-    const tabs = [['foryou', words.foryou], ['following', words.following], ['trending', words.trending]].filter(t => t[1])
-      .sort((a, b) => (listed.indexOf(a[1].id) + 1 || 99) - (listed.indexOf(b[1].id) + 1 || 99))
-      .map(([key, w]) => ({ key, handle: w.handle, name: w.name, cover: w.cover, about: w.about }));
-    const asked = String(arg('tab') || '').toLowerCase(), tab = (tabs.find(t => t.key === asked || t.handle.toLowerCase() === asked) || tabs[0] || { key: 'foryou' }).key;
-    const REPLIES = [T.reply, social.TYPE.notes, social.TYPE.privateReply];
-    // an open post that is not an answer, and not a step of its author's own sequence ($1 the limits, $2 the answer types)
-    const ALONE = `p.body IS NOT NULL AND ${OPEN.replace('$L', '$1')}
-      AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.post_in = p.id AND r.post_out IS NOT NULL AND r.type = ANY($2))
-      AND NOT EXISTS (SELECT 1 FROM mench.links n JOIN mench.posts o ON o.id = n.post_in WHERE n.post_out = p.id AND n.type = ${T.next} AND o.creator = p.creator AND o.id <> p.id)`;
-    const out = extra => ({ shape: 'posts', rows: [], tab, tabs, signed: !!me, ...extra });
-    const hiddenFrom = await social.hidden(me);
-    const follows = me ? (await q(`SELECT user_in FROM mench.links WHERE type = $1 AND user_out = $2 AND post_in IS NULL AND post_out IS NULL`, [social.TYPE.follow, me.id])).map(r => N(r.user_in)).filter(id => !hiddenFrom.has(id)) : [];
-
-    // the hashtags this member follows (Shervin, 8 December): a Follow link from the member at the post
-    const tags = me ? (await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out IS NOT NULL AND user_out IS NULL AND post_in IS NULL`, [social.TYPE.follow, me.id])).map(r => N(r.post_out)) : [];
-    const fewerType = social.TYPE.fewer || 0, mine0 = me ? me.id : 0;
-
-    if (tab === 'trending') {
-      const t = await trending(site, hiddenFrom);
-      const at = Math.max(0, Math.min(400, N(/^\d{1,3}$/.test(arg('before') || '') ? arg('before') : 0))), ids = t.ids.slice(at, at + PER);
-      const rows = ids.length ? await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($2) AND ${OPEN.replace('$L', '$1')}`, [LIMITS, ids]) : [];
-      const byId = new Map(rows.map(r => [N(r.id), r])), cards = await present(ids.map(id => byId.get(id)).filter(Boolean), { embeds: 'else' });
-      for (const c of cards) { const n = t.score.get(c.id); if (n) c.why = n.say; }
-      const mutedT = await mutedOf(mine0);
-      return out({ posts: cards.filter(c => !isMuted(c, mutedT)), tags: at ? undefined : t.tags.filter(x => !mutedT.includes('#' + x.hashtag.toLowerCase())), more: at + PER < t.ids.length ? String(at + PER) : null });
-    }
-    if (tab === 'following') {
-      if (!me) return out({ posts: [], more: null, signin: true });
-      if (!follows.length && !tags.length) return out({ posts: [], more: null, nobody: true });
-      const before = /^\d{1,18}$/.test(arg('before') || '') ? arg('before') : null;
-      // the posts of the people followed, and the posts that reference a hashtag followed (a reference on a line of its own
-      // is a Next link, "leads on to": every link from a post to the one followed counts)
-      // and the posts the people followed reposted, placed at the time they reposted them (Shervin, 8 December)
-      const rt = social.TYPE.repost || 0;
-      const rows = await q(`WITH c AS (SELECT p.id, p.id AS at, NULL::bigint AS by FROM mench.posts p WHERE p.creator = ANY($3)
-          UNION ALL SELECT r.post_in, r.post_in, NULL FROM mench.links r WHERE r.post_out = ANY($4) AND r.post_in IS NOT NULL AND r.post_in <> r.post_out
-          UNION ALL SELECT r.post_out, r.id, r.user_in FROM mench.links r WHERE r.type = $7 AND r.user_in = ANY($3) AND r.post_out IS NOT NULL AND r.user_out IS NULL AND r.post_in IS NULL),
-        d AS (SELECT DISTINCT ON (id) id, at, by FROM c WHERE ($6::bigint IS NULL OR at < $6) ORDER BY id, at DESC)
-        SELECT ${CARD}, d.at AS feed_at, d.by AS reposted_by FROM mench.posts p JOIN d ON d.id = p.id WHERE ${ALONE} AND NOT (p.creator = ANY($5)) ORDER BY d.at DESC LIMIT ${PER + 1}`,
-        [LIMITS, REPLIES, follows, tags, [...hiddenFrom], before, rt]);
-      const cards = await present(rows.slice(0, PER), { embeds: 'else' }), followed = new Set(follows);
-      const via = await tagsReferenced(cards.filter(c => !followed.has(c.author.id)).map(c => c.id), tags);
-      const byIds = [...new Set(rows.map(r => r.reposted_by).filter(Boolean).map(Number))], who = new Map(byIds.length ? (await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1)`, [byIds])).map(u => [Number(u.id), u.handle]) : []);
-      rows.slice(0, PER).forEach((r, i) => { const c = cards[i]; if (!c) return; if (r.reposted_by) c.why = Sx('SayReposted3o4y', "@{} reposted", (who.get(Number(r.reposted_by)) || '')); else if (via.has(c.id)) c.why = Sx('SayReferencesWhichYouFollow9tyk', "References #{}, which you follow", via.get(c.id)); });
-      const mutedF = await mutedOf(mine0);
-      return out({ posts: cards.filter(c => !isMuted(c, mutedF)), more: rows.length > PER ? String(rows[PER - 1].feed_at) : null });
-    }
-
-    // every post that may be shown, with what its score is made of. Reading them all takes a moment, so it is done
-    // apart from any reader: the first one waits for it, after that the list is read again in the background when it
-    // is two minutes old, and readers are given the one there is meanwhile.
-    const readPool = async () => ({ at: Date.now(), rows: (await q(`SELECT p.id, p.creator, p.stats, length(p.body) AS len,
-        extract(epoch FROM (SELECT c.time FROM mench.chains c WHERE c.id = p.id)) AS at,
-        EXISTS (SELECT 1 FROM mench.links m JOIN mench.users f ON f.id = m.user_in WHERE m.post_in = p.id AND m.type = ${T.mention} AND m.user_out IS NULL AND m.post_out IS NULL AND f.cover ~ '^https://') AS media,
-        EXISTS (SELECT 1 FROM mench.links m WHERE m.post_in = p.id AND m.type = ${T.mention} AND m.user_in = ${T.startUser} AND m.user_out IS NULL AND m.post_out IS NULL) AS starts
-      FROM mench.posts p WHERE ${ALONE} ORDER BY p.id DESC LIMIT 30000`, [LIMITS, REPLIES])).map(r => {
-        const s = r.stats || {}, n = k => N(s[k] || 0), acts = 3 * n(T.agree) + 4 * n(T.save) + 2 * n(T.reply), views = n(T.seen) + n(T.start) + n(T.cont);
-        // how much, and how often among those who saw it (steadied, so one like on one view does not win)
-        let worth = Math.log1p(acts) + Math.log1p(views) / 5 + 2 * (acts + 1) / (views + 20);
-        if (r.media) worth *= 1.2; if (r.starts) worth *= 1.15; if (N(r.len) < 40 && !r.media) worth *= 0.7;
-        return { id: N(r.id), by: N(r.creator), at: N(r.at), views, worth };
-      }) });
-    if (!feedPool.rows) feedPool = await (feedPool.reading || (feedPool.reading = readPool()));
-    else if (Date.now() - feedPool.at > 120000 && !feedPool.reading) { feedPool.reading = readPool().then(p => { feedPool = p; }).catch(e => { feedPool.reading = null; console.error('[feed] ' + e.message); }); }
-    const seed = /^\d{1,9}$/.test(arg('seed') || '') ? N(arg('seed')) : 1 + Math.floor(Math.random() * 999999998);
-    const key = (me ? me.id : 0) + ':' + seed, at = Math.max(0, Math.min(2000, N(/^\d{1,5}$/.test(arg('before') || '') ? arg('before') : 0)));
-    let order = (feedOrders.get(key) || {}).ids;
-    if (!order || (!at && !arg('keep'))) {      // a reading asked for again (keep=) is given as it was
-      // chance, the same for one post through one reading: a number from 0 to 1 out of the seed and the post
-      const lot = id => { let h = (seed ^ Math.imul(id | 0, 2654435761)) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-      const followed = new Set(follows), near = new Map(), liked = new Map(), proof = new Map(), seen = new Set(), fewer = new Set(), fewerBy = new Map(), tagged = new Set();
-      if (me) {
-        const [a, b, c, d, e, g] = await Promise.all([
-          // the authors the people I follow follow
-          follows.length ? q(`SELECT f2.user_in AS id, count(*) AS n FROM mench.links f2 WHERE f2.type = $1 AND f2.user_out = ANY($2) AND f2.post_in IS NULL AND f2.post_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 500`, [social.TYPE.follow, follows.slice(0, 2000)]) : [],
-          // the authors whose posts I liked, saved or walked
-          q(`SELECT p.creator AS id, count(*) AS n FROM (SELECT coalesce(post_in, post_out) AS post FROM mench.links WHERE user_in = $1 AND user_out IS NULL AND type = ANY($2) ORDER BY id DESC LIMIT 2000) l JOIN mench.posts p ON p.id = l.post GROUP BY 1 ORDER BY 2 DESC LIMIT 500`, [me.id, [T.agree, T.save, T.start, T.cont]]),
-          // the posts the people I follow liked or saved
-          follows.length ? q(`SELECT coalesce(post_out, post_in) AS post, count(DISTINCT user_in) AS n FROM mench.links WHERE type = ANY($1) AND user_in = ANY($2) AND user_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 3000`, [[T.agree, T.save, social.TYPE.repost || 0], follows.slice(0, 2000)]) : [],
-          // what I have seen, liked or saved already
-          q(`SELECT DISTINCT coalesce(post_in, post_out) AS post FROM (SELECT post_in, post_out FROM mench.links WHERE user_in = $1 AND user_out IS NULL AND type = ANY($2) ORDER BY id DESC LIMIT 6000) l`, [me.id, [T.seen, T.start, T.cont, T.agree, T.save]]),
-          // what I asked to see fewer of: those posts go, and their authors count for less
-          fewerType ? q(`SELECT l.post_out AS post, p.creator FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_in IS NULL ORDER BY l.id DESC LIMIT 2000`, [fewerType, me.id]) : [],
-          // the posts that reference a hashtag I follow
-          tags.length ? q(`SELECT DISTINCT post_in AS post FROM mench.links WHERE post_out = ANY($1) AND post_in IS NOT NULL AND post_in <> post_out LIMIT 5000`, [tags]) : []]);
-        for (const r of a) near.set(N(r.id), Math.min(N(r.n), 10) * 0.6);
-        for (const r of b) { near.set(N(r.id), (near.get(N(r.id)) || 0) + Math.min(N(r.n), 10) * 0.4); liked.set(N(r.id), N(r.n)); }
-        for (const r of e) { fewer.add(N(r.post)); fewerBy.set(N(r.creator), (fewerBy.get(N(r.creator)) || 0) + 1); }
-        for (const r of g) tagged.add(N(r.post));
-        for (const r of c) proof.set(N(r.post), N(r.n));
-        for (const r of d) seen.add(N(r.post));
-      }
-      const now = Date.now() / 1000, scored = [], fresh = [];
-      for (const x of feedPool.rows) {
-        if (hiddenFrom.has(x.by) || (me && x.by === me.id) || fewer.has(x.id)) continue;
-        const age = Math.max(0, now - x.at) / 3600, newness = Math.pow(1 + age / 48, -1.1);
-        let s = (0.4 + x.worth) * (0.15 + 0.85 * newness);
-        if (followed.has(x.by)) s *= 2.2;
-        if (tagged.has(x.id)) s *= 1.8;
-        if (fewerBy.has(x.by)) s *= Math.max(0.15, Math.pow(0.45, fewerBy.get(x.by)));
-        s *= 1 + Math.min(near.get(x.by) || 0, 10) / 10 * 0.8;
-        s *= 1 + Math.min(proof.get(x.id) || 0, 5) * 0.25;
-        const old = seen.has(x.id);
-        if (old) s *= 0.12;
-        s *= 0.8 + 0.4 * lot(x.id);
-        // why it is here, the strongest reason first (Shervin, 8 December: each post in For You says why)
-        const why = followed.has(x.by) ? 'follow' : tagged.has(x.id) ? 'tag' : proof.get(x.id) ? 'proof' : (liked.get(x.by) || 0) >= 2 ? 'liked' : near.has(x.by) ? 'near' : x.worth > 2.2 ? 'popular' : age < 48 ? 'new' : 'popular';
-        scored.push({ id: x.id, by: x.by, s, why });
-        if (!old && x.views < 5) fresh.push({ id: x.id, by: x.by, s: (0.2 + newness) * (0.5 + lot(x.id + 7)), why: 'fresh' });
-      }
-      scored.sort((p1, p2) => p2.s - p1.s || p2.id - p1.id); fresh.sort((p1, p2) => p2.s - p1.s || p2.id - p1.id);
-      // best first among the best 800, an author just shown counting for less; every sixth place to one few have seen
-      const best = scored.slice(0, 800), used = new Set(), lately = [];
-      order = [];
-      const whys = new Map(), give = x => { order.push(x.id); whys.set(x.id, x.why); used.add(x.id); lately.push(x.by); if (lately.length > 8) lately.shift(); };
-      let f = 0;
-      while (order.length < 400 && best.length) {
-        if (order.length % 6 === 5) { while (f < fresh.length && (used.has(fresh[f].id) || lately.includes(fresh[f].by))) f++; if (f < fresh.length) { give(fresh[f++]); continue; } }
-        let pick = -1, top = -1;
-        for (let i = 0; i < best.length && i < 120; i++) { const x = best[i]; if (used.has(x.id)) continue; const v = x.s * Math.pow(0.55, lately.filter(b => b === x.by).length) * (lately[lately.length - 1] === x.by ? 0.3 : 1); if (v > top) { top = v; pick = i; } }
-        if (pick < 0) break;
-        give(best.splice(pick, 1)[0]);
-        while (best.length && used.has(best[0].id)) best.shift();
-      }
-      if (feedOrders.size > 400) feedOrders.delete(feedOrders.keys().next().value);
-      feedOrders.set(key, { at: Date.now(), ids: order, whys });
-    }
-    const whys = (feedOrders.get(key) || {}).whys || new Map();
-    const ids = order.slice(at, at + PER);
-    const rows = ids.length ? await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($2) AND ${OPEN.replace('$L', '$1')}`, [LIMITS, ids]) : [];
-    const byId = new Map(rows.map(r => [N(r.id), r])), cards = await present(ids.map(id => byId.get(id)).filter(Boolean), { embeds: 'else' });
-    await whyOf(cards, whys, { me, site, follows, tags });
-    if (me && fewerType) for (const c of cards) c.fewer = true;      // each carries Show fewer like this
-    const mutedY = await mutedOf(mine0);
-    return out({ posts: cards.filter(c => !isMuted(c, mutedY)), more: at + PER < order.length ? String(at + PER) : null, seed, fewer: !!me && !!fewerType });
-  },
-  // The ledger in numbers, laid out as the ledger lays it out: @stats lists its parts (the nodes, the links, the voided),
-  // each part lists what it holds, and every name, cover and description shown is that user's own. Recounted only when
-  // the pulse has moved.
-  async stats() {
-    const [last] = await q(`SELECT id, time FROM mench.chains ORDER BY id DESC LIMIT 1`);
-    const key = last.id;
-    if (statsMemo.data && statsMemo.key === key && Date.now() - statsMemo.at < 600000) return statsMemo.data;
-    // counting every chain takes a second, and nearly every reader finds that one was written since: the last count is given at
-    // once while a new one is made, which the page asks for by itself a moment later (it asks again every few seconds)
-    const last$ = statsMemo.data && Date.now() - statsMemo.at < 600000 ? statsMemo.data : null;
-    if (!statsMemo.busy) statsMemo.busy = (async () => {
-      typeTree = await pub.types(q);
-      const [n] = await q(`SELECT (SELECT count(*) FROM mench.chains) AS chains, (SELECT count(*) FROM mench.chains WHERE voids IS NOT NULL) AS voided,
-        (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM mench.posts) AS posts, (SELECT count(*) FROM mench.links) AS links`);
-      // Everything is counted in chains, the ledger's own unit, so the parts add up to the total: the chains that write a user
-      // or a post (each version of it), the chains that write a link (live or voided since), and the chains that void.
-      const by = new Map((await q(`SELECT type, count(*) AS n FROM mench.chains GROUP BY type`)).map(r => [Number(r.type), Number(r.n)]));
-      const userChains = by.get(LEDGER.users) || 0, postChains = by.get(LEDGER.posts) || 0, voidChains = by.get(pub.VOID) || 0;
-      const allChains = [...by.values()].reduce((sum, c) => sum + c, 0);      // the same reading, so the three parts make the whole
-      for (const id of [LEDGER.users, LEDGER.posts, pub.VOID]) by.delete(id);      // those three are counted as their own parts, never as a link type
-      const kinds = typeTree.kinds.map(k => ({ key: k.key, id: k.id, handle: k.handle, name: k.name, cover: k.cover, about: k.about, count: k.types.reduce((sum, t) => sum + (by.get(t.id) || 0), 0),
-        types: k.types.map(t => ({ id: t.id, handle: t.handle, name: t.name, group: t.group, mark: t.prefix === null ? '' : t.prefix + t.sign, icon: t.icon, about: t.about, count: by.get(t.id) || 0 })) }));
-      const heads = new Map((await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE id = ANY($1)`, [[LEDGER.stats, LEDGER.chains, LEDGER.forms, LEDGER.groups]])).map(u => [Number(u.id), asWord(u)]));
-      const ids = async id => (await under(id)).map(x => x.id);
-      // under posts: its forms, each with the posts that mention it. Under users: its groups, each with the users placed under it,
-      // or under any of its members where the ledger says to count a group that way.
-      const forms = await under(LEDGER.forms), groups = await under(LEDGER.groups), through = new Set(await ids(LEDGER.byMembers));
-      const mentionOf = await ids(LEDGER.mentionOf), placedBy = await ids(LEDGER.placedBy);
-      const formCount = new Map((await q(`SELECT user_in, count(*) AS n FROM mench.links WHERE type = ANY($1) AND user_in = ANY($2) AND post_in IS NOT NULL GROUP BY 1`, [mentionOf, forms.map(f => f.id)])).map(r => [Number(r.user_in), Number(r.n)]));
-      const groupRows = [];
-      for (const g of groups) {
-        const targets = through.has(g.id) ? await ids(g.id) : [g.id];
-        const [c] = targets.length ? await q(`SELECT count(*) AS n FROM mench.links WHERE type = ANY($1) AND user_in = ANY($2) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [placedBy, targets]) : [{ n: 0 }];
-        groupRows.push({ ...g, value: undefined, count: Number(c.n) });
-      }
-      const sections = [];
-      for (const part of await under(LEDGER.stats)) {
-        const sec = { id: part.id, handle: part.handle, name: part.name, cover: part.cover, about: part.about };
-        if (part.id === LEDGER.nodes) {
-          sec.is = 'nodes';
-          sec.items = (await under(part.id)).filter(x => x.id === LEDGER.users || x.id === LEDGER.posts).map(x => x.id === LEDGER.users
-            ? { id: x.id, handle: x.handle, name: x.name, cover: x.cover, about: x.about, is: 'users', count: userChains, live: Number(n.users), list: heads.get(LEDGER.groups) || null, rows: groupRows }
-            : { id: x.id, handle: x.handle, name: x.name, cover: x.cover, about: x.about, is: 'posts', count: postChains, live: Number(n.posts), list: heads.get(LEDGER.forms) || null, rows: forms.map(f => ({ ...f, value: undefined, count: formCount.get(f.id) || 0 })) });
-          sec.count = sec.items.reduce((sum, x) => sum + x.count, 0);
-        } else if (part.id === LEDGER.links) {
-          sec.is = 'links';
-          sec.kinds = (await under(part.id)).map(x => x.id).filter(id => kinds.some(k => k.id === id));
-          // every other chain writes a link. Counted from the same reading as the kinds, so the parts add up to it exactly even
-          // while chains are being written (read apart, a link written in between came out as one of no kind)
-          sec.count = [...by.values()].reduce((sum, c) => sum + c, 0);
-          sec.live = Number(n.links);
-          // Every link type is to sit under one of the four kinds (Shervin, 10 December): a link chain of a type no kind lists
-          // is named here, type by type, so the one to place is plain to see, and the server log says it too
-          const listed = new Set(kinds.flatMap(k => k.types.map(t => t.id))), loose = [...by].filter(([id, c]) => c > 0 && !listed.has(id));
-          if (loose.length) {
-            sec.other = loose.reduce((sum, x) => sum + x[1], 0);
-            const who = new Map((loose.length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1)`, [loose.map(x => x[0])]) : []).map(u => [Number(u.id), u]));
-            sec.unlisted = loose.sort((a, b) => b[1] - a[1]).map(([id, c]) => { const u = who.get(id); return { id, handle: u ? u.handle : '', name: u ? u.name || u.handle : '', cover: u ? u.cover : '', count: c }; });
-            const said = sec.unlisted.map(t => (t.handle ? '@' + t.handle : 'type ' + t.id) + ' ' + t.count).join(', ');
-            if (said !== statsLoose) { statsLoose = said; console.warn('[stats] link chains of a type no kind lists: ' + said); }
-          }
-        } else if (part.id === LEDGER.voided) { sec.is = 'voided'; sec.count = voidChains; }
-        else sec.is = '';                                        // a part this code does not know how to count is still named
-        sections.push(sec);
-      }
-      const { statsEvery } = await legend();
-      statsMemo = { key, at: Date.now(), busy: null,
-        data: { app: heads.get(LEDGER.stats) || null, total: heads.get(LEDGER.chains) || null, every: statsEvery, sections,
-          chains: allChains, voided: Number(n.voided), users: Number(n.users), posts: Number(n.posts), links: Number(n.links), last: { id: String(last.id), time: last.time }, kinds } };
-      return statsMemo.data;
-    })().catch(e => { statsMemo.busy = null; throw e; });
-    if (last$) { statsMemo.busy.catch(e => console.error('[stats] not counted again: ' + quiet(e))); return last$; }
-    return statsMemo.busy;
-  },
-  // A profile, laid out by the ledger's own user menu (@SourceMenu): its entries, in its order, under their own names.
-  // What each entry lists is what the earlier platform listed under it:
-  //   @posts       the posts this user wrote                      @users       the users this user created
-  //   @Ideas       the links between posts this user made         @Followings  the users this one is under
-  //   @Mentions    the posts that reference this user             @Followers   the users under this one
-  //   @Views       what this user did on posts, and what          @Follows     the links this user made between
-  //                was sent to or by them                                      two other users
-  // An entry with nothing in it is not offered. Visitors see the posts and the mentions that are open to everyone; the
-  // member themselves, and the members in ADMINS, see every entry. The entry that opens first is the ledger's to say
-  // (@SourceLoadingOrder), then the first that holds something. `tab` is an entry's handle.
-  async user(site, handle, me, tab, before, only) {
-    // A user's id in place of its handle (/@43017): it leads to the user's own address (Shervin, 15 December 2026,
-    // 11:46 am). A handle always holds a letter, so a number is never one.
-    // The id of a user since merged into another leads to that one, as the handles it had do (merge.js; seen on
-    // 16 December 2026, when /@5708891 answered "Not found" a minute after its user was merged into @MuseEmber11).
-    if (/^\d{1,18}$/.test(String(handle))) {
-      let [byId] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [handle]);
-      if (!byId) { const into = (await merging.mergedInto([Number(handle)]).catch(() => new Map())).get(Number(handle)); if (into) [byId] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [into]); }
-      return byId ? { moved: byId.handle } : null;
-    }
-    const [u] = await q(`SELECT id, handle, name, cover, bio, creator FROM mench.users WHERE lower(handle) = lower($1)`, [handle]);
-    if (!u) { const now = await formerly('@', handle); return now ? { moved: now } : null; }      // a handle it had before: the page goes on to the one it has now
-    if (/^(https?:\/)?\//.test(u.cover || '') && await fileShut(u.id, me)) return null;      // a photo or a video of a note this reader may not open
-    typeTree = await pub.types(q);
-    const own = !!me && me.id === Number(u.id), admin = !!me && isAdmin(me), every = own || admin, mine = me ? me.id : 0;
-    const set = await legend(), PER = set.perPage, K = pub.KIND, kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id), HIDE = await hiddenTypes();
-    const listed = async id => (await under(id)).map(x => x.id).filter(t => t !== social.TYPE.seenUser && t !== social.TYPE.listedUser);      // an impression is not a place under a user: View User and List User links stay out of who is above and under
-    const IS_OPEN = OPEN.replace('$L', '$3'), SEEN = admin ? '$3::bigint[] IS NOT NULL' : `(${IS_OPEN} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`, ALL = '$2::bigint[] IS NOT NULL AND $3::bigint[] IS NOT NULL';
-    const FILES = a => every ? 'TRUE' : FILE_SEEN(a, mine);      // a list leaves out the files its reader may not see
-    // a link is read only where the reader can open the posts on its ends: a post with a limit keeps its links to itself
-    const MAY_POST = col => every ? 'TRUE' : `(${col} IS NULL OR EXISTS (SELECT 1 FROM mench.posts p WHERE p.id = ${col} AND ${SEEN}))`;
-    // what the code knows how to list: who may see it, what it is made of ($1 the user, $2 the entry's types, $3 the types that limit a post), and its order
-    const KNOWN = {
-      [LEDGER.posts]: { open: true, shape: 'posts', from: `mench.posts p WHERE p.creator = $1 AND $2::bigint[] IS NOT NULL AND ${SEEN}`, at: 'p.id' },
-      [K.ideas]: { shape: 'ideas', types: () => kindTypes('ideas'), from: `mench.links l WHERE l.creator = $1 AND l.type = ANY($2) AND l.post_in IS NOT NULL AND l.post_out IS NOT NULL AND $3::bigint[] IS NOT NULL AND ${MAY_POST('l.post_in')} AND ${MAY_POST('l.post_out')}`, at: 'l.id' },
-      [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.type = ANY($2) AND l.user_out IS NULL AND ${every ? '$3::bigint[] IS NOT NULL' : SEEN}`, at: 'l.id' },
-      [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l WHERE (l.creator = $1 OR l.user_in = $1 OR l.user_out = $1) AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${MAY_POST('l.post_in')} AND ${MAY_POST('l.post_out')}`, at: 'l.id' },
-      [LEDGER.users]: { shape: 'users', from: `mench.users x WHERE x.creator = $1 AND x.id <> $1 AND ${ALL} AND ${FILES('x')}`, at: 'x.id' },
-      [LEDGER.followings]: { shape: 'up', some: [social.TYPE.follow], types: () => listed(LEDGER.followings), from: `mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.user_out = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
-      [LEDGER.followers]: { shape: 'down', some: [social.TYPE.follow], types: () => listed(LEDGER.followers), from: `mench.links l JOIN mench.users o ON o.id = l.user_out WHERE l.user_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, byNum: true },
-      [K.follows]: { shape: 'between', types: () => kindTypes('follows'), from: `mench.links l JOIN mench.users o ON o.id = l.user_out JOIN mench.users i ON i.id = l.user_in WHERE l.creator = $1 AND l.type = ANY($2) AND l.user_in <> $1 AND l.user_out <> $1 AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, at: 'l.id' } };
-    // Every entry is open to everyone, with the types the ledger hides (@HiddenTransaction) left out: the member and
-    // administrators read those too. A value on a link stays the member's and administrators', since it may be personal.
-    // (the users a list is made of are joined before a page is cut from it, so a link whose user is gone neither shortens a page nor ends the list early)
-    // `some`: the types of an entry that everyone may see (who follows whom). The rest of it, and every value, is the member's and administrators'.
-    // a copy of each entry for this request (Shervin, 8 December: his own posts vanished from his profile now and then). The
-    // list is shared by every request; written onto directly, a profile read at the same moment as another (crawlers read
-    // them all day) could have its entries' user and types replaced by the other's, and be given that user's empty list.
-    const menu = (await under(LEDGER.userMenu)).filter(e => KNOWN[e.id]).map(e => ({ ...e }));
-    for (const e of menu) { const k = KNOWN[e.id]; e.types = k.types ? await k.types() : []; e.hidden = e.types.filter(t => HIDE.has(t)); if (!every) e.types = e.types.filter(t => !HIDE.has(t)); e.args = [u.id, e.types, LIMITS]; }
-    const paging = /^(o?\d{1,18})$/.test(before || '');
-    // how many each entry holds, remembered for a minute (and dropped when the ledger changes)
-    const memoKey = u.id + (admin ? 'a' : own ? 'o' : 'v' + (mine || ''));      // (each reader's own: how many there are that this one may open)
-    let counts = (profileCounts.get(memoKey) || {}).counts;
-    if (!counts || Date.now() - profileCounts.get(memoKey).at > 60000) {
-      counts = {};
-      // four at a time: a profile is counted in the time of its slowest few entries, not of all of them one after another
-      const todo = menu.slice(), counting = async () => { for (let e; (e = todo.shift());) counts[e.id] = await countOf(`SELECT count(*) AS n FROM ${KNOWN[e.id].from}`, e.args); };      // (null: not known, and the entry stands without a number)
-      await Promise.all([counting(), counting(), counting(), counting()]);
-      if (profileCounts.size > 500) profileCounts.clear();
-      profileCounts.set(memoKey, { at: Date.now(), counts });
-    }
-    // An entry with nothing in it is not offered. The ledger names the ones to offer all the same (@ShowEvenifEmpty); here that
-    // holds for an administrator, who can add to them.
-    const evenEmpty = admin ? (await under(LEDGER.evenEmpty)).map(x => x.id) : [];
-    const some = n => n === null || n > 0;
-    const tabs = menu.filter(e => some(counts[e.id]) || evenEmpty.includes(e.id)).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
-      closed: every && e.types.length > 0 && e.hidden.length === e.types.length, partly: every && e.hidden.length > 0 && e.hidden.length < e.types.length }));      // closed: all of it is hidden from others; partly: others see all but the hidden types
-    if (tab === COUNTS_ONLY) return { tabs };                                       // a glance: the entries and how many each holds, nothing more
-    // old addresses still lead somewhere: ?tab=following, ?tab=activity and the rest name the entry they became
-    const OLD = { first: LEDGER.posts, all: LEDGER.posts, mentions: K.mentions, activity: K.views, following: LEDGER.followings, followers: LEDGER.followers };
-    const asked = String(tab || '').toLowerCase(), isAsked = t => t.key.toLowerCase() === asked || t.id === OLD[asked];
-    const order = (await under(LEDGER.userOrder)).map(x => x.id);
-    const first = order.map(id => tabs.find(t => t.id === id && some(t.count))).find(Boolean) || tabs.find(t => some(t.count)) || tabs[0] || null;
-    const now = tabs.find(isAsked) || (paging ? menu.map(e => ({ key: e.handle, id: e.id })).find(isAsked) : null) || first;
-    const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, admin, tab: now ? now.key : '', first: first ? first.key : '', tabs, shape: '', posts: [], rows: [], more: null, only: null };
-    if (!paging) {                                                                    // what the page shows beside the list, asked all at once
-      const [contact, files, aiState, around, website, lv, isPms, people] = await Promise.all([
-        own ? ownContact(Number(u.id)) : null,                                        // opened for the member themselves, never for anyone else
-        filesAmong([Number(u.id)]),                                                   // a user that stands for a photo or a video shows it
-        ai.stateOf(me, u.id),                                                         // an AI app: whether this member is connected to it. Never the key
-        social.around(me, u.id),
-        websiteOf(Number(u.id)).catch(() => ''),                                      // a website it has proven is its own
-        mine ? linkValues.any(me, u).catch(() => false) : false,                      // Mass Edit Links: this member may change the user and a post that references it
-        mine ? pms.isPms(Number(u.id)).catch(() => false) : false,                    // a PMS: its page lists the member's connections to it, asked only there
-        realPeople([u.id]).catch(() => null)]);                                       // a person: their points are asked for once the page is drawn
-      if (own) out.contact = contact;
-      out.made = !!mine && Number(u.creator) === mine && !own;                        // the reader wrote this user (a photo they sent): they are offered to remove it
-      if (mine) out.runs = (await teamsApp.runsTeam(me, u).catch(() => false)) || undefined;      // a team or a site they run: they are offered to edit it too, as the server lets them (manage.js, `owns`; 22 December 2026)
-      out.file = files.get(Number(u.id)) || null;
-      if (aiState) out.ai = aiState;
-      out.social = around;
-      if (people && people.human.has(Number(u.id))) out.person = true;
-      out.website = website || undefined;
-      if (mine) out.linkValues = lv || undefined;
-      if (isPms) out.pms = true;
-    }
-    if (!paging && mine && (admin || own || Number(u.creator) === mine)) { const n = counts[LEDGER.followers] || 0; if (n > 1 && n <= ORDER_MOST) out.sortable = n; }      // who follows it can be put in order by hand                         // how many follow and are followed, and what this reader has pressed
-    if (!now) return out;
-    const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
-    out.shape = k.shape;
-    // an administrator can add to the users above and under this one: which side this list is, and the types a link there may have
-    if (admin && !paging && (k.shape === 'up' || k.shape === 'down')) out.adds = { side: k.shape === 'up' ? 'above' : 'under', of: Number(u.id), types: e.types.map(id => ({ id, ...(viaOf(id) || { name: '' }) })).filter(t => t.name) };
-    // the totals by type (the chips above the list): asked now, beside the page of the list, and read at the end
-    const typesAsk = !paging && e.types.length ? counted(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args).catch(err => err) : null;
-    const startFirst = k.shape === 'views' && !paging && only !== 'all' && e.types.includes(T.start) && (await q(`SELECT 1 FROM ${k.from} AND l.type = ${T.start} LIMIT 1`, e.args)).length > 0;      // views open on Start when there are any
-    const pick = /^\d{1,18}$/.test(only || '') && e.types.includes(Number(only)) ? Number(only) : startFirst ? T.start : null;
-    out.only = pick;
-    // a page of a list: by id, newest first, going on from the last one shown; a list the ledger keeps in its own order goes on by position
-    const skip = k.byNum && /^o\d+$/.test(before || '') ? Number(String(before).slice(1)) : 0;
-    const cut = (pick ? ` AND l.type = ${pick}` : '') + (!k.byNum && /^\d+$/.test(before || '') ? ` AND ${k.at} < ${before}` : '');
-    const ORDER = k.byNum ? `ORDER BY ${ledgerOrder.UNDER('l')} LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY ${k.at} DESC LIMIT ${PER + 1}`;      // sorted by hand (1, 2, 3 ...), else the newest first
-    const page = (rows, id) => { out.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1][id])) : null; return rows.slice(0, PER); };
-    await privateFields();
-    const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, shown = r => hiddenValue(r) || NOISE.test(r.value || '') ? '' : (answersOf.unpack(r.value) ? answersOf.plain(r.value) : String(r.value || '')).slice(0, 400);
-    const opens = await valueOpener(me), plainOf = r => NOISE.test(r.value || '') ? '' : (answersOf.unpack(r.value) ? answersOf.plain(r.value) : String(r.value || '')).slice(0, 400);
-    // a private value this reader may read is shown, marked private; one they may not is said to be there, and kept back
-    const valueOf = r => { const priv = !!r.value && hiddenValue(r), may = priv && opens(r);
-      return may ? { value: plainOf(r), private: true } : { hidden: every && priv || undefined, value: every ? shown(r) : '' }; };
-    const typeOf = r => viaOf(r.type) || { name: '' };
-    if (k.shape === 'posts') {
-      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM ${k.from}${cut} ${ORDER}`, e.args), 'id'), { embeds: 'else' });
-    } else if (k.shape === 'mentions') {
-      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, ${GRANTED('p', mine)} AS granted, l.id AS link, l.type AS via, l.value AS said FROM ${k.from}${cut} ${ORDER}`, e.args), 'link'), { embeds: 'else' });
-      // a post this reader may not open is listed, since the link is theirs, but its words are kept back
-      if (!admin) out.posts = out.posts.map(c => c.limited && !c.granted && c.author.id !== mine ? { ...c, title: '', text: '', known: [], files: [], locked: true, said: undefined, hidden: undefined } : c);
-      out.posts = out.posts.map(c => ({ ...c, of: u.handle }));                         // whose link it is: the value on it is changed from this row
-    } else if (k.shape === 'users') {
-      out.rows = page(await q(`SELECT x.id, x.id AS uid, x.handle, x.name, x.cover, (SELECT c.time FROM mench.chains c WHERE c.id = x.id) AS time FROM ${k.from}${cut} ${ORDER}`, e.args), 'id')
-        .map(r => ({ id: String(r.id), uid: Number(r.uid), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '' }));
-    } else if (k.shape === 'ideas') {
-      const rows = await q(`SELECT l.id, l.type, ${TIME}, a.hashtag AS from_tag, b.hashtag, ${TITLE('b.body')} AS title, ${admin ? 'true' : `(b.id IS NULL OR ${IS_OPEN.replace('p.id', 'b.id')} OR b.creator = ${Number(mine)})`} AS may
-        FROM (SELECT l.* FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.posts a ON a.id = l.post_in LEFT JOIN mench.posts b ON b.id = l.post_out ORDER BY l.id DESC`, e.args);
-      const names = await lookup(rows.filter(r => r.may).map(r => r.title));
-      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag || '', title: r.may ? named(r.title, names) : '', locked: !r.may || undefined, from: r.from_tag || '' }));
-    } else if (k.shape === 'views') {
-      const rows = await q(`SELECT l.id, l.type, l.user_in, l.value, ${TIME}, p.hashtag, ${TITLE('p.body')} AS title, x.hashtag AS chose, o.handle AS other
-        FROM (SELECT l.* FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.posts p ON p.id = coalesce(l.post_in, l.post_out)
-        LEFT JOIN mench.posts x ON x.id = l.post_out AND l.post_in IS NOT NULL LEFT JOIN mench.users o ON o.id = CASE WHEN l.user_out = $1 THEN l.user_in ELSE l.user_out END AND o.id <> $1 ORDER BY l.id DESC`, e.args);
-      const names = await lookup(rows.map(r => r.title));
-      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag || '', title: named(r.title, names), chose: r.chose || '', other: r.other || '', hidden: every && !!r.value && hiddenValue(r) || undefined, value: every ? shown(r) : '' }));
-    } else if (k.shape === 'between') {
-      const rows = await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.creator, l.value, ${TIME}, o.id AS uid, o.handle, o.name, o.cover, (SELECT x.creator FROM mench.users x WHERE x.id = l.user_out) AS made, i.handle AS above FROM ${k.from}${cut} ${ORDER}`, e.args);
-      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', other: r.above, ...valueOf(r) }));
-    } else {                                                                         // up, down: the users above this one, the users under it
-      // the time a follow began: a link written again to put it in order keeps the time of the first one
-      const SINCE = `(SELECT c.time FROM mench.chains c WHERE c.id = (SELECT min(f.id) FROM mench.chains f WHERE f.type = l.type AND f.user_in = l.user_in AND f.user_out = l.user_out AND f.post_in IS NULL AND f.post_out IS NULL)) AS time`;
-      const rows = await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.creator, l.value, l.num, ${SINCE}, o.id AS uid, o.handle, o.name, o.cover, (SELECT x.creator FROM mench.users x WHERE x.id = l.user_out) AS made FROM ${k.from}${cut} ${ORDER}`, e.args);
-      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', ...valueOf(r) }));
-    }
-    if (['users', 'up', 'down', 'between'].includes(k.shape)) {
-      // what a connection brought in is listed by what it is called (a listing's title, a guest's name) for a reader who may read it
-      const objs = out.rows.filter(r => IMPORTED.test(r.handle)).map(r => ({ id: r.uid, handle: r.handle })), uids = out.rows.map(r => r.uid);
-      const [, cs, people] = await Promise.all([objs.length ? importedNames(objs, me, admin).catch(() => {}) : null, countsOf(uids, admin), realPeople(uids, mine)]);
-      if (objs.length) { const t = new Map(objs.filter(o => o.title).map(o => [o.id, o.title])); out.rows = out.rows.map(r => t.has(r.uid) ? { ...r, name: t.get(r.uid) } : r); }
-      // a real person the reader does not follow yet is offered to be followed right in the list (Shervin, 9 December)
-      out.rows = out.rows.map(r => ({ ...r, counts: cs.get(r.uid), human: people.human.has(r.uid) || undefined, followed: people.followed.has(r.uid) || undefined }));
-    }
-    if (typesAsk) { const rows = await typesAsk; if (rows instanceof Error) throw rows; if (rows) out.types = rows.map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) })); }
-    return out;
-  },
-  // What the guide to searching says besides its own words (Shervin, 10 December, 4:18 pm: Search opens at once): the
-  // names of the marks that narrow a search, as the ledger names them, and a post of this site to try them on. Nothing
-  // is counted for it, so it is light: until then the guide read the stats and About, which count the whole ledger.
-  async searchGuide(site) {
-    const t = await pub.types(q), marks = {};
-    for (const k of t.kinds) for (const x of k.types) { const m = x.prefix === null ? '' : x.prefix + x.sign; if (m) marks[m] = x.name; }
-    let post = '';
-    try { const lead = (await homeFeed(site)).posts.find(p => p.counts.next > 0 && !p.limited); if (lead) post = lead.hashtag; } catch (e) { console.error('[search] ' + e.message); }
-    return { ok: true, marks, post };
-  },
-  // The apps of the old platform, read from the ledger (the users under @apps), each with where it stands here.
-  // Members see the ones that are live. The members in ADMINS see all of them: it is the list of what is left to bring over.
-  async apps(site, me) {
-    const admin = !!me && isAdmin(me);
-    // an app and the lists it is under are known by the handles they were born with, so a renamed app keeps its page and its place
-    const rows = await q(`SELECT u.id, u.handle, ${born.BORN('u')} AS born, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
-        ARRAY(SELECT ${born.BORN('g')} FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.post_in IS NULL AND x.post_out IS NULL) AS groups,
-        ARRAY(SELECT g.name FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.post_in IS NULL AND x.post_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' ORDER BY x.id LIMIT 1) AS powers,
-        ARRAY(SELECT ${born.BORN('g')} FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.post_in IS NULL AND x.post_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' ORDER BY x.id LIMIT 1) AS powerborn,
-        ARRAY(SELECT x.user_in FROM mench.links x WHERE x.user_out = u.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS ids,
-        EXISTS (SELECT 1 FROM mench.links x JOIN mench.links gx ON gx.user_out = x.user_in AND gx.user_in = $3 AND gx.type = ${pub.INCLUDE} AND gx.post_in IS NULL AND gx.post_out IS NULL
-          WHERE x.user_out = u.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS connector
-      FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-      WHERE l.user_in = $1 AND l.type = ${pub.INCLUDE} AND l.post_in IS NULL AND l.post_out IS NULL AND u.id <> $1      -- placed under @apps: another kind of link (a site that blocks @apps from its menu) is not
-        AND NOT EXISTS (SELECT 1 FROM mench.links c WHERE c.user_out = u.id AND c.user_in = ANY($2))         -- a person listed under @apps is not an app
-      ORDER BY lower(u.name)`, [APPS_HOME, [EMAIL, PHONE], (await born.idOf(q, 'ConnectorGroups')) || 0]);
-    const talks = new Map((await ai.apps()).map(a => [a.id, a]));                       // the AI apps: live where this code can speak to them, or need no key of their own
-    // Apps and connectors are apart (Shervin, 12 December 2026, 12:04 pm: "any kind of app that must be connected externally,
-    // we would label that as a connector ... Let's keep it that way moving forward"). An app that needs a connection to
-    // something outside Mench is a connector, and is in Connectors alone, not in the App Store: an AI app that speaks to an
-    // outside service (ChatGPT, Claude, Gemini AI, Grok: Connectors lists them under AI Models), and any app placed in one of
-    // Connectors' groups. What works on Mench itself (stats, sheets, messages, All AI Agents, which asks the member's own
-    // connections) stays an app. Its page and its place on the ledger are as they were.
-    const connector = r => r.connector === true || !!(talks.get(Number(r.id)) || {}).service;
-    const fid = await born.idOf(q, 'FeaturedApps'), featured = new Map(fid ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL ORDER BY ${ledgerOrder.UNDER('')}`, [fid, pub.INCLUDE])).map((x, i) => [Number(x.user_out), i + 1]) : []);
-    // an app with a page of its own opens that page, an AI app among them (All AI Agents asks for no post: Shervin, 8 December)
-    const connectors = new Set(rows.filter(connector).map(r => Number(r.id)));
-    const apps = rows.map(r => { const bot = talks.get(Number(r.id)), own = APP_STATE[r.born], paged = !!own && own[0] === 'live' && own[1] === 'self',
-        st = paged ? own : bot && (bot.service || bot.all || bot.every || bot.makes) ? ['live', '', () => Sx('SayFollowItAndConnectYourOwnKeyItAnswersTheNote4cyj', "Follow it and connect your own key: it answers the notes where you reference it")] : own || ['waiting', '', WAIT.new], power = (r.powers || [])[0] || '', powerBorn = (r.powerborn || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today (and the handle it was born with)
-      const to = st[1] === 'self' ? r.handle : String(st[1] || '').startsWith('@') ? (rows.find(x => x.born === st[1].slice(1).toLowerCase()) || {}).handle : '';      // a page's address is the handle of its app, as the ledger spells it today
-      return { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] === '/' ? '/' : to ? '/' + to.toLowerCase() : bot && st[0] === 'live' ? '/@' + r.handle : '', note: st[2] ? st[2]() : '', power, powerBorn, ai: !!bot || undefined,
-        hidden: r.groups.some(g => /^hiddenapps?$/.test(g)), featured: featured.get(Number(r.id)) || 0, scheduled: r.groups.includes('cronjobs'),      // featured: its place on @FeaturedApps, from 1
-        inputs: INPUTS[(r.ids || []).map(Number).find(id => INPUTS[id] !== undefined)] || '',
-        // where the app opens once it has what it asks for: an address with {post} or {user} in it, or what the page does with them
-        open: st[0] !== 'live' || paged ? '' : bot ? 'ask:{post}' : APP_OPEN[r.born] || '' }; })
-      .map(a => ({ ...a, inputs: a.open ? ['post', 'user'].filter(k => a.open.includes('{' + k + '}')).join(' ') : a.href ? '' : a.inputs }));      // what it is asked before it opens; an app that opens at its own address asks for nothing
-    const real = apps.filter(a => a.status !== 'word' && !connectors.has(a.id)).map(({ powerBorn, ...a }) => ({ ...a, held: powerBorn === 'superpowerofideation' }));
-    // An app under a superpower is an administrator's, but for the one superpower a member can hold today: Ideation, which
-    // makes users (Shervin, 12 December), so New User is in the App Store of a member who holds it
-    const ideation = !admin && !!me && real.some(a => a.held && a.power) ? await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false;
-    return { admin, apps: (admin ? real : real.filter(a => a.status === 'live' && (a.href || a.open) && !a.hidden && (!a.power || (ideation && a.held)))).map(({ held, ...a }) => a) };
-  },
   // A look behind one of the numbers on a card or a row: the first eight of what it counts, with where the whole list is.
   // Each list keeps the rule of its full page: replies, followers, followings and a user's posts are for everyone;
   // who liked, saved or viewed a post is for its author and administrators, so anyone else is told the number alone.
@@ -3146,66 +1292,6 @@ const api = {
         for (const c of found.posts) if (posts.size < 20 && !c.limited && Number(c.id) !== Number(postId) && !engine.isCore(c.id) && !posts.has(c.hashtag.toLowerCase())) posts.set(c.hashtag.toLowerCase(), { hashtag: c.hashtag, title: (c.title || '#' + c.hashtag).slice(0, 140) });
       }
     return { users: [...users.values()], posts: [...posts.values()] };
-  },
-  // Who to follow. The AI apps come first, in the ledger's order, since following one is how a member connects it. After
-  // them, people: active members rated by how many follow them and how much they write, and, for a member, by how close
-  // they are to that member: followed by the people the member follows, and written by the authors of the posts the member
-  // liked, saved, replied to or walked through. Never the reader, never someone they follow already.
-  //   the list at the foot of the menu: ten, drawn by lot each time it is asked for, the better rated the more likely,
-  //     so a member almost never sees the same people twice; whoever was shown twice and not followed gives way to the rest
-  //   the page: the same people by rating, best first, fifty at a time as the reader scrolls, 250 at the most
-  async tofollow(site, me, at) {
-    const mine = me ? me.id : 0, IMP = social.TYPE.listedUser, POOL = 600, PAGE = 50, MOST = 250;
-    const followed = new Set(mine ? (await q(`SELECT user_in FROM mench.links WHERE type = $1 AND user_out = $2 AND post_in IS NULL AND post_out IS NULL`, [social.TYPE.follow, mine])).map(r => Number(r.user_in)) : []);
-    // followers are counted as a profile counts them: every kind of follow link that points at the user
-    const FOLLOWERS = `(SELECT coalesce(sum((u.stats->>t::text)::bigint), 0) FROM unnest($3::bigint[]) t)`, kinds = await followTypes(false);
-    if (!tofollowMemo.rows || Date.now() - tofollowMemo.at > 300000) tofollowMemo = { at: Date.now(), rows: await q(`SELECT u.id, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
-        ${FOLLOWERS} AS followers, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) AS posts FROM mench.users u
-      WHERE EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $1 AND a.user_in = ANY($2::bigint[]) AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)
-      ORDER BY 6 DESC, 7 DESC, u.id LIMIT ${POOL}`, [pub.INCLUDE, await members(), kinds]) };
-    const pool = tofollowMemo.rows, near = new Map();
-    if (mine) {
-      // who the people I follow follow, and whose posts I have acted on: each counts toward someone's rating for me
-      for (const r of await q(`SELECT f2.user_in AS id, count(*) AS n FROM mench.links f1 JOIN mench.links f2 ON f2.user_out = f1.user_in AND f2.type = $1 AND f2.post_in IS NULL AND f2.post_out IS NULL
-          WHERE f1.type = $1 AND f1.user_out = $2 AND f1.post_in IS NULL AND f1.post_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 400`, [social.TYPE.follow, mine])) near.set(Number(r.id), (near.get(Number(r.id)) || 0) + Math.min(Number(r.n), 10) * 3);
-      for (const r of await q(`SELECT p.creator AS id, count(*) AS n FROM (SELECT post_in FROM mench.links WHERE user_in = $1 AND type = ANY($2) AND post_in IS NOT NULL ORDER BY id DESC LIMIT 2000) l JOIN mench.posts p ON p.id = l.post_in
-          GROUP BY 1 ORDER BY 2 DESC LIMIT 400`, [mine, [T.agree, T.save, T.start, T.cont]])) near.set(Number(r.id), (near.get(Number(r.id)) || 0) + Math.min(Number(r.n), 10) * 2);
-      for (const r of await q(`SELECT o.creator AS id, count(*) AS n FROM mench.posts p JOIN mench.links l ON l.post_in = p.id AND l.type = $2 AND l.post_out IS NOT NULL JOIN mench.posts o ON o.id = l.post_out
-          WHERE p.creator = $1 GROUP BY 1 ORDER BY 2 DESC LIMIT 200`, [mine, T.reply])) near.set(Number(r.id), (near.get(Number(r.id)) || 0) + Math.min(Number(r.n), 10) * 2);
-    }
-    // people someone is close to who are not among the best known are read in as well, so closeness can bring them up
-    const known = new Set(pool.map(r => Number(r.id))), extra = [...near.keys()].filter(id => !known.has(id)).slice(0, 300);
-    const more = extra.length ? await q(`SELECT u.id, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about, ${FOLLOWERS.replace('$3', '$4')} AS followers, 0 AS posts FROM mench.users u
-      WHERE u.id = ANY($1) AND EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $2 AND a.user_in = ANY($3::bigint[]) AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)`, [extra, pub.INCLUDE, await members(), kinds]) : [];
-    // (an AI command is referenced in a post, beside an AI app: it is nobody to follow)
-    const bots = (await ai.apps()).filter(a => !a.command && !a.beside && !followed.has(a.id)).map(a => ({ id: a.id, handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').split('\n')[0], ai: true, connectable: !!a.service }));
-    const botIds = new Set((await ai.apps()).map(a => a.id));
-    const people = [...pool, ...more].filter(r => Number(r.id) !== mine && !followed.has(Number(r.id)) && !botIds.has(Number(r.id)))
-      .map((r, i) => ({ id: Number(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', followers: Number(r.followers), rate: (i < pool.length ? 1 - i / (pool.length + 1) : 0.05) + (near.get(Number(r.id)) || 0) / 10 }));
-    // a real photo as a profile picture counts heavily (Shervin, 8 December): an icon or an emoji in its place does not
-    const photo = c => /^https:\/\/\S+$/.test(String(c || '').trim()) || /^@[A-Za-z0-9]{1,55}$/.test(String(c || '').trim());
-    for (const x of people) if (photo(x.cover)) x.rate = x.rate * 3 + 1;
-    const lean = ({ id, rate, round, lot, ...x }) => x;
-    if (at !== undefined) {                                  // the page: best first, in pages
-      const skip = Math.max(0, Math.min(MOST, Number(at) || 0)), all = [...bots, ...people.sort((a, b) => b.rate - a.rate || a.id - b.id)].slice(0, MOST);
-      return { users: all.slice(skip, skip + PAGE).map(lean), more: skip + PAGE < all.length, total: all.length, signed: !!me };
-    }
-    // the list in the menu: by lot, the better rated the more likely (Efraimidis and Spirakis: the largest of u^(1/w))
-    for (const x of people) x.lot = Math.pow(Math.random(), 1 / (0.08 + x.rate * x.rate));
-    people.sort((a, b) => b.lot - a.lot);
-    // The AI apps are pinned at the top, three of them in the ledger's order, until the member follows one: following an
-    // AI app is how it is connected with their key, and once they have, the list is for people. (An AI app can always be
-    // found by search, and following it asks for its key.)
-    const pinned = ![...followed].some(id => botIds.has(id)), top = pinned ? bots.slice(0, 3) : [];
-    const rest = people.slice(0, 60);
-    // A member who was shown someone twice and did not follow is not interested: those give way to the ones not shown
-    // yet. When everyone has had two showings the round starts again, so the list keeps moving until a follow.
-    if (mine && rest.length) {
-      const times = new Map((await q(`SELECT user_in, count(*) AS n FROM mench.links WHERE type = $1 AND user_out = $2 AND user_in = ANY($3) AND post_in IS NULL AND post_out IS NULL GROUP BY 1`, [IMP, mine, rest.map(x => x.id)])).map(r => [Number(r.user_in), Number(r.n)]));
-      rest.forEach((x, i) => { x.round = (times.get(x.id) || 0) >= 2 ? 1 : 0; x.at = i; });
-      rest.sort((a, b) => a.round - b.round || a.at - b.at);
-    }
-    return { users: [...top, ...rest].slice(0, mine ? 12 : 40).map(({ at: place, ...x }) => lean(x)), pinned: top.length, signed: !!me };
   },
   // Before a new post is published: a hashtag that says what the post is for, free to take. It is made from the title with
   // simple rules and no AI (pub.titleTag; Shervin, 10 December: no tokens are spent naming a post). Until 15 December 2026
@@ -3349,24 +1435,6 @@ const api = {
     if (report.memo.size > 300) report.memo.clear();
     return data;
   },
-  // Direct and group messages. A message is a post limited with ;@ (Includes Any) to the members of its chat, its author
-  // among them, and to nobody else: no other limit on it. A chat is every such post that names the same members, in the
-  // order they were written. The ;@ lines are the post's own, written on the ledger like any reference; the page does not
-  // show them inside a message. Like every post with a limit, a message is kept to its readers: only its author, the members it
-  // names and the site's administrators read its words (administrators since 10 December 2026, when nothing on the ledger
-  // was encrypted any more), and its hashtag is made at random. An AI that a member of the chat asked keeps the chat's limits,
-  // so its answer is in the chat too.
-  // `among`: a question whose answers are the only posts asked about, so that not every message of a member is gathered to tell which of a few are one
-  async messageSql(me, among = '') {
-    const versions = await aiVersionIds();
-    return { sql: `WITH mine AS (SELECT DISTINCT post_in AS id FROM mench.links WHERE type = ${NAMED} AND user_in = $1 AND post_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL${among ? ` AND post_in IN (${among})` : ''}),
-      sets AS (SELECT m.id, array_agg(DISTINCT x.user_in ORDER BY x.user_in) AS who FROM mine m JOIN mench.links x ON x.post_in = m.id AND x.type = ${NAMED} AND x.user_in IS NOT NULL AND x.user_out IS NULL AND x.post_out IS NULL GROUP BY m.id),
-      msgs AS (SELECT s.id, s.who FROM sets s JOIN mench.posts p ON p.id = s.id WHERE cardinality(s.who) >= 2 AND (p.creator = ANY(s.who) OR p.creator = ANY($2::bigint[]))
-        AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.post_in = s.id AND o.type = ANY($3::bigint[])) AND NOT ${CHOICE('p')})`, args: [me.id, versions, LIMITS.filter(t => t !== NAMED)] };
-  },
-  async messageUsers(ids) {
-    return new Map((ids.length ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)`, [ids]) : []).map(u => [Number(u.id), { id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '' }]));
-  },
   // who a member takes messages from without being asked: the users they follow, and the ones they accepted
   async welcomeFrom(me) {
     const types = [social.TYPE.follow, ...(social.TYPE.acceptMessages ? [social.TYPE.acceptMessages] : [])];
@@ -3401,136 +1469,6 @@ const api = {
       out.set(String(r.post_out), list);
     }
     return out;
-  },
-  // the member's chats, the latest first, each with its members and its latest message as it reads
-  async conversations(site, me) {
-    if (!me) return null;
-    const m = await api.messageSql(me);
-    const chats = await q(`${m.sql} SELECT s.who, max(s.id) AS last, count(*)::int AS n, bool_or(p.creator = $1) AS wrote, (array_agg(p.creator ORDER BY p.id))[1] AS starter
-      FROM msgs s JOIN mench.posts p ON p.id = s.id GROUP BY s.who ORDER BY max(s.id) DESC LIMIT 200`, m.args);
-    // a request (Shervin, 8 December): a chat someone the member does not follow began, that the member has not answered
-    // and whose starter they have not accepted. It waits apart from the rest until they accept, answer, or follow.
-    const welcome = await api.welcomeFrom(me);
-    const asked = c => !c.wrote && Number(c.starter) !== me.id && !welcome.has(Number(c.starter));
-    const people = await api.messageUsers([...new Set(chats.flatMap(c => c.who.map(Number)))]);
-    const lasts = chats.length ? await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($1)`, [chats.map(c => c.last)]) : [];
-    const cards = new Map((await present(lasts)).map(c => [String(c.id), c]));
-    const aiApps = new Set((await api.aiSets()).map(x => x.app.id));
-    return { ai: await api.aiThreads(me), chats: chats.filter(c => !(c.who.length === 2 && c.who.map(Number).some(id => aiApps.has(id)))).map(c => { const who = c.who.map(Number), last = cards.get(String(c.last)), others = who.filter(id => id !== me.id).map(id => people.get(id)).filter(Boolean);
-      return { key: others.map(x => x.handle).sort((a, b) => a.localeCompare(b)).join('+'), with: others, count: c.n, request: asked(c) || undefined,
-        last: last ? { hashtag: last.hashtag, by: last.author.handle, time: last.time, text: messageText(last), files: (last.files || []).length } : null }; }) };
-  },
-  // A member's conversation with an AI app (Shervin, 7 December): every post of theirs that asks it (references the app or
-  // one of its versions, or replies to a post it wrote) and every answer it wrote to a post of theirs, private or public,
-  // as one thread. A message that also names another person belongs to that chat instead. Translations are not talk.
-  aiSets: () => made('the AI models and their versions', async () => {
-    const sets = [];
-    for (const a of await ai.apps()) if (a.service) sets.push({ app: { id: a.id, handle: a.handle, name: a.name, cover: a.cover || '' }, ids: [a.id, ...(await ai.versions(a)).map(v => v.id)] });
-    return sets;
-  }),
-  // The posts of a member's talk with AI apps, with the AI user each is to or from: what they asked (a post of theirs that
-  // references an app or a version, or answers a post one wrote) and what was answered them. Read from the links, by
-  // index, for every app at once. A post that names another person with ;@ belongs to that chat instead; translations are not talk.
-  aiPairsSql: `WITH asks AS (
-        SELECT l.post_in AS id, l.user_in AS who FROM mench.links l JOIN mench.posts p ON p.id = l.post_in AND p.creator = $1
-          WHERE l.user_in = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL
-        UNION SELECT l.post_in, o.creator FROM mench.posts o JOIN mench.links l ON l.post_out = o.id AND l.type = ANY($3::bigint[]) AND l.user_in IS NULL JOIN mench.posts p ON p.id = l.post_in AND p.creator = $1
-          WHERE o.creator = ANY($2::bigint[])),
-      answers AS (SELECT r.id, r.creator AS who FROM mench.posts r JOIN mench.links l ON l.post_in = r.id AND l.type = ANY($3::bigint[]) AND l.user_in IS NULL JOIN mench.posts o ON o.id = l.post_out AND o.creator = $1
-          WHERE r.creator = ANY($2::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = r.id AND t.user_in = $5 AND t.user_out IS NULL AND t.post_out IS NULL)),
-      pairs AS (SELECT id, who FROM asks UNION SELECT id, who FROM answers)
-    SELECT x.id, x.who FROM pairs x WHERE NOT EXISTS (SELECT 1 FROM mench.links n WHERE n.post_in = x.id AND n.type = $4 AND n.user_in <> $1 AND n.user_out IS NULL AND n.post_out IS NULL AND NOT (n.user_in = ANY($2::bigint[])))`,
-  async aiPairs(me) {
-    const sets = await api.aiSets(), all = sets.flatMap(x => x.ids), appOf = new Map();
-    for (const x of sets) for (const id of x.ids) appOf.set(Number(id), x);
-    if (!all.length) return { sets, byApp: new Map() };
-    const rows = await q(api.aiPairsSql, [me.id, all, [31834, 42337, 1734047], NAMED, (await born.idOf(q, 'Translation')) || 0]);
-    const byApp = new Map();
-    for (const r of rows) { const set = appOf.get(Number(r.who)); if (!set) continue; if (!byApp.has(set.app.id)) byApp.set(set.app.id, new Set()); byApp.get(set.app.id).add(Number(r.id)); }
-    return { sets, byApp };
-  },
-  async aiThreads(me) {
-    const { sets, byApp } = await api.aiPairs(me), out = [];
-    for (const set of sets) { const ids = byApp.get(set.app.id); if (ids && ids.size) out.push({ set, last: Math.max(...ids), n: ids.size }); }
-    if (!out.length) return [];
-    const cards = new Map((await present(await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($1)`, [out.map(x => x.last)]))).map(c => [String(c.id), c]));
-    return out.map(x => { const c = cards.get(String(x.last)); return { app: x.set.app, count: x.n, last: c ? { hashtag: c.hashtag, by: c.author.handle, time: c.time, text: messageText(c), files: (c.files || []).length } : null }; });
-  },
-  async aiThread(site, me, handle, before) {
-    if (!me) return null;
-    const set = (await api.aiSets()).find(x => x.app.handle.toLowerCase() === String(handle || '').replace(/^@/, '').toLowerCase());
-    if (!set) return { missing: [handle] };
-    const PER = 40, at = /^\d{1,18}$/.test(before || '') ? before : null, mineIds = [...((await api.aiPairs(me)).byApp.get(set.app.id) || [])];
-    const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE p.id = ANY($1::bigint[])${at ? ' AND p.id < $3' : ''} ORDER BY p.id DESC LIMIT ${PER + 1}`, [mineIds, LIMITS, ...(at ? [at] : [])]);
-    const page = rows.slice(0, PER), open = new Map(page.map(r => [String(r.id), !!r.open])), cards = (await present(page)).reverse();
-    const connected = !!(await ai.mine(me).catch(() => [])).find(a => Number(a.id) === set.app.id);
-    return { app: set.app, me: me.id, connected,
-      messages: cards.map(c => ({ id: c.id, hashtag: c.hashtag, time: c.time, by: c.author, title: c.title, text: c.text, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id, public: open.get(String(c.id)) })),
-      older: rows.length > PER ? String(page[page.length - 1].id) : null };
-  },
-  // one chat: its members (the reader and the handles given), and its messages, oldest first, 40 at a time going back
-  async conversation(site, me, key, before) {
-    if (!me) return null;
-    const handles = [...new Set(String(key || '').split('+').map(h => h.replace(/^@/, '').trim().toLowerCase()).filter(Boolean))].slice(0, 49);
-    const found = handles.length ? await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = ANY($1)`, [handles]) : [];
-    if (!handles.length || found.length !== handles.length) return { missing: handles.filter(h => !found.some(f => f.handle.toLowerCase() === h)) };
-    const who = [...new Set([me.id, ...found.map(f => Number(f.id))])].sort((a, b) => a - b);
-    const alone = who.length === 2 ? (await api.aiSets()).find(x => who.includes(x.app.id)) : null;
-    if (alone) return { aiThread: alone.app.handle };                                  // the member and an AI app: that is its conversation
-    const m = await api.messageSql(me), PER = 40, at = /^\d{1,18}$/.test(before || '') ? before : null;
-    const rows = await q(`${m.sql} SELECT ${CARD} FROM mench.posts p WHERE p.id IN (SELECT id FROM msgs WHERE who = $4::bigint[])${at ? ' AND p.id < $5' : ''} ORDER BY p.id DESC LIMIT ${PER + 1}`, [...m.args, who, ...(at ? [at] : [])]);
-    const page = rows.slice(0, PER), cards = (await present(page)).reverse(), people = await api.messageUsers(who);
-    const todo = await born.idOf(q, 'todo'), tasky = new Set(todo && page.length ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1) AND user_in = $2 AND user_out IS NULL AND post_out IS NULL`, [page.map(r => r.id), todo])).map(r => String(r.post_in)) : []);      // a task sent to the chat: opened in the task app
-    // read receipts: who else in the chat has seen the newest message, when it is the reader's own (each View Post of it)
-    const last = !at && cards.length ? cards[cards.length - 1] : null;
-    const seen = last && last.author.id === me.id ? (await q(`SELECT DISTINCT l.user_in FROM mench.links l WHERE l.type = $1 AND l.post_in = $2 AND l.user_in = ANY($3) AND l.user_out IS NULL AND l.post_out IS NULL`, [social.TYPE.seenPost, last.id, who.filter(id => id !== me.id)]))
-      .map(r => people.get(Number(r.user_in))).filter(Boolean).map(u => u.handle).sort((a, b) => a.localeCompare(b)) : [];
-    // is it a request? nothing of the member's in it, begun by someone they neither follow nor accepted
-    const [edge] = await q(`${m.sql} SELECT bool_or(p.creator = $1) AS wrote, (array_agg(p.creator ORDER BY p.id))[1] AS starter FROM msgs s JOIN mench.posts p ON p.id = s.id WHERE s.who = $4::bigint[]`, [...m.args, who]);
-    const starter = edge && edge.starter ? Number(edge.starter) : 0;
-    const request = edge && !edge.wrote && starter && starter !== me.id && !(await api.welcomeFrom(me)).has(starter) ? { from: (people.get(starter) || {}).handle || '' } : undefined;
-    const reacts = await api.reactionsOf(page.map(r => r.id), me);
-    // what each message answers: a +# line that names another message of the chat, shown above it as a quote
-    const answers = new Map();
-    if (page.length) {
-      const links = await q(`SELECT l.post_in, l.post_out FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.post_out IS NOT NULL AND l.user_in IS NULL`, [page.map(r => r.id), T.reply]);
-      const inPage = new Map(cards.map(c => [String(c.id), c])), need = [...new Set(links.map(l => String(l.post_out)).filter(id => !inPage.has(id)))];
-      const more = need.length ? await present(await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($1::bigint[]) AND ${GRANTED('p', me.id)}`, [need])) : [];
-      for (const c of more) inPage.set(String(c.id), c);
-      for (const l of links) { const c = inPage.get(String(l.post_out)); if (c && !c.closed) answers.set(String(l.post_in), { hashtag: c.hashtag, by: c.author.handle, name: c.author.name || c.author.handle, text: messageText(c).replace(/^[+]#[A-Za-z0-9]+\s*$/gm, '').replace(/\s+/g, ' ').trim().slice(0, 140) || ((c.files || []).length ? Sx('SayAPhotoOrAVideo', "A photo or a video") : '') }); }
-    }
-    return { key: who.filter(id => id !== me.id).map(id => people.get(id).handle).sort((a, b) => a.localeCompare(b)).join('+'), members: who.map(id => people.get(id)), me: me.id, seen, request,
-      messages: cards.map(c => ({ id: c.id, hashtag: c.hashtag, time: c.time, by: c.author, title: c.title, text: c.text, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id, task: tasky.has(String(c.id)) || undefined,
-        reactions: reacts.get(String(c.id)), answers: answers.get(String(c.id)) })),
-      older: rows.length > PER ? String(page[page.length - 1].id) : null };
-  },
-  // a message: the words and files as typed, then a ;@ line for every member of the chat, the sender first. Published as
-  // any post is (it carries a limit, so only its chat reads it), with no language added: a chat says nothing it need not say.
-  async sendMessage(site, me, body) {
-    const to = [...new Set((Array.isArray(body.to) ? body.to : String(body.to || '').split('+')).map(h => String(h).replace(/^@/, '').trim()).filter(Boolean).map(h => h.toLowerCase()))];
-    if (!to.length) throw new pub.Say(Sx('SayChooseWhoTheMessageIsFor', "Choose who the message is for"));
-    if (to.length > 49) throw new pub.Say(Sx('SayAChatHolds50MembersAtMost2xr0', "A chat holds 50 members at most"));
-    const found = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = ANY($1)`, [to]);
-    const missing = to.filter(h => !found.some(f => f.handle.toLowerCase() === h));
-    if (missing.length) throw new pub.Say(Sx('SayIsNotOnMench6z7s', "@{} is not on Mench", (missing[0])));
-    const away = await social.hidden(me);
-    const shut = found.find(f => away.has(Number(f.id)));
-    if (shut) throw new pub.Say(Sx('SayYouCannotMessageOneOfYouHasMutedOrBlockedThe3y9p', "You cannot message @{}: one of you has muted or blocked the other", shut.handle));
-    const files = (Array.isArray(body.files) ? body.files : []).map(h => String(h).replace(/^@/, '')).filter(h => /^[A-Za-z0-9]{1,60}$/.test(h)).slice(0, 10);
-    const words = pub.clean(String(body.text || '')).replace(/\s+$/, '');
-    if (!words.trim() && !files.length) throw new pub.Say(Sx('SayWriteSomethingOrAddAPhotoOrAVideo61uw', "Write something, or add a photo or a video"));
-    if (words.length > 8000) throw new pub.Say(Sx('SayThatIsTooLongForOneMessage8000CharactersAtMo8a6p', "That is too long for one message: 8,000 characters at most"));
-    const members = [me.handle, ...found.filter(f => Number(f.id) !== me.id).map(f => f.handle)];
-    // an answer to one message of this chat: a +# line naming it, which the chat shows as a quote above the answer
-    let answer = '';
-    const re = String(body.reply || '').replace(/^#/, '');
-    if (/^[A-Za-z0-9]{1,55}$/.test(re)) { const [t] = await q(`SELECT p.hashtag FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR ${GRANTED('p', me.id)})`, [re, me.id]); if (t) answer = '+#' + t.hashtag; }
-    const text = [words.trim() ? words : '', ...files.map(h => '@' + h), answer, ...members.map(h => ';@' + h)].filter(Boolean).join('\n');
-    await social.guard(me, text);
-    const done = await pub.publish(pool, q, { site, me, text, language: 'en' });
-    const others = found.filter(f => Number(f.id) !== me.id);
-    if (others.length === 1) emailMessage(site, me, others[0], words, files.length).catch(e => console.error('[message] the email was not sent: ' + quiet(e)));      // a direct message also reaches the other member by email
-    return done;
   },
   // own: only the notes led to by a #hashtag on a line of its own, as a document has them (apps/44348.js); one named inside a sentence is not followed
   async tree(site, tag, me, { own = false } = {}) {
@@ -3621,212 +1559,6 @@ const api = {
     forestMemo.clear(); forestMemo.set(key, data);
     return data;
   },
-  // Search people and posts with PostgreSQL's own text indexes; nothing outside the database is asked.
-  // Three passes for each, cheapest first: the name itself (exact, then starting with what was typed), the words in names and
-  // titles, the words in the text. Every word typed may be the start of a longer one. "@" in front looks at people only, "#" at
-  // posts only, and a number finds the user or the post with that id. When almost nothing is found, names spelled nearly the
-  // same are offered (pg_trgm, where the database has it). Posts: candidates are chosen first and checked for access after.
-  // Search. Words find what holds them all. Beyond words, a search is narrowed the way a post is limited:
-  //   "two words"   the words exactly as written, side by side
-  //   -word         nothing that holds this word (or -"these words")
-  //   @… or #…      at the very start: people only, or posts only
-  //   :@name ;@name ,@name .@name    only what belongs to all of these users, to any of them, to none of them, not to all of them
-  //   :#name ;#name ,#name .#name    the same, by posts
-  // The four marks are the ledger's own restrictors (Includes All, Includes Any, Excludes Any, Excludes All, and the
-  // Viewed ones for posts), under the names the ledger gives them. What belongs to a user: the people under it, and the
-  // posts that reference it or were written by it or by the people under it. What belongs to a post: the posts joined to
-  // it (it leads to them, or they reply to it or reference it), and, for its author and administrators, the people who viewed it.
-  // from (the search page only): how many people and posts it shows already, to read the next ones (Shervin, 16 December 2026,
-  // 2:33 am: "auto-loads the results continuously ... until you hit the end of the results"). 'done' leaves that kind out.
-  async search(site, text, me, full, from = {}) {
-    const raw = String(text || '').trim().slice(0, 240);
-    const admin = !!me && isAdmin(me), mine = me ? me.id : 0, nU = full ? 20 : 6, nP = full ? 30 : 6;
-    const uDone = !!full && from.u === 'done', pDone = !!full && from.p === 'done';
-    // how long each part took (Shervin, 16 December 2026, 12:10 pm: make search itself faster): a search slower than 1.2 seconds
-    // says in the log where its time went, so the slowest part is the one made faster
-    const clock = { t0: Date.now(), at: Date.now(), parts: [] }, lap = what => { const t = Date.now(); clock.parts.push(what + ' ' + (t - clock.at)); clock.at = t; };
-    const uFrom = full && !uDone ? Math.max(0, Math.min(SEARCH_DEEP.u, Math.floor(Number(from.u) || 0))) : 0, pFrom = full && !pDone ? Math.max(0, Math.min(SEARCH_DEEP.p, Math.floor(Number(from.p) || 0))) : 0;
-    const deep = uFrom + pFrom > 0 || uDone || pDone, capped = { u: false, p: false };
-    let only = raw[0] === '@' ? 'users' : raw[0] === '#' ? 'posts' : '';
-    if (uDone) only = only === 'users' ? 'none' : 'posts';
-    if (pDone) only = only === 'posts' || only === 'none' ? 'none' : 'users';
-    const noU = only === 'posts' || only === 'none', noP = only === 'users' || only === 'none';
-    // what was typed, taken apart
-    const rest = [], marks = [], phrases = [], minus = [];
-    let left = raw.replace(/^[@#]\s*/, '');
-    left = left.replace(/(^|\s)-"([^"]{1,80})"/g, (m, sp, x) => { minus.push(x.trim().toLowerCase()); return sp; });
-    left = left.replace(/"([^"]{1,80})"/g, (m, x) => { if (x.trim()) phrases.push(x.trim().toLowerCase()); return ' '; });
-    for (const tok of left.split(/\s+/).filter(Boolean)) {
-      const m = /^([:;.,])([@#])([A-Za-z0-9]{1,55})$/.exec(tok), no = /^-([\p{L}\p{N}][\p{L}\p{N}'-]{0,60})$/u.exec(tok);
-      if (m) marks.push({ mark: m[1], sign: m[2], name: m[3] }); else if (no) minus.push(no[1].toLowerCase()); else rest.push(tok);
-    }
-    const s = rest.join(' ').toLowerCase().trim(), words = ((s + ' ' + phrases.join(' ')).match(/[\p{L}\p{N}]+/gu) || []).slice(0, 10);
-    const out = { q: raw, users: [], posts: [], fuzzy: false };
-    // the users and posts the restrictors name, and what each restrictor is called on the ledger
-    const tt = await pub.types(q), named = [];
-    if (marks.length) {
-      const us = await q(`SELECT id, handle, name FROM mench.users WHERE lower(handle) = ANY($1)`, [marks.filter(x => x.sign === '@').map(x => x.name.toLowerCase())]);
-      const ps = await q(`SELECT id, hashtag, creator FROM mench.posts WHERE lower(hashtag) = ANY($1)`, [marks.filter(x => x.sign === '#').map(x => x.name.toLowerCase())]);
-      for (const x of marks) {
-        const hit = x.sign === '@' ? us.find(u => u.handle.toLowerCase() === x.name.toLowerCase()) : ps.find(p0 => p0.hashtag.toLowerCase() === x.name.toLowerCase());
-        const type = (x.sign === '@' ? tt.ref['@'] : tt.ref['#']).get(x.mark);
-        named.push({ ...x, id: hit ? Number(hit.id) : 0, as: hit ? hit.handle || hit.hashtag : x.name, type: type && LIMITS.includes(type.id) ? type.name : '', owner: hit && hit.creator ? Number(hit.creator) : 0 });
-      }
-    }
-    out.terms = { words: rest, phrases, minus, marks: named.map(x => ({ mark: x.mark + x.sign, name: x.as, type: x.type, found: !!x.id })) };
-    if (named.some(x => !x.id || !x.type)) return out;        // a restrictor that names nothing narrows to nothing
-    if (!words.length && !named.length) return out;
-    if (!named.length && !phrases.length && (s.length < 2 && !/^\d+$/.test(s))) return out;
-    // The narrowing, written once for a user row (u) and once for a post row (p), and added to every query below.
-    // Ids are numbers read from the ledger just above; words the reader typed go in as parameters.
-    const follow = (await followTypes(admin)).join(',') || '0', seen = [T.seen, T.start, T.cont].join(',');
-    // each is a list read once (the people under a user, the posts that reference it, the posts joined to a post), not a look-up for every row
-    const under = x => `(SELECT m.user_out FROM mench.links m WHERE m.user_in = ${x} AND m.type = ANY(ARRAY[${follow}]::bigint[]) AND m.post_in IS NULL AND m.post_out IS NULL)`;
-    const belongs = { u: x => x.sign === '@' ? `(u.id = ${x.id} OR u.id IN ${under(x.id)})`
-        : (admin || (mine && x.owner === mine) ? `u.id IN (SELECT v.user_in FROM mench.links v WHERE v.post_in = ${x.id} AND v.user_in IS NOT NULL AND v.type = ANY(ARRAY[${seen}]::bigint[]))` : 'false'),      // who viewed a post is its author's to know
-      p: x => x.sign === '@' ? `(p.creator = ${x.id} OR p.creator IN ${under(x.id)} OR p.id IN (SELECT r.post_in FROM mench.links r WHERE r.user_in = ${x.id} AND r.post_in IS NOT NULL AND r.user_out IS NULL AND r.post_out IS NULL))`
-        : `(p.id = ${x.id} OR p.id IN (SELECT j.post_out FROM mench.links j WHERE j.post_in = ${x.id} AND j.post_out IS NOT NULL AND j.user_in IS NULL AND j.user_out IS NULL)
-            OR p.id IN (SELECT j.post_in FROM mench.links j WHERE j.post_out = ${x.id} AND j.post_in IS NOT NULL AND j.user_in IS NULL AND j.user_out IS NULL))` };
-    const hay = { u: `lower(u.handle || ' ' || coalesce(u.name, '') || ' ' || coalesce(u.bio, ''))`, p: `lower(p.hashtag || ' ' || coalesce(p.body, ''))` };
-    const likeAny = x => '%' + x.replace(/[\\%_]/g, '\\$&') + '%';
-    const narrow = (k, at, loose = false) => {                // k: 'u' or 'p'; at: the number of the next free parameter; loose: found by a value, which holds the quoted words itself
-      const parts = [], args = [], set = m => named.filter(x => x.mark === m).map(belongs[k]);
-      if (set(':').length) parts.push(set(':').join(' AND '));                            // all of these
-      if (set(';').length) parts.push('(' + set(';').join(' OR ') + ')');                 // any of these
-      if (set(',').length) parts.push('NOT (' + set(',').join(' OR ') + ')');             // none of these
-      if (set('.').length) parts.push('NOT (' + set('.').join(' AND ') + ')');            // not all of these
-      if (!loose) for (const ph of phrases) { parts.push(`${hay[k]} LIKE $${at + args.length}`); args.push(likeAny(ph)); }
-      for (const no of minus) { parts.push(`${hay[k]} NOT LIKE $${at + args.length}`); args.push(likeAny(no)); }
-      return { sql: parts.length ? ' AND ' + parts.map(x => '(' + x + ')').join(' AND ') : '', args };
-    };
-    const like = x => x.replace(/[\\%_]/g, '\\$&') + '%', compact = words.join(''), pre = like(s), cpre = like(compact);
-    const tq = words.map(w => w + ':*').join(' & '), id = /^\d{1,15}$/.test(s) ? s : null, long = compact.length >= 3;
-    const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.posts c WHERE c.creator = u.id) AS posts`;
-    const VIEWS = `coalesce((p.stats->>'${T.start}')::bigint, 0) + coalesce((p.stats->>'${T.cont}')::bigint, 0) + coalesce((p.stats->>'${T.seen}')::bigint, 0)`;
-    // Each query is let give its own number on the first page; on a later one, enough to fill that page whole and one more.
-    // One that gave all it was let give may have more (capped): the page says more is there.
-    const users = async (where, tier, order, limit, args, loose) => { const n = narrow('u', args.length + 1, loose), L = deep ? uFrom + nU + 1 : limit;
-      const rows = await q(`SELECT ${U}, ${tier} AS tier FROM mench.users u WHERE (${where})${n.sql}${quietUsers('u', raw, admin, mine)} ORDER BY ${order} LIMIT ${L}`, [...args, ...n.args]);
-      if (rows.length >= L) capped.u = true;
-      return rows; };
-    const posts = async (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60, loose = false) => { const n = narrow('p', 4 + args.length, loose), L = deep ? pFrom + nP + 1 : limit;
-      const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, lower(${TITLE('p.body')}) AS low, (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2')}) AS may
-      FROM (SELECT p.id, ${tier} AS tier FROM mench.posts p WHERE (${where})${n.sql} ORDER BY ${order} LIMIT ${L}) x JOIN mench.posts p ON p.id = x.id`, [LIMITS, mine, admin, ...args, ...n.args]);
-      if (rows.length >= L) capped.p = true;                  // counted before the posts this reader may not open are left out
-      return rows.filter(r => r.may); };
-    if (!words.length) {                                      // restrictors alone: everything that belongs, the busiest first
-      if (!noU) out.users = await users('true', '50', 'posts DESC, u.id', nU + 6, []);
-      if (!noP) out.posts = await posts('true', '50', [], `${VIEWS} DESC, p.id DESC`);
-    } else if (!searching.ready) {                            // the indexes are not there (yet): plain matching on names
-      const any = '%' + pre;
-      if (!noU) out.users = await users(`lower(u.handle) LIKE $1 OR lower(u.name) LIKE $1`, '60', 'posts DESC, u.id', nU, [any]);
-      if (!noP) out.posts = await posts(`lower(p.hashtag) LIKE $4 OR lower(${TITLE('p.body')}) LIKE $4`, '60', [any]);
-    } else {
-      lap('setup');
-      // the values on links are read while the names are (they need nothing the names find): the two longest parts side by side
-      const vw = [...new Set([...rest.join(' ').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [], ...phrases])].filter(w => w.length >= 3).slice(0, 10);      // a quoted phrase is looked for whole
-      const byValues = searching.values && (vw.length || /^[+\d\s().-]+$/.test(raw));      // words of three letters or more, or a phone number however it is typed
-      const hitsSoon = byValues ? valueHits(vw, me, raw) : null;
-      if (hitsSoon) hitsSoon.catch(() => {});                  // read below; a failure there is its own
-      const [ua, ub, uc, pa, pb, pc] = await Promise.all([
-        noU || !s ? [] : users(`lower(u.handle) LIKE $4 OR lower(u.handle) LIKE $3 OR lower(u.name) LIKE $3 OR u.id = $5`,
-          `CASE WHEN u.id = $5 THEN 110 WHEN lower(u.handle) IN ($1, $2) THEN 100 WHEN lower(u.name) = $1 THEN 95 WHEN lower(u.handle) LIKE $4 THEN 80 ELSE 75 END`, 'tier DESC, posts DESC, length(u.handle), u.id', 12, [s, compact, pre, cpre, id]),
-        noU ? [] : users(`${DOC(U_NAME('u.'))} @@ to_tsquery('simple', $1)`, '60', 'posts DESC, length(u.handle), u.id', nU + 6, [tq]),
-        noU || !long ? [] : users(`${DOC(U_BIO('u.'))} @@ to_tsquery('simple', $1)`, '30', 'posts DESC, u.id', 12, [tq]),
-        noP || !s ? [] : posts(`lower(p.hashtag) LIKE $5 OR p.id = $6`, `CASE WHEN p.id = $6 THEN 110 WHEN lower(p.hashtag) = $4 THEN 100 ELSE 80 END`, [compact, cpre, id], undefined, 40),
-        noP ? [] : posts(`${DOC(P_NAME('p.'))} @@ to_tsquery('simple', $4)`, '60', [tq]),
-        noP || !long ? [] : posts(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq])]);
-      lap('names');
-      for (const r of pb) if (r.low === s) r.tier = 95; else if (s && String(r.low || '').startsWith(s)) r.tier = 75;      // a title that is, or opens with, what was typed
-      out.users = [...ua, ...ub, ...uc]; out.posts = [...pa, ...pb, ...pc];
-      // the values on links (valueHits): what was found by a value is shown with it, a little below what was found by its name
-      if (byValues) {
-        // every word in one value first; finding nothing so, each word on its own, and what holds every word in its values or its
-        // name is kept (a listing called "Listing" whose nickname is SL2, for "listing sl2")
-        let hits = await hitsSoon, spread = null; lap('values');
-        if (hits.length >= 600) { capped.u = true; capped.p = true; }      // valueHits reads 600 at most
-        if (!hits.length && vw.length > 1 && vw.length <= 4 && !/^[+\d\s().-]+$/.test(raw)) { const each = await Promise.all(vw.map(w => valueHits([w], me))); hits = [...each].sort((a, b) => a.length - b.length).flat(); spread = each.map(hs => new Set(hs.map(h => String(h.post_in ?? h.post_out ?? 'u' + h.user_out)))); }
-        const holds = (r, key, hay) => !spread || vw.every((w, i) => spread[i].has(key) || hay.includes(w));
-        // a value in what the thing is called (a nickname, a title, a name) first, and among those the one that is what was typed,
-        // then one that opens with it; then any other value, in the same order
-        const E = await pms.engine.ids().catch(() => null), named$ = new Set(E ? ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => Number(E.field.get(k))).filter(Boolean) : []);
-        const whole = (s + ' ' + phrases.join(' ')).trim(), rank = h => { const low = String(h.value || '').replace(/\s+/g, ' ').trim().toLowerCase(); const at = low === whole ? 2 : whole && low.startsWith(whole) ? 1 : 0; return named$.has(Number(h.user_in)) ? [86, 89, 90][at] : [65, 75, 80][at]; };
-        const byUser = new Map(), byPost = new Map(), keep = (m, id, h) => { const had = m.get(id); if (!had || rank(h) > rank(had)) m.set(id, h); };
-        for (const h of hits) { if (minus.some(no => String(h.value || '').toLowerCase().includes(no))) continue; const pid = h.post_in ?? h.post_out; if (pid != null) keep(byPost, String(pid), h); else if (h.user_out != null) keep(byUser, String(h.user_out), h); }
-        const [vu, vp] = await Promise.all([
-          noU || !byUser.size ? [] : users(`u.id = ANY($1::bigint[])`, '65', 'posts DESC, u.id', 60, [[...byUser.keys()]], true),
-          noP || !byPost.size ? [] : posts(`p.id = ANY($4::bigint[])`, '65', [[...byPost.keys()]], undefined, 60, true)]);
-        lap('valued');
-        const fields = [...new Set(hits.map(h => Number(h.user_in)).filter(Boolean))];
-        const fname = new Map(fields.length ? (await q(`SELECT id, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [fields])).map(r => [Number(r.id), r.name]) : []);
-        const said = h => ({ field: fname.get(Number(h.user_in)) || '', value: String(h.value || '').replace(/\s+/g, ' ').trim().slice(0, 160) });
-        for (const r of vu) { const h = byUser.get(String(r.id)); r.tier = rank(h); r.matched = said(h); }
-        for (const r of vp) { const h = byPost.get(String(r.id)); r.tier = rank(h); r.matched = said(h); }
-        await importedNames(vu, me); lap('imported');
-        out.users.push(...vu.filter(r => holds(r, 'u' + r.id, (r.handle + ' ' + (r.name || '') + ' ' + (r.title || '') + ' ' + (r.bio || '')).toLowerCase())));
-        out.posts.push(...vp.filter(r => holds(r, String(r.id), (r.hashtag + ' ' + (r.body || '')).toLowerCase())));
-      }
-      if (searching.fuzzy && !deep && !named.length && !phrases.length && !minus.length && out.users.length + out.posts.length < 3 && compact.length >= 4) {      // almost nothing: names spelled nearly the same
-        const G = searching.trgm, NEAR = `OPERATOR(${G}.%)`;
-        const [fu, fp] = await Promise.all([
-          noU ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.users u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietUsers('u', raw, admin, mine)}
-            ORDER BY greatest(${G}.similarity(lower(u.handle), $1), ${G}.similarity(lower(coalesce(u.name, '')), $2)) DESC, u.id LIMIT 5`, [compact, s]),
-          noP ? [] : posts(`lower(p.hashtag) ${NEAR} $4`, '20', [compact], `${G}.similarity(lower(p.hashtag), $4) DESC, p.id DESC`, 8)]);
-        out.fuzzy = fu.length + fp.length > 0 && out.users.length + out.posts.length === 0;
-        out.users.push(...fu); out.posts.push(...fp);
-      }
-    }
-    // one row for each, in its best tier; within a tier the busiest and most viewed first
-    const best = (rows, weight) => { const m = new Map(); for (const r of rows) { const k = String(r.id), had = m.get(k); if (!had || Number(r.tier) > Number(had.tier)) m.set(k, r); }
-      return [...m.values()].sort((a, b) => Number(b.tier) - Number(a.tier) || weight(b) - weight(a) || Number(b.id) - Number(a.id)); };
-    const views = r => Number((r.stats || {})[T.start] || 0) + Number((r.stats || {})[T.cont] || 0) + Number((r.stats || {})[T.seen] || 0);
-    const served = full ? servedFor(deep ? String(from.sid || '') : '') : null;
-    const rankedU = best(out.users, r => Number(r.posts)).filter(r => !served || !served.u.has(String(r.id))), topU = rankedU.slice(0, nU);
-    if (served) for (const r of topU) served.u.add(String(r.id));
-    lap('ranked');
-    await importedNames(topU.filter(r => r.opens === undefined), me);      // an imported object found by its name too: its title, and its window
-    lap('named');
-    out.users = topU.map(u => ({ id: Number(u.id), handle: u.handle, name: u.title || u.name || '', cover: u.cover || '', bio: String(u.bio || '').split('\n')[0], posts: Number(u.posts), matched: u.matched, opens: u.opens || undefined }));
-    lap('people');
-    // the people's counts and the posts' cards, side by side
-    const countsSoon = full ? countsOf(out.users.map(u => u.id), admin) : null;
-    if (countsSoon) countsSoon.catch(() => {});
-    const rankedP = best(out.posts, views).filter(r => !served || !served.p.has(String(r.id))), chosen = rankedP.slice(0, nP);
-    if (served) for (const r of chosen) served.p.add(String(r.id));
-    const byValue = new Map(chosen.filter(r => r.matched).map(r => [String(r.id), r.matched]));
-    lap('counts');
-    const cards = (await present(chosen, { embeds: full === 'page' ? 'else' : '' })).map(c => byValue.has(String(c.id)) ? { ...c, matched: byValue.get(String(c.id)) } : c);
-    if (full) { const cs = await countsSoon; out.users = out.users.map(u => ({ ...u, counts: cs.get(u.id) })); }      // on the search page a user shows its counts, as a post does
-    lap('cards');
-    const lit = [...new Set([...(s.match(/[\p{L}\p{N}]+/gu) || []), ...phrases.flatMap(x => x.match(/[\p{L}\p{N}]+/gu) || [])])];
-    const snip = body => { const low = body.toLowerCase(); let at = -1; for (const w of lit) { const i = low.search(new RegExp('(^|[^\\p{L}\\p{N}])' + w, 'u')); if (i >= 0 && (at < 0 || i < at)) at = i; }
-      return at < 0 ? '' : (at > 40 ? '…' : '') + body.slice(Math.max(0, at - 40), at + 90).replace(/\s+/g, ' ').trim() + (at + 90 < body.length ? '…' : ''); };
-    out.posts = full ? cards : cards.map(c => ({ id: c.id, hashtag: c.hashtag, title: c.title, limited: c.limited, author: { handle: c.author.handle, name: c.author.name },
-      snippet: lit.every(w => (c.title + ' ' + c.hashtag).toLowerCase().includes(w)) ? '' : snip(c.text) || (c.matched ? (c.matched.field ? c.matched.field + ': ' : '') + c.matched.value : '') }));
-    // the apps whose name or handle holds every word (Shervin, 8 December): a third kind of result, which opens the app at
-    // its address (/handle). The same user is listed among the users too (@handle), for its profile.
-    const appWords = [...rest, ...phrases].map(w => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')).filter(Boolean);
-    out.apps = [];
-    // on the search page: where the next page starts, and whether there is one. A kind ends when it has no more ranked past
-    // this page and no query of it was cut short (on a later page a query is let give past the page, so that is the same); the reading stops deep down (SEARCH_DEEP), and says so (out.deepest)
-    if (full) {
-      // rankedU and rankedP are what was not shown before this page; past this page, what is left of them, or a query cut short
-      const more = (ranked, n, cut, done, size, deepest) => !done && (ranked.length > n || cut) && size < deepest;
-      out.more = { u: more(rankedU, nU, capped.u, noU, served.u.size, SEARCH_DEEP.u), p: more(rankedP, nP, capped.p, noP, served.p.size, SEARCH_DEEP.p) };
-      out.next = { u: out.more.u ? served.u.size : 'done', p: out.more.p ? served.p.size : 'done', sid: served.sid };
-      out.deepest = (!noU && served.u.size >= SEARCH_DEEP.u && (rankedU.length > nU || capped.u)) || (!noP && served.p.size >= SEARCH_DEEP.p && (rankedP.length > nP || capped.p));
-    }
-    if (!deep && !noU && appWords.length && !named.length) {
-      const hid = await born.idOf(q, 'HiddenApp').catch(() => 0), hidden = new Set(hid ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL`, [hid, pub.INCLUDE])).map(x => Number(x.user_out)) : []);
-      const apps = await q(`SELECT u.id, u.handle, u.name, u.cover, u.bio FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL`, [APPS_HOME, pub.INCLUDE]);
-      out.apps = apps.filter(u => !hidden.has(Number(u.id)) && appWords.every(w => (u.handle + ' ' + (u.name || '')).toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, '').includes(w)))
-        .sort((x, y) => (x.handle.toLowerCase() === appWords.join('') ? 0 : 1) - (y.handle.toLowerCase() === appWords.join('') ? 0 : 1) || x.handle.length - y.handle.length).slice(0, 6)
-        .map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: String(u.bio || '').split('\n')[0].slice(0, 200), href: '/' + u.handle.toLowerCase() }));
-    }
-    lap('apps');
-    if (Date.now() - clock.t0 > 1200 || process.env.MENCH_SEARCH_TIMES) console.log('[search] ' + (Date.now() - clock.t0) + ' ms' + (full ? ' (page' + (deep ? ', later' : '') + ')' : '') + ': ' + clock.parts.filter(x => !/ [0-9]$| [0-9]{2}$/.test(x)).join(', '));      // only the parts that took 100 ms or more
-    return out;
-  }
 };
 
 /* ---------- documents: a note and all it leads to, as one page and as plain text ---------- */
@@ -3835,116 +1567,6 @@ const api = {
 const documents = require('./apps/44348')({ q, tree: (site, tag, me, o) => api.tree(site, tag, me, o), idsOf: born.idsOf, apps: async (site, me) => (await api.apps(site, me)).apps, include: pub.INCLUDE, order: ledgerOrder.UNDER('l'), leads: T.next, line: ON_A_LINE, seen: FILE_SEEN, pulse: contentPulse,
   cards: async (ids, me) => present(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', me ? me.id : 0)} AS granted FROM mench.posts p WHERE p.id = ANY($1)`, [ids, LIMITS])) });
 const explained = async () => { const id = (await born.notesOf(q, ['about'])).get('about'), [p] = id ? await q(`SELECT hashtag FROM mench.posts WHERE id = $1`, [id]) : []; return p ? p.hashtag : ''; };
-
-/* ---------- search: what is indexed, and making sure the indexes are there ---------- */
-// The words inside a name ("AtlasCamp2025" is "atlas camp 2025"), the name itself, and the title or the text beside them.
-const U_NAME = a => `mench.words(${a}handle) || ' ' || lower(${a}handle) || ' ' || coalesce(${a}name, '')`, U_BIO = a => `coalesce(${a}bio, '')`;
-const P_NAME = a => `mench.words(${a}hashtag) || ' ' || lower(${a}hashtag) || ' ' || coalesce(${pub.TITLE_INDEXED(a + 'body')}, '')`, P_TEXT = a => `coalesce(${a}body, '')`;
-const DOC = text => `to_tsvector('simple', ${text})`;
-const searching = { ready: false, fuzzy: false, trgm: '', values: false };   // trgm: the schema the pg_trgm extension lives in
-// The values on links (Shervin, 11 December 2026, 11:30 pm: "it doesn't just search the main objects of the user and post,
-// but it also searches all the link values of those users and posts"). Every word of three letters or more must be in one
-// value, read through the index on the words inside values (chains_value_like; a link's id is the id of the chain that wrote
-// it, so only live links answer). Which values a reader may find is said just below. A value finds the post it is on, or
-// else the user it was written to (a listing by its nickname, say); a post is shown only to whoever may open it (search's own check).
-// Who finds what by a value (Shervin, 13 December 2026, 12:19 pm: "As an administrator who is assigned to the superpower of
-// ideation, I need to be able to search all emails, phone numbers, and any other data point on chain. For any other user,
-// they should also be able to search for all the link values of all the users that they have access to as an admin."):
-//   - a value any list shows: everyone, as before;
-//   - a member's email or phone (the two contact fields): an administrator, for every user; anyone else, for themselves
-//     and for the users they made, which is the authority over a user the rest of the code goes by;
-//   - what a connection brought in (a guest's name, email, phone, a booking's code): an administrator, for every
-//     connection; anyone else, for the connections they read in the project they are in, as before;
-//   - a credential, a key, a draft, a vault entry, what a member keeps on their Follow of an app: nobody.
-// The wider reading is for a person signed in on the site: an API key, a loop and an AI app search as a visitor would.
-const valuesBusy = { said: 0, n: 0 };                         // when the log last said a search went without values, and how many did since
-async function valueHits(words, me, raw = '') {
-  await privateFields();
-  const onSite = !!me && !me.viaKey && !me.viaLoop, admin = onSite && isAdmin(me), mine = onSite ? Number(me.id) : 0;
-  const hidden = [...SECRET_FIELDS, ...privateValues.fields], imported = [...privateValues.imported], contacts = [EMAIL, PHONE];
-  const never = [...new Set([...SECRET_FIELDS, ...privateValues.listed])].filter(f => f !== EMAIL && f !== PHONE);
-  const keepers = me && imported.length && !admin ? await portfolio.keepersOf(me).catch(() => []) : [];
-  // a phone number is found by its digits, however it was typed or kept (604-555-0123 finds +1 604 555 0123): looked for
-  // among the phone fields alone, since a run of digits is in a great many other values
-  const digits = /^[+\d\s().-]+$/.test(String(raw).trim()) ? String(raw).replace(/\D/g, '') : '';
-  let phones = [];
-  if (digits.length >= 5) { const E = await pms.engine.ids().catch(() => null); phones = [PHONE, ...(E ? ['Phone', 'OtherPhones'].map(k => Number(E.field.get(k))).filter(Boolean) : [])]; }
-  // $1 the Follow type, $2 every hidden field, $3 what connections brought in, $4 the connections this reader reads,
-  // $5 what nobody searches, $6 the contact fields, $7 an administrator, $8 the reader
-  const MAY = `l.type <> $1 AND NOT (l.type = ANY($5::bigint[])) AND NOT (coalesce(l.user_in, 0) = ANY($5::bigint[])) AND (l.user_out IS NOT NULL OR l.post_in IS NOT NULL OR l.post_out IS NOT NULL)
-        AND (NOT (coalesce(l.user_in, 0) = ANY($2::bigint[]))
-          OR (l.user_in = ANY($3::bigint[]) AND ($7::boolean OR l.creator = ANY($4::bigint[])))
-          OR (l.user_in = ANY($6::bigint[]) AND ($7::boolean OR ($8::bigint > 0 AND (l.user_out = $8 OR EXISTS (SELECT 1 FROM mench.users o WHERE o.id = l.user_out AND o.creator = $8))))))`;
-  const args = [Number(social.TYPE.follow), hidden, imported, keepers, never, contacts, admin, mine];
-  const SHOWN = `l.user_in, l.user_out, l.post_in, l.post_out, coalesce(l.user_in = ANY($3::bigint[]), false) AS imported, coalesce(l.user_in = ANY($6::bigint[]), false) AS contact`;
-  // the ledger's own two connections (see slowPool): reading values never holds up the rest of the site. When both are
-  // taken for longer than a reader waits (eight seconds), the search answers without what values would have found, as it
-  // does when a statement runs out of time. It used to fail whole, and with it whatever had asked: on 15 December 2026 a
-  // post asked of 44 models at once had 22 answers fail here, each one searching for what is around the post.
-  let client = null;
-  try { client = await (slowPool || pool).connect(); }
-  catch (e) {
-    if (Date.now() - valuesBusy.said > 60000) { console.error('[search] values: ' + e.message + ': left out of this search' + (valuesBusy.n ? ', and of ' + valuesBusy.n + ' more since this was last said' : '')); valuesBusy.said = Date.now(); valuesBusy.n = 0; }
-    else valuesBusy.n++;
-    return [];
-  }
-  try {
-    await client.query('BEGIN');
-    await client.query('SET LOCAL statement_timeout = 2500');      // a word in a great many values: the other passes answer without it
-    const { rows } = !words.length ? { rows: [] } : await client.query(`SELECT ${SHOWN}, left(c.value, 300) AS value FROM mench.chains c JOIN mench.links l ON l.id = c.id
-      WHERE c.value IS NOT NULL AND left(c.value, 6) <> 'enc:1:' AND ${words.map((w, i) => `lower(c.value) LIKE $${i + 9}`).join(' AND ')}
-        AND ${MAY}
-      LIMIT 600`, [...args, ...words.map(w => '%' + w.replace(/[\\%_]/g, '\\$&') + '%')]);
-    const byDigits = !phones.length ? [] : (await client.query(`SELECT ${SHOWN}, left(l.value, 300) AS value FROM mench.links l
-      WHERE l.user_in = ANY($9::bigint[]) AND l.value IS NOT NULL AND regexp_replace(l.value, '\\D', '', 'g') LIKE $10 AND ${MAY} LIMIT 200`, [...args, phones, '%' + digits + '%'])).rows;
-    await client.query('COMMIT');
-    // a word is found where a word starts (or where letters turn to digits, VAN2903), not in the middle of a number or a key;
-    // and an email or a phone number written as some other value is not something to look people up by: it is found where
-    // it is a contact this reader may search (above), or what a connection of theirs brought in, or by an administrator
-    const seen = new Set(), one = r => { const k = [r.user_in, r.user_out, r.post_in, r.post_out, r.value].join(':'); if (seen.has(k)) return false; seen.add(k); return true; };
-    return [...byDigits, ...rows.filter(r => words.every(w => startsIn(String(r.value || ''), w)) && (admin || r.imported || r.contact || !(contactish(String(r.value || '').trim()) || holdsEmail(String(r.value || '')))))].filter(one);
-  } catch (e) {
-    await client.query('ROLLBACK').catch(() => {});
-    if (!/statement timeout|canceling statement/i.test(e.message)) console.error('[search] values: ' + e.message);
-    return [];
-  } finally { client.release(); }
-}
-const holdsEmail = v => /[^\s@<>"']+@[^\s@<>"']+\.[A-Za-z]{2,}/.test(v);      // an email anywhere in a longer value (an old list that kept one beside a note): not what a visitor looks people up by either
-const contactish = v => /^\S+@\S+\.\S+$/.test(v) || (/^\+?[\d\s().-]+$/.test(v) && (v.match(/\d/g) || []).length >= 9 && !/^\d{4}-\d{2}-\d{2}/.test(v));      // an email, or a phone number (not a date)
-function startsIn(value, w) {
-  const low = value.toLowerCase(), L = /\p{L}/u, D = /\p{N}/u;
-  for (let i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + 1)) {
-    const c = low[i - 1];
-    if (i === 0 || !(L.test(c) || D.test(c)) || (L.test(c) && D.test(w[0])) || (D.test(c) && L.test(w[0]))) return true;
-  }
-  return false;
-}
-// What an imported object found by search is called (its title field, as the member's connections hold it), and which window
-// opens it: a listing, a booking, a person
-const PEOPLE_KINDS = ['Guests', 'TeamUsers', 'HomeOwners', 'Vendors', 'PhoneBook'], IMPORTED = /^S[0-9a-f]{14}$/;
-async function importedNames(rows, me, admin = false) {
-  const objs = rows.filter(r => IMPORTED.test(r.handle));
-  if (!objs.length || !me) return;
-  await privateFields();
-  // an administrator signed in on the site reads every connection's (14 December 2026); anyone else, the connections they read
-  const keepers = admin && !me.viaKey && !me.viaLoop ? (await q(`SELECT DISTINCT creator FROM mench.links WHERE user_out = ANY($1::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [objs.map(r => Number(r.id))])).map(r => Number(r.creator)) : await portfolio.keepersOf(me).catch(() => []);
-  if (!keepers.length) return;
-  const E = await pms.engine.ids(), titles = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => Number(E.field.get(k))).filter(Boolean);
-  const links = await q(`SELECT user_in, user_out, value FROM mench.links WHERE user_out = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND creator = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`,
-    [objs.map(r => Number(r.id)), [...titles, ...privateValues.kinds.keys()], keepers]);
-  for (const r of objs) {
-    const its = links.filter(l => Number(l.user_out) === Number(r.id));
-    const t = titles.map(f => its.find(l => Number(l.user_in) === f && l.value)).find(Boolean), k = its.map(l => privateValues.kinds.get(Number(l.user_in))).find(Boolean) || '';
-    if (t) r.title = String(t.value).replace(/\s+/g, ' ').trim().slice(0, 120);
-    r.opens = k === 'Listings' ? 'listing' : k === 'Reservations' ? 'booking' : PEOPLE_KINDS.includes(k) ? 'person' : '';
-  }
-}
-// what the database offers a search, asked once at a start: the text indexes, and an extension that finds names spelled nearly the same (db/schema.sql)
-async function searchReady() {
-  const [x] = await q(`SELECT to_regprocedure('mench.words(text)') IS NOT NULL AND to_regclass('mench.posts_text_search') IS NOT NULL AS words, to_regclass('mench.users_name_like') IS NOT NULL AS near, to_regclass('mench.chains_value_like') IS NOT NULL AS vals,
-    (SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_trgm') AS at`);
-  Object.assign(searching, { ready: x.words, trgm: x.at || '', fuzzy: !!x.at && x.near, values: !!x.at && x.vals });
-}
 
 // A handle or a hashtag that changed keeps leading to its user or post (Shervin, 8 December): every chain that wrote the
 // user or the post is still on the ledger under the name it had then. The newest chain written under an old name says
@@ -4028,18 +1650,6 @@ async function sendText(to, body, site) {
   went('text', 'texts go out through the connection @' + via.conn.handle);
   return sent && sent.sid;
 }
-// A direct message, sent on to the member it is for at the email address they keep on the ledger. A member with no
-// address gets none, and so does one who cannot be written to (the sender is refused before this, when either has muted
-// or blocked the other). The words leave the ledger here: an email is read wherever the member reads their mail.
-async function emailMessage(site, by, to, words, files) {
-  const address = await contactOf(Number(to.id), EMAIL);
-  if (!address) return;
-  if (await quietNow(Number(to.id)).catch(() => false)) return console.log('[message] member ' + to.id + ' has notifications off: no email');      // snoozed or unsubscribed, in their own profile
-  const n = mail.notice({ site: site.name, by, words, files, origin: 'https://' + site.host, messages: await pathOf('Messages') });
-  if (DEV) return console.log('[dev] message email for member ' + to.id + ': ' + n.subject);
-  await sendEmail(address, n.subject, n.text, site);
-  console.log('[message] member ' + to.id + ' was sent the message by email');
-}
 /* ---------- the site key, and a member's email and phone number (see sitekey.js) ---------- */
 // Nothing on the ledger is encrypted (Shervin, 10 December 2026): a member's email and phone are written as they read, under
 // @EmailAddress and @Phone, and the database is private to whoever runs it. The site key signs sessions and codes.
@@ -4118,27 +1728,6 @@ const privateFields = async () => Object.assign(privateValues, await made('the v
 })).fields;
 // whether a link's value is kept out of lists (call privateFields() once before, in the same request)
 const hiddenValue = r => !!r && (Number(r.type) === social.TYPE.follow || SECRET_FIELDS.has(Number(r.user_in)) || privateValues.fields.has(Number(r.user_in)));
-// Which of those values this reader may read where a list shows them (Shervin, 14 December 2026, 4:52 pm: "As the admin and
-// the owner of that user, I should be able to see all the private values and also search for them"). The same rule as search:
-//   - a member's email or phone: an administrator, for every user; anyone else, for themselves and the users they made;
-//   - what a connection brought in (its fields, and the fields an operator added in the PMS): an administrator, for every
-//     connection; anyone else, for the connections they read in the project they are in;
-//   - a credential, a key, a draft, a vault entry, a connection's own state, what a member keeps on their Follow
-//     of an app: nobody, administrators included. A secret is never shown again once it is sent.
-// Only for a member signed in on the site: an API key, a loop and an AI app read lists as before. Rows need user_in, type,
-// creator (who wrote the link), user_out and made (who made the user it is about). Call privateFields() first.
-async function valueOpener(me) {
-  const onSite = !!me && !me.viaKey && !me.viaLoop, admin = onSite && isAdmin(me), mine = onSite ? Number(me.id) : 0;
-  if (!onSite) return () => false;
-  const keepers = admin ? null : new Set((await portfolio.keepersOf(me).catch(() => [])).map(Number));
-  return r => {
-    if (!r || Number(r.type) === social.TYPE.follow) return false;
-    const f = Number(r.user_in);
-    if (f === EMAIL || f === PHONE) return admin || Number(r.user_out) === mine || Number(r.made) === mine;
-    if (privateValues.imported.has(f)) return admin || keepers.has(Number(r.creator));
-    return false;
-  };
-}
 
 // Who signs in with this email or phone number, and where a member can be reached.
 // A member's email or phone, by its one plain form under its field: the one who had it first, when several do.
@@ -4162,6 +1751,8 @@ async function memberBy(run, field, text) {
 // a member's own values under one of the two fields, newest first
 const contactsOf = async (field, id) => (await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND post_in IS NULL AND post_out IS NULL AND value IS NOT NULL ORDER BY id DESC LIMIT 4`, [field, id])).map(r => String(r.value));
 const tidyContact = field => field === EMAIL ? siteKey.email : siteKey.phone;
+const { exportData } = require('./apps/7663199.export')({ EMAIL, NOISE, PHONE, contactsOf, hiddenValue, limitedOf, lookup,
+  named, privateFields, q, tidyContact });      // My Data: everything of a member, to take along
 async function findMember(contact) {
   const email = siteKey.email(contact), phone = email ? null : siteKey.phone(contact), field = email ? EMAIL : phone ? PHONE : 0, text = email || phone;
   const id = field ? await memberBy(q, field, text) : null;
@@ -4180,8 +1771,8 @@ async function contactOf(id, field) {
 
 /* ---------- signing in: a one-time code by email or text, then a signed cookie ---------- */
 const DEV = process.env.MENCH_DEV === '1' && !process.env.RENDER;      // on a developer's machine the code is printed instead of sent
-const sha = text => crypto.createHash('sha256').update(text).digest('hex');
 const sign = async text => crypto.createHmac('sha256', (await keys()).session).update(text).digest('base64url');
+const { websiteToken, websiteOf, website } = require('./apps/7763693.website')({ DEV, LEDGER, beat, pool, q, sign });      // Domains: a domain somebody connects by hand
 // How long a sign-in lasts is the ledger's: the value on the link to @LoginCookieExpiryDays (377 days). Browsers keep a
 // cookie for 400 days at the most, and without a number on the ledger it is 30.
 async function cookieDays() {
@@ -4196,86 +1787,7 @@ async function sessionCookie(userId) {
   const days = await cookieDays(), body = userId + '.' + (Date.now() + days * 86400000);
   return 'mench_session=' + body + '.' + await sign(body) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + days * 86400;
 }
-// ---- Login As (Shervin, 13 December 2026, 11:08 pm) ----
-// "allows the super admins who have the superpower of ideation to log in on behalf of any other user (to be able to test
-// the system on their behalf ...). It would confirm that they're going to be logged out of themselves, and instead they're
-// going to be logged in as that particular user." Only a member who holds @SuperpowerOfIdeation, signed in on the site
-// itself (never through an API key, a loop or the API's gateway), and only as a member: someone who can sign in themselves,
-// with an address or a number of their own. Never as another member who holds the superpower: that would let one
-// of them act as another, the owner of the ledger included. The session made is the other member's own, as signing in
-// makes it; who took it over, and when, is told to the server's log, and nothing of it is written on the ledger.
-const signsIn = async id => { const c = await ownContact(id); return !!c && (c.emails.length + c.phones.length > 0); };
-async function loginAsMay(me) {
-  if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the site first"));
-  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayLoginAsIsForMembersWhoHoldTheSuperpowerOfIde427v', "Login As is for members who hold the superpower of Ideation"));
-}
-const ideationIds = async () => { const power = await born.idOf(q, 'SuperpowerOfIdeation'); return new Set(power ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [power, [pub.INCLUDE, social.TYPE.follow]])).map(r => Number(r.user_out)) : []); };
-// The members one may sign in as, whose handle or name holds the search (at most 40), and how many there are in all
-async function loginAsList(me, text) {
-  await loginAsMay(me);
-  const held = await ideationIds(), words = String(text || '').trim().replace(/^@/, '').toLowerCase().slice(0, 80);
-  const members = `SELECT DISTINCT u.id, u.handle, u.name, u.cover FROM mench.users u JOIN mench.links c ON c.user_out = u.id AND c.user_in = ANY($1::bigint[]) AND c.value IS NOT NULL AND c.post_in IS NULL AND c.post_out IS NULL`;
-  const all = await q(members, [[EMAIL, PHONE]]), may = all.filter(u => Number(u.id) !== me.id && !held.has(Number(u.id)) && !ADMINS.has(Number(u.id)));
-  const fit = words ? may.filter(u => (u.handle + ' ' + (u.name || '')).toLowerCase().includes(words)) : may;
-  fit.sort((a, b) => String(a.name || a.handle).localeCompare(String(b.name || b.handle), undefined, { sensitivity: 'base' }));
-  return { ok: true, total: may.length, found: fit.length, rows: fit.slice(0, 40).map(u => ({ handle: u.handle, name: u.name || '', cover: u.cover || '' })) };
-}
-async function loginAs(site, me, body) {
-  await loginAsMay(me);
-  const ref = String(body.user ?? '').trim().replace(/^@/, '');
-  const [u] = !ref ? [] : await q(/^\d{1,18}$/.test(ref) ? `SELECT id, handle FROM mench.users WHERE id = $1` : `SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1) ORDER BY id LIMIT 1`, [ref]);
-  if (!u) throw new pub.Say(Sx('SayThereIsNoSuchMember', "There is no such member"));
-  const id = Number(u.id);
-  if (id === me.id) throw new pub.Say(Sx('SayThatIsYouAlready', "That is you already"));
-  if (ADMINS.has(id) || await holds(id, 'SuperpowerOfIdeation').catch(() => true)) throw new pub.Say(Sx('SayNotAsAnotherMemberWhoHoldsTheSuperpowerOfIde8oqr', "Not as another member who holds the superpower of Ideation"));
-  if (!(await signsIn(id))) throw new pub.Say(Sx('SayIsNotAMemberWhoSignsInSoNobodyCanSignInAsThe7qll', "@{} is not a member who signs in, so nobody can sign in as them", u.handle));
-  if (body.confirmed !== true) throw new pub.Say(Sx('SaySigningInAsAnotherMemberIsConfirmedFirst', "Signing in as another member is confirmed first"));
-  console.log('[loginas] member ' + me.id + ' (@' + me.handle + ') signed in as member ' + id + ' (@' + u.handle + ') on ' + site.host);
-  await loginAsRecord(site, me.id, id, 'in');
-  return { ok: true, handle: u.handle, cookie: await sessionCookie(id), back: await backCookie(me.id, id) };
-}
-// Back to me, a banner, and a record of each takeover (Shervin, 16 December 2026, 12:10 pm, saying yes to "a banner while
-// you're signed in as someone else, a back to me button, and a record of each takeover on the ledger"):
-//   mench_back      a second cookie set with the other member's session: who took it over, as whom, until when, signed with
-//                   the site key under a word of its own, so it is never a session. While it names the member signed in, the
-//                   page shows a banner, and Back to me signs the first member in again, if they still hold the superpower.
-//                   Signing out ends it too. Twelve hours at most.
-//   @LoginAsTakeover a hidden type of link, from the member who signed in as another to that member, written by them: "in"
-//                   when they signed in as them, "back" when they came back to themselves
-const BACK_HOURS = 12;
-async function backCookie(by, as) {
-  const body = by + '.' + as + '.' + (Date.now() + BACK_HOURS * 3600000);
-  return 'mench_back=' + body + '.' + await sign('loginas-back.' + body) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + BACK_HOURS * 3600;
-}
 const BACK_GONE = 'mench_back=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT';
-async function backOf(req, me) {
-  const m = /(?:^|;\s*)mench_back=(\d+)\.(\d+)\.(\d+)\.([A-Za-z0-9_-]+)/.exec(req.headers.cookie || '');
-  if (!m || !me || Number(m[2]) !== me.id || Number(m[3]) < Date.now()) return null;
-  try {
-    const want = Buffer.from(await sign('loginas-back.' + m[1] + '.' + m[2] + '.' + m[3])), got = Buffer.from(m[4]);
-    if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
-    const [u] = await kept(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [m[1]]);
-    return u ? { id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '' } : null;
-  } catch (e) { return null; }
-}
-async function loginAsRecord(site, by, as, said) {
-  const type = await born.idOf(q, 'LoginAsTakeover').catch(() => 0);
-  if (!type || !pool) return;
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-    await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, by, type, by, as, said]);
-    await client.query('COMMIT');
-  } catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('[loginas] the takeover was not written on the ledger: ' + quiet(e)); } finally { client.release(); }
-}
-async function loginAsBack(site, req, me) {
-  const back = await backOf(req, me);
-  if (!back) throw new pub.Refuse(Sx('SayYouDidNotSignInAsThisMemberWithLoginAsOrItWa25ip', "You did not sign in as this member with Login As, or it was more than {} hours ago: sign out, and in as yourself", BACK_HOURS));
-  if (!(await holds(back.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayNoLongerHoldsTheSuperpowerOfIdeationSignOutA0qbh', "@{} no longer holds the superpower of Ideation: sign out, and in as yourself", back.handle));
-  console.log('[loginas] member ' + back.id + ' (@' + back.handle + ') came back from member ' + me.id + ' (@' + me.handle + ') on ' + site.host);
-  await loginAsRecord(site, back.id, me.id, 'back');
-  return { ok: true, handle: back.handle, cookie: await sessionCookie(back.id) };
-}
 async function whoIs(req) {
   const m = /(?:^|;\s*)mench_session=(\d+)\.(\d+)\.([A-Za-z0-9_-]+)/.exec(req.headers.cookie || '');
   if (!m || !pool || Number(m[2]) < Date.now()) return null;
@@ -4286,90 +1798,9 @@ async function whoIs(req) {
     return u ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) } : null;
   } catch (e) { console.error('[session] ' + e.message); return null; }
 }
-// Pending codes and recent sends are kept in memory: a restart only means asking for a new code.
-const codes = new Map(), sends = new Map();
-function mayAsk(target, ip, now) {                      // per member: 5 an hour, 45 seconds apart. Per address: 30 an hour. Everyone: 300 an hour.
-  if (sends.size > 5000) for (const [k, v] of sends) if (now - v[v.length - 1] > 3600000) sends.delete(k);
-  const recent = key => (sends.get(key) || []).filter(t => now - t < 3600000);
-  const a = recent(target), b = recent('from ' + ip), c = recent('everyone');
-  if (a.length >= 5 || (a.length && now - a[a.length - 1] < 45000) || b.length >= 30 || c.length >= 300) return false;
-  sends.set(target, [...a, now]); sends.set('from ' + ip, [...b, now]); sends.set('everyone', [...c, now]);
-  return true;
-}
 const quiet = e => ((e && e.name ? e.name + ': ' : '') + String((e && e.message) || e)).replace(/\S+@\S+/g, '[address]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]').slice(0, 240);
-// A code goes to whoever asks: to a member at the address on their account, and to someone new at the address they typed,
-// which is how a new account begins. The answer is the same either way, so nobody can test which addresses are members.
-// Codes for people who are not members yet are rationed more tightly. A text goes to a number in any country, but texts
-// to numbers that are not members' are rationed by where they go (see mayText): a sign-up form that texts the whole world
-// is what "SMS pumping" fraud runs up bills through, and it shows as a burst of texts to one country or one range.
-async function loginStart(site, body, ip) {
-  const typed = String(body.contact || '').trim().toLowerCase().slice(0, 254), who = await findMember(typed), now = Date.now();
-  const fresh = who ? null : siteKey.email(typed) ? { field: EMAIL, text: siteKey.email(typed) } : siteKey.phone(typed) ? { field: PHONE, text: siteKey.phone(typed) } : null;
-  if (!mayAsk(who ? 'member ' + who.id : fresh ? fresh.text : typed, ip, now)) return { ok: false, error: Sx('SayPleaseWaitALittleBeforeAskingForAnotherCode', "Please wait a little before asking for another code") };
-  if (!who && !fresh) return { ok: true };              // not an address at all
-  for (const [k, v] of codes) if (v.until < now) codes.delete(k);
-  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0'), valid = Math.round(((await legend()).codeSeconds || 600) / 60);
-  const words = (await legend()).words, called = (words.logincode || {}).name || 'sign-in code';
-  // The code's own message is said as the ledger has it, like every text of the server (say.js). Words that lost the code,
-  // through a text renamed with no place left for it, would lock everyone out: then it is said as it is written here.
-  const withCode = (said, written) => Sx.carrying(said, written, code);
-  const line = withCode(Sx('SayIsYourForItExpiresInMinutes8dop', "{} is your {} for {}. It expires in {} minutes.", code, called, site.name, valid), code + ' is your ' + called + ' for ' + site.name + '. It expires in ' + valid + ' minutes.');
-  let field, to;
-  if (who) {
-    const reach = async f => who.field === f ? who.text : contactOf(who.id, f);
-    field = body.by === 'text' ? PHONE : EMAIL; to = await reach(field);
-    if (!to) { field = field === PHONE ? EMAIL : PHONE; to = await reach(field); }
-    codes.set(who.text, { hash: sha(code), user: who.id, until: now + valid * 60000, tries: 0 });
-    if (DEV) console.log('[dev] sign-in code for member ' + who.id + ' by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
-  } else {
-    field = fresh.field; to = fresh.text;
-    if (field === PHONE && !mayText(to, now)) { console.log('[sign-in] a text to a new number was held back: too many to its country or range this hour'); return { ok: true }; }
-    if (!mayInvite(ip, field === PHONE, now)) return { ok: false, error: Sx('SayPleaseWaitALittleBeforeAskingForAnotherCode', "Please wait a little before asking for another code") };
-    codes.set(to, { hash: sha(code), user: 0, field, until: now + valid * 60000, tries: 0 });
-    if (DEV) console.log('[dev] sign-up code by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
-  }
-  if (!DEV) (field === PHONE ? sendText(to, line, site) : sendEmail(to, withCode(Sx('SayIsYourFor13ed', "{} is your {} for {}", code, called, site.name), code + ' is your ' + called + ' for ' + site.name), line + '\n\n' + Sx('SayIfYouDidNotAskForItYouCanIgnoreThisMessage29ga', "If you did not ask for it, you can ignore this message."), site))
-    .then(() => console.log('[sign-in] a code went out by ' + (field === PHONE ? 'text' : 'email') + (who ? '' : ' to someone new')), e => console.error('[sign-in] the code was not sent by ' + (field === PHONE ? 'text' : 'email') + ': ' + quiet(e)));
-  return { ok: true };
-}
-// Texts to numbers that are not members' yet, by where they go. Outside North America: 6 an hour to one country (the
-// first three digits), 3 an hour to one range (the first six). North America: 30 and 6. SMS_COUNTRIES, when set, lists
-// the only calling codes new numbers are texted at ("1,44,61"); SMS_BLOCK lists prefixes that are never texted.
-const texted = new Map();
-const codesIn = text => String(text || '').split(/[^0-9]+/).filter(Boolean);
-const SMS_ONLY = codesIn(process.env.SMS_COUNTRIES), SMS_BLOCK = codesIn(process.env.SMS_BLOCK);
-function mayText(to, now = Date.now()) {
-  const d = String(to).replace(/\D/g, ''), home = d.startsWith('1');
-  if (!/^\+\d{8,15}$/.test(to)) return false;
-  if (SMS_ONLY.length && !SMS_ONLY.some(c => d.startsWith(c))) return false;
-  if (SMS_BLOCK.some(c => d.startsWith(c))) return false;
-  const keys = [['country ' + d.slice(0, home ? 1 : 3), home ? 30 : 6], ['range ' + d.slice(0, home ? 7 : 6), home ? 6 : 3]];
-  const recent = k => (texted.get(k) || []).filter(t => now - t < 3600000);
-  if (keys.some(([k, most]) => recent(k).length >= most)) return false;
-  if (texted.size > 5000) texted.clear();
-  for (const [k] of keys) texted.set(k, [...recent(k), now]);
-  return true;
-}
-const invited = new Map();                                 // codes sent to people who are not members: 6 an hour from one address; 200 emails and 40 texts an hour in all
-function mayInvite(ip, byText, now) {
-  const recent = key => (invited.get(key) || []).filter(t => now - t < 3600000);
-  const mine = recent('from ' + ip), all = recent(byText ? 'texts' : 'emails');
-  if (mine.length >= 6 || all.length >= (byText ? 40 : 200)) return false;
-  if (invited.size > 5000) for (const [k, v] of invited) if (now - v[v.length - 1] > 3600000) invited.delete(k);
-  invited.set('from ' + ip, [...mine, now]); invited.set(byText ? 'texts' : 'emails', [...all, now]);
-  return true;
-}
-async function loginVerify(body) {
-  const key = siteKey.email(body.contact) || siteKey.phone(body.contact) || '', c = codes.get(key), wrong = { ok: false, error: Sx('SayThatCodeIsNotRightOrItHasExpiredYouCanAskFor9o5i', "That code is not right, or it has expired. You can ask for a new one") };
-  if (!c || c.until < Date.now()) return wrong;
-  if (++c.tries > 5) { codes.delete(key); return wrong; }
-  if (sha(String(body.code || '').replace(/\D/g, '')) !== c.hash) return wrong;
-  codes.delete(key);
-  if (c.user) { await backAgain(Number(c.user)).catch(() => {}); await checkAdmin(c.user).catch(e => console.error('[admins] member ' + c.user + ' was not checked: ' + e.message)); return { ok: true, cookie: await sessionCookie(c.user) }; }
-  // someone new has shown the address is theirs: they are handed a pass, good for half an hour, to finish the account with
-  const until = Date.now() + 1800000, pass = c.field + '.' + Buffer.from(key).toString('base64url') + '.' + until;
-  return { ok: true, fresh: true, ticket: pass + '.' + await sign('signup:' + pass), suggest: c.field === EMAIL ? key.split('@')[0].replace(/[._-]+/g, ' ').replace(/\d+$/, '').trim().slice(0, 60) : '' };
-}
+Object.assign(api, require('./apps/33292')({ LEDGER, asWord, legend, q, quiet, typesNow, under }));      // Stats
+const { drafts, draftSave, draftUnread } = require('./apps/44403.drafts')({ LEDGER, beat, pool, q, quiet });      // New Note: its drafts
 
 /* ---------- a new member ---------- */
 // What the earlier platform wrote when someone joined, written the same way: the user, with a picture drawn from the
@@ -4391,29 +1822,6 @@ async function quietNow(id) {
     WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL`, [id, [...Object.keys(SNOOZE).map(Number), UNTIL_BACK], pub.INCLUDE]);
   return rows.some(r => Number(r.level) === UNTIL_BACK || Date.now() - new Date(r.time).getTime() < SNOOZE[Number(r.level)] * 30.44 * 86400000);
 }
-// Signing in again ends "Unsubscribe (until I log back in)": the member is placed back under @ActiveUsers, by themselves.
-async function backAgain(id) {
-  const rows = await q(`SELECT id FROM mench.links WHERE user_out = $1 AND user_in = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [id, UNTIL_BACK, pub.INCLUDE]);
-  if (!rows.length) return;
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query('SELECT pg_advisory_xact_lock(64167)');
-    for (const r of rows) await client.query(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [HOME.id, id, LEDGER.voided, r.id]);
-    if (!(await client.query(`SELECT 1 FROM mench.links WHERE user_out = $1 AND user_in = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [id, ACTIVE, pub.INCLUDE])).rows.length)
-      await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [HOME.id, id, pub.INCLUDE, ACTIVE, id]);
-    await client.query('COMMIT'); beat.at = 0;
-    console.log('[sign-in] member ' + id + ' is back: notifications on again');
-  } catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('[sign-in] ' + e.message); } finally { client.release(); }
-}
-const joined = new Map();
-function mayJoin(ip, now) {                                // 5 new accounts an hour from one address, 120 in all
-  const recent = key => (joined.get(key) || []).filter(t => now - t < 3600000), mine = recent(ip), all = recent('everyone');
-  if (mine.length >= 5 || all.length >= 120) return false;
-  if (joined.size > 5000) for (const [k, v] of joined) if (now - v[v.length - 1] > 3600000) joined.delete(k);
-  joined.set(ip, [...mine, now]); joined.set('everyone', [...all, now]);
-  return true;
-}
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 async function freeHandle(run, wanted) {                   // made from the name; the handle itself if nobody has it, otherwise with the next number, as before
   let base = String(wanted).normalize('NFKD').replace(/[^A-Za-z0-9]/g, '').slice(0, 50);
@@ -4422,68 +1830,6 @@ async function freeHandle(run, wanted) {                   // made from the name
   let name = base, n = 0;
   while (taken.has(name.toLowerCase())) name = base + (++n);
   return name;
-}
-async function signup(site, body, ip) {
-  const say = error => ({ ok: false, error });
-  const m = /^(\d+)\.([A-Za-z0-9_-]+)\.(\d+)\.([A-Za-z0-9_-]+)$/.exec(String(body.ticket || ''));
-  if (!m || Number(m[3]) < Date.now()) return say(Sx('SayThatTookALittleLongAskForANewCodeToStartAgai14gw', "That took a little long. Ask for a new code to start again"));
-  const want = Buffer.from(await sign('signup:' + m[1] + '.' + m[2] + '.' + m[3])), got = Buffer.from(m[4]);
-  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return say(Sx('SayThatTookALittleLongAskForANewCodeToStartAgai14gw', "That took a little long. Ask for a new code to start again"));
-  const field = Number(m[1]), typed = Buffer.from(m[2], 'base64url').toString('utf8'), text = field === EMAIL ? siteKey.email(typed) : field === PHONE ? siteKey.phone(typed) : null;
-  if (!text) return say(Sx('SayThatTookALittleLongAskForANewCodeToStartAgai14gw', "That took a little long. Ask for a new code to start again"));
-  const set = await legend(), name = oneLine(body.name, set.nameMax || 233), bio = String(body.bio ?? '').replace(/\r/g, '').trim().slice(0, 2000);
-  if (name.length < (set.nameMin || 2)) return say(Sx('SayEnterYourName', "Enter your name"));
-  const asked = String(body.handle || '').trim().replace(/^@/, '');
-  if (asked && (!/^[A-Za-z0-9]{1,55}$/.test(asked) || !/[A-Za-z]/.test(asked))) return say(Sx('SayAHandleIsLettersAndDigitsOnlyWithAtLeastOneL2crp', "A handle is letters and digits only, with at least one letter, 55 at most"));
-  if (!mayJoin(ip, Date.now())) return say(Sx('SayTooManyNewAccountsFromHereJustNowTryAgainALi4wxw', "Too many new accounts from here just now. Try again a little later"));
-  const client = await pool.connect();
-  const run = async (sql, args) => (await client.query(sql, args)).rows;
-  const add = async (creator, type, c) => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`,
-    [site.id, creator, type, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null]))[0].id);
-  try {
-    await client.query('BEGIN');
-    await client.query('SELECT pg_advisory_xact_lock(64167)');                       // the ledger's writer lock, so the checks below stay true until the commit
-    // one account to an email, one to a phone number (Shervin, 13 December, 1:54 pm): said by what it is, with what to do
-    if (await memberBy(run, field, text)) throw new pub.Say(field === PHONE ? Sx('SayThatPhoneNumberIsAlreadyRegisteredSignInWith84ur', "That phone number is already registered. Sign in with it instead") : Sx('SayThatEmailAddressIsAlreadyRegisteredSignInWit7upz', "That email address is already registered. Sign in with it instead"));
-    if (asked && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [asked])).length) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another handle", asked));
-    const handle = asked || await freeHandle(run, name);
-    if (born.kept(handle)) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another handle", handle));
-    const [pick] = await run(`SELECT u.cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND u.cover ~ '^fa' ORDER BY random() LIMIT 1`, [ANIMALS, pub.INCLUDE]);
-    const id = await add(GUEST, USER_CHAIN, { value: '@' + handle + '\n' + (pick ? pick.cover : 'far fa-at') + '\n' + name + (bio ? '\n' + bio : '') });
-    await add(id, pub.INCLUDE, { user_in: field, user_out: id, value: text });
-    await add(id, pub.INCLUDE, { user_in: ACTIVE, user_out: id });
-    if (!(await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [site.id, id, pub.INCLUDE])).length) await add(id, pub.INCLUDE, { user_in: site.id, user_out: id });
-    // a new Mench (a fork, 12 December): the first member to join a ledger that has no other member and no administrator is
-    // given the superpower of Ideation by the site, so it has its administrator. A ledger with members never does this.
-    const power = await born.idOf(q, 'SuperpowerOfIdeation');
-    if (power && !(await ledgerAdmins()).length && Number((await run(`SELECT count(*) AS n FROM mench.links WHERE user_in = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL`, [ACTIVE, pub.INCLUDE]))[0].n) === 1) {
-      await add(site.id, pub.INCLUDE, { user_in: power, user_out: id });
-      console.log('[admins] member ' + id + ' is the first to join this Mench: given the superpower of Ideation by the site');
-    }
-    // an invitation (Shervin, 8 December): whoever joins through a member's invite link is linked to them as @Invited, and
-    // the two follow each other from the start. The inviter's follow is written as the inviter: sharing the link asked for it.
-    const inv = String(body.invite || '').trim().replace(/^@/, ''), invited = /^[A-Za-z0-9]{1,55}$/.test(inv) ? await born.idOf(q, 'Invited').catch(() => 0) : 0;
-    let invitedBy = '';
-    if (invited) {
-      const [host] = await run(`SELECT u.id, u.handle FROM mench.users u WHERE lower(u.handle) = lower($1) AND EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = ANY($2::bigint[]) AND a.user_out = u.id AND a.type = $3 AND a.post_in IS NULL AND a.post_out IS NULL)`, [inv, await members(), pub.INCLUDE]);
-      if (host) {
-        await add(id, invited, { user_in: Number(host.id), user_out: id });
-        await add(id, social.TYPE.follow, { user_in: Number(host.id), user_out: id, num: await social.nextNum(run, Number(host.id)) });
-        await add(Number(host.id), social.TYPE.follow, { user_in: id, user_out: Number(host.id), num: 0 });
-        invitedBy = host.handle;
-      }
-    }
-    await client.query('COMMIT');
-    beat.at = 0;
-    console.log('[sign-up] member ' + id + ' joined on site ' + site.id + ' by ' + (field === PHONE ? 'text' : 'email') + (invitedBy ? ', invited by @' + invitedBy : ''));
-    await checkAdmin(id).catch(e => console.error('[admins] member ' + id + ' was not checked: ' + e.message));
-    return { ok: true, handle, cookie: await sessionCookie(id) };
-  } catch (e) {
-    await client.query('ROLLBACK').catch(() => {});
-    if (e instanceof pub.Say) return say(e.message);
-    if (e.code === '23505') return say(Sx('SayThatHandleWasJustTakenChooseAnother0yju', "That handle was just taken. Choose another"));
-    throw e;
-  } finally { client.release(); }
 }
 // Managing users, posts and links by hand (manage.js). The users this code finds by id are kept from being removed there.
 const HELD = new Set([...Object.values(LEDGER), ...Object.values(WORDS), ...CHAIN_FIELD.keys(), ...Object.values(pub.KIND), ...Object.values(T), ...LIMITS, HOME.id, GUEST, ACTIVE, ANIMALS, EMAIL, PHONE, NOTIFY, UNTIL_BACK, ...Object.keys(SNOOZE).map(Number), ...require('./profiles').IDS, APPS_HOME, pub.POST, pub.VOID, pub.INCLUDE].filter(Boolean));
@@ -4504,6 +1850,15 @@ const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contac
 const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => teamsApp.runsTeam(me, u), asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise });      // like, save, follow, subscribe, mute, block, report
+Object.assign(api, require('./apps/3445693')({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hiddenValue, isAdmin,
+  legend, limitedOf, loadSites, lookup, pool, privateFields, q, quiet, readable, slowPool, social, typesNow, under }));      // History: the ledger, chain by chain
+const { trending, ...feedApp } = require('./apps/3897349')({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, social,
+  under }); Object.assign(api, feedApp);      // Feed
+const { loginAsList, loginAs, backOf, loginAsBack } = require('./apps/27238')({ ADMINS, EMAIL, PHONE, holds, kept, ownContact,
+  pool, q, quiet, sessionCookie, sign, social });      // Login As
+const { loginStart, loginVerify, signup } = require('./apps/4269')({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER,
+  PHONE, UNTIL_BACK, USER_CHAIN, beat, contactOf, findMember, freeHandle, ledgerAdmins, legend, memberBy, members, oneLine,
+  pool, q, quiet, sendEmail, sendText, sessionCookie, sign, social });      // Login / Register
 const commandRules = require('./commands');      // AI commands: what a note references beside its AI to say how it is answered
 const { CHOICE } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the note it answers, until its writer says otherwise
 pub.editWith({ within: readers.within });                     // and who reads what is written inside a note: the choices of a question, and the note a new #hashtag starts
@@ -4670,7 +2025,6 @@ pub.guardWith(async user => { const id = await born.idOf(q, 'PMSConversationDone
 // time the app is opened. apps/3904955.js holds the cases; here is what each needs to know of this server. A case that asks for
 // a page asks this same server, as a visitor would, with a word of its own so that it is not counted against any address's limit.
 const STARTED = Date.now(), healthPass = new Set(), askedOutside = new Map();
-const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && healthPass.delete(String(req.headers['x-mench-health']));
 // What each page asks the server for once it is open, by the handle its app was born with. It is asked for as the
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
@@ -4837,6 +2191,10 @@ const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, acts, pms, freeHa
   scores: async () => new Map((await models.index(null)).models.filter(x => x.score !== null && x.h).map(x => [String(x.h).toLowerCase(), x.score])),
   settings: async () => { const ids = new Set(await quietIds()), loop = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (loop) ids.add(loop); return ids; },      // (and @Loops: a loop is made by its member, never by an answer's own words, 12 December)
   openBody: (row, me) => bodyFor(row, me) });      // a member's own connection to an AI app, and its answers
+const { appsOnPost, APP_STATE, ...appStore } = require('./apps/6287')({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }); Object.assign(api, appStore);      // the App Store
+Object.assign(api, require('./apps/3541686.chats')({ CARD, DEV, EMAIL, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, contactOf,
+  made, pathOf, pool, present, q, quiet, quietNow, sendEmail, social }));      // Messages: the chats of members
+const { firstSteps } = require('./apps/3901319')({ ai, api, q, social, trending });      // First Steps
 // Messaging apps (Shervin, 9 December): what is sent through a connected number, the calls its service makes to Mench, which
 // numbers are answered here, and the AI assistant of a WhatsApp number, asked with its member's own key.
 const messaging = require('./apps/3541686.messaging')({ q, pool, pub, sitekey: siteKey, keys, findMember: (field, text) => memberBy(q, field, text), pms, inbox, ai, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; }, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', wait: Number(standIn('MSG_WAIT_MS')) || undefined, pace: Number(standIn('MSG_PACE')) || undefined });
@@ -4883,6 +2241,7 @@ const agreements = require('./apps/7660434')({ pool, q, pub, LIMITS, OPEN, GRANT
 // My Data (apps/7663199.js; Shervin, 13 December, 4:29 pm): what a member brings in from other AI services, written as posts only they open, and its file kept sealed
 const myData = require('./apps/7663199')({ pool, q, pub, reads: (rows, me) => readFor(rows, me), keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), versions: a => ai.versions(a), get brief() { return ai.brief; } },
   admin: me => isAdmin(me), fresh: me => isFresh(me), moved: () => { beat.at = 0; }, log: m => console.log(m) });
+const { aiChats } = require('./apps/5992479')({ ai, api, myData, q });      // AI Chats
 // Knowledge Sources (apps/7694820.js): a file's words, or a page read from a web address, as a knowledge document in parts
 const knowledge = require('./apps/7694820')({ pool, q, pub, manage, outbound: require('./outbound'), LIMITS, most: { docs: require('./brief').MOST.knowledge.roots, parts: require('./brief').MOST.knowledge.parts }, log: line => console.log('[knowledge] ' + line) });
 // Distill (apps/7694817.js): one of a member's models reads what they point at and breaks it into pieces to keep. `ai` is made further down, so it is read when it is used
@@ -4909,6 +2268,7 @@ function mayKeepData(id, kept = false, now = Date.now()) {      // kept: one was
 // Drive (apps/5990204.js; Shervin, 12 December, 4:08 pm): a member's files and the sheets, documents and presentations they opened of a post
 const drive = require('./apps/5990204')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_KIND, TITLE, credentials: async me => (await vaultList(me)).total, data: (me, before, n) => myData.files(me, before, n), agreements: (me, o) => agreements.folder(me, o), created: (me, before, n, only) => createdBy(me, before, n, { only, noFiles: true }), START: T.startUser, isAdmin: me => isAdmin(me), maySheet: async (me, p) => Number(p.creator) === me.id || isAdmin(me) || !!(await tasks.adminOf(me, p).catch(() => false)), log: m => console.log(m) });
 const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.user_out = u.id AND k.type = ${pub.INCLUDE} AND k.post_in IS NULL AND k.post_out IS NULL)`;
+const { createdBy } = require('./apps/5736954')({ IS_FILE, ownWords, q });      // Recently Created
 const discover = require('./apps/44328')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart'), sign: () => agreements.formId(), signature: body => agreements.compose(body) });      // walking a tree: start, next, skip, choose; once, or once per start
 // the task manager: tasks are posts that reference @todo, their states links of the four types under @TaskStatus (apps/3897375.js)
 // AI Usage over a stretch of time (Shervin, 9 December): a member's own numbers, added up over the range the page asks
@@ -4932,6 +2292,8 @@ const tasks = require('./apps/3897375')({ pool, q, pub, LIMITS, OPEN, GRANTED, C
   idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE, NOTIFY, members,
   superOf: me => (me && me.id && !me.viaKey ? holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false),      // a super admin: who holds the superpower of Ideation
   ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // (ruleFrom: a local check alone; on Render it is never set)
+Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedOf, lookup, named,
+  privateFields, q, tasks, typesNow }));      // Sheet
 // Mass Edit Links (linkvalues.js; Shervin, 14 December 2026, 4:20 pm): on a user's page, the value of every line that gives
 // it one in the posts that reference it, changed in one window and saved as an edit of each post, by whoever may change both
 const linkValues = require('./linkvalues')({ pool, q, pub, Refuse: pub.Refuse, GRANT, TITLE_PLAIN: pub.TITLE_PLAIN, named, lookup, read: (rows, me) => readFor(rows, me),
@@ -5044,6 +2406,9 @@ async function widgetsFor(site, me) {
 }
 const livepages = require('./apps/3900252.livepages');
 const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pub.Refuse, tasks, newTeam: (site, me, body) => teamsApp.act(site, me, { ...body, do: 'new' }), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), log: m => console.log(m) });
+const { IMPORTED, importedNames, searchReady, ...searchApp } = require('./apps/7256')({ APPS_HOME, CARD, EMAIL, GRANTED,
+  LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes, homeFeed, isAdmin, pms, pool, portfolio, present,
+  privateFields, privateValues, q, quietUsers, slowPool, social }); Object.assign(api, searchApp);      // Search
 // The cleaning fields of every listing Genie is on for, to whoever may run the checkout cleaning sync
 async function checkoutSetup(me) {
   if (!me || me.viaKey) return { signin: true };
@@ -5160,13 +2525,16 @@ async function fileUser(site, me, kept) {
 // The files among these users: id → { handle, url, kind }.
 const INSIDE_LINES = '\u0000lines', INSIDE_ALL = '\u0000all';      // api.post asked for one note to open where it stands, with the notes inside it (inside.js)
 const COUNTS_ONLY = '\u0000counts';                         // api.user and api.post asked for their menu's counts alone (a glance)
+Object.assign(api, require('./apps/5736771')({ APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, LEDGER, LIMITS,
+  NOISE, OPEN, REACH, T, TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, isAdmin, legend, lookup, named,
+  present, q, quiet, readers, social, typesNow, under, viaOf }));      // Note: the page of a note
+Object.assign(api, require('./apps/5736774')({ CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE,
+  OPEN, ORDER_MOST, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, filesAmong, formerly, hiddenTypes, hiddenValue,
+  importedNames, isAdmin, legend, linkValues, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
+  privateValues, profileCounts, q, realPeople, social, teamsApp, typesNow, under, viaOf, websiteOf }));      // Profile: the page of a source
 const report = { memo: new Map() };                           // the pages of api.report, until the pulse moves
-let tofollowMemo = { at: 0, rows: null };                      // the members most followed, the same for every reader, read again every five minutes
+Object.assign(api, require('./apps/3895642')({ T, ai, followTypes, members, q, social }));      // Who to Follow
 const aiContext = (...a) => api.aiAround(...a);
-// A message's words as its chat shows them: the lines that only say who it is for (;@member) are left out.
-const messageText = c => String(c.text || '') === '' && !c.title ? '' : [c.title, c.text].filter(x => x !== undefined && x !== null && x !== '').join('\n').split('\n').filter(l => !/^\s*;@[A-Za-z0-9_]+\s*$/.test(l)).join('\n').trim();
-// The users that stand for AI versions, whose answers in a chat belong to it
-const aiVersionIds = async () => (await api.aiSets()).flatMap(s => s.ids.slice(1));
 // A file's address as a page reads it: an encrypted one (a file of a limited post) is read from the site the reader is on (its address on the ledger names
 // the site it was sent from), so a member's own sign-in comes with the request.
 const SEALED_FILE = /^https:\/\/[^/]+(\/[A-Za-z0-9_-]+\/s[0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg))$/;
@@ -5206,6 +2574,11 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // Sign-in opens only once the site key is ready and every value on the ledger reads as it was written, so a half-prepared
 // ledger never looks like a lost code.
 const state = { ledger: false, ready: false, trouble: '', tries: 0 };
+const { loopLinks, loopPaused, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
+  loopNow, loopPause, loopCheck, loopsStand } = require('./apps/3904406.run')({ ADMINS, ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME,
+  LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout, claims, contactOf, core, holds, hostsOf, isFresh, loadSites,
+  lookup, made, mayPost, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet,
+  quietNow, realPeople, sendEmail, siteFor, social, state, stopping, unassign });      // Loops: how one runs
 // Settings that became ledger values (Shervin, 12 December 2026: "we want to move them to ... on-chain information"):
 //   SITES        a site's tagline is the first line of its own description; its name, picture and background are its own
 //   EMAIL_FROM   the home site's own address is the value of the link that places it under @EmailUs, as for every site
@@ -5320,19 +2693,6 @@ async function testCasesByClock() {
   const users = await jobUsers(), job = users.jobtestcases, [was] = job ? await jobViews(job.id, 1) : [];
   const before = was && was.said.includes('Failing: ') ? was.said.split('Failing: ')[1].trim() : '', now = failing.length ? [...new Set(failing)].sort().join(' ') : '';
   return { said, keep: before !== now };
-}
-// how the loops stand, for Background View and Test Cases: how many there are, are paused, are under way now, and which were
-// cut off and are still waiting to be taken up (under way for two minutes and more with nobody holding their claim)
-async function loopsStand() {
-  const all = (await loopLinks()).filter(l => l.spec), posts = all.map(l => l.post), minute = Math.floor(Date.now() / 60000);
-  const [last, paused] = await Promise.all([loopLast(posts), loopPaused(posts).catch(() => new Map())]);
-  const open = all.filter(l => { const v = last.get(l.post); return !!v && loops.read(v.value, v.state).state === 'open' && minute - v.num <= LOOP_OPEN; });
-  const taken = open.length ? await claimsOf.taken(q, open.map(l => loopKey(l.post))).catch(() => null) : new Set();
-  // under way with nobody at it for two minutes and more: not held in the database, and not a run this server is still making
-  const waiting = taken ? open.filter(l => !taken.has(loopKey(l.post)) && !claims.has(loopKey(l.post)) && !paused.has(l.post) && minute - last.get(l.post).num >= 2).map(l => l.hashtag) : [];
-  // a run this server began more than half an hour ago and has not ended: what it asks (an AI, an email) takes minutes
-  const mine = loopClock.runs().filter(r => r.began), long = mine.filter(r => Date.now() - r.began > 1800000).map(r => ({ hashtag: r.hashtag, minutes: Math.round((Date.now() - r.began) / 60000) }));
-  return { loops: all.length, paused: all.filter(l => paused.has(l.post)).length, open: open.length, running: mine.length, waiting, long, ...loopClock.counts() };
 }
 // the last starts of a server, newest first: each a turn of @JobServerStart kept on the ledger → [{ at, code, server }]
 async function serverStarts(limit = 12) {
@@ -5452,6 +2812,8 @@ async function start() {
 
 /* ---------- http ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const { newModelsRun, allModelsPage } = require('./apps/3895802.news')({ DEV, EMAIL, ai, contactOf, esc, models, pathOf, quiet,
+  sendEmail });      // All Models: the new ones, found and told
 // Readers are told which platform a site runs on in one place only, its sign-in page. Programs are told on every answer:
 // in this header, in the "generator" line and the opening comment of each page (web/index.html), and at the top of /robots.txt.
 const PLATFORM = 'Mench (https://mench.com)';
@@ -5508,84 +2870,6 @@ const json = (res, code, body) => {
   if (!held.length) return send();
   coverUrls([...new Set(held.map(o => o.cover.slice(1).toLowerCase()))]).then(() => { for (const o of held) { const url = (coverMemo.get(o.cover.slice(1).toLowerCase()) || {}).url; o.coverRef = o.cover; o.cover = url || ''; } }).catch(() => {}).then(send);
 };
-
-/* ---------- the API: a member's keys, and the gateway that answers /api/v1 ---------- */
-// A key is 'mench_' and 43 random characters, shown to its member once. The ledger never holds it: what is written is a
-// link that places the member under @APIKeys, as an email places them under @EmailAddress. Its number is a fingerprint
-// of the key's digest, by which the server finds the link when the key is sent; its value, a private value, holds that
-// digest, the name the member gave the key, what it may do, and its last four characters.
-// Revoking a key voids the link. Written by the member, never logged, never sent to anyone again.
-// A connection an agent signed in for (oauth.js) is such a key too, made the moment the member allowed it. Its value also
-// holds the address it was made for (this site's /mcp: it opens nothing else) and where the agent sent the member back
-// to, by which the ledger tells whose it is (@AgentReturns). It is listed on All AI Agents, apart from the keys made by hand.
-const KEY_MAX = 10, API_LIMIT = { open: 30, key: 120 };     // keys a member may hold; requests a minute without a key (for each address) and with one
-const keyMemo = new Map(), apiSeen = new Map();
-const keyDigest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
-const keyField = async () => (await born.idsOf(q, ['apikeys'])).apikeys || 0;
-const keyOpen = value => { try { const v = JSON.parse(value); return v && typeof v.d === 'string' ? v : null; } catch (e) { return null; } };
-// when each key was last used, while this server runs: what Connectors says of an agent's connection (Shervin, 10 December)
-const keyUsed = new Map();
-async function keyOwner(token) {
-  if (!/^mench_[A-Za-z0-9_-]{43}$/.test(String(token))) return null;
-  const d = keyDigest(token), hit = keyMemo.get(d);
-  if (hit && Date.now() - hit.at < 20000) { if (hit.member) { if (keyUsed.size > 20000) keyUsed.clear(); keyUsed.set(hit.link, Date.now()); } return hit.member ? hit : null; }      // remembered for twenty seconds: a key revoked here stops at once (keyDrop), one whose link was voided by hand within that time
-  if (keyMemo.size > 5000) keyMemo.clear();
-  const field = await keyField(), k = field ? await keys() : null;
-  const rows = field ? await q(`SELECT l.id, l.user_out AS member, l.value FROM mench.links l WHERE l.user_in = $1 AND l.num = $2 AND l.type = $3 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id LIMIT 8`, [field, siteKey.blind(k, field, d), pub.INCLUDE]) : [];
-  for (const r of rows) {
-    const v = keyOpen(r.value);
-    if (v && v.d.length === d.length && crypto.timingSafeEqual(Buffer.from(v.d), Buffer.from(d))) { const out = { member: Number(r.member), link: String(r.id), scope: ['read', 'write', 'admin'].includes(v.s) ? v.s : 'read', name: String(v.n || ''), aud: typeof v.a === 'string' ? v.a : '', at: Date.now() }; keyMemo.set(d, out); keyUsed.set(out.link, Date.now()); return out; }
-  }
-  keyMemo.set(d, { at: Date.now() });
-  return null;
-}
-async function keyList(me) {
-  const field = await keyField(), out = [];
-  for (const r of field ? await q(`SELECT l.id, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 50`, [field, me.id, pub.INCLUDE]) : []) {
-    const v = keyOpen(r.value);
-    const back = v && v.a ? oauth.parseBack(v.r) : null;
-    if (v) out.push({ id: String(r.id), name: String(v.n || ''), may: v.s, ends: String(v.t || ''), time: r.time, used: keyUsed.has(String(r.id)) ? new Date(keyUsed.get(String(r.id))).toISOString() : undefined, ...(v.a ? { via: 'agent', back: back ? (back.loop ? '' : back.host) : '', returns: back ? back.shown : '' } : {}) });
-  }
-  return { ok: true, keys: out, most: KEY_MAX, admin: !!me.admin, ready: !!field };
-}
-// via: for a connection an agent signed in for, { aud: the address it is for, back: where the agent sent the member back to }
-async function keyMake(site, me, body, via) {
-  const name = String(body.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), scope = String(body.may || 'read');
-  if (!name) throw new pub.Say(Sx('SayGiveTheKeyANameSoYouCanTellYourKeysApart1ipt', "Give the key a name, so you can tell your keys apart"));
-  if (!['read', 'write', 'admin'].includes(scope) || (scope === 'admin' && (!me.admin || via))) throw new pub.Say(Sx('SayAKeyMayReadOrReadAndWrite3xd6', "A key may read, or read and write"));
-  const field = await keyField();
-  if (!field) throw new pub.Say(Sx('SayKeysAreNotSetUpOnThisLedgerYet', "Keys are not set up on this ledger yet"));
-  const held = (await keyList(me)).keys.filter(x => (x.via === 'agent') === !!via).length;
-  if (via && held >= agentsOf.MOST) throw new pub.Say(Sx('SayYouHaveConnectionsTheMostAMemberHoldsEndOneF727m', "You have {} connections, the most a member holds. End one first", agentsOf.MOST));
-  if (!via && held >= KEY_MAX) throw new pub.Say(Sx('SayYouHaveKeysTheMostAMemberHoldsRevokeOneFirst75e2', "You have {} keys, the most a member holds. Revoke one first", KEY_MAX));
-  const k = await keys(), token = 'mench_' + crypto.randomBytes(32).toString('base64url'), d = keyDigest(token);
-  const [{ id }] = await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`,
-    [site.id, me.id, pub.INCLUDE, field, me.id, siteKey.blind(k, field, d), JSON.stringify({ d, n: name, s: scope, t: token.slice(-4), ...(via ? { a: via.aud, r: via.back } : {}) })]);
-  keyMemo.delete(d);
-  console.log(via ? '[agents] member ' + me.id + ' connected an agent that may ' + scope + ' (link ' + id + ')' : '[api] member ' + me.id + ' made a key that may ' + scope + ' (link ' + id + ')');
-  return { ok: true, key: token, id: String(id), name, may: scope, ends: token.slice(-4) };
-}
-// the member a key acts as, the way every endpoint is handed them
-const keyMember = (usr, k) => ({ id: Number(usr.id), handle: usr.handle, name: usr.name || '', cover: usr.cover || '', admin: ADMINS.has(Number(usr.id)) && k.scope === 'admin' && !k.aud, viaKey: true, scope: k.scope === 'admin' && k.aud ? 'write' : k.scope, keyName: k.name, keyLink: k.link });
-async function keyDrop(site, me, id) {
-  const field = await keyField();
-  const [l] = field && /^\d{1,18}$/.test(String(id)) ? await q(`SELECT id FROM mench.links WHERE id = $1 AND user_in = $2 AND user_out = $3 AND type = $4 AND post_in IS NULL AND post_out IS NULL`, [String(id), field, me.id, pub.INCLUDE]) : [];
-  if (!l) throw new pub.Say(Sx('SayThatKeyIsAlreadyGone', "That key is already gone"));
-  await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, pub.VOID, l.id]);
-  for (const [d, v] of keyMemo) if (v.link === String(l.id)) keyMemo.delete(d);
-  console.log('[api] member ' + me.id + ' revoked a key (link ' + l.id + ')');
-  return { ok: true };
-}
-// How many requests an address or a key has made this minute.
-function apiMay(who, most) {
-  const now = Date.now(), minute = Math.floor(now / 60000);
-  if (apiSeen.size > 20000) for (const [k, v] of apiSeen) if (v.m !== minute) apiSeen.delete(k);
-  const seen = apiSeen.get(who);
-  if (!seen || seen.m !== minute) { apiSeen.set(who, { m: minute, n: 1 }); return 0; }
-  return ++seen.n > most ? 60 - Math.floor((now % 60000) / 1000) : 0;       // 0, or the seconds until the next minute
-}
-// The same question without counting: has this one already made as many as it may this minute?
-const apiOver = (who, most) => { const now = Date.now(), seen = apiSeen.get(who); return seen && seen.m === Math.floor(now / 60000) && seen.n >= most ? 60 - Math.floor((now % 60000) / 1000) : 0; };
 // The gateway calls the site's own addresses, on this same server, as the member a key belongs to. Who that is travels
 // as a ticket: a random word kept here for a few seconds, taken once, and only from a request that came from this
 // machine. So an endpoint can do exactly what its member can do on the site, and nothing the site would refuse.
@@ -5603,89 +2887,9 @@ function ticketed(req) {                                // null: no ticket · fa
   if (t && t.until > Date.now()) req.menchApp = t.app || 0;      // the app of the door it came through (the API): kept with the ticket, never read from the request
   return t && t.until > Date.now() ? t.me : false;
 }
-function inner(req, me, method, path, body) {
-  return new Promise((resolve, reject) => {
-    const data = body === undefined ? null : Buffer.from(JSON.stringify(body)), headers = { host: req.headers.host || 'mench.com', accept: 'application/json', 'x-forwarded-for': callerOf(req) };
-    if (req.headers['x-forwarded-host']) headers['x-forwarded-host'] = req.headers['x-forwarded-host'];      // so the call is answered by the same site as the request (siteFor)
-    if (me && path.startsWith('/api/')) { const word = crypto.randomBytes(24).toString('base64url'); tickets.set(word, { me, until: Date.now() + 20000, app: applayer.now() }); headers['x-mench-ticket'] = word; }      // only the site's own API reads a ticket
-    if (tickets.size > 500) for (const [k, v] of tickets) if (v.until < Date.now()) tickets.delete(k);
-    if (data) { headers['content-type'] = 'application/json'; headers['content-length'] = data.length; }
-    const r = http.request({ host: '127.0.0.1', port: process.env.PORT || 3000, method, path, headers }, res => {
-      const parts = []; res.on('data', d => parts.push(d));
-      res.on('end', () => { let data = null; try { data = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch (e) { /* not JSON: the status says the rest */ } resolve({ status: res.statusCode, data }); });
-    });
-    r.setTimeout(30000, () => r.destroy(new Error('The site took too long to answer')));
-    r.on('error', reject);
-    if (data) r.write(data);
-    r.end();
-  });
-}
-// The names the ledger gives everything the API shows: its endpoints, scopes, use cases and words, each found by the
-// handle it was born with.
-const apiNames = () => made('the names of the API', async () => {
-  const ids = await born.idsOf(q, apiv1.NAMES), rows = Object.keys(ids).length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio FROM mench.users WHERE id = ANY($1)`, [Object.values(ids)]) : [];
-  const byId = new Map(rows.map(r => [Number(r.id), r])), map = new Map();
-  // where each one stands in its list: the ledger's order (the number on the link that places it), which the page, /api.md and the index follow
-  const lists = ['apiendpoints', 'apiscopes', 'apiusecases'].map(h => ids[h]).filter(Boolean);
-  const placed = lists.length ? await q(`SELECT l.user_out AS id, row_number() OVER (PARTITION BY l.user_in ORDER BY ${ledgerOrder.UNDER('l')}) AS at FROM mench.links l
-    WHERE l.user_in = ANY($1) AND l.type = $2 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL`, [lists, pub.INCLUDE]) : [];
-  const at = new Map(); for (const r of placed) if (!at.has(Number(r.id))) at.set(Number(r.id), Number(r.at));
-  for (const h of apiv1.NAMES) { const r = byId.get(ids[h.toLowerCase()]); if (r) map.set(h, { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.bio.trim(), on: true, at: at.get(Number(r.id)) }); }
-  return k => map.get(k) || { handle: k, name: k, cover: '', about: '', on: false };
-});
-const whereOf = req => { const host = String(req.headers.host || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || 'mench.com'; return (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host; };      // the address this site was asked at, as About works it out
-// The address a member's browser is at: where an app's maker sends them back to after a sign-in there. Behind a site of
-// its own in front of the server it is that site's host, as siteFor reads it, so the member comes back signed in.
-const cameAt = req => { const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(',')[0].trim().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || 'mench.com'; return (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host; };
-// What the documentation is made from: the names, the marks the ledger knows, its numbers, and the AI apps by name.
-async function apiDocs(req, site) {
-  const [named, typed, ledger, page] = [await apiNames(), await pub.types(q), (await inner(req, null, 'GET', '/ledger.json')).data || {}, await pathOf('API')];
-  return { where: whereOf(req), page, site, named, kinds: typed.kinds, ledger, limits: API_LIMIT, tools: mcp.TOOLS, agents: await pathOf('PMSImporter'), aiApps: (await ai.apps().catch(() => [])).filter(a => a.service).map(a => a.handle) };
-}
-// One endpoint of the API, carried out for a member: by a request to /api/v1 (the gateway below) or as a tool an agent
-// calls at /mcp (connector). Either way it is the site's own addresses that are asked, as that member.
-const apiRun = async (req, site, me, e, x) => e.run({ site, where: whereOf(req), page: await pathOf('API'), me, method: x.method, params: x.params, query: x.query, body: x.body, named: await apiNames(), types: () => pub.types(q),
-  replyMark: async () => { const mark = String((((await legend()).words.publicreply) || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#'; },
-  inner: (method, path, data) => inner(req, me, method, path, data) });
-async function gateway(req, res, u, site) {
-  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS', 'access-control-max-age': '86400' };
-  const send = (code, body, more) => { const buf = Buffer.from(JSON.stringify(body, null, 2) + '\n'); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-powered-by': PLATFORM, 'content-length': buf.length, ...cors, ...(more || {}) }); res.end(buf); };
-  if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
-  if (!pool || !state.ledger) { req.resume(); return send(503, { error: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The ledger is not ready yet. Try again in a moment") }); }
-  const from = callerOf(req), where = whereOf(req), sent = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.authorization || '');
-  let me = null;
-  if (req.headers.authorization && !sent) { req.resume(); return send(401, { error: Sx('SaySendTheKeyAsAuthorizationBearer8avz', "Send the key as \"Authorization: Bearer <key>\"") }); }
-  if (sent) {
-    const wait = apiOver('unknown ' + from, 20);         // an address that keeps sending keys nobody made is slowed down; a key that is known is never counted here
-    if (wait) { req.resume(); return send(429, { error: Sx('SayTooManyKeysThatAreNotKnownHereTryAgainInSeco64k3', "Too many keys that are not known here. Try again in {} seconds", wait) }, { 'retry-after': String(wait) }); }
-    const k = await keyOwner(sent[1]), [usr] = k ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [k.member]) : [];
-    if (!usr) { req.resume(); apiMay('unknown ' + from, 20); return send(401, { error: Sx('SayThatKeyIsNotKnownHereItMayHaveBeenRevokedKey3a2e', "That key is not known here. It may have been revoked. Keys are made at {}", '' + where + (await pathOf('API'))) }); }
-    if (k.aud) { req.resume(); return send(401, { error: Sx('SayThatKeyIsAConnectionAnAgentSignedInForItOpen4hil', "That key is a connection an agent signed in for: it opens {} and nothing else. Keys for this API are made at {}", k.aud, '' + where + (await pathOf('API'))) }); }
-    me = keyMember(usr, k);
-  }
-  const wait = !me && healthPassed(req) ? 0 : me ? apiMay('key ' + me.keyLink, API_LIMIT.key) : apiMay('open ' + from, API_LIMIT.open);      // a question this server asks itself for Test Cases is nobody's
-  if (wait) { req.resume(); return send(429, { error: me ? Sx('SayThatIsRequestsInAMinuteTheMostAKeyMakesTryAg69qk', "That is {} requests in a minute, the most a key makes. Try again in {} seconds", API_LIMIT.key, wait) : Sx('SayThatIsRequestsInAMinuteTheMostAnAddressWitho9wzf', "That is {} requests in a minute, the most an address without a key makes. Try again in {} seconds", API_LIMIT.open, wait) }, { 'retry-after': String(wait) }); }
-  const found = apiv1.find(req.method, u.pathname.slice(apiv1.BASE.length));
-  if (!found) { req.resume(); return send(404, { error: Sx('SayThereIsNoSuchAddressEveryEndpointIsListedAtA3jwn', "There is no such address. Every endpoint is listed at {} and explained at {}/api.md", '' + where + apiv1.BASE, where) }); }
-  if (found.allow) { req.resume(); return send(405, { error: Sx('SayThisAddressTakesNot0ev0', "This address takes {}, not {}", found.allow.join(' or '), req.method) }, { allow: found.allow.join(', ') }); }
-  const e = found.endpoint, page = await pathOf('API');
-  if (e.needs !== 'none' && !me) { req.resume(); return send(401, { error: Sx('SayThisNeedsAKeySendItAsAuthorizationBearerKeys6f9o', "This needs a key: send it as \"Authorization: Bearer <key>\". Keys are made at {}", '' + where + page) }, { 'www-authenticate': 'Bearer' }); }
-  if ((e.needs === 'write' && me.scope === 'read') || (e.needs === 'admin' && !me.admin)) { req.resume(); return send(403, { error: e.needs === 'admin' ? Sx('SayThisIsForAdministratorsOfWithAKeyMadeAsAdmin9s6h', "This is for administrators of {}, with a key made as Administrator", site.name) : Sx('SayThisKeyMayReadAndNothingElseMakeOneThatMayWr21zu', "This key may read and nothing else. Make one that may write at {}", '' + where + page) }); }
-  let body = {};
-  if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT') {
-    try { body = await readJson(req); } catch (err) { return send(err.status || 400, { error: err.status === 413 ? Sx('SayThatIsTooLongToSend', "That is too long to send") : Sx('SayTheBodyWasNotJSON4khj', "The body was not JSON") }); }
-    if (!body || typeof body !== 'object' || Array.isArray(body)) return send(400, { error: Sx('SaySendAJSONObject358b', "Send a JSON object") });
-  } else req.resume();
-  try {
-    const out = await apiRun(req, site, me, e, { method: req.method, params: found.params, query: u.searchParams, body });
-    if (req.method !== 'GET') console.log('[api] member ' + me.id + ' ' + req.method + ' ' + apiv1.BASE + e.path);
-    return send(e.status && req.method !== 'DELETE' ? e.status : 200, out);
-  } catch (err) {
-    if (err instanceof apiv1.Fail) return send(err.status, { error: err.message, ...(err.more || {}) });
-    console.error('[api] ' + req.method + ' ' + apiv1.BASE + e.path + ': ' + quiet(err));
-    return send(500, { error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
-  }
-}
+const { KEY_MAX, API_LIMIT, keyOwner, keyList, keyMake, keyMember, keyDrop, apiMay, inner, apiNames, whereOf, cameAt, apiDocs,
+  apiRun, gateway, keysDo } = require('./apps/3901682.keys')({ ADMINS, PLATFORM, ai, callerOf, fromHere, healthPass, keys,
+  legend, made, mayEdit, pathOf, pool, q, quiet, readJson, state, tell: (...a) => tell(...a), tickets });      // the API: keys, and the gateway that answers /api/v1
 
 /* ---------- agents: signing one in (oauth.js), and /mcp, where it finds Mench among its tools (mcp.js) ---------- */
 // The All AI Agents app (apps/3467947.js): what its page shows, and the posts that say how to connect each agent.
@@ -5976,9 +3180,6 @@ async function through(door, req, res, site, me) {
   if (done && done.chains && !UNSAID.has(door.name)) console.log('[' + door.name + '] member ' + me.id + (door.rest.length ? ' ' + door.rest.join(' ') : '') + (done.hashtag ? ' #' + done.hashtag : done.handle ? ' @' + done.handle : '') + ' in ' + done.chains + ' chains');
   return json(res, 200, done);
 }
-
-/* what stands behind the longer ones */
-const draftUnread = e => { if (e instanceof pub.Say) throw e; console.error('[ai] a draft was not read: ' + quiet(e)); return { ok: true, none: 'error', things: [], posts: [] }; };
 const mayCustomize = async me => { if (!(await customizes(me))) throw new pub.Refuse(await customizeNot()); };
 const stripe = work => Promise.resolve(work).catch(e => { throw e && e.kind ? new pub.Say(String(e.message || '').slice(0, 300)) : e; });      // what Stripe said, in its own words
 const whereAsked = req => { const host = String(req.headers.host || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || 'mench.com'; return (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host; };
@@ -6111,12 +3312,6 @@ async function managing(site, me, body, { rest: [what, id, verb] }) {
   if (what === 'linkvalues') return linkValues.save(site, me, decodeURIComponent(id), body);      // Mass Edit Links: each post edited once, as the member
   if (what === 'merge') { const done = await merging.merge(site, me, decodeURIComponent(id), body); profileCounts.clear(); report.memo.clear(); return done; }      // Merge: one user into another, confirmed
   return undefined;
-}
-// a member's API keys: one made, or taken back (keys/<id>/remove)
-async function keysDo(site, me, body, { rest: [id, verb, more] }) {
-  if (id && (!/^\d{1,18}$/.test(id) || verb !== 'remove' || more)) return undefined;
-  if (!mayEdit(me.id)) throw tell(429, Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
-  return id ? keyDrop(site, me, id) : keyMake(site, me, body);
 }
 // a member answers an agent that asks to be let in (oauth.js): it is sent back with what they said
 async function agentAnswered(site, me, body, { req }) {

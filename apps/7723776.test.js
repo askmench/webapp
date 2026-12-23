@@ -126,7 +126,7 @@ test('a new version is saved only as the member read it, with the post\'s own li
 });
 
 test('wired as the rules ask: no key or loop, the post\'s readers kept, brief.js leaves it out off the record, the app is a page of its own', () => {
-  const own = read('apps/7723776.js'), srv = read('server.js'), br = read('brief.js');
+  const own = read('apps/7723776.js'), srv = read('server.js') + read('apps/6287.js'), br = read('brief.js');
   assert.strictEqual((own.match(/ai\.aside\(/g) || []).length, 1, 'one place asks a model');
   assert.ok(!/UPDATE |DELETE /.test(own));
   assert.ok(srv.includes("usersContext: o => contextApp.told(o)") && read('ai.js').includes('named: o => usersContext(o)'));

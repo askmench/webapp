@@ -5,11 +5,11 @@ const menucount = require('./menucount');
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 (async () => {
-  const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), page = require('./pageparts').code();
+  const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), store = fs.readFileSync(path.join(__dirname, 'apps', '6287.js'), 'utf8'), page = require('./pageparts').code();
   await test('every page of its own says what its number in the left menu is, or that it has none (an app added to the menu has its count worked out)', async () => {
-    const from = server.indexOf('const APP_STATE = '), state = server.slice(from, server.indexOf('\n};', from) + 3);
+    const from = store.indexOf('const APP_STATE = '), state = store.slice(from, store.indexOf('\n  };', from));
     const pages = [...state.matchAll(/([a-z0-9]+): \['live', 'self'/g)].map(m => m[1]), lines = Object.keys(menucount.KINDS);
-    assert.ok(pages.length >= 25 && pages.includes('tasks') && pages.includes('pmsimporter'), 'the pages were not found in server.js');
+    assert.ok(pages.length >= 25 && pages.includes('tasks') && pages.includes('pmsimporter'), 'the pages were not found in apps/6287.js');
     assert.deepStrictEqual(pages.filter(p => !lines.includes(p)), [], 'a page with no line in KINDS (menucount.js): say what its main count is, or null');
   });
   await test('the entries Shervin named have a number, and what is new is an alert', async () => {

@@ -92,7 +92,7 @@ test('every other kind of trouble is nobody\'s to ask again, and a model\'s name
 });
 
 // ---- the pieces, each where the others expect it
-const ai = read('ai.js'), server = read('server.js');
+const ai = read('ai.js'), server = read('server.js') + read('apps/3904406.run.js');
 const body = (src, head) => { const i = src.indexOf(head); assert.ok(i >= 0, 'not found in the code: ' + head); return src.slice(i, src.indexOf('\n  }\n', i)); };
 
 test('the server that stops notes each answer by the rule, and is told which loops\' runs it cut off', () => {

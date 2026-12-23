@@ -4,8 +4,8 @@
 const assert = require('assert'), fs = require('fs'), path = require('path');
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
-const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
-const cut = (from, to) => { const i = server.indexOf(from); assert.ok(i >= 0, 'not found in server.js: ' + from); return server.slice(i, server.indexOf(to, i)); };
+const server = ['server.js', 'apps/5736774.js', 'apps/7256.js'].map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('');      // the server, a source's page, and Search
+const cut = (from, to) => { const i = server.indexOf(from); assert.ok(i >= 0, 'not found in the server: ' + from); return server.slice(i, server.indexOf(to, i)); };
 // the rule as the server makes it, with stand-ins for what it is made of
 const seen = new Function('LIMITS', 'OPEN', 'GRANTED', 'IS_FILE', cut('const FILE_SEEN = ', 'const fileShut') + '; return FILE_SEEN;')([1, 2], 'open(p, $L)', (a, w) => 'granted(' + a + ', ' + w + ')', 'file(u.id)');
 test('a visitor sees a photo an open note shows, and no other', () => {

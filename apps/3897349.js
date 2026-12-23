@@ -1,0 +1,280 @@
+// App 3897349 on mench.com: Feed (@feed).
+// What a member sees first: the notes of the sources they follow and what is followed most, each with why it is there.
+'use strict';
+const born = require('../born'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
+const Sx = require('../say');
+
+module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, social, under }) => {
+  // The words a member muted (@MutedWords, a field of their profile): words, #hashtags and @handles, separated by commas.
+  const mutedMemo = new Map();
+  async function mutedOf(uid) {
+    if (!uid) return [];
+    const m = mutedMemo.get(uid); if (m && Date.now() - m.at < 15000) return m.list;
+    const f = await born.idOf(q, 'MutedWords').catch(() => 0);
+    const [r] = f ? await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [f, uid, [pub.INCLUDE, 41011]]) : [];
+    const v = r ? String(r.value || '') : '';
+    const list = [...new Set(v.split(/[,\n]+/).map(w => w.trim().toLowerCase()).filter(w => w.replace(/^[@#]/, '').length >= 2))].slice(0, 200);
+    if (mutedMemo.size > 2000) mutedMemo.clear();
+    mutedMemo.set(uid, { at: Date.now(), list });
+    return list;
+  }
+  // Whether a card holds one of them: a plain word anywhere in its title or text (whole words), a #hashtag it is or
+  // references, an @handle that wrote it or that it names.
+  function isMuted(card, list) {
+    if (!list.length) return false;
+    const text = (String(card.title || '') + '\n' + String(card.text || '')).toLowerCase(), by = String((card.author || {}).handle || '').toLowerCase(), tag = String(card.hashtag || '').toLowerCase();
+    return list.some(w => w[0] === '@' ? by === w.slice(1) || new RegExp('(^|[^a-z0-9])' + w + '(?![a-z0-9])').test(text)
+      : w[0] === '#' ? tag === w.slice(1) || new RegExp('(^|[^a-z0-9])' + w + '(?![a-z0-9])').test(text)
+      : new RegExp('(^|[^\\p{L}\\p{N}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'u').test(text));
+  }
+  let feedPool = { at: 0, rows: null };                         // the posts the feed may show, with their worth: see api.timeline
+  const feedOrders = new Map();                                // one reading of For You: its order, kept so the batches that follow agree with the first
+  // What is trending is worked out from the last day's chains, which takes several seconds on a ledger of production's size
+  // (imports write many chains a day). So a reader never waits for it twice: what was found last time is shown at once, and
+  // once that is two minutes old it is worked out again behind the answer, once for a site however many ask at that moment.
+  // Only the very first asking of a site after a start waits, and the home site's is asked for at the start itself. (Found
+  // 13 December 2026: First Steps read it afresh at every look of Test Cases, took ten seconds, and failed its case.)
+  const trendMemo = new Map(), trendBusy = new Map();
+  async function trending(site, hiddenFrom) {
+    const memo = trendMemo.get(site.id);
+    if (memo && Date.now() - memo.at < 120000) return filterTrend(memo, hiddenFrom);
+    if (!trendBusy.has(site.id)) {
+      const work = trendFresh(site).finally(() => trendBusy.delete(site.id));
+      trendBusy.set(site.id, work);
+      work.catch(e => console.error('[trending] not worked out for site ' + site.id + ': ' + (e && e.message)));
+    }
+    return filterTrend(memo || await trendBusy.get(site.id), hiddenFrom);
+  }
+  async function trendFresh(site) {
+    const W8 = new Map([[T.reply, 4], [42337, 3], [T.agree, 3], [T.save, 3], [T.seen, 1], [T.start, 2], [T.cont, 2]]);
+    if (social.TYPE.repost) W8.set(social.TYPE.repost, 4);
+    const read = async own => q(`SELECT coalesce(l.post_out, l.post_in) AS post, l.type, count(*) AS n FROM mench.chains c JOIN mench.links l ON l.id = c.id
+        WHERE c.time > now() - interval '24 hours' AND l.type = ANY($1) AND (l.post_out IS NOT NULL OR l.post_in IS NOT NULL)${own ? ' AND c.domain = $2' : ''} GROUP BY 1, 2`, own ? [[...W8.keys()], site.id] : [[...W8.keys()]]);
+    let rows = await read(true);
+    if (new Set(rows.map(r => r.post)).size < 8) rows = await read(false);
+    const score = new Map();
+    for (const r of rows) score.set(Number(r.post), (score.get(Number(r.post)) || 0) + (W8.get(Number(r.type)) || 1) * Number(r.n));
+    const REPLIES = [T.reply, social.TYPE.notes, social.TYPE.privateReply];
+    // only open posts that stand on their own, as For You shows them
+    const ok = score.size ? await q(`SELECT p.id, p.creator FROM mench.posts p WHERE p.id = ANY($3) AND p.body IS NOT NULL AND ${OPEN.replace('$L', '$1')}
+        AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.post_in = p.id AND r.post_out IS NOT NULL AND r.type = ANY($2))`, [LIMITS, REPLIES, [...score.keys()]]) : [];
+    const posts = ok.map(r => ({ id: Number(r.id), by: Number(r.creator), n: score.get(Number(r.id)) })).sort((a, b) => b.n - a.n || b.id - a.id).slice(0, 400);
+    const tags = await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title, count(DISTINCT l.post_in) AS n FROM mench.chains c JOIN mench.links l ON l.id = c.id JOIN mench.posts p ON p.id = l.post_out
+        WHERE c.time > now() - interval '24 hours' AND l.post_in IS NOT NULL AND l.post_out IS NOT NULL AND l.post_in <> l.post_out AND ${OPEN.replace('$L', '$1')}
+        GROUP BY 1, 2 HAVING count(DISTINCT l.post_in) > 1 ORDER BY 3 DESC, 1 LIMIT 8`, [LIMITS]).catch(() => []);
+    const fresh = { at: Date.now(), posts, tags: tags.map(t => ({ hashtag: t.hashtag, title: t.title || '', count: Number(t.n) })) };
+    if (trendMemo.size > 50) trendMemo.clear();
+    trendMemo.set(site.id, fresh);
+    return fresh;
+  }
+  function filterTrend(m, hiddenFrom) {
+    const posts = m.posts.filter(x => !hiddenFrom.has(x.by)), score = new Map();
+    for (const x of posts) score.set(x.id, { n: x.n, say: x.n >= 12 ? Sx('SayMovingOnThisSiteToday', "Moving on this site today") : Sx('SayGainingRepliesAndLikesToday', "Gaining replies and likes today") });
+    return { ids: posts.map(x => x.id), score, tags: m.tags };
+  }
+  // Which hashtag a member follows each of these posts references: the first, by the order the member followed them
+  async function tagsReferenced(ids, tags) {
+    if (!ids.length || !tags.length) return new Map();
+    const rows = await q(`SELECT DISTINCT ON (l.post_in) l.post_in, p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = ANY($1) AND l.post_out = ANY($2) ORDER BY l.post_in, l.id`, [ids, tags]);
+    return new Map(rows.map(r => [Number(r.post_in), r.hashtag]));
+  }
+  // Why each post of For You is there, in a line (Shervin, 8 December). The reason was chosen as the order was made; the
+  // names in it (who liked it, which hashtag) are read for the posts of this batch only.
+  async function whyOf(cards, whys, { me, site, follows, tags }) {
+    const ids = cards.map(c => c.id), need = w => cards.filter(c => whys.get(c.id) === w).map(c => c.id);
+    const proofIds = need('proof'), tagIds = need('tag');
+    const [likers, via] = await Promise.all([
+      proofIds.length && follows.length ? q(`SELECT coalesce(l.post_out, l.post_in) AS post, u.handle, l.type FROM mench.links l JOIN mench.users u ON u.id = l.user_in
+        WHERE l.type = ANY($1) AND l.user_in = ANY($2) AND l.user_out IS NULL AND (l.post_out = ANY($3) OR l.post_in = ANY($3)) ORDER BY l.id DESC LIMIT 400`, [[T.agree, T.save, social.TYPE.repost || 0], follows.slice(0, 2000), proofIds]) : [],
+      tagsReferenced(tagIds, tags)]);
+    const by = new Map(), reposted = new Map();
+    for (const r of likers) { const k = Number(r.post), l = by.get(k) || []; if (!l.includes(r.handle)) l.push(r.handle); by.set(k, l); if (Number(r.type) === social.TYPE.repost && !reposted.has(k)) reposted.set(k, r.handle); }
+    for (const c of cards) {
+      const w = whys.get(c.id), h = '@' + c.author.handle, l = by.get(c.id) || [];
+      c.why = w === 'follow' ? Sx('SayYouFollow9oev', "You follow {}", h)
+        : w === 'tag' && via.has(c.id) ? Sx('SayReferencesWhichYouFollow9tyk', "References #{}, which you follow", via.get(c.id))
+        : w === 'proof' && reposted.has(c.id) ? (l.length > 1 ? Sx('SayRepostedWithMoreYouFollowLikingIt1bsj', "@{} reposted, with {} more you follow liking it", reposted.get(c.id), (l.length - 1)) : Sx('SayReposted3o4y', "@{} reposted", reposted.get(c.id)))
+        : w === 'proof' && l.length ? (l.length > 1 ? Sx('SayLikedByAndMoreYouFollow3dbb', "Liked by @{} and {} more you follow", (l[0]), (l.length - 1)) : Sx('SayLikedBy1q1v', "Liked by @{}", (l[0])))
+        : w === 'liked' ? Sx('SayYouLikedNotesBy7i3i', "You liked notes by {}", h)
+        : w === 'near' ? Sx('SayFollowedByPeopleYouFollow', "Followed by people you follow")
+        : w === 'fresh' ? Sx('SayNewFewHaveSeenItYet33lf', "New: few have seen it yet")
+        : w === 'new' ? Sx('SayNewOn4i2v', "New on {}", site.name)
+        : Sx('SayPopularOn9uqs', "Popular on {}", site.name);
+    }
+    return ids;
+  }
+  // A site's home: the posts its domain user pinned, then what those posts lead to.
+  // The network's own home (mench.com) also shows every open post that starts a sequence.
+  // A home feed: the posts the site pins, the posts those lead to, and on the home site the posts that mention @start,
+  // newest first. That last list goes on in batches: `more` is where the next batch starts, and `before` asks for it.
+  async function feed(site, before) {
+    const paging = /^\d{1,18}$/.test(before || ''), BATCH = (await legend()).perPage;      // a batch is as long as the ledger says a page is (@ItemsPerPage)
+    const pinned = await q(`SELECT ${CARD}, true AS pinned FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $1 AND l.user_in = $2 AND ${OPEN.replace('$L', '$3')} ORDER BY l.id DESC LIMIT 10`, [T.pin, site.id, LIMITS]);
+    const led = pinned.length ? await q(`SELECT ${CARD} FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $1 AND l.post_in = ANY($2) AND ${OPEN.replace('$L', '$3')} ORDER BY l.post_in, ${ledgerOrder.LEADS('l')} LIMIT 40`, [T.next, pinned.map(x => x.id), LIMITS]) : [];
+    const top = [...pinned, ...led].map(x => x.id);
+    const started = site.id !== HOME.id ? [] : await q(`SELECT ${CARD} FROM mench.posts p
+      WHERE p.id IN (SELECT l.post_in FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.post_in IS NOT NULL) AND NOT p.id = ANY($4) AND ${OPEN.replace('$L', '$3')}${paging ? ' AND p.id < $5' : ''}
+      ORDER BY p.id DESC LIMIT ${BATCH + 1}`, paging ? [T.mention, T.startUser, LIMITS, top, before] : [T.mention, T.startUser, LIMITS, top]);
+    const more = started.length > BATCH ? String(started[BATCH - 1].id) : null, batch = started.slice(0, BATCH);
+    const seen = new Set(), all = (paging ? batch : [...pinned, ...led, ...batch]).filter(x => !seen.has(String(x.id)) && seen.add(String(x.id)));
+    return { posts: await present(all), more };
+  }
+  // The feed (@feed): posts from across the ledger, one after another, in the two lists the ledger places under it.
+  //
+  // For You is ranked for the reader from what the ledger itself holds; no outside service and no AI is asked.
+  //   What may be shown: an open post that stands on its own, so not an answer to another post, and not a step inside
+  //   its author's own sequence (the post that starts the sequence stands for it).
+  //   Its score: how people responded (likes, saves and replies, and how many of those who saw it did so), how new it is
+  //   (it fades over days, never to nothing, so an old post people valued still shows), a little more for a photo, a
+  //   video or a sequence to walk. For a member: more for an author they follow, for an author the people they follow
+  //   follow or whose posts they acted on, and for a post the people they follow liked or saved; far less for a post
+  //   they have already seen, so the feed moves on as it is read; nothing from anyone they muted or blocked, or who
+  //   blocked them, and nothing of their own.
+  //   The order: best first, but an author who was just shown counts for less, so creators mix, and every sixth place
+  //   goes to a post few have seen yet, so anyone's post gets its chance. A little chance is in every score: opening
+  //   the feed again gives another order, while one reading (its seed) keeps its order from batch to batch.
+  // Following is the posts of the users the member follows, newest first, by the same rule of what may be shown.
+  //
+  // A post shown here is a card like any other on the site: when it comes on screen the page writes the member's View
+  // Post (see social.seen), the same chain a post's own page and a walk write, so a post's views add up wherever it was seen.
+  async function timeline(site, me, arg) {
+    const { words, perPage: PER } = await legend(), N = Number;
+    const feedUser = words.feed, listed = feedUser ? (await under(feedUser.id)).map(x => x.id) : [];
+    const tabs = [['foryou', words.foryou], ['following', words.following], ['trending', words.trending]].filter(t => t[1])
+      .sort((a, b) => (listed.indexOf(a[1].id) + 1 || 99) - (listed.indexOf(b[1].id) + 1 || 99))
+      .map(([key, w]) => ({ key, handle: w.handle, name: w.name, cover: w.cover, about: w.about }));
+    const asked = String(arg('tab') || '').toLowerCase(), tab = (tabs.find(t => t.key === asked || t.handle.toLowerCase() === asked) || tabs[0] || { key: 'foryou' }).key;
+    const REPLIES = [T.reply, social.TYPE.notes, social.TYPE.privateReply];
+    // an open post that is not an answer, and not a step of its author's own sequence ($1 the limits, $2 the answer types)
+    const ALONE = `p.body IS NOT NULL AND ${OPEN.replace('$L', '$1')}
+      AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.post_in = p.id AND r.post_out IS NOT NULL AND r.type = ANY($2))
+      AND NOT EXISTS (SELECT 1 FROM mench.links n JOIN mench.posts o ON o.id = n.post_in WHERE n.post_out = p.id AND n.type = ${T.next} AND o.creator = p.creator AND o.id <> p.id)`;
+    const out = extra => ({ shape: 'posts', rows: [], tab, tabs, signed: !!me, ...extra });
+    const hiddenFrom = await social.hidden(me);
+    const follows = me ? (await q(`SELECT user_in FROM mench.links WHERE type = $1 AND user_out = $2 AND post_in IS NULL AND post_out IS NULL`, [social.TYPE.follow, me.id])).map(r => N(r.user_in)).filter(id => !hiddenFrom.has(id)) : [];
+
+    // the hashtags this member follows (Shervin, 8 December): a Follow link from the member at the post
+    const tags = me ? (await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out IS NOT NULL AND user_out IS NULL AND post_in IS NULL`, [social.TYPE.follow, me.id])).map(r => N(r.post_out)) : [];
+    const fewerType = social.TYPE.fewer || 0, mine0 = me ? me.id : 0;
+
+    if (tab === 'trending') {
+      const t = await trending(site, hiddenFrom);
+      const at = Math.max(0, Math.min(400, N(/^\d{1,3}$/.test(arg('before') || '') ? arg('before') : 0))), ids = t.ids.slice(at, at + PER);
+      const rows = ids.length ? await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($2) AND ${OPEN.replace('$L', '$1')}`, [LIMITS, ids]) : [];
+      const byId = new Map(rows.map(r => [N(r.id), r])), cards = await present(ids.map(id => byId.get(id)).filter(Boolean), { embeds: 'else' });
+      for (const c of cards) { const n = t.score.get(c.id); if (n) c.why = n.say; }
+      const mutedT = await mutedOf(mine0);
+      return out({ posts: cards.filter(c => !isMuted(c, mutedT)), tags: at ? undefined : t.tags.filter(x => !mutedT.includes('#' + x.hashtag.toLowerCase())), more: at + PER < t.ids.length ? String(at + PER) : null });
+    }
+    if (tab === 'following') {
+      if (!me) return out({ posts: [], more: null, signin: true });
+      if (!follows.length && !tags.length) return out({ posts: [], more: null, nobody: true });
+      const before = /^\d{1,18}$/.test(arg('before') || '') ? arg('before') : null;
+      // the posts of the people followed, and the posts that reference a hashtag followed (a reference on a line of its own
+      // is a Next link, "leads on to": every link from a post to the one followed counts)
+      // and the posts the people followed reposted, placed at the time they reposted them (Shervin, 8 December)
+      const rt = social.TYPE.repost || 0;
+      const rows = await q(`WITH c AS (SELECT p.id, p.id AS at, NULL::bigint AS by FROM mench.posts p WHERE p.creator = ANY($3)
+          UNION ALL SELECT r.post_in, r.post_in, NULL FROM mench.links r WHERE r.post_out = ANY($4) AND r.post_in IS NOT NULL AND r.post_in <> r.post_out
+          UNION ALL SELECT r.post_out, r.id, r.user_in FROM mench.links r WHERE r.type = $7 AND r.user_in = ANY($3) AND r.post_out IS NOT NULL AND r.user_out IS NULL AND r.post_in IS NULL),
+        d AS (SELECT DISTINCT ON (id) id, at, by FROM c WHERE ($6::bigint IS NULL OR at < $6) ORDER BY id, at DESC)
+        SELECT ${CARD}, d.at AS feed_at, d.by AS reposted_by FROM mench.posts p JOIN d ON d.id = p.id WHERE ${ALONE} AND NOT (p.creator = ANY($5)) ORDER BY d.at DESC LIMIT ${PER + 1}`,
+        [LIMITS, REPLIES, follows, tags, [...hiddenFrom], before, rt]);
+      const cards = await present(rows.slice(0, PER), { embeds: 'else' }), followed = new Set(follows);
+      const via = await tagsReferenced(cards.filter(c => !followed.has(c.author.id)).map(c => c.id), tags);
+      const byIds = [...new Set(rows.map(r => r.reposted_by).filter(Boolean).map(Number))], who = new Map(byIds.length ? (await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1)`, [byIds])).map(u => [Number(u.id), u.handle]) : []);
+      rows.slice(0, PER).forEach((r, i) => { const c = cards[i]; if (!c) return; if (r.reposted_by) c.why = Sx('SayReposted3o4y', "@{} reposted", (who.get(Number(r.reposted_by)) || '')); else if (via.has(c.id)) c.why = Sx('SayReferencesWhichYouFollow9tyk', "References #{}, which you follow", via.get(c.id)); });
+      const mutedF = await mutedOf(mine0);
+      return out({ posts: cards.filter(c => !isMuted(c, mutedF)), more: rows.length > PER ? String(rows[PER - 1].feed_at) : null });
+    }
+
+    // every post that may be shown, with what its score is made of. Reading them all takes a moment, so it is done
+    // apart from any reader: the first one waits for it, after that the list is read again in the background when it
+    // is two minutes old, and readers are given the one there is meanwhile.
+    const readPool = async () => ({ at: Date.now(), rows: (await q(`SELECT p.id, p.creator, p.stats, length(p.body) AS len,
+        extract(epoch FROM (SELECT c.time FROM mench.chains c WHERE c.id = p.id)) AS at,
+        EXISTS (SELECT 1 FROM mench.links m JOIN mench.users f ON f.id = m.user_in WHERE m.post_in = p.id AND m.type = ${T.mention} AND m.user_out IS NULL AND m.post_out IS NULL AND f.cover ~ '^https://') AS media,
+        EXISTS (SELECT 1 FROM mench.links m WHERE m.post_in = p.id AND m.type = ${T.mention} AND m.user_in = ${T.startUser} AND m.user_out IS NULL AND m.post_out IS NULL) AS starts
+      FROM mench.posts p WHERE ${ALONE} ORDER BY p.id DESC LIMIT 30000`, [LIMITS, REPLIES])).map(r => {
+        const s = r.stats || {}, n = k => N(s[k] || 0), acts = 3 * n(T.agree) + 4 * n(T.save) + 2 * n(T.reply), views = n(T.seen) + n(T.start) + n(T.cont);
+        // how much, and how often among those who saw it (steadied, so one like on one view does not win)
+        let worth = Math.log1p(acts) + Math.log1p(views) / 5 + 2 * (acts + 1) / (views + 20);
+        if (r.media) worth *= 1.2; if (r.starts) worth *= 1.15; if (N(r.len) < 40 && !r.media) worth *= 0.7;
+        return { id: N(r.id), by: N(r.creator), at: N(r.at), views, worth };
+      }) });
+    if (!feedPool.rows) feedPool = await (feedPool.reading || (feedPool.reading = readPool()));
+    else if (Date.now() - feedPool.at > 120000 && !feedPool.reading) { feedPool.reading = readPool().then(p => { feedPool = p; }).catch(e => { feedPool.reading = null; console.error('[feed] ' + e.message); }); }
+    const seed = /^\d{1,9}$/.test(arg('seed') || '') ? N(arg('seed')) : 1 + Math.floor(Math.random() * 999999998);
+    const key = (me ? me.id : 0) + ':' + seed, at = Math.max(0, Math.min(2000, N(/^\d{1,5}$/.test(arg('before') || '') ? arg('before') : 0)));
+    let order = (feedOrders.get(key) || {}).ids;
+    if (!order || (!at && !arg('keep'))) {      // a reading asked for again (keep=) is given as it was
+      // chance, the same for one post through one reading: a number from 0 to 1 out of the seed and the post
+      const lot = id => { let h = (seed ^ Math.imul(id | 0, 2654435761)) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+      const followed = new Set(follows), near = new Map(), liked = new Map(), proof = new Map(), seen = new Set(), fewer = new Set(), fewerBy = new Map(), tagged = new Set();
+      if (me) {
+        const [a, b, c, d, e, g] = await Promise.all([
+          // the authors the people I follow follow
+          follows.length ? q(`SELECT f2.user_in AS id, count(*) AS n FROM mench.links f2 WHERE f2.type = $1 AND f2.user_out = ANY($2) AND f2.post_in IS NULL AND f2.post_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 500`, [social.TYPE.follow, follows.slice(0, 2000)]) : [],
+          // the authors whose posts I liked, saved or walked
+          q(`SELECT p.creator AS id, count(*) AS n FROM (SELECT coalesce(post_in, post_out) AS post FROM mench.links WHERE user_in = $1 AND user_out IS NULL AND type = ANY($2) ORDER BY id DESC LIMIT 2000) l JOIN mench.posts p ON p.id = l.post GROUP BY 1 ORDER BY 2 DESC LIMIT 500`, [me.id, [T.agree, T.save, T.start, T.cont]]),
+          // the posts the people I follow liked or saved
+          follows.length ? q(`SELECT coalesce(post_out, post_in) AS post, count(DISTINCT user_in) AS n FROM mench.links WHERE type = ANY($1) AND user_in = ANY($2) AND user_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 3000`, [[T.agree, T.save, social.TYPE.repost || 0], follows.slice(0, 2000)]) : [],
+          // what I have seen, liked or saved already
+          q(`SELECT DISTINCT coalesce(post_in, post_out) AS post FROM (SELECT post_in, post_out FROM mench.links WHERE user_in = $1 AND user_out IS NULL AND type = ANY($2) ORDER BY id DESC LIMIT 6000) l`, [me.id, [T.seen, T.start, T.cont, T.agree, T.save]]),
+          // what I asked to see fewer of: those posts go, and their authors count for less
+          fewerType ? q(`SELECT l.post_out AS post, p.creator FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_in IS NULL ORDER BY l.id DESC LIMIT 2000`, [fewerType, me.id]) : [],
+          // the posts that reference a hashtag I follow
+          tags.length ? q(`SELECT DISTINCT post_in AS post FROM mench.links WHERE post_out = ANY($1) AND post_in IS NOT NULL AND post_in <> post_out LIMIT 5000`, [tags]) : []]);
+        for (const r of a) near.set(N(r.id), Math.min(N(r.n), 10) * 0.6);
+        for (const r of b) { near.set(N(r.id), (near.get(N(r.id)) || 0) + Math.min(N(r.n), 10) * 0.4); liked.set(N(r.id), N(r.n)); }
+        for (const r of e) { fewer.add(N(r.post)); fewerBy.set(N(r.creator), (fewerBy.get(N(r.creator)) || 0) + 1); }
+        for (const r of g) tagged.add(N(r.post));
+        for (const r of c) proof.set(N(r.post), N(r.n));
+        for (const r of d) seen.add(N(r.post));
+      }
+      const now = Date.now() / 1000, scored = [], fresh = [];
+      for (const x of feedPool.rows) {
+        if (hiddenFrom.has(x.by) || (me && x.by === me.id) || fewer.has(x.id)) continue;
+        const age = Math.max(0, now - x.at) / 3600, newness = Math.pow(1 + age / 48, -1.1);
+        let s = (0.4 + x.worth) * (0.15 + 0.85 * newness);
+        if (followed.has(x.by)) s *= 2.2;
+        if (tagged.has(x.id)) s *= 1.8;
+        if (fewerBy.has(x.by)) s *= Math.max(0.15, Math.pow(0.45, fewerBy.get(x.by)));
+        s *= 1 + Math.min(near.get(x.by) || 0, 10) / 10 * 0.8;
+        s *= 1 + Math.min(proof.get(x.id) || 0, 5) * 0.25;
+        const old = seen.has(x.id);
+        if (old) s *= 0.12;
+        s *= 0.8 + 0.4 * lot(x.id);
+        // why it is here, the strongest reason first (Shervin, 8 December: each post in For You says why)
+        const why = followed.has(x.by) ? 'follow' : tagged.has(x.id) ? 'tag' : proof.get(x.id) ? 'proof' : (liked.get(x.by) || 0) >= 2 ? 'liked' : near.has(x.by) ? 'near' : x.worth > 2.2 ? 'popular' : age < 48 ? 'new' : 'popular';
+        scored.push({ id: x.id, by: x.by, s, why });
+        if (!old && x.views < 5) fresh.push({ id: x.id, by: x.by, s: (0.2 + newness) * (0.5 + lot(x.id + 7)), why: 'fresh' });
+      }
+      scored.sort((p1, p2) => p2.s - p1.s || p2.id - p1.id); fresh.sort((p1, p2) => p2.s - p1.s || p2.id - p1.id);
+      // best first among the best 800, an author just shown counting for less; every sixth place to one few have seen
+      const best = scored.slice(0, 800), used = new Set(), lately = [];
+      order = [];
+      const whys = new Map(), give = x => { order.push(x.id); whys.set(x.id, x.why); used.add(x.id); lately.push(x.by); if (lately.length > 8) lately.shift(); };
+      let f = 0;
+      while (order.length < 400 && best.length) {
+        if (order.length % 6 === 5) { while (f < fresh.length && (used.has(fresh[f].id) || lately.includes(fresh[f].by))) f++; if (f < fresh.length) { give(fresh[f++]); continue; } }
+        let pick = -1, top = -1;
+        for (let i = 0; i < best.length && i < 120; i++) { const x = best[i]; if (used.has(x.id)) continue; const v = x.s * Math.pow(0.55, lately.filter(b => b === x.by).length) * (lately[lately.length - 1] === x.by ? 0.3 : 1); if (v > top) { top = v; pick = i; } }
+        if (pick < 0) break;
+        give(best.splice(pick, 1)[0]);
+        while (best.length && used.has(best[0].id)) best.shift();
+      }
+      if (feedOrders.size > 400) feedOrders.delete(feedOrders.keys().next().value);
+      feedOrders.set(key, { at: Date.now(), ids: order, whys });
+    }
+    const whys = (feedOrders.get(key) || {}).whys || new Map();
+    const ids = order.slice(at, at + PER);
+    const rows = ids.length ? await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($2) AND ${OPEN.replace('$L', '$1')}`, [LIMITS, ids]) : [];
+    const byId = new Map(rows.map(r => [N(r.id), r])), cards = await present(ids.map(id => byId.get(id)).filter(Boolean), { embeds: 'else' });
+    await whyOf(cards, whys, { me, site, follows, tags });
+    if (me && fewerType) for (const c of cards) c.fewer = true;      // each carries Show fewer like this
+    const mutedY = await mutedOf(mine0);
+    return out({ posts: cards.filter(c => !isMuted(c, mutedY)), more: at + PER < order.length ? String(at + PER) : null, seed, fewer: !!me && !!fewerType });
+  }
+  return { trending, timeline, feed };
+};

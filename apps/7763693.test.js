@@ -58,7 +58,7 @@ const state = (d, txt) => { const n = D.needs(d, { target, txt }); return { ok: 
     class Silent { setServers() {} async resolve() { throw Object.assign(new Error('t'), { code: 'ETIMEOUT' }); } } const s = await D.dnsReader({ Resolver: Silent, target })('mybrand.com'); assert.ok(!s.gone && s.failed, 'no answer is not the same as not registered');
   });
   await test('the note that names Domains is begun there: its button takes the address its reference has', () => {
-    const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'), to = /domains: '([^']+)'/.exec(read('server.js'))[1].replace('{post}', 'ConnectYourDomain');
+    const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'), to = /domains: '([^']+)'/.exec(read('apps/6287.js'))[1].replace('{post}', 'ConnectYourDomain');
     const [, rule] = /const begins = [^?]+\? \/(.+)\/i\.exec\(body\.html\)/.exec(read('apps/5736771.page.js')), at = html => (new RegExp(rule, 'i').exec(html) || [])[1];
     assert.strictEqual(at('<p><a class="at ref appref" href="' + to + '" data-glance="@Domains">@Domains</a></p>'), '/domains?from=ConnectYourDomain');
     assert.strictEqual(at('<a class="at ref appref" href="/sheet/AnyNote" data-glance="@Sheet">@Sheet</a>'), undefined, 'an app that only shows a note begins nothing');
