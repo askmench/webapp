@@ -78,13 +78,13 @@
       if (f.key) f.key.value = '';                           // the key is not kept on the page a moment longer than it takes to send
       if (!r.ok) { msg.textContent = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); go.disabled = false; go.textContent = was; return; }
       aiDone(d, app, r.model, key ? '' : 'Saved.', r.open);
-      // their first AI app: the AI features are on from here, done by it, and theirs to turn off or hand to another model (Shervin, 15 December 2026)
+      // their first AI app: what it can do for them by itself, none of it on until they turn it on (Shervin, 15 and 22 December 2026)
       if ((r.features || []).length) { const at = d.querySelector('[data-aidone]'); if (at) at.insertAdjacentHTML('afterend', '<p class="say aifon1">' + icon('wand-magic-sparkles') + ' '
-        + Hx('SayNowDoesTheseForYouTurnAnyOfThemOffOrChooseWh7wxn', "{} now does these for you: {}. Turn any of them off, or choose who does each, in {}.", '<b>@' + esc(app) + '</b>', r.features.map(x => '<b>' + esc(x.name) + '</b>').join(', '), '<a href="' + urlOf('usage') + '#aifeatures">' + esc(W(APP_VIEWS.usage)) + '</a>') + '</p>'); }
+        + Hx('SayCanAlsoDoTheseForYouByItselfNoneIsOnUntilYou83zm', "{} can also do these for you by itself: {}. None is on until you turn it on, in {}.", '<b>@' + esc(app) + '</b>', r.features.map(x => '<b>' + esc(x.name) + '</b>').join(', '), '<a href="' + urlOf('usage') + '#aifeatures">' + esc(W(APP_VIEWS.usage)) + '</a>') + '</p>'); }
       // every new connection says who their default AI is, with a press to make this one it (Shervin, 13 December 2026: "we're going
       // to notify them of who the current default AI is, and they would have the chance to switch")
       if (r.default && r.default.now) { const at = d.querySelector('.aifon1') || d.querySelector('[data-aidone]'), D = r.default; if (at) at.insertAdjacentHTML('afterend', '<p class="say aidfnow">' + icon('star') + ' <span>'
-        + (D.mine ? Hx('SayIsYourItAnswersANoteThatReferencesAndDoesThe52a5', "{} is your {}: it answers a note that references {}, and does the AI features you gave to nobody else.", '<b>' + esc(D.now.name) + '</b>', esc(D.name), '<b>@' + esc(D.handle) + '</b>')
+        + (D.mine ? Hx('SayIsYourItAnswersANoteThatReferences0hlk', "{} is your {}: it answers a note that references {}.", '<b>' + esc(D.now.name) + '</b>', esc(D.name), '<b>@' + esc(D.handle) + '</b>')
           : Hx('SayYourIsStill0ka1', "Your {} is still {}.", esc(D.name), '<b>' + esc(D.now.name) + '</b>')) + '</span>'
         + (D.mine ? '' : ' <button type="button" class="btn small line" data-aidefault="' + esc(app) + '" data-aidfof="' + esc(D.handle) + '">' + Hx('SayMakeMyDefault006s', "Make {} my default", '@' + esc(app)) + '</button>') + '</p>'); }
     } catch (err) { msg.textContent = Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); go.disabled = false; go.textContent = was; }

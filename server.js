@@ -5428,7 +5428,7 @@ async function start() {
     await searchReady().catch(failed('search'));
     await settleBirths().catch(failed('merge', 'the births merged users answer to were not read: '));      // which user each birth the code knows is now, merges followed, before anything is looked for by its birth
     // what the code needs and the ledger never held (tray.js), written once: the sources, then the texts, then the skills, which reference them
-    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, sources: tray.sources, links: tray.links, log: line => console.log('[registry] ' + line) }).then(made => { if (made.users || made.links) { console.log('[registry] ' + made.users + ' sources and ' + made.links + ' links written'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
+    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, sources: tray.sources, links: tray.links, changes: tray.changes, log: line => console.log('[registry] ' + line) }).then(made => { if (made.users || made.links || made.changes) { console.log('[registry] ' + made.users + ' sources and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
     await seedWords().catch(failed('words', 'nothing was written: '));
     await engine.write({ pool, q, pub, site: HOME, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written as ' + (tray.by ? '@' + tray.by : 'the site itself')); await engine.again(); } }).catch(failed('skills', 'not written: '));
     // the notes the ledger is still to be given (tray.js, notes): the ones About leads to, when something new is to be said there
@@ -6237,7 +6237,7 @@ const serve = async (req, res) => {
         }
         if (url === '/api/ai/feature') {      // AI Settings: a member's choice for one AI feature: who does it for them, or nobody (apps/3895805.js)
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { const done = await ai.setFeature(site, me, body); beat.at = 0; if (done.chains) console.log('[ai] member ' + me.id + ' chose who does @' + done.feature + ' for them'); return json(res, 200, done); }
+          try { const done = await ai.setFeature(site, me, body); beat.at = 0; if (done.chains) console.log('[ai] member ' + me.id + ' chose who does @' + done.feature + ' for them'); return json(res, 200, { ...done, autos: await ai.writingFeatures(me).catch(() => undefined) }); }
           catch (e) {
             if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message });
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
@@ -6323,10 +6323,7 @@ const serve = async (req, res) => {
         }
         if (url === '/api/naming') {                                                  // a hashtag for the post about to be published, made from its title
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          const named = await api.naming(site, body, me);
-          // `by`: the AI app of theirs that will suggest a hashtag next, where their AI feature for it is on (the page asks /api/ai/hashtag)
-          const by = named.hashtag && !named.limited ? await ai.tagger(me).catch(() => null) : null;
-          return json(res, 200, { ok: true, ...named, ...(by ? { by } : {}) });
+          return json(res, 200, { ok: true, ...(await api.naming(site, body, me)) });
         }
         if (url === '/api/shown') {                                                   // suggestions of who to follow were listed to a member: written as List User
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
@@ -6809,7 +6806,7 @@ const serve = async (req, res) => {
         if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
         return exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
       }
-      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined), ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})), writes: await newNote.who(me).catch(() => '') } : me });
+      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined), ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})), writes: await newNote.who(me).catch(() => ''), autos: me.viaKey ? [] : await ai.writingFeatures(me).catch(() => []) } : me });
       // (a page that was open since before 22 December 2026 asks without `menus`: it draws its menus from whole trees)
       if (url === '/api/legend') { const l = await legend(); return json(res, 200, new URLSearchParams(String(req.url).split('?')[1] || '').get('menus') ? l : { ...l, tree: legendHeld.trees || l.tree }); }
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(callerOf(req))) return json(res, 429, { error: Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute") });

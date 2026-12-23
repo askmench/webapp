@@ -17,7 +17,7 @@ function ledger(held = {}, linked = [], fail = 0) {
     if (/^SELECT DISTINCT user_in/.test(sql)) return w.linked.filter(k => args[1].map(String).includes(k.split(':')[0]) && args[2].map(String).includes(k.split(':')[1])).map(k => ({ k }));
     if (/advisory/.test(sql)) { w.locks++; return []; }
     if (sql === 'ROLLBACK') { w.undone++; return []; }
-    if (/mench\.append/.test(sql)) { w.wrote.push(args); if (args[2] === USER) { const h = args[3].split('\n')[0].slice(1).toLowerCase(); w.held[h] = ++w.next; return [{ id: w.next }]; } w.linked.push(args[3] + ':' + args[4]); return [{ id: ++w.next }]; }
+    if (/mench\.append/.test(sql)) { w.wrote.push(args); if (args[2] === USER && typeof args[3] === 'string') { const h = args[3].split('\n')[0].slice(1).toLowerCase(); w.held[h] = ++w.next; return [{ id: w.next }]; } w.linked.push(args[3] + ':' + args[4]); return [{ id: ++w.next }]; }
     if (/AS born/.test(sql)) return (args.find(Array.isArray) || []).map(h => String(h).replace(/^@/, '').toLowerCase()).filter(h => w.held[h]).map(h => ({ born: h, id: w.held[h], live: true }));
     return [];
   };
@@ -29,17 +29,26 @@ const want = { sources: [{ handle: 'NewList', name: 'New list', cover: 'far fa-l
 
 test('what the ledger lacks is written once, as its owner, each source under its parents and every link after them', async () => {
   const w = ledger({ menus: 50, oldentry: 51 }), n = await registry.write(w.pool, { domain: 7, ...want });
-  assert.deepStrictEqual(n, { users: 2, links: 3 });
+  assert.deepStrictEqual(n, { users: 2, links: 3, changes: 0 });
   assert.deepStrictEqual(w.wrote, [[7, OWNER, USER, '@NewList\nfar fa-list\nNew list\nWhat it is.'], [7, OWNER, INCLUDE, 50, 1001, 3, null], [7, OWNER, USER, '@NewEntry\nfar fa-star\nNew entry'], [7, OWNER, INCLUDE, 1001, 1003, 1, 'first'], [7, OWNER, INCLUDE, 50, 51, 9, null]]);
-  assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, ...want }), { users: 0, links: 0 }); assert.strictEqual(w.locks, 1, 'the ledger was locked with nothing to write');
+  assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, ...want }), { users: 0, links: 0, changes: 0 }); assert.strictEqual(w.locks, 1, 'the ledger was locked with nothing to write');
 });
 test('a handle the ledger ever held, and a placement it ever held, are not written again', async () => {
   const w = ledger({ menus: 50, oldentry: 51, newlist: 60 }, [[50, 51]]), n = await registry.write(w.pool, { domain: 7, ...want });
-  assert.deepStrictEqual(n, { users: 1, links: 1 }); assert.strictEqual(w.wrote[1][3], 60);
+  assert.deepStrictEqual(n, { users: 1, links: 1, changes: 0 }); assert.strictEqual(w.wrote[1][3], 60);
 });
 test('a parent the ledger does not hold is said, and the rest is written', async () => {
   const w = ledger({ oldentry: 51 }), said = [], n = await registry.write(w.pool, { domain: 7, ...want, log: m => said.push(m) });
-  assert.deepStrictEqual(n, { users: 2, links: 1 }); assert.strictEqual(said.length, 2); assert.ok(/@NewList was not placed under @Menus/.test(said[0]), said[0]);
+  assert.deepStrictEqual(n, { users: 2, links: 1, changes: 0 }); assert.strictEqual(said.length, 2); assert.ok(/@NewList was not placed under @Menus/.test(said[0]), said[0]);
+});
+test('a description that a change of the code makes untrue is said anew, once, and only where the source still says it', async () => {
+  const w = ledger({ aifeatures: 70, threadmemory: 71 }), held = [{ id: 70, version: 700, handle: 'AIFeatures', name: 'AI Features', cover: 'far fa-wand', bio: 'What your AI does. Each is on. It costs you.' }, { id: 71, version: 710, handle: 'ThreadMemory', name: 'Thread Memory', cover: '', bio: 'Somebody wrote this anew.' }];
+  const was = w.pool.query, query = async (sql, args) => /^SELECT id, version, handle, name/.test(sql) ? { rows: held.filter(u => args[0].includes(u.id)).map(u => ({ ...u })) } : was(sql, args); w.pool.query = query; w.pool.connect = async () => ({ query, release() {} });
+  const changes = [{ handle: 'AIFeatures', was: 'Each is on.', now: 'None is on until you turn it on.' }, { handle: 'ThreadMemory', was: 'written by your Default AI', now: 'written by whoever you choose' }];
+  assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, changes }), { users: 0, links: 0, changes: 1 });
+  assert.deepStrictEqual(w.wrote, [[7, OWNER, USER, 70, 700, '@AIFeatures\nfar fa-wand\nAI Features\nWhat your AI does. None is on until you turn it on. It costs you.']], 'a new version of the one source, which names the version it replaces');
+  held[0].bio = 'What your AI does. None is on until you turn it on. It costs you.'; const locks = w.locks;
+  assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, changes }), { users: 0, links: 0, changes: 0 }); assert.strictEqual(w.locks, locks, 'the ledger was locked with nothing to write');
 });
 test('a database that is away is waited for; any other trouble takes everything back', async () => {
   const w = ledger({ menus: 50, oldentry: 51 }, [], 2), said = []; assert.strictEqual((await registry.write(w.pool, { domain: 7, ...want, log: m => said.push(m) })).users, 2); assert.strictEqual(said.length, 1);

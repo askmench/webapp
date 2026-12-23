@@ -713,14 +713,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   const previewRules = require('./sendpreview'), previewWrites = previewRules({ q, idsOf, brief, log: line => log('[sendpreview] ' + line) });      // Send Preview: what a draft would be answered with, and what its writer leaves out for it
   const threads = require('./threadmemory');                   // Thread Memory: the rules that need no ledger
   const hub = require('./apps/7694814')({ q, idsOf, write: work => write(work), brief, VOID, Say, Refuse, log: line => log('[contexthub] ' + line), readAs: (row, me) => readAs(row, me),
-    threads: { list: me => threadList(me), shown: (me, id) => threadShown(me, id), save: (site, me, body) => threadSave(site, me, body), on: async me => !!(await featureDoer(me, threads.BORN.feature).catch(() => null)) } });
+    threads: { list: me => threadList(me), shown: (me, id) => threadShown(me, id), save: (site, me, body) => threadSave(site, me, body), on: async me => !!(await features.doerOf(me, threads.BORN.feature).catch(() => null)) } });
   // Custom Agents with Agent Notebooks (apps/7694826.js): a user its member made answers as an agent, with a model, a context and a notebook of its own
   const agentRules = require('./apps/7694826');
   const agents = agentRules({ q, idsOf, write: work => write(work), add: (...a) => add(...a), freeHandle, features: { resolve: (...a) => features.resolve(...a), choiceId: (...a) => features.choiceId(...a), choices: (...a) => features.choices(...a) },
     readAs: (row, me) => readAs(row, me), keep: (site, me, o) => kept(site, me, o), forAlone: me => forAlone(me), publish: (site, me, text) => pub.publish(pool, q, { site, me, text }), USER, VOID, Say, Refuse,
     kindIds: async () => Object.values(await brief.kinds()).map(k => k.id), log: line => log('[agents] ' + line) });
   const featuresOf = require('./apps/3895805');
-  const features = featuresOf({ q, idsOf, write: work => write(work), add: (...a) => add(...a), apps: () => apps(), connections: me => connections(q, me), versions: app => versions(app), VOID, Say, Refuse });
+  const features = featuresOf({ q, idsOf, write: work => write(work), add: (...a) => add(...a), apps: () => apps(), connections: me => connections(q, me), versions: app => versions(app), auto: (me, weight) => autoPick(me, weight), did: (me, ids) => didBy(me, ids), VOID, Say, Refuse });
   // the line that limits a post to one member (;@Handle, as a private post is written), or '' on a ledger that has no such
   // type of link: what an AI made of a member's draft is never kept where others could read it
   const forAlone = async me => { const mark = (await marks()).mark(27984); return mark ? mark + me.handle : ''; };
@@ -731,11 +731,28 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   }
   // who does a feature for a member, with the key and the model it is asked with: { app, h: { key, model, conn }, how } or null.
   // A version they chose that their key can no longer use is done by its app, with the model it answers with today.
-  async function featureDoer(me, born) {
+  async function featureDoer(me, born, size = {}) {
     const d = await features.doerOf(me, born); if (!d) return null;
+    if (d.how === 'auto') return autoPick(me, d.weight, size);
     const h = await held(q, me, d.app.id); if (!h) return null;
     const can = d.model ? await offered(me, d.app, h.key) : null;
     return { app: d.app, h: { key: h.key, model: d.model && (!can || has(can, d.model)) ? d.model : await latest(me, d.app, h), conn: h.conn }, how: d.how };
+  }
+  // Who does a feature its member left to @Auto: by its rules (apps/5705432.js), the lowest cost of the models their keys offer
+  // that is good enough for work of that weight. { app, h, name, cost: what one use is taken to cost } or null where none can
+  async function autoPick(me, weight, { chars = 0, files = 0, videos = 0 } = {}) {
+    const f = await fields(), set = await harnessOf(me);
+    const r = route.choose(await candidates(me, f), { policy: set.policy === 'lowest' ? 'lowest' : 'balanced', weight, need: route.needs({}, { videos }), est: route.estimate(weight, chars, files), cap: set.answer });
+    return r && r.pick ? { app: r.pick.the, h: r.pick.h, name: r.pick.name, cost: r.cost, how: 'auto' } : null;
+  }
+  // What each of these features did for a member in the last 30 days, from the notes it left: Map(the feature's id → { times, cost: US dollars, last })
+  async function didBy(me, ids) {
+    const f = await fields(), usd = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, out = new Map(); if (!ids.length) return out;
+    for (const r of await q(`SELECT k.user_in AS feature, count(*)::int AS times, max(c.time) AS last, coalesce(sum(n.v), 0)::float8 AS cost
+        FROM mench.links k JOIN mench.links a ON a.post_in = k.post_in AND a.user_in = $1 AND a.user_out IS NULL AND a.post_out IS NULL AND a.value = ANY($2) JOIN mench.chains c ON c.id = k.post_in
+          LEFT JOIN LATERAL (SELECT sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END) AS v FROM mench.links l WHERE l.post_in = k.post_in AND l.user_in = $4 AND l.user_out IS NULL AND l.post_out IS NULL) n ON true
+        WHERE k.user_in = ANY($3::bigint[]) AND k.post_in IS NOT NULL AND k.user_out IS NULL AND k.post_out IS NULL AND c.time >= now() - interval '30 days' GROUP BY 1`, [me.id, PAYS, ids, usd ? usd.id : 0])) out.set(N(r.feature), { times: N(r.times), cost: Math.round(N(r.cost) * 1e6) / 1e6, last: r.last });
+    return out;
   }
   // Guardrails (guard.js; Shervin, 10 December): what a member set in their @AIGuardrails profile, and the masks of one
   // answer. Read before anything is sent for them. Where it cannot be read nothing is sent: a rule is not skipped.
@@ -1102,7 +1119,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     offers.set(me.id + ':' + app.id + ':' + key, { at: Date.now(), key, models: got.models });
     const top = (await versions(app)).find(v => has(got.models, v.model));                 // what the app alone answers with: its latest version this key can use
     const model = got.models.includes(String(body.model || '')) ? String(body.model) : app.service.open ? (had && got.models.includes(had.model) ? had.model : got.first) : top ? top.model : got.first;
-    const firstEver = !had && !(await connections(q, me)).length;      // their first AI app: the AI features are on from here (apps/3895805.js), and they are told which
+    const firstEver = !had && !(await connections(q, me)).length;      // their first AI app: they are told what it can do by itself, none of which is on until they turn it on (apps/3895805.js)
     const made = await write(async run => {
       if (!had) return makeConnection(run, site, me.id, a, app, name, key, model);
       // a new key for the same connection: the old key's link is voided, nothing is edited
@@ -1114,7 +1131,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     last.delete(me.id + ':' + app.id); usedMemo.delete(me.id);
     log('[ai] member ' + me.id + (had ? ' gave @' + made.handle + ' a new key' : ' connected @' + app.handle + ' as @' + made.handle + ' (user ' + made.id + ')') + ' (' + model + ')');
     return { ok: true, app: app.handle, connected: true, connection: made.handle, model, open: app.service.open || undefined, models: got.models.filter(m => !GENERIC(m)).slice(0, 60),
-      features: firstEver ? await features.onFor(me).catch(() => []) : undefined,
+      features: firstEver ? await features.offered().catch(() => []) : undefined,
       // every new connection says who the member's default AI is, so they can switch to this one (Shervin, 13 December 2026)
       default: had ? undefined : await defaultSays(me, app) };
   }
@@ -3770,7 +3787,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   const featureBy = async (me, born, own = false) => {
     if (!me || !me.id) return null;
     const key = String(born || '').toLowerCase(), d = await features.doerOf(me, key).catch(() => null);
-    if (d) return { name: d.app.name, handle: d.app.handle, on: true };
+    if (d) { const by = d.app || (await apps()).find(a => a.auto); return by ? { name: by.name, handle: by.handle, on: true } : null; }      // (where @Auto is to choose, by its own name)
     if (!own || await features.isOff(me, key).catch(() => true)) return null;
     const app = (await mine(me))[0];
     return app ? { name: app.name, handle: app.handle, on: false } : null;
@@ -3823,8 +3840,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
      choose is referenced in the post as it is published, and a thing not there yet is made a user first (thingsMade,
      as a ranking makes its things: so the ranking that follows finds the very same users, and every model is handed
      the same handles from the start).
-     Who reads: the AI app the draft names first, when it is connected; else the writer's @AIOrchestrator; else the
-     best scored model they connected. Never read: a limited post, a draft that holds a word its writer never sends, a
+     Who reads: whoever does the writer's AI feature for it (apps/3895805.js), with nobody chosen the lowest cost of their
+     models that is good enough. Never read: a limited post, a draft that holds a word its writer never sends, a
      draft once their budget is spent, and more than 60 drafts an hour. Nothing is written by the reading itself. */
   const draftsRead = new Map(), lastRead = new Map();      // drafts read in the last hour, by member; and what the last one of each member found (ten minutes), so what they choose is made by the model that read it
   async function readDraft(site, me, { text }) {
@@ -3834,10 +3851,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (words.trim().length < 12) return none('short');
     const connected = await mine(me);
     if (!connected.length) return none('app');
-    // the member's AI feature @PostReferenceSuggestion (apps/3895805.js): turned off, no draft of theirs is read; where
-    // they chose who does it, that app or version reads, and otherwise whoever is chosen for each post, as before
-    if (await features.isOff(me, featuresOf.BORN.refs).catch(() => false)) return none('off');
-    const pickedFor = await featureDoer(me, featuresOf.BORN.refs).catch(() => null);
+    if (!(await features.doerOf(me, featuresOf.BORN.refs).catch(() => null))) return none('off');      // the member's AI feature @PostReferenceSuggestion (apps/3895805.js): no draft is read until they turn it on
     const parsed = await pub.parse(q, words);
     if (pub.isLimited(parsed)) return none('limited');
     const g = await guardOf(me);
@@ -3849,13 +3863,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const handles = [...new Set([...words.matchAll(/(?:^|[^A-Za-z0-9_])@([A-Za-z0-9]{1,80})/g)].map(m => m[1].toLowerCase()))];
     const refs = handles.length ? await q(`SELECT id, handle, name FROM mench.users WHERE lower(handle) = ANY($1)`, [handles]) : [];
     const fileMap = await filesAmong(refs.map(u => N(u.id))), files = refs.filter(u => fileMap.has(N(u.id))).map(u => fileMap.get(N(u.id))).slice(0, 6);
-    // who reads
-    const order = handles.map(h => connected.find(a => a.handle.toLowerCase() === h)).filter(Boolean);
-    const cands = await candidates(me, f).catch(() => []), best = cands.filter(c => c.score !== null && c.score !== undefined).sort((a, b) => N(b.score) - N(a.score))[0];
-    const chosen = pickedFor && pickedFor.how === 'chosen' ? pickedFor : null;
-    const app = chosen ? chosen.app : order[0] || (set.lead ? connected.find(a => a.id === set.lead) : null) || (best ? best.the : null) || connected[0];
-    const h = await held(q, me, app.id); if (!h) return none('app');
-    const model = chosen ? chosen.h.model : best && best.the.id === app.id && !order[0] && !(set.lead && app.id === set.lead) ? best.h.model : await latest(me, app, h);
+    const d = await featureDoer(me, featuresOf.BORN.refs, { chars: words.length, files: files.length, videos: files.filter(x => x.kind === 'video').length }); if (!d) return none('app');
+    const { app, h } = d, model = h.model;
     const shown = await seeable(app.service, h.key, files, 6);
     const asks = skill.both('FindWhatADraftNames', { ...sized(), words: g.mask.out(pub.named(words, await pub.lookup(q, [words], []))), files: shown.said.join('\n') });
     let got = null; try { got = await app.service.ask(h.key, model, asks.system, [{ text: asks.text }, ...shown.parts]); } catch (e) { got = null; }
@@ -3887,24 +3896,22 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
         body: out.map(t => t.name + (t.found ? ' (' + t.found.handle + ')' : '')).join('\n'), refs: [fu.handle], limits: [alone] });
     } catch (e) { log('[ai] what reading a draft of member ' + me.id + ' took was not kept: ' + String(e && e.message || e).slice(0, 160)); }
     log('[ai] @' + by.handle + ' read a draft of member ' + me.id + ': ' + out.length + ' things named, ' + out.filter(t => t.found).length + ' on the ledger' + (files.length ? ', ' + files.length + ' files shown' : '') + (got.used ? '; ' + got.used.input + ' tokens in, ' + got.used.output + ' out' : ''));
-    // `set`: the draft references @AIRanking, so every thing it names is one to rank, and each is ticked. The reference says
-    // so, as it does once the post is published: the model that reads is not asked what the post is for (13 December)
+    // `rank`: @AIRanking, by its name today. Where the draft references it every thing it names is one to rank, and each is ticked: the reference
+    // says so, as it does once the post is published, and the model that reads is not asked what the post is for (13 December)
     const rankApp = (await apps()).find(a => a.rank);
-    return { ok: true, by: { handle: by.handle, name: await titleOf(app, model), app: app.handle }, set: !!rankApp && refs.some(u => N(u.id) === rankApp.id) && out.length > 1, things: out, posts: posts.map(x => ({ hashtag: x.hashtag, title: String(x.title || '').slice(0, 120) })),
+    return { ok: true, by: { handle: by.handle, name: await titleOf(app, model), app: app.handle }, rank: rankApp ? rankApp.handle : '', things: out, posts: posts.map(x => ({ hashtag: x.hashtag, title: String(x.title || '').slice(0, 120) })),
       used: got.used ? { input: got.used.input, output: got.used.output } : null };
   }
   /* A hashtag suggested for a post before it is published (apps/3895805.js; Shervin, 15 December 2026, 11:18 am: "use one
      of their AI connections to process the post and extract its core intent. Based on that intent, it then identifies and
-     suggests a hashtag that's more relevant"). Asked at the first press of Publish, where the member's AI feature
-     @PostHashtagSuggestion is on: of the app or the version they chose for it, or the AI app they connected first, with
-     their own key. Its words alone are sent, masked as their guardrails say. Never for a limited post (it is named at
+     suggests a hashtag that's more relevant"). Asked as the writer leaves the words (page/composer.js), where the member's AI
+     feature @PostHashtagSuggestion is on: of whoever they chose for it, or the lowest cost of their models, with their
+     own key. Its words alone are sent, masked as their guardrails say. Never for a limited post (it is named at
      random), a draft that holds a word its writer never sends, once their budget is spent, and more than 60 an hour.
      What was suggested is kept as a post by the version that suggested it, which only its member opens, with what it
      took: it counts in their budgets as any answer does. The hashtag handed back is free to take.
      { ok, hashtag, intent, by: { handle, name }, kept } or { ok: true, none: why } */
   const draftsNamed = new Map();
-  // which AI app would suggest a hashtag for this member's draft, read from the ledger alone: { name } or null where nobody would
-  async function tagger(me) { if (!me || !me.id || me.viaKey || me.viaLoop) return null; const d = await features.doerOf(me, featuresOf.BORN.hashtag); return d ? { name: d.app.name } : null; }
   async function tagDraft(site, me, { text }) {
     const none = why => ({ ok: true, none: why });
     if (!me || !me.id || me.viaKey || me.viaLoop) return none('member');
@@ -4092,7 +4099,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const above = heard.notes.map(n => ({ post: n.hashtag, by: n.by, title: n.words.split('\n')[0].replace(/[@#]/g, '').slice(0, 120), short: n.short || undefined }));
     // Thread Memory: what its member keeps of the conversation the draft replies in, where they turned it on
     let tmSaid = '', tmPins = 0, tmMemory = false;
-    if (!offRecord && d.replies.length) try { if (await featureDoer(me, threads.BORN.feature)) { const tm = await threadOf(me, d.replies[0]);
+    if (!offRecord && d.replies.length) try { if (await features.doerOf(me, threads.BORN.feature)) { const tm = await threadOf(me, d.replies[0]);
       if (tm) { const memory = tm.memory && !heard.whole ? tm.memory : null, pins = tm.pins.filter(x => !aboveIds.has(x.id)); tmSaid = threads.toldText({ memory, pins, member: me.handle }); tmPins = pins.length; tmMemory = !!memory; } } } catch (e) { tmSaid = ''; }
     const notebook = agent && !offRecord ? await agents.notebookOf(me, agent).catch(() => null) : null, role = agent ? agentRules.roleText(agent, notebook) : '';
     const around = await aroundOf(site, me, text, 0).catch(() => ({ users: [], posts: [] }));
@@ -4199,7 +4206,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     await answer(site, me, p, app, { key: h.key, model: run.model, conn: h.conn }, { m, keep, via: { batch: share, got: { text: got.text, used: got.used }, since: run.since, mark: run.mark || '', code: await namesBox(p.id).catch(() => false) } });      // a post that asked for the sandbox: its batched answer says it ran no code
     return 'answered';
   }
-  return { tagDraft, tagger, previewDraft, leaveOut: (site, me, post, list) => previewWrites.leaveOut(site, me, post, list), hub, agents, threadList, threadShown, threadSave, defaultOf: me => features.defaultOf(me), readAs, chainUp,
+  return { tagDraft, previewDraft, leaveOut: (site, me, post, list) => previewWrites.leaveOut(site, me, post, list), hub, agents, threadList, threadShown, threadSave, defaultOf: me => features.defaultOf(me), readAs, chainUp,
     // What Mench would tell a model for these words, with no post behind them (apps/7694841.js): gathered as for an answer everyone
     // reads, or (alone) one only its member reads; what their guardrails never tell is left out, and `mask` is what they mask
     contextFor: async (site, me, text, alone) => { const g = await guardOf(me, []), never = g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null;
@@ -4207,7 +4214,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     connectionsFor: me => connectionsLine({ me, outside: true }),      // the connections line as an app outside Mench is given it (apps/7694841.js)
     answeredFor: async (me, ids) => new Set(ids.length ? (await q(`SELECT DISTINCT k.post_in FROM mench.links k WHERE k.post_in = ANY($1::bigint[]) AND k.user_in = $2 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($3)`, [ids, me.id, ASKS])).map(r => N(r.post_in)) : []),      // which of these posts are answers an AI wrote for this member (apps/7694844.js)
     resolveModel: async (me, typed) => features.resolve(me, typed ? await features.choiceId(me, typed) : 0), modelChoices: me => features.choices(me),      // who answers for a member: the app or version they name, else their Default AI (apps/7694817.js)
-    whoHears, standingAt, askOnceMore, hiddenCounts, offRecordAmong, contextKinds, setFeature: (...a) => features.set(...a), featuresOn: me => features.onFor(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
+    whoHears, standingAt, askOnceMore, hiddenCounts, offRecordAmong, contextKinds, setFeature: (...a) => features.set(...a), writingFeatures: me => features.writing(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, Refuse, apps, versions, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

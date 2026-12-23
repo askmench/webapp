@@ -211,14 +211,30 @@
       if (btn) btn.disabled = bad;
     }, now ? 0 : 140);
   }
-  // Step one of publishing a new post: it is named. From its title at once, by fixed rules and no AI; then, where its
-  // writer's AI feature for it is on, an AI app they connected reads the post for what it is for and suggests a hashtag
-  // that says so (tagIt). Until 15 December 2026 the posts that may say the same were listed here too (Shervin, that day:
-  // "we no longer want to search for similar posts ... we just need to go ahead and finalize the hashtag").
+  /* What the writer's own AI does as they write, where they turned it on in AI Settings (ME.autos; apps/3895805.js): a hashtag that says
+     what the note is for ('hashtag'), and the things it names ('refs'). It is asked as they leave the words, to choose who reads
+     and who answers, or to publish: so what it says is there when Publish is pressed. The same words are asked about once,
+     whoever they reference: who is asked changes nothing of what a note is for. (Shervin, 15 December 2026, 11:18 am: "use one
+     of their AI connections to process the post and extract its core intent". Until 22 December it was asked at the press of
+     Publish and answered three to four seconds after the second press, so none of what it said was ever used.) */
+  const aiSaid = {}, wait = ms => new Promise(go => setTimeout(go, ms));      // aiSaid: 'hashtag' and 'refs' → { said: the words it was asked about, got: its answer, on the way or here }
+  function aiReads(kind, f) {
+    if (!ME || !(ME.autos || []).includes(kind) || (kind === 'refs' ? draft.reply : draft.edit)) return null;
+    const text = fullText(f.text.value), said = text.replace(/\S*@[A-Za-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim(), had = aiSaid[kind];
+    if (said.length < 12) return null;
+    if (had && had.said === said) return had.got;
+    const got = post(kind === 'refs' ? '/api/ai/read' : '/api/ai/hashtag', { text }).catch(() => null);
+    aiSaid[kind] = { said, got }; return got;
+  }
+  document.addEventListener('focusout', e => { const f = e.target.id === 'ta' && e.target.form; if (!f || (draft.edit && f.text.value.trim() === String(draft.was || '').trim())) return; aiReads('hashtag', f); aiReads('refs', f); });
+  // Step one of publishing a new post: it is named. From its title at once, by fixed rules and no AI; and, where its writer's AI
+  // names it for what it is for, by that name: waited for up to a second and a half, and otherwise put there when it comes.
+  // Until 15 December 2026 the posts that may say the same were listed here too (Shervin, that day: "we no longer want to
+  // search for similar posts ... we just need to go ahead and finalize the hashtag").
   async function nameIt(f) {
-    const btn = $('pub'), msg = f.querySelector('[data-msg]');
+    const btn = $('pub'), msg = f.querySelector('[data-msg]'), naming = aiReads('hashtag', f);
     btn.disabled = true; btn.textContent = Tx('SayReadingYourNote822v', "Reading your note…");
-    let r = null; try { r = await post('/api/naming', { text: fullText(f.text.value) }); } catch (e) { /* said below */ }
+    let r = null; try { [r] = await Promise.all([post('/api/naming', { text: fullText(f.text.value) }), naming && Promise.race([naming, wait(1500)])]); } catch (e) { /* said below */ }
     btn.disabled = false; btn.textContent = pubWord();
     if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotGoThroughYourTextIsStillHereTryAga6oqy', "That did not go through. Your text is still here: try again in a moment."); return; }
     const box = $('tag'), typed = box.value.trim() && box.value.trim() !== f.dataset.auto;
@@ -227,30 +243,20 @@
     $('tagai').innerHTML = r.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayThisNoteHasALimitOnItOnlyItsAuthorAndThePeop78b3', "This note has a limit on it: only its author and the people its limits name can read what it says, and its hashtag is made at random unless you give one. Who it names stays on the ledger.") + '</p>' : '';
     f.dataset.named = '1'; $('naming').hidden = false; tagCheck(true);
     msg.textContent = ''; btn.focus(); $('naming').scrollIntoView({ block: 'nearest' });
-    if (r.by && !r.limited) tagIt(f, r.by.name);            // a hashtag that says what the post is for, by the writer's own AI
-    readIt(f);      // and, meanwhile, an AI app the writer connected reads it for the users it names
+    if (naming && !r.limited) tagIt(f, naming);
+    readIt(f);      // and what the note names, by the writer's AI too
   }
-  /* A hashtag suggested by the writer's own AI (Shervin, 15 December 2026, 11:18 am: "instead of just giving them the short
-     hashtag title of the first words of their post title ... use one of their AI connections to process the post and
-     extract its core intent. Based on that intent, it then identifies and suggests a hashtag that's more relevant").
-     Asked once the post is named from its title, where the writer's AI feature for it is on (AI Settings): the one
-     that came from the title stands until the suggestion arrives, and the post can be published meanwhile. A hashtag the
-     writer typed themselves stays, and the suggestion is offered beside it. Either can be taken with one press. A draft
-     that was read is not read again until its words change. */
+  // The hashtag the writer's own AI suggests takes the place of the title's, unless they typed one themselves: then it is
+  // offered beside it. Either is taken with one press, and the post can be published while it is on its way.
   let tagAsk = 0;
-  async function tagIt(f, who) {
-    const out = $('tagai'); if (!out || draft.edit) return;
-    const text = fullText(f.text.value), mine = ++tagAsk;
-    let r = draft.tagged && draft.tagged.text === text ? draft.tagged.r : null;
-    if (!r) {
-      out.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span><span>' + Hx('SayIsReadingYourNoteToSuggestAHashtagThatSaysWh13tx', "{} is reading your note to suggest a hashtag that says what it is for…", '<b>' + esc(who) + '</b>') + '</span></p>';
-      try { r = await post('/api/ai/hashtag', { text }); } catch (e) { r = null; }
-      if (r && r.ok && r.hashtag) draft.tagged = { text, r };
-      if (mine !== tagAsk || !$('tagai') || f.dataset.named !== '1') return;      // the words changed meanwhile: the next press of Publish names them
-    }
-    if (!r || !r.ok || !r.hashtag) { out.innerHTML = ''; return; }
-    const box = $('tag');
-    if (!box.value.trim() || box.value.trim() === f.dataset.auto) tagUse(f, r.hashtag);      // nothing typed by hand: the suggestion takes the place of the title's
+  async function tagIt(f, naming) {
+    const out = $('tagai'), mine = ++tagAsk; if (!out) return;
+    out.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span><span>' + Hx('SayYourAIIsReadingYourNoteToSuggestAHashtagThat0acg', "Your AI is reading your note, to suggest a hashtag that says what it is for…") + '</span></p>';
+    const r = await naming, box = $('tag');
+    if (mine !== tagAsk || !$('tagai') || !box || f.dataset.named !== '1') return;      // the words changed meanwhile: the next press of Publish names them
+    draft.tagged = r && r.ok && r.hashtag ? r : null;
+    if (!draft.tagged) { out.innerHTML = ''; return; }
+    if (!box.value.trim() || box.value.trim() === f.dataset.auto) tagUse(f, r.hashtag);      // nothing typed by hand
     tagSaid(f, r);
   }
   const tagUse = (f, tag) => { const box = $('tag'); box.value = tag; draft.hashtag = tag; f.dataset.auto = tag; tagCheck(true); };
@@ -267,39 +273,31 @@
     e.preventDefault();
     const box = $('tag'), f = box && box.form; if (!f) return;
     tagUse(f, b.dataset.taguse);
-    if (draft.tagged) tagSaid(f, draft.tagged.r);
+    if (draft.tagged) tagSaid(f, draft.tagged);
   });
-  document.addEventListener('input', e => { if (e.target.id === 'tag' && draft.tagged && e.target.form && e.target.form.dataset.named === '1') tagSaid(e.target.form, draft.tagged.r); });      // a hashtag typed by hand: the suggestion is offered beside it
-  /* The post read before it is published (Shervin, 11 December, 3:17 pm). While the post is named, one AI app its writer
-     connected reads the draft and its photos, on their own key, and names the particular things in it. Each is shown
-     with whether Mench holds it already: one that is there is a user to reference, one that is not can be made. What
-     is ticked is referenced in the post as it is published, each on a line of its own, so the AIs the post is sent to
-     are handed the same users from the start. Where the post references the ranking (@AIRanking), all are ticked. Nothing
-     waits on it: the post can be published while it is still reading. A draft that was read is not read again until
-     its words change. */
+  document.addEventListener('input', e => { if (e.target.id === 'tag' && draft.tagged && e.target.form && e.target.form.dataset.named === '1') tagSaid(e.target.form, draft.tagged); });      // a hashtag typed by hand: the suggestion is offered beside it
+  /* The post read before it is published (Shervin, 11 December, 3:17 pm), where its writer turned that on: their AI reads the
+     draft and its photos, on their own key, and names the particular things in it. Each is shown with whether Mench holds
+     it already: one that is there is a user to reference, one that is not can be made. What is ticked is referenced in the
+     post as it is published, each on a line of its own, so the AIs the post is sent to are handed the same users from the
+     start. Where the post references the ranking (@AIRanking), all are ticked. Nothing waits on it: the post can be
+     published while it is still reading. */
   let readTurn = 0;
   async function readIt(f) {
-    const box = $('refs'); if (!box || draft.reply || draft.edit) return;
-    const text = fullText(f.text.value), mine = ++readTurn;
-    if (draft.read && draft.read.text === text) return readDraw(draft.read.r);
+    const box = $('refs'), reading = aiReads('refs', f), mine = ++readTurn; if (!box) return;
+    if (!reading) { box.innerHTML = ''; draft.read = null; return; }
     box.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span>' + Hx('SayReadingYourNoteForTheSourcesItNames7yu4', "Reading your note for the sources it names…") + '</p>';
-    let r = null; try { r = await post('/api/ai/read', { text }); } catch (e) { r = null; }
-    if (r && r.ok) draft.read = { text, r };
+    const r = await reading;
     if (mine !== readTurn || !$('refs')) return;
-    readDraw(r);
+    draft.read = r && r.ok ? r : null; readDraw(r);
   }
   // An edit read before it is saved, as a new post is (readIt): the reading is waited for, and only where it found users or
   // posts to reference is it shown, to be ticked and saved with the next press. Otherwise the edit is saved at once.
   async function readEdit(f) {
-    const box = $('refs'), btn = $('pub'); if (!box || draft.reply) return false;
-    const text = fullText(f.text.value);
-    let r = draft.read && draft.read.text === text ? draft.read.r : null;
-    if (!r) {
-      btn.disabled = true; btn.textContent = Tx('SayReadingYourNote822v', "Reading your note…");
-      try { r = await post('/api/ai/read', { text }); } catch (e) { r = null; }
-      btn.disabled = false; btn.textContent = pubWord();
-      if (r && r.ok) draft.read = { text, r };
-    }
+    const box = $('refs'), btn = $('pub'), reading = box ? aiReads('refs', f) : null; if (!reading) return false;
+    btn.disabled = true; btn.textContent = Tx('SayReadingYourNote822v', "Reading your note…");
+    const r = await reading; draft.read = r && r.ok ? r : null;
+    btn.disabled = false; btn.textContent = pubWord();
     if (!r || !r.ok || r.none || (!r.things.length && !r.posts.length)) return false;
     readDraw(r); f.dataset.named = '1'; $('naming').hidden = false; btn.focus(); $('naming').scrollIntoView({ block: 'nearest' });
     return true;
@@ -308,18 +306,20 @@
     const box = $('refs'); if (!box) return;
     if (!r || !r.ok || r.none) { box.innerHTML = ''; return; }
     if (!r.things.length && !r.posts.length) { box.innerHTML = '<p class="hint">' + Hx('SayReadYourNoteAndFoundNothingMoreToReference59v2', "{} read your note and found nothing more to reference.", '<b>' + esc(r.by.name) + '</b>') + '</p>'; return; }
-    const on = t => t.found ? (t.found.thing || r.set) : r.set;      // a thing Mench holds is referenced; where the post references the ranking (@AIRanking), every one is
+    // what the words reference by now, since they were read a moment ago: a thing among it is not offered again; and with the ranking (@AIRanking) among it, every thing named is ticked
+    const now = new Set([...($('ta') ? $('ta').value : '').matchAll(/@([A-Za-z0-9]+)/g)].map(m => m[1].toLowerCase())), set = r.things.length > 1 && now.has(String(r.rank || '').toLowerCase());
+    const on = t => set || !!(t.found && t.found.thing);      // a thing Mench holds is referenced
     const row = (t, i) => '<label class="refrow"><input type="checkbox" data-refthing="' + i + '"' + (on(t) ? ' checked' : '') + '><span class="refwho"><b>@' + esc(t.handle) + '</b><span>' + esc(t.name) + (t.facts ? ' · ' + esc(t.facts) : '') + '</span></span>'
       + '<i class="' + (t.found ? 'refon' : 'refnew') + '">' + (t.found ? Hx('SayOnMench3uok', "On Mench") : Hx('SayNewSource', "New source")) + '</i></label>';
     const fresh = r.things.filter(t => !t.found).length;
     box.innerHTML = (r.things.length ? '<h3>' + (r.things.length === 1 ? Hx('SayOneThingThisNoteNames', "One thing this note names") : Hx('SayThingsThisNoteNames2476', "{} things this note names", r.things.length)) + '</h3>'
         + '<p class="hint">' + Hx('SayReadByOnYourKeyWhatIsTickedIsReferencedInYou5wea', "Read by {}, on your key. What is ticked is referenced in your note when it is published{}", '<b>' + esc(r.by.name) + '</b>', fresh ? Hx('SayOneMarkedNewIsMadeASourceFirstSoEveryoneWhoA29nj', "; one marked new is made a source first, so everyone who answers names the same one.") : '.') + '</p>'
-        + '<div class="reflist">' + r.things.map(row).join('') + '</div>' : '')
+        + '<div class="reflist">' + r.things.map((t, i) => now.has(t.handle.toLowerCase()) ? '' : row(t, i)).join('') + '</div>' : '')
       + (r.posts.length ? '<p class="hint refposts">' + Hx('SayNotesOfTheseNames6mus', "Notes of these names:") + ' ' + r.posts.map((x, i) => '<label><input type="checkbox" data-refpost="' + i + '"> <a class="tag" href="/' + esc(x.hashtag) + '" target="_blank" rel="noopener">#' + esc(x.hashtag) + '</a></label>').join(' ') + '</p>' : '');
   }
   // what the writer ticked of the reading, as the lines to add to the post: users are made first where they are new
   async function readLines() {
-    const box = $('refs'), r = draft.read && draft.read.r; if (!box || !r || !r.ok || r.none) return { lines: [] };
+    const box = $('refs'), r = draft.read; if (!box || !r || r.none) return { lines: [] };
     const names = [...box.querySelectorAll('[data-refthing]:checked')].map(c => r.things[Number(c.dataset.refthing)]).filter(Boolean).map(t => t.name);
     const tags = [...box.querySelectorAll('[data-refpost]:checked')].map(c => r.posts[Number(c.dataset.refpost)]).filter(Boolean).map(x => '#' + x.hashtag);
     if (!names.length) return { lines: tags };

@@ -10,6 +10,7 @@ const Mench = require('./engine/mench.js');
 const { mergedInto } = require('./merge');
 const lang = require('./lang.js');
 const born = require('./born');
+const naming = require('./naming');                            // the hashtag a title makes, by fixed rules
 
 const KIND = { follows: 32292, views: 31777, mentions: 13550, ideas: 4486 };   // the four kinds of link: each is a user that lists its types
 const GROUPS = 3470452, INCLUDE = 4230, POST = 12273, USER = 12274, VOID = 44395, LINKS = 31770;           // LINKS: @links, the user that lists the four kinds in their order
@@ -137,78 +138,9 @@ const baseTag = title => {
   if (base.length < 3 || !/[A-Za-z]/.test(base)) base = 'Note' + base;
   return base;
 };
-// What a post is about, in a few words, for its hashtag. Read from the whole post, not only its first line: the words
-// that carry it are the ones its title uses and the ones it keeps coming back to. References, addresses, numbers and the
-// small words of the language are passed over. The words come back in the order the post first uses them.
-const SMALL = new Set(`a about above after again against all am an and any are as at be because been before being below between both but by can could did do does doing down during each few for from further had has have having he her here hers herself him himself his how i if in into is it its itself just let me more most my myself no nor not now of off on once only or other our ours ourselves out over own same she should so some such than that the their theirs them themselves then there these they this those through to too under until up very was we were what when where which while who whom why will with would you your yours yourself yourselves
-  also get got one two three new want wants need needs make makes made like really thing things way ways lot lots much many going still even ever every us im ive dont cant please thanks thank hello hi hey using use used
-  first last next best good great big small little long short old looking look looks think thinks thought share shared sharing know known knows see seen say said says tell told feel feels find found give given gives take taken takes come comes go goes went try tried tries help helps start started starts
-  today tomorrow yesterday week weeks day days year years time times people everyone someone anyone anybody somebody something anything nothing below near around include includes including got getting put keep keeps kept let lets may might must shall yes yeah okay ok`.split(/\s+/));
-function intentWords(text, title) {
-  const strip = t => String(t || '').replace(/https?:\/\/\S+/g, ' ').replace(/(^|[^A-Za-z0-9])[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+/g, '$1 ');
-  const wordsOf = t => (strip(t).match(/[A-Za-z][A-Za-z0-9']{2,}/g) || []).map(w => w.replace(/'s$|'/g, '')).filter(w => w.length > 2 && !SMALL.has(w.toLowerCase()));
-  // one word in its forms (train, trained, training) is one word here; it is written as the post writes it most
-  const stem = w => { let k = w.toLowerCase(); if (k.length > 5 && k.endsWith('ing')) k = k.slice(0, -3); else if (k.length > 4 && k.endsWith('ed')) k = k.slice(0, -2); else if (k.endsWith('ies')) k = k.slice(0, -3) + 'y'; else if (k.length > 3 && k.endsWith('s') && !k.endsWith('ss')) k = k.slice(0, -1); return k.replace(/e$/, ''); };
-  const score = new Map(), first = new Map(), forms = new Map();
-  let at = 0;
-  const count = (w, weight) => { const k = stem(w); score.set(k, (score.get(k) || 0) + weight); if (!first.has(k)) { first.set(k, at++); forms.set(k, new Map()); } const f = forms.get(k), low = w.toLowerCase(); f.set(low, (f.get(low) || 0) + 1); };
-  for (const w of wordsOf(title)) count(w, 3);
-  for (const w of wordsOf(String(text || '').split('\n').slice(1).join('\n').slice(0, 6000))) count(w, 1);
-  const top = [...score.keys()].sort((a, b) => score.get(b) - score.get(a) || first.get(a) - first.get(b)).slice(0, 3).sort((a, b) => first.get(a) - first.get(b));
-  return top.map(k => [...forms.get(k).entries()].sort((a, b) => b[1] - a[1])[0][0]);
-}
-// The hashtag of a post, made from its title alone, with no AI and no tokens (Shervin, 10 December: "use simple logic to
-// detect the hashtag from the title text"). One way of naming for every post, so the same intent comes out under the same
-// name: the title's own words in its own order, without the small words that only hold a sentence together, each word
-// capitalised as written (GST stays GST), up to 40 characters of whole words. Words that say what the writer wants are
-// kept (find, share, need, help, plan); a title that opens by asking for something says it in one word: "Does anyone know a
-// reliable cleaner…" is Find…, "Can someone help me move…" is Help…, "How do I register…" is How…, "I want to learn…" is Learn….
-const TITLE_SMALL = new Set(`a an the i me my mine myself we us our ours ourselves you your yours yourself yourselves he him his she her hers it its they them their theirs this that these those
-  anyone anybody someone somebody everyone everybody am is are was were be been being do does did have has had will would shall should can could may might must
-  of to in on at by for with from into onto about as than via per near around and or but nor so if then please pls plz thanks thank thx hi hey hello just really very any some there here
-  im ive id ill youre were weve theyre thats whats theres its`.split(/\s+/));
-const TITLE_OPENS = [
-  [/^(?:hi|hey|hello)(?:\s+(?:all|everyone|everybody|folks|guys|team|there))?[\s,!.:-]+/, ''],
-  [/^(?:(?:does|do)\s+)?(?:anyone|anybody|someone|somebody|you\s+guys|y'?all|you)\s+(?:know|recommend|have|got)(?:\s+of)?\b/, 'find'],
-  [/^(?:(?:i'?m|i\s+am|we'?re|we\s+are)\s+)?(?:looking|searching)\s+for\b/, 'find'],
-  [/^(?:in\s+search\s+of|seeking)\b/, 'find'],
-  [/^(?:is|are)\s+there\b/, 'find'],
-  [/^(?:can|could|would|will)\s+(?:someone|anyone|somebody|anybody|you)\s+(?:please\s+)?(?:recommend|suggest)\b/, 'find'],
-  [/^(?:can|could|would|will)\s+(?:someone|anyone|somebody|anybody|you)\s+(?:please\s+)?(?:help|assist)(?:\s+(?:me|us))?(?:\s+(?:with|to))?\b/, 'help'],
-  [/^how\s+(?:do|can|should|would|could|to)(?:\s+(?:i|we|you|one))?\b/, 'how'],
-  [/^(?:what'?s|what\s+is|what\s+are|which\s+is|which\s+are)\s+the\s+best\b/, 'best'],
-  [/^(?:i|we)(?:\s+really)?\s+(?:want|need|would\s+like|'?d\s+like|wanna|have|got)\s+to\b/, ''],
-  [/^let'?s\b/, ''],
-  [/^please\b/, '']];
-function titleTag(title) {
-  let t = String(title || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')                       // café is cafe
-    .replace(/https?:\/\/\S+/g, ' ').replace(/(^|[^A-Za-z0-9])[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+/g, '$1 ')      // no addresses, no references
-    .replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim();
-  for (let turn = 0; turn < 3; turn++) {                    // "Hi all, does anyone know…": the greeting, then the asking
-    const low = t.toLowerCase(), hit = TITLE_OPENS.find(([re]) => re.test(low));
-    if (!hit) break;
-    const m = low.match(hit[0]); t = (hit[1] ? hit[1] + ' ' : '') + t.slice(m[0].length).replace(/^[\s,:;.!?-]+/, '');
-    if (hit[1]) break;
-  }
-  const words = t.replace(/'s\b/gi, '').replace(/'/g, '').replace(/([A-Za-z0-9])-([A-Za-z0-9])/g, (m, a, b) => a + b.toUpperCase()).match(/[A-Za-z0-9]+/g) || [];
-  let tag = '';
-  for (const w of words) {
-    if (TITLE_SMALL.has(w.toLowerCase())) continue;
-    const next = tag + w[0].toUpperCase() + w.slice(1);
-    if (next.length > 40) break;
-    tag = next;
-  }
-  return tag.length >= 3 && /[A-Za-z]/.test(tag) ? tag : '';
-}
-// The hashtag (base) comes from the title; the words (what the post keeps coming back to) are for finding the posts that
-// may say the same, and the users and posts an AI may refer to. A title with nothing to name it by (a picture, or words
-// in another alphabet) is named from those words, then from its letters as they are.
-const intentTag = (text, title) => {
-  const words = intentWords(text, title);
-  let tag = titleTag(title);
-  if (!tag) for (const w of words) { const next = tag + w[0].toUpperCase() + w.slice(1); if (next.length > 40) break; tag = next; }
-  return { words, base: tag.length >= 3 ? tag : baseTag(title) };
-};
+// A note's hashtag (base), made from its title by the rules of naming.js; and the words it keeps coming back to, which find the
+// notes that may say the same and the sources an AI may refer to. Where nothing gives it a name, its letters as they are.
+const intentTag = (text, title) => { const { words, tag } = naming.nameOf(text, title); return { words, base: tag || baseTag(title) }; };
 // The names of posts and of apps are one space (Shervin, 9 December): /name opens the app whose handle it is, or else the
 // post whose hashtag it is. So no post takes the handle of an app (a user placed under @apps), and no app the hashtag of a post.
 const APPS = 6287;
@@ -477,4 +409,4 @@ async function suggest(q, sign, text, me, openSql, limits, skip = '') {      // 
   return rows.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag, freeTag, clean, lookup, named, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, clean, lookup, named, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

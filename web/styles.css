@@ -1113,7 +1113,8 @@ dialog.sheet .btn.danger { background: var(--red); color: #fff; border-color: va
 .tagby { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .tagby > i, .tagby > .ic { color: var(--muted); font-size: 12px; }
 .tagby .tagwhy { color: var(--muted); }
-.tagby .linkish { white-space: nowrap; }
+.tagby .linkish { text-align: left; overflow-wrap: anywhere; }
+.compose .row > #pub { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 38px; }      /* Publish carries the hashtag, which may be long */
 .write .row { flex-wrap: wrap; row-gap: 8px; }
 .write .row #pub { margin-left: auto; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

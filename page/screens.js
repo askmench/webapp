@@ -189,17 +189,23 @@
          called AI Features ... a list of features that, by default, are maybe checked, and then the user gets to turn them off
          ... They get to choose which AI model they want to do that if they have multiple connected, or they can just have
          this feature disabled"). The list, each feature and what it says are the ledger's (@AIFeatures and the users under
-         it). A tick is the feature on; beside it, who does it: the member's default, an AI app they connected, or one of its
-         models. Apply Changes saves what was changed with the rest. With no AI app connected nothing can be ticked. */
+         it). A tick is the feature on, and none is until its member ticks it (22 December); beside it, who does it: @Auto, which
+         chooses the lowest cost of their models that is good enough, their Default AI, an AI app they connected, or one of its
+         models. Under it, what it did for them in the last 30 days and what that cost, and before it is on what one use is taken
+         to cost. Apply Changes saves what was changed with the rest. With no AI app connected nothing can be ticked. */
       const F = B && B.features && B.features.list && (B.features.features || []).length ? B.features : null;
       const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
       const featBy = x => '<select class="field aifby" data-aifby="' + esc(x.handle) + '" data-was="' + esc(x.to) + '" aria-label="' + Hx('SayWhoDoesIt3wd8', "Who does it: {}", esc(x.name)) + '"' + (x.on ? '' : ' disabled') + '>'
-          + '<option value=""' + (x.to ? '' : ' selected') + '>' + esc(x.byDefault ? menuSay('AIDoneBy', 'default', x.byDefault.name) : menuSay('AIDoneBy', 'each')) + '</option>'
+          + '<option value=""' + (x.to ? '' : ' selected') + '>' + esc(menuSay('AIDoneBy', 'auto', x.auto ? x.auto.name : '…')) + '</option>'
+          + (F.default && F.default.now ? '<option value="' + esc(F.default.handle) + '"' + (same(x.to, F.default.handle) ? ' selected' : '') + '>' + esc(menuSay('AIDoneBy', 'default', F.default.now.name)) + '</option>' : '')
           + F.choices.map(c => '<optgroup label="' + esc(c.app.name) + '"><option value="' + esc(c.app.handle) + '"' + (same(x.to, c.app.handle) ? ' selected' : '') + '>' + esc(menuSay('AIDoneBy', 'any', c.app.name)) + '</option>'
             + c.versions.map(v => '<option value="' + esc(v.handle) + '"' + (same(x.to, v.handle) ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('') + '</optgroup>').join('') + '</select>';
       const featRow = x => '<div class="aif"><label class="aifon"><input type="checkbox" data-aifeat="' + esc(x.handle) + '" data-was="' + (x.on ? '1' : '') + '"' + (x.on ? ' checked' : '') + (F.connected ? '' : ' disabled') + '>'
           + '<span data-glance="@' + esc(x.handle) + '">' + coverIcon(x.cover, 'wand-magic-sparkles') + '<b>' + esc(x.name) + '</b></span></label>'
-          + (F.connected ? featBy(x) : '') + (x.about ? '<p class="aifsay dim">' + esc(x.about) + '</p>' : '') + '</div>';
+          + (F.connected ? featBy(x) : '') + (x.about ? '<p class="aifsay dim">' + esc(x.about) + '</p>' : '')
+          + (x.did ? '<p class="aifsay"><a href="/@' + esc(x.handle) + '">' + (x.did.times === 1 ? Hx('SayOnceInTheLast30Days0sov', "Once in the last 30 days") : Hx('SayTimesInTheLast30Days7d0j', "{} times in the last 30 days", n(x.did.times)))
+              + (!x.did.cost ? '' : ', ' + (x.did.cost < 0.01 ? Hx('SayForLessThanACent9qrn', "for less than a cent") : Hx('SayFor6xk3', "for {}", cash(x.did.cost)))) + '</a></p>'
+            : x.auto && x.auto.cost ? '<p class="aifsay dim">' + Hx('SayAboutEachTimeWith6d5j', "About {} each time with {}", cash(x.auto.cost), esc(x.auto.name)) + '</p>' : '') + '</div>';
       // Default AI (Shervin, 13 December 2026; apps/3895805.js): who answers a post that references it and does the features given
       // to nobody else. The AI app connected first until another is chosen here, or in Connectors: the same setting
       const D = F && F.default && F.connected ? F.default : null;

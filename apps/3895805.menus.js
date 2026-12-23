@@ -2,7 +2,7 @@
 // What they are called, how they look and their order are the ledger's (menus.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
-  AIDoneBy: { _: 'names', default: 'AIDoneByYourDefaultAI', each: 'AIDoneByChosenForEachNote', any: 'AIDoneByWhicheverModelItAnswersWith',
+  AIDoneBy: { _: 'names', auto: 'AIDoneByAuto', default: 'AIDoneByYourDefaultAI', any: 'AIDoneByWhicheverModelItAnswersWith',
     firstof: 'AIDoneByTheAIModelYouConnectedFirst', first: 'AIDoneByTheAIModelYouConnectedFirstFirst' },
   AIUsageColumns: { answers: 'AIUsageColumnsAnswers', input: 'InputTokens', output: 'OutputTokens', images: 'ImagesMade', seconds: 'VideoSeconds', cost: 'AIUsageColumnsCost' },
   AIUsageModelColumns: { model: 'AIUsageModelColumnsModel', answers: 'AIUsageModelColumnsAnswers', best: 'BestAnswer', seconds: 'AnswerSeconds', failed: 'FailedAnswer',

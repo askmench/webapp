@@ -67,8 +67,9 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 - `server.js` the web server (above).
 - `publish.js` writing a post: what a member typed becomes one post chain and one link chain per reference.
+- `naming.js` the hashtag of a note, made from its own title by fixed rules. Which words count for nothing is a skill on the ledger (`#NameANoteFromItsTitle`).
 - `manage.js` changing the ledger by hand: editing and removing users and posts, and the links between users.
-- `tray.js` what the code needs and the ledger does not hold yet: sources, links, texts, skills and notes to be written once. Usually empty. See "Adding a source the code needs".
+- `tray.js` what the code needs and the ledger does not hold yet: sources, links, texts, skills and notes to be written once, and words of a description a change makes untrue. Usually empty. See "Adding a source the code needs".
 - `registry.js` writes what is in the tray, once, where the ledger never held it.
 - `memory.js` what the server has read of the ledger's sources and lists, kept: read once, again every five minutes behind whoever asks, and at once when a chain changes what it was made of. See "Reading the ledger from memory".
 - `sources.js` a source by its birth, what stands under it, and a tree of both, as the ledger says them now.
@@ -210,6 +211,8 @@ the handle it was born with, which never changes.
 2. At its next start the server writes it, in the name the tray says (`by`), where the ledger never held it (`[registry]` in the log). Find it with
    `born.idOf(q, 'TheHandleItWasBornWith')`, or with what it is called and what stands under it (`sources.js`).
 3. Once mench.com holds it, take it out of the tray. From then on it is changed there.
+4. A description on the ledger that your change makes untrue is said anew by a line under `changes`: `{ handle, was, now }`, the
+   words it says today and the words that take their place. Only where it still says them, so what somebody wrote there since stands.
 
 ### Reading the ledger from memory
 
