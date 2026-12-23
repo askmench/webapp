@@ -22,9 +22,7 @@
 module.exports = {
   /* * In whose name they are written: a person once they have read them, '' for the site itself. */ by: '',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[] }[]} */ sources: [],
-  /** @type {any[][]} */ links: [
-    ['DesignApps', 'GIPHY']                                  // Connectors, Design & Media (apps/6293.js)
-  ],
+  /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [],
   /** @type {Record<string, string>} */ texts: {},

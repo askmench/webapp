@@ -31,6 +31,7 @@ const OPEN_TO_ALL = { everyone: async () => ({ open: true }), tells: async () =>
 const teams = require('./teams');                      // who opens a team, and which teams are above one
 const { BORN, idsOf } = require('./born');                      // users this file knows by name are found by the handles they were born with
 const stream = require('./stream');                            // an answer read while its maker writes it
+const { costOf, amount, tally } = require('./tally');          // what an answer took and what that cost
 const { means } = require('./theirwords');              // what a maker's words mean here: out of credit, asked too often, a small version
 const arenaRules = require('./apps/7694832');      // Model Arena: what a model is told when a post asks for a review or a consensus
 // What a model is told stands in no file: each instruction is a skill on the ledger, read from memory by the hashtag it was
@@ -2418,7 +2419,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     const sets = from.map(id => cur.filter(c => N(c.list) === id).map(c => N(c.currency))), both = sets[0].filter(c => sets.every(x => x.includes(c)));
     return both.length === 1 ? { ...p, currency: both[0] } : null;      // priced in one known currency, or not costed at all
   }
-  // what one part of an answer cost: its tokens, or its pictures, or its seconds of video. Null when its price is not known.
   // the price of one web search, in the currency of the list that names it (US dollars): the value of that link on the ledger
   async function searchPrice(f) {
     if (!f.searchPrice || !f.usd) return null;
@@ -2426,43 +2426,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     const v = l ? Number(String(l.value || '').replace(/[$,\s]/g, '')) : NaN;
     return Number.isFinite(v) && v >= 0 ? { search: v, currency: N(f.usd.id) } : null;
   }
-  function costOf(p, u) {
-    if (!p || !u) return null;
-    const tokens = u.input !== undefined || u.output !== undefined;
-    let c = 0;
-    if (tokens) {
-      if (p.input === undefined) return null;
-      // what was read from the maker's cache, and what was written to it, are part of the input and priced by their own
-      // lists (@CachedInputPrice, @CacheWritePrice); a version those lists do not hold pays the input price for them
-      const all = N(u.input || 0), cached = Math.min(N(u.cached || 0), all), wrote = Math.min(N(u.wrote || 0), all - cached);
-      c += ((all - cached - wrote) * p.input + cached * (p.cached === undefined ? p.input : p.cached) + wrote * (p.wrote === undefined ? p.input : p.wrote) + N(u.output || 0) * p.output) / 1e6;
-    }
-    if (u.images && !tokens) { if (p.each === undefined) return null; c += u.images * p.each; }
-    if (u.seconds) { if (p.second === undefined) return null; c += u.seconds * p.second; }
-    if (u.searches) { if (p.search === undefined) return null; c += u.searches * p.search; }
-    return c;
-  }
-  const amount = x => { const s = (Math.round(x * 1e6) / 1e6).toFixed(6).replace(/0+$/, '').replace(/\.$/, ''); return s || '0'; };
-  // the lines an answer ends with: what it took (tokens, pictures, seconds of video) and, for each currency its parts are
-  // priced in, what that cost: one total per answer, text and media together
-  function tally(f, text, media) {
-    const out = [], images = media.filter(x => x.kind === 'image').length, seconds = Math.round(media.filter(x => x.kind === 'video').reduce((t, x) => t + x.use.seconds, 0) * 10) / 10;
-    if (text.used && f.input && f.output) out.push('@' + f.input.handle + ' ' + text.used.input, '@' + f.output.handle + ' ' + text.used.output);
-    if (text.used && text.used.cached && f.cached) out.push('@' + f.cached.handle + ' ' + text.used.cached);
-    if (text.used && text.used.wrote && f.wrote) out.push('@' + f.wrote.handle + ' ' + text.used.wrote);
-    if (images && f.image) out.push('@' + f.image.handle + ' ' + images);
-    if (seconds && f.video) out.push('@' + f.video.handle + ' ' + seconds);
-    const searches = media.filter(x => x.kind === 'search').reduce((t, x) => t + x.use.searches, 0);
-    if (searches && f.search) out.push('@' + f.search.handle + ' ' + searches);
-    const sums = new Map(), add = (p, use) => { const c = costOf(p, use); if (c !== null) sums.set(p.currency, (sums.get(p.currency) || 0) + c); };
-    // a service that says what it charged for the answer is taken at its word, in US dollars (@OpenRouter); any other is priced from the ledger's lists
-    if (text.used && text.used.cost !== undefined && f.usd) sums.set(N(f.usd.id), (sums.get(N(f.usd.id)) || 0) + text.used.cost);
-    else if (text.used) add(text.price, text.used);
-    for (const x of media) add(x.price, x.use);
-    for (const [currency, c] of sums) { const to = f.costs.find(x => x.currency.id === currency); if (to) out.push('@' + to.handle + ' ' + amount(c)); }
-    return out;
-  }
-
   // A member's own usage: every answer their keys paid for, by app, by version and by month, read back from the ledger:
   // the answers that name them as the one who asked, and what each references under @InputTokens, @OutputTokens and a cost user.
   // `range`: { from, to, tz } (ranges.js). The answers written from one instant up to another, either left open, and the
