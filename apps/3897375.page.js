@@ -11,7 +11,7 @@
   // first: whether each task was closed when the page first read it. A task closed since then stays in the list of what
   // is to do, checked and struck through, so a press takes the check back; one taken back stays among the done ones the
   // same way. Loading the page again is what lets them go.
-  const tk = { sel: new Set(), mass: { panel: '', busy: '', found: null, last: '' }, cal: { n: NaN, at: 0, busy: false }, view: '', ws: '', data: null, cur: null, open: '', draft: new Map(), menu: null, pop: null, focusAdd: false, noOpen: false, first: new Map(), add: { text: '', priv: false, row: '', me: null }, side: { open: false, at: '', top: 0, left: 0, sum: new Map() } };      // add.me: whether a task being written is given to its writer (null: as the list it is written in has it)
+  const tk = { sel: new Set(), mass: { panel: '', busy: '', found: null, last: '' }, cal: { n: NaN, at: 0, busy: false }, view: '', ws: '', data: null, cur: null, open: '', draft: new Map(), menu: null, pop: null, focusAdd: false, noOpen: false, first: new Map(), add: { text: '', row: '', at: '', who: [], due: '', space: '', priv: false, me: null }, adds: new Map(), side: { open: false, at: '', top: 0, left: 0, sum: new Map() } };      // add: the task being written, its words and what is chosen for it (3897375.page.add.js), and in which list. me: whether it is given to its writer (null: as the list has it). adds: what was chosen in the lists before
   const dayOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   // A task is done when its status is one of the statuses placed under @CompletedTasks (DONE) on the ledger: Finished and
   // Cancelled. Until the ledger lists them, those two.
@@ -112,7 +112,7 @@
     const sel = tk.sel.has(t.hashtag);
     return '<li class="trow' + (t.state === 'Finished' ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + (sel ? ' sel' : '') + '" data-task="' + esc(t.hashtag) + '">'
       + '<label class="tselw"><input type="checkbox" data-tsel="' + esc(t.hashtag) + '"' + (sel ? ' checked' : '') + ' aria-label="' + Hx('SaySelect5hj3', "Select {}", esc(t.title || '#' + t.hashtag)) + '"></label>'
-      + '<span class="tt"><a href="' + esc(taskHref(t.hashtag)) + '" data-topen="' + esc(t.hashtag) + '">' + esc(t.title || '#' + t.hashtag) + '</a>'
+      + '<span class="tt">' + titleCell(t)
         + (t.steps ? '<small class="tprog' + (t.steps[0] === t.steps[1] ? ' all' : '') + '" title="' + Hx('SayStepsDone', "Steps done") + '">' + icon('list-check') + t.steps[0] + '/' + t.steps[1] + '</small>' : '')
         + (t.under ? '<small class="tpar" title="' + Hx('SayAStepOfThisTask', "A step of this {task}") + '">↳ <a href="' + esc(taskHref(t.under.hashtag)) + '" data-topen="' + esc(t.under.hashtag) + '">' + esc(t.under.title || '#' + t.under.hashtag) + '</a></small>' : '')
         + '</span>'
@@ -258,9 +258,9 @@
     if (!(tk.pop && tk.pop.busy)) taskPopClose();
     const sp = new URLSearchParams(location.search), open = sp.get('task');
     tk.ws = sp.get('ws') || ''; tk.view = sp.get('view') === 'done' ? 'done' : sp.get('view') === 'archived' ? 'archived' : sp.get('view') === 'free' ? 'free' : '';      // free: the tasks nobody has taken
-    const n0 = ws.n, [r, t] = await Promise.all([get('/api/tasks'), get('/api/spaces').catch(() => null)]);
+    const n0 = ws.n, read = Date.now(), [r, t] = await Promise.all([get('/api/tasks'), get('/api/spaces').catch(() => null)]);
     if (!r || r.preparing) return appHead('tasks') + empty(Tx('SayTasksAreBeingPrepared', "{Tasks} are being prepared"), Tx('SayTryAgainInAMinute2ogv', "Try again in a minute."));
-    for (const t of r.tasks) if (!tk.first.has(t.hashtag)) tk.first.set(t.hashtag, taskClosed(t));
+    for (const t of r.tasks) { titleNow(t, read); if (!tk.first.has(t.hashtag)) tk.first.set(t.hashtag, taskClosed(t)); }
     // a space that was renamed, or is no longer one of theirs: the whole list in its place
     if (tk.ws && !r.spaces.some(w => w.handle.toLowerCase() === tk.ws.toLowerCase())) { tk.ws = ''; sp.delete('ws'); history.replaceState(null, '', urlOf('tasks') + (sp.toString() ? '?' + sp : '')); }
     tk.data = r; ws.sel.clear(); if (!wsSeen || !ws.busy) spacesTake(t, wsSeen ? n0 : ws.n); tasksTree();
@@ -268,7 +268,7 @@
     ready = () => {
       side(); taskCalCount(); massSync();
       if (open) { if (!tk.noOpen) taskOpen(open); } else if ($('tdlg') && $('tdlg').open) $('tdlg').close();
-      const ta = $('tadd');
+      const ta = $('tadd'); addHere();
       if (ta) { ta.value = tk.add.text; taskAddSync(true); if (tk.focusAdd) { ta.focus(); tk.focusAdd = false; } }
     };
     return appHead('tasks', '<button type="button" class="btn small" data-tnew>' + icon('plus') + ' ' + Hx('SayNewTask', "New {task}") + '</button>') + tasksHtml(r);
@@ -300,7 +300,7 @@
       d.innerHTML = '<div class="wrhead"><h2>' + icon('list-check') + '<span>#' + esc(tag) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div><p class="dim tload">' + Hx('SayOpeningTheTask9v8z', "Opening the {task}…") + '</p>';
       if (!d.open) d.showModal();
     }
-    const t = await ask('/api/tasks/' + encodeURIComponent(tag));
+    const read = Date.now(), t = titleNow(await ask('/api/tasks/' + encodeURIComponent(tag)), read);
     if (tk.open !== tag || !d.open) return;
     // a line checked while this was being read: the check stands, though the answer was made before it (two lines pressed one
     // after the other lost the second check for a moment, and a press to put it back took it off)
@@ -399,7 +399,7 @@
       + (t.may && t.may.time ? '<form class="ttimeform" data-ttimeadd="' + esc(t.hashtag) + '"><label><span>' + Hx('SayDay', "Day") + '</span><input class="field" type="date" name="day" value="' + today + '" max="' + today + '"></label><label><span>' + Hx('SayFrom', "From") + '</span><input class="field" type="time" name="from"></label>'
         + '<label><span>' + Hx('SayTo', "To") + '</span><input class="field" type="time" name="to"></label><button class="btn line small">' + Hx('SayAddTime', "Add time") + '</button><p class="err" data-msg role="alert"></p></form>' : '')
       + '</section>' : '';
-    return '<div class="wrhead"><h2>' + stateIcon(t.state) + '<span>' + esc(t.title || '#' + t.hashtag) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
+    return '<div class="wrhead"><h2>' + stateIcon(t.state) + '<span' + (t.may && t.may.edit ? ' class="tname" data-tname="' + esc(t.hashtag) + '" role="textbox" tabindex="0" aria-label="' + Hx('SayTheTitleOfThisTask', "The title of this {task}") + '"' : '') + '>' + esc(t.title || '#' + t.hashtag) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
       + '<div class="tbody">'
       + (t.isTask ? '' : '<p class="sample">' + icon('lock') + ' ' + Hx('SayDoesNotReferenceSoItIsNotATask5prk', "#{} does not reference @{}, so it is not {a task}.", esc(t.hashtag), (esc(H('todo')))) + '</p>')
       + '<dl class="tmeta">' + meta.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>'

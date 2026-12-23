@@ -60,7 +60,7 @@
   /* One press on a field of a task opens what changes it, beside the field: the spaces to choose from, the people on
      it with a search of every member, or a calendar. A choice is written at once (the task is a post, and the change is
      an edit of its lines), and the people and the calendar stay open for the next one. On the box that adds a task the
-     calendar writes the date into the words being typed instead. */
+     calendar chooses the day of the task being written. */
   const taskOf = tag => { const low = String(tag || '').toLowerCase(); return !low ? null : (tk.cur && tk.cur.hashtag.toLowerCase() === low ? tk.cur : (tk.data ? tk.data.tasks : []).find(x => x.hashtag.toLowerCase() === low)) || null; };
   const wsMine = () => (tk.data ? tk.data.spaces : []).filter(w => w.member || w.follows);
   const wsBy = handle => (tk.data ? tk.data.spaces : []).find(w => w.handle.toLowerCase() === String(handle || '').toLowerCase()) || null;
@@ -76,7 +76,7 @@
     tk.pop = null; clearTimeout(p.timer); p.el.remove();
     if (p.btn && p.btn.isConnected) { p.btn.setAttribute('aria-expanded', 'false'); if (back) p.btn.focus(); }
     // an hour typed and not yet written is written as the calendar closes
-    if (p.dirty && p.sel && taskPopValue(p) !== p.saved) { if (p.tag) taskEdit({ task: p.tag, [p.what]: taskPopValue(p) }); else taskAddField(H('DueDate'), taskPopValue(p)); }
+    if (p.dirty && p.sel && taskPopValue(p) !== p.saved) { if (p.tag) taskEdit({ task: p.tag, [p.what]: taskPopValue(p) }); else taskAddDue(taskPopValue(p)); }
   }
   function taskPopPlace() {
     const p = tk.pop; if (!p || !p.btn || !p.btn.isConnected) return;
@@ -99,7 +99,7 @@
     if (what === 'people') p.found = null;
     if (what === 'due' || what === 'start') {
       // the month it opens on is the one its date is in, or this one, with today chosen for a due date not set yet
-      const value = tag ? t[what] || '' : addField(($('tadd') || {}).value || '', H('DueDate')), today = dayOf(new Date()), at = value ? value.slice(0, 10) : today;
+      const value = tag ? t[what] || '' : addField(($('tadd') || {}).value || '', H('DueDate')) || tk.add.due, today = dayOf(new Date()), at = value ? value.slice(0, 10) : today;
       p.saved = value; p.sel = value ? value.slice(0, 10) : what === 'due' ? today : ''; p.time = value.length > 10 ? value.slice(11) : '';
       p.y = Number(at.slice(0, 4)); p.m = Number(at.slice(5, 7)) - 1;
     }
@@ -141,13 +141,13 @@
           : p.found && typed ? '<p class="hint">' + Hx('SayNobodyNewByThatName7zn1', "Nobody new by that name.") + '</p>' : '');
       return;
     }
-    // a calendar: the month, a week from Monday to Sunday, and an hour for whoever wants one
+    // a calendar: the month, a week from Monday to Sunday, and an hour for whoever wants one. Six weeks whatever the month, so nothing
+    // moves from one to the next, and the days of the month before and after fill what it leaves: gray, and chosen like any other
     if (!p.drawn) { p.drawn = true; p.el.innerHTML = '<div data-tcalgrid></div><label class="tcalt"><span>' + Hx('SayTime', "Time") + '</span><input class="field" type="time" data-ttimeof aria-label="' + Hx('SayTheHourForADateThatHasOne51jj', "The hour, for a date that has one") + '" value="' + esc(p.time) + '"></label><div class="tcalb" data-tcalbtns></div>'; }
-    const today = dayOf(new Date()), first = new Date(p.y, p.m, 1), lead = (first.getDay() + 6) % 7, days = new Date(p.y, p.m + 1, 0).getDate(), value = taskPopValue(p);
-    let cells = '';
-    for (let i = 0; i < lead; i++) cells += '<span></span>';
-    for (let d = 1; d <= days; d++) { const v = p.y + '-' + String(p.m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-      cells += '<button type="button" data-tday="' + v + '"' + (v === p.sel ? ' aria-pressed="true" data-tfocus' : '') + (v === today ? ' aria-current="date"' : '') + '>' + d + '</button>'; }
+    const today = dayOf(new Date()), first = new Date(p.y, p.m, 1), lead = (first.getDay() + 6) % 7, value = taskPopValue(p);
+    const cells = Array.from({ length: 42 }, (_, i) => { const d = new Date(p.y, p.m, 1 - lead + i), v = dayOf(d);
+      return '<button type="button" data-tday="' + v + '"' + (d.getMonth() === p.m ? '' : ' class="off" aria-label="' + esc(d.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })) + '"')
+        + (v === p.sel ? ' aria-pressed="true" data-tfocus' : '') + (v === today ? ' aria-current="date"' : '') + '>' + d.getDate() + '</button>'; }).join('');
     p.el.querySelector('[data-tcalgrid]').innerHTML = '<div class="tcalh"><button type="button" class="ins" data-tcal="-1" aria-label="' + Hx('SayTheMonthBefore', "The month before") + '">' + (icon('chevron-left') || '‹') + '</button><b aria-live="polite">' + esc(first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })) + '</b>'
       + '<button type="button" class="ins" data-tcal="1" aria-label="' + Hx('SayTheMonthAfter', "The month after") + '">' + (icon('chevron-right') || '›') + '</button></div>'
       + '<div class="tcal">' + [...Array(7)].map((_, i) => '<i>' + esc(new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2)) + '</i>').join('') + cells + '</div>';
@@ -159,7 +159,7 @@
     const p = tk.pop; if (!p) return;
     const value = taskPopValue(p), was = p.saved;
     p.dirty = false; clearTimeout(p.timer);
-    if (!p.tag) { taskAddField(H('DueDate'), value); p.saved = value; return close ? taskPopClose(true) : taskPopDraw(); }
+    if (!p.tag) { taskAddDue(value); p.saved = value; return close ? taskPopClose(true) : taskPopDraw(); }
     if (value === was) return close ? taskPopClose(true) : taskPopDraw();
     p.saved = value; taskPopDraw();
     if (close) taskPopClose(true);

@@ -20,12 +20,13 @@
                     people it is given to are told why in a comment on it
      moved          a checkout moved to another day, or a late checkout asked for: the task's start (and day) follows,
                     and its people are told in a comment
+     its title      as the loop says it, with this guest and this listing, unless somebody gave it another
    A task the run did not make (written by hand, imported) is left as it is. A finished or cancelled task is not reopened.
    `dry`: what would be done, nothing written. */
 const Sx = require('../say');
 const skill = require('../skills').reads({ ReportTheCheckoutCleanings: { needs: 'said', may: 'title, renamed', lists: { created: 'note?, listing, day, start?, to?', retimed: 'note?, listing, day, start?, why?', cancelled: 'note?, listing, day, why?', adopted: 'note?, listing, day', already: 'note?, listing, day', skipped: 'listing, day, why?' } } });      // what an agent is told after a sync, as the ledger has it
 const N = Number;
-const MENTION = 31835, INCLUDE = 4230, ADMIN_MARK = '_@';
+const MENTION = 31835, INCLUDE = 4230, POST = 12273, ADMIN_MARK = '_@';
 const REF_LINE = /^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+(\s+\S.*)?$/;      // a line that only references (with a value after it, as @FixedPayoutCAD 40)
 const ZONE = 'America/Vancouver', START = '11:00', DUE = '16:00', DAYS = 14;      // DAYS: how far ahead the sync makes tasks, from today
 const todayIn = (ms, zone = ZONE) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
@@ -131,6 +132,15 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     return true;
   }
 
+  // Whether somebody gave a task the title it has: the version that brought it was written where a person writes, in Tasks or in the
+  // window a note is changed in. A title this sync wrote, now or long ago, is its own to change
+  async function byHand(tag) {
+    const [p] = await q(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]), hands = Object.values(await idsOf(q, ['tasks', 'IdeaEditor'])).map(N).filter(Boolean);
+    const had = p ? await q(`SELECT c.app, split_part(c.value, E'\n', 2) AS title FROM mench.chains c WHERE (c.id = $1 OR c.post_in = $1) AND c.type = $2 AND c.user_in IS NULL AND c.user_out IS NULL AND c.post_out IS NULL AND c.value IS NOT NULL ORDER BY c.id DESC LIMIT 100`, [p.id, POST]) : [];
+    const first = had.findIndex((c, i) => !had[i + 1] || had[i + 1].title !== c.title);      // the oldest of the versions that carry it
+    return first >= 0 && hands.includes(N(had[first].app));
+  }
+
   async function sync(site, me, { days = DAYS, dry = false, loop = '' } = {}) {
     if (!me) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
     const today = todayIn(now()), end = addDays(today, Math.max(1, Math.min(31, N(days) || DAYS)));
@@ -187,9 +197,10 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
       }
       if (task) {
         if (!open) { report.closed++; continue; }
-        // its title as the loop says (a task this sync made before the format, or before a guest's name came in, is named again)
+        // its title as the loop says (a task this sync made before the format, or before a guest's name came in, is named again), until
+        // somebody gives it another: that one stays
         const want = titleOf(x, l);
-        if (String(task.title || '').trim() !== want) {
+        if (String(task.title || '').trim() !== want && !(await byHand(task.hashtag))) {
           try { if (!dry) await tasks.edit(site, me, { task: task.hashtag, title: want }); report.retitled.push({ hashtag: task.hashtag, listing: l.title, day: x.b.out }); }
           catch (e) { report.notes.push('#' + task.hashtag + ': its title was not changed (' + String(e.message || e).slice(0, 80) + ')'); }
         }
@@ -281,6 +292,6 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
   const toldOf = r => { const of = x => ({ note: x.hashtag, listing: x.listing, day: x.day, start: x.start, why: x.why });
     return skill('ReportTheCheckoutCleanings', { said: said(r), title: r.title, renamed: (r.retitled || []).map(x => '#' + x.hashtag).join(', '), created: r.created.map(x => ({ ...of(x), to: x.to.map(h => '@' + h).join(', ') })), retimed: r.retimed.map(of),
       cancelled: r.cancelled.map(of), adopted: (r.adopted || []).map(of), already: r.already.map(of), skipped: r.skipped.map(of) }); };
-  return { sync, said, toldOf };
+  return { sync, said, toldOf, byHand };
 };
 Object.assign(module.exports, { plan, times, clock, todayIn, addDays, managersOf, titleIn, fillTitle, fillNames, TITLE, DAYS, ZONE, DUE });

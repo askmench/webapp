@@ -51,6 +51,16 @@ const sources = require('../sources');
 
 const spaces = require('../spaces');      // which spaces there are, who is in each and what they open
 const given = require('../given');      // who the work of a note is given to: =@, and _@ on the older ones
+// a line that is one reference to a user, with whatever follows it: "@DueDate 2026-12-31", ";@Name"
+const refOf = line => { const m = /^\s*([;:_.,!+|=?~^*-]?)@([A-Za-z0-9_.]+)(?:[ \t]+(.*))?\s*$/.exec(line); return m ? { mark: m[1], handle: m[2].toLowerCase(), rest: (m[3] || '').trim() } : null; };
+const bareRef = line => /^\s*[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9_.]+\s*$/.test(line);      // a line that is a reference and nothing else
+const handlesIn = text => new Set([...String(text).matchAll(/(?:^|[^A-Za-z0-9_.])[;:_|=]?@([A-Za-z0-9_.]+)/gm)].map(m => m[1].replace(/[._]+$/, '').toLowerCase()));
+// A task's words, as lines, with another title: it is their first line, whole. A first line that is a reference and nothing else, or one
+// of its dates (`dates`: their handles), stays, and the title goes above it. What makes the note a task (`todo`) stays too, where the line said it
+function retitle(lines, title, { dates = [], todo = '' } = {}) {
+  const first = lines[0] || '', r = refOf(first), stays = bareRef(first) || (!!r && dates.some(h => h && h.toLowerCase() === r.handle)), now = [title, ...(stays ? lines : lines.slice(1))];
+  return !todo || handlesIn(now.join('\n')).has(todo.toLowerCase()) ? now : [...now, '@' + todo];
+}
 // The files the ledger holds, in the order they were sent: a walk through a home is read in the order it was photographed,
 // and the ledger answers in an order of its own (a photo's handle is made of its hash)
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
@@ -79,12 +89,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   const MARKS = () => ['', ';', ':', '_', GIVE()[0]];                 // the marks that put a member or a space on a post: @ ;@ :@ _@ =@
   const LIMIT_MARKS = () => [';', ':', '_', GIVE()[0]];               // the ones that open a closed post to whoever they name
   const SEAL_MARKS = [';', ':'];                                    // and the two of them that close it to everyone else
-  // a line that is one reference to a user, with whatever follows it: "@DueDate 2026-12-31", ";@Name"
-  const refOf = line => { const m = /^\s*([;:_.,!+|=?~^*-]?)@([A-Za-z0-9_.]+)(?:[ \t]+(.*))?\s*$/.exec(line); return m ? { mark: m[1], handle: m[2].toLowerCase(), rest: (m[3] || '').trim() } : null; };
-  const bareRef = line => /^\s*[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9_.]+\s*$/.test(line);      // a line that is a reference and nothing else
   // whether a text names a user anywhere, on a line of its own or among its words
   const namedIn = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_|=]?@' + h.replace(/[.]/g, '[.]') + '(?![A-Za-z0-9_])', 'im').test(text);
-  const handlesIn = text => new Set([...String(text).matchAll(/(?:^|[^A-Za-z0-9_.])[;:_|=]?@([A-Za-z0-9_.]+)/gm)].map(m => m[1].replace(/[._]+$/, '').toLowerCase()));
   // a member: a user placed under @ActiveUsers or under another of the states of @NotificationLevel (a member who snoozed their notifications is still one)
   const MEMBER = `EXISTS (SELECT 1 FROM mench.links a WHERE a.type = ${INCLUDE} AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL
     AND (a.user_in = ${N(ACTIVE)} OR a.user_in IN (SELECT n.user_out FROM mench.links n WHERE n.user_in = ${N(NOTIFY)} AND n.type = ${INCLUDE} AND n.post_in IS NULL AND n.post_out IS NULL)))`;
@@ -1041,10 +1047,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   const asHandles = list => [...new Set((Array.isArray(list) ? list : String(list || '').split(/[\s,]+/)).map(handleOf).filter(Boolean).map(h => h.toLowerCase()))].slice(0, 30);
 
   // One or more fields of a task changed with a press, from the list or from its window (body: task, and any of
-  // space, due, start, addStep; people is who it is given to: see assign). A task is a post and its fields are
-  // lines of it, so the change is a change of those lines, exactly as if they had been retyped: `space` a handle or
-  // '', `due` and `start` a day or '', and `addStep` the hashtag of a post (or a task) that becomes one of its steps.
-  // The people a task is given to change them, and its creator: nobody else, and nothing else of the post is touched.
+  // title, space, due, start, addStep; people is who it is given to: see assign). A task is a post and its fields are
+  // lines of it, so the change is a change of those lines, exactly as if they had been retyped: `title` its first line,
+  // `space` a handle or '', `due` and `start` a day or '', and `addStep` the hashtag of a post (or a task) that becomes one
+  // of its steps. The people a task is given to change them, and its creator: nobody else, and nothing else of the post is
+  // touched. (Its title is for whoever may change the note.)
   async function edit(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!allowed('set', me.id, 900)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
@@ -1083,11 +1090,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         // a private task stays private when the space that limited it goes: to its author, until it is opened to others again
         if (stand.priv && !lines.some(l => { const r = refOf(l); return !!r && SEAL_MARKS.includes(r.mark) && !r.rest; })) { const [au] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [post.creator]); if (au) lines.push(';@' + au.handle); }
       }
-      // its title: the first line of its words (the checkout cleaning sync writes them as the loop that runs it says)
       if (body.title !== undefined) {
-        const title = String(body.title || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+        const title = oneLine(body.title, 12000);
         if (!title) throw new Say(Sx('SayATaskNeedsATitle', "{A task} needs a title"));
-        if (lines.length && lines[0].trim() && !refOf(lines[0])) lines[0] = title; else lines.unshift(title);
+        lines = retitle(lines, title, { dates: [handles.get(k.due), handles.get(k.start)], todo: handles.get(k.todo) });
       }
       if (body.addStep !== undefined) {
         const [st] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.addStep), LIMITS, me.id]);
@@ -1098,7 +1104,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const text = lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
       if (text !== String(src.text).replace(/\s+$/, '')) {
         await social.guard(me, text, post.id);
-        const done = await pub.publish(pool, q, { site, me, text, edit: N(post.id), trusted: true }); chains += done.chains;      // who may change these lines was settled above
+        const done = await pub.publish(pool, q, { site, me, text, edit: N(post.id), trusted: body.title === undefined }); chains += done.chains;      // who may change these lines was settled above; a title may name people, and who a task is given to has a rule of its own (guardEdit)
         if (done.added && done.added.users.length) try { await wake(site, me, done); } catch (e) { /* an AI model its new title names answers it, as one named by editing the note does */ }
       }
     }
@@ -1299,4 +1305,4 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   return { STATES, known: ids, list, mineOpen, naming, mapped, one, setState, answer, create, comment, edit, assign, settle, adminOf: (me, post) => adminOf(q, me, post), addTime, removeTime, archive, duplicate };
 };
-module.exports.asSent = asSent;
+Object.assign(module.exports, { asSent, retitle });
