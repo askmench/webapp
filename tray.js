@@ -20,11 +20,7 @@
 module.exports = {
   /* * In whose name they are written: a person once they have read them, '' for the site itself. */ by: '',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[] }[]} */ sources: [],
-  /** @type {any[][]} */ links: [
-    // the order a member gave the teams at the top of their list is said on their own page and on the team's, to them and to
-    // administrators (it stays under @HiddenTransaction)
-    ['Followers', 'TeamOrder'], ['Followings', 'TeamOrder']
-  ],
+  /** @type {any[][]} */ links: [],
   /** @type {{ handle: string, was: string, now: string }[]} */ changes: [],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ skills: [],
